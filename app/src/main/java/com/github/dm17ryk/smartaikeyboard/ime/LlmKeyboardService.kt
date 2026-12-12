@@ -1309,10 +1309,12 @@ class LlmKeyboardService : InputMethodService() {
     private fun checkLateWords(): Boolean {
         val ic = connection ?: return false
         ic.beginBatchEdit()
-        val changed = try { session.onCorrectorReady() } finally { ic.endBatchEdit() }
-        // Our own edit: the cursor update it brings is not the user moving the cursor.
-        if (changed) awaitingCursor = true
-        return changed
+        val moved = try { session.onCorrectorReady() } finally { ic.endBatchEdit() } ?: return false
+        // Our own edit: the cursor update it brings is not the user moving the cursor. A correction that
+        // kept the length left the cursor where it was, and editors report only a change, so no update
+        // may come: the next one would be the user's own move, which must still end the correction's undo.
+        if (moved != 0) awaitingCursor = true
+        return true
     }
 
     private val typingPrefs by lazy { TypingPrefs(this) }

@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,8 +60,11 @@ class LateCheckSessionTest {
         }
     }
 
-    /** The dictionary finished loading: what the keyboard does then. */
-    private fun ready(): Boolean {
+    /** The dictionary finished loading: what the keyboard does then. True when the text changed. */
+    private fun ready(): Boolean = readyMoved() != null
+
+    /** As [ready]: how far the cursor moved, null when the text did not change. */
+    private fun readyMoved(): Int? {
         corrector = ru
         return session.onCorrectorReady()
     }
@@ -79,6 +83,20 @@ class LateCheckSessionTest {
         assertEquals(true, late["checked"])
         assertEquals(true, late["corrected"])
         assertEquals("the same word number as its first event", events.first { it.first == "word" }.second["n"], late["n"])
+    }
+
+    @Test
+    fun `the late check says how far the cursor moved`() {
+        type("привкт ")
+        assertEquals("the same length: the cursor stays", 0, readyMoved())
+        assertEquals("привет ", editor.toString())
+    }
+
+    @Test
+    fun `a longer late correction moves the cursor by the letters it added`() {
+        type("пожлуйста ")
+        assertEquals(1, readyMoved())
+        assertEquals("пожалуйста ", editor.toString())
     }
 
     @Test
@@ -164,7 +182,7 @@ class LateCheckSessionTest {
     fun `a word is never corrected twice`() {
         type("привкт ")
         ready()
-        assertFalse("already checked", session.onCorrectorReady())
+        assertNull("already checked", session.onCorrectorReady())
         type("как ")
         assertEquals("привет как ", editor.toString())
         assertEquals(1, lateEvents().size)
@@ -175,7 +193,7 @@ class LateCheckSessionTest {
         corrector = ru
         type("привкт ")
         assertEquals("привет ", editor.toString())
-        assertFalse(session.onCorrectorReady())
+        assertNull(session.onCorrectorReady())
         assertTrue(lateEvents().isEmpty())
     }
 

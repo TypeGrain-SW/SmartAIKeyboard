@@ -675,11 +675,12 @@ class AutocorrectSession(
     /**
      * The corrector finished loading (#285): the words finished without it are checked now
      * ([checkLate]). While a word is being typed they wait until it is finished, so nothing changes
-     * under it. True when the text changed.
+     * under it. Returns how far the cursor moved (the change in the length of the text before it; 0 when
+     * the corrections kept the length), or null when the text did not change.
      */
-    fun onCorrectorReady(): Boolean {
-        if (word.isNotEmpty()) return false
-        val c = corrector() ?: return false
+    fun onCorrectorReady(): Int? {
+        if (word.isNotEmpty()) return null
+        val c = corrector() ?: return null
         return checkLate(c)
     }
 
@@ -691,11 +692,11 @@ class AutocorrectSession(
      * committed; otherwise the words stay as they are. Backspace right after a corrected last word
      * puts back what was typed, as after any correction. The `word` event of each check carries the
      * word's number and `late`: "fixed", "kept" or "changed" (the text was no longer as committed).
-     * True when the text changed.
+     * Returns how far the cursor moved, or null when the text did not change (see [onCorrectorReady]).
      */
-    private fun checkLate(c: Corrector): Boolean {
+    private fun checkLate(c: Corrector): Int? {
         val run = previousWords
-        if (run.none { it.late != null }) return false
+        if (run.none { it.late != null }) return null
         val expected = run.joinToString("") { it.committed + " " }
         val before = target.textBefore(expected.length + 1)?.toString()
         val glued = before?.getOrNull(before.length - expected.length - 1)
@@ -709,7 +710,7 @@ class AutocorrectSession(
                 ))
             }
             previousWords = run.map { it.copy(late = null) }
-            return false
+            return null
         }
         val checked = ArrayList<Previous>(run.size)
         for ((i, p) in run.withIndex()) {
@@ -747,16 +748,18 @@ class AutocorrectSession(
             checked += Previous(p.typed, out)
         }
         previousWords = checked
-        val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return false
-        target.deleteBefore(run.drop(from).sumOf { it.committed.length + 1 })
-        target.commit(checked.drop(from).joinToString("") { it.committed + " " })
+        val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return null
+        val removed = run.drop(from).sumOf { it.committed.length + 1 }
+        val replacement = checked.drop(from).joinToString("") { it.committed + " " }
+        target.deleteBefore(removed)
+        target.commit(replacement)
         // Backspace puts the last word back as typed when it was corrected now, as after any correction,
         // whether or not the word before it was corrected too.
         val last = checked.last()
         if (undo == null && last.committed != run.last().committed) {
             undo = Undo(last.committed + " ", last.typed, learnWord = last.typed)
         }
-        return true
+        return replacement.length - removed
     }
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */

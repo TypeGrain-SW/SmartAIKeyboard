@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -104,6 +105,26 @@ class LateCheckServiceTest {
     }
 
     @Test
+    fun `after a same-length late correction a cursor move ends its undo`() {
+        type("far a fsr ")
+        loaded()
+        assertEquals("far a far ", field.text.toString())
+        // The correction kept the length, so the cursor did not move and the editor reports nothing.
+        // The user's own move after it is not the report of that edit (#350 review).
+        moveCursorAndDelete()
+    }
+
+    @Test
+    fun `after a same-length late correction on the cursor update a cursor move ends its undo`() {
+        type("far a fsr")
+        pressQuietly(' ')
+        loaded()
+        report()
+        assertEquals("far a far ", field.text.toString())
+        moveCursorAndDelete()
+    }
+
+    @Test
     fun `a field switch before the cursor update drops the late check`() {
         type("a fsr")
         pressQuietly(' ')
@@ -147,6 +168,18 @@ class LateCheckServiceTest {
     private fun pressQuietly(c: Char) {
         call("timedKey", keyFor(c))
         idle()
+    }
+
+    /**
+     * The user puts the cursor right after the first "far " of "far a far " and presses Backspace: the
+     * move ends the undo of the late correction, so Backspace never turns that other "far" into "fsr".
+     */
+    private fun moveCursorAndDelete() {
+        Selection.setSelection(field.text, "far ".length)
+        report()
+        assertFalse("the cursor move ends the late correction's undo", (field("session") as AutocorrectSession).hasPendingEdit)
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertFalse("Backspace does not undo the late correction at the new position", field.text.contains("fsr"))
     }
 
     /** What the editor tells the keyboard after a change: the selection and the composing region. */
