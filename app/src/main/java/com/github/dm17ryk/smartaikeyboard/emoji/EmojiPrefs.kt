@@ -2,32 +2,58 @@ package com.github.dm17ryk.smartaikeyboard.emoji
 
 import android.content.Context
 
-/** Recently used emoji and the skin tone last chosen for each emoji, kept across sessions. */
+/**
+ * Recently used emoji and the skin tone last chosen for each emoji, kept across sessions.
+ *
+ * Read from the stored values, decoded again only when they change: the keyboard keeps one instance
+ * for its life, and a restore from a backup file (#58) writes the file under it. A copy kept from
+ * before would hide the restored emoji and, on the next use, write the old ones back.
+ */
 class EmojiPrefs(context: Context) {
 
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Most recent first. */
-    var recent: List<String> = decodeRecent(prefs.getString(RECENT, null))
-        private set
+    // The last stored values read, and what they decode to; null decodes to empty.
+    private var recentRaw: String? = null
+    private var recentList: List<String> = emptyList()
+    private var tonesRaw: String? = null
+    private var tonesMap: Map<String, String> = emptyMap()
 
-    private val tones: MutableMap<String, String> = decodeTones(prefs.getString(TONES, null)).toMutableMap()
+    /** Most recent first. */
+    val recent: List<String>
+        get() {
+            val raw = prefs.getString(RECENT, null)
+            if (raw != recentRaw) {
+                recentRaw = raw
+                recentList = decodeRecent(raw)
+            }
+            return recentList
+        }
+
+    private val tones: Map<String, String>
+        get() {
+            val raw = prefs.getString(TONES, null)
+            if (raw != tonesRaw) {
+                tonesRaw = raw
+                tonesMap = decodeTones(raw)
+            }
+            return tonesMap
+        }
 
     /** False in private fields and in incognito (#36): emoji typed there do not join the recent ones. */
     var keepRecent = true
 
     fun use(emoji: String) {
         if (!keepRecent) return
-        recent = pushRecent(recent, emoji, MAX_RECENT)
-        prefs.edit().putString(RECENT, recent.joinToString(" ")).apply()
+        prefs.edit().putString(RECENT, pushRecent(recent, emoji, MAX_RECENT).joinToString(" ")).apply()
     }
 
     /** The variant to type for [emoji]: the skin tone chosen last time, or the plain emoji. */
     fun toned(emoji: Emoji): String = tones[emoji.base]?.takeIf { it in emoji.variants } ?: emoji.base
 
     fun chooseTone(base: String, variant: String) {
-        if (variant == base) tones.remove(base) else tones[base] = variant
-        prefs.edit().putString(TONES, encodeTones(tones)).apply()
+        val next = tones.toMutableMap().apply { if (variant == base) remove(base) else put(base, variant) }
+        prefs.edit().putString(TONES, encodeTones(next)).apply()
     }
 
     companion object {

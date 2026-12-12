@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.backup
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
@@ -108,6 +109,28 @@ class BackupContentsTest {
         assertNotEquals("the keyboard is told to read the words again", stampBefore, TypingPrefs(ctx).dictionaryChangedAt)
         assertEquals(2, plan.wordCount)
     }
+
+    @Test
+    fun `a keyboard that read its emoji before a restore sees the restored ones and never writes the old back`() {
+        emojiPrefs().edit().putString(EmojiPrefs.RECENT, "😀 👋").putString(EmojiPrefs.TONES, "👍\t👍🏽").commit()
+        val bytes = BackupFile.write(AppBackupStore.collect(ctx), null)
+        emojiPrefs().edit().putString(EmojiPrefs.RECENT, "🔥").remove(EmojiPrefs.TONES).commit()
+        val live = EmojiPrefs(ctx) // the keyboard's instance, made before the restore
+        val thumb = Emoji("👍", "thumbs up", listOf("👍🏻", "👍🏽", "👍🏿"))
+        assertEquals(listOf("🔥"), live.recent)
+        assertEquals("👍", live.toned(thumb))
+
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(bytes, null, BackupContents.schema)))
+
+        assertEquals(listOf("😀", "👋"), live.recent)
+        assertEquals("👍🏽", live.toned(thumb))
+        live.use("🎉")
+        live.chooseTone("👋", "👋🏿")
+        assertEquals("🎉 😀 👋", emojiPrefs().getString(EmojiPrefs.RECENT, null))
+        assertEquals(mapOf("👍" to "👍🏽", "👋" to "👋🏿"), EmojiPrefs.decodeTones(emojiPrefs().getString(EmojiPrefs.TONES, null)))
+    }
+
+    private fun emojiPrefs() = prefs(EmojiPrefs.FILE)
 
     @Test
     fun `a failing write puts everything back`() {
