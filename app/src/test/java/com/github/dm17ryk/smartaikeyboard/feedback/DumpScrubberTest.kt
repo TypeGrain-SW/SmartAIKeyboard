@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.feedback
 
 import com.github.dm17ryk.smartaikeyboard.ime.PickedFirstOrder
+import com.github.dm17ryk.smartaikeyboard.ui.EntranceAnimator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -109,6 +110,33 @@ class DumpScrubberTest {
                 """"importance":125,"foreground":true}""",
             DumpScrubber.event(line),
         )
+    }
+
+    /** #331: an entrance ended by its safety net keeps what may have held it up, numbers and switches only. */
+    @Test
+    fun `an entrance stall keeps the animator's and the window's state`() {
+        val line = """{"t":9,"e":"entrance_stall","phase":"noEnd","keys":49,"started":true,"running":true,""" +
+            """"attached":true,"shown":true,"windowVisible":true,"scale":1.0,"firstFrameMs":1180,"frames":31,"lateMs":0,""" +
+            """"app":"com.whatsapp","text":"Zebrafish"}"""
+        assertEquals(
+            """{"t":9,"e":"entrance_stall","phase":"noEnd","keys":49,"started":true,"running":true,""" +
+                """"attached":true,"shown":true,"windowVisible":true,"scale":1.0,"firstFrameMs":1180,"frames":31,"lateMs":0}""",
+            DumpScrubber.event(line),
+        )
+    }
+
+    /** Every field the stall log writes ([EntranceAnimator.Stall.fields]) is kept, its value being of its kind. */
+    @Test
+    fun `every field of an entrance stall is kept`() {
+        val stall = EntranceAnimator.Stall(
+            phase = "noFrame", keys = 36, started = false, running = false, attached = true, shown = false,
+            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, lateMs = 3L,
+        )
+        val fields = stall.fields().joinToString(",") { (key, value) ->
+            "\"$key\":" + if (value is String) "\"$value\"" else value.toString()
+        }
+        val line = """{"t":3,"e":"entrance_stall",$fields}"""
+        assertEquals(line, DumpScrubber.event(line))
     }
 
     /** #120: a long press with the options in another order is logged as that fact only. */

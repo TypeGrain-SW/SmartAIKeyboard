@@ -152,7 +152,7 @@ class DynamicKeyboardView(
     fun keyViewsIn(container: LinearLayout): List<View> = EntranceAnimator.keyRows(container).flatten()
 
     /** Told when an entrance had to be ended because it did not end by itself (#286); see [EntranceAnimator.onStalled]. */
-    var onEntranceStalled: ((phase: String, keys: Int) -> Unit)?
+    var onEntranceStalled: ((EntranceAnimator.Stall) -> Unit)?
         get() = entrance.onStalled
         set(value) { entrance.onStalled = value }
 
@@ -487,6 +487,7 @@ class DynamicKeyboardView(
 
     private fun finishBuild(container: LinearLayout) {
         fillGaps(container)
+        addSpaceBelow(container)
         refreshLabels()
         container.post { lights.start() }
     }
@@ -604,6 +605,19 @@ class DynamicKeyboardView(
             row.removeAllViews()
             keys.forEach { key -> row.addView(wrapInGap(key, top, bottom)) }
         }
+    }
+
+    /**
+     * The room below the keys when they keep their size in a taller keyboard (#25, responsive keys off,
+     * [KeyboardSize.spaceBelowPx]): an empty strip under the last row, inside the case and the
+     * background, so the keyboard is as tall as with responsive keys and a panel shown in place of the
+     * keys takes the same height.
+     */
+    private fun addSpaceBelow(container: LinearLayout) {
+        val below = KeyboardSize.spaceBelowPx(style, density, rowFit)
+        if (below <= 0) return
+        container.addView(View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, below))
     }
 
     private fun wrapInGap(key: View, top: Int, bottom: Int): View {

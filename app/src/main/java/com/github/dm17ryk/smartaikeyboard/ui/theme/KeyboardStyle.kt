@@ -9,8 +9,16 @@ import kotlin.math.roundToInt
 data class KeyboardStyle(
     val theme: KeyboardTheme = Themes.GRAPHITE,
     val shape: KeyShape = KeyShape.CYLINDRICAL,
-    /** Key height, percent of the default. */
+    /**
+     * Keyboard height, percent of the default; the slider sets it, and so does the toolbar's grabber
+     * (#25). The keys take all of it with [responsiveKeys].
+     */
     val heightPct: Int = 100,
+    /**
+     * The keys grow and shrink with [heightPct] (#25), as they always did. Off, they keep their size and
+     * a taller keyboard has room below them instead (see KeyboardSize.keysPct).
+     */
+    val responsiveKeys: Boolean = true,
     /** Letter size, percent of the default. */
     val legendPct: Int = 100,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
@@ -165,6 +173,7 @@ data class KeyboardStyle(
         THEME to theme.id,
         SHAPE to shape.name,
         HEIGHT to heightPct.toString(),
+        RESPONSIVE_KEYS to responsiveKeys.toString(),
         LEGEND to legendPct.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
@@ -220,6 +229,7 @@ data class KeyboardStyle(
         const val THEME = "theme"
         const val SHAPE = "shape"
         const val HEIGHT = "height_pct"
+        const val RESPONSIVE_KEYS = "responsive_keys"
         const val LEGEND = "legend_pct"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
@@ -295,6 +305,7 @@ data class KeyboardStyle(
                 theme = BackdropKeys.byId(m[THEME], tint, dim) ?: Themes.byId(m[THEME]),
                 shape = KeyShape.byName(m[SHAPE]),
                 heightPct = int(HEIGHT, HEIGHT_RANGE, d.heightPct),
+                responsiveKeys = bool(RESPONSIVE_KEYS, d.responsiveKeys),
                 legendPct = int(LEGEND, LEGEND_RANGE, d.legendPct),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
