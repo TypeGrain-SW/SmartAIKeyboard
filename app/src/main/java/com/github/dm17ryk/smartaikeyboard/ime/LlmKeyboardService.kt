@@ -154,9 +154,14 @@ class LlmKeyboardService : InputMethodService() {
     /** True while [selStart] and [selEnd] are where the editor is: no edit was sent since they were reported. */
     private var selectionFresh = false
 
-    /** The editor connection; every edit sent through it makes [selStart] and [selEnd] stale. */
+    /**
+     * The editor connection; every edit sent through it makes [selStart] and [selEnd] stale. While a key
+     * or a selection report is handled, its reads of the text around the cursor share one read (#345).
+     */
     private val connection: InputConnection?
-        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming) { selectionFresh = false } }
+        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText) { selectionFresh = false } }
+    /** The text around the cursor, read once per key (#345); see [CursorText]. */
+    private val cursorText = CursorText()
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
     /** The next slow key carries the phone's state: the first of a field or a show (#292). */
@@ -335,9 +340,13 @@ class LlmKeyboardService : InputMethodService() {
         return SlowKeyReport.DeviceState(thermal = thermal, powerSave = power?.isPowerSaveMode, importance = process.importance)
     }
 
-    /** Key events sent through the raw connection (cursor keys, Delete) are timed as edits too (#292). */
+    /**
+     * Key events sent through the raw connection (cursor keys, Delete) are timed as edits too (#292),
+     * and the text around the cursor is read again after them (#345).
+     */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
         keyTiming.editorCall(read = false) { super.sendDownUpKeyEvents(keyEventCode) }
+        cursorText.unknownEdit()
     }
 
     override fun onWindowHidden() {
@@ -748,6 +757,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
         session.reset()
@@ -869,6 +879,13 @@ class LlmKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // The text changed, maybe by the app itself: read it again, once for everything below (#345).
+        cursorText.forget()
+        cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd) }
+    }
+
+    /** [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor. */
+    private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
         selStart = newSelStart
         selEnd = newSelEnd
         selectionFresh = true
@@ -1071,7 +1088,10 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
     }
 
-    private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) {
+    /** One key; its reads of the text around the cursor share one read (#345). */
+    private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) = cursorText.during { handleKey(ev) }
+
+    private fun handleKey(ev: DynamicKeyboardView.KeyEvent) {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
@@ -2481,10 +2501,15 @@ class LlmKeyboardService : InputMethodService() {
          */
         override fun composeBefore(count: Int, text: CharSequence) {
             val ic = connection ?: return
-            val cursor = regionCursor(selectionFresh, selStart, selEnd, count, reportedCursor(ic))
+            val reported = reportedCursor(ic)
+            val cursor = regionCursor(selectionFresh, selStart, selEnd, count, reported)
             ic.beginBatchEdit()
             try {
-                if (cursor == null || !ic.setComposingRegion(cursor - count, cursor)) ic.deleteSurroundingText(count, 0)
+                when {
+                    cursor == null || !ic.setComposingRegion(cursor - count, cursor) -> ic.deleteSurroundingText(count, 0)
+                    // The editor itself put the cursor at the region's end: the text this key read stays good (#345).
+                    reported == cursor -> cursorText.composingBefore(count)
+                }
                 ic.setComposingText(text, 1)
             } finally {
                 ic.endBatchEdit()
