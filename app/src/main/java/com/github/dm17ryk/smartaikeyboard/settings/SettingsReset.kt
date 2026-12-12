@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
+import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
@@ -93,6 +94,7 @@ object SettingsReset {
         ArtChoices.FILE to Reset(keepPrefixes = setOf(ArtChoices.WIDTH_PREFIX, ArtChoices.CODE_PREFIX)),
         AppLanguages.FILE to Keep("the language last used in each app"),
         EmojiPrefs.FILE to Keep("recent emoji and the skin tone chosen for each"),
+        LongPressPicks.FILE to Keep("how often each long-press option was picked (#120): learned, cleared by Forget everything learned"),
         ModelStore.PREFS to Keep("which models are downloaded and checked"),
         DebugPrefs.FILE to Keep("debug mode and its token, a tester's tools set on the Debug page"),
         ChangeLog.FILE to Keep("when each change note arrived and which were marked Done in the test guide"),
