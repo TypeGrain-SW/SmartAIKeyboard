@@ -1,5 +1,6 @@
-// The texts the relay posts on GitHub (#248): issue title and body, the new-version comment and the
-// dump file. Pure logic. Public texts never hold the dump or the install id.
+// The texts of the crash relay (#248): issue title and body and the new-version comment, posted on
+// GitHub, and the dump file, kept in R2 only (#257). Pure logic. Public texts never hold the dump or
+// the install id.
 
 import { exceptionClass, topAppFrame, topNativeFrame, signalOf } from './signature.js';
 import { deviceLine } from './validate.js';
@@ -45,7 +46,8 @@ export function issueBody(report, signature, received, versions = [report.appVer
     `- **Signature:** ${code(signature)}`,
     '',
     'Later reports with this signature are counted by the relay; one in a new app version adds a comment here. ' +
-      `A dump, if the phone sent one, is in the private debug repo under ${code(`crashes/relay/${signature}/`)}.`,
+      'A dump, if the phone sent one, is kept privately by the relay, in no repository, and deleted once it is ' +
+      'processed, at most 30 days after it arrived.',
     '',
     fence,
     stack,
@@ -63,12 +65,7 @@ export function versionComment(versions, report) {
   return `Seen in ${seen}. Latest report: ${code(report.appVersion)} on ${code(deviceLine(report))}, ${utc(report.time)}.`;
 }
 
-/** Where a dump goes in the private repo. */
-export function dumpPath(signature, reportId) {
-  return `crashes/relay/${signature}/${reportId}.txt`;
-}
-
-/** The dump file: the report's head, the stack and the dump. For the private repo only. */
+/** The dump file: the report's head, the stack and the dump. Kept privately in R2 only (#257). */
 export function dumpFile(report, signature, reportId, received) {
   return [
     `Crash relay report ${reportId}`,

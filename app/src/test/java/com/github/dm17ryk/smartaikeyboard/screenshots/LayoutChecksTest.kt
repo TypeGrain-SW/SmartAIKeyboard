@@ -10,6 +10,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
+import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -264,6 +267,43 @@ class LayoutChecksTest {
         assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 80, label = "q"), density = 1f))
         // Shift, Delete and the symbols' "{&=" are wider than a letter: the bound is for letters only.
         assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 127, label = "{&="), density = 1f))
+    }
+
+    /**
+     * A keyboard row [width] px wide at mdpi (px = dp): the keys' body and a one-handed strip placed as
+     * [split] says, by the strip itself, as the keyboard places them.
+     */
+    private fun oneHandedRow(width: Int, split: OneHanded.Split): LinearLayout {
+        val row = LinearLayout(context)
+        val body = View(context)
+        row.addView(body)
+        OneHandedStrip(context).place(row, body, split)
+        layOut(row, width, 300)
+        return row
+    }
+
+    @Test
+    fun oneHandedButtonsFarFromTheKeysAreFound() {
+        // A large tablet turned sideways before #268: 420dp of keys, the strip the other 848dp, its
+        // buttons in its middle, about 400dp from the keys.
+        val problems = LayoutChecks.sideButtons(oneHandedRow(1268, OneHanded.Split(420, 848, true, 1f)), density = 1f)
+        assertEquals(problems.toString(), 2, problems.count { it.contains("from the keys, more than") })
+    }
+
+    @Test
+    fun oneHandedButtonsNextToTheKeysAreFine() {
+        for (side in listOf(OneHandedMode.LEFT, OneHandedMode.RIGHT)) {
+            // An upright phone, a turned one and a large tablet turned sideways (px = dp).
+            for (width in listOf(399, 879, 1268)) {
+                val split = OneHanded.split(side, width, 1f)
+                assertEquals("$side, $width dp", emptyList<String>(), LayoutChecks.sideButtons(oneHandedRow(width, split), density = 1f))
+            }
+        }
+    }
+
+    @Test
+    fun noStripNoSideButtonsToCheck() {
+        assertEquals(emptyList<String>(), LayoutChecks.sideButtons(oneHandedRow(1268, OneHanded.split(OneHandedMode.OFF, 1268, 1f)), density = 1f))
     }
 
     @Test

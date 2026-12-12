@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // "Dictionary & learning": the learning switch, the way to the learned words, forget everything.
@@ -36,7 +37,7 @@ fun dictionaryPage(host: SettingsHost): PageContent {
 
         addView(ctx.section("Start over"))
         addView(ctx.button("Forget everything learned") { confirmForget(ctx) { render() } })
-        addView(ctx.note("Deletes your saved words and everything learned from your typing, in every language."))
+        addView(ctx.note("Deletes your saved words and everything learned from your typing, in every language, also which long-press options you pick most."))
     }
     // Back from the learned words, or from typing: the counts may have changed.
     return PageContent(root, onStart = { render() })
@@ -55,10 +56,20 @@ private fun confirmForget(ctx: Context, onDone: () -> Unit) {
         .setMessage("Your saved words and everything learned from your typing will be deleted from this phone. This cannot be undone.")
         .setNegativeButton("Cancel", null)
         .setPositiveButton("Forget") { _, _ ->
-            changeSavedWords(ctx) { UserWords.forgetAll(ctx.filesDir) }
+            forgetEverythingLearned(ctx)
             onDone()
         }
         .show()
+}
+
+/**
+ * Forgets everything the keyboard learned: the saved and learned words, the personal model, and how
+ * often each long-press option was picked (#120). The picks are kept in SharedPreferences, shared with
+ * the keyboard in this process, so it orders by the cleared table at its next long press.
+ */
+internal fun forgetEverythingLearned(ctx: Context) {
+    changeSavedWords(ctx) { UserWords.forgetAll(ctx.filesDir) }
+    LongPressPicks.of(ctx).clear()
 }
 
 /**
