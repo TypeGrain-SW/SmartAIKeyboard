@@ -1,0 +1,311 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.text.InputType
+import android.text.Selection
+import android.text.TextUtils
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SurroundingText
+import android.widget.EditText
+import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * How often a key reads the editor (#345): each read is a call into the app, about 15 ms in Telegram
+ * with power saving on, and a letter key used to make 7 to 10 of them. The keyboard types here into a
+ * real EditText through its own InputConnection, counted, and gets the selection reports the editor
+ * would send after each key.
+ *
+ * The other tests pin what the keys do (Shift at a sentence start, the corrector's context word,
+ * punctuation, Delete, text the app changed itself), so fewer reads change nothing the user sees.
+ */
+@RunWith(RobolectricTestRunner::class)
+class KeyEditorReadsTest {
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+    private lateinit var editor: CountingConnection
+    /** The `word` events of the autocorrect session: one per finished word. */
+    private val words = ArrayList<Map<String, Any?>>()
+    private var reportedStart = 0
+    private var reportedEnd = 0
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        service = keyboard.service
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        editor = CountingConnection(field.onCreateInputConnection(EditorInfo()))
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            packageName = TELEGRAM
+        }
+        // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
+        serviceField("mStartedInputConnection", editor)
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        idleUntil("the English dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        // The dictionary's arrival refreshed the strip; the field's own start is not counted.
+        idle()
+        val session = field("session") as AutocorrectSession
+        session.trace = { event, fields -> if (event == "word") words.add(fields.toMap()) }
+        editor.reads = 0
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    @Test
+    fun `a letter key reads the editor at most twice`() {
+        val reads = type("Hello there, my frien")
+        val letters = reads.filter { (key, _) -> key.single().isLetter() }
+        assertTrue("no letters typed", letters.size > 10)
+        val over = letters.filter { (_, n) -> n > MAX_READS_PER_KEY }
+        assertTrue("letter keys with more than $MAX_READS_PER_KEY editor reads: $over", over.isEmpty())
+        assertEquals("Hello there, my frien", field.text.toString())
+    }
+
+    @Test
+    fun `space and punctuation read the editor at most twice`() {
+        val reads = type("Hello there, my friend. ")
+        val others = reads.filter { (key, _) -> !key.single().isLetter() }
+        val over = others.filter { (_, n) -> n > MAX_READS_PER_KEY }
+        assertTrue("space or punctuation keys with more than $MAX_READS_PER_KEY editor reads: $over", over.isEmpty())
+    }
+
+    @Test
+    fun `a selection report reads the editor at most once`() {
+        type("Hello there")
+        val counted = ArrayList<Int>()
+        for (c in " my friend") {
+            pressQuietly(c)
+            editor.reads = 0
+            report()
+            counted.add(editor.reads)
+        }
+        assertTrue("selection reports with more than one read: $counted", counted.all { it <= 1 })
+    }
+
+    @Test
+    fun `shift follows the start of a sentence`() {
+        assertTrue("no capital at the start of the field", shiftOn())
+        type("Hi")
+        assertFalse("a capital in the middle of a word", shiftOn())
+        type(", ")
+        assertFalse("a capital after a comma", shiftOn())
+        type("you. ")
+        assertTrue("no capital after a full stop", shiftOn())
+        type("Ok")
+        assertFalse(shiftOn())
+        assertEquals("Hi, you. Ok", field.text.toString())
+    }
+
+    @Test
+    fun `the corrector gets the word before as context`() {
+        type("good morning to you ")
+        assertEquals(listOf("good", "morning", "to", "you"), words.map { it["typed"] })
+        assertEquals(listOf(BigramModel.START, "good", "morning", "to"), words.map { it["context"] })
+    }
+
+    @Test
+    fun `a typo is corrected by space and put back by delete`() {
+        type("a fsr ")
+        assertEquals("a far ", field.text.toString())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("a fsr", field.text.toString())
+    }
+
+    @Test
+    fun `punctuation sticks to the word and a comma gets its space`() {
+        type("hello ,")
+        assertEquals("hello,", field.text.toString())
+        type("world")
+        assertEquals("hello, world", field.text.toString())
+    }
+
+    @Test
+    fun `delete takes letters off the word being typed`() {
+        type("helo")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        type("llo ")
+        assertEquals("hello ", field.text.toString())
+        assertEquals(listOf("hello"), words.map { it["typed"] })
+    }
+
+    @Test
+    fun `a letter right after a word in the field picks it up again`() {
+        appSets("good morn")
+        type("ing ")
+        assertEquals("good morning ", field.text.toString())
+        assertEquals("morning", words.last()["typed"])
+        assertEquals("good", words.last()["context"])
+    }
+
+    @Test
+    fun `text the app changed is read again, reported or not`() {
+        type("hello ")
+        // The app puts its own text in (a draft, a formatting rule) and reports the new cursor.
+        appSets("Sure thing ")
+        assertFalse("a capital after a plain word", shiftOn())
+        type("pal ")
+        assertEquals("thing", words.last()["context"])
+        assertEquals("Sure thing pal ", field.text.toString())
+
+        // Again, with the report still on its way when the next key comes.
+        appSets("We met. ", report = false)
+        type("then ")
+        assertEquals(BigramModel.START, words.last()["context"])
+        assertEquals("We met. then ", field.text.toString())
+    }
+
+    @Test
+    fun `a cursor the app moved is where the next word goes`() {
+        type("one three ")
+        field.setSelection(4) // after "one ": the user taps there
+        report()
+        type("two ")
+        assertEquals("one two three ", field.text.toString())
+        assertEquals("one", words.last()["context"])
+    }
+
+    @Test
+    fun `caps mode read from the text matches the editor's`() {
+        val modes = listOf(
+            TextUtils.CAP_MODE_SENTENCES,
+            TextUtils.CAP_MODE_WORDS,
+            TextUtils.CAP_MODE_CHARACTERS,
+            TextUtils.CAP_MODE_SENTENCES or TextUtils.CAP_MODE_WORDS,
+        )
+        for (text in CAPS_TEXTS) for (mode in modes) {
+            val expected = TextUtils.getCapsMode(text, text.length, mode)
+            assertEquals("\"$text\" mode $mode", expected, capsModeBefore(text, whole = true, reqModes = mode))
+            // With the start of the text cut off, the answer is the same or "cannot tell".
+            for (cut in 1..text.length) {
+                val part = text.substring(cut)
+                val partial = capsModeBefore(part, whole = false, reqModes = mode)
+                if (partial != null) assertEquals("\"$text\" from $cut, mode $mode", expected, partial)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Types [text] key by key (a space is the space bar); returns each key with its editor reads. */
+    private fun type(text: String): List<Pair<String, Int>> = text.map { c -> c.toString() to press(keyFor(c)) }
+
+    private fun keyFor(c: Char) =
+        if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString())
+
+    /** One key, as the keys view sends it, then the editor's selection report; returns the key's reads. */
+    private fun press(event: DynamicKeyboardView.KeyEvent): Int {
+        editor.reads = 0
+        call("timedKey", event)
+        val reads = editor.reads
+        report()
+        idle()
+        return reads
+    }
+
+    /** A key with no selection report after it yet. */
+    private fun pressQuietly(c: Char) {
+        call("timedKey", keyFor(c))
+        idle()
+    }
+
+    /** The app replaces the whole text with [text], the cursor at its end. */
+    private fun appSets(text: String, report: Boolean = true) {
+        field.setText(text)
+        field.setSelection(text.length)
+        if (report) report()
+    }
+
+    /** What the editor tells the keyboard after a change: the selection and the composing region. */
+    private fun report() {
+        val text = field.text
+        val start = Selection.getSelectionStart(text)
+        val end = Selection.getSelectionEnd(text)
+        service.onUpdateSelection(
+            reportedStart, reportedEnd, start, end,
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        reportedStart = start
+        reportedEnd = end
+    }
+
+    private fun shiftOn(): Boolean {
+        val keys = field("dyn") as DynamicKeyboardView
+        val method = DynamicKeyboardView::class.java.getDeclaredMethod("isShiftActive").apply { isAccessible = true }
+        return method.invoke(keys) as Boolean
+    }
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any) {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        method.invoke(service, *args)
+    }
+
+    /** The editor's InputConnection, with every read counted. */
+    class CountingConnection(target: InputConnection) : InputConnectionWrapper(target, true) {
+        var reads = 0
+
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextBeforeCursor(n, flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextAfterCursor(n, flags) }
+        override fun getSelectedText(flags: Int): CharSequence? { reads++; return super.getSelectedText(flags) }
+        override fun getCursorCapsMode(reqModes: Int): Int { reads++; return super.getCursorCapsMode(reqModes) }
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? { reads++; return super.getExtractedText(request, flags) }
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+            reads++
+            return super.getSurroundingText(beforeLength, afterLength, flags)
+        }
+    }
+
+    private companion object {
+        const val TELEGRAM = "org.telegram.messenger"
+        /** #345: at most this many editor reads for a key on the usual path. */
+        const val MAX_READS_PER_KEY = 2
+
+        /** Text before the cursor for the caps-mode check: sentence ends, quotes, brackets, abbreviations. */
+        val CAPS_TEXTS = listOf(
+            "", " ", "  ", "\n", "a\n", "a\n  ", "word", "word ", "word  ", "word.", "word. ", "word.  ", "word? ",
+            "word! ", "word, ", "e.g. ", "i.e. x", "Mr. ", "U.S. ", "a. \"", "a. (", "a. \"(", "end.\" ", "end.) ",
+            "end.\") ", "(end.) ", "\"", "'", "(", "word '", "ok.\t", "3.5 ", "ok... ", "ok.. ", "а. ", "конец. ",
+            "x «", "end.» ", "...", ". ", ".", "abc.def. ", "abcdef. ", "a.b ", "\" ", "\") ",
+        )
+    }
+}
