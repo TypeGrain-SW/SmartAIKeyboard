@@ -761,6 +761,7 @@ class LlmKeyboardService : InputMethodService() {
         emojiJustInserted = false
         justSwapped = false
         session.reset()
+        lateCheckDue = false // the words it was for belong to the field before
         wordSlide = null
         languageNoted = false
         selStart = attribute?.initialSelStart ?: -1
@@ -904,6 +905,11 @@ class LlmKeyboardService : InputMethodService() {
         if (awaitingCursor) {
             awaitingCursor = false
             expectedCursor = newSelEnd
+            // The corrector came while this report was on its way (#285): the late check runs now, once.
+            if (lateCheckDue) {
+                lateCheckDue = false
+                if (checkLateWords()) showSuggestions(session.currentWord)
+            }
         } else if (session.hasPendingEdit && (newSelStart != expectedCursor || newSelEnd != expectedCursor)) {
             session.onCursorMoved()
         }
@@ -1212,19 +1218,26 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The language's corrector finished loading after [ms] (#285): the log says how long, and the words
-     * finished meanwhile are checked now (AutocorrectSession.onCorrectorReady). Not while the editor has
-     * yet to report the cursor after the last key: the next finished word checks them then.
+     * finished meanwhile are checked now ([checkLateWords]). While the editor has yet to report the
+     * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(loaded: Corrector?, ms: Long) {
         logEvent("corrector_ready", listOf("ms" to ms, "found" to (loaded != null)))
-        val ic = connection
-        if (ic != null && !awaitingCursor) {
-            ic.beginBatchEdit()
-            val changed = try { session.onCorrectorReady() } finally { ic.endBatchEdit() }
-            // Our own edit: the cursor update it brings is not the user moving the cursor.
-            if (changed) awaitingCursor = true
-        }
+        if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
+    }
+
+    /** The corrector came while the editor had yet to report the cursor: the late check runs after that report. */
+    private var lateCheckDue = false
+
+    /** Checks the words finished while the corrector loaded (AutocorrectSession.onCorrectorReady). True when the text changed. */
+    private fun checkLateWords(): Boolean {
+        val ic = connection ?: return false
+        ic.beginBatchEdit()
+        val changed = try { session.onCorrectorReady() } finally { ic.endBatchEdit() }
+        // Our own edit: the cursor update it brings is not the user moving the cursor.
+        if (changed) awaitingCursor = true
+        return changed
     }
 
     private val typingPrefs by lazy { TypingPrefs(this) }

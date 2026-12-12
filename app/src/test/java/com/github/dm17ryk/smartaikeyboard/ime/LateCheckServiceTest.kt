@@ -1,0 +1,180 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.text.InputType
+import android.text.Selection
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The keyboard's side of the late check (#285): the dictionary finishing to load while the editor has
+ * yet to report the cursor after the last key. The check waits for that report, then runs once.
+ */
+@RunWith(RobolectricTestRunner::class)
+class LateCheckServiceTest {
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+    private lateinit var info: EditorInfo
+    private lateinit var correctors: CorrectorRepository
+    private lateinit var english: Corrector
+    /** The `word` events of the autocorrect session. */
+    private val words = ArrayList<Map<String, Any?>>()
+    private var reportedStart = 0
+    private var reportedEnd = 0
+
+    @Before
+    fun setUp() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start("en")
+        service = keyboard.service
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        // What InputMethodService.doStartInput sets before onStartInput: the harness has no system to do it.
+        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        correctors = field("correctors") as CorrectorRepository
+        idleUntil("the English dictionary") { correctors.get("en") != null }
+        idle()
+        english = correctors.get("en")!!
+        (field("session") as AutocorrectSession).trace = { event, fields -> if (event == "word") words.add(fields.toMap()) }
+        // From here on the dictionary is "still loading" until [loaded].
+        loadedLang(null)
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    @Test
+    fun `with no cursor update pending the words are checked at once`() {
+        type("a fsr ")
+        assertEquals("a fsr ", field.text.toString())
+        loaded()
+        assertEquals("a far ", field.text.toString())
+        assertEquals(listOf("kept", "fixed"), lateEvents().map { it["late"] })
+    }
+
+    @Test
+    fun `a word finished right before the dictionary loads is checked after the cursor update`() {
+        type("a fsr")
+        pressQuietly(' ') // the editor has yet to report the cursor after Space
+        loaded()
+        assertEquals("not under a cursor update still on its way", "a fsr ", field.text.toString())
+        assertTrue(lateEvents().isEmpty())
+        report()
+        assertEquals("a far ", field.text.toString())
+        assertEquals(listOf("kept", "fixed"), lateEvents().map { it["late"] })
+    }
+
+    @Test
+    fun `the late check after the cursor update runs once`() {
+        type("a fsr")
+        pressQuietly(' ')
+        loaded()
+        report()
+        report() // the update the correction itself brings
+        report()
+        assertEquals("a far ", field.text.toString())
+        assertEquals(2, lateEvents().size)
+        // And it is undone like any correction.
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("a fsr", field.text.toString())
+    }
+
+    @Test
+    fun `a field switch before the cursor update drops the late check`() {
+        type("a fsr")
+        pressQuietly(' ')
+        loaded()
+        service.onFinishInput()
+        service.onStartInput(info, false)
+        report()
+        report()
+        assertEquals("a fsr ", field.text.toString())
+        assertTrue(lateEvents().isEmpty())
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun lateEvents() = words.filter { it["late"] != null }
+
+    /** The dictionary finishes loading: the repository has it, then tells the keyboard on the main thread. */
+    private fun loaded() {
+        loadedLang("en")
+        call("correctorLoaded", english, 5L)
+        idle()
+    }
+
+    private fun loadedLang(lang: String?) {
+        CorrectorRepository::class.java.getDeclaredField("loadedLang").apply { isAccessible = true }.set(correctors, lang)
+    }
+
+    private fun type(text: String) = text.forEach { press(keyFor(it)) }
+
+    private fun keyFor(c: Char) =
+        if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString())
+
+    /** One key, as the keys view sends it, then the editor's selection report. */
+    private fun press(event: DynamicKeyboardView.KeyEvent) {
+        call("timedKey", event)
+        report()
+        idle()
+    }
+
+    /** A key with no selection report after it yet. */
+    private fun pressQuietly(c: Char) {
+        call("timedKey", keyFor(c))
+        idle()
+    }
+
+    /** What the editor tells the keyboard after a change: the selection and the composing region. */
+    private fun report() {
+        val text = field.text
+        val start = Selection.getSelectionStart(text)
+        val end = Selection.getSelectionEnd(text)
+        service.onUpdateSelection(
+            reportedStart, reportedEnd, start, end,
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        reportedStart = start
+        reportedEnd = end
+        idle()
+    }
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any) {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        method.invoke(service, *args)
+    }
+}
