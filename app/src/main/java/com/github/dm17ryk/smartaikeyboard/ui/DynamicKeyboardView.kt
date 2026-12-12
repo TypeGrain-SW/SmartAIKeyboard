@@ -135,7 +135,7 @@ class DynamicKeyboardView(
     fun keyViewsIn(container: LinearLayout): List<View> = EntranceAnimator.keyRows(container).flatten()
 
     /** Told when an entrance had to be ended because it did not end by itself (#286); see [EntranceAnimator.onStalled]. */
-    var onEntranceStalled: ((phase: String, keys: Int) -> Unit)?
+    var onEntranceStalled: ((EntranceAnimator.Stall) -> Unit)?
         get() = entrance.onStalled
         set(value) { entrance.onStalled = value }
 

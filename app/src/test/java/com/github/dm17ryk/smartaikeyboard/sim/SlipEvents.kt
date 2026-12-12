@@ -38,7 +38,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_fallback`, `mlkit_start`, `translate_download` | IGNORED | app health and tools |
  * | `catalog_refresh`, `model_download` | IGNORED | the models catalogue fetched and model files downloaded (#327): outside typing |
  * | `style_own` | IGNORED | the Fix & style panel ran the user's own instruction (#328): its answer is only shown; Insert or Add puts it in later, with the panel in place of the keys |
- * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286): app health, the keys are in place after it |
+ * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286), with the animator's and the keys' window's state (#331): app health, the keys are in place after it |
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |

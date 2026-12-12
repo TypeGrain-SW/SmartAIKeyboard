@@ -125,6 +125,11 @@ object DumpScrubber {
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
+        // An entrance ended by its safety net (#286), and why it may not have ended by itself (#331).
+        "entrance_stall" to mapOf(
+            "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
+            "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+        ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
         "undo_kept" to mapOf(LANG),

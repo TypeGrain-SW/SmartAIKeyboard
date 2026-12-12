@@ -208,8 +208,9 @@ class LlmKeyboardService : InputMethodService() {
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         session.onWordChanged = { showSuggestions(it) }
         DebugLog.init(this)
-        // An entrance that had to be ended: its first frame never came, or it never finished (#286).
-        dyn.onEntranceStalled = { phase, keys -> DebugLog.event("entrance_stall", "phase" to phase, "keys" to keys) }
+        // An entrance that had to be ended: its first frame never came, or it never finished (#286), and
+        // what may have held it up: the animator, the keys' window, the animation scale (#331).
+        dyn.onEntranceStalled = { stall -> DebugLog.event("entrance_stall", *stall.fields().toTypedArray()) }
         // A keyboard start sends the crashes kept so far, if automatic crash reports are on (#248).
         CrashRelay.sendAtStart(this)
         // ...and the feedback messages that could not go when written (#278).
@@ -281,12 +282,21 @@ class LlmKeyboardService : InputMethodService() {
         super.onDestroy()
     }
 
+    /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
+    private var windowShown = false
+
     override fun onWindowShown() {
         super.onWindowShown()
+        // Android calls this on every show request, also while the keyboard is already shown: a tap in
+        // the field, or an app asking for the keyboard again after its field restarted (#331).
+        val opening = !windowShown
+        windowShown = true
         dyn.resumeLights()
-        // The keycaps snap on each time the keyboard opens (#49). Android calls this on every show, also
-        // with a panel open (a tap in the field), and the entrance must never hide a panel's views (#200).
-        if (KeysArea.canPlayEntrance(ensureKeysArea())) dyn.playEntrance()
+        // The keycaps snap on each time the keyboard opens (#49), never again while it stays shown: the
+        // keys are drawn already, so the entrance would start whenever something else redrew them, or
+        // never (#331). It must never hide a panel's views (#200).
+        val shows = ensureKeysArea()
+        if (opening && KeysArea.canPlayEntrance(shows)) dyn.playEntrance()
         // A while later the keys must be there to see (#286).
         mainHandler.removeCallbacks(keysCheck)
         mainHandler.postDelayed(keysCheck, KEYS_CHECK_MS)
@@ -341,6 +351,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        windowShown = false // the next show opens the keyboard again, with its entrance
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         logFieldText("hidden")
