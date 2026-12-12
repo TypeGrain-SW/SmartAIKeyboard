@@ -6,7 +6,7 @@ Three or more of the same letter at the end always count as drawn out. A doubled
 
 Test:
 - In a Russian chat, type `Даняяя` and press Space: it stays `Даняяя`, and `Даня` is offered first in the suggestions.
-- Type `ну дааа`, `Баа`, and in English `nooo`, `yesss`, `sooo`, and in Hebrew `כןןן`: each stays as typed.
+- Type `дааа`, `Баа`, and in English `nooo`, `yesss`, `sooo`, and in Hebrew `כןןן`: each stays as typed.
 - Type `helllo` and press Space: it becomes `hello`. Type `ссылкаа`: it becomes `ссылка`.
 - Type `too`, `see`, `книжка`, `ссора`: they stay as typed.
 
