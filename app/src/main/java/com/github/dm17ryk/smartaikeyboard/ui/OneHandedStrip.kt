@@ -63,8 +63,10 @@ class OneHandedStrip(context: Context) : LinearLayout(context) {
     /**
      * Puts [body] (the toolbar and the keys) and this strip side by side in [row] as [split] says, or
      * gives [body] the row and hides the strip when one-handed mode is off. A row wider than the keys
-     * may be (#264) keeps them in its middle: the room at each side is the row's own background, the
-     * keyboard's, and a touch there is the row's, which types nothing.
+     * may be (#264) keeps them in its middle. One-handed, the keys keep to their edge and this strip
+     * to them; a row wider than both (#268) keeps the rest past the strip, on the side away from the
+     * keys. That spare room is the row's own background, the keyboard's, and a touch there is the
+     * row's, which types nothing.
      */
     fun place(row: LinearLayout, body: View, split: OneHanded.Split) {
         (parent as? ViewGroup)?.takeIf { it !== row }?.removeView(this)
@@ -76,9 +78,12 @@ class OneHandedStrip(context: Context) : LinearLayout(context) {
             }
             return
         }
-        // Weights, not pixels: the shares follow the row's real width after padding.
+        // Weights, not pixels: the shares follow the row's real width after padding. The spare room is
+        // the strip's margin on its far side, taken off the row before the weights share the rest.
         body.layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, split.keysPx.toFloat())
-        val lp = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, split.stripPx.toFloat())
+        val lp = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, split.stripPx.toFloat()).apply {
+            if (split.stripFirst) leftMargin = split.sparePx else rightMargin = split.sparePx
+        }
         // Moved only when it is not already on the wanted side; otherwise only its share changes.
         val onWantedSide = parent === row && row.indexOfChild(this) == (if (split.stripFirst) 0 else row.childCount - 1)
         if (onWantedSide) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  saveReport, claimIssue, setIssue, releaseIssueClaim, deleteReportsBefore, dropStoredDump,
+  saveReport, claimIssue, setIssue, releaseIssueClaim, deleteReportsBefore, dropStoredDump, dumpsWaiting, dropDumpsBefore,
   takePendingVersions, restorePendingVersions,
   CLAIM_TIMEOUT_MS, MAX_VERSIONS, MAX_DUMPS_PER_SIGNATURE, MAX_NEW_ISSUES_PER_DAY,
 } from '../src/store.js';
@@ -154,6 +154,24 @@ test('a dump can be dropped from a stored report once it is safe elsewhere', asy
   const payload = JSON.parse(db.query('SELECT payload FROM reports')[0].payload);
   assert.equal('dump' in payload, false);
   assert.equal(payload.kind, 'java');
+});
+
+test('dumps still waiting in D1 are listed oldest first since a time, and old ones dropped (#257)', async () => {
+  const db = fakeD1();
+  await save(db, { id: 'old', received: NOW - 40 * DAY_MS, report: javaReport({ dump: 'Old' }) });
+  await save(db, { id: 'a', received: NOW - 2 * DAY_MS, report: javaReport({ dump: 'A' }) });
+  await save(db, { id: 'none', received: NOW - DAY_MS });
+  await save(db, { id: 'b', received: NOW, report: javaReport({ dump: 'B' }) });
+  const since = NOW - 30 * DAY_MS;
+  const waiting = await dumpsWaiting(db, since, 10);
+  assert.deepEqual(waiting.map((w) => [w.id, w.signature, w.received, w.report.dump]), [['a', SIG, NOW - 2 * DAY_MS, 'A'], ['b', SIG, NOW, 'B']]);
+  assert.deepEqual((await dumpsWaiting(db, since, 1)).map((w) => w.id), ['a']);
+  assert.equal(await dropDumpsBefore(db, since), 1);
+  const payload = (id) => JSON.parse(db.query('SELECT payload FROM reports WHERE id = ?', id)[0].payload);
+  assert.equal('dump' in payload('old'), false);
+  assert.equal(payload('old').kind, 'java');
+  assert.equal(payload('a').dump, 'A');
+  assert.equal(await dropDumpsBefore(db, since), 0);
 });
 
 test('a failed report insert changes no counts (one transaction)', async () => {

@@ -35,7 +35,7 @@ Once Typegrain is turned on and chosen, Settings opens **Help make Typegrain bet
 - **Turn it on** opens **Help & feedback** and points to the switch **Send crash reports automatically**. Tap it, read what a report holds, and tap **Turn on**. A crash is then sent the next time the app or the keyboard starts.
 - **Skip** or **Done** leaves it off. If the keyboard crashes, Settings shows the card **Typegrain stopped unexpectedly** the next time it opens. **Report** sends that one crash (it asks once first), **Open on GitHub** posts it from your own GitHub account, and **Dismiss** deletes it.
 
-A crash report holds the phone model, the Android version, the app version, the lines of code that failed and a small dump (memory, temperature, keyboard language). It never holds anything you typed. It needs no account: it goes through the developer's crash relay, which opens a public GitHub issue without the dump. The dump goes only to the developer's private repository and is deleted within 30 days. The relay keeps no IP address.
+A crash report holds the phone model, the Android version, the app version, the lines of code that failed and a small dump (memory, temperature, keyboard language). It never holds anything you typed. It needs no account: it goes through the developer's crash relay, which opens a public GitHub issue without the dump. The dump stays private in the relay's own storage, never in a repository, and is deleted once processed, within 30 days. The relay keeps no IP address.
 
 **To change it later:** **Settings > Help & feedback**, section **Crash reports**:
 - **Send crash reports automatically**: off by default.
