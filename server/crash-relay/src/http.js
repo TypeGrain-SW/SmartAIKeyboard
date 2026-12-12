@@ -1,5 +1,6 @@
-// Small HTTP helpers for the relay (#248, #278, #336). The request's address headers are never read
-// here; only the logs upload (logs-relay.js) reads the address, to hash it for its daily limit.
+// Small HTTP helpers for the relay (#248, #278, #336, #257). The request's address headers are never
+// read here; only the logs upload (logs-relay.js), the dev APK download (dev-relay.js) and the dumps
+// read path (dumps-relay.js) read the address, each only to hash it for a limiter.
 
 /** A JSON response that is never cached. */
 export function json(status, body, headers = {}) {
@@ -91,6 +92,32 @@ export async function readBytesCapped(request, maxBytes) {
     offset += chunk.byteLength;
   }
   return { tooLarge: false, bytes };
+}
+
+/** SHA-256 of [bytes] (or of [bytes]' UTF-8 when it is a string), 64 hex digits. */
+export async function sha256Hex(bytes) {
+  const data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** True when [limiter] lets [key] through; a missing binding (local runs) lets everything through. */
+export async function allowed(limiter, key) {
+  if (!limiter) return true;
+  const { success } = await limiter.limit({ key });
+  return success;
+}
+
+/**
+ * Checks the read secret of the developer's read paths (#336 logs, #257 dumps): the header
+ * `Authorization: Bearer <LOGS_READ_TOKEN>`, compared in constant time. Null when it matches, else the
+ * 401 answer.
+ */
+export async function readAuthFailure(request, secret) {
+  const auth = request.headers.get('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : '';
+  if (await sameSecret(token, secret)) return null;
+  return codedError(401, 'unauthorized', 'a valid read token is needed', { 'www-authenticate': 'Bearer' });
 }
 
 /**
