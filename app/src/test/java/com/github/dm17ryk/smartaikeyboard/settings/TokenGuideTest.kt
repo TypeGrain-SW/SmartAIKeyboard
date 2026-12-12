@@ -27,7 +27,7 @@ class TokenGuideTest {
 
     /** Every word of the guide and the Debug page for [repo], pictures included. */
     private fun allText(guide: TokenGuide): String = (
-        listOf(guide.records, guide.never, guide.where, guide.stop, guide.tokenIntro, guide.guideIntro) +
+        listOf(guide.records, guide.never, guide.where, guide.stop, guide.devBuilds, guide.tokenIntro, guide.guideIntro) +
             guide.steps.flatMap { step ->
                 listOfNotNull(step.title, step.text, step.button, step.picture.address, TokenGuide.describe(step.picture)) +
                     step.picture.parts.map { it.toString() }
@@ -124,6 +124,16 @@ class TokenGuideTest {
         assertTrue(guide.where.contains("includes the words and text you type"))
         assertTrue(guide.where.contains("crash relay"))
         assertTrue(guide.tokenIntro.contains("Logs do not need it"))
+    }
+
+    @Test
+    fun `dev builds come from the relay with no token, and cannot update a release install (#338)`() {
+        val guide = TokenGuide()
+        assertTrue(guide.devBuilds.contains("crash relay, with no token"))
+        assertTrue(guide.devBuilds.contains("dev key"))
+        assertTrue(guide.devBuilds.contains("cannot update each other"))
+        assertTrue(guide.tokenIntro.startsWith("Needed only while the relay has no dev build"))
+        assertTrue(guide.stop.contains("Debug mode off also stops dev builds from the relay"))
     }
 
     @Test

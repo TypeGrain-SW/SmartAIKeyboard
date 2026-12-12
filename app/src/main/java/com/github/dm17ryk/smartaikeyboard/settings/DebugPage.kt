@@ -25,8 +25,9 @@ import java.util.concurrent.Executors
 /**
  * Debug mode: typing logs are recorded on the phone after the user agrees (#231), shared by any app
  * with Share logs, and sent through the crash relay once a day on an unmetered network (#336): the
- * consent to Debug mode covers it. A GitHub token, read-only on the private debug repository, only
- * installs new development builds from it.
+ * consent to Debug mode covers it. New development builds come from the crash relay while Debug mode
+ * is on (#338); a GitHub token, read-only on the private debug repository, installs them from there
+ * only when the relay has none.
  */
 fun debugPage(host: SettingsHost): PageContent {
     val ctx = host.activity
@@ -96,6 +97,8 @@ fun debugPage(host: SettingsHost): PageContent {
             },
         ))
         addView(ctx.button("Send logs now") { show("Sending…"); RelayLogs.uploadNow(ctx) { show(it) } })
+        addView(ctx.section("Dev builds"))
+        addView(ctx.note(texts.devBuilds))
         addView(ctx.section("GitHub token"))
         addView(ctx.note(texts.tokenIntro))
         val guide = SettingsPage.TOKEN_GUIDE
