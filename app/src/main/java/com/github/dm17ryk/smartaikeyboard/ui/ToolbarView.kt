@@ -8,7 +8,9 @@ import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -21,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.BarItem
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import kotlin.math.abs
 
 /**
  * The row above the keys (#80, #160). [ToolbarState] decides what it shows. With the tools grouped:
@@ -28,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
  * pinned tools, More, Hide). While a word is typed, the suggestion strip and the grid share the row.
  * With the tools not grouped, the pinned tools are always on the bar and the strip takes the whole row.
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
+ * The grabber (#25), which resizes the keyboard, is at the left of every bar.
  */
 class ToolbarView(context: Context) : LinearLayout(context) {
 
@@ -40,6 +44,19 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onPasteClip: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
+
+    /**
+     * The grabber (#25) is being dragged: [dyPx] is how far the finger moved from where it went down,
+     * up negative, on the screen (the bar itself moves as the keyboard grows). Called from the first
+     * move past the touch slop on, for every move.
+     */
+    var onResize: (dyPx: Float) -> Unit = {}
+
+    /**
+     * The drag ended: released after [dyPx] (the height to keep), or null when the system took the touch
+     * back (the height to give back). A tap, with no drag, calls neither.
+     */
+    var onResizeEnd: (dyPx: Float?) -> Unit = {}
 
     private var iconColor = 0xFFE0E0E0.toInt()
     private var accent = 0xFF4FC3F7.toInt()
@@ -60,6 +77,20 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private val pinButtons = HashMap<Tool, ImageView>()
     private val hide = button(R.drawable.ic_tb_hide, "Hide keyboard") { onHide() }
     private val fill = Space(context)
+
+    /**
+     * The grabber (#25, placed by #80): a few dots at the bar's left, on every bar. Dragging it up or
+     * down resizes the keyboard ([onResize], [onResizeEnd]); a tap does nothing. Its description says
+     * where the height slider is, the way to change the height without dragging.
+     */
+    private val grabber = ImageView(context).apply {
+        setImageResource(R.drawable.ic_tb_grabber)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        contentDescription = context.getString(R.string.resize_grabber_desc, context.getString(R.string.resize_height_slider))
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        setOnTouchListener(GrabberTouch())
+    }
     /** The suggestion strip, shown while a word is typed; see [setSuggestions]. */
     private var suggestions: View? = null
 
@@ -214,6 +245,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** Puts the items [state] asks for in its order; the views themselves are kept. */
     private fun relayout() {
         removeAllViews()
+        // Not one of the state's items: always first, whatever the bar shows.
+        addView(grabber, LayoutParams(dp(GRABBER_DP), LayoutParams.MATCH_PARENT))
         for (item in state.items(pinned, aiVisible)) {
             when (item) {
                 BarItem.Grid -> addView(grid, buttonParams())
@@ -247,6 +280,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         paint(more, toolsOpen)
         paint(close, false)
         paint(hide, false)
+        paint(grabber, false)
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
@@ -279,10 +313,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
-        val buttons = shown.filter { (it.layoutParams as LayoutParams).weight == 0f }
+        // The grabber keeps its own narrow width (#25): only the buttons share what is left.
+        val buttons = shown.filter { it !== grabber && (it.layoutParams as LayoutParams).weight == 0f }
         val needsRoom = shown.any { it !== fill && (it.layoutParams as LayoutParams).weight > 0f }
         if (buttons.isNotEmpty()) {
-            val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - if (needsRoom) dp(MIN_FLEX_DP) else 0
+            val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - dp(GRABBER_DP) -
+                if (needsRoom) dp(MIN_FLEX_DP) else 0
             val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
             val width = if (unbounded) dp(BUTTON_DP) else minOf(dp(BUTTON_DP), room / buttons.size).coerceAtLeast(1)
             // Set in place, without a new layout request: the measure below reads it right away.
@@ -295,8 +331,49 @@ class ToolbarView(context: Context) : LinearLayout(context) {
 
     private fun flexParams() = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
 
+    /**
+     * The grabber's drag (#25): a finger that goes down on it and moves past the touch slop up or down
+     * resizes the keyboard; one that lifts before that was a tap, which changes nothing. Distances are
+     * on the screen ([MotionEvent.getRawY]), as the bar moves with the keyboard's top.
+     */
+    private inner class GrabberTouch : OnTouchListener {
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downY = 0f
+        private var dragging = false
+
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+            val dy = event.rawY - downY
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.rawY
+                    dragging = false
+                    // The bar's parents must not take the drag for a scroll of their own.
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && abs(dy) > slop) {
+                        dragging = true
+                        feedback(v)
+                    }
+                    if (dragging) onResize(dy)
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragging) onResizeEnd(dy) else v.performClick()
+                    dragging = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) onResizeEnd(null)
+                    dragging = false
+                }
+            }
+            return true
+        }
+    }
+
     private companion object {
         const val BUTTON_DP = 52
+        /** The grabber's width: narrow, so the suggestions and the chip lose little of the row. */
+        const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
         const val MIN_FLEX_DP = 64
         const val SHOW_TOOLS = "Show tools"
