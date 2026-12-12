@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { issueTitle, issueBody, versionComment, dumpPath, dumpFile } from '../src/github.js';
+import { issueTitle, issueBody, versionComment, dumpFile } from '../src/github.js';
 import { deviceLine } from '../src/validate.js';
 import { githubClient } from '../src/github-api.js';
 import { fakeGithub } from './fakes.js';
@@ -89,8 +89,10 @@ test('the issue body lists the versions seen when there are others', () => {
   assert.doesNotMatch(issueBody(javaReport(), SIG, NOW), /Seen in versions/);
 });
 
-test('dumps go under crashes/relay/<signature>/<report id>.txt', () => {
-  assert.equal(dumpPath(SIG, 'r-1'), `crashes/relay/${SIG}/r-1.txt`);
+test('the issue body says the dump stays private with the relay, in no repository (#257)', () => {
+  const body = issueBody(javaReport({ dump: 'State' }), SIG, NOW);
+  assert.match(body, /kept privately by the relay/);
+  assert.doesNotMatch(body, /crashes\/relay|debug repo/);
 });
 
 test('the dump file holds the report head, the stack and the dump', () => {
@@ -119,15 +121,6 @@ test('the client comments on an issue', async () => {
   const [call] = github.of('comment');
   assert.equal(call.path, '/repos/owner/repo/issues/7/comments');
   assert.deepEqual(call.body, { body: 'hello' });
-});
-
-test('the client puts a file as base64 of its UTF-8 text', async () => {
-  const github = fakeGithub();
-  await githubClient({ fetch: github.fetch, token: 't' }).putFile('owner/private', 'crashes/relay/s/r.txt', 'שלום ✓', 'msg');
-  const [call] = github.of('file');
-  assert.equal(call.path, '/repos/owner/private/contents/crashes/relay/s/r.txt');
-  assert.equal(Buffer.from(call.body.content, 'base64').toString('utf8'), 'שלום ✓');
-  assert.equal(call.body.message, 'msg');
 });
 
 test('the client throws on a failed call', async () => {

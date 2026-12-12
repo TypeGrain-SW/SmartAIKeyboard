@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRelay, REPORT_DAYS, MAX_NEW_ISSUES_PER_DAY } from '../src/relay.js';
-import { MAX_DUMPS_PER_SIGNATURE } from '../src/store.js';
 import { LIMITS } from '../src/validate.js';
-import { fakeD1, brokenD1, fakeLimiter, fakeContext, fakeGithub } from './fakes.js';
+import { fakeD1, brokenD1, fakeLimiter, fakeContext, fakeGithub, fakeR2 } from './fakes.js';
 import { NOW, javaReport, nativeReport } from './samples.js';
 
 const URL_CRASH = 'https://crash-relay.example.workers.dev/v1/crash';
@@ -22,7 +21,6 @@ function setup({ github = fakeGithub(), env = {}, now = NOW } = {}) {
     GLOBAL_LIMITER: fakeLimiter(),
     GITHUB_TOKEN: 'test-token',
     ISSUE_REPO: 'TypeGrain-SW/SmartAIKeyboard',
-    DUMP_REPO: 'TypeGrain-SW/SmartAIKeyboard-debug',
     ...env,
   };
   /** Sends [body] (an object is sent as JSON) and waits for the GitHub work too. */
@@ -123,28 +121,6 @@ test('versions seen before the issue opened are in its body, not in comments', a
   assert.equal(github.of('comment').length, 0);
 });
 
-test('the dump goes to the private repo under the signature and report id', async () => {
-  const { send, github } = setup();
-  const { json } = await send(javaReport({ dump: 'State\nbattery: 80%' }));
-  const [call] = github.of('file');
-  assert.match(call.path, new RegExp(`^/repos/TypeGrain-SW/SmartAIKeyboard-debug/contents/crashes/relay/${json.signature}/r-\\d+\\.txt$`));
-  assert.match(Buffer.from(call.body.content, 'base64').toString('utf8'), /battery: 80%/);
-});
-
-test('the dump uses DUMP_TOKEN when it is set, the issue GITHUB_TOKEN', async () => {
-  const { send, github } = setup({ env: { DUMP_TOKEN: 'dump-token' } });
-  await send(javaReport({ dump: 'State' }));
-  assert.equal(github.of('file')[0].headers.get('authorization'), 'Bearer dump-token');
-  assert.equal(github.of('issue')[0].headers.get('authorization'), 'Bearer test-token');
-});
-
-test('with DUMP_TOKEN alone, the dump is still uploaded', async () => {
-  const { send, github } = setup({ env: { GITHUB_TOKEN: undefined, DUMP_TOKEN: 'dump-token' } });
-  await send(javaReport({ dump: 'State' }));
-  assert.equal(github.of('file').length, 1);
-  assert.equal(github.of('issue').length, 0);
-});
-
 test('no dump, no file', async () => {
   const { send, github } = setup();
   await send(javaReport());
@@ -164,11 +140,12 @@ test('a GitHub failure keeps the report, and the next report retries the issue',
   assert.equal(env.DB.query('SELECT issue_number FROM signatures')[0].issue_number, 300);
 });
 
-test('a failed dump upload does not stop the issue', async () => {
-  const github = fakeGithub({ failing: ['file'] });
-  const { send } = setup({ github });
+test('a failed dump write does not stop the issue (#257: the dump goes to R2, dumps-relay.test.js)', async () => {
+  const github = fakeGithub();
+  const { send } = setup({ github, env: { LOGS: fakeR2({ failing: ['put'] }) } });
   await send(javaReport({ dump: 'State' }));
   assert.equal(github.of('issue').length, 1);
+  assert.equal(github.of('file').length, 0);
 });
 
 test('without a GitHub token the report is still stored', async () => {
@@ -294,21 +271,6 @@ test('an old signature that gets its issue late counts against that day', async 
   assert.equal(openedIssues(env), MAX_NEW_ISSUES_PER_DAY);
   await send(javaReport({ stack: bugStack('new') }));
   assert.equal(openedIssues(env), MAX_NEW_ISSUES_PER_DAY);
-});
-
-test('an uploaded dump is dropped from D1; a failed one is kept there', async () => {
-  const uploaded = setup();
-  await uploaded.send(javaReport({ dump: 'State' }));
-  assert.equal('dump' in JSON.parse(uploaded.env.DB.query('SELECT payload FROM reports')[0].payload), false);
-  const failed = setup({ github: fakeGithub({ failing: ['file'] }) });
-  await failed.send(javaReport({ dump: 'State' }));
-  assert.equal(JSON.parse(failed.env.DB.query('SELECT payload FROM reports')[0].payload).dump, 'State');
-});
-
-test('only the first dumps of a signature are uploaded', async () => {
-  const { send, github } = setup();
-  for (let i = 0; i <= MAX_DUMPS_PER_SIGNATURE; i++) await send(javaReport({ dump: 'State' }));
-  assert.equal(github.of('file').length, MAX_DUMPS_PER_SIGNATURE);
 });
 
 test('an unexpected failure answers 500 without details', async () => {

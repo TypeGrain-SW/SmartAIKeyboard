@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
+import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
@@ -27,6 +28,8 @@ class BackupRulesTest {
     private val privateData = setOf(
         "file:${UserWords.DICT_DIR}",
         "file:${UserWords.PERSONAL_DIR}",
+        // How often each long-press option was picked (#120): learned from typing too.
+        "sharedpref:${LongPressPicks.FILE}.xml",
         "file:${DebugLog.DIR}",
         "sharedpref:${DebugPrefs.FILE}.xml",
         // The debug install id (#231): a restored or new phone gets its own.
