@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import org.robolectric.Robolectric
 import org.robolectric.android.controller.ActivityController
@@ -147,6 +148,7 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
             imeOptions = EditorInfo.IME_ACTION_SEND
             packageName = "org.telegram.messenger"
         }
+        editorInfo = field
         inputStarted = true
         service.onStartInput(field, false)
         input = service.onCreateInputView()
@@ -160,6 +162,29 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         }
         screen.visibility = View.VISIBLE
     }
+
+    /**
+     * The app restarts its field while the keyboard stays shown (#331), as Instagram or Telegram do: the
+     * input view restarts, and the app asks for the keyboard again, which calls onWindowShown again
+     * (InputMethodService.showWindow calls it on every show request, also while shown).
+     */
+    fun restartField() {
+        val field = editorInfo ?: error("start the keyboard first")
+        service.onStartInputView(field, true)
+        service.onWindowShown()
+    }
+
+    /** The keyboard hidden and opened again in the same field, as a phone does it. */
+    fun hideAndShow() {
+        val field = editorInfo ?: error("start the keyboard first")
+        service.onWindowHidden()
+        service.onFinishInputView(false)
+        service.onStartInputView(field, false)
+        service.onWindowShown()
+    }
+
+    /** The keys view of the service ([DynamicKeyboardView]): its entrance and stall log. */
+    val keyboardView: DynamicKeyboardView get() = field("dyn") as DynamicKeyboardView
 
     /** The digits page ("123"). */
     fun showDigits() = showMode("NUM")
