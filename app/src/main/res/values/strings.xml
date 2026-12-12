@@ -133,7 +133,7 @@
     <string name="help_us_step_fixed_desc">Step 3: the same phone, updated, with a check mark: the keyboard works again.</string>
     <string name="help_us_crash_why">With crash reports on, we can fix crashes you never have to describe. Each fix reaches everyone who types with Typegrain, in every language.</string>
     <string name="help_us_sent">Sent: the phone model and Android version, the app version, the lines of code where it failed, and a few facts about the app then (memory, temperature, the keyboard language).</string>
-    <string name="help_us_never">Never sent: anything you type, in any mode.</string>
+    <string name="help_us_never">A crash report never holds anything you type, in any mode.</string>
     <string name="help_us_privacy">Privacy policy</string>
     <string name="help_us_privacy_desc">Everything the app keeps and sends, in full</string>
     <string name="help_us_turn_on">Turn it on</string>

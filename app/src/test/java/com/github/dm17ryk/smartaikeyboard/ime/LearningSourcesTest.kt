@@ -53,8 +53,15 @@ class LearningSourcesTest {
         assertEquals(3, store.get("зюзяка")!!.count) // the uses before it joined count too
     }
 
+    /** The word was kept in an earlier message, which confirms it for an edit, an undo or a pick (#89). */
+    private fun keptBefore(word: String) {
+        commit(word)
+        learner.finish(word)
+    }
+
     @Test
     fun `a word the user edited a typo into is learned as edited`() {
+        keptBefore("зюзяка")
         commit("зюзякв")
         learner.finish("зюзяка")
         assertEquals(WordSource.EDITED, store.get("зюзяка")!!.source)
@@ -62,6 +69,7 @@ class LearningSourcesTest {
 
     @Test
     fun `a reverted correction is learned as an undo`() {
+        keptBefore("привкт")
         commit("привкт", "привет", corrected = true)
         learner.finish("привкт")
         assertEquals(WordSource.UNDO, store.get("привкт")!!.source)
@@ -88,6 +96,7 @@ class LearningSourcesTest {
             override fun textBefore(count: Int): CharSequence = text.takeLast(count)
         }
         val session = AutocorrectSession(editor) { ru }
+        keptBefore("клавиаткрв")
         "клавиаткрв".forEach { session.onLetter(it.toString()) }
         session.onSpace()
         session.onBackspace { editor.deleteBefore(1) } // undoes the correction

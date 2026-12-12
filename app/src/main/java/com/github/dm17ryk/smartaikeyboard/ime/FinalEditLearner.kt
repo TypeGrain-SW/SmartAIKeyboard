@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -39,7 +40,9 @@ data class CommittedWord(
  *   user's finger lands on each key;
  * - a word the user changed by hand to a close one is a typo of theirs ("тв" -> "ты"): remembered,
  *   and it also tells whether auto-correction should have acted (bolder) or should not have (gentler);
- * - an unknown word kept as typed several times joins the user's dictionary.
+ * - an unknown word kept as typed several times joins the user's dictionary; a word the user edited
+ *   a typo into, or put back over a correction, joins once an earlier message confirmed it, and
+ *   nothing that does not look like a word joins ([LearnRule], #89).
  * Pure Kotlin: the service feeds it the field text; tests feed it strings.
  */
 class FinalEditLearner(private val corrector: () -> Corrector?) {
@@ -113,6 +116,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val finalWritten = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS).map { it.value }
         val finalCapital = finalWritten.map(::hasCapital)
 
+        // How often each word was kept before this message: an edit or a revert learns a word only
+        // once an earlier message confirmed it (#89), however often this one has it.
+        val countsBefore = entries.mapTo(LinkedHashSet()) { it.model }.associateWith { m -> finalTokens.associateWith(m::wordCount) }
+        fun usesBefore(model: PersonalModel, word: String): Double = countsBefore[model]?.get(word) ?: 0.0
+
         val matches = align(typedTokens.map { it.first }, finalTokens)
         countCompounds(finalText, typedTokens, matches)
         for ((ti, fi) in matches) {
@@ -125,7 +133,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         for ((ti, fi) in replaced) {
             val (token, entry) = typedTokens[ti]
             val model = entry.model
-            if (fix(entry, token, finalTokens[fi], finalCapital[fi], previousOf(fi), model, learnPair = true)) changed += model
+            val final = finalTokens[fi]
+            if (fix(entry, token, final, finalCapital[fi], previousOf(fi), model, usesBefore(model, final), learnPair = true)) changed += model
         }
         // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = matches.mapTo(HashSet()) { it.first } + replaced.map { it.first }
@@ -142,8 +151,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
                 typedTokens[tj].second !== entry && (isClose(typed, final) || (entry.word.corrected && final == typed))
             } ?: continue
             val fi = finalOf.getValue(retyped)
+            val final = finalTokens[fi]
             // The retyped word was already counted as kept.
-            if (fix(entry, token, finalTokens[fi], finalCapital[fi], previous = null, model = model, learnPair = false)) changed += model
+            val uses = usesBefore(model, final)
+            if (fix(entry, token, final, finalCapital[fi], previous = null, model = model, usesBefore = uses, learnPair = false)) changed += model
         }
         changed.forEach(onModelChanged)
     }
@@ -208,7 +219,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             if (touches != null && touches.size == word.length) {
                 word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it) } }
             }
-        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT) {
+        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
             c.addUserWord(counted, WordSource.TYPED)
             trace("learn_word", listOf("word" to counted, "count" to model.wordCount(counted)))
         }
@@ -216,11 +227,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /**
      * The user replaced [token] (from [entry]) with [final]; returns whether anything was learned.
-     * [finalCapital]: [final] has a capital in the text. [learnPair] false: [final] was already
-     * counted as a kept word.
+     * [finalCapital]: [final] has a capital in the text. [usesBefore]: how often [final] was kept
+     * before this message; one edit or revert adds it to the user's words only when an earlier
+     * message confirmed it ([LearnRule], #89). [learnPair] false: [final] was already counted as a kept word.
      */
     private fun fix(
-        entry: Entry, token: String, final: String, finalCapital: Boolean, previous: String?, model: PersonalModel, learnPair: Boolean,
+        entry: Entry, token: String, final: String, finalCapital: Boolean, previous: String?, model: PersonalModel,
+        usesBefore: Double, learnPair: Boolean,
     ): Boolean {
         val w = entry.word
         if (w.committed.contains(' ') || w.typed.contains(' ')) return false // splits and merges
@@ -235,19 +248,21 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             model.learnWord(previous, final)
             noteUsed(entry, final)
         }
+        val confirmed = LearnRule.confirmed(final, usesBefore)
         if (w.corrected && final == typed) {
-            // Reverted the keyboard's correction: the typed word was right.
+            // Reverted the keyboard's correction: the typed word was right. A dictionary word is kept
+            // as typed at once; an unknown one joins once confirmed.
             model.learnRejectedCorrection(typed, token)
-            c?.addUserWord(final, WordSource.UNDO)
-            trace("learn_revert", listOf("typed" to typed, "corrected" to token) + about)
+            val added = c != null && (confirmed || c.isKnown(final)) && c.addUserWord(final, WordSource.UNDO)
+            trace("learn_revert", listOf("typed" to typed, "corrected" to token, "added" to added) + about)
         } else {
             model.learnFix(typed, final)
             // The keyboard left a typo alone: it should have been bolder.
             if (!w.corrected && !w.picked) model.learnMissedCorrection()
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
-            if (c != null && !c.isKnown(final)) c.addUserWord(final, WordSource.EDITED)
-            trace("learn_fix", listOf("typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected, "forgotten" to forgotten) + about)
+            val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
+            trace("learn_fix", listOf("typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected, "forgotten" to forgotten, "added" to added) + about)
         }
         return true
     }
