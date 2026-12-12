@@ -166,7 +166,8 @@ class DynamicKeyboardView(
     var bottomInsetPx: Int = 0
 
     /**
-     * One-handed mode (#30): the width in px the keys get, the same share the side strip leaves them
+     * The width in px the keys get when narrower than the screen: in one-handed mode (#30) the share the
+     * side strip leaves them, on a wide screen the widest they may be (#264)
      * ([com.github.dm17ryk.smartaikeyboard.ime.OneHanded.Split.keysWidthPx]); 0 = the whole screen width.
      * Gaps and vibration are rated against a letter of this narrower row; takes effect on the next build.
      */
@@ -183,7 +184,7 @@ class DynamicKeyboardView(
 
     /** The width of one letter's cell in a full row of keys. */
     private fun letterCellPx(): Int =
-        (keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) / LETTERS_PER_ROW
+        (keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) / KeyboardSize.LETTERS_PER_ROW
 
     /** The case frame thickness in px for the current style. */
     fun caseFramePx(): Int = KeyboardSize.caseFramePx(style, density)
@@ -264,6 +265,18 @@ class DynamicKeyboardView(
     // ---------- настройки режима (минимальные поля, без изменения моделей) ----------
     /** Shows the emoji key next to the mode switch in the bottom row. */
     var emojiKey: Boolean = true
+
+    /**
+     * The page is the 123 or the symbols page, not letters: it shows the comma and period keys whatever
+     * [KeyboardStyle.commaKey] and [KeyboardStyle.periodKey] say, so they stay one tap away (#119).
+     */
+    var symbolPage: Boolean = false
+
+    /** Whether the bottom row shows the comma key: always on [symbolPage], on letters as the user chose. */
+    private fun showsComma() = symbolPage || style.commaKey
+
+    /** Whether the bottom row shows the period key: always on [symbolPage], on letters as the user chose. */
+    private fun showsPeriod() = symbolPage || style.periodKey
 
     /** Нижний левый переключатель: текст и спецключ (обычно "123" или "ABC") */
     var bottomModeLabel: String = "123"
@@ -555,7 +568,7 @@ class DynamicKeyboardView(
     }
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
-        // Нижний ряд: [ 123/ABC ] [ SPACE ] [ ENTER ]
+        // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]
         val bottom = LinearLayout(context).apply {
             layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH).apply { topMargin = rowTop }
             orientation = LinearLayout.HORIZONTAL
@@ -563,9 +576,10 @@ class DynamicKeyboardView(
         }
         addModeBottomButton(bottom, bottomModeToggle, bottomModeLabel, fixedDp = MODE_KEY_DP, leftM = halfGap, rightM = halfGap)
         if (emojiKey) addSpecialFixedIcon(bottom, SpecialKey.EMOJI, R.drawable.ic_tb_emoji, fixedDp = EMOJI_KEY_DP, leftM = halfGap, rightM = halfGap)
-        addSpecialComa(bottom, fixedDp = 32, leftM = halfGap, rightM = halfGap)
+        // A key turned off (#119) is not built at all: the space bar, the one key with a weight, takes its room.
+        if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
-        addSpecialDot(bottom, fixedDp = 32, leftM = halfGap, rightM = halfGap)
+        if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = 64, leftM = halfGap, rightM = halfGap)
         container.addView(bottom)
     }
@@ -1127,10 +1141,10 @@ class DynamicKeyboardView(
         /** Bottom row: the mode switch ("123") and the emoji key next to it. */
         const val MODE_KEY_DP = 48
         const val EMOJI_KEY_DP = 40
+        /** The comma and period keys beside the space bar. */
+        const val PUNCT_KEY_DP = 32
         const val CORNER_ICON_DP = 12
         const val CORNER_GAP_DP = 2
-        /** About ten letters across a row: the cell other key sizes are rated against. */
-        const val LETTERS_PER_ROW = 10
         /** Where the colour of a theme's letters falls: Shift and Delete count as about 1.5 keys each. */
         const val EDGE_KEY_WIDTHS = 1.5f
         /** The narrowest a fixed-width bottom-row key (comma, dot, Enter) gets with narrow keys. */

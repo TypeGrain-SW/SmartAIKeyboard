@@ -55,6 +55,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
         addLongPressByUse(ctx)
+        addSpaceKeys(host)
         addStartLanguage(ctx)
         addOneHanded(ctx)
         addIncognito(ctx)
@@ -69,6 +70,15 @@ private fun LinearLayout.addLongPressByUse(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     addView(ctx.switch(ctx.getString(R.string.long_press_by_use), prefs.longPressByUse) { prefs.longPressByUse = it })
     addView(ctx.note(ctx.getString(R.string.long_press_by_use_note)))
+}
+
+/** The comma and period keys beside the space bar (#119): each on or off; the live keyboard below shows it. */
+private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
+    val ctx = host.activity
+    addView(ctx.section(ctx.getString(R.string.space_keys_section)))
+    addView(ctx.switch(ctx.getString(R.string.comma_key_switch), host.style.commaKey) { host.update(host.style.copy(commaKey = it)) })
+    addView(ctx.switch(ctx.getString(R.string.period_key_switch), host.style.periodKey) { host.update(host.style.copy(periodKey = it)) })
+    addView(ctx.note(ctx.getString(R.string.space_keys_note)))
 }
 
 /** Incognito (#36): the same switch as the Incognito tool on the keyboard. */

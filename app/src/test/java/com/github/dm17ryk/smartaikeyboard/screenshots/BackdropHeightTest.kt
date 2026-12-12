@@ -20,7 +20,8 @@ data class BackdropCase(val device: Device, val styleId: String, val style: Keyb
 /**
  * The photo frame in the settings (#163) is as high as the area the real keyboard draws behind its
  * keys, also where a short screen fits the rows (#263): a phone turned sideways, a small tablet turned
- * sideways and a short split screen, and where it does not (a phone held upright, a large tablet).
+ * sideways and a short split screen, and where it does not (a phone held upright, a large tablet). It
+ * is as wide as the keys, also where a turned screen keeps them narrower than its width (#264).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +44,8 @@ class BackdropHeightTest(private val case: BackdropCase) {
             val window = KeyboardWindow.area(keyboard.window)
             val expected = KeyboardSize.backdropHeightPx(case.style, metrics.density, window.heightPx, inset)
             assertEquals("$case: the frame's height against the keys'", expected, keys.height)
-            assertEquals("$case: the frame's width against the keys'", KeyboardSize.backdropWidthPx(window.widthPx, metrics.density), keys.width)
+            // On a turned screen the keys are narrower than the row and in its middle (#264): so is the frame.
+            assertEquals("$case: the frame's width against the keys'", KeyboardSize.backdropWidthPx(case.style, metrics.density, window), keys.width)
         }
     }
 
@@ -55,7 +57,7 @@ class BackdropHeightTest(private val case: BackdropCase) {
                 "default" to KeyboardStyle(),
                 "tall_wood" to KeyboardStyle(heightPct = 130, gapDp = 8, case = CaseLook.WOOD),
             )
-            val devices = listOf(Device.PHONE, Device.PHONE_LAND, Device.TABLET7_LAND, Device.TABLET10, Device.SPLIT)
+            val devices = listOf(Device.PHONE, Device.PHONE_LAND, Device.TABLET7_LAND, Device.TABLET10, Device.TABLET10_LAND, Device.SPLIT)
             return devices.flatMap { d -> styles.map { (id, s) -> BackdropCase(d, id, s) } }
         }
     }

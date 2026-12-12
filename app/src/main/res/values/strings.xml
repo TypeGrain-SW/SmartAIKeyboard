@@ -216,6 +216,11 @@
     <string name="feedback_waiting_try">Try now</string>
     <string name="feedback_waiting_delete">Delete</string>
     <string name="feedback_waiting_delete_desc">Delete the waiting message “%1$s”</string>
+    <!-- The comma and period keys beside the space bar (#119), on Typing; values-ru and values-iw have them too -->
+    <string name="space_keys_section">Beside the space bar</string>
+    <string name="comma_key_switch">Comma key</string>
+    <string name="period_key_switch">Period key</string>
+    <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
     <string name="emoticons_row_desc">Type :) to get 🙂, or put in 🙂 to get :)</string>

@@ -46,6 +46,12 @@ data class KeyboardStyle(
     val doubleSpacePeriod: Boolean = true,
     /** Hold the space bar and slide to move the cursor. */
     val spaceCursor: Boolean = true,
+    /**
+     * The comma key left of the space bar and the period key right of it, on the letters pages (#119);
+     * off, the space bar takes the key's room. The 123 and symbols pages always show both.
+     */
+    val commaKey: Boolean = true,
+    val periodKey: Boolean = true,
     /** Keys look and move like real mechanical keycaps (see [KeycapDrawable]). */
     val mechanical: Boolean = false,
     /** The body drawn around the keys. */
@@ -178,6 +184,8 @@ data class KeyboardStyle(
         AUTO_CAPS to autoCaps.toString(),
         DOUBLE_SPACE to doubleSpacePeriod.toString(),
         SPACE_CURSOR to spaceCursor.toString(),
+        COMMA_KEY to commaKey.toString(),
+        PERIOD_KEY to periodKey.toString(),
         MECHANICAL to mechanical.toString(),
         CASE to case.name,
         BACKDROP to backdrop.name,
@@ -231,6 +239,8 @@ data class KeyboardStyle(
         const val AUTO_CAPS = "auto_caps"
         const val DOUBLE_SPACE = "double_space_period"
         const val SPACE_CURSOR = "space_cursor"
+        const val COMMA_KEY = "comma_key"
+        const val PERIOD_KEY = "period_key"
         const val MECHANICAL = "mechanical"
         const val CASE = "case"
         const val BACKDROP = "backdrop"
@@ -304,6 +314,8 @@ data class KeyboardStyle(
                 autoCaps = bool(AUTO_CAPS, d.autoCaps),
                 doubleSpacePeriod = bool(DOUBLE_SPACE, d.doubleSpacePeriod),
                 spaceCursor = bool(SPACE_CURSOR, d.spaceCursor),
+                commaKey = bool(COMMA_KEY, d.commaKey),
+                periodKey = bool(PERIOD_KEY, d.periodKey),
                 mechanical = bool(MECHANICAL, d.mechanical),
                 case = KeyboardCase.byName(m[CASE]),
                 backdrop = Backdrop.byName(m[BACKDROP]),
