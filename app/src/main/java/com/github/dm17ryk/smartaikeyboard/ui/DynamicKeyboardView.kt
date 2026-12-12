@@ -248,6 +248,18 @@ class DynamicKeyboardView(
     /** Shows the emoji key next to the mode switch in the bottom row. */
     var emojiKey: Boolean = true
 
+    /**
+     * The page is the 123 or the symbols page, not letters: it shows the comma and period keys whatever
+     * [KeyboardStyle.commaKey] and [KeyboardStyle.periodKey] say, so they stay one tap away (#119).
+     */
+    var symbolPage: Boolean = false
+
+    /** Whether the bottom row shows the comma key: always on [symbolPage], on letters as the user chose. */
+    private fun showsComma() = symbolPage || style.commaKey
+
+    /** Whether the bottom row shows the period key: always on [symbolPage], on letters as the user chose. */
+    private fun showsPeriod() = symbolPage || style.periodKey
+
     /** Нижний левый переключатель: текст и спецключ (обычно "123" или "ABC") */
     var bottomModeLabel: String = "123"
     var bottomModeToggle: SpecialKey = SpecialKey.MODE_NUM
@@ -537,7 +549,7 @@ class DynamicKeyboardView(
     }
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
-        // Нижний ряд: [ 123/ABC ] [ SPACE ] [ ENTER ]
+        // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]
         val bottom = LinearLayout(context).apply {
             layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH).apply { topMargin = rowTop }
             orientation = LinearLayout.HORIZONTAL
@@ -545,9 +557,10 @@ class DynamicKeyboardView(
         }
         addModeBottomButton(bottom, bottomModeToggle, bottomModeLabel, fixedDp = MODE_KEY_DP, leftM = halfGap, rightM = halfGap)
         if (emojiKey) addSpecialFixedIcon(bottom, SpecialKey.EMOJI, R.drawable.ic_tb_emoji, fixedDp = EMOJI_KEY_DP, leftM = halfGap, rightM = halfGap)
-        addSpecialComa(bottom, fixedDp = 32, leftM = halfGap, rightM = halfGap)
+        // A key turned off (#119) is not built at all: the space bar, the one key with a weight, takes its room.
+        if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpaceBar(bottom, weight = 1f, leftM = halfGap, rightM = halfGap)
-        addSpecialDot(bottom, fixedDp = 32, leftM = halfGap, rightM = halfGap)
+        if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = 64, leftM = halfGap, rightM = halfGap)
         container.addView(bottom)
     }
@@ -1105,6 +1118,8 @@ class DynamicKeyboardView(
         /** Bottom row: the mode switch ("123") and the emoji key next to it. */
         const val MODE_KEY_DP = 48
         const val EMOJI_KEY_DP = 40
+        /** The comma and period keys beside the space bar. */
+        const val PUNCT_KEY_DP = 32
         const val CORNER_ICON_DP = 12
         const val CORNER_GAP_DP = 2
         /** About ten letters across a row: the cell other key sizes are rated against. */
