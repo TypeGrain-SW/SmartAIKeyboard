@@ -79,9 +79,10 @@ class ProperNouns(entries: List<Entry>) {
         /**
          * [entry]'s form for [word] when [word] is typed in lower case, or with only its first letter
          * a capital (the start of a sentence: "Youtube" -> "YouTube"); null when [word] already is
-         * the form, or has capitals of its own.
+         * the form, has capitals of its own, or has a period in it (an abbreviation: "i.e.").
          */
         internal fun written(word: String, entry: Entry): String? {
+            if ('.' in word) return null
             val rest = word.drop(1)
             val plain = word.firstOrNull()?.isLowerCase() == true || rest.isNotEmpty()
             if (!plain || rest != rest.lowercase() || word == entry.form) return null

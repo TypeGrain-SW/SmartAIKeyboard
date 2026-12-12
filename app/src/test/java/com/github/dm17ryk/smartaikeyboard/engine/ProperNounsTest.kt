@@ -189,6 +189,53 @@ class ProperNounsTest {
         assertEquals(listOf(false, true, false), words.map { it["capitalized"] })
     }
 
+    /** Types [text] into a fresh session with names on; returns the editor's text and the session's events. */
+    private fun typeEnglish(text: String, withNames: Boolean = true): Pair<String, List<Pair<String, Map<String, Any?>>>> {
+        val c = TestData.corrector("en", withNames = withNames)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        session.trace = { event, fields -> events += event to fields.toMap() }
+        text.forEach {
+            when {
+                it == ' ' -> session.onSpace()
+                it.isLetter() -> session.onLetter(it.toString())
+                else -> session.onSeparator(it.toString())
+            }
+        }
+        return editor.toString() to events
+    }
+
+    @Test
+    fun `letters separated by periods are an abbreviation, never a name`() {
+        for (text in listOf("i.e. ", "so i.e. this ", "e.g. ", "see paris.com ", "watch youtube.com ")) {
+            assertEquals(text, typeEnglish(text).first)
+        }
+        // One-letter parts the corrector itself may change ("m" -> "mm"): the names add nothing.
+        for (text in listOf("a.m. ", "u.s. ", "i.b.m. ")) {
+            assertEquals(text, typeEnglish(text, withNames = false).first, typeEnglish(text).first)
+        }
+        // The capital first put in is taken back, logged without the word.
+        val (_, events) = typeEnglish("i.e. ")
+        assertEquals(listOf(true), events.filter { it.first == "word" }.take(1).map { it.second["capitalized"] })
+        assertEquals(1, events.count { it.first == "name_lowered" })
+    }
+
+    @Test
+    fun `I before a period that ends the sentence keeps its capital`() {
+        assertEquals("so do I. ", typeEnglish("so do i. ").first)
+        assertEquals("so do I.", typeEnglish("so do i.").first)
+        assertEquals("it was Paris. ", typeEnglish("it was paris. ").first)
+        assertEquals("I am ", typeEnglish("i am ").first)
+    }
+
+    @Test
+    fun `a word with a period in it is never written as a name`() {
+        assertNull(madeUp.apply(result("zorvania.x"), 3) { false }.autoCorrection)
+        val auto = en.correct("i.e.", "so").autoCorrection
+        assertTrue("i.e. -> $auto", auto == null || auto.first().isLowerCase())
+    }
+
     @Test
     fun `a contraction of I gets its capital`() {
         val c = TestData.corrector("en", withNames = true)

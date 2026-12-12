@@ -141,6 +141,14 @@ class AutocorrectSession(
      */
     private class Head(val typed: String, val corrected: String, val apostrophe: String)
     private var head: Head? = null
+
+    /**
+     * A word just written as a name and ended by a period ("i" -> "I."), until the next key: a letter
+     * right after the period makes it an abbreviation or an address ("i.e.", "youtube.com"), and the
+     * word loses the name's capitals ([lowerNameBeforePeriod], #370). [id]: its `word` event's `n`.
+     */
+    private class NameAtPeriod(val typed: String, val committed: String, val id: Int)
+    private var nameAtPeriod: NameAtPeriod? = null
     /**
      * The word being typed continues letters already in the editor ("an" + "ything"): only part of
      * the word is known, so it is neither corrected nor merged.
@@ -221,6 +229,8 @@ class AutocorrectSession(
     }
 
     fun onLetter(text: String, touch: Touch? = null) {
+        if (word.isEmpty()) lowerNameBeforePeriod()
+        nameAtPeriod = null
         undo = null
         // ";P" is a smiley, ";Peter" after "ok ;" is not: a letter unglues a semicolon only when it makes
         // a whole emoticon; a nose ("-" of ";-)") when it may start one.
@@ -400,6 +410,7 @@ class AutocorrectSession(
     }
 
     fun onBackspace(deleteOne: () -> Unit) {
+        nameAtPeriod = null
         spaceDue = false
         colonTook = 0
         if (word.isNotEmpty()) {
@@ -581,6 +592,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         undo = null
         head = null
+        nameAtPeriod = null
         onWordChanged("")
     }
 
@@ -592,6 +604,7 @@ class AutocorrectSession(
     private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing) {
         val pending = head
         head = null
+        nameAtPeriod = null
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
             if (pending != null && finishContraction(pending, "", trailing)) return
@@ -657,6 +670,26 @@ class AutocorrectSession(
         if (correctable) onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
         undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
         previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out)).takeLast(MAX_MERGED - 1) else emptyList()
+        if (next == PERIOD && trailing.isEmpty() && auto != null && result?.capitalized == true) nameAtPeriod = NameAtPeriod(typed, out, id)
+    }
+
+    /**
+     * A letter typed right after "I." or "YouTube." ([nameAtPeriod]): the letters are an abbreviation
+     * or an address ("i.e.", "youtube.com"), not a name, so the word loses the name's capitals (#370).
+     */
+    private fun lowerNameBeforePeriod() {
+        val name = nameAtPeriod ?: return
+        nameAtPeriod = null
+        val shown = name.committed + PERIOD
+        if (target.textBefore(shown.length)?.toString() != shown) return
+        // The correction stays, only the name's capitals go: "Paris" for "parsi" becomes "paris",
+        // "Youtube" typed at a sentence's start keeps its first capital.
+        val lower = name.committed.lowercase()
+        val restored = if (name.typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
+        target.deleteBefore(shown.length)
+        target.commit(restored + PERIOD)
+        trace("name_lowered", listOf("n" to name.id))
+        onCommitted(CommittedWord(name.typed, restored, corrected = restored != name.typed, touches = null, replaces = 1, id = name.id))
     }
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
@@ -787,6 +820,7 @@ class AutocorrectSession(
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */
         private const val APOSTROPHES = "'’"
+        private const val PERIOD = "."
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
         /** Hebrew geresh and gershayim: part of a word, like a letter. */

@@ -11,9 +11,10 @@ Test:
 - Type `a turkey `: it stays `turkey`, and `Turkey` is offered above the keys while you type it.
 - Type `paris `, then press Delete right away: it goes back to `paris`. Type `paris ` again: it stays in lower case.
 - Type `в понедельник ` and `in english `: Russian stays `понедельник`, English becomes `English`.
+- Type `so do i. `: it becomes `so do I. `. Type `i.e. ` and `see youtube.com `: they stay in lower case.
 - Turn off Settings > Typing > Capitalize names, type `paris `: it stays `paris`.
 
 Watch for:
 - An ordinary word that gets a capital letter it should not have.
-- `i.e.` or another abbreviation starting with `I.` that you did not want.
+- An abbreviation or address with periods (`i.e.`, `e.g.`, `site.com`) that keeps a capital.
 - A name you typed in capitals, or with a capital in the middle, that is changed.
