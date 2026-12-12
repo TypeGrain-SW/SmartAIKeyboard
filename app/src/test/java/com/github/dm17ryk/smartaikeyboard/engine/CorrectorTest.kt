@@ -112,7 +112,8 @@ class CorrectorTest {
     @Test
     fun `a word that needs a slip more does not block a one-slip fix`() {
         // "Каома" at the start of a message (#247), "о" hit near "р" as on the phone (Карма -17.38,
-        // Карманы -15.26, Кармане -17.57, typed -21.95) and "м" a little towards "т". "Карта"
+        // Карманы -15.26, Кармане -17.57, typed -22.81: the letter model learns from the dictionary's
+        // words, -21.95 before #246 added forms) and "м" a little towards "т". "Карта"
         // needs that slip and one more, but is far more common: it scored within autoMargin of
         // "Карма", and the typo stayed. Completions longer by two letters never take part.
         val touches = listOf(null, null, Touch(-0.71f, 0f), Touch(0.2f, 0f), null)
@@ -120,7 +121,7 @@ class CorrectorTest {
         fun score(w: String) = r.suggestions.first { it.text == w }.score
         assertEquals(-17.38, score("Карма"), 0.02)
         assertEquals(-15.26, score("Карманы"), 0.02)
-        assertEquals(-21.95, r.typedScore, 0.02)
+        assertEquals(-22.81, r.typedScore, 0.02)
         assertTrue(r.suggestions.toString(), abs(score("Карта") - score("Карма")) < Corrector.Config().autoMargin)
         assertEquals(r.suggestions.toString(), "Карма", r.autoCorrection)
         assertNull(r.kept)
@@ -263,17 +264,19 @@ class CorrectorTest {
 
     @Test
     fun `the typed ending picks the form in english and hebrew too (#284)`() {
-        // "ruminate" is listed, "ruminated" is not: a slip in its ending (e -> w) is the past tense,
-        // not the base form, and the past tense typed right stays.
-        assertTrue(en.isKnown("ruminate"))
-        assertEquals(false, en.isKnown("ruminated"))
-        assertEquals("ruminated", en.correct("ruminatwd").autoCorrection)
+        // "pontificate" is listed, "pontificated" is not: a slip in its ending (e -> w) is the past
+        // tense, not the base form, and the past tense typed right stays. ("ruminated" was the
+        // example until #246 added it to the list.)
+        assertTrue(en.isKnown("pontificate"))
+        assertEquals(false, en.isKnown("pontificated"))
+        assertEquals("pontificated", en.correct("pontificatwd").autoCorrection)
         assertEquals("innovated", en.correct("innovatwd").autoCorrection)
-        assertNull(en.correct("ruminated").autoCorrection)
-        // Only the plural "נוירונים" is listed: the singular typed right stays.
-        assertEquals(false, he.isKnown("נוירון"))
-        assertTrue(he.isKnown("נוירונים"))
-        assertNull(he.correct("נוירון").autoCorrection)
+        assertNull(en.correct("pontificated").autoCorrection)
+        // Only the plural "צבעונים" is listed: the singular typed right stays. ("נוירון" was the
+        // example until #246 added it.)
+        assertEquals(false, he.isKnown("צבעון"))
+        assertTrue(he.isKnown("צבעונים"))
+        assertNull(he.correct("צבעון").autoCorrection)
     }
 
     @Test

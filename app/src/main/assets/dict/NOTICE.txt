@@ -28,6 +28,13 @@ Changes made here: kept words with count >= 20; removed likely subtitle typos
 glued pairs of function words, and Hebrew words ending in a non-final letter form.
 Added to en.txt: a few technical terms the subtitles lack (gpt, llm, ios, sql, css,
 json, apk), with counts like those of similar terms already in the list (api, cpu, usb).
+Filled holes (#246): words the count limit cut although the list keeps their other forms
+("безнаказанность" next to "безнаказанно" and "безнаказанным"). They come from the same 2018
+"full" lists, found with tools/dict_holes.py (a word needs several of its forms in the list and
+the corpus to have it at least 3 times in ru.txt, 5 in en.txt and he.txt; the English and Hebrew
+ones were also read through by hand). Their counts are estimated, not counted: the count of the
+rarest form they were found from, at most 3 times their corpus count and at least 20, the list's
+lowest count (so between 20 and 57); they are merged into each list in count order.
 Format: one "word<TAB>count" line per word.
 
 Common misspellings (#205): the lists still hold common misspellings with high counts
