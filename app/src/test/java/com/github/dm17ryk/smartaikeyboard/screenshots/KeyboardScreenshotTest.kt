@@ -1,11 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +23,9 @@ enum class KeyboardScreen(
     val keys: Boolean = true,
     /** The app of the field the keyboard opens in. */
     val app: String = KeyboardHarness.NOTES_APP,
+    /** The comma and period keys beside the space bar (#119), as set in Typing. */
+    val commaKey: Boolean = true,
+    val periodKey: Boolean = true,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -42,6 +48,18 @@ enum class KeyboardScreen(
     PICTURE_ART("picture_art", keys = false, app = "org.telegram.messenger"),
     /** Picture to art 128 columns wide without a code block (#300): the status line warns the lines may wrap. */
     PICTURE_ART_WIDE("picture_art_wide", keys = false),
+    /** The letters without the comma key (#119): the space bar reaches the emoji key. */
+    NO_COMMA("no_comma", commaKey = false),
+    /** The letters without the period key (#119): the space bar reaches Enter. */
+    NO_PERIOD("no_period", periodKey = false),
+    /** The letters without both (#119): the space bar fills the row between the emoji key and Enter. */
+    NO_COMMA_PERIOD("no_comma_period", commaKey = false, periodKey = false),
+    /** The same three on the Hebrew letters, right to left (#119). */
+    NO_COMMA_HE("no_comma_he", language = "he", commaKey = false),
+    NO_PERIOD_HE("no_period_he", language = "he", periodKey = false),
+    NO_COMMA_PERIOD_HE("no_comma_period_he", language = "he", commaKey = false, periodKey = false),
+    /** The 123 page with both turned off on the letters (#119): it keeps the comma and the period. */
+    DIGITS_NO_COMMA_PERIOD("digits_no_comma_period", commaKey = false, periodKey = false),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -65,6 +83,12 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     @Test
     fun keyboard() {
         applyScreen(case.device, case.look)
+        if (!case.screen.commaKey || !case.screen.periodKey) {
+            StylePrefs.save(
+                ApplicationProvider.getApplicationContext(),
+                KeyboardStyle(commaKey = case.screen.commaKey, periodKey = case.screen.periodKey),
+            )
+        }
         // Closed after the image, also when it or a check fails: the service's threads stop.
         KeyboardHarness(case.look).use { draw(it) }
     }
@@ -76,7 +100,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             app = case.screen.app,
         )
         when (case.screen) {
-            KeyboardScreen.DIGITS -> keyboard.showDigits()
+            KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD -> keyboard.showDigits()
             KeyboardScreen.SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI -> keyboard.openEmoji()
             KeyboardScreen.TOOLS -> keyboard.openTools()
@@ -163,7 +187,14 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                     listOf(Look.RTL_LARGE_FONT, Look.RTL_LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LETTERS_HE, d, it) }
             }
             // The rest on fewer devices, light and dark, so the images stay reviewable.
-            val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN)
+            // The bottom row without its comma, period or both (#119): English on a light phone, Hebrew
+            // right to left, and the 123 page that keeps them.
+            val spaceKeysEn = listOf(KeyboardScreen.NO_COMMA, KeyboardScreen.NO_PERIOD, KeyboardScreen.NO_COMMA_PERIOD, KeyboardScreen.DIGITS_NO_COMMA_PERIOD)
+            val spaceKeysHe = listOf(KeyboardScreen.NO_COMMA_HE, KeyboardScreen.NO_PERIOD_HE, KeyboardScreen.NO_COMMA_PERIOD_HE)
+            val spaceKeys = spaceKeysEn.map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                spaceKeysHe.map { KeyboardCase(it, Device.PHONE, Look.RTL) }
+            val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
+                spaceKeysEn + spaceKeysHe
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -179,7 +210,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys
         }
     }
 }
