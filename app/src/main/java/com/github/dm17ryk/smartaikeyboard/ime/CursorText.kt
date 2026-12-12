@@ -1,0 +1,246 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.text.InputType
+
+/**
+ * The text around the cursor, read from the editor once and shared by everything one key reads (#345).
+ * Each read is a call into the app, about 15 ms in Telegram with power saving on, and a letter used to
+ * read 7 to 10 times: the corrector's context, the strip, emoticons, emoji codes and Shift each asked.
+ *
+ * - Kept only [during] a key or a selection report, and forgotten when it ends: text the app changes
+ *   itself between keys (a draft, autofill, its own formatting) is always read again.
+ * - The first read takes a window of text ([BEFORE_WINDOW], [AFTER_WINDOW]); a reader that wants less
+ *   gets the end of it, exactly what the editor would give, and one that wants more reads again.
+ * - The keyboard's own edits in that time update it: a commit or composing text inserted at the cursor,
+ *   a delete next to it. An edit whose result is not sure (a key event, a selection, an editor action,
+ *   composing text that may not end at the cursor) forgets the text, and the next reader reads again.
+ * - Shift's caps mode comes from the same text ([capsModeBefore]) when it can tell from it.
+ *
+ * The composing text's length is followed across keys too, from the keyboard's own edits: an insert
+ * that replaces it is only modelled while that length is known. Main thread only.
+ */
+class CursorText {
+    /** Text on one side of the cursor as read: null when the editor gave none; [whole]: nothing more there. */
+    private class Side(val text: String?, val whole: Boolean)
+
+    private var depth = 0
+    private var before: Side? = null
+    private var after: Side? = null
+
+    /**
+     * How many characters of composing text the editor has: 0 for none, null when not known. A new
+     * field starts with none: the system finishes composing text when it closes a connection.
+     */
+    private var composing: Int? = 0
+
+    /** The composing text ends at the cursor: an edit of this key put it there, or the cursor was checked. */
+    private var composingAtCursor = false
+
+    /** True while a key or a selection report is handled: reads are shared. */
+    val active: Boolean get() = depth > 0
+
+    /** Runs [block] with reads shared; the text is forgotten when the outermost call ends. */
+    fun <T> during(block: () -> T): T {
+        if (depth == 0) forget()
+        depth++
+        try {
+            return block()
+        } finally {
+            depth--
+            if (depth == 0) forget()
+        }
+    }
+
+    /** The editor may have changed (a selection report): the next reader reads again. */
+    fun forget() {
+        before = null
+        after = null
+        composingAtCursor = false
+    }
+
+    /** A new field: nothing is known of its text, and it has no composing text yet. */
+    fun fieldStarted() {
+        forget()
+        composing = 0
+    }
+
+    /** Up to [n] characters before the cursor, as getTextBeforeCursor(n, 0) gives them; [read] asks the editor. */
+    fun before(n: Int, read: (Int) -> CharSequence?): CharSequence? {
+        if (!active || n < 0) return read(n)
+        val side = before?.takeIf { it.serves(n) } ?: readSide(n, BEFORE_WINDOW, read).also { before = it }
+        return side.text?.takeLast(n)
+    }
+
+    /** Up to [n] characters after the cursor, as getTextAfterCursor(n, 0) gives them; [read] asks the editor. */
+    fun after(n: Int, read: (Int) -> CharSequence?): CharSequence? {
+        if (!active || n < 0) return read(n)
+        val side = after?.takeIf { it.serves(n) } ?: readSide(n, AFTER_WINDOW, read).also { after = it }
+        return side.text?.take(n)
+    }
+
+    /**
+     * The caps mode at the cursor, as getCursorCapsMode([reqModes]) gives it: worked out from the text
+     * before the cursor when that text tells; otherwise [readCaps] asks the editor. [readBefore] reads
+     * that text when this key has not read it yet.
+     */
+    fun capsMode(reqModes: Int, readBefore: (Int) -> CharSequence?, readCaps: () -> Int): Int {
+        if (!active) return readCaps()
+        val side = before ?: readSide(BEFORE_WINDOW, BEFORE_WINDOW, readBefore).also { before = it }
+        val text = side.text ?: return readCaps()
+        return capsModeBefore(text, side.whole, reqModes) ?: readCaps()
+    }
+
+    private fun Side.serves(n: Int): Boolean = text == null || n <= text.length || whole
+
+    private fun readSide(n: Int, window: Int, read: (Int) -> CharSequence?): Side {
+        val want = maxOf(n, window)
+        val text = read(want)?.toString()
+        return Side(text, whole = text != null && text.length < want)
+    }
+
+    // ------------------------------------------------------------------ the keyboard's own edits
+
+    /** commitText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
+    fun committed(text: CharSequence, newCursorPosition: Int) {
+        replaceComposing(text.toString(), newCursorPosition)
+        composing = 0
+        composingAtCursor = false
+    }
+
+    /** setComposingText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
+    fun composed(text: CharSequence, newCursorPosition: Int) {
+        replaceComposing(text.toString(), newCursorPosition)
+        composing = text.length
+        composingAtCursor = active && newCursorPosition == 1
+    }
+
+    /**
+     * The edit puts [text] in place of the composing text, the cursor right after it. Known only when
+     * there is no composing text (it goes in at the cursor, in place of any selection) or the composing
+     * text ends at the cursor; the text after the cursor stays as it was.
+     */
+    private fun replaceComposing(text: String, newCursorPosition: Int) {
+        val replaced = composing
+        val known = newCursorPosition == 1 && replaced != null && (replaced == 0 || composingAtCursor)
+        if (!known) {
+            before = null
+            after = null
+            return
+        }
+        val side = before ?: return
+        val old = side.text ?: return
+        before = if (replaced!! <= old.length) Side(old.dropLast(replaced) + text, side.whole) else null
+    }
+
+    /** deleteSurroundingText([beforeLength], [afterLength]) was sent. */
+    fun deleted(beforeLength: Int, afterLength: Int) {
+        // With composing text the editor deletes around it, not around the cursor: read again.
+        if (composing != 0 || beforeLength < 0 || afterLength < 0) {
+            before = null
+            after = null
+            return
+        }
+        before = before?.shortened(beforeLength) { it.dropLast(beforeLength) }
+        after = after?.shortened(afterLength) { it.drop(afterLength) }
+    }
+
+    /** [count] characters gone from this side: null (read again) when it had fewer and may go on further. */
+    private inline fun Side.shortened(count: Int, cut: (String) -> String): Side? {
+        val old = text ?: return this
+        return if (count <= old.length || whole) Side(cut(old), whole) else null
+    }
+
+    /** finishComposingText() was sent: the text stays, none of it composing. */
+    fun finishedComposing() {
+        composing = 0
+        composingAtCursor = false
+    }
+
+    /** setComposingRegion was sent: the text stays; which of it is composing is not known here. */
+    fun regionSet() {
+        composing = null
+        composingAtCursor = false
+    }
+
+    /**
+     * The [count] characters right before the cursor were made the composing text, the cursor checked
+     * to be where the region was marked (see [regionCursor]).
+     */
+    fun composingBefore(count: Int) {
+        composing = count
+        composingAtCursor = active
+    }
+
+    /**
+     * An edit whose result is not modelled was sent: a key event, a selection, an editor action, a
+     * paste. The text is read again; composing text the editor had stays unknown, and none stays none.
+     */
+    fun unknownEdit() {
+        before = null
+        after = null
+        if (composing != 0) composing = null
+        composingAtCursor = false
+    }
+
+    companion object {
+        /**
+         * How much text before the cursor the first read of a key takes: more than any reader of a key
+         * wants (the corrector's and the phrases' context, a word picked up again, emoticons), so one
+         * read serves them all.
+         */
+        const val BEFORE_WINDOW = 256
+        /** Likewise after the cursor: a character, the rest of a word, an emoji sequence. */
+        const val AFTER_WINDOW = 64
+    }
+}
+
+/**
+ * The caps mode at the end of [text], the text before the cursor, as TextUtils.getCapsMode works it
+ * out (and so the editor's getCursorCapsMode); null when the answer depends on text before [text]:
+ * [whole] false, and the rule looks back to its first character.
+ */
+internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): Int? {
+    var mode = 0
+    if (reqModes and CAP_CHARACTERS != 0) mode = mode or CAP_CHARACTERS
+    if (reqModes and (CAP_WORDS or CAP_SENTENCES) == 0) return mode
+    // Back over opening punctuation.
+    var i = text.length
+    while (i > 0 && isOpening(text[i - 1])) i--
+    // The start of a paragraph, maybe after spaces.
+    var j = i
+    while (j > 0 && (text[j - 1] == ' ' || text[j - 1] == '\t')) j--
+    if (j == 0) return if (whole) mode or CAP_WORDS else null
+    if (text[j - 1] == '\n') return mode or CAP_WORDS
+    // Or the start of a word, when only that is asked.
+    if (reqModes and CAP_SENTENCES == 0) return if (i != j) mode or CAP_WORDS else mode
+    // A sentence starts only after a space.
+    if (i == j) return mode
+    // Back over closing punctuation.
+    while (j > 0 && isClosing(text[j - 1])) j--
+    if (j == 0) return if (whole) mode else null
+    val end = text[j - 1]
+    if (end != '.' && end != '?' && end != '!') return mode
+    if (end == '.') {
+        // A period in a word with another period ("e.g.") is an abbreviation.
+        var k = j - 2
+        while (k >= 0) {
+            val c = text[k]
+            if (c == '.') return mode
+            if (!Character.isLetter(c)) break
+            k--
+        }
+        if (k < 0 && !whole) return null
+    }
+    return mode or CAP_SENTENCES
+}
+
+private fun isOpening(c: Char): Boolean =
+    c == '"' || c == '\'' || Character.getType(c) == Character.START_PUNCTUATION.toInt()
+
+private fun isClosing(c: Char): Boolean =
+    c == '"' || c == '\'' || Character.getType(c) == Character.END_PUNCTUATION.toInt()
+
+/** TextUtils.CAP_MODE_*: the same values as these InputType flags. */
+private const val CAP_CHARACTERS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+private const val CAP_WORDS = InputType.TYPE_TEXT_FLAG_CAP_WORDS
+private const val CAP_SENTENCES = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES

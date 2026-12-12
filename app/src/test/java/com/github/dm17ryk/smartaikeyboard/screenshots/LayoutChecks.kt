@@ -35,6 +35,15 @@ object LayoutChecks {
     /** The code's own floor for a fixed-width bottom-row key (DynamicKeyboardView.MIN_BOTTOM_KEY_DP). */
     const val MIN_BOTTOM_KEY_DP = 16
 
+    /**
+     * A letter key's touch area is at most this many times as wide as it is tall (#264): the shape an
+     * upright screen gives its keys. A phone held upright is at about 0.75; the widest upright screen, a
+     * 10-inch tablet (800dp), at 1.46 in a row of ten letters and 1.62 in the row of nine. Turned
+     * sideways, a large tablet stretched them to 2.6 and a phone to 2.3 before the keyboard kept them
+     * this narrow.
+     */
+    const val MAX_LETTER_ASPECT = 1.7f
+
     /** Rounding: a view may stick out of its parent by this many px. */
     private const val SLACK_PX = 1
 
@@ -60,6 +69,10 @@ object LayoutChecks {
                 if (key.width < minWidth * density - SLACK_PX) {
                     problems += "$name: ${dp(key.width, density)}dp wide, less than $minWidth"
                 }
+                if (!bottomRow && isLetter(key) && key.width > MAX_LETTER_ASPECT * key.height + SLACK_PX) {
+                    problems += "$name: ${dp(key.width, density)}x${dp(key.height, density)}dp, more than " +
+                        "$MAX_LETTER_ASPECT times as wide as tall"
+                }
                 if (key is GapFrame && key.childCount > 0) problems += outside(key, listOf(key.getChildAt(0))).map { "$name: $it" }
                 problems += clipped(key).map { "row $r: $it" }
                 problems += texts(key).map { "row $r: $it" }
@@ -67,6 +80,11 @@ object LayoutChecks {
         }
         return problems
     }
+
+    /** A key that types one letter, digit or sign: its label is one character (Shift, Delete and "{&=" are not). */
+    private fun isLetter(key: View): Boolean = descendants(key)
+        .filterIsInstance<TextView>()
+        .any { tv -> tv.visibility == View.VISIBLE && tv.text.toString().let { it.isNotEmpty() && it.codePointCount(0, it.length) == 1 } }
 
     /**
      * Every key under [root] whose label shares the key with a hint or an icon in its corner (#266): the

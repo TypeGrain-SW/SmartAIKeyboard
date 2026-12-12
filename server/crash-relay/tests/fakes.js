@@ -112,7 +112,7 @@ export function fakeLimiter(allowed = Infinity) {
 
 /**
  * An R2 bucket in memory, for the calls the relay makes: put (with an `If-None-Match: *` condition),
- * head, get, list and delete (#336). [now] gives each object's upload time; [failing] names the calls
+ * head, get, list and delete (#336); each write gets a new ETag (#338). [now] gives each object's upload time; [failing] names the calls
  * that throw ("put", "head", "get", "list", "delete"); `puts` counts the writes made; `beforePut`, when
  * set, runs (and is awaited) at the start of every put, before its condition is checked.
  */
@@ -130,7 +130,11 @@ export function fakeR2({ now = () => Date.now(), failing = [] } = {}) {
     if (typeof value === 'string') return new TextEncoder().encode(value);
     return new Uint8Array(await new Response(value).arrayBuffer());
   };
-  const meta = (key, o) => ({ key, size: o.bytes.byteLength, uploaded: new Date(o.uploaded), httpMetadata: o.httpMetadata, customMetadata: o.customMetadata });
+  let version = 0;
+  const meta = (key, o) => ({
+    key, size: o.bytes.byteLength, uploaded: new Date(o.uploaded), httpMetadata: o.httpMetadata, customMetadata: o.customMetadata,
+    etag: o.etag, httpEtag: `"${o.etag}"`,
+  });
   const bucket = {
     objects,
     puts: 0,
@@ -140,7 +144,7 @@ export function fakeR2({ now = () => Date.now(), failing = [] } = {}) {
       if (bucket.beforePut) await bucket.beforePut(key);
       check('put');
       if (onlyIfAbsent(options.onlyIf) && objects.has(key)) return null;
-      const o = { bytes, uploaded: now(), httpMetadata: options.httpMetadata ?? {}, customMetadata: options.customMetadata ?? {} };
+      const o = { bytes, uploaded: now(), httpMetadata: options.httpMetadata ?? {}, customMetadata: options.customMetadata ?? {}, etag: `v${++version}` };
       objects.set(key, o);
       bucket.puts++;
       return meta(key, o);
