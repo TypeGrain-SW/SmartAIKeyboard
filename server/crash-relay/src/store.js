@@ -6,7 +6,7 @@ import { deviceLine } from './validate.js';
 export const CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 /** App versions listed per signature; later versions are neither listed nor commented on. */
 export const MAX_VERSIONS = 20;
-/** Reports of one signature that keep their dump; later dumps add little and fill D1 and the repo. */
+/** Reports of one signature that keep their dump; later dumps add little and fill D1 and R2. */
 export const MAX_DUMPS_PER_SIGNATURE = 10;
 /**
  * New public issues in any 24 hours at most, so crafted reports cannot flood the repo. Over the
@@ -102,9 +102,34 @@ export async function restorePendingVersions(db, signature, versions) {
   );
 }
 
-/** Drops the dump from report [id] in D1, once it is safe in the private repo. */
+/** Drops the dump from report [id] in D1, once it is safe in R2 (#257). */
 export async function dropStoredDump(db, id) {
   await db.prepare(`UPDATE reports SET payload = json_remove(payload, '$.dump') WHERE id = ?`).bind(id).run();
+}
+
+/**
+ * Up to [limit] reports received at or after [since] (ms) whose dump is still in D1 (its write to R2
+ * failed), oldest first: {id, signature, received, report}. A dump over MAX_DUMPS_PER_SIGNATURE is
+ * dropped as it arrives, so every dump still here is one to store.
+ */
+export async function dumpsWaiting(db, since, limit) {
+  const { results } = await db
+    .prepare(
+      `SELECT id, signature, received, payload FROM reports
+       WHERE received >= ? AND json_type(payload, '$.dump') IS NOT NULL ORDER BY received, id LIMIT ?`,
+    )
+    .bind(since, limit)
+    .all();
+  return results.map((row) => ({ id: row.id, signature: row.signature, received: row.received, report: JSON.parse(row.payload) }));
+}
+
+/** Drops the dumps still in D1 of reports received before [before] (ms); returns how many. The reports stay. */
+export async function dropDumpsBefore(db, before) {
+  const dropped = await db
+    .prepare(`UPDATE reports SET payload = json_remove(payload, '$.dump') WHERE received < ? AND json_type(payload, '$.dump') IS NOT NULL`)
+    .bind(before)
+    .run();
+  return dropped.meta.changes;
 }
 
 /**

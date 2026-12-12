@@ -4,7 +4,7 @@
 // (the LOGS_READ_TOKEN secret). No key ships in the app: abuse is bounded by the caps (logs.js
 // LOG_LIMITS), a per-minute limiter, and the daily cleanup.
 
-import { codedError, json, mediaType, readBytesCapped, sameSecret } from './http.js';
+import { allowed, codedError, json, mediaType, readAuthFailure, readBytesCapped, sha256Hex } from './http.js';
 import {
   LOG_DAYS, LOG_LIMITS, isListPrefix, isLogKey, logKey, looksGzipped, partsOf, secondsToNextDay, unpackedSize, utcDay,
   validateLogUpload,
@@ -36,9 +36,8 @@ export async function handleLogs(request, env, deps) {
   if (request.method !== 'GET') return codedError(405, 'bad_request', 'use POST to upload, GET to read', { allow: url.pathname === LOGS_PATH ? 'GET, POST' : 'GET' });
   // The read path exists only once its secret is set; without it, or with a wrong one, nothing is said.
   if (!env.LOGS_READ_TOKEN) return codedError(404, 'not_found', 'not found');
-  const auth = request.headers.get('authorization') ?? '';
-  const token = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : '';
-  if (!(await sameSecret(token, env.LOGS_READ_TOKEN))) return codedError(401, 'unauthorized', 'a valid read token is needed', { 'www-authenticate': 'Bearer' });
+  const refused = await readAuthFailure(request, env.LOGS_READ_TOKEN);
+  if (refused) return refused;
   if (!env.LOGS) return codedError(503, 'unavailable', 'no log storage');
   return url.pathname === LOGS_PATH ? list(url, env) : download(url, env);
 }
@@ -153,12 +152,6 @@ async function dropOwnRow(env, key, received) {
   await dropLogUpload(env.DB, key, received);
 }
 
-/** SHA-256 of [bytes], 64 hex digits. */
-async function sha256Hex(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /** The 429 of daily limit [limit]: the places come back at the next UTC midnight. */
 function limited(limit, now) {
   const retryAfter = { 'retry-after': String(secondsToNextDay(now)) };
@@ -167,13 +160,6 @@ function limited(limit, now) {
   }
   if (limit === 'ip') return codedError(429, 'ip_limit', `at most ${LOG_LIMITS.maxFilesPerIpPerDay} files a day from one address`, retryAfter);
   return codedError(429, 'daily_cap', `the relay takes at most ${LOG_LIMITS.maxBytesPerDay} bytes of logs a day`, retryAfter);
-}
-
-/** True when [limiter] lets [key] through; a missing binding (local runs) lets everything through. */
-async function allowed(limiter, key) {
-  if (!limiter) return true;
-  const { success } = await limiter.limit({ key });
-  return success;
 }
 
 /**
