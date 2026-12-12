@@ -1,0 +1,189 @@
+package com.github.dm17ryk.smartaikeyboard.ui
+
+import android.graphics.Paint
+import android.graphics.Rect
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+
+/**
+ * Key legends and the system font size (#266). The keys are sized in dp from the screen and the Key
+ * height setting, not from the font size, so labels that grew with the font without a limit ran into
+ * the hints in the keys' corners. These rules keep them apart:
+ *
+ * - The keys' labels follow the system font size up to [MAX_FONT_SCALE] ([fontScale]). The hints in
+ *   the corners and the space bar's arrows, small marks beside the label, do not grow with it
+ *   ([hintScale]): grown, they took the room the label needs. The Letter size setting scales both.
+ * - The labels then grow only as far as every key's label stays clear of its hint ([KeyFit.labelShare]):
+ *   one size for the whole page, so every key's letter is the same size. They never get smaller than
+ *   with the normal font size ([labelFloor]), unless even the hints shrunk to half leave too little room.
+ * - A hint whose label still reaches it at that size gets smaller, into its corner ([KeyFit.hintShare]):
+ *   a wide hint on a narrow, short key, such as "@" over "ф" or "ש" in split screen.
+ */
+object LegendFit {
+    /** The largest system font scale the labels follow: the largest common accessibility font size. */
+    const val MAX_FONT_SCALE = 1.3f
+
+    /** A hint never shrinks below this share of its size: smaller, it could not be read. */
+    const val MIN_HINT_SHARE = 0.5f
+
+    /** The font scale the keys' labels are drawn at for the system's [system] font scale. */
+    fun fontScale(system: Float): Float = system.coerceAtMost(MAX_FONT_SCALE)
+
+    /** The font scale of the hints and arrows: smaller with a small font, never larger than at 100%. */
+    fun hintScale(system: Float): Float = system.coerceAtMost(1f)
+
+    /**
+     * The smallest share of their size the labels are drawn at for the system's [system] font scale:
+     * their size with the normal font size, never smaller.
+     */
+    fun labelFloor(system: Float): Float = 1f / fontScale(system).coerceAtLeast(1f)
+
+    /**
+     * The share of their size the labels of a page are drawn at: the most every key in [keys] allows
+     * beside its hint, but at least [floor], where the hints shrink instead. Only when even a hint shrunk
+     * to [MIN_HINT_SHARE] leaves too little room do the labels get smaller than [floor].
+     */
+    fun pageShare(keys: List<KeyFit>, floor: Float): Float {
+        val grown = (keys.minOfOrNull { it.labelShare() } ?: 1f).coerceIn(floor.coerceAtMost(1f), 1f)
+        val room = keys.minOfOrNull { it.labelShare(MIN_HINT_SHARE) } ?: 1f
+        return minOf(grown, room)
+    }
+}
+
+/**
+ * Where a key's legends are, in px, y down, for [LegendFit]. The label is centred on ([centerX],
+ * [centerY]); [letters] are the right and top edges of its letters at full size, from that centre, in
+ * each form it may be shown in (small, capital). Both edges scale with the label's size.
+ *
+ * The hint's letters have their left edge at [anchorX] - [hintLeft] and their bottom edge at [anchorY]
+ * + [hintBottom], at full size; both distances scale with the hint's size, which shrinks into the
+ * corner the hint is anchored to. A key without a hint has a null [anchorX].
+ *
+ * [gap] is the room left between the two, so rounding when the views are laid out never makes them touch.
+ */
+data class KeyFit(
+    val centerX: Float,
+    val centerY: Float,
+    val letters: List<Letters>,
+    val anchorX: Float?,
+    val hintLeft: Float = 0f,
+    val anchorY: Float = 0f,
+    val hintBottom: Float = 0f,
+    val gap: Float = 0f,
+) {
+    /** The right and top edges of a label's letters, from its centre, at full size. */
+    data class Letters(val right: Float, val top: Float)
+
+    /**
+     * The largest share (at most 1) of its size the label can be drawn at and stay clear of the hint
+     * drawn at [hintShare] of its size, left of it or under it; 1 without a hint.
+     */
+    fun labelShare(hintShare: Float = 1f): Float {
+        val x = anchorX ?: return 1f
+        val left = x - hintLeft * hintShare - gap
+        val bottom = anchorY + hintBottom * hintShare + gap
+        return letters.minOfOrNull { (right, top) ->
+            if (centerX + right <= left || centerY + top >= bottom) return@minOfOrNull 1f
+            val beside = if (right > 0f) (left - centerX) / right else 0f
+            val under = if (top < 0f) (centerY - bottom) / -top else 0f
+            maxOf(beside, under).coerceIn(0f, 1f)
+        } ?: 1f
+    }
+
+    /**
+     * The share (between [LegendFit.MIN_HINT_SHARE] and 1) of its size the hint can keep, clear of the
+     * label drawn at [labelShare] of its size, beside it or over it.
+     */
+    fun hintShare(labelShare: Float): Float {
+        val x = anchorX ?: return 1f
+        return letters.minOfOrNull { (right, top) ->
+            val beside = if (hintLeft > 0f) (x - gap - centerX - right * labelShare) / hintLeft else 1f
+            val over = if (hintBottom > 0f) (centerY + top * labelShare - gap - anchorY) / hintBottom else 1f
+            maxOf(beside, over)
+        }?.coerceIn(LegendFit.MIN_HINT_SHARE, 1f) ?: 1f
+    }
+}
+
+/**
+ * A key's legends as built, for [LegendFit] (#266): the [main] label, [fullPx] before it is fitted, the
+ * hint or icon in its [corner] ([hintFullPx] before it is fitted, for a hint), and the [forms] the label
+ * and [hintForms] the hint may be shown in (as written, capital with Shift). [fit] is where they are,
+ * once the key is laid out.
+ */
+internal class KeyLegend(
+    val main: TextView,
+    val corner: View?,
+    val forms: List<String>,
+    val hintForms: List<String>,
+    val fullPx: Float,
+    val hintFullPx: Float,
+) {
+    var fit: KeyFit? = null
+
+    /** Draws the label at [labelShare] of its size and the hint at what is left for it. */
+    fun apply(labelShare: Float) {
+        main.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fullPx * labelShare)
+        val hint = corner as? TextView ?: return
+        val share = fit?.hintShare(labelShare) ?: 1f
+        hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, hintFullPx * share)
+    }
+
+    /**
+     * Measures [fit] for a key [w] x [h] px whose face's centre is [faceDy] px below the key's centre,
+     * the label centred on the face, leaving [gap] px between label and hint. A form [isCapital] is
+     * drawn lower by twice the height capitals have over small letters (the label is centred, so it
+     * moves by half of its top padding). The corner is where its layout params put it: its own layout
+     * may not have caught up with them yet.
+     */
+    fun measure(w: Int, h: Int, faceDy: Float, gap: Float, isCapital: (String) -> Boolean) {
+        val r = Rect()
+        val paint = Paint(main.paint).apply { textSize = fullPx }
+        val metrics = paint.fontMetrics
+        val drop = capitalDrop(paint, r)
+        val letters = forms.map { form ->
+            paint.getTextBounds(form, 0, form.length, r)
+            val padding = if (isCapital(form)) 2f * drop else 0f
+            // Gravity CENTER, no font padding: the line (ascent to descent) is centred under the top padding.
+            val baseline = padding / 2 - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
+            KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
+        }
+        val centered = KeyFit(centerX = w / 2f, centerY = h / 2f + faceDy, letters = letters, anchorX = null, gap = gap)
+        val corner = corner ?: run { fit = centered; return }
+        val lp = corner.layoutParams as FrameLayout.LayoutParams
+        val middle = lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
+        val anchorX = if (middle) w / 2f else (w - lp.rightMargin).toFloat()
+        fit = if (corner is TextView) {
+            // The hint's letters at full size, in each of its forms: it is as wide as its text, drawn from its left edge.
+            val hint = Paint(corner.paint).apply { textSize = hintFullPx }
+            val ascent = hint.fontMetrics.ascent
+            val boxes = hintForms.ifEmpty { listOf(corner.text.toString()) }.map { text ->
+                hint.getTextBounds(text, 0, text.length, r)
+                val width = hint.measureText(text)
+                ((if (middle) width / 2 else width) - r.left) to (-ascent + r.bottom)
+            }
+            centered.copy(
+                anchorX = anchorX, hintLeft = boxes.maxOf { it.first },
+                anchorY = lp.topMargin.toFloat(), hintBottom = boxes.maxOf { it.second },
+            )
+        } else {
+            // An icon of a fixed size: the whole of it.
+            val width = corner.layoutParams.width.toFloat()
+            centered.copy(
+                anchorX = anchorX, hintLeft = if (middle) width / 2 else width,
+                anchorY = lp.topMargin.toFloat(), hintBottom = corner.layoutParams.height.toFloat(),
+            )
+        }
+    }
+
+    companion object {
+        /** How much taller a capital is than a small letter in [paint]: how much lower it is drawn. */
+        fun capitalDrop(paint: Paint, scratch: Rect = Rect()): Int {
+            paint.getTextBounds("H", 0, 1, scratch)
+            val cap = scratch.height()
+            paint.getTextBounds("x", 0, 1, scratch)
+            return (cap - scratch.height()).coerceAtLeast(0)
+        }
+    }
+}

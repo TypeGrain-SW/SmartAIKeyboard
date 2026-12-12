@@ -217,7 +217,16 @@ class DynamicKeyboardView(
         if (color != 0) tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color) else tv.setShadowLayer(0f, 0f, 0f, 0)
     }
 
-    private fun legendSp(base: Float) = base * style.legendPct / 100f
+    /**
+     * A label's size in px: [base] sp at the Letter size setting. It follows the system font size only
+     * up to [LegendFit.MAX_FONT_SCALE]: the keys do not grow with the font, so the labels cannot (#266).
+     */
+    private fun legendPx(base: Float) = base * style.legendPct / 100f * density * LegendFit.fontScale(systemFontScale)
+
+    /** A corner hint's or the space bar arrows' size in px: [base] sp at the Letter size, never grown by the font size (#266). */
+    private fun hintPx(base: Float) = base * style.legendPct / 100f * density * LegendFit.hintScale(systemFontScale)
+
+    private val systemFontScale get() = context.resources.configuration.fontScale
 
     /** Palette of the letter key at position [pos] (in key widths) of a row [width] keys wide. */
     private fun letterPalette(row: Int, pos: Float, width: Float): KeyPalette {
@@ -300,6 +309,8 @@ class DynamicKeyboardView(
         val spec: KeySpec
     )
     private val letterViews = mutableListOf<LetterViews>()
+    /** Every key label of the page, fitted to one size clear of the corner hints (#266). */
+    private val legends = mutableListOf<KeyLegend>()
     private val specialTextButtons = mutableMapOf<SpecialKey, Button>()
     private val specialIconButtons = mutableMapOf<SpecialKey, AppCompatImageButton>()
 
@@ -425,8 +436,7 @@ class DynamicKeyboardView(
                 row.addView(b, weighted); specialTextButtons[SpecialKey.MODE_ALPHA] = b
             }
             else -> {
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()))
-                cell.mainLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, legendSp(PAD_LEGEND_SP))
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP)
                 row.addView(cell.root, weighted); letterViews.add(cell)
             }
         }
@@ -465,6 +475,7 @@ class DynamicKeyboardView(
         // its pages, and on a right-to-left phone that would mirror the "[ ]" and "( )" hints.
         container.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         letterViews.clear()
+        legends.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
         spaceBar = null
@@ -595,6 +606,7 @@ class DynamicKeyboardView(
         singlePreviewDurationMs: Long,
         palette: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
+        legendSp: Float = LETTER_LEGEND_SP,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
@@ -605,8 +617,9 @@ class DynamicKeyboardView(
         val legend = style.letterLegend(palette)
         val themeHint = style.theme.hintFor(palette)
         val hint = style.hintLegend(palette, themeHint)
+        val fullPx = legendPx(legendSp)
         val tvMain = TextView(context).apply {
-            setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_SP, legendSp(20f))
+            setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
             glow(this, palette, legend)
@@ -615,7 +628,7 @@ class DynamicKeyboardView(
         val corners = !style.shape.rimmed
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
-                setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_SP, legendSp(10f))
+                setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintPx(HINT_LEGEND_SP))
                 typeface = legendFont(); text = it
                 includeFontPadding = false
             }
@@ -641,14 +654,22 @@ class DynamicKeyboardView(
         // The corner already sits on the resting face, so it moves only by the press travel.
         cap.onFaceMoved = { dy -> tvMain.translationY = dy; corner?.translationY = dy - cap.restingFaceOffset() }
 
+        // The hint as written and as Shift shows it (a letter becomes a capital).
+        val hintForms = altHintRaw?.takeIf { tvAlt != null }?.let { listOf(it, toUpper(it)).distinct() }.orEmpty()
+        // Every key's label takes the page's one size, also on keys with nothing in the corner.
+        val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintPx(HINT_LEGEND_SP)).also { legends.add(it) }
         cell.addView(buttonBg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         cell.addView(tvMain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         corner?.let { view ->
             val size = if (cornerIcon != null) dp(CORNER_ICON_DP) else ViewGroup.LayoutParams.WRAP_CONTENT
             cell.addView(view, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.TOP or Gravity.END })
-            // Keep it on the face of the keycap, whatever the key's shape and width.
+            // Keep it on the face of the keycap, whatever the key's shape and width, and the label clear of it (#266).
             cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-                if (r - l != or - ol || b - t != ob - ot) placeInCorner(view, cap, r - l, b - t)
+                if (r - l != or - ol || b - t != ob - ot) {
+                    placeInCorner(view, cap, r - l, b - t)
+                    measureLegends(fit, cap, r - l, b - t)
+                    fitLegends()
+                }
             }
             // Where it ends up (in the corner, or top centre on round keys) sets how much of each wash reaches it.
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
@@ -854,7 +875,8 @@ class DynamicKeyboardView(
                 keycap(letter, isSpaceBar = true, sound = KeySound.SPACE, onLegend = it::setLegendColor),
                 style.letterLegend(letter),
                 style.hintLegend(letter, style.theme.hint),
-                legendSp(14f),
+                legendPx(SPACE_LEGEND_SP),
+                hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
         }
 
@@ -978,11 +1000,7 @@ class DynamicKeyboardView(
      */
     private fun placeInCorner(view: View, cap: KeycapDrawable, w: Int, h: Int) {
         val onTop = style.hintOnTop
-        val b = cap.bounds
-        val saved = android.graphics.Rect(b)
-        b.set(0, 0, w, h) // a drawable gets its bounds only when drawn: measure the face for this size
-        cap.restingFace(faceRect, keepToCurve = !onTop)
-        b.set(saved)
+        measuredAt(cap, w, h) { cap.restingFace(faceRect, keepToCurve = !onTop) }
         val lp = view.layoutParams as FrameLayout.LayoutParams
         lp.topMargin = faceRect.top.toInt() + dp(CORNER_GAP_DP)
         if (onTop) {
@@ -999,12 +1017,44 @@ class DynamicKeyboardView(
      * How much lower a capital must sit than a small letter so that capitals grow down from where
      * small letters are and keep clear of the corner hint (the label is centred on its line box).
      */
-    private fun capitalDrop(tv: TextView): Int {
-        val r = android.graphics.Rect()
-        tv.paint.getTextBounds("H", 0, 1, r)
-        val cap = r.height()
-        tv.paint.getTextBounds("x", 0, 1, r)
-        return (cap - r.height()).coerceAtLeast(0)
+    private fun capitalDrop(tv: TextView): Int = KeyLegend.capitalDrop(tv.paint)
+
+    /** Puts a capital on [tv] lower, at its current size; twice the drop: the label is centred, so top padding moves it down by half of it. */
+    private fun dropCapital(tv: TextView) {
+        val shown = tv.text.toString()
+        val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
+        tv.setPadding(0, 2 * drop, 0, 0)
+    }
+
+    /** [block] run on [cap] as if drawn [w] x [h] px: a drawable gets its bounds only when drawn. */
+    private inline fun <T> measuredAt(cap: KeycapDrawable, w: Int, h: Int, block: () -> T): T {
+        val b = cap.bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            return block()
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /** The forms a key's label may be shown in: as written (pages without case), small and capital. */
+    private fun labelForms(label: String): List<String> = listOf(label, toLower(label), toUpper(label)).distinct()
+
+    /** Measures where the legends of [fit] are on a key [w] x [h] px, the label on the keycap's face (#266). */
+    private fun measureLegends(fit: KeyLegend, cap: KeycapDrawable, w: Int, h: Int) {
+        val faceDy = measuredAt(cap, w, h) { cap.restingFaceOffset() }
+        fit.measure(w, h, faceDy, gap = density * LEGEND_GAP_DP) { it != toLower(it) }
+    }
+
+    /**
+     * Draws every label of the page at one size, as large as its keys allow up to the font size, and
+     * each hint as large as its label leaves room for (#266); capitals drop by their new height.
+     */
+    private fun fitLegends() {
+        val share = LegendFit.pageShare(legends.mapNotNull { it.fit }, LegendFit.labelFloor(systemFontScale))
+        legends.forEach { it.apply(share) }
+        letterViews.forEach { dropCapital(it.mainLabel) }
     }
 
     // ---------- виджеты ----------
@@ -1034,7 +1084,7 @@ class DynamicKeyboardView(
     private fun textFunctionButton(label: String): Button = Button(context).apply {
         text = label
         setTextColor(style.functionLegend(style.theme.function))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, legendSp(14f))
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, legendPx(14f))
         typeface = legendFont()
         isAllCaps = false
         stateListAnimator = null
@@ -1070,6 +1120,13 @@ class DynamicKeyboardView(
         const val PAD_ABC = "abc"
         /** Digits on a pad are larger than letters: the keys are wider and taller. */
         const val PAD_LEGEND_SP = 26f
+        /** A key's label and the hint in its corner, before the Letter size and the font size (#266). */
+        const val LETTER_LEGEND_SP = 20f
+        const val HINT_LEGEND_SP = 10f
+        /** The space bar's language name. */
+        const val SPACE_LEGEND_SP = 14f
+        /** The least room between a key's label and its corner hint. */
+        const val LEGEND_GAP_DP = 1f
     }
 
     // ---------- перерисовка ----------
@@ -1077,9 +1134,7 @@ class DynamicKeyboardView(
         letterViews.forEach { v ->
             val shown = displayMain(v.base)
             v.mainLabel.text = shown
-            // Twice the drop: the label is centred, so top padding moves it down by half of it.
-            val drop = if (shown != toLower(shown)) capitalDrop(v.mainLabel) else 0
-            v.mainLabel.setPadding(0, 2 * drop, 0, 0)
+            dropCapital(v.mainLabel)
             v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.text = displayAlt(it) } }
         }
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }

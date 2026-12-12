@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -91,15 +92,19 @@ class SpaceBarView @JvmOverloads constructor(
         maxOffset = usable * 0.45f
     }
 
-    /** Draws the space bar as a keycap: [legend] for the language name, [arrows] for the swipe arrows. */
-    fun applyKeycap(keycap: com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable, legend: Int, arrows: Int, textSp: Float) {
+    /**
+     * Draws the space bar as a keycap: [legend] for the language name, [arrows] for the swipe arrows.
+     * [textPx] and [arrowPx] are their sizes in px, scaled for the font size as the keys' labels and
+     * hints are (#266).
+     */
+    fun applyKeycap(keycap: com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable, legend: Int, arrows: Int, textPx: Float, arrowPx: Float) {
         background = keycap
         center.setTextColor(legend)
-        center.textSize = textSp
+        center.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx)
         left.setTextColor(arrows)
         right.setTextColor(arrows)
-        left.textSize = textSp * 1.6f
-        right.textSize = textSp * 1.6f
+        left.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
+        right.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
         keycap.onFaceMoved = { dy -> center.translationY = dy; left.translationY = dy; right.translationY = dy }
     }
 
@@ -141,7 +146,10 @@ class SpaceBarView @JvmOverloads constructor(
         if (d != null) background = d
     }*/
 
-    private companion object {
+    companion object {
+        /** The arrows are this many times as large as the language name. */
+        const val ARROW_SCALE = 1.6f
+
         /** Thin chevrons read as "slide here", lighter than filled triangles. */
         val CHEVRON_FONT: android.graphics.Typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
     }
