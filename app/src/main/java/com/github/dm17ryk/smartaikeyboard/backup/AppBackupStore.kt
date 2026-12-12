@@ -8,8 +8,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import java.io.File
 import java.io.IOException
 
-/** The app's own settings and word files, as [BackupContents] reads and restores them (#58). */
-class AppBackupStore(context: Context) : BackupStore {
+/**
+ * The app's own settings and word files, as [BackupContents] reads and restores them (#58).
+ * [writeText] writes one staging file; a test replaces it to fail halfway.
+ */
+class AppBackupStore(
+    context: Context,
+    private val writeText: (File, String) -> Unit = { file, text -> file.writeText(text, Charsets.UTF_8) },
+) : BackupStore {
     private val app = context.applicationContext
 
     override fun prefs(file: String): Map<String, Any?> = app.getSharedPreferences(file, Context.MODE_PRIVATE).all
@@ -41,15 +47,20 @@ class AppBackupStore(context: Context) : BackupStore {
     override fun replaceWordFiles(dir: String, files: Map<String, String>) {
         val folder = File(app.filesDir, dir)
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("cannot make $dir")
+        // Staging files a restore stopped halfway (the app killed mid-write) left behind.
+        folder.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(STAGING) }.forEach { it.delete() }
         files.forEach { (lang, text) ->
             require(BackupFile.isLanguageCode(lang)) { "language code" }
             val file = File(folder, lang + TXT)
-            val tmp = File(folder, "$lang.restore.tmp")
-            tmp.writeText(text, Charsets.UTF_8)
-            // A half-written file never replaces a whole one.
-            if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) {
+            val tmp = File(folder, lang + STAGING)
+            try {
+                writeText(tmp, text)
+                // A half-written file never replaces a whole one.
+                if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) throw IOException("cannot write $dir/$lang")
+            } finally {
+                // Gone after the rename; after any failure (a full disk too) the half-written file goes
+                // before the rollback, which only writes .txt files and needs the space.
                 tmp.delete()
-                throw IOException("cannot write $dir/$lang")
             }
         }
         folder.listFiles().orEmpty()
@@ -61,6 +72,7 @@ class AppBackupStore(context: Context) : BackupStore {
 
     companion object {
         private const val TXT = ".txt"
+        private const val STAGING = ".restore.tmp"
 
         /** The backup of this phone now, read while no keyboard write can land halfway. */
         fun collect(context: Context, now: Long = System.currentTimeMillis()): BackupData = synchronized(UserWords.LOCK) {

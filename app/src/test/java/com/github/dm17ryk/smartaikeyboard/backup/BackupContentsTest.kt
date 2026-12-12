@@ -151,6 +151,43 @@ class BackupContentsTest {
     }
 
     @Test
+    fun `a word file that fails halfway leaves no staging file and puts everything back`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        changePhone()
+        val before = includedState() to excludedState()
+        // "he" is in the backup but not on this phone, so the rollback never writes it again.
+        val diskFull = AppBackupStore(ctx) { file, text ->
+            if (file.name.startsWith("he.")) {
+                file.writeText(text.take(text.length / 2), Charsets.UTF_8)
+                throw IOException("disk full")
+            }
+            file.writeText(text, Charsets.UTF_8)
+        }
+        try {
+            BackupContents.apply(diskFull, plan)
+            fail("restored")
+        } catch (e: BackupException) {
+            assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+        }
+        assertEquals(emptyList<String>(), stagingFiles())
+        assertEquals(before, includedState() to excludedState())
+    }
+
+    @Test
+    fun `a restore sweeps staging files an earlier restore left behind`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        listOf("userdict/de.restore.tmp", "personal/en.restore.tmp").forEach { File(ctx.filesDir, it).writeText("half a fi") }
+        AppBackupStore.restore(ctx, plan)
+        assertEquals(emptyList<String>(), stagingFiles())
+    }
+
+    private fun stagingFiles() = listOf("userdict", "personal").flatMap { dir ->
+        File(ctx.filesDir, dir).listFiles().orEmpty().filter { it.name.endsWith(".restore.tmp") }.map { "$dir/${it.name}" }
+    }
+
+    @Test
     fun `a damaged or wrong-password file changes nothing`() {
         fillPhone()
         val bytes = BackupFile.write(AppBackupStore.collect(ctx), "right".toCharArray())
