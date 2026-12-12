@@ -102,6 +102,8 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 "${(window.height / density).toInt()}dp (${100 * keyboard.input.height / window.height}%)",
         )
         val problems = LayoutChecks.fitsWindow(keyboard.input) +
+            // One-handed (#268): the side buttons next to the keys; nothing to check with the strip hidden.
+            LayoutChecks.sideButtons(keyboard.input as android.view.ViewGroup, density) +
             (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density)
             else LayoutChecks.clipped(keyboard.keysContainer) + LayoutChecks.texts(keyboard.keysContainer)) +
             if (case.screen == KeyboardScreen.TOOLS) toolTiles(keyboard, density) else emptyList()
