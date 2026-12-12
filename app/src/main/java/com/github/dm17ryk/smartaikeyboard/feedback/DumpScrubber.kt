@@ -145,7 +145,7 @@ object DumpScrubber {
             // The kind of slip a correction fixed and where in the word (debug.WordFree, #336).
             "slip" to ID, "slipAt" to N, "n" to N, LANG,
             // Put in as a proper noun, with its capitals (#370): a flag, never the word.
-            "name" to B,
+            "capitalized" to B,
         ),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),

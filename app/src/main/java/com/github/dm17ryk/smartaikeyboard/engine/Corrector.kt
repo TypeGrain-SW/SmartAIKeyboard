@@ -228,8 +228,8 @@ class Corrector(
         val typedScore: Double,
         /** Why [autoCorrection] is null (debug info); null when there is a correction. */
         val kept: Kept? = null,
-        /** [autoCorrection] is written as a proper noun ([ProperNouns], #370): the debug log's `name`. */
-        val name: Boolean = false,
+        /** [autoCorrection] is written as a proper noun ([ProperNouns], #370): the debug log's `capitalized`. */
+        val capitalized: Boolean = false,
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */

@@ -337,11 +337,11 @@ class DumpScrubberTest {
     }
 
     @Test
-    fun `a word written as a name keeps the name flag, never the name`() {
+    fun `a word written as a name keeps the capitalized flag, never the name`() {
         assertEquals(
-            listOf("""{"t":1,"e":"word","len":6,"corrected":true,"name":true,"known":true,"lang":"en"}"""),
+            listOf("""{"t":1,"e":"word","len":6,"corrected":true,"capitalized":true,"known":true,"lang":"en"}"""),
             DumpScrubber.events(
-                listOf("""{"t":1,"e":"word","typed":"zorvia","len":6,"committed":"Zorvia","corrected":true,"name":true,"known":true,"lang":"en"}"""),
+                listOf("""{"t":1,"e":"word","typed":"zorvia","len":6,"committed":"Zorvia","corrected":true,"capitalized":true,"known":true,"lang":"en"}"""),
             ),
         )
     }

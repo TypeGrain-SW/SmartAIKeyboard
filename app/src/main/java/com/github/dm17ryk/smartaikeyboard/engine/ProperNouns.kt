@@ -55,7 +55,7 @@ class ProperNouns(entries: List<Entry>) {
             suggestions = shown,
             autoCorrection = replaced,
             kept = result.kept.takeIf { replaced == null },
-            name = sure != null || named != null,
+            capitalized = sure != null || named != null,
         )
     }
 

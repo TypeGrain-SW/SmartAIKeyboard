@@ -54,7 +54,7 @@ class ProperNounsTest {
         )) {
             val result = en.correct(typed, "in")
             assertEquals(typed, name, result.autoCorrection)
-            assertTrue(typed, result.name)
+            assertTrue(typed, result.capitalized)
             assertEquals("the strip leads with $name", name, result.suggestions.first().text)
         }
     }
@@ -87,7 +87,7 @@ class ProperNounsTest {
     fun `a typo of a name is corrected to the name with its capitals`() {
         val result = en.correct("parsi", "in")
         assertEquals("Paris", result.autoCorrection)
-        assertTrue(result.name)
+        assertTrue(result.capitalized)
         assertEquals("Москве", ru.correct("москвк", "в").autoCorrection)
     }
 
@@ -119,6 +119,12 @@ class ProperNounsTest {
     @Test
     fun `at the start of a sentence the written form wins over the shifted letter`() {
         assertEquals("YouTube", en.correct("Youtube", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `a capitalised word inside a sentence, kept as a likely name (#108), still gets its inner capitals`() {
+        assertEquals("YouTube", en.correct("Youtube", "on").autoCorrection)
+        assertNull(en.correct("Paris", "to").autoCorrection)
     }
 
     @Test
@@ -180,7 +186,7 @@ class ProperNounsTest {
         session.trace = { event, fields -> if (event == "word") words += fields.toMap() }
         "in paris today ".forEach { if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
         assertEquals("in Paris today ", editor.toString())
-        assertEquals(listOf(false, true, false), words.map { it["name"] })
+        assertEquals(listOf(false, true, false), words.map { it["capitalized"] })
     }
 
     @Test
@@ -219,7 +225,7 @@ class ProperNounsTest {
         val r = madeUp.apply(result("zorvania", null, "zorvanian"), 3) { false }
         assertEquals("Zorvania", r.autoCorrection)
         assertNull(r.kept)
-        assertTrue(r.name)
+        assertTrue(r.capitalized)
         assertEquals(listOf("Zorvania", "zorvanian"), r.suggestions.map { it.text })
         assertEquals("McQuibble", madeUp.apply(result("mcquibble"), 3) { false }.autoCorrection)
         assertEquals("McQuibble", madeUp.apply(result("Mcquibble"), 3) { false }.autoCorrection)
@@ -244,7 +250,7 @@ class ProperNounsTest {
     fun `a made-up name that is also a word, or one the user kept, is only offered second`() {
         val ambiguous = madeUp.apply(result("florpa", null, "flora", "floppy", "flop"), 3) { false }
         assertNull(ambiguous.autoCorrection)
-        assertFalse(ambiguous.name)
+        assertFalse(ambiguous.capitalized)
         assertEquals(listOf("flora", "Florpa", "floppy"), ambiguous.suggestions.map { it.text })
         val kept = madeUp.apply(result("zorvania", null, "zorvanian"), 3) { it == "zorvania" }
         assertNull(kept.autoCorrection)

@@ -8,7 +8,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | event | use | what it means for the walk |
  * |---|---|---|
  * | `key` | KEY | a key press: see [keyUse] |
- * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`name`, #370: no letter changed, no slip) |
+ * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`capitalized`, #370: no letter changed, no slip) |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |

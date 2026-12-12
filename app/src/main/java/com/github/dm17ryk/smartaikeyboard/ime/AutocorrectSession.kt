@@ -642,7 +642,7 @@ class AutocorrectSession(
             "committed" to out,
             "corrected" to (auto != null),
             // Put in as a proper noun, with its capitals ("paris" -> "Paris", #370): a flag, never the word.
-            "name" to (auto != null && result?.name == true),
+            "capitalized" to (auto != null && result?.capitalized == true),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
             "why" to (result?.kept?.tag ?: if (c == null) whyUnchecked(asTyped, emoticon) else null),
