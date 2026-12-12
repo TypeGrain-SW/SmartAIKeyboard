@@ -149,7 +149,8 @@ class DynamicKeyboardView(
     var bottomInsetPx: Int = 0
 
     /**
-     * One-handed mode (#30): the width in px the keys get, the same share the side strip leaves them
+     * The width in px the keys get when narrower than the screen: in one-handed mode (#30) the share the
+     * side strip leaves them, on a wide screen the widest they may be (#264)
      * ([com.github.dm17ryk.smartaikeyboard.ime.OneHanded.Split.keysWidthPx]); 0 = the whole screen width.
      * Gaps and vibration are rated against a letter of this narrower row; takes effect on the next build.
      */
@@ -166,7 +167,7 @@ class DynamicKeyboardView(
 
     /** The width of one letter's cell in a full row of keys. */
     private fun letterCellPx(): Int =
-        (keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) / LETTERS_PER_ROW
+        (keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) / KeyboardSize.LETTERS_PER_ROW
 
     /** The case frame thickness in px for the current style. */
     fun caseFramePx(): Int = KeyboardSize.caseFramePx(style, density)
@@ -1122,8 +1123,6 @@ class DynamicKeyboardView(
         const val PUNCT_KEY_DP = 32
         const val CORNER_ICON_DP = 12
         const val CORNER_GAP_DP = 2
-        /** About ten letters across a row: the cell other key sizes are rated against. */
-        const val LETTERS_PER_ROW = 10
         /** Where the colour of a theme's letters falls: Shift and Delete count as about 1.5 keys each. */
         const val EDGE_KEY_WIDTHS = 1.5f
         /** The narrowest a fixed-width bottom-row key (comma, dot, Enter) gets with narrow keys. */
