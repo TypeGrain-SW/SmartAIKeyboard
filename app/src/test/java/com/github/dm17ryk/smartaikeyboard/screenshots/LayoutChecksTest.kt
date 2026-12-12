@@ -166,6 +166,34 @@ class LayoutChecksTest {
         assertTrue(problems.toString(), problems.any { it.startsWith("the end of the page") })
     }
 
+    /** A row of letters and a bottom row below it, its letter key [keyWidth] x 50 px at mdpi. */
+    private fun letterRow(keyWidth: Int, label: String): LinearLayout {
+        val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(context)
+        val key = FrameLayout(context).apply { addView(TextView(context).apply { text = label }) }
+        row.addView(key, LinearLayout.LayoutParams(keyWidth, 50))
+        container.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 50))
+        val bottom = LinearLayout(context)
+        bottom.addView(View(context), LinearLayout.LayoutParams(300, 50))
+        container.addView(bottom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 50))
+        layOut(container, 400, 100)
+        return container
+    }
+
+    @Test
+    fun aLetterKeyStretchedWideIsFound() {
+        // 127 x 50: a letter on a turned tablet before #264.
+        val problems = LayoutChecks.keys(letterRow(keyWidth = 127, label = "q"), density = 1f)
+        assertTrue(problems.toString(), problems.single().contains("times as wide as tall"))
+    }
+
+    @Test
+    fun aLetterKeyShapedLikeAnUprightScreensIsFine() {
+        assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 80, label = "q"), density = 1f))
+        // Shift, Delete and the symbols' "{&=" are wider than a letter: the bound is for letters only.
+        assertEquals(emptyList<String>(), LayoutChecks.keys(letterRow(keyWidth = 127, label = "{&="), density = 1f))
+    }
+
     @Test
     fun keysTooSmall() {
         val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
