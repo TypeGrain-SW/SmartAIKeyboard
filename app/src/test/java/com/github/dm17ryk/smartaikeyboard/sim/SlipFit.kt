@@ -258,11 +258,28 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             if (ev["corrected"] != true) return
             val typed = ev.str("typed")
             val committed = ev.str("committed")
-            if (typed != null && committed != null) {
-                if (typed.lowercase() != committed.lowercase()) claims += Claim(typed, committed, null, at, byKeyboard = true, n = ev.wordId())
+            val claim = if (typed != null && committed != null) {
+                Claim(typed, committed, null, at, byKeyboard = true, n = ev.wordId()).takeIf { typed.lowercase() != committed.lowercase() }
             } else {
-                wordFreeClaim(ev, null, at, byKeyboard = true)?.let { claims += it }
+                wordFreeClaim(ev, null, at, byKeyboard = true)
+            } ?: return
+            claims.add(lateIndex(claim.n), claim)
+        }
+
+        /**
+         * Where the late claim of word [n] goes: before the claims of the words after it. A late check
+         * can be logged after the next word's own correction, and an undo without words takes back the
+         * last claim, which must stay the last word's: Backspace undoes that word, not the earlier one.
+         */
+        private fun lateIndex(n: Int?): Int {
+            var i = claims.size
+            if (n == null) return i
+            while (i > 0) {
+                val later = claims[i - 1].n ?: break
+                if (later <= n) break
+                i--
             }
+            return i
         }
 
         /**

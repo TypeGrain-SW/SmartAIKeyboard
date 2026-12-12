@@ -333,6 +333,23 @@ class TypistFitterTest {
     ).map { (name, fit) -> name to fit.slips.filterValues { it.count > 0 }.mapValues { it.value.count } }
 
     @Test
+    fun `an undo after a late correction of the word before takes back the last word's correction (#285)`() {
+        val log = fillerLog()
+        // "cst" finished while the corrector loaded; it came during "hllo", whose own correction is logged
+        // first, then the late correction of "cst". Backspace undoes "hello", the last word.
+        listOf("c", "s", "t", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"cst","committed":"cst","corrected":false,"checked":false,"why":"loading","n":1,"lang":"en"}""")
+        listOf("h", "l", "l", "o", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"hllo","committed":"hello","corrected":true,"checked":true,"n":2,"lang":"en"}""")
+        log.event("""{"e":"word","typed":"cst","committed":"cat","corrected":true,"checked":true,"n":1,"late":"fixed","lang":"en"}""")
+        log.key("DELETE")
+        log.event("""{"e":"undo","committed":"hello ","restored":"hllo","len":4,"lang":"en"}""")
+        for ((name, slips) in slipsAtLevels(log, setOf("cat", "hello"))) {
+            assertEquals(name, mapOf(SlipKind.NEIGHBOUR to 1), slips)
+        }
+    }
+
+    @Test
     fun `a capitalized correction put back by hand counts no slip at any level`() {
         val log = fillerLog()
         // "Then" corrected to "Them": a capital is never sent as a word, so level 1.5 has its lengths.

@@ -728,9 +728,11 @@ class AutocorrectSession(
         val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return false
         target.deleteBefore(run.drop(from).sumOf { it.committed.length + 1 })
         target.commit(checked.drop(from).joinToString("") { it.committed + " " })
-        // Backspace puts the typed word back, as after any correction; only for the last word.
-        if (undo == null && from == checked.lastIndex) {
-            undo = Undo(checked[from].committed + " ", checked[from].typed, learnWord = checked[from].typed)
+        // Backspace puts the last word back as typed when it was corrected now, as after any correction,
+        // whether or not the word before it was corrected too.
+        val last = checked.last()
+        if (undo == null && last.committed != run.last().committed) {
+            undo = Undo(last.committed + " ", last.typed, learnWord = last.typed)
         }
         return true
     }

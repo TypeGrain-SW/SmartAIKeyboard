@@ -106,6 +106,15 @@ class LateCheckSessionTest {
     }
 
     @Test
+    fun `backspace after two late corrections puts back the last word as typed`() {
+        type("привкт пожлуйста ")
+        assertTrue(ready())
+        assertEquals("привет пожалуйста ", editor.toString())
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("привет пожлуйста", editor.toString())
+    }
+
+    @Test
     fun `a word moved past by more than a few words is left alone`() {
         type("привкт как дела ")
         ready()
