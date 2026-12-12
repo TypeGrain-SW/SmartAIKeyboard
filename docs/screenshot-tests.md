@@ -10,7 +10,9 @@ looks different fails CI until the golden image is updated on purpose.
   the images. Versions are in `gradle/libs.versions.toml`.
 - **Tests:** `app/src/test/java/.../screenshots/`. `KeyboardScreenshotTest` starts the real keyboard
   service and shows its input view at the bottom of an empty window as wide as the screen;
-  `SettingsScreenshotTest` opens `SettingsActivity` on a page.
+  `SettingsScreenshotTest` opens `SettingsActivity` on a page. It is in `app/src/testFull/java/` (#180):
+  it draws the Debug and update pages, which the Google Play build does not have, so it runs in the
+  debug build's tests only. The screenshots run on the debug build, as before.
 - **Golden images:** `app/src/test/screenshots/keyboard/<screen>/<device>_<look>.png` and
   `app/src/test/screenshots/settings/<page>/<device>_<look>.png`, at half size.
 

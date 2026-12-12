@@ -1,0 +1,145 @@
+"""Checks that an APK is the Google Play build (#180): no install permission, no Debug mode, no updater.
+
+The Play build leaves out Debug mode, the dev self-update (#338) and the release updater (#335): their
+code is in app/src/full, which only the debug and release builds compile. This script fails when
+anything of it reached the APK:
+
+- either install permission (REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION) in the
+  APK's manifest;
+- a class of app/src/full in the manifest (the install result receiver) or in the dex files.
+
+The class list is read from app/src/full, so a file added there is checked without changing this
+script. With --expect-full it checks the opposite on a debug or release APK: both permissions and
+every one of those classes are there. CI runs it that way too, so a check that finds nothing because
+it looks in the wrong place fails.
+
+Usage (needs Python 3 and aapt2 from the Android SDK's build-tools: $AAPT2, $ANDROID_HOME or
+local.properties' sdk.dir):
+  python tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
+  python tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
+"""
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FULL_SOURCES = os.path.join(ROOT, 'app', 'src', 'full', 'java')
+INSTALL_PERMISSIONS = [
+    'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+]
+# The facade both builds have, each its own (src/full and src/play).
+SHARED = {'Distribution.kt'}
+DECLARATION = re.compile(
+    r'^(?:(?:internal|private|data|enum|sealed|abstract|open|fun)\s+)*(?:class|object|interface)\s+(\w+)',
+    re.MULTILINE,
+)
+
+
+def full_classes():
+    """The JVM names (com/x/Y) of the top-level classes of app/src/full, and of each file's FileKt."""
+    names = set()
+    for path in glob.glob(os.path.join(FULL_SOURCES, '**', '*.kt'), recursive=True):
+        if os.path.basename(path) in SHARED:
+            continue
+        package = os.path.relpath(os.path.dirname(path), FULL_SOURCES).replace(os.sep, '/')
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        names.update(f'{package}/{name}' for name in DECLARATION.findall(text))
+        names.add(f'{package}/{os.path.splitext(os.path.basename(path))[0]}Kt')
+    if not names:
+        sys.exit(f'no source found in {FULL_SOURCES}')
+    return names
+
+
+def sdk_dir():
+    for key in ('ANDROID_HOME', 'ANDROID_SDK_ROOT'):
+        if os.environ.get(key):
+            return os.environ[key]
+    props = os.path.join(ROOT, 'local.properties')
+    if os.path.exists(props):
+        with open(props, encoding='utf-8') as f:
+            for line in f:
+                if line.startswith('sdk.dir='):
+                    return line.split('=', 1)[1].strip().replace('\\:', ':').replace('\\\\', '\\')
+    return None
+
+
+def aapt2():
+    if os.environ.get('AAPT2'):
+        return os.environ['AAPT2']
+    sdk = sdk_dir()
+    if sdk:
+        found = glob.glob(os.path.join(sdk, 'build-tools', '*', 'aapt2*'))
+        found = [p for p in found if os.path.basename(p) in ('aapt2', 'aapt2.exe')]
+        if found:
+            # The newest build-tools: sorted by version, not by name.
+            def version(p):
+                return [int(x) if x.isdigit() else 0 for x in re.split(r'[.-]', os.path.basename(os.path.dirname(p)))]
+            return max(found, key=version)
+    sys.exit('aapt2 not found: set AAPT2 or ANDROID_HOME, or sdk.dir in local.properties')
+
+
+def run(tool, *args):
+    return subprocess.run([tool, *args], check=True, capture_output=True, text=True).stdout
+
+
+def dex_names(apk):
+    """Every class descriptor-like string (Lcom/x/Y;) in the APK's dex files, as com/x/Y."""
+    found = set()
+    with zipfile.ZipFile(apk) as z:
+        dexes = [n for n in z.namelist() if re.fullmatch(r'classes\d*\.dex', n)]
+        if not dexes:
+            sys.exit(f'{apk}: no dex file')
+        for name in dexes:
+            for m in re.finditer(rb'L(com/github/dm17ryk/smartaikeyboard/[\w/$]+);', z.read(name)):
+                found.add(m.group(1).decode())
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('apk')
+    parser.add_argument('--expect-full', action='store_true',
+                        help='check a debug or release APK: everything the Play build leaves out is there')
+    args = parser.parse_args()
+
+    tool = aapt2()
+    permissions = set(re.findall(r"uses-permission: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
+    manifest = run(tool, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', args.apk)
+    classes = full_classes()
+    base = 'com/github/dm17ryk/smartaikeyboard/'
+    in_dex = {c for c in dex_names(args.apk) if c.split('$')[0] in classes}
+    in_manifest = {c for c in classes if '"' + c.replace('/', '.') + '"' in manifest}
+
+    problems = []
+    if args.expect_full:
+        problems += [f'permission missing: {p}' for p in INSTALL_PERMISSIONS if p not in permissions]
+        missing = sorted(c[len(base):] for c in classes if c not in {d.split('$')[0] for d in in_dex}
+                         and not c.endswith('Kt'))
+        problems += [f'class missing from the dex: {c}' for c in missing]
+        if not in_manifest:
+            problems.append('no src/full component in the manifest (the install result receiver)')
+    else:
+        problems += [f'install permission in the Play build: {p}' for p in INSTALL_PERMISSIONS if p in permissions]
+        problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
+        problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted(in_dex)]
+
+    kind = 'full (debug/release)' if args.expect_full else 'Play'
+    print(f'{args.apk}: {len(permissions)} permissions, {len(classes)} src/full classes checked')
+    for p in sorted(permissions):
+        print(f'  {p}')
+    if problems:
+        print(f'NOT a {kind} build:')
+        for p in problems:
+            print(f'  {p}')
+        sys.exit(1)
+    print(f'OK: a {kind} build')
+
+
+if __name__ == '__main__':
+    main()

@@ -19,7 +19,6 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
-import com.github.dm17ryk.smartaikeyboard.update.UpdatePrefs
 
 /**
  * Restore defaults (#61): every keyboard setting goes back to its default, while the languages, the
@@ -37,6 +36,12 @@ import com.github.dm17ryk.smartaikeyboard.update.UpdatePrefs
  * panels read their choices each time they open.
  */
 object SettingsReset {
+
+    /**
+     * The release updates' file (#335, UpdatePrefs.FILE): named here because the updater is not in
+     * the Play build (#180), while this list is in every build.
+     */
+    const val RELEASE_UPDATES_FILE = "release_updates"
 
     /** What Restore defaults does to one SharedPreferences file. */
     sealed interface Policy {
@@ -104,7 +109,7 @@ object SettingsReset {
         RelayPrefs.FILE to Keep("the crash relay consent, whether crashes are sent automatically, and the typing logs switches (privacy choices)"),
         FirstRunPrefs.FILE to Keep("whether the first-run help step was already shown (#260)"),
         FeedbackPrefs.FILE to Keep("the feedback form's random id, the relay's per-phone daily limit key (#278)"),
-        UpdatePrefs.FILE to Keep("the release updates' last check and version found, and Beta versions: which builds this phone takes (#335)"),
+        RELEASE_UPDATES_FILE to Keep("the release updates' last check and version found, and Beta versions: which builds this phone takes (#335)"),
     )
 
     /** Puts every setting back to its default and keeps everything else (see [files]). */

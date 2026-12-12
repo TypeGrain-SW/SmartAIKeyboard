@@ -1,6 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.feedback
 
-import java.io.File
+import com.github.dm17ryk.smartaikeyboard.AppSources
 import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,18 +29,15 @@ class LogTemplatesTest {
         "KeySoundPlayer.kt" to "key sounds of {} not written", // a sound profile object
     )
 
-    private val sources: File by lazy {
-        listOf("src/main/java", "app/src/main/java").map(::File).first { it.isDirectory }
-    }
-
     @Test
     fun `every app log message is kept by a template or removed on purpose`() {
-        val files = sources.walkTopDown().filter { it.isFile && (it.extension == "kt" || it.extension == "java") }.toList()
+        // Every build's sources (#180): DebugSync is in src/full.
+        val files = AppSources.files(java = true)
         val calls = files.flatMap { LogCalls.find(it.name, it.readText()) }
 
         val problems = problems(calls)
         assertTrue(problems.joinToString("\n\n"), problems.isEmpty())
-        assertTrue("no app log call found in $sources", calls.any { tagOf(it) in DumpScrubber.OWN_TAGS })
+        assertTrue("no app log call found in ${AppSources.roots}", calls.any { tagOf(it) in DumpScrubber.OWN_TAGS })
     }
 
     @Test

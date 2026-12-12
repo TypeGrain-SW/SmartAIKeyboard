@@ -13,6 +13,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.pm.PackageInfoCompat
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.Distribution
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
 import com.github.dm17ryk.smartaikeyboard.about.ChangeNote
 import com.github.dm17ryk.smartaikeyboard.about.GuideEntry
@@ -24,6 +26,43 @@ import java.util.Date
 import java.util.Locale
 
 // About's build info, What's new and the test guide (#223), built from the change notes in this build.
+
+/**
+ * The code license, and ML Kit's terms with the translation disclaimer Google requires in the app (#149).
+ * Every data set and library, with its author and license, is on the Open source page (#115).
+ */
+private const val LICENSES_TEXT =
+    "Typegrain's source code is public under the PolyForm Noncommercial License 1.0.0: it is free for " +
+        "noncommercial use, such as personal study, research and hobby projects, or by charities, schools and " +
+        "public institutions. Commercial use needs a separate license from the author. Earlier versions " +
+        "published under the Apache License 2.0 stay under it. The name and logo are not covered by the " +
+        "code license. The data and libraries it is built with keep their own licenses: see Open source below.\n\n" +
+        "Translation and language detection: Google ML Kit, under the ML Kit Terms of Service (developers.google.com/ml-kit/terms). " +
+        "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, " +
+        "EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, " +
+        "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n" +
+        "Source code, the full notices and how to ask for a commercial license: github.com/TypeGrain-SW/SmartAIKeyboard\n\n" +
+        "License text: polyformproject.org/licenses/noncommercial/1.0.0\n" +
+        "Required Notice: Copyright dm17ryk (https://github.com/dm17ryk)"
+
+fun aboutPage(host: SettingsHost): PageContent {
+    val ctx = host.activity
+    // Release builds update themselves from the published releases (#335); development builds through
+    // Debug mode. The Play build has no updater at all (#180): Distribution gives no section there.
+    val updates = Distribution.updatesSection(host)
+    val root = ctx.column {
+        addView(ctx.section(ctx.getString(R.string.app_name)))
+        addView(buildInfo(host))
+        addView(ctx.note("A keyboard that corrects and learns on the phone. English, Russian and Hebrew come first; more languages are on the way."))
+        updates?.let { addView(it.root) }
+
+        addView(ctx.section("Licenses"))
+        addView(ctx.note(LICENSES_TEXT))
+
+        addView(legalLinks(host))
+    }
+    return PageContent(root, onStart = { updates?.onStart?.invoke() })
+}
 
 /**
  * The top of About: version, when and where this build was made (CI or a local PC) and from which

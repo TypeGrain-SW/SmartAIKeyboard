@@ -6,8 +6,8 @@
 
 Two things decide the answers:
 
-1. **#180, still open:** whether the Play build leaves out Debug mode (N7, N7a, N7b level `full`, N11, S15), the development self-update (N8, N8a) and the two install permissions. The privacy policy draft already promises it does ("The Google Play version has no Debug mode and does not update itself", section 8).
-2. **The crash relay address.** `release.yml` builds with `-PcrashRelayUrl` from `tools/crash-relay-url.txt`, so a Play build made the same way has the crash relay (N12), the feedback form (N13) and the two Typing logs switches (N7b levels `anon` and `words`). The tables below assume it does. Without a relay address, only the ML Kit rows stay, and the answers are those of build A in `docs/legal/data-safety.md`.
+1. **#180, done:** the Play build (`./gradlew :app:bundlePlay`) leaves out Debug mode (N7, N7a, N7b level `full`, N11, S15), the development self-update (N8, N8a), the release updater and the two install permissions; CI checks its APK. The privacy policy draft promises it ("The Google Play version has no Debug mode and does not update itself", section 8). So the answers are P1's.
+2. **The crash relay address.** `release.yml` builds the Play bundle with `-PcrashRelayUrl` from `tools/crash-relay-url.txt`, so it has the crash relay (N12), the feedback form (N13) and the two Typing logs switches (N7b levels `anon` and `words`). The tables below assume it does. Without a relay address, only the ML Kit rows stay, and the answers are those of build A in `docs/legal/data-safety.md`.
 
 The two variants:
 

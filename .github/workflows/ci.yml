@@ -73,6 +73,50 @@ jobs:
             app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
 
+  # The Google Play build (#180): the release build without Debug mode, the dev self-update and the
+  # release updater. Its unit tests run against its own code, and the APK is checked for the two
+  # install permissions and for any class of app/src/full (tools/check_play_build.py). Unsigned here,
+  # and without the crash relay's address (release.yml passes it).
+  play:
+    name: Play build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Unit tests (Play build)
+        run: ./gradlew --console=plain :app:testPlayUnitTest
+
+      - name: Play APK and debug APK
+        run: ./gradlew --console=plain :app:assemblePlay :app:assembleDebug
+
+      # The check finds what it looks for: the debug APK has all of it.
+      - name: Check the Play APK
+        run: |
+          python3 tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
+
+      - name: Lint (Play build)
+        run: ./gradlew --console=plain :app:lintPlay
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-test-reports
+          path: |
+            app/build/reports/tests/testPlayUnitTest/
+            app/build/test-results/testPlayUnitTest/
+            app/build/reports/lint-results-play.html
+          if-no-files-found: ignore
+
   crash-relay:
     name: Crash relay tests
     runs-on: ubuntu-latest

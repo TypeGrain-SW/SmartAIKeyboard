@@ -26,11 +26,19 @@ The answers depend on two open decisions (see [inventory § 5](data-inventory.md
 
 | Build | Debug mode and dev updates | ML Kit Translate | Result |
 |---|---|---|---|
-| **A (recommended)** | Removed from the Play build | Included | Collects two data types, through ML Kit only |
+| **A (recommended, built)** | Removed from the Play build | Included | Collects two data types, through ML Kit only |
 | B | Removed | Not included | Collects nothing |
 | C | Kept | Included | Collects typing data as well. Needs a prominent disclosure with consent. **Not recommended.** |
 
 The main answers below are for **build A**. The sections after them list what changes for B and C.
+
+Build A is the one the project makes (#180): the `play` build type, `./gradlew :app:bundlePlay`, which release.yml builds for every release tag with the crash relay's address. It does not compile Debug mode, the development updater (#338) or the GitHub release updater (#335), and its manifest has neither install permission; CI checks each Play APK for them (`tools/check_play_build.py`). The "Help make Typegrain better" typing logs (#336) stay in it, off until the user turns them on, so the relay additions below apply. The other builds are not for Google Play:
+
+| Build | Gradle | Debug mode and dev updates | Release updater | Install permissions | Where it goes |
+|---|---|---|---|---|---|
+| Play | `bundlePlay` / `assemblePlay` | Not in the build | Not in the build | None | Google Play |
+| Release | `assembleRelease` | In the build, off by default | On | Both | GitHub Releases |
+| Dev | `assembleDebug` | In the build, off by default | Off | Both | Testers (dev builds) |
 
 ## Answers for build A
 

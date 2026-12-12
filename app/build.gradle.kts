@@ -51,8 +51,9 @@ val crashRelayUrl = ((findProperty("crashRelayUrl") as String?) ?: "").trim().al
     }
 }
 
-// Release builds look for, check and install newer releases themselves (#335). A Play build (#180) passes
-// -PreleaseUpdates=false: Play forbids an app to update itself.
+// Release builds look for, check and install newer releases themselves (#335); -PreleaseUpdates=false
+// makes a release build without that. The Play build (the play build type below, #180) has no updater
+// compiled in at all, whatever this says.
 val releaseUpdates = ((findProperty("releaseUpdates") as String?) ?: "true").let { value ->
     value.toBooleanStrictOrNull() ?: throw GradleException("releaseUpdates must be true or false, got: $value")
 }
@@ -117,6 +118,25 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // The Google Play build (#180): the release build without Debug mode, the dev self-update (#338),
+        // the release updater (#335) and the two install permissions. Not hidden: their code is in
+        // src/full, which this build does not compile; src/play holds its stand-in (Distribution) and
+        // the manifest that removes the permissions. ./gradlew :app:bundlePlay makes the bundle Play
+        // takes; CI checks the APK (tools/check_play_build.py).
+        create("play") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "RELEASE_UPDATES", "false")
+            matchingFallbacks += listOf("release")
+        }
+    }
+    // Debug mode and the self-updates, with their tests: only in the dev (debug) and GitHub (release)
+    // builds. The play build type has its own source set, src/play, and src/testPlay for its tests.
+    listOf("debug", "release").forEach { type ->
+        sourceSets.getByName(type) {
+            kotlin.directories += "src/full/java"
+            manifest.srcFile("src/full/AndroidManifest.xml")
+        }
+        sourceSets.getByName("test${type.replaceFirstChar(Char::uppercase)}").kotlin.directories += "src/testFull/java"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -324,6 +344,11 @@ afterEvaluate {
 }
 
 androidComponents {
+    // The Play build's unit tests (#180): AGP makes them for the tested build type (debug) only.
+    // testPlayUnitTest runs src/test and src/testPlay against the Play build's code.
+    beforeVariants(selector().withBuildType("play")) { variant ->
+        (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+    }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(collectChangeNotes, CollectChangeNotes::output)
     }

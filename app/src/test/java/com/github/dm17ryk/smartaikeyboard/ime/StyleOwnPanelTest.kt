@@ -264,6 +264,8 @@ class StyleOwnPanelTest {
 
     @Test
     fun anOwnAnswerIsLoggedAsOwnNotAsTheStyleBefore() {
+        // Read through Debug mode's log, which the Play build does not have (#180).
+        org.junit.Assume.assumeTrue(com.github.dm17ryk.smartaikeyboard.Distribution.DEBUG_MODE)
         DebugLog.setEnabled(context, true)
         try {
             val host = PanelHost()

@@ -18,7 +18,6 @@ import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.debug.TokenStore
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.ui.KeyHaptics
-import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.concurrent.Executors
 
@@ -27,7 +26,7 @@ import java.util.concurrent.Executors
  * with Share logs, and sent through the crash relay once a day on an unmetered network (#336): the
  * consent to Debug mode covers it. New development builds come from the crash relay while Debug mode
  * is on (#338); a GitHub token, read-only on the private debug repository, installs them from there
- * only when the relay has none.
+ * only when the relay has none. Not in the Play build (#180): this file is in src/full.
  */
 fun debugPage(host: SettingsHost): PageContent {
     val ctx = host.activity
@@ -202,39 +201,3 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
 
 /** Reads and saves of the debug token (Keystore work), in order and off the main thread. */
 private val tokenWork = Executors.newSingleThreadExecutor { r -> Thread(r, "debug-token").apply { isDaemon = true } }
-
-/**
- * The code license, and ML Kit's terms with the translation disclaimer Google requires in the app (#149).
- * Every data set and library, with its author and license, is on the Open source page (#115).
- */
-private const val LICENSES_TEXT =
-    "Typegrain's source code is public under the PolyForm Noncommercial License 1.0.0: it is free for " +
-        "noncommercial use, such as personal study, research and hobby projects, or by charities, schools and " +
-        "public institutions. Commercial use needs a separate license from the author. Earlier versions " +
-        "published under the Apache License 2.0 stay under it. The name and logo are not covered by the " +
-        "code license. The data and libraries it is built with keep their own licenses: see Open source below.\n\n" +
-        "Translation and language detection: Google ML Kit, under the ML Kit Terms of Service (developers.google.com/ml-kit/terms). " +
-        "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, " +
-        "EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, " +
-        "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n" +
-        "Source code, the full notices and how to ask for a commercial license: github.com/TypeGrain-SW/SmartAIKeyboard\n\n" +
-        "License text: polyformproject.org/licenses/noncommercial/1.0.0\n" +
-        "Required Notice: Copyright dm17ryk (https://github.com/dm17ryk)"
-
-fun aboutPage(host: SettingsHost): PageContent {
-    val ctx = host.activity
-    // Release builds update themselves from the published releases (#335); development builds through Debug mode.
-    val updates = if (ReleaseUpdates.enabled) UpdatesSection(ctx) else null
-    val root = ctx.column {
-        addView(ctx.section(ctx.getString(R.string.app_name)))
-        addView(buildInfo(host))
-        addView(ctx.note("A keyboard that corrects and learns on the phone. English, Russian and Hebrew come first; more languages are on the way."))
-        updates?.let { addView(it.view) }
-
-        addView(ctx.section("Licenses"))
-        addView(ctx.note(LICENSES_TEXT))
-
-        addView(legalLinks(host))
-    }
-    return PageContent(root, onStart = { updates?.refresh() })
-}

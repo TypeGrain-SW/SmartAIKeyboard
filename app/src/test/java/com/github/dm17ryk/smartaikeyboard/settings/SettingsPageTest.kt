@@ -46,7 +46,8 @@ class SettingsPageTest {
 
     @Test
     fun `the home list keeps its order`() {
-        assertEquals(SettingsPage.entries.filter { it.parent == null }, SettingsPage.home)
+        // Only the pages this build has (#180): the Play build has no Debug page.
+        assertEquals(SettingsPage.entries.filter { it.parent == null && it.available }, SettingsPage.home)
         assertEquals(SettingsPage.THEMES, SettingsPage.home.first())
         assertEquals(SettingsPage.ABOUT, SettingsPage.home.last())
     }

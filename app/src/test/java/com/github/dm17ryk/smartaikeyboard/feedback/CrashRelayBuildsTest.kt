@@ -25,8 +25,10 @@ class CrashRelayBuildsTest {
     @Test
     fun `every published build passes the relay address from that file`() {
         val pass = "-PcrashRelayUrl=\"\$(< tools/crash-relay-url.txt)\""
-        mapOf(
+        listOf(
             ".github/workflows/release.yml" to ":app:assembleRelease",
+            // The Google Play bundle (#180).
+            ".github/workflows/release.yml" to ":app:bundlePlay",
             ".github/workflows/dev-build.yml" to ":app:assembleDebug",
             "tools/publish_dev.sh" to "assembleDebug",
         ).forEach { (path, task) ->
