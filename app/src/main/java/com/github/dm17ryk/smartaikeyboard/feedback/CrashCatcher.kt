@@ -269,15 +269,6 @@ object CrashCatcher {
             }
         }
 
-    /**
-     * After the debug sync sent [file]: kept if crashes are offered (for the Settings card) or
-     * automatic reporting has yet to send it (#248), deleted otherwise.
-     */
-    fun afterUpload(context: Context, file: File) {
-        val store = store(context)
-        val keep = CrashPrefs(context).offer || store.awaitsRelay(file, CrashRelay.autoSendSince(context))
-        if (keep) store.markSent(file) else store.delete(file)
-    }
 
     /** Debug builds only: stops the app with an error, to try the report. */
     fun testCrash(): Nothing = throw IllegalStateException("Test crash from Settings")

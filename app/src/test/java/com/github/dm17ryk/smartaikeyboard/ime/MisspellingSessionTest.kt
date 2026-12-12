@@ -52,7 +52,7 @@ class MisspellingSessionTest {
     fun `a glued misspelling is put in as two words`() {
         type("вобщем ")
         assertEquals("в общем ", editor.toString())
-        assertEquals(CommittedWord("вобщем", "в общем", corrected = true, touches = committed.last().touches), committed.last())
+        assertEquals(CommittedWord("вобщем", "в общем", corrected = true, touches = committed.last().touches, id = 1), committed.last())
     }
 
     @Test

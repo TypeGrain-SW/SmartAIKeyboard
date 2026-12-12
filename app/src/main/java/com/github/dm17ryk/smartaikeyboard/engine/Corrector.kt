@@ -319,6 +319,13 @@ class Corrector(
     /** Every word passed to [addUserWord], to carry the user's choices over to a rebuilt corrector. */
     fun learnedWords(): List<String> = (userWords + keptWords).sorted()
 
+    /**
+     * Whether [word] is one of the [COMMON_WORDS] most frequent words of the built-in dictionary, as
+     * it is written (lower case); the user's own words never count. "Also send corrected words" (#336)
+     * keeps only such words in the log.
+     */
+    fun isCommon(word: String): Boolean = (lexicon.rank(word) ?: Int.MAX_VALUE) < COMMON_WORDS
+
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
         if (w in userWords) return true
@@ -1183,6 +1190,11 @@ class Corrector(
     }
 
     companion object {
+        /**
+         * The dictionary's most frequent words that count as common ([isCommon], #336): 20,000, the
+         * everyday vocabulary, well short of the rare words and names further down the list.
+         */
+        const val COMMON_WORDS = 20_000
         private const val MAX_SUB_COST = 4.0
         /** Typing costs closer than this are the same cost (sums of the same steps in another order). */
         private const val COST_EPSILON = 1e-9

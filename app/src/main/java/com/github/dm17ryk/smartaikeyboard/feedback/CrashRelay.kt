@@ -30,12 +30,39 @@ class RelayPrefs(context: Context) {
         get() = prefs.getLong(KEY_AUTO_SEND_SINCE, Long.MAX_VALUE)
         set(v) = prefs.edit().putLong(KEY_AUTO_SEND_SINCE, v).apply()
 
+    /** "Anonymous typing stats" (#336): record and send the word-free debug log without Debug mode. Off by default. */
+    var logsAutoSend: Boolean
+        get() = prefs.getBoolean(KEY_LOGS_AUTO_SEND, false)
+        set(v) = prefs.edit().putBoolean(KEY_LOGS_AUTO_SEND, v).apply()
+
+    /** "Also send corrected words" (#336), on top of [logsAutoSend]. Off by default. */
+    var logsWords: Boolean
+        get() = prefs.getBoolean(KEY_LOGS_WORDS, false)
+        set(v) = prefs.edit().putBoolean(KEY_LOGS_WORDS, v).apply()
+
+    /**
+     * The version of Debug mode's relay consent the user accepted (#336, LogChoice.FULL_CONSENT_VERSION);
+     * 0 when none: an install upgraded with Debug mode on starts so, and its full log is not sent.
+     */
+    var logsFullConsent: Int
+        get() = prefs.getInt(KEY_LOGS_FULL_CONSENT, 0)
+        set(v) = prefs.edit().putInt(KEY_LOGS_FULL_CONSENT, v).apply()
+
+    /** When the next automatic log upload may run (Debug mode's or the switch's), ms since the epoch. */
+    var logsNextUploadAt: Long
+        get() = prefs.getLong(KEY_LOGS_NEXT_UPLOAD, 0L)
+        set(v) = prefs.edit().putLong(KEY_LOGS_NEXT_UPLOAD, v).apply()
+
     companion object {
         /** Shared-preferences file; excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "crash_relay"
         private const val KEY_CONSENT = "consent"
         private const val KEY_AUTO_SEND = "auto_send"
         private const val KEY_AUTO_SEND_SINCE = "auto_send_since"
+        private const val KEY_LOGS_AUTO_SEND = "logs_auto_send"
+        private const val KEY_LOGS_NEXT_UPLOAD = "logs_next_upload"
+        private const val KEY_LOGS_WORDS = "logs_words"
+        private const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
     }
 }
 
@@ -85,11 +112,16 @@ object CrashRelay {
     }
 
     /**
-     * The install id (#231), only while Debug mode is on: it exists only after the user agreed to
-     * Debug mode's consent, which names it. It is never made here; without it, reports go without one.
+     * The install id on a crash report (#231), only while Debug mode is on: Debug mode's consent is
+     * the one that names it for crash reports. "Anonymous typing stats" makes the id too (#336), for
+     * its logs only: its consent says nothing of crash reports, so they go without it then
+     * ([idOnReport]). It is never made here.
      */
     fun installId(context: Context): String? =
-        if (DebugPrefs(context).enabled) InstallId.of(context).current() else null
+        idOnReport(DebugPrefs(context).enabled) { InstallId.of(context).current() }
+
+    /** The id a crash report carries: [current]'s only in [debugMode], whatever else is on. */
+    internal fun idOnReport(debugMode: Boolean, current: () -> String?): String? = if (debugMode) current() else null
 
     /**
      * Sends [crash] now (the card's Report, after the consent) and calls [done] with the result on

@@ -38,15 +38,16 @@ object DebugRepo {
      * GitHub's form for a new fine-grained token, filled in through the URL parameters GitHub
      * documents (docs.github.com, "Managing your personal access tokens", pre-filling with URL
      * parameters): name, description, the organization as resource owner, the expiry, and Contents:
-     * Read and write. The repository itself cannot be picked by a parameter: the user picks it.
+     * Read-only: the token only installs dev builds; logs go through the crash relay (#336). The
+     * repository itself cannot be picked by a parameter: the user picks it.
      */
     fun newTokenUrl(repo: String = REPO): String {
         val params = listOf(
             "name" to TOKEN_NAME,
-            "description" to "Typegrain Debug mode: uploads logs to $repo and installs dev builds from it",
+            "description" to "Typegrain Debug mode: installs dev builds from $repo",
             "target_name" to ownerOf(repo),
             "expires_in" to TOKEN_DAYS.toString(),
-            "contents" to "write",
+            "contents" to "read",
         )
         return "$TOKENS_URL/new?" + params.joinToString("&") { (k, v) -> "$k=${encode(v)}" }
     }

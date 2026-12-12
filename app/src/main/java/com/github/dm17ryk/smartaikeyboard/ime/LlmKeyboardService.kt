@@ -39,8 +39,11 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.MainThreadWatch
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.debug.WordFree
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashState
+import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
@@ -211,9 +214,11 @@ class LlmKeyboardService : InputMethodService() {
         CrashRelay.sendAtStart(this)
         // ...and the feedback messages that could not go when written (#278).
         FeedbackRelay.sendAtStart(this)
-        session.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { DebugLog.event(event, *fields.toTypedArray(), "lang" to currentLangCode()) } }
+        session.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner = FinalEditLearner { currentCorrector() }
-        learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { DebugLog.event(event, *fields.toTypedArray(), "lang" to currentLangCode()) } }
+        // "Also send corrected words" (#336): a word is kept only when the loaded dictionary calls it common.
+        DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
+        learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         session.onCommitted = { learner.onCommitted(it) }
@@ -341,6 +346,7 @@ class LlmKeyboardService : InputMethodService() {
         logFieldText("hidden")
         learner.finish(fieldText)
         DebugSync.onKeyboardHidden(this)
+        RelayLogs.onKeyboardHidden(this)
         ReleaseUpdates.onKeyboardHidden(this) // release builds: at most once a day (#335)
         closeEmoji() // the keyboard comes back with its keys
         closeStyle() // and stops a running style
@@ -1052,6 +1058,19 @@ class LlmKeyboardService : InputMethodService() {
         dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.heightPx)
     }
 
+    /** The letter layout typed on, for the word-free fields of the debug log (#336); null before the first. */
+    private var logLayout: WordFree.Layout? = null
+
+    /**
+     * Logs a typing event with its language and, worked out from its words while it is whole, the
+     * word-free fields ([WordFree]) that stay when the log drops the words (#336).
+     */
+    private fun logEvent(event: String, fields: List<Pair<String, Any?>>) {
+        // Worked out only when something is recorded; the name still counts as a use (DebugLog.event).
+        val extra = if (DebugLog.enabled && !DebugLog.paused) WordFree.extra(event, fields.toMap(), logLayout) else emptyList()
+        DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
+    }
+
     private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
@@ -1059,12 +1078,15 @@ class LlmKeyboardService : InputMethodService() {
         val key = "k" to (ev.text ?: ev.special?.name)
         val touch = ev.touch
         keyTiming.measure(KeyTiming.Phase.LOG) {
+            // A letter key's row (#336): where it sits, for the log without letters.
+            val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
+            val where = row?.let { arrayOf("row" to it) } ?: emptyArray()
             if (touch == null || ev.holdMs == null) {
-                DebugLog.event("key", key, "mode" to mode.name)
+                DebugLog.event("key", key, "mode" to mode.name, *where)
             } else {
                 // Where the key was hit (key widths from its centre; the log keeps 2 decimals) and how
                 // long it was held: what the typing simulator (#98) is fitted to.
-                DebugLog.event("key", key, "mode" to mode.name, "dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to ev.holdMs)
+                DebugLog.event("key", key, "mode" to mode.name, "dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to ev.holdMs, *where)
             }
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
@@ -1205,6 +1227,8 @@ class LlmKeyboardService : InputMethodService() {
         session.script = ScriptNormalizer.mainScript(letterRows.flatten())
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
         correctors.request(code, letterRows, shiftKey = spec.cased)
+        // Where letter keys sit, for the word-free fields of the debug log (#336).
+        logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
         // So the main thread never reads the files.
         suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
     }
@@ -1586,8 +1610,12 @@ class LlmKeyboardService : InputMethodService() {
         // Choosing exactly what was typed means "this is a real word": stop correcting it.
         val learned = item.text == typed && session.learningEnabled &&
             currentCorrector()?.addUserWord(typed, WordSource.PICKED, inUse = true) == true
-        DebugLog.event("pick", "typed" to typed, "picked" to item.text, "lang" to currentLangCode())
-        session.pick(item.text, learned)
+        // Word-free, for "Anonymous typing stats" (#336): the typed length; the edits and the slip are
+        // worked out by WordFree.extra (logEvent), only when the event is recorded.
+        // "n": the word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
+        val id = session.takeWordId()
+        logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id))
+        session.pick(item.text, learned, id)
     }
 
     // ------------------------------------------------------------------ emoji panel

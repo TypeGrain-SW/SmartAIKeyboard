@@ -16,6 +16,8 @@ enabled = false
 #   FEEDBACK_TOKEN fine-grained token: Issues read/write on TypeGrain-SW/SmartAIKeyboard-debug, for the
 #                 feedback form's private issues (#278) (optional; without it feedback uses DUMP_TOKEN,
 #                 then GITHUB_TOKEN, which then need that access too)
+#   LOGS_READ_TOKEN a long random string of your own: the read path of debug logs (#336), GET /v1/logs,
+#                 answers only with it (optional; without it the read path does not exist)
 # Feedback goes only to FEEDBACK_REPO (a private repo); the Worker refuses to file it in ISSUE_REPO.
 [vars]
 ISSUE_REPO = "TypeGrain-SW/SmartAIKeyboard"
@@ -49,7 +51,26 @@ namespace_id = "2482"
   limit = 10
   period = 60
 
-# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), and
-# files the feedback messages GitHub did not take yet.
+# Debug logs (#336): the files of POST /v1/logs, under logs/<installId>/<day>/<file>. Create the bucket
+# with `npx wrangler r2 bucket create typegrain-logs`, then give it the 30-day lifecycle rule:
+#   npx wrangler r2 bucket lifecycle add typegrain-logs --name expire-logs --prefix logs/ --expire-days 30
+# The daily cron below deletes logs older than 30 days too, in case the rule is missing.
+[[r2_buckets]]
+binding = "LOGS"
+bucket_name = "typegrain-logs"
+
+# Per install id and per address (hashed), for log uploads: a phone sends its files one after another,
+# up to about 40 at once, so this only stops floods; the daily caps are in D1 (src/logs.js LOG_LIMITS).
+[[ratelimits]]
+name = "LOGS_LIMITER"
+namespace_id = "2483"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), files
+# the feedback messages GitHub did not take yet, and deletes debug logs older than 30 days with the
+# rows and salts of their daily limits (#336).
 [triggers]
 crons = ["17 3 * * *"]

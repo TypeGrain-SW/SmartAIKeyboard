@@ -60,7 +60,8 @@ class HyphenSessionTest {
     fun `two words split by a space become the hyphenated word, and Delete splits them again`() {
         type("кто то ")
         assertEquals("кто-то ", editor.toString())
-        assertEquals(CommittedWord("кто то", "кто-то", corrected = true, touches = null, replaces = 1), committed.last())
+        // Word number 2: "кто" was the first.
+        assertEquals(CommittedWord("кто то", "кто-то", corrected = true, touches = null, replaces = 1, id = 2), committed.last())
         backspace()
         assertEquals("кто то", editor.toString())
         type(" пришёл ")

@@ -53,13 +53,19 @@ enum class Look(val id: String, val dark: Boolean = false, val rtl: Boolean = fa
     /** Hebrew, right to left. */
     RTL("rtl_he", rtl = true),
     /** The largest common accessibility font size. */
-    LARGE_FONT("font130", fontScale = 1.3f);
+    LARGE_FONT("font130", fontScale = 1.3f),
+    /** The largest font size Android offers (200% since Android 14): the keys' labels stop growing (#266). */
+    LARGEST_FONT("font200", fontScale = 2f),
+    /** Hebrew with a large font and with the largest: its letters and the corner hints (#266). */
+    RTL_LARGE_FONT("rtl_he_font130", rtl = true, fontScale = 1.3f),
+    RTL_LARGEST_FONT("rtl_he_font200", rtl = true, fontScale = 2f);
 
     /** The phone's language for the qualifiers; null keeps Robolectric's default (en-rUS). */
     val locale: String? get() = if (rtl) "iw-rIL" else null
 
     companion object {
-        val ALL = entries.toList()
+        /** The looks every main screen is drawn in; the other font sizes are for the keys' labels only (#266). */
+        val ALL = listOf(LIGHT, DARK, RTL, LARGE_FONT)
         val LIGHT_DARK = listOf(LIGHT, DARK)
     }
 }

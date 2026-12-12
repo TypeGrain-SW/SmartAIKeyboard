@@ -77,7 +77,7 @@ class DumpScrubberTest {
         val out = DumpScrubber.events(events)
         assertEquals("""{"t":1000,"e":"key","k":"letter","mode":"ALPHA","dx":0.12,"dy":-0.3,"hold":85}""", out[0])
         assertEquals(
-            """{"t":1006,"e":"word","corrected":true,"why":"margin","checked":true,"known":false,"typedScore":-3.25,"ms":12,"lang":"en"}""",
+            """{"t":1006,"e":"word","corrected":true,"why":"margin","checked":true,"known":false,"typedScore":-3.25,"candidates":1,"ms":12,"lang":"en"}""",
             out[6],
         )
         assertEquals("""{"t":1007,"e":"suggest","fragment":false,"lang":"ru"}""", out[7])
@@ -266,5 +266,246 @@ class DumpScrubberTest {
     fun `scrubbing twice changes nothing more`() {
         val once = DumpScrubber.dump(CrashDump.format(state, events, log))
         assertEquals(once, DumpScrubber.dump(once))
+    }
+
+    // "Anonymous typing stats" (#336): the word-free fields added to word, undo and pick.
+
+    @Test
+    fun `a word, an undo and a pick keep their lengths, edits and candidate count, never a letter`() {
+        val lines = listOf(
+            """{"t":1,"e":"word","typed":"Zebrafis","len":8,"edits":1,"committed":"Zebrafish","corrected":true,"known":false,""" +
+                """"candidates":[["Zebrafish","WORD",-1.5,2],["Quokka","WORD",-4,3]],"ms":3,"lang":"en"}""",
+            """{"t":2,"e":"undo","committed":"Zebrafish","restored":"Zebrafis","len":8,"edits":1,"learnsIfKept":"Zebrafis","lang":"en"}""",
+            """{"t":3,"e":"pick","typed":"Quokk","picked":"Quokka","len":5,"edits":1,"lang":"en"}""",
+            """{"t":4,"e":"learn_undo","restored":"Zebrafis","learned":"Zebrafis","lang":"en"}""",
+        )
+        val out = DumpScrubber.events(lines)
+        assertEquals(
+            listOf(
+                """{"t":1,"e":"word","len":8,"edits":1,"corrected":true,"known":false,"candidates":2,"ms":3,"lang":"en"}""",
+                """{"t":2,"e":"undo","len":8,"edits":1,"lang":"en"}""",
+                """{"t":3,"e":"pick","len":5,"edits":1,"lang":"en"}""",
+                """{"t":4,"e":"learn_undo","lang":"en"}""",
+            ),
+            out,
+        )
+        // Past the field names, the language code and true / false, nothing in them is a letter.
+        out.forEach { line ->
+            val values = Regex("\"[a-zA-Z]+\":").replace(line.replace(Regex("\"e\":\"[a-z_]+\""), ""), "")
+                .replace("\"en\"", "").replace("true", "").replace("false", "")
+            assertFalse("a letter is left in $line", values.any(Char::isLetter))
+        }
+    }
+
+    @Test
+    fun `a merge keeps its parts' lengths only when every one is a length, and a contraction its word's length`() {
+        assertEquals(
+            listOf(
+                """{"t":1,"e":"merge","lens":[2,4],"slip":"SPACE_FOR_LETTER","lang":"ru"}""",
+                """{"t":2,"e":"merge","lang":"ru"}""",
+                """{"t":3,"e":"merge","lang":"ru"}""",
+                """{"t":4,"e":"contraction","len":1,"slip":"NEIGHBOUR","slipAt":0,"lang":"en"}""",
+            ),
+            DumpScrubber.events(
+                listOf(
+                    """{"t":1,"e":"merge","parts":["пр","ивет"],"merged":"привет","lens":[2,4],"slip":"SPACE_FOR_LETTER","lang":"ru"}""",
+                    """{"t":2,"e":"merge","lens":["пр",4],"lang":"ru"}""",
+                    """{"t":3,"e":"merge","lens":[1,1,1,1,1,1,1,1,1],"lang":"ru"}""",
+                    """{"t":4,"e":"contraction","typed":"o'm","committed":"i'm","len":1,"slip":"NEIGHBOUR","slipAt":0,"lang":"en"}""",
+                ),
+            ),
+        )
+    }
+
+    // "Also send corrected words" (#336): Mode.WORDS keeps common dictionary words of corrections only.
+
+    /** The common words of the tests' dictionaries. */
+    private val common = DumpScrubber.CommonWords { lang, word ->
+        when (lang) {
+            "en" -> word in setOf("form", "from", "the", "they", "then", "in", "to", "into", "don't")
+            "ru" -> word in setOf("привет", "пока")
+            else -> false
+        }
+    }
+
+    private fun words(line: String) = DumpScrubber.event(line, DumpScrubber.Mode.WORDS, common)
+
+    @Test
+    fun `a correction between two common words keeps both, and the common candidates`() {
+        assertEquals(
+            """{"t":1,"e":"word","typed":"form","committed":"from","corrected":true,""" +
+                """"candidates":[["from","WORD",-1.5,1],["form","WORD",-2,0],[8,"COMPLETION",-6,2]],"lang":"en"}""",
+            words(
+                """{"t":1,"e":"word","typed":"form","context":"the","committed":"from","corrected":true,""" +
+                    """"candidates":[["from","WORD",-1.5,1],["form","WORD",-2,0],["formulas","COMPLETION",-6,2],["forum","WORD",-7,1]],"lang":"en"}""",
+            ),
+        )
+        assertEquals("""{"t":2,"e":"pick","typed":"привет","picked":"пока","lang":"ru"}""", words("""{"t":2,"e":"pick","typed":"привет","picked":"пока","lang":"ru"}"""))
+        assertEquals(
+            """{"t":3,"e":"contraction","typed":4,"committed":"don't","lang":"en"}""",
+            words("""{"t":3,"e":"contraction","typed":"dont","committed":"don't","lang":"en"}"""),
+        )
+    }
+
+    @Test
+    fun `an uncommon word, a name, a number, an address and a link become their length`() {
+        listOf("zebrafish", "From", "Paris", "1234", "fr0m", "me@x.io", "x.io/the", "tHe", "the1").forEach { typed ->
+            val out = words("""{"t":1,"e":"word","typed":"$typed","committed":"the","corrected":true,"lang":"en"}""")!!
+            // A capital hides the event's other words too: "the" may stand for the name typed.
+            val committed = if (typed.any(Char::isUpperCase)) "3" else "\"the\""
+            assertEquals("$typed: $out", """{"t":1,"e":"word","typed":${typed.length},"committed":$committed,"corrected":true,"lang":"en"}""", out)
+        }
+        // A word common in another language is not common in this one; without a language, no word is.
+        assertEquals("""{"t":2,"e":"undo","committed":6,"restored":4}""", words("""{"t":2,"e":"undo","committed":"привет","restored":"пока"}"""))
+        assertEquals(
+            """{"t":3,"e":"undo","committed":6,"restored":4,"lang":"en"}""",
+            words("""{"t":3,"e":"undo","committed":"привет","restored":"пока","lang":"en"}"""),
+        )
+        // Words split by spaces are judged one by one; a capital in one hides the others too.
+        assertEquals(
+            """{"t":4,"e":"learn_undo","restored":["in",9],"lang":"en"}""",
+            words("""{"t":4,"e":"learn_undo","restored":"in zebrafish","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":4,"e":"learn_undo","restored":[2,5],"lang":"en"}""",
+            words("""{"t":4,"e":"learn_undo","restored":"in Paris","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":5,"e":"merge","parts":["in",2],"merged":"into","lang":"en"}""",
+            words("""{"t":5,"e":"merge","parts":["in","tp"],"context":"they","merged":"into","lang":"en"}"""),
+        )
+    }
+
+    @Test
+    fun `an event with a capital, or the learner's flag for one, sends every word as its length`() {
+        // "Mark" edited to "Park": the learner logs its words in lower case, with the flag.
+        assertEquals(
+            """{"t":1,"e":"learn_fix","typed":4,"committed":4,"final":4,"corrected":false,"lang":"en"}""",
+            words("""{"t":1,"e":"learn_fix","typed":"then","committed":"then","final":"they","corrected":false,"capital":true,"lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":2,"e":"learn_revert","typed":4,"corrected":4,"lang":"en"}""",
+            words("""{"t":2,"e":"learn_revert","typed":"then","corrected":"they","capital":true,"lang":"en"}"""),
+        )
+        // A flag that is not plainly false counts as true; false leaves the common words.
+        assertEquals(
+            """{"t":3,"e":"learn_revert","typed":4,"corrected":4,"lang":"en"}""",
+            words("""{"t":3,"e":"learn_revert","typed":"then","corrected":"they","capital":"no","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":4,"e":"learn_revert","typed":"then","corrected":"they","lang":"en"}""",
+            words("""{"t":4,"e":"learn_revert","typed":"then","corrected":"they","capital":false,"lang":"en"}"""),
+        )
+        // A capital typed hides the lower-case candidates and the committed word too ("mark" for "Mrak");
+        // the candidates' kinds, in capitals, are no capital of a word.
+        assertEquals(
+            """{"t":5,"e":"word","typed":4,"committed":4,"corrected":true,"candidates":[[4,"WORD",-1,1]],"lang":"en"}""",
+            words("""{"t":5,"e":"word","typed":"Tehn","committed":"then","corrected":true,"candidates":[["then","WORD",-1,1]],"lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":6,"e":"word","typed":"form","committed":"from","corrected":true,"candidates":[["from","WORD",-1,1]],"lang":"en"}""",
+            words("""{"t":6,"e":"word","typed":"form","committed":"from","corrected":true,"candidates":[["from","WORD",-1,1]],"lang":"en"}"""),
+        )
+        // The word number stays, at both levels.
+        assertEquals(
+            """{"t":7,"e":"learn_fix","typed":4,"committed":4,"final":4,"corrected":true,"n":12,"lang":"en"}""",
+            words("""{"t":7,"e":"learn_fix","typed":"then","committed":"they","final":"them","corrected":true,"capital":true,"n":12,"lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":7,"e":"learn_fix","corrected":true,"n":12,"lang":"en"}""",
+            DumpScrubber.event("""{"t":7,"e":"learn_fix","typed":"then","committed":"they","final":"them","corrected":true,"capital":true,"n":12,"lang":"en"}"""),
+        )
+    }
+
+    @Test
+    fun `a word not corrected keeps no word, even a common one`() {
+        assertEquals(
+            """{"t":1,"e":"word","corrected":false,"candidates":1,"lang":"en"}""",
+            words("""{"t":1,"e":"word","typed":"the","context":"in","committed":"the","corrected":false,"candidates":[["the","WORD",-1,0]],"lang":"en"}"""),
+        )
+    }
+
+    @Test
+    fun `context, field text, shown words, phrases, the clipboard and the app never survive, even when every word is common`() {
+        val everyWord = DumpScrubber.CommonWords { _, _ -> true }
+        val lower = listOf(
+            """{"t":1,"e":"word","typed":"the","context":"mysecret","committed":"then","corrected":true,"lang":"en"}""",
+            """{"t":2,"e":"suggest","word":"mysecret","shown":["mysecret","pastaword"],"auto":"mysecret","phrase":"pastaword","lang":"en"}""",
+            """{"t":3,"e":"text","why":"finish","app":"whatsapp","text":"mysecret pastaword"}""",
+            """{"t":4,"e":"clip_paste","chars":9,"text":"mysecret"}""",
+            """{"t":5,"e":"phrase","phrase":"pastaword","lang":"en"}""",
+            """{"t":6,"e":"merge","parts":["the","y"],"context":"mysecret","merged":"they","lang":"en"}""",
+            """{"t":7,"e":"field","app":"whatsapp","inputType":1}""",
+        )
+        val out = (lower + events).mapNotNull { DumpScrubber.event(it, DumpScrubber.Mode.WORDS, everyWord) }.joinToString("\n")
+        listOf("mysecret", "pastaword", "whatsapp").forEach { assertFalse("\"$it\" is left in:\n$out", out.contains(it)) }
+        // Capitalised words, the scrubbed events' names and the emoji: none of the shared test words either.
+        assertNoWords(out)
+        assertTrue(out.contains(""""typed":"the","committed":"then""""))
+        // The suggestions shown on the strip never go: a suggest event keeps no word at any level.
+        assertEquals("""{"t":2,"e":"suggest","lang":"en"}""", DumpScrubber.event(lower[1], DumpScrubber.Mode.WORDS, everyWord))
+    }
+
+    @Test
+    fun `a correction keeps at most three candidates, and only common ones`() {
+        val line = """{"t":1,"e":"word","typed":"form","committed":"from","corrected":true,""" +
+            """"candidates":[["from","WORD",-1,0],["forum","WORD",-2,0],["fort","WORD",-3,0],["fork","WORD",-4,0]],"lang":"en"}"""
+        val everyWord = DumpScrubber.CommonWords { _, _ -> true }
+        val out = DumpScrubber.event(line, DumpScrubber.Mode.WORDS, everyWord)!!
+        assertTrue(out, out.contains(""""candidates":[["from","WORD",-1,0],["forum","WORD",-2,0],["fort","WORD",-3,0]]"""))
+        assertFalse(out, out.contains("fork"))
+    }
+
+    @Test
+    fun `scrubbing words twice changes nothing more, and the anonymous level drops them all`() {
+        val line = """{"t":1,"e":"word","typed":"form","committed":"from","corrected":true,"candidates":[["from","WORD",-1.5,1],["Paris","NAME",-9,2]],"lang":"en"}"""
+        val once = words(line)!!
+        assertEquals(once, words(once))
+        assertEquals(once, DumpScrubber.event(once, DumpScrubber.Mode.WORDS, DumpScrubber.CommonWords { _, _ -> true }))
+        assertEquals("""{"t":1,"e":"word","corrected":true,"candidates":2,"lang":"en"}""", DumpScrubber.event(once))
+    }
+
+    @Test
+    fun `a correction into several words keeps them through the second scrub, each checked again`() {
+        val line = """{"t":1,"e":"word","typed":"alot","committed":"a lot","corrected":true,""" +
+            """"candidates":[["a lot","SPLIT",-1,1],["a Paris","SPLIT",-2,1]],"lang":"en"}"""
+        val common = DumpScrubber.CommonWords { _, w -> w in setOf("a", "lot") }
+        val once = DumpScrubber.event(line, DumpScrubber.Mode.WORDS, common)!!
+        assertEquals(
+            """{"t":1,"e":"word","typed":4,"committed":["a","lot"],"corrected":true,""" +
+                """"candidates":[[["a","lot"],"SPLIT",-1,1],[["a",5],"SPLIT",-2,1]],"lang":"en"}""",
+            once,
+        )
+        // Sent: scrubbed again with every word taken as checked when written.
+        val everyWord = DumpScrubber.CommonWords { _, _ -> true }
+        assertEquals(once, DumpScrubber.event(once, DumpScrubber.Mode.WORDS, everyWord))
+        assertEquals(once, DumpScrubber.event(once, DumpScrubber.Mode.WORDS, common))
+        // A list scrubbed before is still checked word by word: a name, a capital, a link or a nested
+        // list never passes, and a word that is not a length or a lower-case word drops the field.
+        assertEquals(
+            """{"t":2,"e":"word","committed":[5,3],"corrected":true,"lang":"en"}""",
+            DumpScrubber.event("""{"t":2,"e":"word","committed":["Paris","lot"],"corrected":true,"lang":"en"}""", DumpScrubber.Mode.WORDS, everyWord),
+        )
+        for (bad in listOf("""["a b","lot"]""", """[["a"],"lot"]""", """[true,"lot"]""", """[12345,"lot"]""")) {
+            assertEquals(
+                bad,
+                """{"t":3,"e":"word","corrected":true,"lang":"en"}""",
+                DumpScrubber.event("""{"t":3,"e":"word","committed":$bad,"corrected":true,"lang":"en"}""", DumpScrubber.Mode.WORDS, everyWord),
+            )
+        }
+        // A merge's parts, one of several words, the same.
+        val merge = DumpScrubber.event("""{"t":4,"e":"merge","parts":["a lot","in"],"merged":"alotin","lang":"en"}""", DumpScrubber.Mode.WORDS, common)!!
+        assertEquals(merge, DumpScrubber.event(merge, DumpScrubber.Mode.WORDS, everyWord))
+    }
+
+    @Test
+    fun `a file's start keeps the app version, and nothing that is not one`() {
+        assertEquals(
+            """{"t":1,"e":"log_start","maker":"Google","android":35,"app":"1.2.3 (build 10203)"}""",
+            DumpScrubber.event("""{"t":1,"e":"log_start","maker":"Google","model":"Pixel 9","android":35,"app":"1.2.3 (build 10203)"}"""),
+        )
+        for (bad in listOf("my secret", "1.0 (build 1) text", "Paris", "1.0\n(build 1)")) {
+            assertEquals(bad, """{"t":1,"e":"log_start"}""", DumpScrubber.event("""{"t":1,"e":"log_start","app":"${bad.replace("\n", "\\n")}"}"""))
+        }
     }
 }

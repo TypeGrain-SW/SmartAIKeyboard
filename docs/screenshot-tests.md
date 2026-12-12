@@ -59,8 +59,9 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 
 | Screen | Devices | Looks |
 |---|---|---|
-| Keyboard letters (English) | all 7 | light, dark, large font |
+| Keyboard letters (English) | all 7 | light, dark, large font, largest font |
 | Keyboard letters (Hebrew) | all 7 | right to left |
+| Keyboard letters (Russian; Hebrew right to left) with their corner hints (#266) | phone, split screen | large font, largest font |
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
 | Keyboard: open tool row (#289) | phone | right to left |
@@ -84,7 +85,8 @@ as shown before each Settings image, so it never opens by itself over the page b
 
 Devices (`Device` in `ScreenConfig.kt`): phone 411x891dp, small tablet 600x960dp (sw600dp), large
 tablet 800x1280dp, each upright and turned, and split screen (411x400dp). Looks (`Look`): light,
-dark, Hebrew right to left, font size 130%.
+dark, Hebrew right to left, font size 130% (large) and 200% (largest, for the keys' labels only;
+also with Hebrew).
 
 Text that changes with every build (the build time and commit on About, the number of change notes)
 is replaced by a fixed placeholder before the image is taken (`Capture.kt`).
@@ -98,6 +100,7 @@ Besides the images, every test checks the layout (`LayoutChecks.kt`) and fails o
 - a key whose touch area is less than 40dp tall, a letter key less than 30dp wide, or a bottom-row
   key less than 16dp wide (the keyboard's own floor);
 - a keyboard taller than its window;
+- a key whose label's letters overlap the hint or icon in its corner, as drawn (#266);
 - a tools panel without a tile for every tool, a tile less than 48dp each way, a tile that cannot be
   shown whole on screen or by scrolling, or a grid that scrolls with rows taller than its tiles need
   (#267);

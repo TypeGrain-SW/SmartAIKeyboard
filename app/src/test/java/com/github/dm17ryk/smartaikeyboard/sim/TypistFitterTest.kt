@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.debug.WordFree
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -116,6 +118,381 @@ class TypistFitterTest {
         @Suppress("UNCHECKED_CAST")
         val again = Json.write(TypistModel.fromJson(Json.parse(json) as Map<String, Any?>).toJson())
         assertEquals(json, again)
+    }
+
+    /**
+     * [lines] as "Anonymous typing stats" ([DumpScrubber.Mode.ANON]) or "Also send corrected words"
+     * ([DumpScrubber.Mode.WORDS], with [common] the common words) send them (#336): first what the
+     * app adds when it logs an event (the typed length of a word or pick, AutocorrectSession and
+     * LlmKeyboardService; the word-free stand-ins, [WordFree.extra]), then the scrubber's cut.
+     */
+    private fun sentAs(lines: List<String>, mode: DumpScrubber.Mode, common: Set<String> = emptySet()): List<String> {
+        val layout = WordFree.Layout(TestData.letterRows("en"), TestData.shiftKey("en"))
+        val words = DumpScrubber.CommonWords { _, word -> word in common }
+        return lines.mapNotNull { line ->
+            val ev = TypistFitter.parseLine(line) ?: return@mapNotNull null
+            val name = ev.str("e") ?: return@mapNotNull null
+            val logged = LinkedHashMap(ev)
+            if (name == "word" || name == "pick") ev.str("typed")?.let { logged["len"] = it.length }
+            WordFree.extra(name, ev, layout).forEach { (k, v) -> logged[k] = v }
+            DumpScrubber.event(oneLine(logged), mode, words)
+        }
+    }
+
+    /** [value] as one line of JSON, as the app logs it. */
+    private fun oneLine(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        is Boolean -> value.toString()
+        is Number -> value.toDouble().let { if (it == Math.rint(it) && abs(it) < 1e15) it.toLong().toString() else it.toString() }
+        is List<*> -> value.joinToString(",", "[", "]") { oneLine(it) }
+        is Map<*, *> -> value.entries.joinToString(",", "{", "}") { (k, v) -> oneLine(k.toString()) + ":" + oneLine(v) }
+        else -> error("not JSON: $value")
+    }
+
+    private fun fitOf(lines: List<String>) = TypistFitter(layouts).fit(listOf(lines.mapNotNull(TypistFitter::parseLine)))
+
+    @Test
+    fun `logs without letters still fit the touch spread, hold and gap times and slip rates`() {
+        val (_, log) = syntheticLogs()
+        // A correction of a common word into another: only "Also send corrected words" keeps it as words.
+        listOf("t", "h", "e", "n", "SPACE").forEach { log.key(it) }
+        log.word("then", "them", corrected = true)
+        repeat(3) { log.event("""{"e":"gap","dx":0.5,"dy":0.1}""") }
+        val full = fitOf(log.lines)
+        val anonLines = sentAs(log.lines, DumpScrubber.Mode.ANON)
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, setOf("then", "them"))
+        // No letter at level 1; at level 1.5 only the common pair.
+        for (word in listOf("cat", "teh", "the", "hllo", "hello", "abc", "abd", "xyz", "xaz", "then", "them")) {
+            assertFalse(word, anonLines.any { it.contains("\"$word\"") })
+            if (word != "then" && word != "them") assertFalse(word, wordsLines.any { it.contains("\"$word\"") })
+        }
+        assertTrue(wordsLines.any { it.contains("\"typed\":\"then\"") && it.contains("\"committed\":\"them\"") })
+        assertTrue(anonLines.none { it.contains("\"k\":\"") && !Regex("\"k\":\"(letter|space|delete|symbol)\"").containsMatchIn(it) })
+
+        val anon = fitOf(anonLines)
+        val words = fitOf(wordsLines)
+        for ((name, m) in listOf("level 1" to anon, "level 1.5" to words)) {
+            // Every touch point, hold and key time is still there; where they sit is the row only.
+            assertEquals(name, full.global, m.global)
+            assertEquals(name, full.rows, m.rows)
+            assertEquals(name, full.hold.getValue("all"), m.hold.getValue("all"))
+            assertEquals(name, full.interval.getValue("all"), m.interval.getValue("all"))
+            assertEquals(name, full.interval.getValue(TypistFitter.TO_SPACE), m.interval.getValue(TypistFitter.TO_SPACE))
+            assertEquals(name, full.gapPresses, m.gapPresses)
+            assertEquals(name, log.letters, m.source["letterPresses"])
+            // The keyboard's corrections and picks give their slips, the undone ones none; the lost
+            // press keeps its key times. A slip fixed by hand with Delete needs the letters.
+            assertEquals(name, 1, m.slips.getValue(SlipKind.OMISSION).count)
+            assertEquals(name, 1, m.slips.getValue(SlipKind.TRANSPOSITION).count)
+            assertEquals(name, 1, m.slips.getValue(SlipKind.NEIGHBOUR).count)
+            assertEquals(name, full.lostGapRatio!!, m.lostGapRatio!!, 1e-9)
+            assertTrue(name, m.keys.isEmpty())
+            assertEquals(name, emptyList<String>(), FitPrivacy.problems(Json.parse(Json.write(m.toJson()))))
+        }
+        assertEquals(2, full.slips.getValue(SlipKind.NEIGHBOUR).count)
+        // Where a substitution went needs its letters: the common pair gives one, level 1 none.
+        assertEquals(mapOf("E" to 1, "W" to 1), full.substitutionDirections)
+        assertEquals(mapOf("W" to 1), words.substitutionDirections)
+        assertEquals(emptyMap<String, Int>(), anon.substitutionDirections)
+    }
+
+    @Test
+    fun `a log without letters counts its spaces, so its space slip rates come from the data`() {
+        val log = LogWriter()
+        repeat(20) {
+            listOf("a", "b", "SPACE").forEach { log.key(it) }
+            log.word("ab")
+        }
+        // Three missed spaces the keyboard split: "ofthe" became "of the".
+        repeat(3) {
+            listOf("o", "f", "t", "h", "e", "SPACE").forEach { log.key(it) }
+            log.word("ofthe", "of the", corrected = true)
+        }
+        val full = fitOf(log.lines)
+        val anonLines = sentAs(log.lines, DumpScrubber.Mode.ANON)
+        assertTrue(anonLines.any { it.contains("\"k\":\"space\"") })
+        assertFalse(anonLines.any { it.contains("\"k\":\"SPACE\"") })
+        assertTrue(anonLines.any { it.contains("MISSED_SPACE") })
+        val anon = fitOf(anonLines)
+        // The scrubbed key is "space": counted like "SPACE", the spaces are the rates' chances.
+        assertEquals(23, full.source["spaces"])
+        assertEquals(full.source["spaces"], anon.source["spaces"])
+        assertEquals(Rate(3, 23, 3.0 / 23, true), anon.missedSpace)
+        assertEquals(full.missedSpace, anon.missedSpace)
+        assertTrue(anon.letterForSpace.of == 23 && anon.spaceForLetter.of == 23)
+    }
+
+    @Test
+    fun `a common word corrected into an uncommon one still gives its slip at level 1_5`() {
+        val log = LogWriter()
+        repeat(20) {
+            listOf("a", "b", "SPACE").forEach { log.key(it) }
+            log.word("ab")
+        }
+        // "cat" is common, "cast" is not: "Also send corrected words" sends "cast" as its length.
+        listOf("c", "a", "t", "SPACE").forEach { log.key(it) }
+        log.word("cat", "cast", corrected = true)
+        listOf("c", "a", "t").forEach { log.key(it) }
+        log.event("""{"e":"pick","typed":"cat","picked":"cast","lang":"en"}""")
+        val full = fitOf(log.lines)
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, setOf("cat"))
+        assertTrue(wordsLines.any { it.contains("\"e\":\"word\"") && it.contains("\"typed\":\"cat\"") && it.contains("\"committed\":4") })
+        assertTrue(wordsLines.any { it.contains("\"e\":\"pick\"") && it.contains("\"typed\":\"cat\"") && it.contains("\"picked\":4") })
+        val words = fitOf(wordsLines)
+        assertEquals(2, full.slips.getValue(SlipKind.OMISSION).count)
+        // The mixed events take the word-free way, by their slip, where in the word and length.
+        assertEquals(full.slips.getValue(SlipKind.OMISSION).count, words.slips.getValue(SlipKind.OMISSION).count)
+        assertEquals(full.source["words"], words.source["words"])
+    }
+
+    @Test
+    fun `a common correction edited into an uncommon word counts once, as its final edit, at level 1_5`() {
+        val log = LogWriter()
+        repeat(20) {
+            listOf("a", "b", "SPACE").forEach { log.key(it) }
+            log.word("ab")
+        }
+        // "then" corrected to "them" (both common: kept as words), then edited in the text into "than"
+        // (not common: sent as its length), as the learner's finished-text check logs it.
+        listOf("t", "h", "e", "n", "SPACE").forEach { log.key(it) }
+        log.word("then", "them", corrected = true)
+        log.event("""{"e":"text","why":"finish"}""")
+        log.event("""{"e":"learn_fix","typed":"then","committed":"them","final":"than","corrected":true,"forgotten":false,"lang":"en"}""")
+        val full = fitOf(log.lines)
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, setOf("then", "them"))
+        assertTrue(wordsLines.any { it.contains("\"e\":\"learn_fix\"") && it.contains("\"typed\":\"then\"") && it.contains("\"final\":4") })
+        val words = fitOf(wordsLines)
+        // One slip, the final edit "then" to "than"; the superseded correction to "them" is not counted too.
+        assertEquals(1, full.slips.values.sumOf { it.count })
+        assertEquals(full.slips.mapValues { it.value.count }, words.slips.mapValues { it.value.count })
+        assertEquals(full.source["multiEditChanges"], words.source["multiEditChanges"])
+    }
+
+    @Test
+    fun `an undo that keeps its common word takes back a correction of an uncommon word at level 1_5`() {
+        val log = LogWriter()
+        repeat(20) {
+            listOf("a", "b", "SPACE").forEach { log.key(it) }
+            log.word("ab")
+        }
+        // "teh" (not common: sent as its length) corrected to "the" (common), then undone at once.
+        listOf("t", "e", "h", "SPACE").forEach { log.key(it) }
+        log.word("teh", "the", corrected = true)
+        // An undo logs the committed text with what followed it; with nothing after it, the word alone.
+        log.event("""{"e":"undo","committed":"the","restored":"teh","len":3,"lang":"en"}""")
+        // And a pick of "the" for "teh", its finished-text edit back to "teh" taken as the typist's word.
+        listOf("t", "e", "h").forEach { log.key(it) }
+        log.event("""{"e":"pick","typed":"teh","picked":"the","lang":"en"}""")
+        val full = fitOf(log.lines)
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, setOf("the"))
+        assertTrue(wordsLines.any { it.contains("\"e\":\"undo\"") && it.contains("\"committed\":\"the\"") && it.contains("\"restored\":3") })
+        val words = fitOf(wordsLines)
+        // Only the pick's transposition: the undone correction is taken back at both levels.
+        assertEquals(1, full.slips.values.sumOf { it.count })
+        assertEquals(full.slips.mapValues { it.value.count }, words.slips.mapValues { it.value.count })
+    }
+
+    @Test
+    fun `a press without its letter is centred on its row, never on a place in the row it may not be in`() {
+        val lines = ArrayList<String>()
+        var t = 1_796_000_000_000L
+        fun press(k: String, dx: Double, extra: String = "") {
+            t += 2_000
+            lines += String.format(Locale.ROOT, """{"e":"key","k":"%s"%s,"mode":"ALPHA","dx":%.2f,"dy":0.05,"hold":80,"t":%d}""", k, extra, dx, t)
+        }
+        // Full logs: "a" (the left of the middle row) lands left, "g" (its middle) right; the row's
+        // offset is in between. Logs without letters: middle-row presses on the row's offset.
+        repeat(40) { i ->
+            val jitter = if (i % 2 == 0) 0.05 else -0.05
+            press("a", -0.3 + jitter)
+            press("g", 0.3 + jitter)
+            press("letter", jitter, ""","row":"middle"""")
+        }
+        val model = TypistFitter(layouts).fit(listOf(lines.mapNotNull(TypistFitter::parseLine)))
+        assertEquals(0.0, model.rows.getValue("middle").mx, 0.02)
+        assertTrue(model.groups.containsKey("middle:middle"))
+        // Every press sits 0.05 from its level: the "g" group's offset is not used for the others.
+        assertEquals(0.0, model.residual.mx, 0.02)
+        assertTrue("${model.residual.sx}", model.residual.sx < 0.1)
+    }
+
+    /** Enough plain words for the fit, and nothing else. */
+    private fun fillerLog() = LogWriter().apply {
+        repeat(20) {
+            listOf("a", "b", "SPACE").forEach { key(it) }
+            word("ab")
+        }
+    }
+
+    /** The slips of [log] at each level: as written, as level 1 sends it and as level 1.5 does with [common]. */
+    private fun slipsAtLevels(log: LogWriter, common: Set<String>) = listOf(
+        "full" to fitOf(log.lines),
+        "level 1" to fitOf(sentAs(log.lines, DumpScrubber.Mode.ANON)),
+        "level 1.5" to fitOf(sentAs(log.lines, DumpScrubber.Mode.WORDS, common)),
+    ).map { (name, fit) -> name to fit.slips.filterValues { it.count > 0 }.mapValues { it.value.count } }
+
+    @Test
+    fun `a capitalized correction put back by hand counts no slip at any level`() {
+        val log = fillerLog()
+        // "Then" corrected to "Them": a capital is never sent as a word, so level 1.5 has its lengths.
+        // The learner's check logs the finished-text words in lower case, with its capital flag: lengths too.
+        listOf("t", "h", "e", "n", "SPACE").forEach { log.key(it) }
+        log.word("Then", "Them", corrected = true)
+        log.event("""{"e":"text","why":"finish"}""")
+        log.event("""{"e":"learn_revert","typed":"then","corrected":"them","capital":true,"lang":"en"}""")
+        val common = setOf("then", "them")
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, common)
+        assertTrue(wordsLines.any { it.contains("\"e\":\"word\"") && it.contains("\"typed\":4") && it.contains("\"committed\":4") })
+        assertTrue(wordsLines.any { it.contains("\"e\":\"learn_revert\"") && it.contains("\"typed\":4") && it.contains("\"corrected\":4") })
+        // A log of the old learner, without the flag: its lower-case words still find the claim.
+        val old = fillerLog()
+        log.lines.drop(old.lines.size).dropLast(1).forEach { old.lines += it }
+        old.event("""{"e":"learn_revert","typed":"then","corrected":"them","lang":"en"}""")
+        for ((name, slips) in slipsAtLevels(old, common)) assertEquals("old $name", emptyMap<SlipKind, Int>(), slips)
+        for ((name, slips) in slipsAtLevels(log, common)) assertEquals(name, emptyMap<SlipKind, Int>(), slips)
+    }
+
+    @Test
+    fun `a capitalized correction edited by hand counts once, as its final edit, at every level`() {
+        val log = fillerLog()
+        listOf("t", "h", "e", "n", "SPACE").forEach { log.key(it) }
+        log.word("Then", "Them", corrected = true)
+        log.event("""{"e":"text","why":"finish"}""")
+        log.event("""{"e":"learn_fix","typed":"then","committed":"them","final":"than","corrected":true,"forgotten":false,"capital":true,"lang":"en"}""")
+        val levels = slipsAtLevels(log, setOf("then", "them", "than"))
+        val full = levels.first().second
+        assertEquals(1, full.values.sum())
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    /** "then" corrected to "them" in lower case, word number 5: level 1.5 keeps the correction's words. */
+    private fun lowerCaseCorrection() = fillerLog().apply {
+        listOf("t", "h", "e", "n", "SPACE").forEach { key(it) }
+        event("""{"e":"word","typed":"then","committed":"them","corrected":true,"n":5,"lang":"en"}""")
+        event("""{"e":"text","why":"finish"}""")
+    }
+
+    @Test
+    fun `a lower-case correction put back by hand as a capitalized word counts no slip at any level`() {
+        val log = lowerCaseCorrection()
+        // Put back as "Then": the check's capital flag sends its words as lengths, the claim has words.
+        log.event("""{"e":"learn_revert","typed":"then","corrected":"them","capital":true,"n":5,"lang":"en"}""")
+        val common = setOf("then", "them")
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, common)
+        assertTrue(wordsLines.any { it.contains("\"e\":\"word\"") && it.contains("\"typed\":\"then\"") && it.contains("\"committed\":\"them\"") })
+        assertTrue(wordsLines.any { it.contains("\"e\":\"learn_revert\"") && it.contains("\"typed\":4") && it.contains("\"n\":5") })
+        for ((name, slips) in slipsAtLevels(log, common)) assertEquals(name, emptyMap<SlipKind, Int>(), slips)
+    }
+
+    @Test
+    fun `a lower-case correction edited by hand into a capitalized word counts once, as its final edit, at every level`() {
+        val log = lowerCaseCorrection()
+        // Edited into "Than": one slip, "then" to "than"; the correction to "them" is not counted too.
+        log.event("""{"e":"learn_fix","typed":"then","committed":"them","final":"than","corrected":true,"forgotten":false,"capital":true,"n":5,"lang":"en"}""")
+        val common = setOf("then", "them", "than")
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, common)
+        assertTrue(wordsLines.any { it.contains("\"e\":\"learn_fix\"") && it.contains("\"typed\":4") && it.contains("\"n\":5") })
+        val levels = slipsAtLevels(log, common)
+        val full = levels.first().second
+        assertEquals(1, full.values.sum())
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    @Test
+    fun `a merged word sent as lengths takes back the correction of a part that kept its words`() {
+        val log = fillerLog()
+        // "ti" corrected to "to" (common, kept as words), then "day", merged into "Today" at the start
+        // of a sentence: its capital sends the parts as lengths.
+        listOf("t", "i", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"ti","committed":"to","corrected":true,"n":7,"lang":"en"}""")
+        listOf("d", "a", "y", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"day","committed":"day","corrected":false,"n":8,"lang":"en"}""")
+        log.event("""{"e":"merge","parts":["ti","day"],"merged":"Today","n":9,"lang":"en"}""")
+        val common = setOf("ti", "to", "day", "today")
+        val wordsLines = sentAs(log.lines, DumpScrubber.Mode.WORDS, common)
+        assertTrue(wordsLines.any { it.contains("\"e\":\"word\"") && it.contains("\"typed\":\"ti\"") })
+        assertTrue(wordsLines.any { it.contains("\"e\":\"merge\"") && it.contains("\"lens\":[2,3]") && !it.contains("\"parts\":[\"") })
+        val levels = slipsAtLevels(log, common)
+        val full = levels.first().second
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    @Test
+    fun `a capitalized word edited by hand sends no word at level 1_5, and counts its slip at every level`() {
+        val log = fillerLog()
+        // "Mark" typed and kept by the keyboard, then edited into "Park": the learner logs "mark", "park".
+        listOf("m", "a", "r", "k", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"Mark","committed":"Mark","corrected":false,"n":21,"lang":"en"}""")
+        log.event("""{"e":"text","why":"finish"}""")
+        log.event("""{"e":"learn_fix","typed":"mark","committed":"mark","final":"park","corrected":false,"forgotten":false,"capital":true,"n":21,"lang":"en"}""")
+        val common = setOf("mark", "park")
+        val sent = sentAs(log.lines, DumpScrubber.Mode.WORDS, common).joinToString("\n")
+        for (word in listOf("mark", "park", "Mark", "Park")) assertFalse(word, sent.contains("\"$word\""))
+        val levels = slipsAtLevels(log, common)
+        val full = levels.first().second
+        assertEquals(1, full.values.sum())
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    @Test
+    fun `a word edited by hand after a correction of the same length counts both slips at every level`() {
+        val log = fillerLog()
+        // "ct" corrected to "cat", kept; then "go", left alone by the keyboard, changed by hand to "to".
+        listOf("c", "t", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"ct","committed":"cat","corrected":true,"n":21,"lang":"en"}""")
+        listOf("g", "o", "SPACE").forEach { log.key(it) }
+        log.event("""{"e":"word","typed":"go","committed":"go","corrected":false,"n":22,"lang":"en"}""")
+        log.event("""{"e":"text","why":"finish"}""")
+        log.event("""{"e":"learn_fix","typed":"go","committed":"go","final":"to","corrected":false,"forgotten":false,"capital":false,"n":22,"lang":"en"}""")
+        val levels = slipsAtLevels(log, setOf("cat", "go", "to"))
+        val full = levels.first().second
+        assertEquals(1, full[SlipKind.OMISSION])
+        assertEquals(2, full.values.sum())
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    @Test
+    fun `a log without letters fits through the keyboard's own keys after a letter`() {
+        val log = LogWriter()
+        repeat(TypistFitter.MIN_LEVEL) {
+            log.lines += """{"e":"key","k":"letter","row":"middle","mode":"ALPHA","dx":0.1,"dy":0.0,"hold":80,"t":${log.t + it * 400L}}"""
+            for ((i, k) in listOf("MODE_NUM", "LANG", "CURSOR_LEFT", "SPACE", "DELETE").withIndex()) {
+                log.lines += """{"e":"key","k":"$k","mode":"ALPHA","t":${log.t + it * 400L + 50L * (i + 1)}}"""
+            }
+        }
+        val model = fitOf(log.lines)
+        assertEquals(TypistFitter.MIN_LEVEL, model.source["touchPoints"])
+    }
+
+    @Test
+    fun `a word typed in parts takes back the correction of a part at every level`() {
+        val log = fillerLog()
+        // "ti" corrected to "to", then "day", merged into "today": the parts' correction is taken back.
+        listOf("t", "i", "SPACE").forEach { log.key(it) }
+        log.word("ti", "to", corrected = true)
+        listOf("d", "a", "y", "SPACE").forEach { log.key(it) }
+        log.word("day")
+        log.event("""{"e":"merge","parts":["ti","day"],"merged":"today","lang":"en"}""")
+        val levels = slipsAtLevels(log, setOf("to", "day", "today"))
+        val full = levels.first().second
+        for ((name, slips) in levels) assertEquals(name, full, slips)
+    }
+
+    @Test
+    fun `a contraction's correction put back by hand counts no slip at any level, with or without a capital`() {
+        for ((typed, committed) in listOf("o'm" to "i'm", "O'm" to "I'm")) {
+            val log = fillerLog()
+            listOf(typed.take(1).lowercase(), "'").forEach { log.key(it) }
+            log.word(typed.take(1))
+            listOf("m", "SPACE").forEach { log.key(it) }
+            log.event("""{"e":"contraction","typed":"$typed","committed":"$committed","lang":"en"}""")
+            // Without the revert, one slip at every level; the check names the word before the apostrophe.
+            for ((name, slips) in slipsAtLevels(log, setOf("o", "i"))) assertEquals("$typed $name", mapOf(SlipKind.NEIGHBOUR to 1), slips)
+            log.event("""{"e":"text","why":"finish"}""")
+            log.event("""{"e":"learn_revert","typed":"o","corrected":"i","lang":"en"}""")
+            for ((name, slips) in slipsAtLevels(log, setOf("o", "i"))) assertEquals("$typed $name", emptyMap<SlipKind, Int>(), slips)
+        }
     }
 
     /**
@@ -248,9 +625,13 @@ class TypistFitterTest {
      * Writes [parts] as the files of one folder, in order, each opened by the app's `log_start` line
      * naming app version [apps], and reads them back as logs. [cut]: each file but the last grew past
      * the size limit (padded with an event the fit ignores), as the app leaves a file it cuts
-     * mid-session; otherwise each is short, as an upload or a new session leaves it.
+     * mid-session; otherwise each is short, as an upload or a new session leaves it. [paths]: where
+     * each file is put under the folder read.
      */
-    private fun logsOf(parts: List<LogWriter.() -> Unit>, cut: Boolean, apps: List<String> = parts.map { "1.0" }): List<List<Map<String, Any?>>> {
+    private fun logsOf(
+        parts: List<LogWriter.() -> Unit>, cut: Boolean, apps: List<String> = parts.map { "1.0" },
+        paths: List<String> = parts.indices.map { "f$it.jsonl" },
+    ): List<List<Map<String, Any?>>> {
         val dir = tmp.newFolder()
         val log = LogWriter()
         parts.forEachIndexed { i, part ->
@@ -258,9 +639,25 @@ class TypistFitterTest {
             log.event("""{"e":"log_start","maker":"m","model":"p","android":35,"app":"${apps[i]}"}""")
             log.part()
             if (cut && i < parts.lastIndex) log.event("""{"e":"stall","pad":"${"x".repeat(DebugLog.MAX_FILE_BYTES.toInt())}"}""")
-            File(dir, "f$i.jsonl").writeText(log.lines.joinToString("\n") + "\n", Charsets.UTF_8)
+            File(dir, paths[i]).apply { parentFile!!.mkdirs() }.writeText(log.lines.joinToString("\n") + "\n", Charsets.UTF_8)
         }
         return TypistFitter.readLogs(dir)
+    }
+
+    @Test
+    fun `files from the relay go on only with a file of the same install and level`() {
+        val a = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        val b = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+        // Two phones alike: the scrubbed log_start cannot tell them apart, the folders can.
+        val apart = logsOf(listOf(corrected, undone), cut = true, paths = listOf("anon/$a/2026-12-10/f0.jsonl", "anon/$b/2026-12-10/f1.jsonl"))
+        assertEquals(2, apart.size)
+        assertEquals(1, SlipFit(layouts).fit(apart).slips.values.sum())
+        val levels = logsOf(listOf(corrected, undone), cut = true, paths = listOf("anon/$a/2026-12-10/f0.jsonl", "words/$a/2026-12-10/f1.jsonl"))
+        assertEquals(2, levels.size)
+        // One phone's session past midnight goes on in the next day's folder.
+        val sameInstall = logsOf(listOf(corrected, undone), cut = true, paths = listOf("anon/$a/2026-12-10/f0.jsonl", "anon/$a/2026-12-11/f1.jsonl"))
+        assertEquals(1, sameInstall.size)
+        assertEquals(emptyMap<SlipKind, Int>(), SlipFit(layouts).fit(sameInstall).slips)
     }
 
     private val corrected: LogWriter.() -> Unit = { listOf("a", "b", "c", "SPACE").forEach { key(it) }; word("abc", "abd", corrected = true) }

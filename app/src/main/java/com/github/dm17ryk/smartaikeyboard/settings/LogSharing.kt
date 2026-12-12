@@ -53,7 +53,8 @@ internal fun Activity.shareLogs(subject: String, text: String, done: (String?) -
 
 /**
  * The short text that goes with a shared zip: [heading], the build, the phone and the install id
- * (the folder its uploads go to), so the developer can tell whose logs these are. Never typed text.
+ * (the folder its uploads go to), so the engine-debugging script can tell one tester's logs from
+ * another's (#336: the developer does not read the logs). Never typed text.
  */
 internal fun Activity.logsText(heading: String): String {
     val id = InstallId.of(this).current() ?: "none"

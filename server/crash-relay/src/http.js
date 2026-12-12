@@ -1,4 +1,5 @@
-// Small HTTP helpers for the relay (#248, #278). The request's address headers are never read.
+// Small HTTP helpers for the relay (#248, #278, #336). The request's address headers are never read
+// here; only the logs upload (logs-relay.js) reads the address, to hash it for its daily limit.
 
 /** A JSON response that is never cached. */
 export function json(status, body, headers = {}) {
@@ -52,9 +53,24 @@ export function mediaType(request) {
  * @returns {Promise<{tooLarge: true} | {tooLarge: false, text: string | null}>}
  */
 export async function readBodyCapped(request, maxBytes) {
+  const read = await readBytesCapped(request, maxBytes);
+  if (read.tooLarge) return read;
+  try {
+    return { tooLarge: false, text: new TextDecoder('utf-8', { fatal: true }).decode(read.bytes) };
+  } catch {
+    return { tooLarge: false, text: null };
+  }
+}
+
+/**
+ * The body's bytes, read up to [maxBytes] (#336): {tooLarge: true} past that, by its Content-Length
+ * or by what actually arrives.
+ * @returns {Promise<{tooLarge: true} | {tooLarge: false, bytes: Uint8Array}>}
+ */
+export async function readBytesCapped(request, maxBytes) {
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) return { tooLarge: true };
-  if (request.body === null) return { tooLarge: false, text: '' };
+  if (request.body === null) return { tooLarge: false, bytes: new Uint8Array(0) };
   const reader = request.body.getReader();
   const chunks = [];
   let size = 0;
@@ -74,9 +90,18 @@ export async function readBodyCapped(request, maxBytes) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  try {
-    return { tooLarge: false, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
-  } catch {
-    return { tooLarge: false, text: null };
-  }
+  return { tooLarge: false, bytes };
+}
+
+/**
+ * Whether [given] equals [expected], in a time that does not depend on where they differ: both are
+ * hashed first, then every byte is compared. False when [expected] is empty.
+ */
+export async function sameSecret(given, expected) {
+  if (!expected) return false;
+  const hash = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const [a, b] = await Promise.all([hash(given ?? ''), hash(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }

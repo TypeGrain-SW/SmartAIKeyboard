@@ -1,5 +1,5 @@
-// Test doubles for the Worker's bindings (#248): D1, the rate limiters, the waitUntil context and
-// GitHub's API. No dependencies: the D1 fake runs the real schema.sql on Node's built-in SQLite.
+// Test doubles for the Worker's bindings (#248): D1, R2 (#336), the rate limiters, the waitUntil
+// context and GitHub's API. No dependencies: the D1 fake runs the real schema.sql on Node's built-in SQLite.
 
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -108,6 +108,69 @@ export function fakeLimiter(allowed = Infinity) {
       return { success: count <= allowed };
     },
   };
+}
+
+/**
+ * An R2 bucket in memory, for the calls the relay makes: put (with an `If-None-Match: *` condition),
+ * head, get, list and delete (#336). [now] gives each object's upload time; [failing] names the calls
+ * that throw ("put", "head", "get", "list", "delete"); `puts` counts the writes made; `beforePut`, when
+ * set, runs (and is awaited) at the start of every put, before its condition is checked.
+ */
+export function fakeR2({ now = () => Date.now(), failing = [] } = {}) {
+  const objects = new Map();
+  const fail = new Set(failing);
+  const check = (kind) => { if (fail.has(kind)) throw new Error(`R2 ${kind} failed`); };
+  const onlyIfAbsent = (onlyIf) => {
+    const value = onlyIf instanceof Headers ? onlyIf.get('if-none-match') : onlyIf?.etagDoesNotMatch;
+    return value === '*';
+  };
+  const toBytes = async (value) => {
+    if (value instanceof Uint8Array) return new Uint8Array(value);
+    if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0));
+    if (typeof value === 'string') return new TextEncoder().encode(value);
+    return new Uint8Array(await new Response(value).arrayBuffer());
+  };
+  const meta = (key, o) => ({ key, size: o.bytes.byteLength, uploaded: new Date(o.uploaded), httpMetadata: o.httpMetadata, customMetadata: o.customMetadata });
+  const bucket = {
+    objects,
+    puts: 0,
+    beforePut: null,
+    async put(key, value, options = {}) {
+      const bytes = await toBytes(value);
+      if (bucket.beforePut) await bucket.beforePut(key);
+      check('put');
+      if (onlyIfAbsent(options.onlyIf) && objects.has(key)) return null;
+      const o = { bytes, uploaded: now(), httpMetadata: options.httpMetadata ?? {}, customMetadata: options.customMetadata ?? {} };
+      objects.set(key, o);
+      bucket.puts++;
+      return meta(key, o);
+    },
+    async head(key) {
+      check('head');
+      const o = objects.get(key);
+      return o ? meta(key, o) : null;
+    },
+    async get(key) {
+      check('get');
+      const o = objects.get(key);
+      if (!o) return null;
+      const bytes = o.bytes;
+      return { ...meta(key, o), body: new Blob([bytes]).stream(), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+    },
+    async list({ prefix = '', cursor, limit = 1000 } = {}) {
+      check('list');
+      // The cursor is the last key of the page before, so deleting listed objects skips nothing.
+      const keys = [...objects.keys()].filter((k) => k.startsWith(prefix) && (!cursor || k > cursor)).sort();
+      const page = keys.slice(0, limit);
+      const truncated = keys.length > limit;
+      return { objects: page.map((k) => meta(k, objects.get(k))), truncated, cursor: truncated ? page.at(-1) : undefined, delimitedPrefixes: [] };
+    },
+    async delete(keys) {
+      check('delete');
+      for (const key of Array.isArray(keys) ? keys : [keys]) objects.delete(key);
+    },
+  };
+  return bucket;
 }
 
 /** The `ctx` of a fetch: keeps the waitUntil promises so a test can wait for them. */

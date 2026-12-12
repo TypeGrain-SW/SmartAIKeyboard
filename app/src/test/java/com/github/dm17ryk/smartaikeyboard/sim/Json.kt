@@ -182,4 +182,7 @@ internal object Json {
 internal fun Map<String, Any?>.obj(key: String): Map<String, Any?>? = this[key] as? Map<String, Any?>
 internal fun Map<String, Any?>.num(key: String): Double? = (this[key] as? Number)?.toDouble()
 internal fun Map<String, Any?>.str(key: String): String? = this[key] as? String
+
+/** Whether every one of [keys] is a string here (not missing, and not a number standing for a word). */
+internal fun Map<String, Any?>.allText(vararg keys: String): Boolean = keys.all { this[it] is String }
 internal fun Map<String, Any?>.list(key: String): List<Any?>? = this[key] as? List<Any?>

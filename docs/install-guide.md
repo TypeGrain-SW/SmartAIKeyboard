@@ -58,17 +58,16 @@ A crash report holds the phone model, the Android version, the app version, the 
 - Tap **Send**. No GitHub account is needed, and the message goes privately to the developer. Without a connection, it is kept on the phone and sent later by itself.
 - **Open on GitHub instead** posts it in public from your own GitHub account.
 
-**Send logs.** Logs help with wrong corrections or keys that miss. They are recorded only while Debug mode is on.
+**Send logs.** Logs help with wrong corrections or keys that miss. The full log, with the words you type, is recorded only while Debug mode is on.
 1. **Settings > Debug**: turn on **Debug mode**. A dialog says what is recorded: the keys you press and where you touched them, the suggestions and corrections, the app you type in, and the text of fields where the keyboard may learn. Password, e-mail and web address fields, incognito fields and private fields are never recorded. Tap **Turn on**.
 2. Use the keyboard until the problem happens again.
-3. On the Debug page, tap **Share logs** and pick an app, such as e-mail or a chat, to send the file to the developer. Say what went wrong and when.
-4. Turn **Debug mode** off when you are done. This deletes the logs on the phone.
+3. Debug mode sends its logs by itself (see below). To send them at once, tap **Send logs now** on the Debug page; or tap **Share logs** and pick an app, such as e-mail or a chat, to send the file to the developer, and say what went wrong and when.
+4. Turn **Debug mode** off when you are done. This deletes its logs not sent yet.
 
-**Coming soon: logs sent for you** ([#336](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/336)). Logs will go to the developer through the same relay as crash reports, with no GitHub account or token.
-- With Debug mode on, turning it on also means you agree to send its logs.
-- Without Debug mode, a separate switch, off by default, lets you send logs.
-- Turning either one off deletes the logs not sent yet.
-
-Until then, use **Share logs** as above.
+**Logs sent for you** ([#336](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/336)). Logs go once a day, on Wi-Fi or another unmetered network, through the same relay as crash reports, under a random install id, with no GitHub account or token.
+- Turning Debug mode on is your consent to send its full log, words and text included.
+- Without Debug mode, **Settings > Help & feedback**, section **Typing logs**, has two switches, both off by default: **Anonymous typing stats** (no words or text) and **Also send corrected words** (common dictionary words only).
+- Turning a switch, or Debug mode, off deletes its logs not sent yet.
+- Logs, a shared file included, are checked automatically by Typegrain's engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.
 
 **Crashes** are covered in [section 3](#3-the-first-run-crash-reports).

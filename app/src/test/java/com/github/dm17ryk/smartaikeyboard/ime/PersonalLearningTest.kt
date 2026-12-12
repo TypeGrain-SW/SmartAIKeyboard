@@ -163,6 +163,38 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `the learner's events say when a word had a capital, and which word they are about`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        // Capital as typed, as sent, and none: the events' words are in lower case all the same.
+        learner.onCommitted(CommittedWord("Тв", "Тв", corrected = false, touches = null, id = 7))
+        learner.finish("ты")
+        learner.onCommitted(CommittedWord("тв", "тв", corrected = false, touches = null, id = 8))
+        learner.finish("Ты")
+        learner.onCommitted(CommittedWord("тв", "тв", corrected = false, touches = null))
+        learner.finish("ты")
+        // A correction put back: the word the undo restored is still the same word.
+        learner.onCommitted(CommittedWord("привкт", "Привет", corrected = true, touches = null, id = 9))
+        learner.finish("привкт")
+        assertEquals(listOf("learn_fix", "learn_fix", "learn_fix", "learn_revert"), events.map { it.first })
+        assertEquals(listOf("тв", "тв", "тв", "привкт"), events.map { it.second["typed"] })
+        assertEquals(listOf(true, true, false, true), events.map { it.second["capital"] })
+        assertEquals(listOf(7, 8, null, 9), events.map { it.second["n"] })
+    }
+
+    @Test
+    fun `a word put back by an undo keeps the number of the word it replaced`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        learner.onCommitted(CommittedWord("тв", "ты", corrected = true, touches = null, id = 5))
+        learner.onUndone("тв")
+        learner.finish("та")
+        val fix = events.single { it.first == "learn_fix" }.second
+        assertEquals(5, fix["n"])
+        assertEquals(false, fix["capital"])
+    }
+
+    @Test
     fun `a rewritten word is not taken for a typo`() {
         commit("кошка")
         learner.finish("собака")
@@ -224,6 +256,32 @@ class PersonalLearningTest {
         assertEquals(1, got.size)
         assertEquals("да", got[0].committed)
         assertEquals(2, got[0].touches?.size)
+    }
+
+    @Test
+    fun `each word the session puts in has a number, logged with its event and given to the learner`() {
+        val editor = object : TextTarget {
+            val text = StringBuilder()
+            override fun setComposing(text: CharSequence) {}
+            override fun commit(text: CharSequence) { this.text.append(text) }
+            override fun finishComposing() {}
+            override fun deleteBefore(count: Int) { text.setLength(maxOf(0, text.length - count)) }
+            override fun textBefore(count: Int): CharSequence = text.takeLast(count)
+        }
+        val session = AutocorrectSession(editor) { ru }
+        val got = ArrayList<CommittedWord>()
+        session.onCommitted = { got += it }
+        val logged = ArrayList<Any?>()
+        session.trace = { e, fields -> if (e == "word") logged += fields.toMap()["n"] }
+        for (w in listOf("да", "нет")) {
+            w.forEach { session.onLetter(it.toString()) }
+            session.onSpace()
+        }
+        assertEquals(listOf(1, 2), logged)
+        assertEquals(listOf(1, 2), got.map { it.id })
+        // Only a number: it starts again after 9999.
+        repeat(9997) { session.takeWordId() }
+        assertEquals(1, session.takeWordId())
     }
 
     @Test

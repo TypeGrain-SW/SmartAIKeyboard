@@ -3,7 +3,7 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.4 (draft) · 11 December 2026**
+**Version 0.5 (draft) · 12 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -15,8 +15,8 @@ This policy covers the Typegrain app as published on Google Play by `[developer 
 
 ## The short version
 
-- **What you type stays on your phone.** The keyboard does not send your typing, your words or your messages to us or to anyone else. The one exception is a message you write to us yourself in the app's **feedback form** and send after seeing a preview (see [Sending feedback to us](#6-sending-feedback-to-us-the-feedback-form)).
-- We have **no accounts**, **no ads** and **no analytics of our own**. Our only server is a small **crash relay**, and it gets a crash report only when you send one, or after you turn on automatic crash reports (see [Sending a crash report to us](#5-sending-a-crash-report-to-us-the-crash-relay)), and a feedback message only when you send one. We never sell data.
+- **What you type stays on your phone.** The keyboard does not send your typing, your words or your messages to us or to anyone else. The one exception is a message you write to us yourself in the app's **feedback form** and send after seeing a preview (see [Sending feedback to us](#6-sending-feedback-to-us-the-feedback-form)). Separately, you can choose to send **typing logs** to help the keyboard improve: off by default, and with no words at all unless you also turn on corrected words (see [Typing logs](#typing-logs)).
+- We have **no accounts**, **no ads** and **no analytics of our own**. Our only server is a small **crash relay**, and it gets a crash report only when you send one, or after you turn on automatic crash reports (see [Sending a crash report to us](#5-sending-a-crash-report-to-us-the-crash-relay)), a feedback message only when you send one, and typing logs only after you turn them on. We never sell data.
 - What the keyboard learns from your typing is saved only on your phone, is left out of backups, and can be erased with one button.
 - The app goes online only to **download things you ask for**: the AI model, translation packs and fonts. One library, Google ML Kit, also sends Google technical usage data once you have opened Translate or downloaded a translation pack in Settings. After that, opening Settings > On-device AI starts it too. Details are below.
 
@@ -89,7 +89,7 @@ When you pick a key font that is not on your phone yet, the app asks **Google Pl
 
 ### 4. Reporting a crash on GitHub (only when you choose to)
 
-If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a test build, which can upload or share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
+If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a test build, which can share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
 
 - **Opening the page sends the report to GitHub.** The report text is part of the web address that your browser loads, so GitHub receives it as soon as the page opens, even if you then close the page without posting. We do not receive it at that point.
 - **Posting makes it public.** Only when you submit the issue from your own GitHub account does the report appear on the project's public issue list, where we and everyone else can read it.
@@ -145,11 +145,29 @@ Links to help pages, the source code and these documents open in your browser, s
 
 ### 8. No Debug mode on Google Play
 
-The Google Play version has no Debug mode and does not update itself. It sends no typing logs anywhere. Test builds are different; see [Test builds with Debug mode](#test-builds-with-debug-mode).
+The Google Play version has no Debug mode and does not update itself. It sends no typing logs, except the ones you turn on yourself in [Typing logs](#typing-logs). Test builds are different; see [Test builds with Debug mode](#test-builds-with-debug-mode).
+
+## Typing logs
+
+`[RELEASE CONDITION: like section 5, this applies only to builds made with a crash relay address. Without one, the app has no typing-log switches and sends no logs.]`
+
+To make its corrections better, and to tune the typing simulator the developer tests the keyboard with, Typegrain can send logs of how you type to the developer. There are three levels. Each is **off** until you turn it on, and each asks first, saying what it sends and who sees it.
+
+- **Anonymous typing stats** (Settings > Help & feedback). **No words or text ever leave the phone, only key timings, touch positions and correction counts.** A key press is logged as its kind (letter, space, delete, symbol and so on), where on the key you touched it and for how long, and, for a letter, which row it is in (top, middle or bottom), never which letter or where in the row. A correction, a picked suggestion or an undo is logged as its kind (a neighbouring key hit, a letter lost or doubled, two letters swapped, a space typed or lost), where in the word it was, the word's length and how many letters changed. Other events keep only numbers, yes/no values and short names chosen by the app, such as the keyboard language. Each log file starts with your phone's maker, its Android version and the app version.
+- **Also send corrected words**, on top of the stats. It is off by default; the app suggests it when you turn the stats on. It adds **the word you typed and what it became, only when the keyboard corrected it or you undid it, and only common dictionary words**: a word is kept only when it is all lower-case letters and among the 20,000 most frequent words of that language's built-in dictionary. For a correction it also adds **up to three other common words the keyboard considered for it**, kept by the same rule. Any other word, a word with a capital letter, a word with digits or @, an address or a name, is sent as its length only. It never adds the words around it, the text of the field, the clipboard, phrases or the app you type in.
+- **Debug mode**, in test builds only ([Test builds with Debug mode](#test-builds-with-debug-mode)): the full log, which **includes the words and text you type**.
+
+At no level is anything logged from password, e-mail, web address or private (incognito) fields, from fields that ask not to be learned from, or while **learning from typing** is off.
+
+**How they are sent.** Once a day at most, when the keyboard closes, on Wi-Fi or another network Android counts as unmetered, over HTTPS, to the crash relay of section 5. The relay stores each file at Cloudflare (R2), in a folder for its level, named after a random **install id** and the day. The install id is a random number, not made from anything about you or your phone, and is kept out of backups; it is shown under the switches. A log file is deleted from the phone once the relay has it. To limit abuse, the relay accepts a fixed number of files a day from one install id and from one network address; for the second it keeps a one-way code of the address, made with a secret that changes every day and is deleted after two days. **No IP address is stored.**
+
+**Who sees them.** Logs are checked automatically by Typegrain's engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. The AI agent is Claude, by Anthropic, working for the developer. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.
+
+**Your controls.** Turning a level off stops it and deletes the logs not sent yet; turning the stats off also turns the corrected words off. Logs already sent are deleted by the relay 30 days after they arrived. To have them deleted sooner, ask the developer through the contact channel below, quoting the install id.
 
 ## What we do not do
 
-- We do not collect what you type, and we do not send it anywhere.
+- We do not collect what you type, and we do not send it anywhere, unless you turn on **Also send corrected words** or Debug mode (see [Typing logs](#typing-logs)).
 - We do not have user accounts.
 - We do not show ads, and we do not use advertising or analytics services of our own.
 - We do not sell, rent or trade any data.
@@ -161,7 +179,7 @@ The Google Play version has no Debug mode and does not update itself. It sends n
 | Permission | What it is for |
 |---|---|
 | Vibration | Key vibration |
-| Internet | The downloads, the ML Kit traffic, the crash relay and the feedback form described above |
+| Internet | The downloads, the ML Kit traffic, the crash relay, the feedback form and the typing logs described above |
 
 `[Check the merged manifest of the Play build: ML Kit and Play services can add permissions, for example network state. The two install permissions must not be in it (issue #180).]`
 
@@ -198,9 +216,9 @@ In a test build, Debug mode changes the promises above. **While Debug mode is on
 
 Debug mode is **off** by default.
 
-**Asking first.** Before Debug mode turns on, the app shows a dialog: what it records, what it never records, where the logs go, and that turning it off deletes them. Debug mode turns on only when you tap **Turn on**. **Cancel** leaves it off.
+**Asking first.** Before Debug mode turns on, the app shows a dialog: what it records, what it never records, that turning it on is consent to send the full log, words and text included, through the developer's crash relay, where Typegrain's engine-debugging script checks it automatically: the developer does not read it, and an AI agent looks only at the log entries around a mistake the script found (see [Typing logs](#typing-logs)); and that turning it off deletes its full logs not sent yet. Turning it off asks again, and says whether Anonymous typing stats (and corrected words) go on because their own switch is on. Debug mode turns on only when you tap **Turn on**. **Cancel** leaves it off.
 
-**Recording on the phone.** While Debug mode is on, the keyboard writes a log in the app's private storage, with or without a token. The log holds:
+**Recording on the phone.** While Debug mode is on, the keyboard writes a log in the app's private storage. The log holds:
 
 - the keys you press, where you touched each key and for how long;
 - what the keyboard corrected and why, the suggestions shown while you type, and the suggestions, emoji and phrases you picked;
@@ -212,28 +230,22 @@ Nothing is recorded in password, e-mail, web address or private (incognito) fiel
 
 The logs waiting on the phone take at most 10 MB together. When a new log file starts and they would take more, the oldest are deleted first.
 
-**Crash dumps.** A crash report kept in Debug mode carries a dump, which goes with it when it is uploaded or shared. It holds the last 200 debug events before the crash and the app's own last log lines, both with every word taken out before the dump is kept (as described in section 5): unlike the log itself, a dump never holds keys you pressed, words or field text. Neither is kept from password or private fields, or while incognito is on. The dump is never put in the link that opens GitHub's crash form. A report sent through the crash relay (section 5) takes its dump along; the relay puts it only in the developer's private repository, and, while Debug mode is on, the report also carries the install id.
+**Crash dumps.** A crash report kept in Debug mode carries a dump, which goes with it when it is shared or reported. It holds the last 200 debug events before the crash and the app's own last log lines, both with every word taken out before the dump is kept (as described in section 5): unlike the log itself, a dump never holds keys you pressed, words or field text. Neither is kept from password or private fields, or while incognito is on. The dump is never put in the link that opens GitHub's crash form. A report sent through the crash relay (section 5) takes its dump along; the relay puts it only in the developer's private repository, and, while Debug mode is on, the report also carries the install id.
 
-**The install id.** The first time you turn Debug mode on, the app makes a random install id. It is a random number, not made from anything about you or your phone. Uploads go to a folder named after it, and it is written in the short text that comes with a shared zip, so the developer can tell one tester's logs from another's without knowing who you are. It is kept out of backups, so a restored or new phone gets its own. **New install id** on the Debug page replaces it: later uploads then go to a new folder.
+**The install id.** The first time you turn Debug mode or the typing logs on, the app makes a random install id. It is a random number, not made from anything about you or your phone. Logs sent go to a folder named after it, and it is written in the short text that comes with a shared zip, so the engine-debugging script can tell one tester's logs from another's without knowing who you are. It is kept out of backups, so a restored or new phone gets its own. **New install id** on the Debug page replaces it: later logs then go to a new folder.
 
-**Sharing logs (no token needed).** **Share logs** on the Debug page puts the waiting logs and the crash reports kept on the phone into one zip file and opens Android's share sheet. The zip goes only to the app you pick (for example e-mail or a chat), and from there to whoever you send it to. That app can read only this zip, nothing else in the app's storage. Sharing deletes nothing: the logs stay on the phone until they are uploaded or you turn Debug mode off. While Debug mode is on, **Report a bug** on the Help page offers to attach the same zip in the same way, with a short report to fill in; GitHub's bug form itself cannot take a file from a link. The zip stays in the app's cache until the next share, until you turn Debug mode off, or until Android clears the cache.
+**Sharing logs (no token needed).** **Share logs** on the Debug page puts the waiting logs and the crash reports kept on the phone into one zip file and opens Android's share sheet. The zip goes only to the app you pick (for example e-mail or a chat), and from there to whoever you send it to. That app can read only this zip, nothing else in the app's storage. A zip you send to the developer is handled like logs sent through the relay: the engine-debugging script checks it, the developer does not read it, and it is deleted after 30 days; the message you write with it is read like any message to the developer. Sharing deletes nothing: the logs stay on the phone until they are sent or you turn Debug mode off. While Debug mode is on, **Report a bug** on the Help page offers to attach the same zip in the same way, with a short report to fill in; GitHub's bug form itself cannot take a file from a link. The zip stays in the app's cache until the next share, until you turn Debug mode off, or until Android clears the cache.
 
-**Uploading (only with a token).** Uploading needs a personal GitHub access token, saved on the Debug page. With a token saved, and only while Debug mode is on:
+**Sending (no token needed).** Turning Debug mode on is consent to send its full log, which includes the words and text you type, through the crash relay. If Debug mode was already on in an earlier version that did not send logs this way, nothing of its log is sent until you agree: the Debug page asks each time it opens, the logs stay on the phone meanwhile, and the logs recorded before you agree are never sent. While Debug mode is on, the logs are sent as described in [Typing logs](#typing-logs): at most once a day, when the keyboard closes, on an unmetered network, through the crash relay, at the **full** level; **Send logs now** on the Debug page sends them at once, on any network. Who sees them, and the 30 days, are as in that section. Crash reports are not sent with the logs: they go only through the crash card, as in sections 4 and 5. A log file is deleted from the phone once the relay has it.
 
-- the app uploads the logs automatically when the keyboard hides, at most every 2 minutes;
-- the **Send logs** button uploads them at once. With Debug mode off it sends nothing;
-- an upload sends every finished log on the phone, including logs recorded before the token was saved. It also sends the crash reports kept on the phone, even when **Offer to report crashes** is off: in Debug mode the app keeps crash reports for this upload either way.
-
-Logs go to the developer's private GitHub repository, over HTTPS, into a folder named after your install id and the date; crash reports go to a folder named after your install id. A log file is deleted from the phone after GitHub has stored it. `[DECISION: how long logs are kept in the debug repository, and who can read it.]`
-
-**Updates.** With a token saved, the app also checks that repository for new test versions and installs them, even when Debug mode is off. After the first update, later ones can install without asking.
+**Updates (only with a token).** With a personal GitHub access token saved on the Debug page, the app checks the developer's private GitHub repository for new test versions and installs them, even when Debug mode is off. After the first update, later ones can install without asking. The token only reads that repository; logs do not use it.
 
 **Your controls:**
 
-- **To stop recording and delete the logs on the phone:** turn Debug mode off. The app asks first, then deletes every log waiting on the phone and any zip made to share them. Crash reports are not deleted: they belong to the crash card.
-- **To stop all uploads and updates:** delete the token. Turning Debug mode off stops all log uploads, but updates still come while a token is saved.
-- **To delete crash reports kept for the upload:** with **Offer to report crashes** off, the crash card does not show them. Turn **Offer to report crashes** on: the card then lists them, and you can dismiss them there. With offers off, an upload also deletes them. Otherwise up to 3 stay on the phone until you clear the app's storage or uninstall the app.
-- **To delete logs or crash reports that were uploaded,** or crash reports sent through the crash relay while Debug mode was on (they carry the install id): ask the developer through the contact channel below. A zip you shared is in the hands of the app you picked and the people you sent it to.
+- **To stop recording and delete the logs on the phone:** turn Debug mode off. The app asks first, then deletes Debug mode's full logs waiting on the phone and any zip made to share them; logs of Anonymous typing stats stay while their own switch is on, and the dialog says so. Crash reports are not deleted: they belong to the crash card.
+- **To stop sending logs:** turn Debug mode off (and the typing-log switches, if you turned them on). **To stop updates:** delete the token.
+- **To delete crash reports kept in Debug mode:** with **Offer to report crashes** off, the crash card does not show them. Turn **Offer to report crashes** on: the card then lists them, and you can dismiss them there. Otherwise up to 3 stay on the phone until you clear the app's storage or uninstall the app.
+- **To delete logs that were sent** before their 30 days are up, logs or crash reports uploaded to the developer's repository by earlier test builds, or crash reports sent through the crash relay while Debug mode was on (they carry the install id): ask the developer through the contact channel below. A zip you shared is in the hands of the app you picked and the people you sent it to.
 
 The token is encrypted with a key kept in the phone's secure keystore. A test build also asks Android for two extra permissions, to install updates and to install them without asking.
 

@@ -2,8 +2,9 @@
 
 A small Cloudflare Worker that lets Typegrain report a crash without a GitHub account (#248). The
 app sends the crash to the Worker; the Worker stores it, groups it with earlier reports of the same
-bug, and opens or updates a GitHub issue. It runs on Cloudflare's free plan (no card): Workers and a
-D1 database, no R2 (#103).
+bug, and opens or updates a GitHub issue. It runs on Cloudflare's free plan: Workers and a D1
+database, and since #336 an R2 bucket for debug logs (R2's free tier, 10 GB, but turning R2 on asks
+for a payment method on the account).
 
 ## What it does
 
@@ -57,10 +58,63 @@ D1 database, no R2 (#103).
   `@` ping, link or heading comes from a message. The contact and the phone details appear only
   when the user added them. The form's id is never posted; the message id only on the hidden line.
 
+## Debug logs (#336)
+
+- **`POST /v1/logs`** takes one debug log file from the app: the body is the gzipped JSON-lines file
+  (`Content-Type: application/gzip`), and the query names it:
+  `?level=<anon|words|full>&installId=<id>&appVersion=<version>&day=<yyyy-mm-dd>&file=<name>.jsonl.gz`.
+  Every debug log goes this way, at the level the phone wrote it at: `full` is Debug mode's whole log
+  (words and text included), `anon` is "Anonymous typing stats" (no words: numbers, yes/no values and
+  fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and corrected
+  word of a correction or an undo, and up to three other words considered for a correction, common
+  dictionary words only). The app scrubs a file before it
+  sends it; the relay never reads what a file says. No GitHub token.
+- **Stored in R2** (binding `LOGS`, bucket `typegrain-logs`) as `logs/<level>/<installId>/<day>/<file>`,
+  so each level has its own prefix, with the app version, the arrival time and the file's SHA-256 as
+  metadata. A file is written once and never replaced, for as long as it is kept: a retry of a file
+  already stored, with the same content, is a 202 with nothing written or counted again; the same
+  name with other content (of any size) is refused (409 `conflict`) and the stored file kept, so a
+  small file cannot be replaced by a large one past the byte caps. The write is conditional
+  (`If-None-Match: *`), so two uploads at once cannot both write. The app drops a file the relay
+  refuses so.
+- **No key in the app.** Abuse is bounded by caps, checked only for valid uploads:
+  - the body at most 1 MB gzipped and 8 MB unpacked (a gzip bomb is refused);
+  - per install id and UTC day: 60 files and 8 MB;
+  - per address and UTC day: 200 files (several phones may share one);
+  - everyone together: 256 MB a day (30 days of that is 7.5 GB, inside R2's free 10 GB);
+  - per minute: 60 uploads per install id and per address (`LOGS_LIMITER`).
+- **Kept 30 days:** the bucket's lifecycle rule deletes them, and the daily cron trigger deletes logs
+  older than 30 days too, in case the rule is missing. Each run looks at up to 20,000 keys and goes on
+  from where the last one stopped (its cursor is kept in D1, table `log_cleanup`), so every old log is
+  reached however many live ones come before it.
+- **The read path, for the developer only:** with the secret `LOGS_READ_TOKEN` set, and the header
+  `Authorization: Bearer <LOGS_READ_TOKEN>`:
+  - `GET /v1/logs?prefix=<level>/<installId>/<day>/&cursor=<c>&limit=<n>` lists the logs, oldest key
+    first: `{"objects": [{"key", "level", "installId", "day", "size", "uploaded", "appVersion"}], "cursor": "..." | null}`.
+    The prefix is optional and may stop anywhere (`full/`, `anon/<installId>/`); `cursor` comes from
+    the page before.
+  - `GET /v1/logs/<level>/<installId>/<day>/<file>` downloads one file, gzipped as it was sent.
+  - Without the secret set the read path answers `404`; with a wrong token `401`.
+
+Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error is
+`{"error": "...", "code": "..."}`:
+
+| Status | `code` | When |
+|---|---|---|
+| `400` | `invalid` | a query field is missing or wrong, or the body is not a whole gzip stream |
+| `405`, `415` | `bad_request` | another method than POST, or not `application/gzip` |
+| `413` | `too_large` | more than 1 MB gzipped or 8 MB unpacked |
+| `429` | `install_limit`, `ip_limit`, `daily_cap` | a daily cap; `Retry-After` is the time to the next UTC midnight |
+| `429` | `rate_limited` | too many this minute; `Retry-After: 60` |
+| `503` | `unavailable` | D1 or R2 is unavailable, or the relay has no R2 binding; try later |
+
 ## Privacy
 
-- **No IP address.** The Worker never reads `CF-Connecting-IP` or any other address header, stores
-  none and logs none. Workers Logs are off in `wrangler.toml`, so the requests' details are not
+- **No IP address stored.** The Worker reads `CF-Connecting-IP` only for a log upload (#336), to count
+  uploads per address and day: it keeps a SHA-256 of the address with a random salt of that UTC day,
+  never the address, and the daily cleanup deletes a day's salt the day after, so from then on no
+  hash can be matched to an address. Crash reports and feedback never read any address header. No
+  address is logged. Workers Logs are off in `wrangler.toml`, so the requests' details are not
   kept in the Worker's logs at Cloudflare either.
 - **No dump in public.** The issue holds the stack (class names and frames, no exception messages,
   as the app builds it) and the device line. The dump can hold debug events, so it goes only to the
@@ -243,6 +297,41 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
    in `SmartAIKeyboard-debug`. Close it afterwards. Sending the file again answers `202` and files
    nothing: it is the same message. To test again, change its `messageId` (any other UUID).
 
+### Adding debug logs (#336), once
+
+1. **Turn on R2** in the Cloudflare dashboard (R2 Object Storage). The free tier is 10 GB, but R2
+   asks for a payment method before its first bucket.
+2. **The bucket, and its 30-day rule:**
+
+   ```
+   npx wrangler r2 bucket create typegrain-logs
+   npx wrangler r2 bucket lifecycle add typegrain-logs --name expire-logs --prefix logs/ --expire-days 30
+   ```
+
+3. **The tables of the daily limits:**
+
+   ```
+   npx wrangler d1 execute crash-relay --remote --file migrations/0002_logs.sql
+   ```
+
+4. **The read secret:** a long random string, typed when asked, never in a file. Keep a copy for
+   `logwatch.py` (in an environment variable, not in the repo):
+
+   ```
+   npx wrangler secret put LOGS_READ_TOKEN
+   ```
+
+5. **Deploy** (`npx wrangler deploy`) and test: upload a small log, then list it.
+
+   ```
+   echo {"t":1,"e":"log_start"} > test.jsonl
+   gzip -k test.jsonl
+   curl.exe -i -X POST "https://crash-relay.<your-subdomain>.workers.dev/v1/logs?level=anon&installId=relay-test-0001&appVersion=test&day=<today, yyyy-mm-dd>&file=test.jsonl.gz" -H "content-type: application/gzip" --data-binary "@test.jsonl.gz"
+   curl.exe -s "https://crash-relay.<your-subdomain>.workers.dev/v1/logs?prefix=anon/relay-test-0001/" -H "authorization: Bearer <LOGS_READ_TOKEN>"
+   ```
+
+   The upload answers `202` with its key; the list shows it. It goes by itself after 30 days.
+
 Later migrations go in `migrations/` with the next number; each is applied once, the same way.
 
 ## Tests
@@ -263,6 +352,8 @@ CI runs them on every pull request.
 - `src/store.js`: the D1 queries; `schema.sql`: the tables; `migrations/`: later tables.
 - `src/feedback.js`: the feedback check and its issue texts; `src/feedback-store.js`: its D1 queries.
 - `src/github.js`: issue, comment and dump texts; `src/github-api.js`: the GitHub calls.
+- `src/logs.js`: the debug log upload's checks and caps; `src/logs-relay.js`: its upload, read path
+  and cleanup; `src/logs-store.js`: its D1 queries (`migrations/0002_logs.sql`).
 - `src/http.js`: answers and the capped body read.
 
 ## License
