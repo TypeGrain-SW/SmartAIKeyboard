@@ -56,11 +56,13 @@ object LayoutChecks {
         val problems = mutableListOf<String>()
         val rows = (0 until container.childCount).map { container.getChildAt(it) }
         problems += outside(container, rows)
+        // The rows of keys: not the empty room below them that kept keys leave in a taller keyboard (#25).
+        val keyRows = rows.filterIsInstance<ViewGroup>()
         rows.forEachIndexed { r, row ->
             if (row !is ViewGroup) return@forEachIndexed
             val keys = (0 until row.childCount).map { row.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
             problems += outside(row, keys).map { "row $r: $it" }
-            val bottomRow = r == rows.lastIndex && rows.size > 1
+            val bottomRow = row === keyRows.last() && keyRows.size > 1
             keys.forEach { key ->
                 val name = "row $r, ${describe(key)}"
                 val minWidth = if (bottomRow) MIN_BOTTOM_KEY_DP else MIN_LETTER_WIDTH_DP

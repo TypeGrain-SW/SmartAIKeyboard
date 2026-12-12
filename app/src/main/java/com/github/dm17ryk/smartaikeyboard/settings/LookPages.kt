@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.DynamicTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
@@ -141,7 +142,14 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
         addView(ctx.section("Size"))
-        addView(ctx.slider("Key height", KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") { host.update(host.style.copy(heightPct = it)) })
+        // The toolbar's grabber sets the same height (#25); its description points here.
+        addView(ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
+            host.update(host.style.copy(heightPct = it))
+        })
+        addView(ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
+            host.update(host.style.copy(responsiveKeys = it))
+        })
+        addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))
         addView(ctx.slider("Key width", KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") { host.update(host.style.copy(legendPct = it)) })
         addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
