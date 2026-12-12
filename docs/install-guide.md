@@ -70,4 +70,6 @@ A crash report holds the phone model, the Android version, the app version, the 
 - Turning a switch, or Debug mode, off deletes its logs not sent yet.
 - Logs, a shared file included, are checked automatically by Typegrain's engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.
 
+**Test builds** ([#338](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/338)). On a test build, Debug mode also installs each new test build by itself when the keyboard closes, from the same relay, with no GitHub account or token; **Check for update** on the Debug page looks at once. Test builds are signed with the developer's test key, so a test build and a released build cannot update each other: uninstall one before you install the other.
+
 **Crashes** are covered in [section 3](#3-the-first-run-crash-reports).

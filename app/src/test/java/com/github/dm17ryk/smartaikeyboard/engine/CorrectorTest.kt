@@ -131,7 +131,7 @@ class CorrectorTest {
     @Test
     fun `the result names the rule that kept the typed word`() {
         // Read in the debug log's word event (#206).
-        assertEquals(Corrector.Kept.COST, ru.correct("сеьодня").kept)
+        assertEquals(Corrector.Kept.COST, ru.correct("сеьоднч").kept)
         assertEquals(Corrector.Kept.OTHER_SCRIPT, en.correct("regex", "про").kept)
         assertEquals(Corrector.Kept.KNOWN, ru.correct("мама").kept)
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
@@ -156,13 +156,13 @@ class CorrectorTest {
 
     @Test
     fun `a short word over the cost cap is not corrected even with a clear lead`() {
-        // "сеьодня": "сегодня" is the only candidate and leads keeping the input by far more than
-        // longWordLead, but up to autoMaxCostLetters letters the cost cap does not grow: it is
-        // only offered.
+        // "сеьоднч" (ь for г, ч for я): "сегодня" is the only candidate and leads keeping the input
+        // by far more than longWordLead, but up to autoMaxCostLetters letters the cost cap does not
+        // grow: it is only offered. ("сеьодня" alone, ь for г, is one far key since #321: 2.5.)
         val config = Corrector.Config()
-        val r = ru.correct("сеьодня")
+        val r = ru.correct("сеьоднч")
         val top = r.suggestions.single()
-        assertEquals("сеьодня".length, config.autoMaxCostLetters)
+        assertEquals("сеьоднч".length, config.autoMaxCostLetters)
         assertTrue("cost ${top.cost} must be over autoMaxCost", top.cost > config.autoMaxCost)
         assertTrue("lead ${top.score - r.typedScore}", top.score - r.typedScore > config.longWordLead)
         assertNull(r.suggestions.toString(), r.autoCorrection)
@@ -313,6 +313,46 @@ class CorrectorTest {
         assertNull(he.correct("ישוסף").autoCorrection)
         // Two letters are one slip from too many words.
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
+    }
+
+    // ------------------------------------------------------------ a word one letter away on a far key (#321)
+
+    @Test
+    fun `a word one letter away on a far key is offered (#321)`() {
+        // "токун" after "и", у hit cleanly (debug log 2026-12-12), "токен" meant: у and е are two
+        // keys apart. Rarer words, completions and a split explain the keys more cheaply and lead,
+        // and the unknown word stays, but "токен" is among the two words the strip shows.
+        val touches = listOf(null, null, null, Touch(0f, 0.38f), null)
+        val tokun = ru.correct("токун", "и", touches)
+        assertTrue(tokun.suggestions.toString(), tokun.suggestions.take(2).any { it.text == "токен" })
+        assertNull(tokun.suggestions.toString(), tokun.autoCorrection)
+        // A vowel for a vowel the same way: English e and i are five keys apart, Hebrew א and ע two
+        // and a half. A far key costs less than an extra letter and a missed one together.
+        val extraAndMissed = Corrector.Config().let { it.extraCost + it.missCost }
+        for ((c, typed, meant) in listOf(Triple(en, "sevin", "seven"), Triple(en, "dovelop", "develop"), Triple(he, "עוהב", "אוהב"))) {
+            val r = c.correct(typed)
+            assertTrue("$typed: ${r.suggestions}", r.suggestions.take(2).any { it.text == meant })
+            assertTrue("$typed: ${r.suggestions}", r.suggestions.first { it.text == meant }.cost < extraAndMissed)
+        }
+    }
+
+    @Test
+    fun `a far key alone replaces a word only with a clear lead (#321)`() {
+        // No other word comes near: "сегодня" (ь for г, keys two rows apart) leads every other
+        // reading, keeping the typed word included, by 25.
+        assertEquals("сегодня", ru.correct("сеьодня").autoCorrection)
+        // "спасибо" (о and а three keys apart) leads by 5.8, under farSubLead: it is offered first,
+        // and the typed word stays as before (by key distance the correction costs too much).
+        val sposibo = ru.correct("спосибо")
+        assertEquals(sposibo.suggestions.toString(), "спасибо", sposibo.suggestions.first().text)
+        assertNull(sposibo.autoCorrection)
+        // "seven" for "sevin" leads "devin" (s and d are neighbours) by only 0.3, and the unknown
+        // word by less than its lead: it is offered, not put in.
+        val sevin = en.correct("sevin")
+        assertEquals(sevin.suggestions.toString(), "seven", sevin.suggestions.first().text)
+        assertTrue(sevin.suggestions.toString(), sevin.autoCorrection != "seven")
+        // A neighbouring key still wins over a far one: i and o are neighbours.
+        assertEquals("tokens", en.correct("tikens").autoCorrection)
     }
 
     @Test

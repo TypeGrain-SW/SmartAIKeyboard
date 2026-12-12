@@ -1,4 +1,5 @@
-// The crash relay's request flow (#248), with feedback (#278) and debug logs (#336, logs-relay.js): check, rate-limit, store, answer 202, then GitHub in
+// The crash relay's request flow (#248), with feedback (#278), debug logs (#336, logs-relay.js) and dev
+// builds (#338, dev-relay.js): check, rate-limit, store, answer 202, then GitHub in
 // waitUntil. The report is stored before any GitHub call, so a GitHub failure loses nothing; a
 // missing issue is created again on the signature's next report.
 // Feedback from the app's form (#278) takes the same path to a private issue: check, limits and
@@ -21,8 +22,9 @@ import {
 } from './feedback-store.js';
 import { LOG_ROW_DAYS, LOGS_PATH, handleLogs, isLogsPath, logsCron } from './logs-relay.js';
 import { LOG_DAYS, LOG_LIMITS } from './logs.js';
+import { DEV_KEEP, DEV_PATH, devCron, handleDev, isDevPath } from './dev-relay.js';
 
-export { LOG_DAYS, LOG_LIMITS, LOG_ROW_DAYS, LOGS_PATH };
+export { DEV_KEEP, DEV_PATH, LOG_DAYS, LOG_LIMITS, LOG_ROW_DAYS, LOGS_PATH };
 export const CRASH_PATH = '/v1/crash';
 export const FEEDBACK_PATH = '/v1/feedback';
 /** Reports are kept this many days; signatures stay. */
@@ -62,7 +64,7 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
     fetch: (request, env, ctx) => handle(request, env, ctx, deps),
     /**
      * The cron trigger: deletes reports older than REPORT_DAYS and feedback older than FEEDBACK_DAYS,
-     * and files the messages GitHub did not take yet.
+     * files the messages GitHub did not take yet, and keeps the newest DEV_KEEP dev builds (#338).
      */
     async scheduled(controller, env, ctx) {
       ctx.waitUntil(
@@ -70,6 +72,7 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
       );
       ctx.waitUntil(feedbackCron(env, deps));
       ctx.waitUntil(logsCron(env, deps));
+      ctx.waitUntil(devCron(env, deps));
     },
   };
 }
@@ -81,10 +84,11 @@ async function handle(request, env, ctx, deps) {
     if (path === CRASH_PATH) return await handleCrash(request, env, ctx, deps);
     if (path === FEEDBACK_PATH) return await handleFeedback(request, env, ctx, deps);
     if (isLogsPath(path)) return await handleLogs(request, env, deps);
+    if (isDevPath(path)) return await handleDev(request, env);
     return error(404, 'not found');
   } catch (e) {
     deps.log.warn(`crash-relay: request failed: ${e?.message ?? e}`);
-    return path === FEEDBACK_PATH || isLogsPath(path)
+    return path === FEEDBACK_PATH || isLogsPath(path) || isDevPath(path)
       ? codedError(500, 'internal', 'internal error, try later', RETRY_AFTER)
       : error(500, 'internal error, try later', RETRY_AFTER);
   }

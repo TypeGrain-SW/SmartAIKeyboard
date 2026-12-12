@@ -48,12 +48,21 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
     val stop =
         "Turning Debug mode off stops its full log and deletes its logs not sent yet; Anonymous typing stats, if " +
             "you turned them on, go on. Logs already shared stay where " +
-            "they went; logs already sent are deleted after 30 days. Delete token stops updates."
+            "they went; logs already sent are deleted after 30 days. Debug mode off also stops dev builds from the " +
+            "relay; Delete token stops those from GitHub."
+
+    /** Where dev builds come from (#338), and why a release install and a dev install cannot update each other. */
+    val devBuilds =
+        "While Debug mode is on, new development builds install by themselves when the keyboard closes: from the " +
+            "developer's crash relay, with no token. They are signed with the developer's dev key, not the release " +
+            "key, so a dev build and a release build cannot update each other: to change from one to the other, " +
+            "uninstall the app first, which deletes its settings and dictionaries."
 
     /** Above the token field: what a token is for, and the way to the guide. */
     val tokenIntro =
-        "Programmer friends with a GitHub account can save a token: new development builds then install on their " +
-            "own. Made as the guide shows, the token can only read $repo. Logs do not need it."
+        "Needed only while the relay has no dev build: programmer friends with a GitHub account can save a token, " +
+            "and new development builds then install from GitHub. Made as the guide shows, the token can only read " +
+            "$repo. Logs do not need it."
 
     /** The top of the guide. */
     val guideIntro =
@@ -177,7 +186,7 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
         ),
         GuideStep(
             "To stop",
-            "Tap Delete token on the Debug page: updates stop. To make the token useless everywhere, " +
+            "Tap Delete token on the Debug page: updates from GitHub stop. To make the token useless everywhere, " +
                 "delete it on GitHub too: Settings, Developer settings, Personal access tokens, Fine-grained " +
                 "tokens, then Delete next to $tokenName. Turning Debug mode off stops recording and deletes the " +
                 "logs not sent yet.",

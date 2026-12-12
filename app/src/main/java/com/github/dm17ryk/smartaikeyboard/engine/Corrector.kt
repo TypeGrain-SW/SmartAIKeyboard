@@ -12,7 +12,7 @@ import kotlin.math.ln
  * score(candidate) = log P(candidate) - alpha * typingCost(candidate -> typed)
  *
  * typingCost is a weighted edit distance where the weights come from the keyboard geometry:
- * hitting a neighbouring key is cheap, a key across the keyboard is expensive. Space errors are
+ * hitting a neighbouring key is cheap, a key further away dearer, up to [Config.farSubCost]. Space errors are
  * handled separately: a missing space ([correct] splits a glued word) and an extra space or a
  * space hit instead of a nearby letter ([tryMerge] joins two tokens).
  */
@@ -105,6 +105,24 @@ class Corrector(
          * 2 keeps 61% but changes 7.8%, 5 only 34%.
          */
         val otherScriptLead: Double = 3.0,
+        /**
+         * Most a letter typed in place of another costs, however far apart their keys are (#321).
+         * A slip of the finger costs more the further it reaches, but a slip of the mind (a vowel
+         * for a vowel: "токун" for "токен", у and е two keys apart) knows no distance. Without a cap
+         * a far key cost up to 4.0, more than an extra letter and a missed one together (3.6), and
+         * pushed a real word one letter away below rare words and completions, out of the strip.
+         */
+        val farSubCost: Double = 2.5,
+        /**
+         * Score lead over the next different candidate and over keeping the typed word that a
+         * correction needs when [farSubCost] is what brings it that close: by key distance alone it
+         * would cost more. Otherwise it is only offered, and the auto-correction is judged at the
+         * costs by distance (#321). "сеьодня" -> "сегодня" leads by 25; "спосибо" -> "спасибо" (5.8)
+         * is offered first. In the evals (#321) 7.5 changes no more rare words than before and puts
+         * in 2.1 (en) and 3.2 (ru) more of 100 one-far-key typos; 5 put in 8.0 and 12.2 more, but
+         * changed 3 and 6 more of 2000 rare words.
+         */
+        val farSubLead: Double = 7.5,
         /** Cost of an intended letter that was never registered. */
         val missCost: Double = 1.4,
         /** Cost of an extra letter with no neighbouring key to explain it. */
@@ -384,6 +402,14 @@ class Corrector(
             if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) + me.fixBonus(lower, w)
 
         val typing = Typing(lower, touches?.takeIf { it.size == lower.length })
+        // The same keys costed by distance alone: what a candidate would cost more there is what
+        // the cap on a far key ([Config.farSubCost]) took off its cost (#321).
+        val byDistance by lazy { Typing(lower, touches?.takeIf { it.size == lower.length }, farCap = MAX_SUB_COST) }
+        val farKeyDiscounts = HashMap<String, Double>()
+        val farKeyDiscount = { s: Suggestion ->
+            if (s.kind == Kind.SPLIT) 0.0
+            else farKeyDiscounts.getOrPut(s.text) { maxOf(0.0, weightedCost(s.text, byDistance) - weightedCost(s.text, typing)) }
+        }
         val search = TrieSearch(typing)
         search.run()
         val best = HashMap<String, Suggestion>()
@@ -476,11 +502,11 @@ class Corrector(
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             !known || disowned -> {
-                val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript)
+                val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount)
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenContext), typedAsForm)
-                    pickAutoCorrection(lower, ranked, search.maxCost, capped - boldness, truncated = true, afterOtherScript)
+                    pickAutoCorrection(lower, ranked, search.maxCost, capped - boldness, truncated = true, afterOtherScript, farKeyDiscount)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
             }
@@ -489,9 +515,11 @@ class Corrector(
                 lexicon.rank(lower)?.let { id ->
                     val typedReal = lp(id) + personalBonus(lower)
                     pickAutoCorrection(lower, otherWords, search.maxCost, typedReal + config.realWordMargin - boldness / 2,
-                        afterOtherScript = afterOtherScript)
-                }.let { usual -> commonPick(lower, common, usual ?: Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript) }
-            else -> commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript)
+                        afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+                }.let { usual ->
+                    commonPick(lower, common, usual ?: Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
+                }
+            else -> commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
         }
         val auto = pick.text
         val strip = when {
@@ -504,7 +532,7 @@ class Corrector(
             common == null || auto != null -> ranked
             else -> listOf(common) + ranked.filter { it !== common }
         }
-        val shown = strip.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
+        val shown = (if (known) strip else withOneSlipWord(lower, strip)).take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
         val abbreviation = abbreviationOf(typed, lower)
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
@@ -615,13 +643,29 @@ class Corrector(
         maxCost: Double,
         boldness: Double,
         afterOtherScript: Boolean,
+        farKeyDiscount: (Suggestion) -> Double,
     ): Pick {
         val me = habits
         if (usual.text != null || common == null || me == null) return usual
         if (me.wordCount(common.text) < 1.0 || me.wordCount(typed) > 0.0) return usual
         val bar = common.score - config.oovMargin - boldness / 2
-        val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript)
+        val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
+    }
+
+    /**
+     * [strip] (best first) with its best dictionary word one slip away from the unknown word
+     * [typed] ([isOneSlip]: one letter typed in place of another, whatever the two keys, or one
+     * left out) moved up to second place ([OFFERED_AT]), the last one the strip always shows, when
+     * neither of the first two is such a word (#321). A far key costs [Config.farSubCost], so
+     * "токен" for "токун" (у and е two keys apart) still ranks below a rarer word, completions and a
+     * split that explain the keys more cheaply: it is offered, but it does not take the first place.
+     */
+    private fun withOneSlipWord(typed: String, strip: List<Suggestion>): List<Suggestion> {
+        fun oneSlip(s: Suggestion) = s.kind != Kind.SPLIT && isOneSlip(typed, s.text) && lexicon.contains(s.text)
+        if (strip.take(OFFERED_AT + 1).any(::oneSlip)) return strip
+        val word = strip.firstOrNull(::oneSlip) ?: return strip
+        return strip.take(OFFERED_AT) + word + strip.drop(OFFERED_AT).filter { it !== word }
     }
 
     /**
@@ -659,6 +703,8 @@ class Corrector(
      * unknown word whose last letter was never registered ("можн" -> "можно").
      * [afterOtherScript]: a Latin word after a word in another script; the correction needs
      * [Config.otherScriptLead].
+     * [farKeyDiscount]: how much a candidate's cost was lowered by the cap on a far key
+     * ([Config.farSubCost], [byKeyDistance]).
      */
     private fun pickAutoCorrection(
         typed: String,
@@ -667,12 +713,15 @@ class Corrector(
         typedScore: Double,
         truncated: Boolean = false,
         afterOtherScript: Boolean = false,
+        farKeyDiscount: (Suggestion) -> Double = { 0.0 },
     ): Pick {
-        val pool = ranked.filter {
+        val eligible = ranked.filter {
             it.kind == Kind.CORRECTION || it.kind == Kind.SPLIT ||
                 (truncated && typed.length >= MIN_TRUNCATED && it.kind == Kind.COMPLETION && it.text.length == typed.length + 1)
         }
-        val best = pool.firstOrNull() ?: return Pick(null, Kept.NO_CANDIDATE)
+        if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
+        val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
+        val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
         // same word without that letter ("норм"), plus a press that never registered. Within
         // autoMargin of each other, the word that needs no lost press is the reading (#206).
@@ -698,6 +747,38 @@ class Corrector(
         }
         if (runnerUp != null && top.score - runnerUp.score < config.autoMargin) return Pick(null, Kept.MARGIN)
         return Pick(top.text)
+    }
+
+    /**
+     * [pool] (best first) for an auto-correction of [typed], judged as before the cap on a far key
+     * ([Config.farSubCost], #321): each word whose cost the cap lowered ([farKeyDiscount]) gets
+     * its cost by key distance back, and drops out past [maxCost], where the search would not have
+     * found it. A far-key word ranks fairly among the suggestions, but replaces the typed word only
+     * when it is the best word and leads every other reading, keeping the typed word included
+     * ([typedScore]), by [Config.farSubLead] ("спосибо" -> "спасибо"); then [pool] is judged as it
+     * is. A fix the user has made by hand keeps its cost.
+     */
+    private fun byKeyDistance(
+        typed: String,
+        pool: List<Suggestion>,
+        maxCost: Double,
+        typedScore: Double,
+        farKeyDiscount: (Suggestion) -> Double,
+    ): List<Suggestion> {
+        val best = pool.first()
+        val next = pool.firstOrNull { spellingKey(it.text) != spellingKey(best.text) }
+        val lead = best.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
+        if (lead >= config.farSubLead && farKeyDiscount(best) > COST_EPSILON) return pool
+        if (pool.none { farKeyDiscount(it) > COST_EPSILON }) return pool
+        val me = habits
+        return pool.mapNotNull { s ->
+            val discount = farKeyDiscount(s)
+            when {
+                discount <= COST_EPSILON || (me?.fixCount(typed, s.text) ?: 0.0) >= TRUSTED_FIX_COUNT -> s
+                s.cost + discount > maxCost -> null
+                else -> s.copy(score = s.score - config.alpha * discount, cost = s.cost + discount)
+            }
+        }.sortedByDescending { it.score }
     }
 
     /**
@@ -868,7 +949,8 @@ class Corrector(
      */
     private fun bestScore(word: String, context: Int? = null): Double {
         logProbOf(word)?.let { return it }
-        val search = TrieSearch(Typing(word, null)).also { it.run() }
+        // Keys costed by distance alone: a far-key word does not make two tokens look like two words (#321).
+        val search = TrieSearch(Typing(word, null, farCap = MAX_SUB_COST)).also { it.run() }
         fun lp(id: Int) = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
         val bestCorrection = search.corrections.maxOfOrNull { (id, cost) -> lp(id) - config.alpha * cost }
         val unseen = context?.let { config.unseenContextWeight * bigrams!!.unseenLogWeight(it) } ?: 0.0
@@ -947,19 +1029,27 @@ class Corrector(
         return minOf(0.5 + 0.5 * d * d, MAX_SUB_COST)
     }
 
-    /** Cost of typing [typedCh] when [intended] was meant, from the key centres alone. */
-    private fun subCost(intended: Char, typedCh: Char): Double {
+    /**
+     * Cost of typing [typedCh] when [intended] was meant, from the key centres alone, at most
+     * [farCap] ([Config.farSubCost]).
+     */
+    private fun subCost(intended: Char, typedCh: Char, farCap: Double): Double {
         if (intended == typedCh) return 0.0
         if (EQUIVALENT[intended] == typedCh || EQUIVALENT[typedCh] == intended) return 0.2
         val d = geometry.distance(intended, typedCh) ?: return MAX_SUB_COST
-        return minOf(0.5 + 0.5 * d * d, MAX_SUB_COST)
+        return minOf(0.5 + 0.5 * d * d, farCap)
     }
 
     /**
      * What was typed: the letters, where each key was hit, and the user's habits, which together
-     * set the cost of each letter standing for another one.
+     * set the cost of each letter standing for another one. [farCap]: the most a letter typed in
+     * place of another may cost ([Config.farSubCost]; [MAX_SUB_COST] for the cost by distance alone).
      */
-    private inner class Typing(val t: String, private val touches: List<Touch?>?) {
+    private inner class Typing(
+        val t: String,
+        private val touches: List<Touch?>?,
+        private val farCap: Double = config.farSubCost,
+    ) {
         private val me = habits
 
         /** [subRow] of the letters with small char codes (Latin, Cyrillic, Hebrew, ...). */
@@ -984,7 +1074,7 @@ class Corrector(
         private fun sub(intended: Char, j: Int): Double {
             val typedCh = t[j - 1]
             if (intended == typedCh) return 0.0
-            val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh)
+            val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
             return if (me == null) base else base * me.confusionFactor(intended, typedCh)
         }
 
@@ -1002,7 +1092,7 @@ class Corrector(
             val (tox, toy) = me?.touchOffset(typedCh) ?: (0.0 to 0.0)
             val toIntended = sq(px - ix - iox) + sq(py - iy - ioy)
             val toTyped = sq(px - tx - tox) + sq(py - ty - toy)
-            return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, MAX_SUB_COST)
+            return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
         }
 
         private fun sq(x: Double) = x * x
@@ -1130,6 +1220,8 @@ class Corrector(
         /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
         private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
         private const val MAX_SUB_COST = 4.0
+        /** Typing costs closer than this are the same cost (sums of the same steps in another order). */
+        private const val COST_EPSILON = 1e-9
         /** Even a touch right on the border between two keys costs a little. */
         private const val MIN_TOUCH_SUB_COST = 0.15
         /** Times the user must have made a fix by hand before it is applied however far it reaches. */

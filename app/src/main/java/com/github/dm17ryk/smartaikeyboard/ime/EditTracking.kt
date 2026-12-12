@@ -12,39 +12,54 @@ import android.view.inputmethod.InputConnectionWrapper
  * The editor connection with every edit reported to [onEdit] before it is sent: after one, the
  * selection last reported by onUpdateSelection is out of date until the next report. While a key is
  * timed, every read and edit also goes to [timing] (#292): a read waits for the app's answer.
+ *
+ * The text around the cursor is read through [cursorText] (#345): while a key is handled, its readers
+ * share one read, and each edit sent here keeps that text up to date or has it read again. Only the
+ * reads that reach the editor are timed and counted.
  */
 class EditTrackingConnection(
     target: InputConnection,
     private val timing: KeyTiming,
+    private val cursorText: CursorText,
     private val onEdit: () -> Unit,
 ) : InputConnectionWrapper(target, false) {
-    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit { super.commitText(text, newCursorPosition) }
-    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = edit { super.setComposingText(text, newCursorPosition) }
-    override fun setComposingRegion(start: Int, end: Int): Boolean = edit { super.setComposingRegion(start, end) }
-    override fun finishComposingText(): Boolean = edit { super.finishComposingText() }
-    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = edit { super.deleteSurroundingText(beforeLength, afterLength) }
-    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean = edit { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
-    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit { super.sendKeyEvent(event) }
-    override fun setSelection(start: Int, end: Int): Boolean = edit { super.setSelection(start, end) }
-    override fun performEditorAction(editorAction: Int): Boolean = edit { super.performEditorAction(editorAction) }
-    override fun performContextMenuAction(id: Int): Boolean = edit { super.performContextMenuAction(id) }
-    override fun commitCompletion(text: CompletionInfo?): Boolean = edit { super.commitCompletion(text) }
-    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = edit { super.commitCorrection(correctionInfo) }
+    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
+        edit({ cursorText.committed(text ?: "", newCursorPosition) }) { super.commitText(text, newCursorPosition) }
+    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
+        edit({ cursorText.composed(text ?: "", newCursorPosition) }) { super.setComposingText(text, newCursorPosition) }
+    override fun setComposingRegion(start: Int, end: Int): Boolean = edit(cursorText::regionSet) { super.setComposingRegion(start, end) }
+    override fun finishComposingText(): Boolean = edit(cursorText::finishedComposing) { super.finishComposingText() }
+    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
+        edit({ cursorText.deleted(beforeLength, afterLength) }) { super.deleteSurroundingText(beforeLength, afterLength) }
+    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
+        edit(cursorText::unknownEdit) { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
+    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit(cursorText::unknownEdit) { super.sendKeyEvent(event) }
+    override fun setSelection(start: Int, end: Int): Boolean = edit(cursorText::unknownEdit) { super.setSelection(start, end) }
+    override fun performEditorAction(editorAction: Int): Boolean = edit(cursorText::unknownEdit) { super.performEditorAction(editorAction) }
+    override fun performContextMenuAction(id: Int): Boolean = edit(cursorText::unknownEdit) { super.performContextMenuAction(id) }
+    override fun commitCompletion(text: CompletionInfo?): Boolean = edit(cursorText::unknownEdit) { super.commitCompletion(text) }
+    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = edit(cursorText::unknownEdit) { super.commitCorrection(correctionInfo) }
 
     // Batches change nothing themselves: timed as edits, not reported.
     override fun beginBatchEdit(): Boolean = timing.editorCall(read = false) { super.beginBatchEdit() }
     override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit() }
 
-    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = timing.editorCall(read = true) { super.getTextBeforeCursor(n, flags) }
-    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = timing.editorCall(read = true) { super.getTextAfterCursor(n, flags) }
-    override fun getSelectedText(flags: Int): CharSequence? = timing.editorCall(read = true) { super.getSelectedText(flags) }
-    override fun getCursorCapsMode(reqModes: Int): Int = timing.editorCall(read = true) { super.getCursorCapsMode(reqModes) }
+    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
+        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n) { read { super.getTextBeforeCursor(it, 0) } }
+    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
+        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n) { read { super.getTextAfterCursor(it, 0) } }
+    override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
+    override fun getCursorCapsMode(reqModes: Int): Int =
+        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }) { read { super.getCursorCapsMode(reqModes) } }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
-        timing.editorCall(read = true) { super.getExtractedText(request, flags) }
+        read { super.getExtractedText(request, flags) }
 
-    private inline fun edit(send: () -> Boolean): Boolean = timing.editorCall(read = false) {
+    private inline fun <T> read(block: () -> T): T = timing.editorCall(read = true, block)
+
+    /** Sends one edit, then [model] brings [cursorText] up to date with it; a refused edit leaves the text unknown. */
+    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
         onEdit()
-        send()
+        send().also { sent -> if (sent) model() else cursorText.unknownEdit() }
     }
 }
 
