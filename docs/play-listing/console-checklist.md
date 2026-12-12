@@ -1,0 +1,66 @@
+# Play Console checklist
+
+> **Draft for review (#63). Nothing is submitted.** What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
+
+`[DECISION]` marks a choice for the maintainer. `[lawyer]` marks one for the lawyer review of `docs/legal/`.
+
+## Before the first upload
+
+| Item | Status | Notes |
+|---|---|---|
+| **#180: a Play build without Debug mode and self-updates** | **Open, blocks publishing** | Remove Debug mode, the dev updates (N8, N8a), `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, and build with `-PreleaseUpdates=false` so the release updater of #335 is off. Add the CI check on the merged manifest that #180 plans, covering the release updater too. See [data-safety-form.md](data-safety-form.md#not-a-data-safety-question-self-updates). |
+| **Android App Bundle (AAB)** | Missing | Play takes new apps only as AAB. `release.yml` runs `assembleRelease` (APK). A Play job needs `bundleRelease` with the Play flags. |
+| **Play App Signing** | To set up | Play signs the installed APKs. Decide whether the current release key becomes the upload key `[DECISION]`. Keep the GitHub release APKs signed as today; they then differ from Play's, so a user cannot update one with the other. |
+| **16 KB memory page size** | To verify | Play requires apps with native code that target Android 15+ to support 16 KB pages. The llama.cpp libraries come prebuilt from the `native-llm-<version>` release: check their ELF segments are 16 KB aligned (`zipalign -c -P 16` on the bundle, or Android Studio's APK Analyzer). |
+| **Target API level** | OK | `targetSdk` 36. |
+| **applicationId** | `[DECISION]` before the first upload | `com.github.dm17ryk.smartaikeyboard` cannot change once published, and it carries the old repository's name. Changing it later means a new app with no users or reviews. |
+| **Closed test** | Plan it | A personal developer account created after November 2023 must run a closed test with at least 12 testers for 14 days in a row before it can apply for production. An organisation account does not have this rule. `[DECISION: account type]` |
+
+## App content (Policy > App content)
+
+| Section | Proposed answer | Notes |
+|---|---|---|
+| **Privacy policy** | URL to be decided | The app links to `https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md` (`GithubLinks.PRIVACY_POLICY`). That page is public and not editable by visitors, so Play would accept it, **but** it is a draft marked for lawyer review, with `[DECISION]` placeholders (among them the private contact channel), and the repository has no GitHub Pages site. **Not yet published at a stable, final URL.** `[DECISION: GitHub Pages or the blob URL; finish the lawyer review first.]` The URL in Play Console and in the app must be the same page. |
+| **App access** | All functionality is available without special access | No login or account. The AI tools need a model download, which any user can do in Settings. |
+| **Ads** | No, the app contains no ads | |
+| **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | No violence, sexual content, profanity, drugs, gambling or horror made by the app. No user-to-user interaction or sharing of content between users, and no location sharing. **Two answers to think through:** the app gives unrestricted internet access? No (it is not a browser; it opens fixed GitHub pages in the user's browser). The app generates content with AI? Yes: the optional on-device model rewrites text and Draw me makes character pictures; it is the user's own text, nothing is shared with others. Expected rating: Everyone / PEGI 3 or close, to be seen. |
+| **Target audience and content** | 13+ or 18+ `[DECISION]` | Not aimed at children; no Families badge. Choosing an age group under 13 would bring the Families policy, which an IME with an on-device AI and crash relay is not designed for. `docs/legal/data-safety.md` asks the same question. |
+| **News app** | No | |
+| **COVID-19 apps** | No | |
+| **Data safety** | See [data-safety-form.md](data-safety-form.md) | Depends on #180 and on the relay being in the Play build. |
+| **Government app** | No | |
+| **Financial features** | None | |
+| **Health** | None | |
+| **Advertising ID** | No | Answer "No" only after checking the **merged** manifest of the Play bundle has no `com.google.android.gms.permission.AD_ID`. The app's own manifest has none, and its only Google libraries are ML Kit `translate` and `language-id`; check what they pull in (`processReleaseManifest` output, or the bundle's manifest in APK Analyzer). If it appears, remove it with `tools:node="remove"` and answer No. |
+| **Foreground service permissions** | Declare `dataSync` | `DownloadService` runs as a `dataSync` foreground service (`FOREGROUND_SERVICE_DATA_SYNC`) for the model download the user starts, with a notification. Play asks for a description and a short video of the user-visible task: record the model download started from Settings. |
+| **AI-generated content** | `[DECISION]` | Play's AI-Generated Content policy asks apps that generate content with AI to let users report or flag offensive output from inside the app. Its examples are chatbots and image generators; an on-device text fixer is not named, so whether it applies is unclear. Cheapest safe answer: a "Report a problem with this result" item in the Fix & style panel that opens the feedback form. |
+| **Restricted permissions** | None after #180 | `REQUEST_INSTALL_PACKAGES` would need a declaration this app cannot justify; #180 removes it. |
+
+## Keyboard-specific notes (IME)
+
+- **No special form.** Play Console has no declaration for input methods as such, and the app uses no AccessibilityService, so the Accessibility API declaration does not apply. Re-check when submitting.
+- **Android's keyboard warning.** When the user enables Typegrain, Android warns that a keyboard "may be able to collect all the text you type, including personal data like passwords and credit card numbers". The listings mention it, and the privacy policy lists what the app keeps and sends. Reviewers read the Data safety form with that warning in mind, so the form, the policy and the listings must agree line by line.
+- **The first run** (Settings > enable the keyboard > choose it) must work for a reviewer without any download. It does: typing works without the AI model.
+- **Typed text is not collected in the Play build** (P1), with one opt-in exception: **Also send corrected words** sends common dictionary words of a correction or an undo, after its own consent dialog. The listings name that exception in their privacy section; the form declares it. Anything wider would need a prominent disclosure under the User Data policy (see `docs/legal/data-safety.md` § Prominent disclosure).
+
+## Store listing (Grow users > Store presence)
+
+| Item | Status | Where |
+|---|---|---|
+| App name, short and full description, EN | Draft | [listing-en.md](listing-en.md) |
+| Translations, RU and HE | Draft; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
+| App icon 512 x 512 | Ready | `docs/brand/logos/google-play-icon-512.png` |
+| Feature graphic 1024 x 500 | **Missing, required** | See [screenshots.md](screenshots.md#other-graphics-play-asks-for). |
+| Phone screenshots (2-8) | Plan and script ready | [screenshots.md](screenshots.md), `tools/make_play_screenshots.py` |
+| 7" and 10" tablet screenshots | Plan ready, optional | Same |
+| App category | **Tools** proposed `[DECISION]` | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
+| Tags | Pick in Console | Up to 5, from Play's list. Choose by what the app does (keyboard, typing, translation), not by other apps. |
+| Contact email | `[DECISION]` | Required and shown publicly on the listing. Use a dedicated project address, for example `play-contact@<project domain>` (placeholder). **Not a personal address.** It should also be the privacy policy's contact channel, or point to it. |
+| Website | Optional | The repository's README or a Pages site. |
+| Contact phone | Optional | Leave empty. |
+| Developer name | `[DECISION]` | It is shown on the listing and must match the privacy policy's developer name. |
+
+## After publishing
+
+- Keep the GitHub Releases APK and the Play app from fighting: a user who installed one cannot update to the other (different signing keys under Play App Signing). Say so in the README's install section `[DECISION]`.
+- Answer the Data safety form again whenever a change adds a network call or a data type. The inventory's "changes to watch" list is the trigger.

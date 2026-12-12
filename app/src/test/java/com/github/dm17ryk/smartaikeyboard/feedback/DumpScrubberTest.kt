@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.feedback
 
+import com.github.dm17ryk.smartaikeyboard.ime.PickedFirstOrder
 import com.github.dm17ryk.smartaikeyboard.ui.EntranceAnimator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,6 +137,16 @@ class DumpScrubberTest {
         }
         val line = """{"t":3,"e":"entrance_stall",$fields}"""
         assertEquals(line, DumpScrubber.event(line))
+    }
+
+    /** #120: a long press with the options in another order is logged as that fact only. */
+    @Test
+    fun `a long-press reorder keeps only its name, never the key or the option`() {
+        assertEquals(
+            """{"t":9,"e":"long_press_first"}""",
+            DumpScrubber.event("""{"t":9,"e":"long_press_first","key":"a","option":"à","page":"English","count":3}"""),
+        )
+        assertEquals(emptyMap<String, DumpScrubber.Kind>(), DumpScrubber.FIELDS[PickedFirstOrder.EVENT])
     }
 
     @Test

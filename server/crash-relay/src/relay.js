@@ -1,19 +1,20 @@
-// The crash relay's request flow (#248), with feedback (#278), debug logs (#336, logs-relay.js) and dev
-// builds (#338, dev-relay.js): check, rate-limit, store, answer 202, then GitHub in
-// waitUntil. The report is stored before any GitHub call, so a GitHub failure loses nothing; a
-// missing issue is created again on the signature's next report.
+// The crash relay's request flow (#248), with feedback (#278), debug logs (#336, logs-relay.js), dev
+// builds (#338, dev-relay.js) and crash dumps in R2 (#257, dumps-relay.js): check, rate-limit, store,
+// answer 202, then GitHub and the dump's R2 write in waitUntil. The report is stored before any of
+// them, so a failure loses nothing; a missing issue is created again on the signature's next report,
+// and a dump that did not reach R2 is stored by the daily cron.
 // Feedback from the app's form (#278) takes the same path to a private issue: check, limits and
 // store in one D1 statement, answer 202, then the issue in waitUntil; the cron trigger retries
 // messages GitHub did not take.
 
-import { codedError, error, json, readJsonBody } from './http.js';
+import { allowed, codedError, error, json, readJsonBody } from './http.js';
 import { LIMITS, validateReport } from './validate.js';
 import { signatureOf } from './signature.js';
 import {
   MAX_NEW_ISSUES_PER_DAY, claimIssue, deleteReportsBefore, dropStoredDump, releaseIssueClaim, restorePendingVersions, saveReport,
   setIssue, takePendingVersions,
 } from './store.js';
-import { ISSUE_LABELS, dumpFile, dumpPath, issueBody, issueTitle, versionComment } from './github.js';
+import { ISSUE_LABELS, issueBody, issueTitle, versionComment } from './github.js';
 import { githubClient } from './github-api.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
@@ -23,8 +24,9 @@ import {
 import { LOG_ROW_DAYS, LOGS_PATH, handleLogs, isLogsPath, logsCron } from './logs-relay.js';
 import { LOG_DAYS, LOG_LIMITS } from './logs.js';
 import { DEV_KEEP, DEV_PATH, devCron, handleDev, isDevPath } from './dev-relay.js';
+import { DUMP_DAYS, DUMP_RETRIES_PER_RUN, DUMPS_PATH, dumpsCron, handleDumps, isDumpsPath, storeDump } from './dumps-relay.js';
 
-export { DEV_KEEP, DEV_PATH, LOG_DAYS, LOG_LIMITS, LOG_ROW_DAYS, LOGS_PATH };
+export { DEV_KEEP, DEV_PATH, DUMP_DAYS, DUMP_RETRIES_PER_RUN, DUMPS_PATH, LOG_DAYS, LOG_LIMITS, LOG_ROW_DAYS, LOGS_PATH };
 export const CRASH_PATH = '/v1/crash';
 export const FEEDBACK_PATH = '/v1/feedback';
 /** Reports are kept this many days; signatures stay. */
@@ -51,7 +53,8 @@ const GLOBAL_KEY = 'global';
 /** Seconds a refused phone should wait before it tries again. */
 const RETRY_AFTER = { 'retry-after': '60' };
 const DEFAULT_ISSUE_REPO = 'TypeGrain-SW/SmartAIKeyboard';
-const DEFAULT_DUMP_REPO = 'TypeGrain-SW/SmartAIKeyboard-debug';
+/** The private repo of feedback issues (#278). Crash dumps no longer go to any repo (#257). */
+const DEFAULT_FEEDBACK_REPO = 'TypeGrain-SW/SmartAIKeyboard-debug';
 
 /**
  * The Worker's handlers. The parts that reach outside (GitHub's fetch, the clock, report ids, the
@@ -64,7 +67,8 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
     fetch: (request, env, ctx) => handle(request, env, ctx, deps),
     /**
      * The cron trigger: deletes reports older than REPORT_DAYS and feedback older than FEEDBACK_DAYS,
-     * files the messages GitHub did not take yet, and keeps the newest DEV_KEEP dev builds (#338).
+     * files the messages GitHub did not take yet, keeps the newest DEV_KEEP dev builds (#338), and
+     * stores waiting dumps and deletes those older than DUMP_DAYS (#257).
      */
     async scheduled(controller, env, ctx) {
       ctx.waitUntil(
@@ -73,6 +77,7 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
       ctx.waitUntil(feedbackCron(env, deps));
       ctx.waitUntil(logsCron(env, deps));
       ctx.waitUntil(devCron(env, deps));
+      ctx.waitUntil(dumpsCron(env, deps));
     },
   };
 }
@@ -85,10 +90,11 @@ async function handle(request, env, ctx, deps) {
     if (path === FEEDBACK_PATH) return await handleFeedback(request, env, ctx, deps);
     if (isLogsPath(path)) return await handleLogs(request, env, deps);
     if (isDevPath(path)) return await handleDev(request, env);
+    if (isDumpsPath(path)) return await handleDumps(request, env);
     return error(404, 'not found');
   } catch (e) {
     deps.log.warn(`crash-relay: request failed: ${e?.message ?? e}`);
-    return path === FEEDBACK_PATH || isLogsPath(path) || isDevPath(path)
+    return path === FEEDBACK_PATH || isLogsPath(path) || isDevPath(path) || isDumpsPath(path)
       ? codedError(500, 'internal', 'internal error, try later', RETRY_AFTER)
       : error(500, 'internal error, try later', RETRY_AFTER);
   }
@@ -119,17 +125,10 @@ async function handleCrash(request, env, ctx, deps) {
   return json(202, { signature, issue: job.saved.issueNumber });
 }
 
-/** True when [limiter] lets [key] through; a missing binding (local runs) lets everything through. */
-async function allowed(limiter, key) {
-  if (!limiter) return true;
-  const { success } = await limiter.limit({ key });
-  return success;
-}
-
 /**
- * The GitHub work after the answer: the issue (or its comment) and the dump, each on its own.
- * Issues use the secret GITHUB_TOKEN; dumps use DUMP_TOKEN when it is set (a token for the private
- * repo only), else GITHUB_TOKEN. Without a token that part is skipped; the report stays in D1.
+ * The work after the answer, each part on its own: the issue (or its comment) on GitHub, with the
+ * secret GITHUB_TOKEN (without it the report stays in D1 only), and the dump in R2 (#257), which needs
+ * no token.
  */
 async function followUp(env, deps, job) {
   const results = await Promise.allSettled([issueWork(env, deps, job), dumpWork(env, deps, job)]);
@@ -183,17 +182,14 @@ async function commentNewVersions(env, github, repo, job) {
 }
 
 /**
- * Puts the dump in the private repo, if the phone sent one and it was kept (the first dumps of a
- * signature), then drops it from D1. A failed upload leaves it in D1.
+ * Puts the dump in R2 (#257, dumps-relay.js), if the phone sent one and it was kept (the first dumps
+ * of a signature), then drops it from D1. Never in a git repository. A failed write leaves it in D1,
+ * where the daily cron stores it later, or drops it DUMP_DAYS after it arrived.
  */
 async function dumpWork(env, deps, job) {
   if (!job.saved.dumpKept) return;
-  const token = env.DUMP_TOKEN || env.GITHUB_TOKEN;
-  if (!token) throw new Error('no DUMP_TOKEN or GITHUB_TOKEN; the dump is kept in D1 only');
-  const github = githubClient({ fetch: deps.fetch, token });
-  const repo = env.DUMP_REPO || DEFAULT_DUMP_REPO;
-  const text = dumpFile(job.report, job.signature, job.id, job.received);
-  await github.putFile(repo, dumpPath(job.signature, job.id), text, `crash relay: dump ${job.id} (${job.signature.slice(0, 12)})`);
+  if (!env.LOGS) throw new Error('no LOGS bucket; the dump waits in D1 for the daily cron');
+  await storeDump(env.LOGS, job);
   await dropStoredDump(env.DB, job.id);
 }
 
@@ -233,11 +229,12 @@ async function handleFeedback(request, env, ctx, deps) {
 }
 
 /**
- * The private repo of feedback: FEEDBACK_REPO, else DUMP_REPO (both private). Never the public
- * ISSUE_REPO: a configuration that names it is refused, so a message is never made public by itself.
+ * The private repo of feedback: FEEDBACK_REPO, else DUMP_REPO (its older name, from when dumps went to
+ * that repo too), else the debug repo. Never the public ISSUE_REPO: a configuration that names it is
+ * refused, so a message is never made public by itself.
  */
 function feedbackRepo(env) {
-  const repo = env.FEEDBACK_REPO || env.DUMP_REPO || DEFAULT_DUMP_REPO;
+  const repo = env.FEEDBACK_REPO || env.DUMP_REPO || DEFAULT_FEEDBACK_REPO;
   const publicRepo = env.ISSUE_REPO || DEFAULT_ISSUE_REPO;
   if (repo.toLowerCase() === publicRepo.toLowerCase()) throw new Error('the feedback repo is the public issue repo; feedback is not filed');
   return repo;
@@ -245,7 +242,8 @@ function feedbackRepo(env) {
 
 /**
  * Files message [job] as an issue in the private repo, once (a claim stops a second request), and
- * then drops it from D1. Uses FEEDBACK_TOKEN, else DUMP_TOKEN, else GITHUB_TOKEN: the token needs
+ * then drops it from D1. Uses FEEDBACK_TOKEN, else DUMP_TOKEN (kept as a fallback for relays set up
+ * before #257, when the dump token also filed feedback), else GITHUB_TOKEN: the token needs
  * Issues read and write on the private repo. Without one, or when GitHub fails, the message waits in
  * D1 for the cron trigger.
  */
