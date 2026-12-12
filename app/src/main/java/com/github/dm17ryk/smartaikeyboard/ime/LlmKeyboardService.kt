@@ -994,6 +994,8 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun renderCurrentLayout(container: LinearLayout) {
         fitRowsToWindow()
+        // The widest the keys may be follows the rows just fitted and the style (#264).
+        oneHand.layOut()
         when (mode) {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return

@@ -70,30 +70,39 @@ object OneHanded {
      * @property keysPx the width of the keys (and the toolbar and panels above and in place of them).
      * @property stripPx the width of the side strip with the buttons; 0 when the mode is off.
      * @property stripFirst true when the strip is on the left, that is, the keys dock to the right.
-     * @property bottomKeyScale how much the fixed-width bottom-row keys shrink; 1 when off.
+     * @property bottomKeyScale how much the fixed-width bottom-row keys shrink; 1 when off (also with the
+     *   keys in the middle of a wide row: they are wider than a phone).
+     * @property sparePx when off, the room the keys leave on a row wider than they may be (#264): the
+     *   keys sit in the middle with half of it at each side; 0 when they fill the row or one-handed.
      */
     data class Split(
         val keysPx: Int,
         val stripPx: Int,
         val stripFirst: Boolean,
         val bottomKeyScale: Float,
+        val sparePx: Int = 0,
     ) {
         /**
          * The row the keyboard view rates its letters against (gaps, vibration): the same [keysPx]
-         * the strip leaves the keys when one-handed, 0 (the whole screen, as without the mode) when off.
+         * the strip leaves the keys when one-handed or a wide row leaves them when off, 0 (the whole
+         * screen, as before) when they fill the row.
          */
-        val keysWidthPx: Int get() = if (stripPx > 0) keysPx else 0
+        val keysWidthPx: Int get() = if (stripPx > 0 || sparePx > 0) keysPx else 0
     }
 
     /**
      * Shares [widthPx] (a screen [density] px per dp) between the keys and the side strip. A row
      * narrower than [MIN_SPLIT_PX] has no room for both, so it is laid out as if the mode were off,
      * consistently: no strip, full-width keys and their full-width ratings.
+     *
+     * The keys are never wider than [maxKeysPx] ([com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize.maxKeysWidthPx],
+     * #264): when off, a wider row keeps the rest as [Split.sparePx], beside the keys in the middle;
+     * one-handed, the strip takes it, as it takes what [MAX_KEYS_DP] leaves.
      */
-    fun split(mode: OneHandedMode, widthPx: Int, density: Float): Split {
-        if (mode == OneHandedMode.OFF || widthPx < MIN_SPLIT_PX) return Split(widthPx.coerceAtLeast(0), 0, false, 1f)
+    fun split(mode: OneHandedMode, widthPx: Int, density: Float, maxKeysPx: Int = Int.MAX_VALUE): Split {
+        if (mode == OneHandedMode.OFF || widthPx < MIN_SPLIT_PX) return centred(widthPx.coerceAtLeast(0), density, maxKeysPx)
         val minStrip = (MIN_STRIP_DP * density).roundToInt()
-        val maxKeys = (MAX_KEYS_DP * density).roundToInt()
+        val maxKeys = minOf((MAX_KEYS_DP * density).roundToInt(), maxKeysPx)
         // The strip takes the larger of: what [KEYS_SHARE] leaves, the [MIN_STRIP_DP] minimum, and
         // what the [MAX_KEYS_DP] cap leaves. Only the minimum is limited to half the row, so a tiny row
         // is not all strip; the cap is not, so on a row wider than twice the cap the strip is wider
@@ -104,12 +113,21 @@ object OneHanded {
             widthPx - maxKeys,
         )
         val keys = widthPx - strip
-        val keysDp = keys / density
         return Split(
             keysPx = keys,
             stripPx = strip,
             stripFirst = mode == OneHandedMode.RIGHT,
-            bottomKeyScale = (keysDp / PHONE_WIDTH_DP).coerceAtMost(1f),
+            bottomKeyScale = bottomKeyScale(keys, density),
         )
     }
+
+    /** Off: the whole row [widthPx] for the keys, or [maxKeysPx] of it in its middle when it is wider. */
+    private fun centred(widthPx: Int, density: Float, maxKeysPx: Int): Split {
+        val keys = minOf(widthPx, maxKeysPx.coerceAtLeast(0))
+        val spare = widthPx - keys
+        return Split(keys, 0, false, if (spare > 0) bottomKeyScale(keys, density) else 1f, sparePx = spare)
+    }
+
+    /** How much the bottom row's fixed-width keys shrink in keys [keysPx] wide: not at all from a phone's width up. */
+    private fun bottomKeyScale(keysPx: Int, density: Float): Float = (keysPx / density / PHONE_WIDTH_DP).coerceAtMost(1f)
 }
