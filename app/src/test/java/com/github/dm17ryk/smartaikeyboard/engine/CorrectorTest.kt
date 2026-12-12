@@ -138,7 +138,11 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.NO_CANDIDATE, en.correct("zxqv").kept)
         assertNull(en.correct("hrllo").kept)
         assertEquals(Corrector.Kept.STRETCHED, en.correct("nooo").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched"),
+        assertEquals(
+            Corrector.Kept.ABBREVIATION,
+            TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
+        )
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation"),
             Corrector.Kept.entries.map { it.tag })
     }
 

@@ -109,15 +109,16 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (typedTokens.isEmpty() || finalTokens.isEmpty()) return
         /** The context the keyboard asks the corrector with when this word is typed. */
         fun previousOf(fi: Int): String? = finalWithContext[fi].second
-        // The tokens are in lower case; whether each had a capital in the text, for the events (#336).
-        val finalCapital = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS).map { hasCapital(it.value) }
+        // The tokens are in lower case: each as written in the text, and whether it had a capital, for the events (#336).
+        val finalWritten = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS).map { it.value }
+        val finalCapital = finalWritten.map(::hasCapital)
 
         val matches = align(typedTokens.map { it.first }, finalTokens)
         countCompounds(finalText, typedTokens, matches)
         for ((ti, fi) in matches) {
             val entry = typedTokens[ti].second
             val model = entry.model
-            keep(entry, finalTokens[fi], previousOf(fi), model)
+            keep(entry, finalTokens[fi], finalWritten[fi], previousOf(fi), model)
             changed += model
         }
         val replaced = replacements(matches, typedTokens.size, finalTokens.size)
@@ -189,12 +190,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (c != null) c.noteUsed(word) else usedElsewhere(entry.model.lang, word)
     }
 
-    /** A word the user kept. */
-    private fun keep(entry: Entry, word: String, previous: String?, model: PersonalModel) {
+    /** A word the user kept: [word] in lower case, [written] as it is in the text. */
+    private fun keep(entry: Entry, word: String, written: String, previous: String?, model: PersonalModel) {
         val w = entry.word
         val c = dictionaryOf(entry)
         // A drawn-out word ("дааа", "Даняяя") counts as the word it draws out, never as a new one (#346).
-        val counted = c?.stretchedBase(word) ?: word
+        // As written: "ООО" is an abbreviation, "ооо" a drawn-out "о".
+        val counted = c?.stretchedBase(written) ?: word
         model.learnWord(previous, counted)
         val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.

@@ -193,6 +193,8 @@ class Corrector(
         KNOWN("known"),
         /** A word drawn out on purpose by repeating its last letter ("nooo", "Даняяя", [stretchedBase], #346). */
         STRETCHED("stretched"),
+        /** A known abbreviation typed as it is written ("ИИ", "CSS"), not a typo of a word next to it. */
+        ABBREVIATION("abbreviation"),
     }
 
     data class Result(
@@ -276,7 +278,7 @@ class Corrector(
         val w = word.lowercase()
         if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
-        if (source in LEARNED_BY_USE && stretchedBase(w) != null) return false
+        if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
         if (added) {
             changes.incrementAndGet()
@@ -332,9 +334,13 @@ class Corrector(
 
     /**
      * The word [word] draws out by repeating its last letter ("nooo" -> "no", "Даняяя" -> "даня"),
-     * in lower case; null when it is not a drawn-out word. The rule is [Stretch]'s (#346).
+     * in lower case; null when it is not a drawn-out word. The rule is [Stretch]'s (#346). A known
+     * abbreviation ("ИИ", "ООО", "CSS") is never drawn out: [word] is as written, since one that is
+     * also an ordinary word is the abbreviation only in its capitals ([Abbreviations.isAbbreviation]).
      */
-    fun stretchedBase(word: String): String? = Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+    fun stretchedBase(word: String): String? =
+        if (abbreviations.isAbbreviation(word)) null
+        else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -494,9 +500,11 @@ class Corrector(
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
-        val stretched = stretchedBase(lower)
+        val stretched = stretchedBase(typed)
         val pick = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
+            // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
+            abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged

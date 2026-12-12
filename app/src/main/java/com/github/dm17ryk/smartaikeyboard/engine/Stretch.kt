@@ -19,6 +19,8 @@ package com.github.dm17ryk.smartaikeyboard.engine
  *   typo from the word, and drawing out a short word ("Баа", "даа", "noo") is the common case.
  * - A run **inside** the word ("helllo") is a typo: drawing out happens at the end of the word,
  *   and the corrector's reading of it is usually the same word anyway.
+ * - A known **abbreviation** ("ИИ", "ООО", "CSS") is never drawn out: the corrector checks its list
+ *   first ([Corrector.stretchedBase]).
  *
  * A drawn-out word is kept as typed, and it is learned and counted as the word it draws out,
  * never as a new word.

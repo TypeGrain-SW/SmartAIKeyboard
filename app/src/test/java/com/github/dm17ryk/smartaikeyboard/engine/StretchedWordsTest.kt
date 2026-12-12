@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -103,6 +104,51 @@ class StretchedWordsTest {
     @Test
     fun `short words and words without a run are not drawn out`() {
         for (w in listOf("", "a", "да", "нет", "aa'", "привет")) assertNull(w, ru.stretchedBase(w))
+    }
+
+    // ------------------------------------------------------------ abbreviations
+
+    private val ruAbbr = TestData.corrector("ru", withAbbreviations = true)
+    private val enAbbr = TestData.corrector("en", withAbbreviations = true)
+
+    @Test
+    fun `a known abbreviation is never drawn out, whatever its case`() {
+        // Without the list, "ии" reads as a drawn-out "и", "ООО" as "о", "css" as "cs".
+        assertEquals("и", ru.stretchedBase("ИИ"))
+        for (w in listOf("ИИ", "ии", "Ии", "ИНН", "инн", "ООО")) assertNull(w, ruAbbr.stretchedBase(w))
+        for (w in listOf("CSS", "css")) assertNull(w, enAbbr.stretchedBase(w))
+    }
+
+    @Test
+    fun `an abbreviation that is also an ordinary word is the abbreviation only in its capitals`() {
+        // "ООО ?" in the list: "ооо" is also the drawn-out "о".
+        assertEquals("о", ruAbbr.stretchedBase("ооо"))
+        assertEquals("о", ruAbbr.stretchedBase("Ооо"))
+        assertKept(ruAbbr, "ооо")
+    }
+
+    @Test
+    fun `a typed abbreviation is not kept as a drawn-out word`() {
+        for ((c, typed) in listOf(ruAbbr to "ИИ", ruAbbr to "ООО", ruAbbr to "ИНН", enAbbr to "CSS")) {
+            for (previous in listOf(null, BigramModel.START, "the", "про")) {
+                val result = c.correct(typed, previous)
+                assertNull("$typed after $previous", result.autoCorrection)
+                assertNotEquals("$typed after $previous: why", Corrector.Kept.STRETCHED, result.kept)
+            }
+        }
+        // Not a typo of the common word next to it either: before the drawn-out rule, "ИИ" after "про" became "И".
+        assertEquals(Corrector.Kept.ABBREVIATION, ruAbbr.correct("ИИ", "про").kept)
+        // Typed in lower case, it is written as the abbreviation.
+        assertEquals("ИИ", ruAbbr.correct("ии").autoCorrection)
+        assertEquals("CSS", enAbbr.correct("css").autoCorrection)
+    }
+
+    @Test
+    fun `a known abbreviation may still be learned by use`() {
+        assertTrue(ruAbbr.addUserWord("ИИ", WordSource.UNDO))
+        assertTrue(enAbbr.addUserWord("css", WordSource.TYPED))
+        // The ordinary word "ооо" is a drawn-out "о": still never learned by use.
+        assertFalse(ruAbbr.addUserWord("ооо", WordSource.UNDO))
     }
 
     // ------------------------------------------------------------ learning
