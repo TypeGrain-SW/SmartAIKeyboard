@@ -230,6 +230,7 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
         }
 
         fun wordEvent(ev: Map<String, Any?>, at: Int) {
+            if (ev.containsKey("late")) return lateWord(ev, at)
             // Both words or the word-free way: one of them may be sent as its length (#336).
             val typed = ev.str("typed")?.takeIf { ev["committed"] is String } ?: run {
                 if (!ev.containsKey("slip") && !ev.containsKey("len") && !ev.containsKey("corrected")) return
@@ -245,6 +246,22 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             lastWord = null
             if (ev["corrected"] == true && committed.lowercase() != typed.lowercase()) {
                 claims += Claim(typed, committed, keys, at, byKeyboard = true, n = ev.wordId())
+            }
+        }
+
+        /**
+         * A word finished while the corrector loaded, checked once it came (#285): its first `word`
+         * event counted it, as typed, so only a correction made now is claimed, like a contraction's.
+         * Its keys are no longer the last ones typed.
+         */
+        private fun lateWord(ev: Map<String, Any?>, at: Int) {
+            if (ev["corrected"] != true) return
+            val typed = ev.str("typed")
+            val committed = ev.str("committed")
+            if (typed != null && committed != null) {
+                if (typed.lowercase() != committed.lowercase()) claims += Claim(typed, committed, null, at, byKeyboard = true, n = ev.wordId())
+            } else {
+                wordFreeClaim(ev, null, at, byKeyboard = true)?.let { claims += it }
             }
         }
 

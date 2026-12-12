@@ -202,7 +202,7 @@ class LlmKeyboardService : InputMethodService() {
         }
 
         correctors = CorrectorRepository(this) { typingPrefs.dictionaryChangedAt }
-        correctors.onLoaded = { lang, _ -> if (lang == currentLangCode()) showSuggestions(session.currentWord) }
+        correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(loaded, ms) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
@@ -1189,6 +1189,23 @@ class LlmKeyboardService : InputMethodService() {
         languages.getOrNull(currentLangIndex)?.label?.lowercase().orEmpty()
 
     private fun currentCorrector(): Corrector? = correctors.get(currentLangCode())
+
+    /**
+     * The language's corrector finished loading after [ms] (#285): the log says how long, and the words
+     * finished meanwhile are checked now (AutocorrectSession.onCorrectorReady). Not while the editor has
+     * yet to report the cursor after the last key: the next finished word checks them then.
+     */
+    private fun correctorLoaded(loaded: Corrector?, ms: Long) {
+        logEvent("corrector_ready", listOf("ms" to ms, "found" to (loaded != null)))
+        val ic = connection
+        if (ic != null && !awaitingCursor) {
+            ic.beginBatchEdit()
+            val changed = try { session.onCorrectorReady() } finally { ic.endBatchEdit() }
+            // Our own edit: the cursor update it brings is not the user moving the cursor.
+            if (changed) awaitingCursor = true
+        }
+        showSuggestions(session.currentWord)
+    }
 
     private val typingPrefs by lazy { TypingPrefs(this) }
 

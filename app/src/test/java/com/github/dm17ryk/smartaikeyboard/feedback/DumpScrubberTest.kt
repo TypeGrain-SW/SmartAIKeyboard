@@ -298,6 +298,21 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `a late check keeps its outcome and number, and the corrector's load time is kept (#285)`() {
+        val lines = listOf(
+            """{"t":1,"e":"corrector_ready","ms":840,"found":true,"lang":"ru"}""",
+            """{"t":2,"e":"word","typed":"Zebrafis","n":7,"len":8,"committed":"Zebrafish","corrected":true,"checked":true,"late":"fixed","lang":"en"}""",
+        )
+        assertEquals(
+            listOf(
+                """{"t":1,"e":"corrector_ready","ms":840,"found":true,"lang":"ru"}""",
+                """{"t":2,"e":"word","n":7,"len":8,"corrected":true,"checked":true,"late":"fixed","lang":"en"}""",
+            ),
+            DumpScrubber.events(lines),
+        )
+    }
+
+    @Test
     fun `a merge keeps its parts' lengths only when every one is a length, and a contraction its word's length`() {
         assertEquals(
             listOf(

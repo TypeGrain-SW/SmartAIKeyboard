@@ -522,6 +522,9 @@ class TypistFitterTest {
         val fixed = event("learn_fix", "typed" to "hllo", "committed" to "hello", "final" to "hlo")
         val pickUp = """{"e":"pick_up","word":"hello","undone":false}"""
         val corrected = listOf("пр_", wordEvent("пр", "по", corrected = true))
+        // "hllo" finished while the corrector loaded, and checked once it came (#285).
+        val lateFixed = listOf("hllo_", wordEvent("hllo"), """{"e":"word","typed":"hllo","committed":"hello","corrected":true,"late":"fixed"}""")
+        val lateKept = listOf("hllo_", wordEvent("hllo"), """{"e":"word","typed":"hllo","committed":"hllo","corrected":false,"late":"kept"}""")
         val rows = listOf(
             // A doubled letter deleted, nothing typed again.
             Repair("catt<_", mapOf(SlipKind.DOUBLING to 1)),
@@ -550,6 +553,11 @@ class TypistFitterTest {
             Repair(contraction, mapOf(SlipKind.NEIGHBOUR to 1)),
             Repair(contraction + "<" + event("undo", "committed" to "i'm ", "restored" to "o'm"), none),
             Repair(contraction + event("learn_revert", "typed" to "o", "corrected" to "i"), none),
+            // A word corrected late, once the corrector came (#285): one slip, unless Delete undoes it;
+            // a late check that kept the word is not a second word, and the next word keeps its keys.
+            Repair(lateFixed, mapOf(SlipKind.OMISSION to 1)),
+            Repair(lateFixed + "<" + event("undo", "committed" to "hello ", "restored" to "hllo"), none),
+            Repair(lateKept + "cst<<at_", mapOf(SlipKind.NEIGHBOUR to 1)),
             // An emoji tapped for the code being typed replaces it: a repair in the code is not judged.
             Repair(listOf(":cst<<at", event("emoji_code", "typed" to "cat", "emoji" to "*")), none),
             // Spaces given back before a colon, after the key of the letter that follows it: the word goes on.

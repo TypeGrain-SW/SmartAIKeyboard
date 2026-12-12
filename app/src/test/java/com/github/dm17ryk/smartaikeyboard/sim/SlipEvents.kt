@@ -8,7 +8,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | event | use | what it means for the walk |
  * |---|---|---|
  * | `key` | KEY | a key press: see [keyUse] |
- * | `word` | CLAIM | a word finished; a correction of it is a claim |
+ * | `word` | CLAIM | a word finished; a correction of it is a claim. With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |
@@ -43,6 +43,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
+ * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285): app health; the late checks of the words typed meanwhile are their own `word` events |
  *
  * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
  * `delete`, ...; [keyUse] reads them) with a letter key's `row`, and a correction, pick or finished-text
@@ -81,7 +82,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download",
+            "catalog_refresh", "model_download", "corrector_ready",
         ).forEach { put(it, Use.IGNORED) }
     }
 
