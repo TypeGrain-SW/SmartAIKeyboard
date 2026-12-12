@@ -62,13 +62,18 @@ class OneHandedStrip(context: Context) : LinearLayout(context) {
 
     /**
      * Puts [body] (the toolbar and the keys) and this strip side by side in [row] as [split] says, or
-     * gives [body] the whole row and hides the strip when one-handed mode is off.
+     * gives [body] the row and hides the strip when one-handed mode is off. A row wider than the keys
+     * may be (#264) keeps them in its middle: the room at each side is the row's own background, the
+     * keyboard's, and a touch there is the row's, which types nothing.
      */
     fun place(row: LinearLayout, body: View, split: OneHanded.Split) {
         (parent as? ViewGroup)?.takeIf { it !== row }?.removeView(this)
         if (split.stripPx <= 0) {
             visibility = GONE
-            body.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            body.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = split.sparePx / 2
+                rightMargin = split.sparePx - split.sparePx / 2
+            }
             return
         }
         // Weights, not pixels: the shares follow the row's real width after padding.

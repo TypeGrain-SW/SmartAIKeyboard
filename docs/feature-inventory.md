@@ -275,7 +275,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 33 | Key preview popup toggle | yes | yes | have | - | M |
 | 34 | Currency key choice | yes | no | missing | S | L |
 | 35 | Taller symbols keyboard / extra symbol row | yes | no | missing | S | L |
-| 36 | Comma / period key toggles | yes | no | missing | S | L |
+| 36 | Comma / period key toggles | yes | no | have (#119, Typing; both stay on ?123) | - | L |
 | 37 | Emoji key next to space / emoji-vs-language key | yes | yes (+on enter) | have (next to 123, not the space bar) | - | M |
 | 38 | Layout choice (QWERTY/AZERTY/QWERTZ/Colemak/Dvorak) | 4+ | 6+ per lang | missing (fixed) | M | L |
 | 39 | Languages: download manager, many languages | ~120 | ~700 | partial (RU/EN/HE built-in) | L | M |
@@ -358,4 +358,4 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 30. Gesture (swipe) typing (24) - L/H
 
 Quick S-wins also worth batching: character counter (74), styled text (70), blank keys (58), kaomoji (15),
-currency key (34), comma/period toggles (36), RGB speed slider (59).
+currency key (34), RGB speed slider (59). (Comma/period toggles (36) are done: #119.)

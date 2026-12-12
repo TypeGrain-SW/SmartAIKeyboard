@@ -161,16 +161,58 @@ object KeyboardSize {
     /** Float rounding: 40dp at a density of 2.625 is 105 px, not 106. */
     private const val FLOAT_SLACK = 0.001f
 
+    /** About ten letters across a row of keys: the letter cell other key sizes are rated against. */
+    const val LETTERS_PER_ROW = 10
+
+    /**
+     * A letter's touch area (its tenth of a row of keys, the gaps included) is at most this many times
+     * as wide as it is tall (#264). That is about the widest any screen held upright gives its letters:
+     * a large tablet (800dp) has them 1.46 times as wide as tall, a phone 0.75. Turned sideways, the keys
+     * used to stretch across the whole screen, a large tablet's letters to 2.35 and a phone's (whose
+     * rows the short window also lowers, [windowFit]) to 2.05. Now a window wider than ten such letters
+     * keeps its keys this wide, in its middle ([maxKeysWidthPx]); no screen held upright changes.
+     */
+    const val MAX_LETTER_ASPECT = 1.5f
+
+    /**
+     * The widest the keys may be (#264): [LETTERS_PER_ROW] letters [MAX_LETTER_ASPECT] times as wide as
+     * they are tall (a row [fit] as for [keyRowPx], with the gap above it), and the case frame at each
+     * side. It follows the user's key height and gaps, so the keys keep their shape whatever their size.
+     * The area behind the keys (the toolbar and the panels shown in their place too) is never wider.
+     */
+    fun maxKeysWidthPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int {
+        val letterHeight = keyRowPx(style, density, fit) + rowGapPx(style, density)
+        return (LETTERS_PER_ROW * MAX_LETTER_ASPECT * letterHeight).roundToInt() + 2 * caseFramePx(style, density)
+    }
+
     /** The side padding in px, rounded as Android rounds a layout's dp padding. */
     private fun sidePaddingPx(density: Float) = layoutPx(SIDE_PADDING_DP, density)
 
     /**
      * Width of the area behind the keys on a screen [screenWidthPx] wide: the row inside the side
-     * padding, or in one-handed mode (#30) the share of it the side strip leaves the keys, as
-     * [com.github.dm17ryk.smartaikeyboard.ime.OneHandedController] lays it out.
+     * padding, no wider than [maxKeysPx] (#264), or in one-handed mode (#30) the share of it the side
+     * strip leaves the keys, as [com.github.dm17ryk.smartaikeyboard.ime.OneHandedController] lays it out.
      */
-    fun backdropWidthPx(screenWidthPx: Int, density: Float, oneHanded: OneHandedMode = OneHandedMode.OFF): Int =
-        OneHanded.split(oneHanded, screenWidthPx - 2 * sidePaddingPx(density), density).keysPx
+    fun backdropWidthPx(
+        screenWidthPx: Int,
+        density: Float,
+        oneHanded: OneHandedMode = OneHandedMode.OFF,
+        maxKeysPx: Int = Int.MAX_VALUE,
+    ): Int = OneHanded.split(oneHanded, screenWidthPx - 2 * sidePaddingPx(density), density, maxKeysPx).keysPx
+
+    /**
+     * Width of the area behind the keys in the keyboard's [window] ([KeyboardWindow.area]), as the
+     * keyboard lays it out: no wider than [maxKeysWidthPx] for the rows the window fits ([windowFit]).
+     */
+    fun backdropWidthPx(
+        style: KeyboardStyle,
+        density: Float,
+        window: KeyboardWindow.Area,
+        oneHanded: OneHandedMode = OneHandedMode.OFF,
+    ): Int = backdropWidthPx(
+        window.widthPx, density, oneHanded,
+        maxKeysWidthPx(style, density, windowFit(style, density, window.heightPx)),
+    )
 
     /**
      * Height of the area behind the keys (the suggestion strip above it is not part of it) in a window
@@ -196,7 +238,7 @@ object KeyboardSize {
         density: Float,
         ownNavBottomPx: Int,
         oneHanded: OneHandedMode = OneHandedMode.OFF,
-    ): Float = backdropWidthPx(window.widthPx, density, oneHanded) /
+    ): Float = backdropWidthPx(style, density, window, oneHanded) /
         backdropHeightPx(style, density, window, ownNavBottomPx).toFloat()
 
     /** The share of the screen's height the whole keyboard takes while the art panel is taller (#236). */
