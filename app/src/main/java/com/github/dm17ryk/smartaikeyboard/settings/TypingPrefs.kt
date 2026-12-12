@@ -52,6 +52,14 @@ class TypingPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_EMOTICONS, true)
         set(v) = prefs.edit().putBoolean(KEY_EMOTICONS, v).apply()
 
+    /**
+     * A long press puts the option picked most on that key first, over the key (#120). Off by
+     * default: the keys keep the order their layout gives, which is what the corner hints show.
+     */
+    var longPressByUse: Boolean
+        get() = prefs.getBoolean(KEY_LONG_PRESS_BY_USE, false)
+        set(v) = prefs.edit().putBoolean(KEY_LONG_PRESS_BY_USE, v).apply()
+
     /** The language the keyboard opens in (#147). */
     var startLanguage: StartLanguage
         get() = StartLanguage.byName(prefs.getString(KEY_START_LANGUAGE, null))
@@ -127,6 +135,7 @@ class TypingPrefs(context: Context) {
         const val KEY_PERSONAL = "personal_suggestions"
         const val KEY_EMOJI = "emoji_suggestions"
         const val KEY_EMOTICONS = "emoticons"
+        const val KEY_LONG_PRESS_BY_USE = "long_press_by_use"
         const val KEY_DICTIONARY_CHANGED_AT = "dictionary_changed_at"
         const val KEY_START_LANGUAGE = "start_language"
         const val KEY_FIXED_LANGUAGE = "fixed_language"

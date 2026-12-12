@@ -13,7 +13,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
  * One-handed mode (#30) in the keyboard: remembers the mode, docks the keyboard body (toolbar, keys
  * and the panels shown in their place) to one side with [OneHandedStrip] on the other, and tells
  * [keys] how narrow its rows are. Off, it keeps the body in the middle of a row wider than the keys
- * may be (#264). The decisions themselves are in [OneHanded].
+ * may be (#264); one-handed, the strip next to the body on a row of any width (#268). The decisions
+ * themselves are in [OneHanded].
  */
 class OneHandedController(private val context: Context, private val keys: DynamicKeyboardView) {
 

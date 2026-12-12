@@ -105,6 +105,8 @@ object DumpScrubber {
         // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
         "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
+        // A key's long-press options shown in another order (#120): only that it happened, never the key or the options.
+        "long_press_first" to emptyMap(),
         "picture_art" to mapOf("action" to ID, "mode" to ID, "width" to N, "codeBlock" to B, "chars" to N),
         "picture_art_failed" to mapOf("error" to ID),
         "draw_me" to mapOf("action" to ID, "found" to ID, "mode" to ID, "width" to N, "codeBlock" to B, "chars" to N),

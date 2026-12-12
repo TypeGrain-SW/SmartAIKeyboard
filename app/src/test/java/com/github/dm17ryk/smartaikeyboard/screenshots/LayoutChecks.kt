@@ -13,12 +13,14 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
+import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGrid
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
 
 /**
  * Checks of the layout besides the pictures (#261): a view cut off by its parent, a label wider or
- * taller than its view, a key too small to hit, a page whose end cannot be scrolled to. Each returns
+ * taller than its view, a key too small to hit, a page whose end cannot be scrolled to, one-handed
+ * mode's side buttons far from the keys (#268). Each returns
  * the problems found, in words; the tests fail on any.
  */
 object LayoutChecks {
@@ -122,6 +124,37 @@ object LayoutChecks {
         val baseline = tv.y + tv.baseline
         return RectF(x + bounds.left, baseline + bounds.top, x + bounds.right, baseline + bounds.bottom)
     }
+
+    /**
+     * One-handed mode's side buttons (#268) in the keyboard's [row] (its root, the keys' body and the
+     * side strip side by side): both inside the row, apart, and every button on the strip at most
+     * [MAX_SIDE_BUTTON_GAP_DP] from the keys, so the thumb on the keys reaches them. Nothing to check
+     * with the strip hidden (one-handed mode off).
+     */
+    fun sideButtons(row: ViewGroup, density: Float): List<String> {
+        val shown = (0 until row.childCount).map { row.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+        val strip = shown.filterIsInstance<OneHandedStrip>().singleOrNull() ?: return emptyList()
+        val keys = shown.singleOrNull { it !== strip }
+            ?: return listOf("one-handed: ${shown.size - 1} views beside the strip, not the keys alone")
+        val problems = outside(row, listOf(keys, strip)).toMutableList()
+        val stripFirst = strip.left < keys.left
+        if (if (stripFirst) strip.right > keys.left + SLACK_PX else strip.left < keys.right - SLACK_PX) {
+            problems += "the one-handed strip at ${strip.left}-${strip.right}px overlaps the keys at ${keys.left}-${keys.right}px"
+        }
+        val buttons = (0 until strip.childCount).map { strip.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+        if (buttons.isEmpty()) problems += "the one-handed strip shows no buttons"
+        problems += outside(strip, buttons).map { "one-handed strip: $it" }
+        buttons.forEach { button ->
+            val gap = if (stripFirst) keys.left - (strip.left + button.right) else strip.left + button.left - keys.right
+            if (gap > MAX_SIDE_BUTTON_GAP_DP * density + SLACK_PX) {
+                problems += "${describe(button)} is ${dp(gap, density)}dp from the keys, more than $MAX_SIDE_BUTTON_GAP_DP"
+            }
+        }
+        return problems
+    }
+
+    /** One-handed mode's side buttons are at most this far from the keys (#268): one button's width. */
+    const val MAX_SIDE_BUTTON_GAP_DP = 48
 
     /** The keyboard (or anything shown at the bottom of a window) fits the window it is in. */
     fun fitsWindow(view: View): List<String> {

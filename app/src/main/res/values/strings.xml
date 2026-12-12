@@ -100,14 +100,14 @@
     <!-- Crash reports through the crash relay, for people without a GitHub account (#248) -->
     <string name="crash_relay_consent_title">Send this crash report to the developer?</string>
     <string name="crash_relay_auto_consent_title">Send crash reports automatically?</string>
-    <string name="crash_relay_consent_text">Report sends this crash to the developer\'s crash relay, a small service that files it as an issue on GitHub. It sends:\n• the phone: maker, model and Android version\n• the app version, when it crashed and which process stopped\n• the stack: class and method names and line numbers, never error messages\n• the crash dump: memory, temperature, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on\n• if Debug mode was on when it crashed, the dump also has the last debug events and the app\'s own log lines, with every word taken out: event names, times, numbers and the kind of key pressed (letter, digit, space…), never the key itself\n• if Debug mode is on now, its install id, so the report can be matched with your debug logs\n\nWhat you type is never sent, in any mode.\n\nThe GitHub issue is public: it holds the stack, the app version and the phone, never the dump. The dump goes only to the developer\'s private repository, where it is processed automatically and then deleted, at the latest after 30 days. The relay stores no IP address and deletes its records of reports after 90 days.\n\nYou are asked once. Open on GitHub stays as the other choice.</string>
+    <string name="crash_relay_consent_text">Report sends this crash to the developer\'s crash relay, a small service that files it as an issue on GitHub. It sends:\n• the phone: maker, model and Android version\n• the app version, when it crashed and which process stopped\n• the stack: class and method names and line numbers, never error messages\n• the crash dump: memory, temperature, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on\n• if Debug mode was on when it crashed, the dump also has the last debug events and the app\'s own log lines, with every word taken out: event names, times, numbers and the kind of key pressed (letter, digit, space…), never the key itself\n• if Debug mode is on now, its install id, so the report can be matched with your debug logs\n\nWhat you type is never sent, in any mode.\n\nThe GitHub issue is public: it holds the stack, the app version and the phone, never the dump. The dump stays private in the relay\'s own storage, never in a repository: it is processed automatically and then deleted, at the latest 30 days after it arrives. The relay stores no IP address and deletes its records of reports after 90 days.\n\nYou are asked once. Open on GitHub stays as the other choice.</string>
     <string name="crash_relay_consent_send">Send</string>
     <string name="crash_relay_consent_turn_on">Turn on</string>
     <string name="crash_relay_consent_cancel">Cancel</string>
     <string name="crash_relay_report">Report</string>
     <string name="crash_relay_open_github">Open on GitHub</string>
     <string name="crash_relay_sending">Sending…</string>
-    <string name="crash_relay_card_note">Report sends it to the developer through the crash relay, which files it as a public GitHub issue without the dump; the dump goes only to the developer\'s private repository. Open on GitHub opens the form instead, without the dump. Copy shares it, with the dump. The report stays here until you dismiss it.</string>
+    <string name="crash_relay_card_note">Report sends it to the developer through the crash relay, which files it as a public GitHub issue without the dump; the dump stays private with the relay and is deleted once processed, at the latest after 30 days. Open on GitHub opens the form instead, without the dump. Copy shares it, with the dump. The report stays here until you dismiss it.</string>
     <string name="crash_relay_anr_note">The crash relay takes crashes only, not freezes, so this one is reported through GitHub.</string>
     <string name="crash_relay_reported_as">Reported as #%1$d</string>
     <string name="crash_relay_reported_as_desc">Open issue %1$d on GitHub</string>
@@ -235,6 +235,10 @@
     <string name="emoticons_intro">Type one of these at the start of a word and the suggestions offer its emoji. Put in one of the emoji and they offer its text form. Tap one to swap, press Delete right after to swap back. The switch is in Autocorrect &amp; suggestions.</string>
     <string name="emoticons_to_emoji">Typed → emoji</string>
     <string name="emoticons_to_text">Emoji → text</string>
+
+    <!-- The long-press option picked most comes first (#120), on the Typing page; values-ru and values-iw have it too -->
+    <string name="long_press_by_use">Most picked long-press option first</string>
+    <string name="long_press_by_use_note">On a long press, the letter or symbol you pick most often on that key sits right above your finger, once you have picked it twice. Counted on this phone only, never in incognito, in private fields or while learning from typing is off. Forget everything learned, in Dictionary &amp; learning, clears the counts too. Off: every key keeps its own order.</string>
 
     <!-- Typing logs through the crash relay (#336): Debug mode's full log, "Anonymous typing stats" and "Also send corrected words"; values-ru and values-iw have them too -->
     <string name="logs_section">Typing logs</string>

@@ -24,9 +24,15 @@ object OneHanded {
     const val MIN_STRIP_DP = 48
 
     /**
+     * The side strip is at most this wide (#268): its buttons, [MIN_STRIP_DP] wide in its middle, are
+     * then at most a button's width from the keys, where the thumb on the keys reaches them. A wider
+     * row keeps the rest as [Split.sparePx], past the strip, away from the keys.
+     */
+    const val MAX_STRIP_DP = 2 * MIN_STRIP_DP
+
+    /**
      * The keys are never wider than this. A phone held upright is narrower, so this only matters on a
-     * wide screen (landscape, a tablet), where 80% would still be out of reach of one thumb. On a row
-     * wider than twice this, the strip ends up wider than the keys.
+     * wide screen (landscape, a tablet), where 80% would still be out of reach of one thumb.
      */
     const val MAX_KEYS_DP = 420
 
@@ -72,8 +78,11 @@ object OneHanded {
      * @property stripFirst true when the strip is on the left, that is, the keys dock to the right.
      * @property bottomKeyScale how much the fixed-width bottom-row keys shrink; 1 when off (also with the
      *   keys in the middle of a wide row: they are wider than a phone).
-     * @property sparePx when off, the room the keys leave on a row wider than they may be (#264): the
-     *   keys sit in the middle with half of it at each side; 0 when they fill the row or one-handed.
+     * @property sparePx the room the keys and the strip leave on a row wider than they need. Off, on a
+     *   row wider than the keys may be (#264): the keys sit in the middle with half of it at each side.
+     *   One-handed, on a row wider than the keys and the widest strip ([MAX_STRIP_DP], #268): it lies
+     *   past the strip, on the side away from the keys, so the strip's buttons stay next to the keys.
+     *   0 when the keys (and the strip) fill the row.
      */
     data class Split(
         val keysPx: Int,
@@ -96,28 +105,33 @@ object OneHanded {
      * consistently: no strip, full-width keys and their full-width ratings.
      *
      * The keys are never wider than [maxKeysPx] ([com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize.maxKeysWidthPx],
-     * #264): when off, a wider row keeps the rest as [Split.sparePx], beside the keys in the middle;
-     * one-handed, the strip takes it, as it takes what [MAX_KEYS_DP] leaves.
+     * #264): when off, a wider row keeps the rest as [Split.sparePx], beside the keys in the middle.
+     *
+     * One-handed, the keys stay at the screen's edge, where the hand holding it is, and the strip right
+     * next to them, at most [MAX_STRIP_DP] wide (#268); what the keys and the strip leave on a wide row
+     * (a phone turned sideways, a tablet) is [Split.sparePx], past the strip.
      */
     fun split(mode: OneHandedMode, widthPx: Int, density: Float, maxKeysPx: Int = Int.MAX_VALUE): Split {
         if (mode == OneHandedMode.OFF || widthPx < MIN_SPLIT_PX) return centred(widthPx.coerceAtLeast(0), density, maxKeysPx)
         val minStrip = (MIN_STRIP_DP * density).roundToInt()
         val maxKeys = minOf((MAX_KEYS_DP * density).roundToInt(), maxKeysPx)
-        // The strip takes the larger of: what [KEYS_SHARE] leaves, the [MIN_STRIP_DP] minimum, and
-        // what the [MAX_KEYS_DP] cap leaves. Only the minimum is limited to half the row, so a tiny row
-        // is not all strip; the cap is not, so on a row wider than twice the cap the strip is wider
-        // than the keys and the keys still stay within one thumb's reach.
-        val strip = maxOf(
+        // The keys leave the larger of: what [KEYS_SHARE] leaves, the [MIN_STRIP_DP] minimum, and what
+        // the [MAX_KEYS_DP] cap leaves. Only the minimum is limited to half the row, so a tiny row is not
+        // all strip; the cap is not, so the keys stay within one thumb's reach on any row.
+        val besideKeys = maxOf(
             widthPx - (widthPx * KEYS_SHARE).roundToInt(),
             minOf(minStrip, widthPx / 2),
             widthPx - maxKeys,
         )
-        val keys = widthPx - strip
+        // The strip takes at most [MAX_STRIP_DP] of it, so its buttons stay next to the keys (#268).
+        val strip = minOf(besideKeys, (MAX_STRIP_DP * density).roundToInt())
+        val keys = widthPx - besideKeys
         return Split(
             keysPx = keys,
             stripPx = strip,
             stripFirst = mode == OneHandedMode.RIGHT,
             bottomKeyScale = bottomKeyScale(keys, density),
+            sparePx = besideKeys - strip,
         )
     }
 

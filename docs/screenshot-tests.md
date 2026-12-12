@@ -100,6 +100,8 @@ Besides the images, every test checks the layout (`LayoutChecks.kt`) and fails o
 - a key whose touch area is less than 40dp tall, a letter key less than 30dp wide, or a bottom-row
   key less than 16dp wide (the keyboard's own floor);
 - a keyboard taller than its window;
+- one-handed mode's side buttons more than 48dp from the keys, or its strip overlapping them (#268;
+  `OneHandedPlacementTest` checks this on every device, both sides, left to right and right to left);
 - a key whose label's letters overlap the hint or icon in its corner, as drawn (#266);
 - a tools panel without a tile for every tool, a tile less than 48dp each way, a tile that cannot be
   shown whole on screen or by scrolling, or a grid that scrolls with rows taller than its tiles need

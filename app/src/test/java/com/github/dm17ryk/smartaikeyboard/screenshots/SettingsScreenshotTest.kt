@@ -134,6 +134,8 @@ enum class SettingsScreen(
      * font, the cloud fonts' cards with the placeholder while their previews are on the way.
      */
     KEYS_FONTS("keys_fonts", SettingsPage.KEYS, at = "Font"),
+    /** Typing, with the live keyboard: its switches, the long-press option picked most first among them (#120). */
+    TYPING("typing", SettingsPage.TYPING),
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
     /** Keys & look's Keyboard height slider with Responsive keys under it (#25), with the live keyboard. */
@@ -355,6 +357,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
+            // Typing (#120): the phone, light, dark and Hebrew, whose note is translated.
+            val typing = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING, Device.PHONE, it) }
             val own = setOf(
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
                 SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE,
@@ -362,13 +366,13 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
-                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.KEYS_SIZE,
+                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.KEYS_SIZE,
             )
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + spaceKeys + size
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + size
         }
     }
 }

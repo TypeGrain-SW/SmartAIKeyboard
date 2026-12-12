@@ -81,6 +81,23 @@ class DynamicKeyboardView(
         val upAt: Long? = null,
     )
 
+    /**
+     * Puts a key's long-press options in order and hears which one was picked (#120). [page] is the
+     * layout's name ("English", "Symbols"), [key] the key's label as the layout writes it, and every
+     * option is as written too, before Shift (so "à" and "À" count as one).
+     */
+    interface LongPressOrder {
+        /** [options] as the popup shows them: the first one over the key. */
+        fun order(page: String, key: String, options: List<String>): List<String>
+        fun picked(page: String, key: String, option: String)
+    }
+
+    /** The order of the long-press options (#120); null keeps every key's own order and counts nothing (the settings' preview). */
+    var longPressOrder: LongPressOrder? = null
+
+    /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
+    private var pageName = ""
+
     /** Look and feel of the keys; takes effect on the next [buildInto]. */
     var style: KeyboardStyle = KeyboardStyle()
 
@@ -494,6 +511,7 @@ class DynamicKeyboardView(
         specialIconButtons.clear()
         spaceBar = null
         cased = spec.cased
+        pageName = spec.name.ifEmpty { spec.label }
 
         applyCase(container)
         lights.reset(container)
@@ -708,12 +726,15 @@ class DynamicKeyboardView(
         val longPressDelay = 300L
         var longTriggered = false
         var options: List<String> = emptyList()
+        // The key's own options in the order shown, as written (before Shift); empty for a key without any.
+        var ordered: List<String> = emptyList()
+        val page = pageName
         val longPressRunnable = Runnable {
             val raw = optionsFrom(k)
             longTriggered = true
-            val baseAsOption = listOf(outputFor(k.label))
-            val prepared = if (raw.isEmpty()) baseAsOption else raw
-            options = prepared.map { displayAlt(it) }
+            // The option picked most may come first, over the key (#120); a key without options offers itself.
+            ordered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
+            options = if (raw.isEmpty()) listOf(outputFor(k.label)) else ordered.map { displayAlt(it) }
             doHapticLong(buttonBg)
             popup.showMulti(cell, options)
         }
@@ -742,6 +763,7 @@ class DynamicKeyboardView(
                     handler.removeCallbacks(longPressRunnable)
                     if (longTriggered && options.isNotEmpty()) {
                         val picked = popup.getSelected()
+                        ordered.getOrNull(popup.pickedIndex())?.let { longPressOrder?.picked(page, k.label, it) }
                         popup.hideAll()
                         // Shift is used up before the key goes out, so the editor's reply
                         // (auto-capitalization) can turn it on again for the next letter.
