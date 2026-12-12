@@ -84,6 +84,20 @@ class AutocorrectSession(
     /** Every word the keyboard put into the editor, for learning from what the user keeps or fixes. */
     var onCommitted: (CommittedWord) -> Unit = {}
 
+    /** The last word number given ([takeWordId]). */
+    private var lastWordId = 0
+
+    /**
+     * The number of the next word put into the editor: its event logs it as `n`, and so do the
+     * learner's events about it ([CommittedWord.id]), so a log without words still tells which word
+     * they name (#336). A running count from 1 that starts again after [MAX_WORD_ID]: only a number,
+     * no more than the count of word events in the log already says.
+     */
+    fun takeWordId(): Int {
+        lastWordId = lastWordId % MAX_WORD_ID + 1
+        return lastWordId
+    }
+
     /**
      * The last auto-correction was undone and the user kept what it restored: [restored] is what
      * they had typed, [learned] the word this added to the user's words (null if none).
@@ -387,7 +401,12 @@ class AutocorrectSession(
                 trace("emoticon", u.swap + ("taken" to true) + ("undone" to true))
                 return
             }
-            trace("undo", listOf("committed" to u.committed, "restored" to u.original, "learnsIfKept" to u.learnWord))
+            trace("undo", listOf(
+                "committed" to u.committed, "restored" to u.original, "learnsIfKept" to u.learnWord,
+                // Word-free, for "Anonymous typing stats" (#336): the restored length. How far the correction
+                // went (edits) is worked out by WordFree.extra, only when the event is recorded.
+                "len" to u.original.length,
+            ))
             // Learned only once kept: an edit right away means the typo was not meant.
             restored = Restored(u.original, u.learnWord)
             return
@@ -416,7 +435,7 @@ class AutocorrectSession(
      * The user tapped a suggestion: it replaces the word being typed. [learned]: this pick added the
      * typed word to the user's words, which counts as its first use.
      */
-    fun pick(suggestion: String, learned: Boolean = false) {
+    fun pick(suggestion: String, learned: Boolean = false, id: Int = takeWordId()) {
         keepRestored()
         val typed = currentWord
         val touched = touches.toList()
@@ -428,7 +447,7 @@ class AutocorrectSession(
         head = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
-            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned))
+            onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id))
         }
     }
 
@@ -531,7 +550,7 @@ class AutocorrectSession(
             target.finishComposing()
             val typed = currentWord
             if (correctionEnabled && !attached && typed.none(::isMark) && !code) {
-                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces()))
+                onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId()))
             }
         }
         replacesUndone = false
@@ -588,8 +607,13 @@ class AutocorrectSession(
         if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
+        val id = takeWordId()
         trace("word", listOf(
             "typed" to asTyped,
+            "n" to id,
+            // Word-free, for "Anonymous typing stats" (#336): the typed length. The edits to what was
+            // committed are worked out by WordFree.extra, only when the event is recorded.
+            "len" to asTyped.length,
             // The word in one alphabet, when it was typed in two (#245).
             "unmixed" to (fixedFragment ?: typed).takeIf { it != asTyped },
             "context" to context,
@@ -606,7 +630,7 @@ class AutocorrectSession(
             "ms" to correctMs,
         ))
         target.commit(out + trailing)
-        if (correctable) onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces))
+        if (correctable) onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
         undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
         previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out)).takeLast(MAX_MERGED - 1) else emptyList()
     }
@@ -655,9 +679,10 @@ class AutocorrectSession(
         target.setComposing("")
         target.deleteBefore(head.typed.length + head.apostrophe.length)
         target.commit(fixed + trailing)
-        trace("contraction", listOf("typed" to typed, "committed" to fixed))
+        val id = takeWordId()
+        trace("contraction", listOf("typed" to typed, "committed" to fixed, "n" to id))
         // Replaces the head's journal entry, which recorded it as typed.
-        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1))
+        onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id))
         undo = Undo(fixed + trailing, typed, learnWord = head.typed)
         previousWords = emptyList()
         return true
@@ -683,12 +708,13 @@ class AutocorrectSession(
             )
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
             val merged = c.tryMerge(parts.map { it.typed } + typed, context) ?: continue
-            trace("merge", listOf("parts" to (parts.map { it.typed } + typed), "context" to context, "merged" to merged))
+            val id = takeWordId()
+            trace("merge", listOf("parts" to (parts.map { it.typed } + typed), "context" to context, "merged" to merged, "n" to id))
             target.setComposing("")
             target.deleteBefore(expected.length - typed.length)
             target.commit(merged + trailing)
             undo = Undo(merged + trailing, parts.joinToString(" ") { it.typed } + " " + typed, learnWord = null)
-            onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n))
+            onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id))
             previousWords = emptyList()
             return true
         }
@@ -712,13 +738,14 @@ class AutocorrectSession(
         if (first.isEmpty()) return false
         val word = c.hyphenWord(listOf(first, typed)) ?: return false
         val original = first + head.last() + typed
-        trace("dash_join", listOf("typed" to original, "joined" to word))
+        val id = takeWordId()
+        trace("dash_join", listOf("typed" to original, "joined" to word, "n" to id))
         target.setComposing("")
         target.deleteBefore(first.length + 1)
         target.commit(word + trailing)
         undo = Undo(word + trailing, original, learnWord = null)
         // Replaces the journal entry of the word before the dash.
-        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1))
+        onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1, id = id))
         previousWords = emptyList()
         return true
     }
@@ -730,6 +757,8 @@ class AutocorrectSession(
         /** Dashes typed where a word's hyphen belongs: figure, en and em dash, horizontal bar, minus. */
         private const val WRONG_DASHES = "‒–—―−"
         private const val NANOS_PER_MS = 1_000_000L
+        /** Word numbers ([takeWordId]) run from 1 to this, then start again: far more than a journal holds. */
+        private const val MAX_WORD_ID = 9999
         /** At most this many tokens are joined into one word. */
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */

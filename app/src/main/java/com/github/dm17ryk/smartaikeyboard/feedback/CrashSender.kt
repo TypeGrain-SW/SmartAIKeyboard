@@ -89,7 +89,11 @@ class HttpsRelayTransport(
     private val readTimeoutMs: Int = READ_TIMEOUT_MS,
 ) : RelayTransport {
 
-    override fun post(url: String, json: ByteArray): RelayAnswer {
+    override fun post(url: String, json: ByteArray): RelayAnswer = postBody(url, json, "application/json; charset=utf-8")
+
+    /** POSTs [body] of [contentType] to [url]: JSON for crashes and feedback, a gzipped file for debug logs (#336). */
+    @Throws(IOException::class)
+    fun postBody(url: String, body: ByteArray, contentType: String): RelayAnswer {
         val target = URL(url)
         if (target.protocol != "https") throw IOException("the relay address must be https")
         val conn = target.openConnection() as HttpURLConnection
@@ -100,10 +104,10 @@ class HttpsRelayTransport(
             conn.instanceFollowRedirects = false
             conn.useCaches = false
             conn.doOutput = true
-            conn.setFixedLengthStreamingMode(json.size)
-            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.setRequestProperty("Content-Type", contentType)
             conn.setRequestProperty("Accept", "application/json")
-            conn.outputStream.use { it.write(json) }
+            conn.outputStream.use { it.write(body) }
             val status = conn.responseCode
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.use { input -> String(readCapped(input), Charsets.UTF_8) }.orEmpty()

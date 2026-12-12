@@ -1,4 +1,4 @@
-// The crash relay's request flow (#248): check, rate-limit, store, answer 202, then GitHub in
+// The crash relay's request flow (#248), with feedback (#278) and debug logs (#336, logs-relay.js): check, rate-limit, store, answer 202, then GitHub in
 // waitUntil. The report is stored before any GitHub call, so a GitHub failure loses nothing; a
 // missing issue is created again on the signature's next report.
 // Feedback from the app's form (#278) takes the same path to a private issue: check, limits and
@@ -19,7 +19,10 @@ import {
   MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTried, markFeedbackTried,
   releaseFeedbackClaim, saveFeedback, setFeedbackIssue, unfiledFeedback,
 } from './feedback-store.js';
+import { LOG_ROW_DAYS, LOGS_PATH, handleLogs, isLogsPath, logsCron } from './logs-relay.js';
+import { LOG_DAYS, LOG_LIMITS } from './logs.js';
 
+export { LOG_DAYS, LOG_LIMITS, LOG_ROW_DAYS, LOGS_PATH };
 export const CRASH_PATH = '/v1/crash';
 export const FEEDBACK_PATH = '/v1/feedback';
 /** Reports are kept this many days; signatures stay. */
@@ -66,6 +69,7 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
         deleteReportsBefore(env.DB, now() - REPORT_DAYS * DAY_MS).then((count) => log.info(`crash-relay: deleted ${count} old reports`)),
       );
       ctx.waitUntil(feedbackCron(env, deps));
+      ctx.waitUntil(logsCron(env, deps));
     },
   };
 }
@@ -76,10 +80,11 @@ async function handle(request, env, ctx, deps) {
   try {
     if (path === CRASH_PATH) return await handleCrash(request, env, ctx, deps);
     if (path === FEEDBACK_PATH) return await handleFeedback(request, env, ctx, deps);
+    if (isLogsPath(path)) return await handleLogs(request, env, deps);
     return error(404, 'not found');
   } catch (e) {
     deps.log.warn(`crash-relay: request failed: ${e?.message ?? e}`);
-    return path === FEEDBACK_PATH
+    return path === FEEDBACK_PATH || isLogsPath(path)
       ? codedError(500, 'internal', 'internal error, try later', RETRY_AFTER)
       : error(500, 'internal error, try later', RETRY_AFTER);
   }

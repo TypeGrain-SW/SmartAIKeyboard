@@ -22,6 +22,7 @@ class LogTemplatesTest {
     private val removedOnPurpose = setOf(
         "ChangeLog.kt" to "note {}: {}", // a note id and its parse errors
         "DebugSync.kt" to "{}", // the status sentence shown in the settings
+        "RelayLogs.kt" to "{}", // the same, for the logs sent through the crash relay
         "LlmService.kt" to "Loaded {} on {} with {} threads in {} ms", // the model file's path
         "OpenSourcePage.kt" to "Cannot read {}/{}", // an asset path
         "OpenSourcePage.kt" to "Cannot parse {}/{}",

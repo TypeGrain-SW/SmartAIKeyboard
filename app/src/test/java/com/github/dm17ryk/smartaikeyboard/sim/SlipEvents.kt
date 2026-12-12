@@ -42,6 +42,12 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
+ * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
+ *
+ * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
+ * `delete`, ...; [keyUse] reads them) with a letter key's `row`, and a correction, pick or finished-text
+ * edit carries its `slip` kind and `slipAt` position instead of its words. [SlipFit] reads such events
+ * too; what it cannot tell without the letters is in its own notes.
  */
 internal object SlipEvents {
 
@@ -73,7 +79,7 @@ internal object SlipEvents {
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest",
             "gap", "slow_key", "art_taller", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
-            "style_own", "update_check", "update_install",
+            "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download",
         ).forEach { put(it, Use.IGNORED) }
@@ -112,9 +118,19 @@ internal object SlipEvents {
         "DELETE_FORWARD" to KeyUse.RESET, "SELECT_WORDS" to KeyUse.RESET, "EMOJI" to KeyUse.RESET,
     )
 
+    /**
+     * The classes a key is logged as without letters (DumpScrubber.keyClass, #336). Every Delete-like
+     * key is `delete` there: a Delete Word press reads as one Delete.
+     */
+    val KEY_CLASSES: Map<String, KeyUse> = mapOf(
+        "letter" to KeyUse.LETTER, "delete" to KeyUse.DELETE, "shift" to KeyUse.NONE,
+        "space" to KeyUse.END, "enter" to KeyUse.END, "digit" to KeyUse.END, "symbol" to KeyUse.END,
+    )
+
     /** What the key [k] (its text, or a special key's name) pressed in [mode] does. */
     fun keyUse(k: String, mode: String?): KeyUse {
         SPECIAL_KEYS[k]?.let { return it }
+        KEY_CLASSES[k]?.let { return if (it == KeyUse.LETTER && mode != "ALPHA") KeyUse.END else it }
         val c = k.singleOrNull()
         return if (mode == "ALPHA" && c != null && c.isLetter()) KeyUse.LETTER else KeyUse.END
     }

@@ -24,6 +24,11 @@ data class CommittedWord(
     val undoLearned: Boolean = false,
     /** This pick of the typed word added it to the user's words: that counted as its first use. */
     val pickLearned: Boolean = false,
+    /**
+     * The word's number (`n`) in the event that put it in, carried by the learner's events about it,
+     * so a log without words still tells which word they name (#336); 0 when none.
+     */
+    val id: Int = 0,
 )
 
 /**
@@ -80,7 +85,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         last.model.learnRejectedCorrection(last.word.typed.lowercase(), last.word.committed.lowercase())
         restored.split(' ').filter { it.isNotEmpty() }.forEach { token ->
             val undoLearned = learned != null && token.lowercase() == learned.lowercase()
-            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned), last.model)
+            // The same word put back: the learner's events about it name the word the correction replaced.
+            journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
         }
         trace("learn_undo", listOf("restored" to restored, "learned" to learned))
     }
@@ -103,6 +109,8 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (typedTokens.isEmpty() || finalTokens.isEmpty()) return
         /** The context the keyboard asks the corrector with when this word is typed. */
         fun previousOf(fi: Int): String? = finalWithContext[fi].second
+        // The tokens are in lower case; whether each had a capital in the text, for the events (#336).
+        val finalCapital = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS).map { hasCapital(it.value) }
 
         val matches = align(typedTokens.map { it.first }, finalTokens)
         countCompounds(finalText, typedTokens, matches)
@@ -116,7 +124,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         for ((ti, fi) in replaced) {
             val (token, entry) = typedTokens[ti]
             val model = entry.model
-            if (fix(entry, token, finalTokens[fi], previousOf(fi), model, learnPair = true)) changed += model
+            if (fix(entry, token, finalTokens[fi], finalCapital[fi], previousOf(fi), model, learnPair = true)) changed += model
         }
         // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = matches.mapTo(HashSet()) { it.first } + replaced.map { it.first }
@@ -134,7 +142,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             } ?: continue
             val fi = finalOf.getValue(retyped)
             // The retyped word was already counted as kept.
-            if (fix(entry, token, finalTokens[fi], previous = null, model = model, learnPair = false)) changed += model
+            if (fix(entry, token, finalTokens[fi], finalCapital[fi], previous = null, model = model, learnPair = false)) changed += model
         }
         changed.forEach(onModelChanged)
     }
@@ -204,12 +212,19 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /**
      * The user replaced [token] (from [entry]) with [final]; returns whether anything was learned.
-     * [learnPair] false: [final] was already counted as a kept word.
+     * [finalCapital]: [final] has a capital in the text. [learnPair] false: [final] was already
+     * counted as a kept word.
      */
-    private fun fix(entry: Entry, token: String, final: String, previous: String?, model: PersonalModel, learnPair: Boolean): Boolean {
+    private fun fix(
+        entry: Entry, token: String, final: String, finalCapital: Boolean, previous: String?, model: PersonalModel, learnPair: Boolean,
+    ): Boolean {
         val w = entry.word
         if (w.committed.contains(' ') || w.typed.contains(' ')) return false // splits and merges
         val typed = w.typed.lowercase()
+        // The events' words are in lower case: "capital" says one of them had a capital as typed, committed
+        // or sent ("Mark" to "Park"), so a log with words never keeps them (DumpScrubber, #336). "n": which
+        // word of the log's word events this is.
+        val about = listOf("capital" to (finalCapital || hasCapital(w.typed) || hasCapital(w.committed)), "n" to w.id.takeIf { it > 0 })
         if (!isClose(typed, final) && !isClose(token, final)) return false // rewritten, not fixed
         val c = dictionaryOf(entry)
         if (learnPair) {
@@ -220,7 +235,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // Reverted the keyboard's correction: the typed word was right.
             model.learnRejectedCorrection(typed, token)
             c?.addUserWord(final, WordSource.UNDO)
-            trace("learn_revert", listOf("typed" to typed, "corrected" to token))
+            trace("learn_revert", listOf("typed" to typed, "corrected" to token) + about)
         } else {
             model.learnFix(typed, final)
             // The keyboard left a typo alone: it should have been bolder.
@@ -228,7 +243,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
             if (c != null && !c.isKnown(final)) c.addUserWord(final, WordSource.EDITED)
-            trace("learn_fix", listOf("typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected, "forgotten" to forgotten))
+            trace("learn_fix", listOf("typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected, "forgotten" to forgotten) + about)
         }
         return true
     }
@@ -253,6 +268,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         )
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
+
+        /** [text] has an upper-case or title-case letter. */
+        internal fun hasCapital(text: String): Boolean = text.any { it.isUpperCase() || it.isTitleCase() }
 
         /**
          * The words of [text], each with the context the keyboard would have passed to the corrector

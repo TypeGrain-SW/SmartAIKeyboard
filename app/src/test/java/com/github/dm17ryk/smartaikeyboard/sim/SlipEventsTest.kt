@@ -77,8 +77,8 @@ class SlipEventsTest {
             "IGNORED when it never changes the text being typed (settings, panel looks, timing, app health), " +
             "RESET when it puts text in, replaces or moves away from the word being typed; a new kind of " +
             "correction or take-back also needs its case in SlipFit's walk"
-        /** A call that logs an event; `trace` is the session's and the learner's hook to DebugLog. */
-        val CALL = Regex("""DebugLog\.event\(|DebugLog\.textFreeEvent\(|(?<![.\w])trace\(""")
+        /** A call that logs an event; `trace` is the session's and the learner's hook to DebugLog, `logEvent` the keyboard's (#336). */
+        val CALL = Regex("""DebugLog\.event\(|DebugLog\.textFreeEvent\(|(?<![.\w])(?:trace|logEvent)\(""")
         /** An event name: a whole string ("word"), or the start of one made at run time ("settings_${...}"). */
         val LITERAL = Regex(""""([a-z_]+)("|\$\{)""")
         /** The event DebugLog writes itself at the start of every file. */

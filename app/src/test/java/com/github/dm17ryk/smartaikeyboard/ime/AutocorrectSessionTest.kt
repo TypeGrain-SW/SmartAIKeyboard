@@ -268,6 +268,16 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `a word's edit count is not worked out on the keyboard thread, only when the event is recorded (#336)`() {
+        val fields = ArrayList<Map<String, Any?>>()
+        session.trace = { event, f -> if (event == "word") fields += f.toMap() }
+        keys("да ")
+        // The length is cheap; the edit distance is left to WordFree.extra, which runs only for a recorded event.
+        assertEquals(2, fields.last()["len"])
+        assertFalse(fields.last().containsKey("edits"))
+    }
+
+    @Test
     fun `a tapped emoji replaces only the emoticon, and Delete brings it back (#288)`() {
         val events = emoticonEvents()
         keys("итак :)")

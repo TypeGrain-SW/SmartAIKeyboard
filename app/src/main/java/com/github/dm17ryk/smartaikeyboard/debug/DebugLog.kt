@@ -6,6 +6,8 @@ import android.os.Build
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
+import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
+import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,8 +21,9 @@ class DebugPrefs(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /**
-     * Debug mode: log keys, corrections and engine decisions on the phone, to share or (with a token)
-     * send to the debug repository. Settings turns it on only after the consent dialog (#231).
+     * Debug mode: log keys, corrections and engine decisions on the phone, words included, to share or
+     * to send through the crash relay (#336). Settings turns it on only after the consent dialog (#231),
+     * which says the log is sent.
      */
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
@@ -28,7 +31,7 @@ class DebugPrefs(context: Context) {
 
     private val tokenStore = TokenStore(PrefsSlots(prefs), KeystoreCipher())
 
-    /** GitHub token with access to the debug repository only (logs up, new builds down); kept encrypted. */
+    /** GitHub token that reads the debug repository's new builds (dev builds only); kept encrypted. */
     val token: String get() = tokenStore.read()
 
     /** Whether a token is saved; does not decrypt it, so it is cheap on the main thread. */
@@ -37,9 +40,6 @@ class DebugPrefs(context: Context) {
     /** Saves the token encrypted, or deletes it when blank; false if it could not be encrypted or stored. Off the main thread only. */
     fun saveToken(value: String): Boolean = tokenStore.write(value)
 
-    var lastUploadAt: Long
-        get() = prefs.getLong(KEY_LAST_UPLOAD, 0L)
-        set(v) = prefs.edit().putLong(KEY_LAST_UPLOAD, v).apply()
 
     var lastUpdateCheckAt: Long
         get() = prefs.getLong(KEY_LAST_CHECK, 0L)
@@ -54,7 +54,7 @@ class DebugPrefs(context: Context) {
         /** Shared-preferences file name; holds the token, so it is excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "debug"
         private const val KEY_ENABLED = "enabled"
-        private const val KEY_LAST_UPLOAD = "last_upload"
+
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_STATUS = "status"
     }
@@ -72,11 +72,15 @@ private class PrefsSlots(private val prefs: SharedPreferences) : SecretSlots {
 }
 
 /**
- * The debug log: one JSON object per line in files/debug/pending, written off the main thread.
- * Nothing is written unless debug mode is on, and nothing while [paused] (password and private
- * fields). The files waiting there stay under [PendingLogs.MAX_BYTES], oldest dropped first.
- * [DebugSync] sends the finished files to the debug repository and deletes them; [LogShare] zips
- * them for the share sheet. Turning debug mode off deletes them (#231).
+ * The debug log: one JSON object per line in files/debug/pending, written off the main thread, at
+ * the [level] chosen (#336): Debug mode's full log, or without it "Anonymous typing stats" (each line
+ * through [DumpScrubber], no words) and "Also send corrected words" ([DumpScrubber.Mode.WORDS], common
+ * words of corrections only, checked against the loaded dictionary through [commonWords]). Nothing is
+ * written at no level, and nothing while [paused] (password and private fields, incognito). The files
+ * waiting there stay under [PendingLogs.MAX_BYTES], oldest dropped first, each named with its level.
+ * [RelayLogs] sends the finished files through the crash relay, each at its own level, and deletes
+ * them once taken; a failed try keeps them. [LogShare] zips them for the share sheet. A switch turned
+ * off deletes its level's files only ([refresh], [LogChoice.kept], #231).
  */
 object DebugLog {
     private const val TAG = "DebugLog"
@@ -93,8 +97,19 @@ object DebugLog {
 
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "debug-log") }
     @Volatile private var logs: PendingLogs? = null
-    @Volatile var enabled: Boolean = false
+    /** What is recorded ([LogChoice.level]); null: nothing. */
+    @Volatile var level: LogLevel? = null
         private set
+    /** Whether anything is recorded. */
+    val enabled: Boolean get() = level != null
+    /** Debug mode: only then are the last events kept for a crash report ([recentEvents]). */
+    @Volatile private var debugMode: Boolean = false
+    /**
+     * Which words count as common at [LogLevel.WORDS]: the keyboard sets the loaded dictionary's
+     * ([com.github.dm17ryk.smartaikeyboard.engine.Corrector.isCommon]). Until then, none: every word
+     * becomes its length.
+     */
+    @Volatile var commonWords: DumpScrubber.CommonWords = DumpScrubber.CommonWords.NONE
     /** True in fields whose text must never be recorded. */
     @Volatile var paused: Boolean = false
     /** The fields of the first event in each file: phone model and app version (the upload folder names neither). */
@@ -109,7 +124,8 @@ object DebugLog {
             "android" to Build.VERSION.SDK_INT,
             "app" to CrashCatcher.version(context),
         )
-        enabled = DebugPrefs(context).enabled
+        debugMode = DebugPrefs(context).enabled
+        level = RelayLogs.level(context)
         FeatureUse.init(context)
     }
 
@@ -119,21 +135,63 @@ object DebugLog {
     }
 
     /**
-     * Turns debug mode on or off. Turning it off also deletes the logs waiting on the phone and any
-     * zip made to share them (#231); the kept crash reports stay, they belong to the crash card.
+     * Turns debug mode on or off. Turning it off also deletes its full logs waiting on the phone and
+     * any zip made to share them (#231, [refresh]); the stats' logs stay while their switch is on, and
+     * the kept crash reports stay, they belong to the crash card.
      */
     fun setEnabled(context: Context, on: Boolean) {
         DebugPrefs(context).enabled = on
         ensureInit(context)
-        enabled = on
+        debugMode = on
         if (!on) {
             recent.clear()
-            // Queued after the events logged so far, so none of them is written after the delete.
-            writer.execute {
-                current = null
-                logs?.deleteAll()
-            }
             LogShare.clear(context)
+            // Turned on again, Debug mode asks again: its consent is given with the switch (#336).
+            RelayPrefs(context).logsFullConsent = 0
+        }
+        refresh(context)
+    }
+
+    /**
+     * Debug mode's relay consent of this version was accepted (#336). On the writer thread, after the
+     * events logged so far: the file being written is closed, every Debug mode file waiting is held
+     * back ([PendingLogs.holdBack]: kept, never sent), and only then is the consent saved, so no
+     * upload can see the consent before what was recorded without it is held back. When one of them
+     * cannot be held back (the folder unreadable, a rename failed), the consent is not saved: nothing at
+     * Debug mode's level is sent, and the consent is asked again the next time. Call it before Debug
+     * mode is turned on, so its first events after the consent go to a new file.
+     */
+    fun acceptFullConsent(context: Context) {
+        ensureInit(context)
+        val app = context.applicationContext
+        writer.execute {
+            current = null
+            if (logs?.holdBack() == true) {
+                RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+            } else {
+                Log.w(TAG, "relay consent not saved: a log from before it could not be held back")
+            }
+        }
+    }
+
+    /**
+     * Reads the level again after a switch changed (Debug mode, "Anonymous typing stats", "Also send
+     * corrected words"), and deletes the waiting files of every level no longer on ([LogChoice.kept]):
+     * the stats turned off delete their own files and the corrected words', Debug mode turned off its
+     * full log; the others stay. While any level is on, the install id its files go under exists.
+     */
+    fun refresh(context: Context) {
+        ensureInit(context)
+        val now = RelayLogs.level(context)
+        level = now
+        if (now != null) InstallId.of(context).getOrCreate()
+        val drop = LogLevel.entries.toSet() - RelayLogs.keptLevels(context)
+        if (drop.isEmpty()) return
+        val app = context.applicationContext
+        // Queued after the events logged so far, so none of them is written after the delete.
+        writer.execute {
+            if (current?.let { PendingLogs.levelOf(it) } in drop) current = null
+            if ((logs?.deleteLevels(drop) ?: 0) > 0) LogShare.clear(app)
         }
     }
 
@@ -159,17 +217,24 @@ object DebugLog {
     }
 
     private fun write(type: String, fields: List<Pair<String, Any?>>) {
-        if (!enabled) return
+        val at = level ?: return
         val line = line(type, fields)
-        recent.add(line)
-        writer.execute { append(line) }
+        if (debugMode) recent.add(line)
+        writer.execute { append(line, at) }
+    }
+
+    /** [line] as it is kept at [at]: whole in Debug mode, through [DumpScrubber] below it; null: not kept. */
+    private fun scrubbed(line: String, at: LogLevel): String? = when (at) {
+        LogLevel.FULL -> line
+        LogLevel.ANON -> DumpScrubber.event(line)
+        LogLevel.WORDS -> DumpScrubber.event(line, DumpScrubber.Mode.WORDS, commonWords)
     }
 
     /** The last events logged in this process, oldest first, as their JSON lines; for a crash report (#241). */
     private val recent = RecentLines(RECENT_EVENTS)
 
     /** The last events logged, oldest first; empty while Debug mode is off. Kept in memory only. */
-    fun recentEvents(): List<String> = if (enabled) recent.snapshot() else emptyList()
+    fun recentEvents(): List<String> = if (debugMode) recent.snapshot() else emptyList()
 
     private fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
         put("t", System.currentTimeMillis())
@@ -177,15 +242,18 @@ object DebugLog {
         fields.forEach { (k, v) -> put(k, toJson(v)) }
     }.toString()
 
-    /** A new file starts with a "log_start" event naming the phone and the app version. */
-    private fun append(line: String) {
+    /** A new file starts with a "log_start" event naming the phone and the app version (at [at]'s level). */
+    private fun append(raw: String, at: LogLevel) {
         val pending = logs ?: return
+        val kept = scrubbed(raw, at) ?: return
         try {
-            val file = current ?: pending.startFile(STAMP.get()!!.format(Date()), MAX_FILE_BYTES).also {
+            // A file holds one level: a level changed since starts a new file.
+            if (current?.let { PendingLogs.levelOf(it) } != at) current = null
+            val file = current ?: pending.startFile(STAMP.get()!!.format(Date()), at, MAX_FILE_BYTES).also {
                 current = it
-                it.appendText(line("log_start", startFields) + "\n", Charsets.UTF_8)
+                scrubbed(line("log_start", startFields), at)?.let { start -> it.appendText(start + "\n", Charsets.UTF_8) }
             }
-            file.appendText(line + "\n", Charsets.UTF_8)
+            file.appendText(kept + "\n", Charsets.UTF_8)
             if (file.length() > MAX_FILE_BYTES) current = null
         } catch (e: java.io.IOException) {
             Log.w(TAG, "cannot write the debug log", e)

@@ -29,36 +29,37 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
     /** What Debug mode records, on the Debug page. */
     val records =
         "Debug mode helps the developer find and fix bugs. While it is on, the keyboard keeps a log on this phone of " +
-            "the keys you press and where you touched them, the suggestions and corrections it shows, the app and " +
-            "the kind of field, and the text of fields where it may learn, when you close the keyboard."
+            "the keys you press and where you touched them, the words you type, the suggestions and corrections it " +
+            "shows, the app and the kind of field, and the text of fields where it may learn, when you close the keyboard."
 
     /** What it never records. */
     val never =
         "Never: password, e-mail or web address fields, fields that ask not to be learned from, incognito " +
             "fields, and nothing at all while learning from typing is off."
 
-    /** Where the logs go and who can read them. */
+    /** Where the logs go (#336); who sees them is said next to it, in the app's languages. */
     val where =
-        "The logs stay on this phone until you tap Share logs and pick an app. With a GitHub token saved, they are " +
-            "also uploaded to the private repository $repo, into a folder named after the random install id below, " +
-            "not after you or your phone. Crash reports kept on the phone go with them. Only the developer and the " +
-            "members of the $org organization can read that repository."
+        "Turning Debug mode on is your consent to send this full log, which includes the words and text you type, " +
+            "to the developer: once a day, on Wi-Fi or another unmetered network, through the developer's crash " +
+            "relay, into a folder named after the random install id below, not after you or your phone. Share logs " +
+            "also sends it to an app you pick. No token is needed for this."
 
     /** How to stop. */
     val stop =
-        "Turning Debug mode off stops recording and deletes the logs waiting on the phone. Logs already shared or " +
-            "uploaded stay where they went. Delete token stops uploads and updates."
+        "Turning Debug mode off stops its full log and deletes its logs not sent yet; Anonymous typing stats, if " +
+            "you turned them on, go on. Logs already shared stay where " +
+            "they went; logs already sent are deleted after 30 days. Delete token stops updates."
 
     /** Above the token field: what a token is for, and the way to the guide. */
     val tokenIntro =
-        "Programmer friends with a GitHub account can save a token: the logs then upload by themselves, and new " +
-            "development builds install on their own. Made as the guide shows, the token reaches only $repo."
+        "Programmer friends with a GitHub account can save a token: new development builds then install on their " +
+            "own. Made as the guide shows, the token can only read $repo. Logs do not need it."
 
     /** The top of the guide. */
     val guideIntro =
-        "A GitHub token lets Typegrain upload your Debug logs and install new development builds by itself, with " +
-            "no password. Made as below, it reaches one repository, $repo, and nothing else of yours. You need a " +
-            "GitHub account; do the steps in a browser signed in to it."
+        "A GitHub token lets Typegrain install new development builds by itself, with no password. Made as below, " +
+            "it can only read one repository, $repo, and nothing else of yours. Debug logs do not need it: they go " +
+            "through the crash relay. You need a GitHub account; do the steps in a browser signed in to it."
 
     val steps: List<GuideStep> = listOf(
         GuideStep(
@@ -79,8 +80,8 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
         GuideStep(
             "Open the new token page",
             "The button opens GitHub's form for a new fine-grained personal access token, with most of it filled " +
-                "in: Token name, Description, Resource owner $org, Expiration $days days, and Contents: Read and " +
-                "write. If GitHub asks you to sign in, do, then tap the button again.",
+                "in: Token name, Description, Resource owner $org, Expiration $days days, and Contents: Read-only. " +
+                "If GitHub asks you to sign in, do, then tap the button again.",
             GuideFrame(
                 NEW_TOKEN_ADDRESS, "",
                 listOf(
@@ -88,7 +89,7 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
                     GuidePart.Label("Token name"),
                     GuidePart.Field(tokenName),
                     GuidePart.Label("Description"),
-                    GuidePart.Field("Typegrain Debug mode: uploads logs to $repo"),
+                    GuidePart.Field("Typegrain Debug mode: installs dev builds from $repo"),
                 ),
             ),
             "Open the token page", GuideAction.NEW_TOKEN,
@@ -127,7 +128,7 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
         ),
         GuideStep(
             "Check the permission and generate",
-            "Under Permissions, Contents must be Read and write: the link set it. GitHub adds Metadata: " +
+            "Under Permissions, Contents must be Read-only: the link set it. GitHub adds Metadata: " +
                 "Read-only by itself. Add nothing else. Then tap Generate token at the bottom of the page, and " +
                 "confirm if GitHub asks.",
             GuideFrame(
@@ -135,7 +136,7 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
                 listOf(
                     GuidePart.Label("Permissions"),
                     GuidePart.Line("Repository permissions"),
-                    GuidePart.Permission("Contents", "Read and write", mark = 1),
+                    GuidePart.Permission("Contents", "Read-only", mark = 1),
                     GuidePart.Permission("Metadata", "Read-only"),
                     GuidePart.Action("Generate token", mark = 2),
                 ),
@@ -160,9 +161,8 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
             "Save it in Typegrain",
             "On the Debug page, paste the token into the GitHub token field and tap Save token. Then tap Check for " +
                 "update: \"Up to date\" or \"Installing build\" means the token works. \"GitHub answered 404\" or " +
-                "\"403\" means it still waits for approval, or $name or Contents: Read and write is missing. With " +
-                "Debug mode on, the logs now upload by themselves every few minutes when the keyboard closes; Send " +
-                "logs sends them at once.",
+                "\"403\" means it still waits for approval, or $name or Contents: Read-only is missing. New " +
+                "development builds now install by themselves when the keyboard closes.",
             GuideFrame(
                 null, "Debug",
                 listOf(
@@ -177,10 +177,10 @@ internal class TokenGuide(private val repo: String = DebugRepo.REPO) {
         ),
         GuideStep(
             "To stop",
-            "Tap Delete token on the Debug page: uploads and updates stop. To make the token useless everywhere, " +
+            "Tap Delete token on the Debug page: updates stop. To make the token useless everywhere, " +
                 "delete it on GitHub too: Settings, Developer settings, Personal access tokens, Fine-grained " +
                 "tokens, then Delete next to $tokenName. Turning Debug mode off stops recording and deletes the " +
-                "logs waiting on the phone.",
+                "logs not sent yet.",
             GuideFrame(
                 "github.com/settings/personal-access-tokens", "",
                 listOf(

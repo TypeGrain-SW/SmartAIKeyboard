@@ -60,7 +60,7 @@ class TokenGuideTest {
             val q = query(url)
             assertEquals(setOf("name", "description", "target_name", "expires_in", "contents"), q.keys)
             assertEquals(repo.substringBefore('/'), q["target_name"])
-            assertEquals("write", q["contents"])
+            assertEquals("read", q["contents"])
             assertTrue("name up to 40 characters", q.getValue("name").length <= 40)
             assertTrue("description up to 1024 characters", q.getValue("description").length <= 1024)
             assertTrue(q.getValue("description").contains(repo))
@@ -81,7 +81,7 @@ class TokenGuideTest {
         val text = allText(TokenGuide())
         listOf(
             "Token name", "Description", "Resource owner", "Expiration", "Repository access",
-            "Only select repositories", "Selected repositories", "Permissions", "Contents", "Read and write",
+            "Only select repositories", "Selected repositories", "Permissions", "Contents", "Read-only",
             "Generate token", "Fine-grained tokens", "Developer settings", "Save token", "Check for update", "Delete token",
         ).forEach { assertTrue("the guide does not say \"$it\"", text.contains(it)) }
     }
@@ -104,8 +104,7 @@ class TokenGuideTest {
     fun `after the move the guide reads with the organization as written`() {
         val guide = TokenGuide(MOVED)
         assertEquals("Join the TypeGrain-SW organization", guide.steps.first().title)
-        assertTrue(guide.where.contains("the private repository TypeGrain-SW/SmartAIKeyboard-debug"))
-        assertTrue(guide.where.contains("members of the TypeGrain-SW organization"))
+        assertTrue(guide.guideIntro.contains("it can only read one repository, TypeGrain-SW/SmartAIKeyboard-debug"))
         assertTrue(guide.steps[2].text.startsWith("Resource owner must be TypeGrain-SW."))
         assertEquals("TypeGrain-SW", query(guide.url(GuideAction.NEW_TOKEN)!!)["target_name"])
     }
@@ -114,6 +113,17 @@ class TokenGuideTest {
     fun `the guide is a page of Debug, not of the home list`() {
         assertEquals(SettingsPage.DEBUG, SettingsPage.TOKEN_GUIDE.parent)
         assertFalse(SettingsPage.TOKEN_GUIDE in SettingsPage.home)
+    }
+
+    @Test
+    fun `the token is for dev builds only, read-only, and logs go through the crash relay`() {
+        val guide = TokenGuide()
+        val text = allText(guide)
+        assertFalse(text.contains("Read and write"))
+        assertFalse(Regex("upload", RegexOption.IGNORE_CASE).containsMatchIn(text))
+        assertTrue(guide.where.contains("includes the words and text you type"))
+        assertTrue(guide.where.contains("crash relay"))
+        assertTrue(guide.tokenIntro.contains("Logs do not need it"))
     }
 
     @Test

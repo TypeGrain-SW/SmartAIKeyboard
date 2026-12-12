@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashInfo
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashKind
@@ -258,10 +259,8 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
                 "ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. In Debug " +
                 "mode it adds the last debug events and the app's own log lines, with every word taken out. The dump " +
                 "is never put in the GitHub link; Copy shows it. Nothing is sent by itself: a report goes out only " +
-                "when you tap Report. One exception is Debug mode, for testers: while it is on and a token is " +
-                "saved, kept reports are also sent with the debug logs to the developer's private repository, even " +
-                "with this switch off." + (if (CrashRelay.available) " The other is Send crash reports automatically " +
-                "below, once you turn it on; it works with this switch off too." else "")
+                "when you tap Report." + (if (CrashRelay.available) " The one exception is Send crash reports " +
+                "automatically below, once you turn it on; it works with this switch off too." else "")
         ))
         addView(ctx.switch("Offer to report crashes", prefs.offer) { on ->
             // When the switch moved, not when the job below runs: an earlier look may still be
@@ -281,6 +280,8 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
             }
         })
         if (CrashRelay.available) addView(ctx.autoSendSwitch())
+        // Typing logs go through the same relay (#336).
+        if (RelayLogs.available) addView(ctx.typingLogsSettings())
     }
 }
 

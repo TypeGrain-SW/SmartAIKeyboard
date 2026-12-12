@@ -225,6 +225,39 @@
     <string name="emoticons_to_emoji">Typed → emoji</string>
     <string name="emoticons_to_text">Emoji → text</string>
 
+    <!-- Typing logs through the crash relay (#336): Debug mode's full log, "Anonymous typing stats" and "Also send corrected words"; values-ru and values-iw have them too -->
+    <string name="logs_section">Typing logs</string>
+    <string name="logs_intro">Help the keyboard learn from real typing. These logs go to the developer through the crash relay once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number. Both switches are off until you turn them on.</string>
+    <string name="logs_debug_on">Debug mode is on: it sends the full log instead, until you turn it off on the Debug page.</string>
+    <string name="logs_stats_switch">Anonymous typing stats</string>
+    <string name="logs_stats_note">No words or text ever leave the phone, only key timings, touch positions and correction counts. Turning it off deletes the logs not sent yet.</string>
+    <string name="logs_stats_consent_title">Send anonymous typing stats?</string>
+    <string name="logs_stats_consent_text">Typegrain keeps a log of how you type and sends it to the developer once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id.\n\nNo words or text ever leave the phone, only key timings, touch positions and correction counts. For each key: whether it was a letter, a space or another key, where you touched it and for how long, and which row it is in, never which letter. For each correction or undo: its kind, where in the word, and the word\'s length. Password fields and incognito are never logged.\n\nTurning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_switch">Also send corrected words</string>
+    <string name="logs_words_note">Adds the word you typed and what it became, only when the keyboard corrected it or you undid it, with up to three other words it considered for a correction; only common dictionary words. Off unless you turn it on; turning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_consent_title">Also send corrected words?</string>
+    <string name="logs_words_consent_text">This helps the most: from them, the engine-debugging script finds which slips the keyboard fixed and where it got them wrong.\n\nOn top of the anonymous typing stats, the logs then hold the word you typed and what it became, only when the keyboard corrected it or you undid it, and only common dictionary words. For a correction they also hold up to three other common words the keyboard considered for it. Any other word, a word with a capital letter, a number, an address or a name is sent as its length only. Nothing else you type is sent: not the words around it, not the text of the field, not the clipboard, not the app.\n\nTurning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_yes">Send them too</string>
+    <string name="logs_words_no">No, thanks</string>
+    <string name="logs_turn_on">Turn on</string>
+    <string name="logs_cancel">Cancel</string>
+    <string name="logs_install_id">Logs go under the random install id %1$s.</string>
+    <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
+    <string name="debug_consent_title">Turn on Debug mode?</string>
+    <string name="debug_consent_text">While Debug mode is on, the keyboard keeps a full log on this phone of:\n• the keys you press, with where you touched them\n• the words and text you type, and the suggestions and corrections it shows\n• the name of the app you type in, and the kind of field\n• the text of fields where it may learn, when you close the keyboard\n\nIt never records password, e-mail or web address fields, fields that ask not to be learned from, incognito fields, or anything while learning from typing is off.\n\nTurning Debug mode on is your consent to send this full log, which includes the words and text you type, to the developer: once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id. Share logs also sends it to an app you pick.\n\nYou can turn Debug mode off at any time. Turning it off deletes the logs not sent yet.</string>
+    <!-- Asked on the Debug page of an install that had Debug mode on before it sent logs through the relay (#336); then debug_consent_text and logs_access -->
+    <string name="debug_relay_consent_title">Send Debug mode\'s logs?</string>
+    <string name="debug_relay_consent_intro">Debug mode now sends its full log through the developer\'s crash relay, and needs your consent for it. Until you agree, its logs stay on this phone and none is sent. Logs recorded before you agree are never sent; Share logs can still share them. Agreeing here is the same consent as turning Debug mode on:</string>
+    <string name="debug_relay_consent_yes">Agree and send</string>
+    <string name="debug_relay_consent_no">Not now</string>
+    <string name="debug_off_title">Turn off Debug mode?</string>
+    <!-- The "Turn off Debug mode?" text: one of the three openings, by the typing logs switches, then debug_off_after -->
+    <string name="debug_off_stops">Recording stops, and the full logs not sent yet are deleted from this phone.</string>
+    <string name="debug_off_stats_go_on">The full log stops, and its logs not sent yet are deleted from this phone. Anonymous typing stats stay on and keep being sent, with no words or text.</string>
+    <string name="debug_off_stats_words_go_on">The full log stops, and its logs not sent yet are deleted from this phone. Anonymous typing stats and Also send corrected words stay on and keep being sent.</string>
+    <string name="debug_off_after">Logs you already shared stay where they went; logs already sent are deleted after 30 days. Crash reports stay on the crash card.</string>
+    <string name="debug_off_yes">Turn off and delete</string>
+
     <!-- Updates for release builds, on About and in a notification (#335); values-ru and values-iw have them too -->
     <string name="updates_title">Updates</string>
     <string name="updates_available">Typegrain %1$s is out</string>

@@ -14,6 +14,11 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
  *   message only when it is one of the app's fixed texts; any other message becomes [REMOVED]. Of
  *   an error it keeps the class and the frames, never the message, which can quote any text.
  *
+ * The same allowlist makes the debug logs that leave the phone through the crash relay (#336):
+ * "Anonymous typing stats" are events through [event] ([Mode.ANON]); "Also send corrected words" adds,
+ * through [Mode.WORDS], the typed and corrected words of a correction or an undo, each only when it
+ * is a common word of the language's own dictionary ([CommonWords]).
+ *
  * Pure logic, so it is tested on the JVM; it reads JSON with its own small reader, as org.json is
  * not there in JVM tests.
  */
@@ -28,6 +33,40 @@ object DumpScrubber {
         NAME,
         /** A pressed key: kept as its class only ([keyClass]). */
         KEY,
+        /** A list: kept as its number of items only. */
+        COUNT,
+        /** A short list of word lengths, such as the parts of a merged word: dropped unless all are. */
+        LENGTHS,
+        /** The app's own version, `1.2.3 (build 10203)` (CrashCatcher.version): nothing else passes. */
+        VERSION,
+    }
+
+    /** What a debug log keeps of the words (#336). */
+    enum class Mode {
+        /** No words at all: "Anonymous typing stats", and every crash dump. */
+        ANON,
+        /** [ANON] plus the words of [WORD_FIELDS], common dictionary words only: "Also send corrected words". */
+        WORDS,
+    }
+
+    /** Whether [word] (lower case, letters only) is a common word of [lang]'s built-in dictionary. */
+    fun interface CommonWords {
+        fun isCommon(lang: String, word: String): Boolean
+
+        companion object {
+            /** No word is common: every word becomes its length. */
+            val NONE = CommonWords { _, _ -> false }
+        }
+    }
+
+    /** How a word field of [WORD_FIELDS] is kept. */
+    enum class WordKind {
+        /** A word, or words split by spaces: each kept only when common, else its length. */
+        WORD,
+        /** A list of words, each as [WORD]. */
+        WORDS,
+        /** The corrector's candidates, `[[word, kind, score, cost], ...]`: the first [MAX_CANDIDATES], each word as [WORD]. */
+        CANDIDATES,
     }
 
     private val N = Kind.NUMBER
@@ -43,7 +82,8 @@ object DumpScrubber {
      * app's package name) are never listed.
      */
     val FIELDS: Map<String, Map<String, Kind>> = mapOf(
-        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N),
+        // row: which row a letter key is in (debug.WordFree, #336), never which letter.
+        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID),
         // Where a slow key's time went, and the phone's state on the first one (#292): numbers and names only.
         "slow_key" to mapOf(
             "k" to Kind.KEY, "ms" to N, "wait" to N,
@@ -60,7 +100,9 @@ object DumpScrubber {
         "emoji_after" to mapOf(LANG),
         "suggest" to mapOf("fragment" to B, LANG),
         "phrase" to mapOf(LANG),
-        "pick" to mapOf(LANG),
+        // A suggestion picked (#336): the typed word's length and how far the pick is from it. n: the
+        // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
+        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
         "picture_art" to mapOf("action" to ID, "mode" to ID, "width" to N, "codeBlock" to B, "chars" to N),
         "picture_art_failed" to mapOf("error" to ID),
@@ -87,24 +129,58 @@ object DumpScrubber {
         "pick_up" to mapOf("undone" to B, LANG),
         "undo_kept" to mapOf(LANG),
         "punct_glue" to mapOf("spaces" to N, LANG),
-        "undo" to mapOf(LANG),
+        "undo" to mapOf("len" to N, "edits" to N, LANG),
+        // len: the typed word's length; edits: from typed to committed; candidates: how many (#336).
         "word" to mapOf(
-            "corrected" to B, "why" to ID, "checked" to B, "known" to B,
-            "typedScore" to N, "ms" to N, LANG,
+            "len" to N, "edits" to N, "corrected" to B, "why" to ID, "checked" to B, "known" to B,
+            "typedScore" to N, "candidates" to Kind.COUNT, "ms" to N,
+            // The kind of slip a correction fixed and where in the word (debug.WordFree, #336).
+            "slip" to ID, "slipAt" to N, "n" to N, LANG,
         ),
-        "contraction" to mapOf(LANG),
-        "merge" to mapOf(LANG),
-        "dash_join" to mapOf(LANG),
+        "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        "dash_join" to mapOf("n" to N, LANG),
         "learn_undo" to mapOf(LANG),
         "learn_word" to mapOf("count" to N, LANG),
-        "learn_revert" to mapOf(LANG),
-        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, LANG),
+        "learn_revert" to mapOf("len" to N, "n" to N, LANG),
+        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // The app version the file was written by: it is sent with the file, perhaps after an update.
+        "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
+        "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),
     )
+
+    /** Candidates kept per word event at [Mode.WORDS]. */
+    const val MAX_CANDIDATES = 3
+
+    private val W = WordKind.WORD
+
+    /**
+     * [Mode.WORDS] (#336): the word fields kept, only in the events where the engine acted or the
+     * user disagreed with it: a correction made ([actedOn]), an undo, a learned word taken back or
+     * fixed, a suggestion picked. Never kept: context words, field text, the strip's shown words,
+     * the clipboard, phrases, the app's package name; nor any word of an event with a capital in a
+     * word the user typed or kept, or with the learner's `capital` flag (its words are logged in lower
+     * case).
+     */
+    val WORD_FIELDS: Map<String, Map<String, WordKind>> = mapOf(
+        "word" to mapOf("typed" to W, "committed" to W, "candidates" to WordKind.CANDIDATES),
+        "contraction" to mapOf("typed" to W, "committed" to W),
+        "merge" to mapOf("parts" to WordKind.WORDS, "merged" to W),
+        "undo" to mapOf("committed" to W, "restored" to W),
+        "learn_undo" to mapOf("restored" to W, "learned" to W),
+        "learn_revert" to mapOf("typed" to W, "corrected" to W),
+        "learn_fix" to mapOf("typed" to W, "committed" to W, "final" to W),
+        "pick" to mapOf("typed" to W, "picked" to W),
+    )
+
+    /** A word event keeps its words only when it was corrected; the other events of [WORD_FIELDS] always. */
+    private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean =
+        name != "word" || (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
 
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(
         "ChangeLog", "ClipStore", "CorrectorRepository", "CrashCatcher", "CrashRelay", "DebugLog",
-        "DebugSync", "KeySounds", "LlmKeyboardService", "LogSharing", "OpenSource", "TokenStore", "TypegrainLlm",
+        "DebugSync", "KeySounds", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore", "TypegrainLlm",
     )
 
     /** The classes a key is reported as, besides the names of the keyboard's own keys. */
@@ -139,23 +215,98 @@ object DumpScrubber {
     /** [lines] of debug events with their words taken out; a line that is not an event is dropped. */
     fun events(lines: List<String>): List<String> = lines.mapNotNull(::event)
 
-    /** One debug event's JSON line with only its allowed fields, or null when it cannot be read. */
-    fun event(line: String): String? {
+    /**
+     * One debug event's JSON line with only its allowed fields, or null when it cannot be read. At
+     * [Mode.WORDS], the fields of [WORD_FIELDS] keep the words [common] calls common, and the length
+     * of any other word, as a number.
+     */
+    fun event(line: String, mode: Mode = Mode.ANON, common: CommonWords = CommonWords.NONE): String? {
         val fields = JsonLine.read(line) ?: return null
         val name = (fields["e"] as? JsonLine.Value.Text)?.text ?: return null
         if (!EVENT_NAME.matches(name)) return null
         val allowed = FIELDS[name].orEmpty()
+        val wordFields = if (mode == Mode.WORDS && actedOn(name, fields)) WORD_FIELDS[name].orEmpty() else emptyMap()
+        val lang = (fields["lang"] as? JsonLine.Value.Text)?.text?.takeIf { NAME.matches(it) }
+        // A capital in a word the user typed or kept, or the learner's flag for one its lower-case words had
+        // ("Mark" edited to "Park" is logged "mark", "park"): every word of the event is sent as its
+        // length, the candidates' too (the corrector may give "mark" for "Mrak").
+        // A flag that is not plainly false counts as true.
+        val flagged = fields["capital"]?.let { (it as? JsonLine.Value.Raw)?.token != "false" } == true
+        val capital = wordFields.any { (key, kind) -> fields[key]?.let { capitalIn(kind, it) } == true }
+        val words = if (flagged || capital) CommonWords.NONE else common
         return buildString {
             append('{')
             (fields["t"] as? JsonLine.Value.Raw)?.takeIf { NUMBER.matches(it.token) }?.let { append("\"t\":").append(it.token).append(',') }
             append("\"e\":\"").append(name).append('"')
             fields.forEach { (key, value) ->
-                val kept = allowed[key]?.let { keep(it, value) } ?: return@forEach
+                val kept = wordFields[key]?.let { keepWords(it, value, lang, words) }
+                    ?: allowed[key]?.let { keep(it, value) }
+                    ?: return@forEach
                 append(",\"").append(key).append("\":").append(kept)
             }
             append('}')
         }
     }
+
+    /** [value] of a word field as it is written in the log, or null when it is not of [kind]. */
+    private fun keepWords(kind: WordKind, value: JsonLine.Value, lang: String?, common: CommonWords): String? = when (kind) {
+        WordKind.WORD -> word(value, lang, common)
+        WordKind.WORDS -> (value as? JsonLine.Value.Items)?.items?.mapNotNull { word(it, lang, common) }?.joinToString(",", "[", "]")
+        WordKind.CANDIDATES -> (value as? JsonLine.Value.Items)?.items?.take(MAX_CANDIDATES)?.mapNotNull { candidate(it, lang, common) }
+            ?.joinToString(",", "[", "]")
+    }
+
+    /** One candidate, `[word, kind, score, cost]`, with its word as [word] and the rest as names and numbers. */
+    private fun candidate(value: JsonLine.Value, lang: String?, common: CommonWords): String? {
+        val parts = (value as? JsonLine.Value.Items)?.items ?: return null
+        val text = parts.firstOrNull()?.let { word(it, lang, common) } ?: return null
+        val rest = parts.drop(1).map { keep(Kind.NAME, it) ?: keep(Kind.NUMBER, it) ?: "null" }
+        return (listOf(text) + rest).joinToString(",", "[", "]")
+    }
+
+    /**
+     * A word field's text: each space-separated word kept only when it is lower case, letters only
+     * (no digit, @, dot or slash: no number, address or link) and common in [lang]; any other word
+     * becomes its length, a number. A word with a capital letter is never kept: it may be a name, and
+     * the log does not say whether it began a sentence. A number already there (a length) stays.
+     */
+    private fun word(value: JsonLine.Value, lang: String?, common: CommonWords): String? = when (value) {
+        is JsonLine.Value.Raw -> value.token.takeIf { LENGTH.matches(it) }
+        is JsonLine.Value.Text -> value.text.split(' ').map { oneWord(it, lang, common) }
+            .let { if (it.size == 1) it[0] else it.joinToString(",", "[", "]") }
+        // Several words as a line scrubbed before leaves them ("a lot": ["a","lot"]): each item is
+        // checked again, as one word or a length; anything else drops the whole field.
+        is JsonLine.Value.Items -> value.items.takeIf { it.isNotEmpty() }?.map { item ->
+            when (item) {
+                is JsonLine.Value.Raw -> item.token.takeIf { LENGTH.matches(it) } ?: return null
+                is JsonLine.Value.Text -> item.text.takeIf { ' ' !in it }?.let { oneWord(it, lang, common) } ?: return null
+                else -> return null
+            }
+        }?.joinToString(",", "[", "]")
+        else -> null
+    }
+
+    /**
+     * A word the user typed or kept, in [value] (a word field of [kind]), has an upper-case or
+     * title-case letter. Not the candidates: they are the dictionary's words, written as it has them.
+     */
+    private fun capitalIn(kind: WordKind, value: JsonLine.Value): Boolean = when (kind) {
+        WordKind.WORD, WordKind.WORDS -> hasCapital(value)
+        WordKind.CANDIDATES -> false
+    }
+
+    /** [value] is text, or a list of texts, with an upper-case or title-case letter. */
+    private fun hasCapital(value: JsonLine.Value): Boolean = when (value) {
+        is JsonLine.Value.Text -> value.text.any { it.isUpperCase() || it.isTitleCase() }
+        is JsonLine.Value.Items -> value.items.any(::hasCapital)
+        else -> false
+    }
+
+    /** One word ([word]): kept when lower-case letters only and common in [lang], otherwise its length. */
+    private fun oneWord(w: String, lang: String?, common: CommonWords): String =
+        if (lang != null && w.length <= MAX_WORD && WORD_SHAPE.matches(w) && w.none(Char::isUpperCase) && w.none(Char::isTitleCase) &&
+            common.isCommon(lang, w)
+        ) "\"$w\"" else w.length.toString()
 
     /** The value as it is written in the dump, or null when it is not of [kind]. */
     private fun keep(kind: Kind, value: JsonLine.Value): String? = when (kind) {
@@ -163,6 +314,11 @@ object DumpScrubber {
         Kind.BOOLEAN -> (value as? JsonLine.Value.Raw)?.token?.takeIf { it == "true" || it == "false" }
         Kind.NAME -> (value as? JsonLine.Value.Text)?.text?.takeIf { NAME.matches(it) }?.let { "\"$it\"" }
         Kind.KEY -> (value as? JsonLine.Value.Text)?.text?.let { "\"${keyClass(it)}\"" }
+        // A count already made (a line scrubbed before) stays as it is.
+        Kind.COUNT -> (value as? JsonLine.Value.Items)?.items?.size?.toString() ?: (value as? JsonLine.Value.Raw)?.token?.takeIf { COUNT_TOKEN.matches(it) }
+        Kind.LENGTHS -> (value as? JsonLine.Value.Items)?.items?.takeIf { it.size <= MAX_LENGTHS }
+            ?.map { (it as? JsonLine.Value.Raw)?.token?.takeIf(LENGTH::matches) ?: return null }?.joinToString(",", "[", "]")
+        Kind.VERSION -> (value as? JsonLine.Value.Text)?.text?.takeIf { APP_VERSION.matches(it) }?.let { "\"$it\"" }
     }
 
     /**
@@ -263,8 +419,19 @@ object DumpScrubber {
 
     private val PART = Regex("(${Regex.escape(CrashDump.EVENTS_TITLE)}|${Regex.escape(CrashDump.LOG_TITLE)}) \\((\\d+)\\)")
     private val EVENT_NAME = Regex("[a-z][a-z0-9_]{0,63}")
+    /** A count ([Kind.COUNT]): a small whole number. */
+    private val COUNT_TOKEN = Regex("0|[1-9]\\d{0,5}")
     private val NAME = Regex("[A-Za-z][A-Za-z0-9_.-]{0,39}")
+    /** [Kind.VERSION]: a version name of digits, letters, dots and dashes, then its build number. */
+    private val APP_VERSION = Regex("[0-9][0-9A-Za-z.+-]{0,39} \\(build [0-9]{1,12}\\)|unknown")
     private val NUMBER = Regex("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?")
+    /** A word's length, what a word not kept becomes. */
+    private val LENGTH = Regex("0|[1-9]\\d{0,3}")
+    /** Letters, with an apostrophe or a hyphen only between them ("don't", "из-за"). */
+    private val WORD_SHAPE = Regex("\\p{L}+(?:['\u2019-]\\p{L}+)*")
+    private const val MAX_WORD = 40
+    /** The most lengths a [Kind.LENGTHS] list keeps: a merge of more parts than this is dropped. */
+    private const val MAX_LENGTHS = 8
     /** `12-11 10:15:30.123  1234  5678 W Tag     : message`, the threadtime format. */
     private val LOG_LINE = Regex("((\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\s+(\\d+)\\s+(\\d+)\\s+[VDIWEFA]\\s+([^:]*?)\\s*: ?)(.*)")
     /** A stack frame, `at a.b.C.m(C.kt:12)`: strict, so the rest of a message cannot pass for one. */
@@ -299,11 +466,12 @@ object DumpScrubber {
         val step = Placeholder.CIPHER_STEP.pattern
         listOf(
             Regex.escape(REMOVED),
-            // ChangeLog, DebugLog, DebugSync
+            // ChangeLog, DebugLog, DebugSync, RelayLogs
             "no change notes in this build",
             "cannot read the change notes",
             "cannot write the debug log",
-            "upload failed",
+            "logs not sent",
+            "relay consent not saved: a log from before it could not be held back",
             "update check failed",
             // TokenStore
             "Token key not usable \\($error\\); sealing with a new key",
@@ -367,6 +535,9 @@ internal object JsonLine {
     sealed interface Value {
         data class Text(val text: String) : Value
         data class Raw(val token: String) : Value
+        /** An array, with its values. */
+        data class Items(val items: List<Value>) : Value
+        /** An object inside the line: only skipped. */
         data object Nested : Value
     }
 
@@ -403,8 +574,26 @@ internal object JsonLine {
 
         private fun value(): Value = when (peek()) {
             '"' -> Value.Text(string())
-            '{', '[' -> Value.Nested.also { skipNested() }
+            '[' -> items()
+            '{' -> Value.Nested.also { skipNested() }
             else -> Value.Raw(token())
+        }
+
+        private fun items(): Value.Items {
+            expect('[')
+            val out = mutableListOf<Value>()
+            skipSpace()
+            if (peek() == ']') return Value.Items(out).also { i++ }
+            while (true) {
+                skipSpace()
+                out.add(value())
+                skipSpace()
+                when (next()) {
+                    ',' -> continue
+                    ']' -> return Value.Items(out)
+                    else -> fail()
+                }
+            }
         }
 
         private fun token(): String {
