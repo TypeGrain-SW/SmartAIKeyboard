@@ -52,6 +52,32 @@ class OneHandedTest {
     }
 
     @Test
+    fun `off, a row wider than the keys may be puts them in the middle (#264)`() {
+        // A turned tablet: a 2536 px row, keys at most 1620 px wide.
+        val split = OneHanded.split(OneHandedMode.OFF, 2536, 2f, maxKeysPx = 1620)
+        assertEquals(1620, split.keysPx)
+        assertEquals(0, split.stripPx)
+        assertEquals("the room beside the keys, half on each side", 2536 - 1620, split.sparePx)
+        assertEquals("letters are rated against the narrower keys", 1620, split.keysWidthPx)
+        assertEquals("810 dp: wider than a phone, the bottom keys keep their size", 1f, split.bottomKeyScale, 0f)
+        // A row the keys fit in is laid out as before.
+        val upright = OneHanded.split(OneHandedMode.OFF, 1080, 3f, maxKeysPx = 2430)
+        assertEquals(OneHanded.split(OneHandedMode.OFF, 1080, 3f), upright)
+        assertEquals(0, upright.sparePx)
+    }
+
+    @Test
+    fun `one-handed keys stay within the cap too, docked to their side (#264)`() {
+        // The cap is wider than one-handed keys on every screen at the default look: nothing changes.
+        assertEquals(OneHanded.split(OneHandedMode.RIGHT, 2536, 2f), OneHanded.split(OneHandedMode.RIGHT, 2536, 2f, maxKeysPx = 1620))
+        // A cap narrower than one thumb's reach narrows the keys; the strip takes the rest, no room is spare.
+        val split = OneHanded.split(OneHandedMode.LEFT, 2536, 2f, maxKeysPx = 600)
+        assertEquals(600, split.keysPx)
+        assertEquals(2536 - 600, split.stripPx)
+        assertEquals(0, split.sparePx)
+    }
+
+    @Test
     fun `an upright phone keeps 80 percent for the keys`() {
         // 360 dp at 3 px per dp.
         val right = OneHanded.split(OneHandedMode.RIGHT, 1080, 3f)
