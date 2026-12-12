@@ -173,6 +173,8 @@ class Corrector(
         MARGIN("margin"),
         /** A dictionary word with no context to judge it, or one the user kept. */
         KNOWN("known"),
+        /** A word drawn out on purpose by repeating its last letter ("nooo", "Даняяя", [stretchedBase], #346). */
+        STRETCHED("stretched"),
     }
 
     data class Result(
@@ -255,6 +257,8 @@ class Corrector(
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lowercase()
         if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w)) return false
+        // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
+        if (source in LEARNED_BY_USE && stretchedBase(w) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
         if (added) {
             changes.incrementAndGet()
@@ -307,6 +311,12 @@ class Corrector(
      * keeps only such words in the log.
      */
     fun isCommon(word: String): Boolean = (lexicon.rank(word) ?: Int.MAX_VALUE) < COMMON_WORDS
+
+    /**
+     * The word [word] draws out by repeating its last letter ("nooo" -> "no", "Даняяя" -> "даня"),
+     * in lower case; null when it is not a drawn-out word. The rule is [Stretch]'s (#346).
+     */
+    fun stretchedBase(word: String): String? = Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -457,7 +467,10 @@ class Corrector(
         val common = if (!known || kept || nameLike) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
+        // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
+        val stretched = stretchedBase(lower)
         val pick = when {
+            stretched != null -> Pick(null, Kept.STRETCHED)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
@@ -481,8 +494,16 @@ class Corrector(
             else -> commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript)
         }
         val auto = pick.text
-        // A far more common word one key away leads the strip even where it does not replace the word.
-        val strip = if (common == null || auto != null) ranked else listOf(common) + ranked.filter { it !== common }
+        val strip = when {
+            // The word drawn out leads the strip, for a user who did not mean to draw it out.
+            stretched != null -> listOf(
+                ranked.firstOrNull { it.text == stretched }
+                    ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
+            ) + ranked.filter { it.text != stretched }
+            // A far more common word one key away leads the strip even where it does not replace the word.
+            common == null || auto != null -> ranked
+            else -> listOf(common) + ranked.filter { it !== common }
+        }
         val shown = strip.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
         val abbreviation = abbreviationOf(typed, lower)
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
@@ -1105,6 +1126,9 @@ class Corrector(
          * everyday vocabulary, well short of the rare words and names further down the list.
          */
         const val COMMON_WORDS = 20_000
+
+        /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
+        private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
         private const val MAX_SUB_COST = 4.0
         /** Even a touch right on the border between two keys costs a little. */
         private const val MIN_TOUCH_SUB_COST = 0.15

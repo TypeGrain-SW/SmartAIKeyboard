@@ -116,6 +116,33 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `a drawn-out word kept counts as the word it draws out (#346)`() {
+        commit("ну")
+        commit("дааа")
+        learner.finish("Ну дааа")
+        assertEquals(1.0, model.wordCount("да"), 0.0)
+        assertEquals(0.0, model.wordCount("дааа"), 0.0)
+        assertTrue(model.pairBonus("ну", "да") > 0)
+    }
+
+    @Test
+    fun `a drawn-out name kept three times teaches the name, not its drawn-out spelling (#346)`() {
+        repeat(3) {
+            commit("Даняяя")
+            learner.finish("Даняяя")
+        }
+        assertTrue(ru.isKnown("даня"))
+        assertFalse("даняяя" in ru.learnedWords())
+    }
+
+    @Test
+    fun `an undone correction of a drawn-out word does not learn it (#346)`() {
+        commit("Баа", "Ба", corrected = true)
+        learner.finish("Баа") // reverted by hand
+        assertFalse("баа" in ru.learnedWords())
+    }
+
+    @Test
     fun `kept words count as the user's words and pairs`() {
         commit("клод")
         commit("ты")

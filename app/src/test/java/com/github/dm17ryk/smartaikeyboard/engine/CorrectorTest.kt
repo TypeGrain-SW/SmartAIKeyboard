@@ -137,7 +137,8 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
         assertEquals(Corrector.Kept.NO_CANDIDATE, en.correct("zxqv").kept)
         assertNull(en.correct("hrllo").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known"),
+        assertEquals(Corrector.Kept.STRETCHED, en.correct("nooo").kept)
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched"),
             Corrector.Kept.entries.map { it.tag })
     }
 

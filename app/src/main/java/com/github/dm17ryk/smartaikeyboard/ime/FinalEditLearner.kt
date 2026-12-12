@@ -192,21 +192,23 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /** A word the user kept. */
     private fun keep(entry: Entry, word: String, previous: String?, model: PersonalModel) {
         val w = entry.word
-        model.learnWord(previous, word)
-        val typed = w.typed.lowercase()
         val c = dictionaryOf(entry)
+        // A drawn-out word ("дааа", "Даняяя") counts as the word it draws out, never as a new one (#346).
+        val counted = c?.stretchedBase(word) ?: word
+        model.learnWord(previous, counted)
+        val typed = w.typed.lowercase()
         // A word learned as it was committed (an undo, the pick that added it) started at one use.
-        if (!w.undoLearned && !w.pickLearned) noteUsed(entry, word)
+        if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
         if (w.corrected || w.picked || typed != word || c == null) return
-        if (c.isKnown(word)) {
+        if (c.isKnown(counted)) {
             // The letters landed where the user meant them: learn their touch points.
             val touches = w.touches
             if (touches != null && touches.size == word.length) {
                 word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it) } }
             }
-        } else if (model.wordCount(word) >= AUTO_LEARN_COUNT) {
-            c.addUserWord(word, WordSource.TYPED)
-            trace("learn_word", listOf("word" to word, "count" to model.wordCount(word)))
+        } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT) {
+            c.addUserWord(counted, WordSource.TYPED)
+            trace("learn_word", listOf("word" to counted, "count" to model.wordCount(counted)))
         }
     }
 
