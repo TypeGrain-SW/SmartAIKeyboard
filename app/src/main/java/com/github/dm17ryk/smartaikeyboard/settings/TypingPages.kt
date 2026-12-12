@@ -54,6 +54,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Double space types a period", style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
         addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
+        addLongPressByUse(ctx)
         addStartLanguage(ctx)
         addOneHanded(ctx)
         addIncognito(ctx)
@@ -61,6 +62,13 @@ fun typingPage(host: SettingsHost): PageContent {
         addToolbar(ctx)
     }
     return PageContent(root)
+}
+
+/** The long-press option picked most comes first (#120); the keyboard reads it at each long press. */
+private fun LinearLayout.addLongPressByUse(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    addView(ctx.switch(ctx.getString(R.string.long_press_by_use), prefs.longPressByUse) { prefs.longPressByUse = it })
+    addView(ctx.note(ctx.getString(R.string.long_press_by_use_note)))
 }
 
 /** Incognito (#36): the same switch as the Incognito tool on the keyboard. */

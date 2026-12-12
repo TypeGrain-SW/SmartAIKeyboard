@@ -192,6 +192,12 @@ class LlmKeyboardService : InputMethodService() {
         val sysLang = resources.configuration.locales[0].language
         currentLangIndex = languages.indexOfFirst { it.label.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
+        // The long-press option picked most comes first (#120), counted only where the field may learn.
+        dyn.longPressOrder = PickedFirstOrder(
+            LongPressPicks.of(this),
+            enabled = { typingPrefs.longPressByUse },
+            counting = { session.learningEnabled },
+        )
 
         // провайдер подписей языков для бабла на пробеле
         dyn.langPeekProvider = {
