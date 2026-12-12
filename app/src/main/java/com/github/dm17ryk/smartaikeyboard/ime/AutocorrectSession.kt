@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
+import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
@@ -39,7 +40,7 @@ interface TextTarget {
  * - An accidental space inside a word ("пр ивет") is undone when the next word finishes, and a
  *   space or a dash typed for a hyphen ("кто то", "кто–то") becomes the dictionary's hyphen.
  * - Backspace right after an auto-correction restores what was typed; the word is remembered once
- *   the user keeps it.
+ *   the user keeps it, if an earlier message confirmed it ([LearnRule], #89).
  * - A letter or Backspace right at the end of a word already in the field picks the whole word up
  *   again, so it is suggested for and corrected like a typed word.
  * - The word before the current one (read from the editor) is passed to the corrector as context.
@@ -295,14 +296,35 @@ class AutocorrectSession(
     /** How many journal entries the word being committed replaces (see [replacesUndone]); clears it. */
     private fun takeReplaces(): Int = (if (replacesUndone) 1 else 0).also { replacesUndone = false }
 
-    /** The text an undo restored is kept: learn the word now (see [onUndone]). */
+    /** The text an undo restored is kept: learn the word now, when that confirms it (see [onUndone], [learnConfirmed]). */
     private fun keepRestored() {
         val r = restored ?: return
         restored = null
-        val learned = r.learnWord?.takeIf { learningEnabled && corrector()?.addUserWord(it, WordSource.UNDO, inUse = true) == true }
+        val learned = r.learnWord?.takeIf { learningEnabled && learnConfirmed(it, WordSource.UNDO) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         onUndone(r.text, learned)
     }
+
+    /**
+     * The user insists on [word] as it is put in (an undo kept, the typed word picked). A word the
+     * dictionary knows is kept as typed at once ("usa" left alone after "USA" was undone). An
+     * unknown word joins the user's words only when it looks like a word and was kept in an earlier
+     * message too ([LearnRule], #89): one such event is not enough, the user may fix the word right
+     * after, or it may be key mashing. Returns whether it was added.
+     */
+    private fun learnConfirmed(word: String, source: WordSource): Boolean {
+        val c = corrector() ?: return false
+        val usesBefore = c.personal?.wordCount(word.lowercase()) ?: 0.0
+        return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
+    }
+
+    /**
+     * The user is picking exactly the word being typed from the suggestions ("this is a real word"):
+     * adds it to their words when that confirms it ([learnConfirmed]). Never a fragment of a word
+     * ([continuesText]), nor in private fields. Call before [pick]; returns whether it was added.
+     */
+    fun learnTypedPick(): Boolean =
+        learningEnabled && correctionEnabled && word.isNotEmpty() && !attached && learnConfirmed(currentWord, WordSource.PICKED)
 
     fun onSpace() {
         keepRestored()

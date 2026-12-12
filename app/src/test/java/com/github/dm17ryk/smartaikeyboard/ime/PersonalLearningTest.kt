@@ -63,8 +63,11 @@ class PersonalLearningTest {
     fun `reverting a correction keeps the typed word and makes the keyboard gentler`() {
         commit("привкт", "привет", corrected = true)
         learner.finish("привкт")
-        assertTrue(ru.isKnown("привкт"))
         assertTrue(model.boldness < 0)
+        assertFalse(ru.isKnown("привкт")) // one revert is not enough to learn an unknown word (#89)
+        commit("привкт", "привет", corrected = true)
+        learner.finish("привкт") // the next message confirms it
+        assertTrue(ru.isKnown("привкт"))
     }
 
     @Test
@@ -207,10 +210,12 @@ class PersonalLearningTest {
 
     @Test
     fun `a correction deleted and the original typed again counts as reverted`() {
-        commit("привкт", "привет", corrected = true)
-        commit("привкт")
-        learner.finish("привкт")
-        assertTrue(model.boldness < 0)
+        repeat(2) { // twice: one message does not confirm an unknown word (#89)
+            commit("привкт", "привет", corrected = true)
+            commit("привкт")
+            learner.finish("привкт")
+            assertTrue(model.boldness < 0)
+        }
         assertTrue(ru.isKnown("привкт"))
     }
 

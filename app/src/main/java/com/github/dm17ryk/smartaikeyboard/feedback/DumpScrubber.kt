@@ -92,6 +92,7 @@ object DumpScrubber {
             "thermal" to ID, "powerSave" to B, "importance" to N, "foreground" to B,
         ),
         "keys_back" to mapOf("shown" to ID, "panelOpen" to B, "typing" to B),
+        "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
         "clip_history_paste" to mapOf("chars" to N, "pinned" to B),
         "field" to mapOf("inputType" to N, "imeOptions" to N, "restarting" to B),
@@ -127,6 +128,11 @@ object DumpScrubber {
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
+        // An entrance ended by its safety net (#286), and why it may not have ended by itself (#331).
+        "entrance_stall" to mapOf(
+            "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
+            "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+        ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
         "undo_kept" to mapOf(LANG),
@@ -144,8 +150,9 @@ object DumpScrubber {
         "dash_join" to mapOf("n" to N, LANG),
         "learn_undo" to mapOf(LANG),
         "learn_word" to mapOf("count" to N, LANG),
-        "learn_revert" to mapOf("len" to N, "n" to N, LANG),
-        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // added: the word joined the user's words (#89: only once an earlier message confirmed it).
+        "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
+        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "added" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         // The app version the file was written by: it is sent with the file, perhaps after an update.
         "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
         "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),

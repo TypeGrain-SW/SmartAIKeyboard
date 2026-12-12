@@ -66,13 +66,13 @@ P2 also needs a rewritten privacy policy (section 8 would be false) and a promin
 
 ## Not a Data safety question: self-updates
 
-Whatever the form says, Play's Device and Network Abuse policy does not let an app from Play update itself from another source, and `REQUEST_INSTALL_PACKAGES` is a restricted permission that this app has no allowed use for. Three code paths do it today:
+Whatever the form says, Play's Device and Network Abuse policy does not let an app from Play update itself from another source, and `REQUEST_INSTALL_PACKAGES` is a restricted permission that this app has no allowed use for. Three code paths do it in the debug and release builds; #180 leaves all three out of the Play build (`bundlePlay`), whose code is checked by CI (`tools/check_play_build.py`):
 
-| Path | Gate | What the Play build needs |
+| Path | Gate | In the Play build |
 |---|---|---|
-| Dev updates from GitHub (N8) | A saved GitHub token | #180: remove the token, the updater and both install permissions (`tools:node="remove"` in a Play manifest). |
-| Dev builds through the relay (N8a) | Debug mode, in a build signed with the dev key | #180. |
-| **Release updates from GitHub Releases (#335)** | `BuildConfig.RELEASE_UPDATES`, **true** in every release build unless it is built with `-PreleaseUpdates=false` (`app/build.gradle.kts`); `release.yml` does not pass it | Build the Play bundle with `-PreleaseUpdates=false`, and have #180's manifest check cover it. **Not in the data inventory yet**: it asks `api.github.com/repos/TypeGrain-SW/SmartAIKeyboard/releases` once a day and downloads the APK and its checksum (`update/ReleaseUpdates.kt`). |
+| Dev updates from GitHub (N8) | A saved GitHub token | Not compiled; both install permissions removed (`tools:node="remove"` in `app/src/play/AndroidManifest.xml`). |
+| Dev builds through the relay (N8a) | Debug mode, in a build signed with the dev key | Not compiled (#180). |
+| **Release updates from GitHub Releases (#335)** | `BuildConfig.RELEASE_UPDATES`, **true** in every release build unless it is built with `-PreleaseUpdates=false` (`app/build.gradle.kts`) | Not compiled, and `RELEASE_UPDATES` is false (#180). **Not in the data inventory yet**: it asks `api.github.com/repos/TypeGrain-SW/SmartAIKeyboard/releases` once a day and downloads the APK and its checksum (`update/ReleaseUpdates.kt`). |
 
 ## Gaps found in docs/legal (for the lawyer review, not fixed here)
 

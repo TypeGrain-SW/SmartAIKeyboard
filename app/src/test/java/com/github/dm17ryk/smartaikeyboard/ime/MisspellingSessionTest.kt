@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Known misspellings put right while typing, with a space where the right form has one (#205). */
@@ -90,11 +92,17 @@ class MisspellingSessionTest {
     }
 
     @Test
-    fun `Delete restores the misspelling, and keeping it teaches it`() {
+    fun `Delete restores the misspelling, and keeping it teaches it once an earlier message kept it too`() {
         type("вобщем ")
         backspace()
         assertEquals("вобщем", editor.toString())
+        type(" ")
+        assertEquals("вобщем ", editor.toString())
+        assertFalse(ru.isKnown("вобщем")) // one undo is not enough (#89)
+        ru.personal = PersonalModel("ru").also { it.learnWord(null, "вобщем") } // kept in an earlier message
+        type("вобщем ")
+        backspace()
         type(" вобщем ")
-        assertEquals("вобщем вобщем ", editor.toString())
+        assertEquals("вобщем вобщем вобщем ", editor.toString())
     }
 }
