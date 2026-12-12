@@ -191,6 +191,10 @@ class Corrector(
         MARGIN("margin"),
         /** A dictionary word with no context to judge it, or one the user kept. */
         KNOWN("known"),
+        /** A word drawn out on purpose by repeating its last letter ("nooo", "Даняяя", [stretchedBase], #346). */
+        STRETCHED("stretched"),
+        /** A known abbreviation typed as it is written ("ИИ", "CSS"), not a typo of a word next to it. */
+        ABBREVIATION("abbreviation"),
     }
 
     data class Result(
@@ -273,6 +277,8 @@ class Corrector(
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lowercase()
         if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w)) return false
+        // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
+        if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
         if (added) {
             changes.incrementAndGet()
@@ -325,6 +331,16 @@ class Corrector(
      * keeps only such words in the log.
      */
     fun isCommon(word: String): Boolean = (lexicon.rank(word) ?: Int.MAX_VALUE) < COMMON_WORDS
+
+    /**
+     * The word [word] draws out by repeating its last letter ("nooo" -> "no", "Даняяя" -> "даня"),
+     * in lower case; null when it is not a drawn-out word. The rule is [Stretch]'s (#346). A known
+     * abbreviation ("ИИ", "ООО", "CSS") is never drawn out: [word] is as written, since one that is
+     * also an ordinary word is the abbreviation only in its capitals ([Abbreviations.isAbbreviation]).
+     */
+    fun stretchedBase(word: String): String? =
+        if (abbreviations.isAbbreviation(word)) null
+        else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -483,7 +499,12 @@ class Corrector(
         val common = if (!known || kept || nameLike) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
+        // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
+        val stretched = stretchedBase(typed)
         val pick = when {
+            stretched != null -> Pick(null, Kept.STRETCHED)
+            // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
+            abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
             misspelled != null -> Pick(misspelled)
             hyphenated != null && hyphenReplaces(lower, hyphenated, boldness) -> Pick(hyphenated)
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
@@ -509,8 +530,16 @@ class Corrector(
             else -> commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount)
         }
         val auto = pick.text
-        // A far more common word one key away leads the strip even where it does not replace the word.
-        val strip = if (common == null || auto != null) ranked else listOf(common) + ranked.filter { it !== common }
+        val strip = when {
+            // The word drawn out leads the strip, for a user who did not mean to draw it out.
+            stretched != null -> listOf(
+                ranked.firstOrNull { it.text == stretched }
+                    ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
+            ) + ranked.filter { it.text != stretched }
+            // A far more common word one key away leads the strip even where it does not replace the word.
+            common == null || auto != null -> ranked
+            else -> listOf(common) + ranked.filter { it !== common }
+        }
         val shown = (if (known) strip else withOneSlipWord(lower, strip)).take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
         val abbreviation = abbreviationOf(typed, lower)
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
@@ -1195,6 +1224,9 @@ class Corrector(
          * everyday vocabulary, well short of the rare words and names further down the list.
          */
         const val COMMON_WORDS = 20_000
+
+        /** How a word learned by itself can come about: [addUserWord] leaves a drawn-out word out of these (#346). */
+        private val LEARNED_BY_USE = setOf(WordSource.TYPED, WordSource.EDITED, WordSource.UNDO, WordSource.PICKED)
         private const val MAX_SUB_COST = 4.0
         /** Typing costs closer than this are the same cost (sums of the same steps in another order). */
         private const val COST_EPSILON = 1e-9

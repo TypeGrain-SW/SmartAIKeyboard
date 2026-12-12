@@ -27,6 +27,16 @@ class Abbreviations(val entries: List<Entry>) {
      */
     fun lookup(typed: String): Entry? = byKey[keyOf(typed)]
 
+    /**
+     * Whether [word], as written, is one of these abbreviations and not an ordinary word: any case of
+     * one that is never an ordinary word ("ии" is "ИИ"); one that also is ("ООО" and the drawn-out
+     * "ооо") only in the capitals it is written with.
+     */
+    fun isAbbreviation(word: String): Boolean {
+        val entry = lookup(word) ?: return false
+        return !entry.ambiguous || unmarked(word) == unmarked(entry.form)
+    }
+
     companion object {
         val EMPTY = Abbreviations(emptyList())
 
@@ -34,7 +44,9 @@ class Abbreviations(val entries: List<Entry>) {
         private const val MARKS = ".'\"׳״"
         private const val AMBIGUOUS = "?"
 
-        internal fun keyOf(word: String): String = word.lowercase().filterNot { it in MARKS }
+        internal fun keyOf(word: String): String = unmarked(word).lowercase()
+
+        private fun unmarked(word: String): String = word.filterNot { it in MARKS }
 
         fun load(reader: BufferedReader): Abbreviations = Abbreviations(
             reader.lineSequence()
