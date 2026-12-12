@@ -1,0 +1,298 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import com.github.dm17ryk.smartaikeyboard.ime.AutocorrectSession
+import com.github.dm17ryk.smartaikeyboard.ime.TextTarget
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Proper nouns typed in lower case get their capitals (#370): countries, cities, companies, people's
+ * names, and in English weekdays, months, languages and nationalities. Words that are also ordinary
+ * words are only offered. Real names of countries, cities and companies from the app's lists
+ * (assets/names); made-up words for the rules themselves.
+ */
+class ProperNounsTest {
+
+    private val en = TestData.corrector("en", withNames = true)
+    private val ru = TestData.corrector("ru", withNames = true)
+
+    // ------------------------------------------------------------ the lists
+
+    @Test
+    fun `english and russian have a list, hebrew has no letter case and none`() {
+        assertTrue(TestData.properNouns("en").size >= 1000)
+        assertTrue(TestData.properNouns("ru").size >= 500)
+        assertFalse(File(TestData.moduleDir, "src/main/assets/names/he.txt").exists())
+    }
+
+    @Test
+    fun `every listed form is a dictionary word, and every entry has a capital`() {
+        for (lang in listOf("en", "ru")) {
+            val lexicon = TestData.lexicon(lang)
+            val file = File(TestData.moduleDir, "src/main/assets/names/$lang.txt")
+            val forms = file.readLines(Charsets.UTF_8).map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+                .map { it.split(' ')[0] }
+            for (form in forms) {
+                assertTrue("$lang: $form", form.any(Char::isUpperCase))
+                assertTrue("$lang: $form is not in the dictionary", lexicon.contains(form.lowercase()))
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ real names
+
+    @Test
+    fun `english names typed in lower case get their capitals`() {
+        for ((typed, name) in listOf(
+            "paris" to "Paris", "london" to "London", "germany" to "Germany", "japan" to "Japan",
+            "facebook" to "Facebook", "youtube" to "YouTube", "microsoft" to "Microsoft",
+        )) {
+            val result = en.correct(typed, "in")
+            assertEquals(typed, name, result.autoCorrection)
+            assertTrue(typed, result.name)
+            assertEquals("the strip leads with $name", name, result.suggestions.first().text)
+        }
+    }
+
+    @Test
+    fun `english capitalises weekdays, months, languages, nationalities and I`() {
+        for ((typed, name) in listOf(
+            "monday" to "Monday", "friday" to "Friday", "april" to "April", "september" to "September",
+            "english" to "English", "french" to "French", "russian" to "Russian", "american" to "American",
+            "i" to "I",
+        )) {
+            assertEquals(typed, name, en.correct(typed, "on").autoCorrection)
+        }
+    }
+
+    @Test
+    fun `russian names and their forms get their capitals, its weekdays, months and languages do not`() {
+        for ((typed, name) in listOf(
+            "москва" to "Москва", "москве" to "Москве", "россии" to "России", "париже" to "Париже",
+            "германии" to "Германии", "лондоне" to "Лондоне", "европы" to "Европы",
+        )) {
+            assertEquals(typed, name, ru.correct(typed, "в").autoCorrection)
+        }
+        for (word in listOf("понедельник", "пятницу", "апреле", "английский", "русский", "французский")) {
+            assertNull(word, ru.correct(word, "в").autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a typo of a name is corrected to the name with its capitals`() {
+        val result = en.correct("parsi", "in")
+        assertEquals("Paris", result.autoCorrection)
+        assertTrue(result.name)
+        assertEquals("Москве", ru.correct("москвк", "в").autoCorrection)
+    }
+
+    @Test
+    fun `words that are also ordinary words are never capitalised by themselves`() {
+        for (word in listOf("turkey", "apple", "bill", "may", "will", "march", "mark", "rose", "hope", "china", "polish")) {
+            val auto = en.correct(word, "the").autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+        for (word in listOf("надежда", "роза", "вера", "любовь", "том", "тому", "мир", "слава", "лев")) {
+            val auto = ru.correct(word, "и").autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+    }
+
+    @Test
+    fun `a name that is also an ordinary word is offered on the strip`() {
+        assertTrue("Turkey" in shownOnStrip(en.correct("turkey", "to")))
+        assertTrue("Чили" in shownOnStrip(ru.correct("чили", "в")))
+    }
+
+    @Test
+    fun `a name typed with its capital, or all in capitals, stays as typed`() {
+        assertNull(en.correct("Paris", "in").autoCorrection)
+        assertNull(en.correct("PARIS", "in").autoCorrection)
+        assertNull(ru.correct("Москве", "в").autoCorrection)
+    }
+
+    @Test
+    fun `at the start of a sentence the written form wins over the shifted letter`() {
+        assertEquals("YouTube", en.correct("Youtube", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `hebrew, which has no capitals, is unaffected`() {
+        val plain = TestData.corrector("he")
+        val named = TestData.corrector("he", withNames = true)
+        for (word in listOf("שלום", "ישראל", "תל", "אביב")) assertEquals(word, plain.correct(word), named.correct(word))
+    }
+
+    @Test
+    fun `without a list nothing changes`() {
+        assertNull(TestData.corrector("en").correct("paris", "in").autoCorrection)
+    }
+
+    // ------------------------------------------------------------ the user's choices
+
+    @Test
+    fun `the setting off leaves every word in the case typed`() {
+        val c = TestData.corrector("en", withNames = true)
+        c.capitalizeNames = false
+        assertNull(c.correct("paris", "in").autoCorrection)
+        assertTrue(c.correct("paris", "in").suggestions.none { it.text == "Paris" })
+        c.capitalizeNames = true
+        assertEquals("Paris", c.correct("paris", "in").autoCorrection)
+    }
+
+    @Test
+    fun `a name kept in lower case is only offered from then on`() {
+        val c = TestData.corrector("en", withNames = true)
+        c.addUserWord("paris", WordSource.UNDO)
+        val result = c.correct("paris", "in")
+        assertNull(result.autoCorrection)
+        assertTrue("Paris" in shownOnStrip(result))
+    }
+
+    @Test
+    fun `undoing a capitalisation keeps the word in lower case from then on`() {
+        val c = TestData.corrector("en", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        fun type(s: String) = s.forEach { if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
+
+        type("in paris ")
+        assertEquals("in Paris ", editor.toString())
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("in paris", editor.toString())
+        type(" and paris ")
+        assertEquals("in paris and paris ", editor.toString())
+        // Still offered on the strip, so it is one tap away.
+        assertTrue("Paris" in shownOnStrip(c.correct("paris", "and")))
+    }
+
+    @Test
+    fun `the debug log says a word was written as a name, and nothing more`() {
+        val c = TestData.corrector("en", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        val words = ArrayList<Map<String, Any?>>()
+        session.trace = { event, fields -> if (event == "word") words += fields.toMap() }
+        "in paris today ".forEach { if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
+        assertEquals("in Paris today ", editor.toString())
+        assertEquals(listOf(false, true, false), words.map { it["name"] })
+    }
+
+    @Test
+    fun `a contraction of I gets its capital`() {
+        val c = TestData.corrector("en", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        "i'm here ".forEach {
+            when (it) {
+                ' ' -> session.onSpace()
+                '\'' -> session.onSeparator("'")
+                else -> session.onLetter(it.toString())
+            }
+        }
+        assertEquals("I'm here ", editor.toString())
+    }
+
+    // ------------------------------------------------------------ the rules, with made-up words
+
+    private val madeUp = ProperNouns.load(
+        """
+        # made-up names
+        Zorvania
+        McQuibble
+        Florpa ?
+        """.trimIndent().reader().buffered(),
+    )
+
+    private fun result(typed: String, auto: String? = null, vararg suggestions: String) = Corrector.Result(
+        typed, suggestions.map { Corrector.Suggestion(it, 0.0, 1.0, Corrector.Kind.CORRECTION) }, auto, true, 0.0,
+        kept = if (auto == null) Corrector.Kept.KNOWN else null,
+    )
+
+    @Test
+    fun `a made-up name gets its written form, inner capitals included`() {
+        val r = madeUp.apply(result("zorvania", null, "zorvanian"), 3) { false }
+        assertEquals("Zorvania", r.autoCorrection)
+        assertNull(r.kept)
+        assertTrue(r.name)
+        assertEquals(listOf("Zorvania", "zorvanian"), r.suggestions.map { it.text })
+        assertEquals("McQuibble", madeUp.apply(result("mcquibble"), 3) { false }.autoCorrection)
+        assertEquals("McQuibble", madeUp.apply(result("Mcquibble"), 3) { false }.autoCorrection)
+    }
+
+    @Test
+    fun `a correction to a made-up name and the strip's names get their capitals`() {
+        val r = madeUp.apply(result("zorvanai", "zorvania", "zorvania", "zorvanian"), 3) { false }
+        assertEquals("Zorvania", r.autoCorrection)
+        assertEquals(listOf("Zorvania", "zorvanian"), r.suggestions.map { it.text })
+    }
+
+    @Test
+    fun `capitals of the user's own stay`() {
+        for (typed in listOf("ZORVANIA", "ZorVania", "Zorvania")) {
+            val r = result(typed)
+            assertEquals(typed, r, madeUp.apply(r, 3) { false })
+        }
+    }
+
+    @Test
+    fun `a made-up name that is also a word, or one the user kept, is only offered second`() {
+        val ambiguous = madeUp.apply(result("florpa", null, "flora", "floppy", "flop"), 3) { false }
+        assertNull(ambiguous.autoCorrection)
+        assertFalse(ambiguous.name)
+        assertEquals(listOf("flora", "Florpa", "floppy"), ambiguous.suggestions.map { it.text })
+        val kept = madeUp.apply(result("zorvania", null, "zorvanian"), 3) { it == "zorvania" }
+        assertNull(kept.autoCorrection)
+        assertEquals(Corrector.Kept.KNOWN, kept.kept)
+        assertEquals(listOf("zorvanian", "Zorvania"), kept.suggestions.map { it.text })
+    }
+
+    @Test
+    fun `a word that is no name is left as it was`() {
+        val r = result("blimp", "blip", "blip")
+        assertEquals(r, madeUp.apply(r, 3) { false })
+        assertEquals(r, ProperNouns.EMPTY.apply(r, 3) { false })
+    }
+
+    @Test
+    fun `an abbreviation put in stays as it is`() {
+        val r = result("zorvania", "ZORVANIA", "ZORVANIA")
+        assertNotEquals("Zorvania", madeUp.apply(r, 3) { false }.autoCorrection)
+    }
+
+    /**
+     * What the suggestion strip shows besides the typed word (LlmKeyboardService.renderSuggestions):
+     * with an auto-correction, it and the first other suggestion; otherwise the first two suggestions.
+     */
+    private fun shownOnStrip(result: Corrector.Result): List<String> {
+        val auto = result.autoCorrection
+        val others = result.suggestions.map { it.text }.filter { it != auto && it != result.typed }
+        return listOfNotNull(auto) + others.take(if (auto != null) 1 else 2)
+    }
+
+    /** Editor with the cursor at the end of the text. */
+    private class Editor : TextTarget {
+        private val text = StringBuilder()
+        private var composingStart = -1
+        override fun setComposing(text: CharSequence) {
+            clear()
+            composingStart = this.text.length
+            this.text.append(text)
+            if (text.isEmpty()) composingStart = -1
+        }
+        override fun commit(text: CharSequence) { clear(); this.text.append(text) }
+        override fun finishComposing() { composingStart = -1 }
+        override fun deleteBefore(count: Int) { text.setLength(maxOf(0, text.length - count)) }
+        override fun textBefore(count: Int): CharSequence = text.substring(maxOf(0, text.length - count))
+        private fun clear() {
+            if (composingStart >= 0) text.setLength(composingStart)
+            composingStart = -1
+        }
+        override fun toString() = text.toString()
+    }
+}

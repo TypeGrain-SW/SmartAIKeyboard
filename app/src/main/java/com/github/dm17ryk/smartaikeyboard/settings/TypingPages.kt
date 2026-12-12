@@ -51,6 +51,7 @@ fun typingPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.section("Typing"))
         addView(ctx.switch("Capitalize the start of sentences", style.autoCaps) { host.update(host.style.copy(autoCaps = it)) })
+        addCapitalizeNames(ctx)
         addView(ctx.switch("Double space types a period", style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
         addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
@@ -63,6 +64,13 @@ fun typingPage(host: SettingsHost): PageContent {
         addToolbar(ctx)
     }
     return PageContent(root)
+}
+
+/** Proper nouns get their capital letter (#370); the keyboard reads it each time it shows. */
+private fun LinearLayout.addCapitalizeNames(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    addView(ctx.switch(ctx.getString(R.string.capitalize_names), prefs.capitalizeNames) { prefs.capitalizeNames = it })
+    addView(ctx.note(ctx.getString(R.string.capitalize_names_note)))
 }
 
 /** The long-press option picked most comes first (#120); the keyboard reads it at each long press. */

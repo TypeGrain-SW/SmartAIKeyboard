@@ -57,6 +57,8 @@ object Languages {
         abbreviations: Abbreviations = Abbreviations.EMPTY,
         /** Known misspellings; [lexicon] must be loaded without them ([Lexicon.load]). */
         misspellings: Misspellings = Misspellings.EMPTY,
+        /** Proper nouns and their written forms (#370); [ProperNouns.EMPTY] for a language without case. */
+        properNouns: ProperNouns = ProperNouns.EMPTY,
     ): Corrector = Corrector(
         lexicon = lexicon,
         geometry = KeyGeometry(letterRows, shiftKey),
@@ -68,5 +70,6 @@ object Languages {
         abbreviations = abbreviations,
         hyphenParticles = hyphenParticles(lang),
         misspellings = misspellings,
+        properNouns = properNouns,
     )
 }

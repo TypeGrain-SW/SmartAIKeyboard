@@ -1293,7 +1293,7 @@ class LlmKeyboardService : InputMethodService() {
         session.autoCorrectEnabled = strength != AutocorrectStrength.OFF
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
-        correctors.configure(strength.boldness, typingPrefs.personalSuggestions)
+        correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
         reloadDictionaryIfChanged()
     }
 

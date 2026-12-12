@@ -40,6 +40,8 @@ class Corrector(
      * loaded without them ([Lexicon.load]), so they are unknown words that are never suggested.
      */
     private val misspellings: Misspellings = Misspellings.EMPTY,
+    /** Proper nouns and their written forms ("paris" -> "Paris", #370), given to every result ([named]). */
+    private val properNouns: ProperNouns = ProperNouns.EMPTY,
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -208,6 +210,8 @@ class Corrector(
         val typedScore: Double,
         /** Why [autoCorrection] is null (debug info); null when there is a correction. */
         val kept: Kept? = null,
+        /** [autoCorrection] is written as a proper noun ([ProperNouns], #370): the debug log's `name`. */
+        val name: Boolean = false,
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */
@@ -248,6 +252,15 @@ class Corrector(
     /** The user's autocorrect setting, added to the learned boldness: negative = gentler, positive = bolder. */
     @Volatile var strength: Double = 0.0
         set(value) { field = value; changes.incrementAndGet() }
+
+    /** The user's "Capitalize names" setting (#370): false leaves every word in the case typed. */
+    @Volatile var capitalizeNames: Boolean = true
+        set(value) { field = value; changes.incrementAndGet() }
+
+    /** [result] with its proper nouns written as names, unless the user turned that off (#370). */
+    private fun named(result: Result): Result =
+        if (!capitalizeNames) result
+        else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
 
     /** The model that shapes suggestions now, if any. */
     private val habits: PersonalModel? get() = personal?.takeIf { usePersonal }
@@ -376,11 +389,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return compute(typed, previous, touches)
+                    return named(compute(typed, previous, touches))
                 }
             }
         }
-        val task = FutureTask { compute(typed, previous, touches) }
+        val task = FutureTask { named(compute(typed, previous, touches)) }
         latest = request to task
         task.run()
         return await(task)

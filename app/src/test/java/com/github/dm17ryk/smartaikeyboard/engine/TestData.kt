@@ -84,11 +84,19 @@ object TestData {
     fun abbreviations(lang: String): Abbreviations =
         File(moduleDir, "src/main/assets/abbrev/$lang.txt").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
 
+    /** The app's proper-noun list of [lang] (assets/names, #370); empty for a language without one. */
+    fun properNouns(lang: String): ProperNouns = properNouns(File(moduleDir, "src/main/assets/names/$lang.txt"))
+
+    /** A proper-noun list file in the app's format; empty when there is none. */
+    fun properNouns(file: File): ProperNouns =
+        if (file.isFile) file.bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) } else ProperNouns.EMPTY
+
     fun corrector(
         lang: String,
         config: Corrector.Config = Corrector.Config(),
         withContext: Boolean = true,
         withAbbreviations: Boolean = false,
+        withNames: Boolean = false,
     ): Corrector =
         Languages.buildCorrector(
             lang, lexicon(lang), letterRows(lang), shiftKey(lang), config,
@@ -96,5 +104,6 @@ object TestData {
             if (withContext) bigrams(lang) else null,
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,
             misspellings(lang),
+            if (withNames) properNouns(lang) else ProperNouns.EMPTY,
         )
 }

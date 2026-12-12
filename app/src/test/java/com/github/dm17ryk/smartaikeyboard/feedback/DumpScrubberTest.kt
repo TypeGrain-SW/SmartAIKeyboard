@@ -337,6 +337,16 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `a word written as a name keeps the name flag, never the name`() {
+        assertEquals(
+            listOf("""{"t":1,"e":"word","len":6,"corrected":true,"name":true,"known":true,"lang":"en"}"""),
+            DumpScrubber.events(
+                listOf("""{"t":1,"e":"word","typed":"zorvia","len":6,"committed":"Zorvia","corrected":true,"name":true,"known":true,"lang":"en"}"""),
+            ),
+        )
+    }
+
+    @Test
     fun `a merge keeps its parts' lengths only when every one is a length, and a contraction its word's length`() {
         assertEquals(
             listOf(

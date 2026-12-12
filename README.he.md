@@ -156,7 +156,7 @@ git tag v0.2.0 && git push origin v0.2.0      # v0.2.0-beta.1 makes a pre-releas
 
 - **הנתונים שבאפליקציה** נשארים תחת הרישיונות שלהם, שמפורטים ב-[`NOTICE`](NOTICE) ומוצגים ב-**Settings > About**:
   - רשימות מילים: CC BY-SA 4.0;
-  - צמדי מילים מ-Tatoeba: CC BY 2.0 FR;
+  - צמדי מילים ושמות פרטיים מ-Tatoeba: CC BY 2.0 FR;
   - נתוני אימוג'י: Unicode License.
 - **השם Typegrain והלוגו** לא נכללים ברישיון הקוד. פורק (fork) חייב להשתמש בשם ובסמל משלו.
 
