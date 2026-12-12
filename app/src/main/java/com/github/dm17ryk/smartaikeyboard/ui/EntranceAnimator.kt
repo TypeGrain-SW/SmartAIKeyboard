@@ -313,11 +313,12 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
         /**
-         * The duration scale the entrance's animator plays at: on Android 8+ the animator's own, which the
-         * system keeps in step with the setting; before that, the setting.
+         * The duration scale the entrance's animator plays at: on Android 13+ the animator's own, which the
+         * system keeps in step with the setting ([ValueAnimator.getDurationScale] is public from API 33);
+         * before that, the setting.
          */
         private fun durationScale(context: Context): Float =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.getDurationScale() else settingsScale(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ValueAnimator.getDurationScale() else settingsScale(context)
 
         /**
          * Whether the system plays animations. "Remove animations" turns the duration scale to 0. On
