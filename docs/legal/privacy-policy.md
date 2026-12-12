@@ -3,7 +3,7 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.5 (draft) · 12 December 2026**
+**Version 0.6 (draft) · 12 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -112,7 +112,7 @@ So that you can report a crash without a GitHub account, the app can send it to 
 - **What happens to it:**
   - The relay stores the report in a database at Cloudflare (D1) and **deletes it after 90 days**. It also keeps, for each kind of crash, a count, when it was first and last seen, and the app versions that had it.
   - The first report of a crash opens a **public issue** on GitHub with the stack, the app version and the phone (maker, model, Android version). This means those three are **shared publicly**: anyone can read the issue. The issue never holds the dump or the install id, and it holds nothing that identifies you. A crash seen again in a new app version adds a comment with that version. The issue stays on GitHub.
-  - The **dump** goes only to the developer's **private** GitHub repository, and is then removed from the relay's database. In that repository, dumps are processed automatically when they arrive and **deleted once they are processed, and in any case after 30 days**.
+  - The **dump** never goes to GitHub or to any other repository. The relay keeps it **privately in its own storage at Cloudflare** (R2), removes it from its database, and only the developer's automatic check can read it. The check processes each dump soon after it arrives (it adds a short summary without any text to the crash's issue: the phone's state, the names of the events before the crash and the likely cause) and then **deletes it. A dump is deleted at most 30 days after it arrived**, processed or not.
   - **No IP address is stored.** Like any web service, Cloudflare's network sees your IP address while it delivers the request. The relay does not read it, store it or log it, and its request logs are turned off.
 - **After sending,** the crash card shows "Reported as #N", a link to the issue, or "Sent" when the issue does not exist yet. **Open on GitHub** stays as the other choice for reports you want to post yourself.
 
@@ -200,7 +200,7 @@ Typegrain is a general keyboard. It is not made for children, and we do not know
 
 ## Your choices and rights
 
-Apart from feedback you choose to send through the form (below), we hold no personal data about you on any server of ours. Crash reports you send through the crash relay (section 5) hold no name, account, IP address or anything you typed, and outside Debug mode no identifier at all, so nothing links a report to you and we could not find yours if you asked. Instead they are deleted automatically: the relay's records after 90 days, the dumps once they are processed and in any case after 30 days. The public GitHub issue a report opens stays, but it holds no personal data. Reports sent while Debug mode was on carry its install id; see [Test builds with Debug mode](#test-builds-with-debug-mode) for having those deleted. Everything else the app keeps is on your phone and under your control, as described above.
+Apart from feedback you choose to send through the form (below), we hold no personal data about you on any server of ours. Crash reports you send through the crash relay (section 5) hold no name, account, IP address or anything you typed, and outside Debug mode no identifier at all, so nothing links a report to you and we could not find yours if you asked. Instead they are deleted automatically: the relay's records after 90 days, the dumps (kept only in the relay's storage, never in a repository) once they are processed and in any case 30 days after they arrived. The public GitHub issue a report opens stays, but it holds no personal data. Reports sent while Debug mode was on carry its install id; see [Test builds with Debug mode](#test-builds-with-debug-mode) for having those deleted. Everything else the app keeps is on your phone and under your control, as described above.
 
 **Feedback you sent through the form** (section 6) is different: it is your own words, and may hold your contact. The relay drops its copy once the message is filed and deletes its short record after 90 days; the message itself stays in the developer's private repository. You can ask the developer to delete it, or to tell you what it holds, through the contact channel below.
 
@@ -232,7 +232,7 @@ Nothing is recorded in password, e-mail, web address or private (incognito) fiel
 
 The logs waiting on the phone take at most 10 MB together. When a new log file starts and they would take more, the oldest are deleted first.
 
-**Crash dumps.** A crash report kept in Debug mode carries a dump, which goes with it when it is shared or reported. It holds the last 200 debug events before the crash and the app's own last log lines, both with every word taken out before the dump is kept (as described in section 5): unlike the log itself, a dump never holds keys you pressed, words or field text. Neither is kept from password or private fields, or while incognito is on. The dump is never put in the link that opens GitHub's crash form. A report sent through the crash relay (section 5) takes its dump along; the relay puts it only in the developer's private repository, and, while Debug mode is on, the report also carries the install id.
+**Crash dumps.** A crash report kept in Debug mode carries a dump, which goes with it when it is shared or reported. It holds the last 200 debug events before the crash and the app's own last log lines, both with every word taken out before the dump is kept (as described in section 5): unlike the log itself, a dump never holds keys you pressed, words or field text. Neither is kept from password or private fields, or while incognito is on. The dump is never put in the link that opens GitHub's crash form. A report sent through the crash relay (section 5) takes its dump along; the relay keeps it only in its own private storage, never in a repository, and deletes it once it is processed and at most 30 days after it arrived. While Debug mode is on, the report also carries the install id.
 
 **The install id.** The first time you turn Debug mode or the typing logs on, the app makes a random install id. It is a random number, not made from anything about you or your phone. Logs sent go to a folder named after it, and it is written in the short text that comes with a shared zip, so the engine-debugging script can tell one tester's logs from another's without knowing who you are. It is kept out of backups, so a restored or new phone gets its own. **New install id** on the Debug page replaces it: later logs then go to a new folder.
 

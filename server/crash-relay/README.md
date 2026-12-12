@@ -3,8 +3,8 @@
 A small Cloudflare Worker that lets Typegrain report a crash without a GitHub account (#248). The
 app sends the crash to the Worker; the Worker stores it, groups it with earlier reports of the same
 bug, and opens or updates a GitHub issue. It runs on Cloudflare's free plan: Workers and a D1
-database, and since #336 an R2 bucket for debug logs (R2's free tier, 10 GB, but turning R2 on asks
-for a payment method on the account). Since #338 a second bucket holds the dev builds Debug mode
+database, and since #336 an R2 bucket for debug logs and, since #257, crash dumps (R2's free tier,
+10 GB, but turning R2 on asks for a payment method on the account). Since #338 a second bucket holds the dev builds Debug mode
 installs (30 builds of about 64 MB: about 2 GB).
 
 ## What it does
@@ -20,8 +20,8 @@ installs (30 builds of about 64 MB: about 2 GB).
     `type: bug` and `area: release`. It holds the device line, the app version and the stack.
   - A known signature in a new app version adds one comment to its issue. If GitHub refuses the
     comment, the version waits in D1 and the next report of that signature posts it.
-  - The dump, if the phone sent one, goes to the private `TypeGrain-SW/SmartAIKeyboard-debug` repo as
-    `crashes/relay/<signature>/<report id>.txt`.
+  - The dump, if the phone sent one, goes to **no** GitHub repository: the relay keeps it in R2 until
+    it is processed (see [Crash dumps](#crash-dumps-257)).
 - **Order:** the report is stored first, then the Worker answers, then it calls GitHub in the
   background. If GitHub fails, nothing is lost: the report stays in D1, and a missing issue is
   created on the next report of that signature.
@@ -30,8 +30,39 @@ installs (30 builds of about 64 MB: about 2 GB).
     created hold a slot); a signature over the cap gets its issue from a later report;
   - at most 20 app versions listed (and commented on) per signature;
   - only the first 10 reports of a signature keep their dump.
-- **Cleanup:** once a dump is in the private repo, it is dropped from D1. A daily cron trigger
-  deletes reports older than 90 days. Signatures (counts, versions, issue numbers) stay.
+- **Cleanup:** once a dump is in R2, it is dropped from D1. A daily cron trigger deletes reports
+  older than 90 days. Signatures (counts, versions, issue numbers) stay.
+
+## Crash dumps (#257)
+
+- **Where:** the R2 bucket of the debug logs (binding `LOGS`, bucket `typegrain-logs`), under a prefix
+  of its own: `dumps/<day>/<signature>/<report id>.txt` (the UTC day it arrived, the crash's signature,
+  the report's random id). Never in a git repository, so no dump ever enters git history.
+- **Written once:** the write is conditional (`If-None-Match: *`) and the dump's SHA-256 is kept with
+  it (metadata `signature`, `reportId`, `appVersion`, `received`, `sha256`). The same dump written
+  again changes nothing; another dump under the name is refused and the stored one kept.
+- **Order:** the report (with its dump) is stored in D1 first, the relay answers `202`, then the dump
+  goes to R2 and is dropped from D1. If R2 fails, the dump waits in D1 and the daily cron stores it
+  (20 a run, oldest first). It needs no GitHub token.
+- **Processed, then deleted.** The developer's hourly check lists new dumps, adds a text-free summary
+  to the crash issue, and deletes each dump once it is processed.
+- **At most 30 days, processed or not:** the daily cron deletes every dump that arrived more than 30
+  days ago (by its `received` time, also when it reached R2 late), and drops from D1 any dump older
+  than that which never reached R2. The bucket's lifecycle rule on `dumps/` (setup below) is the
+  backstop. The keys start with the day, so the cleanup reads the oldest first and needs no cursor.
+- **The read path, for the developer only**, with the same secret and header as the logs
+  (`Authorization: Bearer <LOGS_READ_TOKEN>`):
+  - `GET /v1/dumps?prefix=<day>/<signature>/&cursor=<c>&limit=<n>` lists the dumps, oldest day first:
+    `{"objects": [{"key", "day", "signature", "id", "size", "uploaded", "received", "appVersion"}], "cursor": "..." | null}`.
+    The prefix is optional and may stop after the day (`2026-12-12/`); `cursor` comes from the page before.
+  - `GET /v1/dumps/<day>/<signature>/<id>.txt` reads one dump (`text/plain`).
+  - `DELETE /v1/dumps/<day>/<signature>/<id>.txt` deletes it once processed: `204`, or `404` when it
+    is gone already.
+  - Without the secret set the read path answers `404`; with a wrong token `401`; a key that is not a
+    dump's `400`; another method `405`. At most 60 requests a minute per address (`LOGS_LIMITER`, keyed
+    by a SHA-256 of the address, which is not stored): `429 rate_limited` with `Retry-After: 60`.
+- **Dumps from before #257** went to the private debug repo as `crashes/relay/<signature>/<id>.txt`.
+  The relay no longer writes there; see [Old dumps in the debug repo](#old-dumps-in-the-debug-repo-optional-destructive).
 
 ## Feedback (#278)
 
@@ -140,14 +171,14 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
 - **No IP address stored.** The Worker reads `CF-Connecting-IP` only for a log upload (#336), to count
   uploads per address and day: it keeps a SHA-256 of the address with a random salt of that UTC day,
   never the address, and the daily cleanup deletes a day's salt the day after, so from then on no
-  hash can be matched to an address. A dev APK download (#338) reads it only to key its per-minute
-  limiter with a SHA-256 of it, which is not stored. Crash reports and feedback never read any address header. No
+  hash can be matched to an address. A dev APK download (#338) and the dumps read path (#257) read it
+  only to key their per-minute limiter with a SHA-256 of it, which is not stored. Crash reports and feedback never read any address header. No
   address is logged. Workers Logs are off in `wrangler.toml`, so the requests' details are not
   kept in the Worker's logs at Cloudflare either.
-- **No dump in public.** The issue holds the stack (class names and frames, no exception messages,
-  as the app builds it) and the device line. The dump can hold debug events, so it goes only to the
-  private debug repo. Dumps stay there until they are deleted by hand; the 90-day cleanup covers
-  D1 only.
+- **No dump in public, and none in git.** The issue holds the stack (class names and frames, no
+  exception messages, as the app builds it) and the device line. The dump can hold debug events, so
+  it is kept only in the relay's R2 storage, read only with the read secret, deleted once processed
+  and at most 30 days after it arrived (#257).
 - **Public text is plain.** Issue titles keep only the characters of class, method and library
   names; other values sit in code spans (no `@` pings), and text with hidden or reordering
   characters (zero-width, bidi controls) is refused.
@@ -257,21 +288,14 @@ first use; nothing is installed in the repo. Run the commands in this folder
    npx wrangler d1 execute crash-relay --remote --file schema.sql
    ```
 
-5. **GitHub tokens.** In GitHub: Settings, Developer settings, Personal access tokens, Fine-grained
-   tokens, Generate new token. A fine-grained token has the same permissions on every repo it is
-   given, so two tokens keep the public repo's code out of reach:
-   - **Issues token:** repository access "Only select repositories": `SmartAIKeyboard`;
-     permissions: **Issues: Read and write**.
-   - **Dump token:** repository access: `SmartAIKeyboard-debug`; permissions:
-     **Contents: Read and write**.
-
-   One token with both permissions on both repos works too (put it in `GITHUB_TOKEN` only), but
-   it can then also write code to the public repo.
-6. **Store the tokens as Worker secrets.** Each command asks for the value; it is never in a file:
+5. **GitHub token.** In GitHub: Settings, Developer settings, Personal access tokens, Fine-grained
+   tokens, Generate new token. Repository access "Only select repositories": `SmartAIKeyboard`;
+   permissions: **Issues: Read and write**. (Before #257 a second "dump token" with Contents access to
+   `SmartAIKeyboard-debug` wrote the dumps; dumps now go to R2 and need no token.)
+6. **Store the token as a Worker secret.** The command asks for the value; it is never in a file:
 
    ```
    npx wrangler secret put GITHUB_TOKEN
-   npx wrangler secret put DUMP_TOKEN
    ```
 
 7. **Deploy:**
@@ -288,8 +312,8 @@ first use; nothing is installed in the repo. Run the commands in this folder
    ```
 
    The answer is `202` with a signature and `"issue": null`. Within a few seconds a new issue
-   "Crash: IllegalStateException in RelayTest.check" appears in SmartAIKeyboard and the dump in
-   SmartAIKeyboard-debug under `crashes/relay/`. Send it again: the answer now has the issue
+   "Crash: IllegalStateException in RelayTest.check" appears in SmartAIKeyboard, and the dump is in
+   R2 (`GET /v1/dumps`, once debug logs are set up below). Send it again: the answer now has the issue
    number. Close the test issue afterwards. If no issue appears, `npx wrangler tail` shows the
    Worker's log lines while you send it again (no addresses in them).
 
@@ -304,15 +328,15 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
    npx wrangler d1 execute crash-relay --remote --file migrations/0001_feedback.sql
    ```
 
-2. **A token for the private issues.** Either give the dump token (step 5) **Issues: Read and
-   write** on `SmartAIKeyboard-debug` as well, or make a third fine-grained token with only that
-   permission on only that repo and store it:
+2. **A token for the private issues:** a fine-grained token with only **Issues: Read and write** on
+   only `SmartAIKeyboard-debug`, stored as:
 
    ```
    npx wrangler secret put FEEDBACK_TOKEN
    ```
 
-   The Worker uses `FEEDBACK_TOKEN`, else `DUMP_TOKEN`, else `GITHUB_TOKEN`.
+   The Worker uses `FEEDBACK_TOKEN`, else `DUMP_TOKEN` (the older dump token, if it has that
+   permission), else `GITHUB_TOKEN`.
 3. **Labels (optional).** GitHub creates `feedback` and `feedback: bug` (`feature`, `idea`,
    `question`) in `SmartAIKeyboard-debug` with the first issue; create them first to pick colors.
 4. **Deploy** (`npx wrangler deploy`) and send `examples/test-feedback.json`:
@@ -361,6 +385,80 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
    The upload answers `202` with its key; the list shows it. It goes by itself after 30 days.
 
 Later migrations go in `migrations/` with the next number; each is applied once, the same way.
+
+### Moving crash dumps to R2 (#257), once
+
+No migration and no new secret: the dumps use the `typegrain-logs` bucket, `LOGS_READ_TOKEN` and the
+tables already there.
+
+1. **The 30-day rule for `dumps/`.** The logs' rule (`expire-logs`) covers only the `logs/` prefix,
+   so the dumps need one of their own:
+
+   ```
+   npx wrangler r2 bucket lifecycle add typegrain-logs --name expire-dumps --prefix dumps/ --expire-days 30
+   npx wrangler r2 bucket lifecycle list typegrain-logs
+   ```
+
+   The list shows both rules. (R2 counts the 30 days from the write; the cron counts from the
+   arrival, so a dump written late still goes 30 days after it arrived.)
+2. **Deploy** (`npx wrangler deploy`). From then on no dump goes to `SmartAIKeyboard-debug`, and the
+   `DUMP_REPO` variable is gone from `wrangler.toml`.
+3. **Test:** send `examples/test-crash.json` (step 8 of the setup) with a `dump` field added, then:
+
+   ```
+   curl.exe -s "https://crash-relay.<your-subdomain>.workers.dev/v1/dumps" -H "authorization: Bearer <LOGS_READ_TOKEN>"
+   curl.exe -s "https://crash-relay.<your-subdomain>.workers.dev/v1/dumps/<day>/<signature>/<id>.txt" -H "authorization: Bearer <LOGS_READ_TOKEN>"
+   curl.exe -i -X DELETE "https://crash-relay.<your-subdomain>.workers.dev/v1/dumps/<day>/<signature>/<id>.txt" -H "authorization: Bearer <LOGS_READ_TOKEN>"
+   ```
+
+   The list shows the dump, the second reads it, the third answers `204`; the list is then empty.
+4. **The hourly check** reads `GET /v1/dumps`, processes each dump and sends `DELETE` for it.
+5. **Optional:** the old dump token no longer needs **Contents** on `SmartAIKeyboard-debug`. If
+   `FEEDBACK_TOKEN` is set, `DUMP_TOKEN` can be deleted (`npx wrangler secret delete DUMP_TOKEN`) and
+   the token revoked in GitHub; if not, keep it with **Issues: Read and write** only, for feedback.
+
+### Old dumps in the debug repo (optional, destructive)
+
+Before #257 the relay committed each dump to `TypeGrain-SW/SmartAIKeyboard-debug` under
+`crashes/relay/`. On 2026-12-12 that was 4 dumps of 2 signatures, in 4 commits. Deleting the files
+leaves them in git history, so removing them for good means rewriting the repo's history. This is
+optional and **destructive**: every commit after the first dump gets a new id, every clone of the repo
+must be cloned again, and tags (the `dev-N` releases) are rewritten too. Read the dumps' summaries into
+their crash issues first if they are wanted. Then, on a computer with `git` and
+[git-filter-repo](https://github.com/newren/git-filter-repo) (`pip install git-filter-repo`):
+
+1. **A backup, kept offline until you are sure** (it holds the dumps; delete it afterwards):
+
+   ```
+   git clone --mirror https://github.com/TypeGrain-SW/SmartAIKeyboard-debug.git debug-backup.git
+   ```
+
+2. **Rewrite a second mirror clone**, without the relay's dumps:
+
+   ```
+   git clone --mirror https://github.com/TypeGrain-SW/SmartAIKeyboard-debug.git debug-clean.git
+   cd debug-clean.git
+   git filter-repo --path crashes/relay/ --invert-paths
+   git log --all --oneline -- crashes/relay/
+   ```
+
+   The last command prints nothing when no commit holds a dump any more. (Add
+   `--path crashes/ --invert-paths` instead to drop the older Debug mode crash files under `crashes/`
+   too.)
+3. **Push it back**, over the old history (branch protection must allow a force push for this).
+   `git filter-repo` removes the `origin` remote, so the address is given in full; branches and tags
+   only, because GitHub refuses pushes to its `refs/pull/` refs:
+
+   ```
+   git push --force --all https://github.com/TypeGrain-SW/SmartAIKeyboard-debug.git
+   git push --force --tags https://github.com/TypeGrain-SW/SmartAIKeyboard-debug.git
+   ```
+
+4. **Ask GitHub to drop the old objects.** Commits that no branch holds stay readable by their id
+   for a while, and pull requests keep theirs. Contact GitHub Support for the repository and ask
+   for its cached views and unreachable objects to be removed (GitHub's guide "Removing sensitive
+   data from a repository" describes this).
+5. Delete `debug-backup.git` once nothing is missing, and clone the repo again wherever it was used.
 
 ### Adding dev builds (#338), once
 
@@ -417,6 +515,7 @@ CI runs them on every pull request.
 - `src/store.js`: the D1 queries; `schema.sql`: the tables; `migrations/`: later tables.
 - `src/feedback.js`: the feedback check and its issue texts; `src/feedback-store.js`: its D1 queries.
 - `src/github.js`: issue, comment and dump texts; `src/github-api.js`: the GitHub calls.
+- `src/dumps-relay.js`: crash dumps in R2 (#257): the write, the read path and the cleanup.
 - `src/logs.js`: the debug log upload's checks and caps; `src/logs-relay.js`: its upload, read path
   and cleanup; `src/logs-store.js`: its D1 queries (`migrations/0002_logs.sql`).
 - `src/dev-relay.js`: dev builds from R2 (#338), and their cleanup.

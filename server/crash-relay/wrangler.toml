@@ -9,19 +9,20 @@ compatibility_date = "2026-12-01"
 [observability]
 enabled = false
 
-# Where issues and dumps go. Secrets are not set here but with `npx wrangler secret put <NAME>`:
+# Where issues go. Crash dumps go to no repository: they are kept in R2 under dumps/ (#257, below).
+# Secrets are not set here but with `npx wrangler secret put <NAME>`:
 #   GITHUB_TOKEN  fine-grained token: Issues read/write on TypeGrain-SW/SmartAIKeyboard (required)
-#   DUMP_TOKEN    fine-grained token: Contents read/write on TypeGrain-SW/SmartAIKeyboard-debug
-#                 (optional; without it dumps use GITHUB_TOKEN, which then needs that access too)
 #   FEEDBACK_TOKEN fine-grained token: Issues read/write on TypeGrain-SW/SmartAIKeyboard-debug, for the
 #                 feedback form's private issues (#278) (optional; without it feedback uses DUMP_TOKEN,
 #                 then GITHUB_TOKEN, which then need that access too)
-#   LOGS_READ_TOKEN a long random string of your own: the read path of debug logs (#336), GET /v1/logs,
-#                 answers only with it (optional; without it the read path does not exist)
+#   DUMP_TOKEN    only a fallback for feedback now (before #257 it wrote dumps to the debug repo); it
+#                 needs no Contents permission any more
+#   LOGS_READ_TOKEN a long random string of your own: the read paths of debug logs (#336), GET /v1/logs,
+#                 and of crash dumps (#257), GET and DELETE /v1/dumps, answer only with it (optional;
+#                 without it the read paths do not exist)
 # Feedback goes only to FEEDBACK_REPO (a private repo); the Worker refuses to file it in ISSUE_REPO.
 [vars]
 ISSUE_REPO = "TypeGrain-SW/SmartAIKeyboard"
-DUMP_REPO = "TypeGrain-SW/SmartAIKeyboard-debug"
 FEEDBACK_REPO = "TypeGrain-SW/SmartAIKeyboard-debug"
 
 # The D1 database (schema.sql). Paste the database_id that `npx wrangler d1 create crash-relay` prints.
@@ -51,16 +52,19 @@ namespace_id = "2482"
   limit = 10
   period = 60
 
-# Debug logs (#336): the files of POST /v1/logs, under logs/<installId>/<day>/<file>. Create the bucket
-# with `npx wrangler r2 bucket create typegrain-logs`, then give it the 30-day lifecycle rule:
+# Debug logs (#336): the files of POST /v1/logs, under logs/<level>/<installId>/<day>/<file>. Crash
+# dumps (#257): under dumps/<day>/<signature>/<reportId>.txt. Create the bucket with
+# `npx wrangler r2 bucket create typegrain-logs`, then give each prefix its 30-day lifecycle rule:
 #   npx wrangler r2 bucket lifecycle add typegrain-logs --name expire-logs --prefix logs/ --expire-days 30
-# The daily cron below deletes logs older than 30 days too, in case the rule is missing.
+#   npx wrangler r2 bucket lifecycle add typegrain-logs --name expire-dumps --prefix dumps/ --expire-days 30
+# The daily cron below deletes logs and dumps older than 30 days too, in case a rule is missing.
 [[r2_buckets]]
 binding = "LOGS"
 bucket_name = "typegrain-logs"
 
 # Per install id and per address (hashed), for log uploads: a phone sends its files one after another,
 # up to about 40 at once, so this only stops floods; the daily caps are in D1 (src/logs.js LOG_LIMITS).
+# The dumps read path (#257) counts per address (hashed) under keys of its own.
 [[ratelimits]]
 name = "LOGS_LIMITER"
 namespace_id = "2483"
@@ -89,6 +93,7 @@ namespace_id = "2484"
 
 # Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), files
 # the feedback messages GitHub did not take yet, deletes debug logs older than 30 days with the
-# rows and salts of their daily limits (#336), and dev builds beyond the newest 30 (#338).
+# rows and salts of their daily limits (#336), dev builds beyond the newest 30 (#338), and crash dumps
+# that arrived more than 30 days ago, after storing those whose R2 write failed (#257).
 [triggers]
 crons = ["17 3 * * *"]
