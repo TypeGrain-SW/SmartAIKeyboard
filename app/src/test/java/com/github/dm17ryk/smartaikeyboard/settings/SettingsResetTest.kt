@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
+import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
@@ -65,6 +66,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_PERSONAL to "false",
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
+            TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",
             TypingPrefs.KEY_GROUP_TOOLS to "false",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",
@@ -114,7 +116,7 @@ class SettingsResetTest {
     @Test
     fun `data files are kept whole`() {
         val keys = setOf("last", "app:com.chat", "recent", "tones", "download_x", "verified_x", "enabled", "offer", "consent", "auto_send")
-        listOf(AppLanguages.FILE, EmojiPrefs.FILE, ModelStore.PREFS, DebugPrefs.FILE, CrashPrefs.FILE, RelayPrefs.FILE).forEach { file ->
+        listOf(AppLanguages.FILE, EmojiPrefs.FILE, LongPressPicks.FILE, ModelStore.PREFS, DebugPrefs.FILE, CrashPrefs.FILE, RelayPrefs.FILE).forEach { file ->
             assertEquals(file, emptySet<String>(), SettingsReset.files.getValue(file).toRemove(keys))
         }
     }
