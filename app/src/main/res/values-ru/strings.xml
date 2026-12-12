@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Only the first-run step (#260), the feedback links it shares with Help & feedback, the
-     feedback form (#278), the emoticons (#288) and the one-tap fixes (#289) are translated so far;
+     feedback form (#278), the emoticons (#288), the one-tap fixes (#289), the typing logs (#336),
+     the updates (#335) and Backup and restore (#58) are translated so far;
      every other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">Помогите сделать Typegrain лучше</string>
@@ -188,4 +189,46 @@
     <string name="updates_status_install_failed">Не установлено: %1$s</string>
     <string name="updates_channel">Обновления</string>
     <string name="updates_notification_text">Нажмите, чтобы посмотреть, что нового, и установить</string>
+
+    <!-- Резервная копия в файле (#58) -->
+    <string name="backup_title">Резервная копия</string>
+    <string name="backup_desc">Сохраните настройки и слова в файл или верните их из него</string>
+    <string name="backup_intro">Сохраните в один файл ваши настройки, сохранённые слова и то, чему клавиатура научилась, пока вы печатали. Храните его где удобно и восстановите на этом телефоне или на новом.</string>
+    <string name="backup_save_section">Сохранить</string>
+    <string name="backup_save">Сохранить в файл</string>
+    <string name="backup_save_note">В файле: вид клавиатуры, звук и вибрация, настройки ввода и автоисправления, панель инструментов, недавние эмодзи, ваши сохранённые слова и то, чему клавиатура научилась.</string>
+    <string name="backup_restore_section">Восстановить</string>
+    <string name="backup_restore">Восстановить из файла</string>
+    <string name="backup_restore_note">Восстановление заменяет ваши текущие настройки и слова теми, что в файле. Сначала проверяется весь файл: если хоть что-то в нём не так, ничего не меняется.</string>
+    <string name="backup_never_section">Никогда не попадает в файл</string>
+    <string name="backup_never">История буфера обмена, ваше фото для фона, загруженные модели и языковые пакеты, язык, выбранный в каждом приложении, режим отладки с его токеном и журналами, отчёты о сбоях и всё, что указывает на этот телефон.</string>
+    <string name="backup_where">Файл остаётся там, куда вы его сохранили: на телефоне, карте памяти или в выбранной вами облачной папке. Typegrain ничего не загружает.</string>
+    <string name="backup_password_title">Защитить файл паролем?</string>
+    <string name="backup_password_note">С паролем файл зашифрован. Без пароля любой, кто откроет файл, прочтёт ваши слова обычным текстом.</string>
+    <string name="backup_password_hint">Пароль</string>
+    <string name="backup_password_repeat_hint">Пароль ещё раз</string>
+    <string name="backup_password_keep">Не потеряйте пароль: без него файл не откроет никто, даже Typegrain.</string>
+    <string name="backup_save_with_password">С паролем</string>
+    <string name="backup_save_without_password">Без пароля</string>
+    <string name="backup_password_empty">Введите пароль или нажмите «Без пароля».</string>
+    <string name="backup_password_mismatch">Пароли не совпадают.</string>
+    <string name="backup_saving">Сохраняем копию…</string>
+    <string name="backup_saved">Копия сохранена.</string>
+    <string name="backup_save_failed">Не удалось сохранить копию туда. Выберите другое место.</string>
+    <string name="backup_save_interrupted">Сохранение прервалось. Попробуйте ещё раз.</string>
+    <string name="backup_reading">Проверяем файл…</string>
+    <string name="backup_open_password_title">Эта копия защищена паролем</string>
+    <string name="backup_open">Открыть</string>
+    <string name="backup_confirm_title">Восстановить эту копию?</string>
+    <string name="backup_confirm_message">Создана %1$s в Typegrain %2$s. Сохранённых слов в ней: %3$d.\n\nОна заменит ваши текущие настройки, сохранённые слова и то, чему клавиатура научилась. Отменить это нельзя.</string>
+    <string name="backup_confirm_yes">Восстановить</string>
+    <string name="backup_restoring">Восстанавливаем…</string>
+    <string name="backup_restored">Копия восстановлена.</string>
+    <string name="backup_error_not_backup">Это не резервная копия Typegrain. Ничего не изменилось.</string>
+    <string name="backup_error_damaged">Файл повреждён. Ничего не изменилось.</string>
+    <string name="backup_error_wrong_password">Неверный пароль или файл повреждён. Ничего не изменилось.</string>
+    <string name="backup_error_too_large">Файл слишком большой для резервной копии Typegrain. Ничего не изменилось.</string>
+    <string name="backup_error_newer">Эта копия создана более новой версией Typegrain. Обновите приложение и восстановите её. Ничего не изменилось.</string>
+    <string name="backup_error_not_written">Восстановление не удалось записать, поэтому всё вернулось как было.</string>
+    <string name="backup_error_read">Не удалось прочитать файл. Ничего не изменилось.</string>
 </resources>

@@ -42,6 +42,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `update_check`, `update_install` | IGNORED | a release build asked GitHub for a newer version, or downloaded, checked and installed one (#335): app health, outside typing |
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
+ * | `backup_saved`, `backup_restored` | IGNORED | a backup file saved or restored in Settings (#58), outside any text field; after a restore the keyboard reads its words again |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  *
  * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
@@ -81,7 +82,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download",
+            "catalog_refresh", "model_download", "backup_saved", "backup_restored",
         ).forEach { put(it, Use.IGNORED) }
     }
 

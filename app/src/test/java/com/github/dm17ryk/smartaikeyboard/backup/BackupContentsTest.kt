@@ -1,0 +1,297 @@
+package com.github.dm17ryk.smartaikeyboard.backup
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
+import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
+import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
+import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
+import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
+import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.ConscryptMode
+import java.io.File
+import java.io.IOException
+import java.lang.reflect.Modifier
+
+/**
+ * What a backup holds and what a restore does (#58): every settings file classified, a round trip
+ * that brings back exactly what is included, leaves the rest alone, and changes nothing on failure.
+ */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF) // the JVM's JCE for AES-GCM, see BackupFileTest
+class BackupContentsTest {
+
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun clean() = wipe()
+
+    @After
+    fun cleanUp() = wipe()
+
+    @Test
+    fun `every SharedPreferences file is classified, the same files as Restore defaults`() {
+        assertEquals(SettingsReset.files.keys, BackupContents.files.keys)
+    }
+
+    @Test
+    fun `every key constant of the included files is in the backup or stays, never both`() {
+        BackupContents.files.values.filterIsInstance<Include>().forEach { policy ->
+            assertTrue(policy.keys.keys.intersect(policy.stays.keys).isEmpty())
+        }
+        fun classified(file: String) = (BackupContents.files.getValue(file) as Include).let { it.keys.keys + it.stays.keys }
+        assertEquals(keyConstants(TypingPrefs::class.java), classified(TypingPrefs.FILE))
+        assertEquals(keyConstants(SoundPrefs::class.java), classified(SoundPrefs.FILE))
+        assertEquals(keyConstants(LlmKeyboardService::class.java), classified(LlmKeyboardService.TOOL_PREFS))
+        // The panel's own instructions are another file (#328), left out.
+        assertEquals(keyConstants(StylePanelController::class.java) - StylePanelController.KEY_OWN_RECENT, classified(StylePanelController.PREFS))
+        assertEquals(keyConstants(TranslatePanelController::class.java) + MlKitStart.KEY_EVER, classified(TranslatePanelController.PREFS))
+        assertEquals(KeyboardStyle().toMap().keys, classified(StylePrefs.FILE))
+    }
+
+    @Test
+    fun `tokens, ids, logs and per-app data are never in a backup`() {
+        listOf(DebugPrefs.FILE, ModelStore.PREFS, AppLanguages.FILE, ArtChoices.FILE, StylePanelController.OWN_PREFS).forEach {
+            assertTrue(it, BackupContents.files.getValue(it) is Leave)
+        }
+        fillPhone()
+        val data = AppBackupStore.collect(ctx)
+        assertEquals(INCLUDED_FILES, data.settings.keys)
+        val text = String(BackupFile.write(data, null), Charsets.ISO_8859_1) + data.toString()
+        listOf("ghp_secret_token", "com.chat.app", "copied secret", "make it shorter").forEach {
+            assertTrue("$it leaked", it !in text)
+        }
+    }
+
+    @Test
+    fun `a round trip without a password restores exactly the included state and leaves the rest`() = roundTrip(null)
+
+    @Test
+    fun `a round trip with a password restores exactly the included state and leaves the rest`() = roundTrip("пароль-סיסמה".toCharArray())
+
+    private fun roundTrip(password: CharArray?) {
+        fillPhone()
+        val included = includedState()
+        val bytes = BackupFile.write(AppBackupStore.collect(ctx), password?.copyOf())
+
+        changePhone()
+        val excludedBefore = excludedState()
+        val stampBefore = TypingPrefs(ctx).dictionaryChangedAt
+
+        val plan = BackupContents.plan(BackupFile.read(bytes, password, BackupContents.schema))
+        AppBackupStore.restore(ctx, plan)
+
+        assertEquals(included, includedState())
+        assertEquals(excludedBefore, excludedState())
+        assertNotEquals("the keyboard is told to read the words again", stampBefore, TypingPrefs(ctx).dictionaryChangedAt)
+        assertEquals(2, plan.wordCount)
+    }
+
+    @Test
+    fun `a failing write puts everything back`() {
+        fillPhone()
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+        changePhone()
+        val before = includedState() to excludedState()
+        for (failAt in 1..4) {
+            val store = FailingStore(AppBackupStore(ctx), failAt)
+            try {
+                BackupContents.apply(store, plan)
+                fail("no failure at write $failAt")
+            } catch (e: BackupException) {
+                assertEquals(BackupProblem.NOT_WRITTEN, e.problem)
+            }
+            assertEquals("after a failure at write $failAt", before, includedState() to excludedState())
+        }
+    }
+
+    @Test
+    fun `a damaged or wrong-password file changes nothing`() {
+        fillPhone()
+        val bytes = BackupFile.write(AppBackupStore.collect(ctx), "right".toCharArray())
+        changePhone()
+        val before = includedState() to excludedState()
+        listOf(
+            { BackupFile.read(bytes, "wrong".toCharArray(), BackupContents.schema) },
+            { BackupFile.read(bytes.copyOf(bytes.size - 3), "right".toCharArray(), BackupContents.schema) },
+        ).forEach { read ->
+            try {
+                AppBackupStore.restore(ctx, BackupContents.plan(read()))
+                fail("restored")
+            } catch (e: BackupException) {
+                assertEquals(BackupProblem.WRONG_PASSWORD, e.problem)
+            }
+            assertEquals(before, includedState() to excludedState())
+        }
+    }
+
+    @Test
+    fun `settings the backup does not have go back to their defaults, unknown keys stay`() {
+        prefs(TypingPrefs.FILE).edit().putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").putString("legacy_key", "x").commit()
+        val empty = BackupData(1, "x", 0L, emptyMap(), emptyMap(), emptyMap())
+        AppBackupStore.restore(ctx, BackupContents.plan(empty))
+        assertEquals(null, prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+        assertEquals("x", prefs(TypingPrefs.FILE).getString("legacy_key", null))
+    }
+
+    @Test
+    fun `words are read with the keyboard's own readers, broken lines dropped and old lists migrated`() {
+        val data = BackupData(
+            1, "x", 0L, emptyMap(),
+            words = mapOf("en" to "learned-words v1\nw\thello\tt\t3\t1\t2\t0\ngarbage line\nw\t\tt\t1\t1\t1\t0\n", "ru" to "кот\nпёс\n"),
+            learned = mapOf("ru" to "personal-model v1\nb\t0.5\nw\tкот\t4.0\nnot a line\n"),
+        )
+        AppBackupStore.restore(ctx, BackupContents.plan(data))
+        val en = UserWords.load(ctx.filesDir, "en") { null }
+        assertEquals(listOf("hello"), en.list().map { it.word })
+        val ru = UserWords.load(ctx.filesDir, "ru") { null }
+        assertEquals(setOf("кот", "пёс"), ru.list().map { it.word }.toSet())
+        assertEquals(4, ru.get("кот")?.count)
+        assertTrue(File(ctx.filesDir, "userdict/ru.txt").readText().startsWith(LearnedWords.HEADER))
+        assertTrue("not a line" !in File(ctx.filesDir, "personal/ru.txt").readText())
+    }
+
+    @Test
+    fun `a style with the photo keeps this phone's photo, or goes back to no background without one`() {
+        val withPhoto = KeyboardStyle(heightPct = 120).withNewPhoto(0xFF112233.toInt(), 5L)
+        StylePrefs.save(ctx, withPhoto)
+        BackdropPhoto.file(ctx).apply { parentFile?.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) }
+        val plan = BackupContents.plan(AppBackupStore.collect(ctx))
+
+        // Another phone with its own photo: the photo stays behind the keys, its color and version are that phone's.
+        StylePrefs.save(ctx, KeyboardStyle().withNewPhoto(0xFF445566.toInt(), 9L).withBackdrop(Backdrop.NONE))
+        AppBackupStore.restore(ctx, plan)
+        val kept = StylePrefs.load(ctx)
+        assertEquals(Backdrop.PHOTO, kept.backdrop)
+        assertEquals(120, kept.heightPct)
+        assertEquals(0xFF445566.toInt(), kept.photoTint)
+        assertEquals(9L, kept.photoRev)
+
+        // A phone without a photo: no background, and plain keys instead of the photo's.
+        BackdropPhoto.file(ctx).delete()
+        AppBackupStore.restore(ctx, plan)
+        val none = StylePrefs.load(ctx)
+        assertEquals(Backdrop.NONE, none.backdrop)
+        assertEquals(120, none.heightPct)
+        assertTrue(none.theme.id, !none.theme.id.startsWith("backdrop_"))
+    }
+
+    // ------------------------------------------------------------------ the phone's state
+
+    /** Settings in every kind of file, words, what was learned, and private data that must not travel. */
+    private fun fillPhone() {
+        StylePrefs.save(ctx, KeyboardStyle(shape = KeyShape.entries.first { it != KeyboardStyle().shape }, heightPct = 130, hapticPct = 15))
+        prefs(SoundPrefs.FILE).edit().putString(SoundPrefs.KEY_PROFILE, "TYPEWRITER").putInt(SoundPrefs.KEY_VOLUME, 30)
+            .putBoolean(SoundPrefs.KEY_MUTE_SILENT, false).commit()
+        prefs(LlmKeyboardService.TOOL_PREFS).edit().putString(LlmKeyboardService.KEY_PINNED, "STYLE,TRANSLATE")
+            .putInt(LlmKeyboardService.KEY_PINS_VERSION, 2).commit()
+        prefs(TypingPrefs.FILE).edit()
+            .putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").putBoolean(TypingPrefs.KEY_LEARN, false)
+            .putBoolean(TypingPrefs.KEY_EMOJI, false).putString(TypingPrefs.KEY_FIXED_LANGUAGE, "he")
+            .putString(TypingPrefs.KEY_CLIPBOARD_KEEP, "MIN_15").putBoolean(TypingPrefs.KEY_INCOGNITO, true)
+            .putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 11L).commit()
+        prefs(StylePanelController.PREFS).edit().putString(StylePanelController.KEY_TARGET, "ru").commit()
+        prefs(TranslatePanelController.PREFS).edit().putString(TranslatePanelController.KEY_PAIR, "en>he")
+            .putBoolean(TranslatePanelController.KEY_WIFI_ONLY, false).putBoolean(MlKitStart.KEY_EVER, true).commit()
+        prefs(EmojiPrefs.FILE).edit().putString(EmojiPrefs.RECENT, "🙂 👍").commit()
+        // Never in a backup.
+        prefs(DebugPrefs.FILE).edit().putString("token", "ghp_secret_token").commit()
+        prefs(AppLanguages.FILE).edit().putString("app:com.chat.app", "he").commit()
+        prefs(StylePanelController.OWN_PREFS).edit().putString(StylePanelController.KEY_OWN_RECENT, "make it shorter").commit()
+        File(ctx.filesDir, "clipboard").mkdirs()
+        File(ctx.filesDir, "clipboard/history").writeText("copied secret")
+        // The words and what was learned.
+        UserWords.save(ctx.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
+        UserWords.save(ctx.filesDir, "he", LearnedWords.parse("learned-words v1\nw\tשלום\tt\t1\t1\t1\t1\n"))
+        File(ctx.filesDir, "personal").mkdirs()
+        File(ctx.filesDir, "personal/en.txt").writeText("personal-model v1\nb\t0.3\nw\thello\t3.0\n")
+    }
+
+    /** Another phone, or this one later: other settings, other words, its own private state. */
+    private fun changePhone() {
+        StylePrefs.save(ctx, KeyboardStyle(heightPct = 80, mechanical = true))
+        prefs(SoundPrefs.FILE).edit().clear().putInt(SoundPrefs.KEY_VOLUME, 90).commit()
+        prefs(TypingPrefs.FILE).edit().clear().putString(TypingPrefs.KEY_ONE_HANDED, "left")
+            .putBoolean(TypingPrefs.KEY_INCOGNITO, false).putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 99L).commit()
+        prefs(TranslatePanelController.PREFS).edit().clear().putBoolean(MlKitStart.KEY_EVER, false).commit()
+        prefs(DebugPrefs.FILE).edit().putString("token", "ghp_other").commit()
+        prefs(AppLanguages.FILE).edit().clear().putString("app:org.other", "ru").commit()
+        File(ctx.filesDir, "clipboard/history").writeText("other copy")
+        UserWords.forgetAll(ctx.filesDir)
+        UserWords.save(ctx.filesDir, "ru", LearnedWords.parse("learned-words v1\nw\tкот\tt\t1\t1\t1\t0\n"))
+        File(ctx.filesDir, "personal/ru.txt").writeText("personal-model v1\nb\t0.0\n")
+    }
+
+    /** What a backup carries: the included keys of each file, the words and the learned models as the keyboard reads them. */
+    private fun includedState(): Map<String, Any?> {
+        val settings = BackupContents.files.mapNotNull { (file, policy) ->
+            (policy as? Include)?.let { file to prefs(file).all.filterKeys { it in policy.keys.keys } }
+        }.toMap()
+        val words = UserWords.languages(ctx.filesDir).associateWith { UserWords.load(ctx.filesDir, it) { null }.toText() }
+            .filterValues { it.lines().size > 2 }
+        val learned = File(ctx.filesDir, "personal").listFiles().orEmpty().filter { it.name.endsWith(".txt") }
+            .associate { it.name to it.readLines().filter { l -> l.isNotEmpty() }.sorted() }
+        return mapOf("settings" to settings, "words" to words, "learned" to learned)
+    }
+
+    /** What a restore never touches: the left-out files, the keys that stay, the clipboard. */
+    /** What a restore leaves alone; the dictionary stamp is not in it, a restore renews it on purpose. */
+    private fun excludedState(): Map<String, Any?> {
+        val left = BackupContents.files.filterValues { it is Leave }.keys.associateWith { prefs(it).all }
+        val stays = BackupContents.files.mapNotNull { (file, policy) ->
+            (policy as? Include)?.let {
+                file to prefs(file).all.filterKeys { it in policy.stays.keys && it != TypingPrefs.KEY_DICTIONARY_CHANGED_AT }
+            }
+        }.toMap()
+        return mapOf("left" to left, "stays" to stays, "clipboard" to File(ctx.filesDir, "clipboard/history").takeIf { it.isFile }?.readText())
+    }
+
+    private fun prefs(file: String) = ctx.getSharedPreferences(file, Context.MODE_PRIVATE)
+
+    private fun wipe() {
+        BackupContents.files.keys.forEach { prefs(it).edit().clear().commit() }
+        listOf("userdict", "personal", "clipboard", BackdropPhoto.DIR).forEach { File(ctx.filesDir, it).deleteRecursively() }
+    }
+
+    private fun keyConstants(owner: Class<*>): Set<String> = owner.declaredFields
+        .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java && it.name.startsWith("KEY_") }
+        .map { it.isAccessible = true; it.get(null) as String }
+        .toSet()
+
+    /** [store], failing at its [failAt]-th write. */
+    private class FailingStore(private val store: BackupStore, private val failAt: Int) : BackupStore by store {
+        private var writes = 0
+        private fun count() { if (++writes == failAt) throw IOException("disk full") }
+        override fun editPrefs(file: String, remove: Set<String>, put: Map<String, Any>) { count(); store.editPrefs(file, remove, put) }
+        override fun replaceWordFiles(dir: String, files: Map<String, String>) { count(); store.replaceWordFiles(dir, files) }
+    }
+
+    private companion object {
+        val INCLUDED_FILES = setOf(
+            StylePrefs.FILE, SoundPrefs.FILE, LlmKeyboardService.TOOL_PREFS, TypingPrefs.FILE,
+            StylePanelController.PREFS, TranslatePanelController.PREFS, EmojiPrefs.FILE,
+        )
+    }
+}

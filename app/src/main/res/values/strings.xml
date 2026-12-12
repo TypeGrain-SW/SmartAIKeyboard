@@ -279,4 +279,46 @@
     <string name="updates_status_install_failed">Not installed: %1$s</string>
     <string name="updates_channel">Updates</string>
     <string name="updates_notification_text">Tap to see what is new and install it</string>
+
+    <!-- Settings > Backup and restore, to a file the user keeps (#58); values-ru and values-iw have them too -->
+    <string name="backup_title">Backup and restore</string>
+    <string name="backup_desc">Save your settings and words to a file, or bring them back</string>
+    <string name="backup_intro">Save your settings, your saved words and what the keyboard learned from your typing to one file. Keep it where you like, and restore it on this phone or a new one.</string>
+    <string name="backup_save_section">Back up</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words and what the keyboard learned from your typing.</string>
+    <string name="backup_restore_section">Restore</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_restore_note">Restoring replaces your current settings and words with the ones in the file. The whole file is checked first: if any part of it is wrong, nothing changes.</string>
+    <string name="backup_never_section">Never in the file</string>
+    <string name="backup_never">Your clipboard history, your background photo, downloaded models and language packs, the language chosen in each app, Debug mode, its token and logs, crash reports, and anything that identifies this phone.</string>
+    <string name="backup_where">The file stays where you save it: on this phone, a memory card or a cloud folder you choose. Typegrain uploads nothing.</string>
+    <string name="backup_password_title">Protect the file with a password?</string>
+    <string name="backup_password_note">With a password, the file is encrypted. Without one, anyone who opens the file can read your words as plain text.</string>
+    <string name="backup_password_hint">Password</string>
+    <string name="backup_password_repeat_hint">Password again</string>
+    <string name="backup_password_keep">Keep the password safe: without it, nobody can open the file, not even Typegrain.</string>
+    <string name="backup_save_with_password">Save with password</string>
+    <string name="backup_save_without_password">Save without</string>
+    <string name="backup_password_empty">Type a password, or tap Save without.</string>
+    <string name="backup_password_mismatch">The two passwords are not the same.</string>
+    <string name="backup_saving">Saving the backup…</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_save_failed">Could not save the backup there. Try another place.</string>
+    <string name="backup_save_interrupted">Saving was interrupted. Try again.</string>
+    <string name="backup_reading">Checking the file…</string>
+    <string name="backup_open_password_title">This backup has a password</string>
+    <string name="backup_open">Open</string>
+    <string name="backup_confirm_title">Restore this backup?</string>
+    <string name="backup_confirm_message">Made on %1$s by Typegrain %2$s. Saved words in it: %3$d.\n\nIt replaces your current settings, your saved words and what the keyboard learned. This cannot be undone.</string>
+    <string name="backup_confirm_yes">Restore</string>
+    <string name="backup_restoring">Restoring…</string>
+    <string name="backup_restored">Backup restored.</string>
+    <string name="backup_error_not_backup">This file is not a Typegrain backup. Nothing was changed.</string>
+    <string name="backup_error_damaged">The file is damaged. Nothing was changed.</string>
+    <string name="backup_error_wrong_password">Wrong password, or the file is damaged. Nothing was changed.</string>
+    <string name="backup_error_too_large">The file is too large to be a Typegrain backup. Nothing was changed.</string>
+    <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
+    <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
+    <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
 </resources>

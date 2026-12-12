@@ -131,7 +131,9 @@ class SettingsResetTest {
     /** Every file name passed to getSharedPreferences in the app's sources, resolved through constants. */
     private fun usedFiles(): Set<String> {
         val all = sources()
-        val calls = all.filterKeys { it.name != "SettingsReset.kt" } // it opens the classified files themselves
+        // These open the classified files themselves: Restore defaults, and the backup file (#58), whose
+        // list BackupContentsTest holds to the same files.
+        val calls = all.filterKeys { it.name != "SettingsReset.kt" && it.name != "AppBackupStore.kt" }
             .flatMap { (_, text) -> CALL.findAll(text).map { resolve(it.groupValues[1], text, all.values) }.toList() }
         assertTrue("no getSharedPreferences call found", calls.isNotEmpty())
         return calls.toSet()

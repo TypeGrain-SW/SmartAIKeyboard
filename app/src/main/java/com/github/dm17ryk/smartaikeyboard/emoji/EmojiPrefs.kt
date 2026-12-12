@@ -32,8 +32,9 @@ class EmojiPrefs(context: Context) {
 
     companion object {
         const val FILE = "emoji"
-        private const val RECENT = "recent"
-        private const val TONES = "tones"
+        /** The keys, read by the backup (#58) too. */
+        const val RECENT = "recent"
+        const val TONES = "tones"
         const val MAX_RECENT = 40
 
         /** [emoji] moves to the front; the list never holds duplicates or more than [max] items. */

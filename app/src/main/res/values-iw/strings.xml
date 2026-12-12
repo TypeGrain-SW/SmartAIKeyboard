@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
-     emoticons (#288) and the one-tap fixes (#289) are translated so far; every
+     emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335) and
+     Backup and restore (#58) are translated so far; every
      other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
@@ -189,4 +190,46 @@
     <string name="updates_status_install_failed">לא הותקן: %1$s</string>
     <string name="updates_channel">עדכונים</string>
     <string name="updates_notification_text">הקישו כדי לראות מה חדש ולהתקין</string>
+
+    <!-- גיבוי ושחזור לקובץ (#58) -->
+    <string name="backup_title">גיבוי ושחזור</string>
+    <string name="backup_desc">שמירת ההגדרות והמילים בקובץ, או החזרתן ממנו</string>
+    <string name="backup_intro">שמרו בקובץ אחד את ההגדרות, את המילים השמורות ואת מה שהמקלדת למדה מההקלדה שלכם. שמרו אותו איפה שנוח לכם, ושחזרו אותו בטלפון הזה או בטלפון חדש.</string>
+    <string name="backup_save_section">גיבוי</string>
+    <string name="backup_save">שמירה בקובץ</string>
+    <string name="backup_save_note">בקובץ: המראה של המקלדת, צליל ורטט, הגדרות ההקלדה והתיקון האוטומטי, סרגל הכלים, אמוג\'י אחרונים, המילים השמורות ומה שהמקלדת למדה מההקלדה שלכם.</string>
+    <string name="backup_restore_section">שחזור</string>
+    <string name="backup_restore">שחזור מקובץ</string>
+    <string name="backup_restore_note">השחזור מחליף את ההגדרות והמילים הנוכחיות באלה שבקובץ. קודם כל נבדק הקובץ כולו: אם משהו בו לא תקין, שום דבר לא משתנה.</string>
+    <string name="backup_never_section">אף פעם לא בקובץ</string>
+    <string name="backup_never">היסטוריית הלוח, תמונת הרקע שלכם, מודלים וחבילות שפה שהורדו, השפה שנבחרה בכל אפליקציה, מצב ניפוי באגים עם האסימון והיומנים שלו, דוחות קריסה, וכל דבר שמזהה את הטלפון הזה.</string>
+    <string name="backup_where">הקובץ נשאר איפה ששמרתם אותו: בטלפון, בכרטיס זיכרון או בתיקייה בענן שבחרתם. Typegrain לא מעלה שום דבר.</string>
+    <string name="backup_password_title">להגן על הקובץ בסיסמה?</string>
+    <string name="backup_password_note">עם סיסמה, הקובץ מוצפן. בלי סיסמה, כל מי שפותח את הקובץ יכול לקרוא את המילים שלכם כטקסט רגיל.</string>
+    <string name="backup_password_hint">סיסמה</string>
+    <string name="backup_password_repeat_hint">הסיסמה שוב</string>
+    <string name="backup_password_keep">שמרו על הסיסמה: בלעדיה אף אחד לא יכול לפתוח את הקובץ, גם לא Typegrain.</string>
+    <string name="backup_save_with_password">שמירה עם סיסמה</string>
+    <string name="backup_save_without_password">בלי סיסמה</string>
+    <string name="backup_password_empty">הקלידו סיסמה, או הקישו על „בלי סיסמה”.</string>
+    <string name="backup_password_mismatch">הסיסמאות לא זהות.</string>
+    <string name="backup_saving">שומרים את הגיבוי…</string>
+    <string name="backup_saved">הגיבוי נשמר.</string>
+    <string name="backup_save_failed">לא ניתן לשמור את הגיבוי שם. נסו מקום אחר.</string>
+    <string name="backup_save_interrupted">השמירה נקטעה. נסו שוב.</string>
+    <string name="backup_reading">בודקים את הקובץ…</string>
+    <string name="backup_open_password_title">הגיבוי הזה מוגן בסיסמה</string>
+    <string name="backup_open">פתיחה</string>
+    <string name="backup_confirm_title">לשחזר את הגיבוי הזה?</string>
+    <string name="backup_confirm_message">נוצר ב-%1$s ב-Typegrain %2$s. מילים שמורות בו: %3$d.\n\nהוא מחליף את ההגדרות הנוכחיות, את המילים השמורות ואת מה שהמקלדת למדה. אי אפשר לבטל את זה.</string>
+    <string name="backup_confirm_yes">שחזור</string>
+    <string name="backup_restoring">משחזרים…</string>
+    <string name="backup_restored">הגיבוי שוחזר.</string>
+    <string name="backup_error_not_backup">הקובץ הזה אינו גיבוי של Typegrain. שום דבר לא השתנה.</string>
+    <string name="backup_error_damaged">הקובץ פגום. שום דבר לא השתנה.</string>
+    <string name="backup_error_wrong_password">סיסמה שגויה, או שהקובץ פגום. שום דבר לא השתנה.</string>
+    <string name="backup_error_too_large">הקובץ גדול מדי בשביל גיבוי של Typegrain. שום דבר לא השתנה.</string>
+    <string name="backup_error_newer">הגיבוי הזה נוצר בגרסה חדשה יותר של Typegrain. עדכנו את האפליקציה ואז שחזרו אותו. שום דבר לא השתנה.</string>
+    <string name="backup_error_not_written">לא ניתן היה לכתוב את השחזור, ולכן הכול הוחזר למצבו הקודם.</string>
+    <string name="backup_error_read">לא ניתן לקרוא את הקובץ. שום דבר לא השתנה.</string>
 </resources>
