@@ -84,7 +84,7 @@ Left out on purpose:
 - `settings/crash_card/*`: a crash on the store page sends the wrong message.
 - `docs/images/*.png` (the README's phone screenshots): they show the app's old name and a real status bar.
 
-Good alternates: `keyboard/tool_row/phone_light.png` (one-tap tools on the bar), `keyboard/edit_panel/phone_light.png`, `keyboard/one_handed/phone_light.png`, `keyboard/picture_art/phone_light.png`, `settings/home/phone_light.png`, `settings/help_us/phone_light.png` (the first-run page that says what a crash report holds and that typing is never sent).
+Good alternates: `keyboard/tool_row/phone_light.png` (one-tap tools on the bar), `keyboard/edit_panel/phone_light.png`, `keyboard/one_handed/phone_light.png`, `keyboard/picture_art/phone_light.png`, `settings/home/phone_light.png`, `settings/help_us/phone_light.png` (the first-run page that says what a crash report holds). Its "Never sent: anything you type, in any mode" is about crash reports; on a store page, out of that context, it would also seem to cover the opt-in corrected words, so do not use it as a screenshot without that context.
 
 **Missing shots worth adding later** (a test screen each, see `docs/screenshot-tests.md`): a suggestion strip with a corrected word, the Translate panel with a translation, and the clipboard history. Real typing makes the strongest first screenshot, and the goldens have none.
 

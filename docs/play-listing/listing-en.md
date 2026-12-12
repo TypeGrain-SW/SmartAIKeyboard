@@ -16,7 +16,7 @@ Typegrain Keyboard
 A keyboard that corrects and learns on your phone. No account, no ads.
 ```
 
-## Full description (3,840 / 4,000)
+## Full description (3,923 / 4,000)
 
 ```text
 Typegrain is a keyboard for Android that corrects your typing and learns how you type, right on your phone. It is built for typing in any language. English, Russian and Hebrew are the first to have their own keys, dictionaries and autocorrect, and more languages are planned.
@@ -50,7 +50,7 @@ Your look
 • Key sounds, and vibration you can tune, with its own strength for the space bar.
 
 Privacy, in plain words
-• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else.
+• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, which you turn on yourself.
 • No account, no ads and no analytics of our own.
 • What the keyboard learns stays in the app's private storage, is left out of backups, and can be erased with one button.
 • The app goes online only for what you start: downloading the AI model, a translation pack or a font, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
@@ -63,7 +63,7 @@ The app is free. Its source code is published on GitHub under the PolyForm Nonco
 
 ## Lines that depend on the build
 
-- **"Anonymous typing statistics ..."** The two Typing logs switches exist only in a build made with a crash relay address (`RelayLogs.available`). The release build has one (`release.yml` passes `tools/crash-relay-url.txt`). If the Play build has none, delete this bullet.
+- **"Anonymous typing statistics ..."** The two Typing logs switches exist only in a build made with a crash relay address (`RelayLogs.available`). The release build has one (`release.yml` passes `tools/crash-relay-url.txt`). If the Play build has none, delete this bullet, and the "one exception" sentence of the first privacy bullet with it.
 - **"sending a crash report or a message to the developer"** is true in both kinds of build. With the relay, the message goes to the developer privately; without it, the app opens GitHub in the browser.
 - **Nothing here mentions Debug mode, test builds or updates from GitHub.** The text assumes the Play build of #180, without them. If Debug mode stays, the privacy bullets must say what it records and sends, and the listing must match the rewritten privacy policy.
 
