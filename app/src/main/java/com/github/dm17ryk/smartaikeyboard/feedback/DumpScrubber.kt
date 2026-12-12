@@ -92,6 +92,7 @@ object DumpScrubber {
             "thermal" to ID, "powerSave" to B, "importance" to N, "foreground" to B,
         ),
         "keys_back" to mapOf("shown" to ID, "panelOpen" to B, "typing" to B),
+        "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
         "clip_history_paste" to mapOf("chars" to N, "pinned" to B),
         "field" to mapOf("inputType" to N, "imeOptions" to N, "restarting" to B),
