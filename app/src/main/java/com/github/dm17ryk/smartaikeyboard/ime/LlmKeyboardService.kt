@@ -961,6 +961,8 @@ class LlmKeyboardService : InputMethodService() {
             t.onEmoji = { e -> addEmojiAfterWord(e) }
             t.onNotice = { quickFix?.tapNotice() }
             t.feedback = { v -> tapFeedback(v) }
+            t.onResize = { dy -> resizeBy(dy) }
+            t.onResizeEnd = { dy -> endResize(dy) }
             stripFrame.addView(t, FrameLayout.LayoutParams(fill))
         }
         // The old toolbar showed a one-tap tool's progress or notice: that tool stops with it.
@@ -988,6 +990,8 @@ class LlmKeyboardService : InputMethodService() {
         // The new area has the keys' height until a panel asks for more (#236).
         keysAreaPx = 0
         areaTaller = false
+        // A drag on the old toolbar's grabber ended with it (#25): the stored height stands.
+        resizeFromPct = null
         artTallerApplied = false
         watchKeysArea(container)
         // Also after the phone's dark mode switches while the keyboard is shown: the input method
@@ -1080,6 +1084,54 @@ class LlmKeyboardService : InputMethodService() {
     private fun fitRowsToWindow() {
         val window = KeyboardWindow.area(this)
         dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.heightPx)
+    }
+
+    // ------------------------------------------------------------------ resizing by the grabber (#25)
+
+    /** The height the grabber's drag started from; null while no drag is under way. */
+    private var resizeFromPct: Int? = null
+
+    /** The rows' fit when the drag started: the drag maps to a height with it, so the mapping holds still. */
+    private var resizeFit = 1f
+
+    /**
+     * The grabber is dragged [dyPx] from where it went down (up negative): the keys are built again at the
+     * height the finger asks for ([KeyboardSize.heightPctAfterDrag]), each time it passes a whole percent.
+     * Like Shift or 123, building the keys brings them back in place of an open panel. Nothing is saved
+     * until the release ([endResize]).
+     */
+    private fun resizeBy(dyPx: Float) {
+        val from = resizeFromPct ?: dyn.style.heightPct.also {
+            resizeFromPct = it
+            resizeFit = dyn.rowFit
+        }
+        showHeight(KeyboardSize.heightPctAfterDrag(from, dyPx, resources.displayMetrics.density, resizeFit))
+    }
+
+    /**
+     * The drag ended: released after [dyPx], its height is saved as the Keyboard height setting (within
+     * the slider's range); taken back by the system (null), the height it started from comes back.
+     */
+    private fun endResize(dyPx: Float?) {
+        val from = resizeFromPct ?: return
+        resizeFromPct = null
+        if (dyPx == null) {
+            showHeight(from)
+            return
+        }
+        val pct = KeyboardSize.heightPctAfterDrag(from, dyPx, resources.displayMetrics.density, resizeFit)
+        showHeight(pct)
+        // Over the stored style, not the shown one: that has the theme as the phone's dark mode draws it (#46).
+        val stored = StylePrefs.load(this)
+        if (stored.heightPct != pct) StylePrefs.save(this, stored.copy(heightPct = pct))
+        DebugLog.event("keyboard_resize", "from" to from, "pct" to pct)
+    }
+
+    /** Builds the keys again at [pct], unless they are at that height already. */
+    private fun showHeight(pct: Int) {
+        if (pct == dyn.style.heightPct) return
+        dyn.style = dyn.style.copy(heightPct = pct)
+        rerender()
     }
 
     /** The letter layout typed on, for the word-free fields of the debug log (#336); null before the first. */

@@ -59,22 +59,61 @@ object KeyboardSize {
     /** The bottom row (space bar), a little taller; [fit] as for [keyRowPx]. */
     fun bottomRowPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int = rowPx(BOTTOM_ROW_DP, style, density, fit)
 
-    /** A row [baseDp] high at 100%, at the style's key height, then shortened by [fit]. */
+    /** A row [baseDp] high at 100%, at the keys' height ([keysPct]), then shortened by [fit]. */
     private fun rowPx(baseDp: Int, style: KeyboardStyle, density: Float, fit: Float): Int {
-        val own = px(baseDp * style.heightPct / 100, density)
+        val own = px(baseDp * keysPct(style) / 100, density)
         return if (fit >= 1f) own else (own * fit).roundToInt()
     }
 
     /**
+     * The keys' height in percent of their default (#25). With responsive keys (the default) it is the
+     * keyboard's height, [KeyboardStyle.heightPct]: the keys grow and shrink with it. Without, the keys
+     * keep their own size (100%), and a taller keyboard has room below them ([spaceBelowPx]); a keyboard
+     * lower than that still makes them shorter, as it has no room below them to give up.
+     */
+    fun keysPct(style: KeyboardStyle): Int =
+        if (style.responsiveKeys) style.heightPct else minOf(style.heightPct, 100)
+
+    /** [style] with the keys taking the whole height ([keysPct]): the keyboard's own height, whatever its keys take of it. */
+    private fun wholeHeight(style: KeyboardStyle): KeyboardStyle =
+        if (style.responsiveKeys) style else style.copy(responsiveKeys = true)
+
+    /**
      * A page of keys: a digit row, three letter rows and the bottom row, with a gap above all but the
-     * first; [fit] as for [keyRowPx] (the gaps keep their size).
+     * first; [fit] as for [keyRowPx] (the gaps keep their size). Without responsive keys (#25) the
+     * keyboard may be taller than its keys: [spaceBelowPx] has the rest.
      */
     fun pageHeightPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int =
         LETTER_PAGE_KEY_ROWS * keyRowPx(style, density, fit) + bottomRowPx(style, density, fit) +
             LETTER_PAGE_KEY_ROWS * rowGapPx(style, density)
 
+    /**
+     * The room below the keys (#25): what the keyboard's height leaves under keys that keep their size
+     * (responsive keys off), so the keyboard is as tall as with responsive keys; 0 with them. [fit] as
+     * for [keyRowPx]: a short window lowers the room as it lowers the rows.
+     */
+    fun spaceBelowPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int =
+        if (style.responsiveKeys) 0 else pageHeightPx(wholeHeight(style), density, fit) - pageHeightPx(style, density, fit)
+
+    /**
+     * The height in percent after the toolbar's grabber (#25) was dragged [dyPx] from where it went down
+     * (up is negative), the drag having started at [startPct]: the keyboard's top follows the finger, so
+     * the rows that grow with the height ([GROWING_ROWS_DP], shortened by the window's [fit]) gain what the
+     * finger moved up. Rounded to a whole percent and kept within the height slider's range.
+     */
+    fun heightPctAfterDrag(startPct: Int, dyPx: Float, density: Float, fit: Float = 1f): Int {
+        val pxPerPct = GROWING_ROWS_DP * density * fit.coerceIn(MIN_DRAG_FIT, 1f) / 100f
+        return (startPct - dyPx / pxPerPct).roundToInt().coerceIn(KeyboardStyle.HEIGHT_RANGE)
+    }
+
+    /** A fit never this low comes from [windowFit]; the floor only keeps a drag from dividing by 0. */
+    private const val MIN_DRAG_FIT = 0.1f
+
     /** The rows of keys above the bottom row on the letters page: the digit row and three letter rows. */
     const val LETTER_PAGE_KEY_ROWS = 4
+
+    /** The rows that grow with the height, in dp at 100%: the digit row, three letter rows and the bottom row. */
+    private const val GROWING_ROWS_DP = LETTER_PAGE_KEY_ROWS * KEY_ROW_DP + BOTTOM_ROW_DP
 
     /** The height of every row of keys of a page and of its bottom row (space bar), from [pageRows]. */
     data class PageRows(val keyRowPx: Int, val bottomRowPx: Int)
@@ -135,12 +174,17 @@ object KeyboardSize {
      * in a tall window. Only the rows get shorter: the gaps, the toolbar and the paddings keep their size.
      * The rows never get shorter than [minFittedRowPx], unless the user's own rows are already shorter:
      * those stay as they are.
+     *
+     * The fit is for the keyboard's height, keys or not (#25): keys that keep their size, with room
+     * below them, get the same fit as responsive ones, so the keyboard is as tall either way. Kept keys
+     * are at most as tall as 100% ones, whose fitted rows the floor already holds up.
      */
     fun windowFit(style: KeyboardStyle, density: Float, windowPx: Int, aroundPx: Int): Float {
-        val own = keyRowPx(style, density)
-        val floor = minFittedRowPx(style, density)
+        val whole = wholeHeight(style)
+        val own = keyRowPx(whole, density)
+        val floor = minFittedRowPx(whole, density)
         if (windowPx <= 0 || own <= floor) return 1f
-        val base = style.copy(heightPct = 100)
+        val base = whole.copy(heightPct = 100)
         val gaps = 4 * rowGapPx(style, density)
         val baseRows = pageHeightPx(base, density) - gaps
         val room = windowPx * WINDOW_SHARE - aroundPx - gaps
@@ -217,11 +261,13 @@ object KeyboardSize {
     /**
      * Height of the area behind the keys (the suggestion strip above it is not part of it) in a window
      * [windowPx] high: the page with its rows fitted to the window as the keyboard fits them
-     * ([windowFit]), the case frame above and below, and the room kept for a navigation bar
-     * [bottomInsetPx] high.
+     * ([windowFit]) and any room below them ([spaceBelowPx]), the case frame above and below, and the
+     * room kept for a navigation bar [bottomInsetPx] high.
      */
-    fun backdropHeightPx(style: KeyboardStyle, density: Float, windowPx: Int, bottomInsetPx: Int): Int =
-        pageHeightPx(style, density, windowFit(style, density, windowPx)) + 2 * caseFramePx(style, density) + bottomInsetPx
+    fun backdropHeightPx(style: KeyboardStyle, density: Float, windowPx: Int, bottomInsetPx: Int): Int {
+        val fit = windowFit(style, density, windowPx)
+        return pageHeightPx(style, density, fit) + spaceBelowPx(style, density, fit) + 2 * caseFramePx(style, density) + bottomInsetPx
+    }
 
     /**
      * Height of the area behind the keys in the keyboard's [window] ([KeyboardWindow.area]): with the
