@@ -221,6 +221,12 @@
     <string name="comma_key_switch">Comma key</string>
     <string name="period_key_switch">Period key</string>
     <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
+    <!-- Resizing the keyboard (#25): the height slider and Responsive keys on Keys & look, and the
+         toolbar's grabber; values-ru and values-iw have them too -->
+    <string name="resize_height_slider">Keyboard height</string>
+    <string name="responsive_keys_switch">Responsive keys</string>
+    <string name="responsive_keys_note">On: the keys grow and shrink with the keyboard\'s height. Off: they keep their size, and a taller keyboard leaves room below them; a lower one still makes them shorter. To change the height as you type, drag the dots at the left of the toolbar.</string>
+    <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
     <string name="emoticons_row_desc">Type :) to get 🙂, or put in 🙂 to get :)</string>

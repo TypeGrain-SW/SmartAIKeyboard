@@ -12,6 +12,7 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
@@ -43,17 +44,67 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     /** Set while [finish] jumps to the end: the rows not yet landed make no snap. */
     private var quiet = false
 
+    /** The animator duration scale the entrance plays at (read when asked to play). */
+    private var scale = 1f
+    /** When the entrance was asked to play, and when its first frame came (0: not yet). */
+    private var playAt = 0L
+    private var startAt = 0L
+    /** The frames it has drawn. */
+    private var frames = 0
+    /** When the safety net is due ([limitMs]), to tell how late it ran. */
+    private var dueAt = 0L
+
+    /** How many entrances have ended, by any path (for tests: each must end exactly once). */
+    internal var ends = 0
+        private set
+
     /**
-     * Told when an entrance did not end by itself in time ([limitMs]) and was ended there: [phase] is
-     * `noFrame` when its first frame never came, `noEnd` when it started but never finished (#286).
+     * What an entrance that did not end by itself in time ([limitMs]) and was ended there looked like
+     * (#286, #331): numbers and switches only, never any text.
      */
-    var onStalled: ((phase: String, keys: Int) -> Unit)? = null
+    data class Stall(
+        /** `noFrame`: its first frame never came; `noEnd`: it started but did not finish. */
+        val phase: String,
+        val keys: Int,
+        /** The animator's own state when it was ended. */
+        val started: Boolean,
+        val running: Boolean,
+        /** Whether the keys were in a window, shown (they and every parent visible), and their window visible. */
+        val attached: Boolean,
+        val shown: Boolean,
+        val windowVisible: Boolean,
+        /** The system's animator duration scale it played at. */
+        val scale: Float,
+        /** Milliseconds from the request to play to the first frame; null when no frame came. */
+        val firstFrameMs: Long?,
+        /** The frames it drew. */
+        val frames: Int,
+        /** How long after its due time the safety net ran: the main thread was held up that long. */
+        val lateMs: Long,
+    ) {
+        /** The fields of the `entrance_stall` debug event; every name is allowed by DumpScrubber. */
+        fun fields(): List<Pair<String, Any>> = listOfNotNull(
+            "phase" to phase, "keys" to keys, "started" to started, "running" to running,
+            "attached" to attached, "shown" to shown, "windowVisible" to windowVisible,
+            "scale" to scale.toDouble(), firstFrameMs?.let { "firstFrameMs" to it }, "frames" to frames, "lateMs" to lateMs,
+        )
+    }
+
+    /**
+     * Told when an entrance did not end by itself in time ([limitMs]) and was ended there (#286). A first
+     * frame that never came while the keys could not be seen is ended quietly: it hid nothing (#331).
+     */
+    var onStalled: ((Stall) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
-    private val watchdog = Runnable {
-        if (host == null) return@Runnable
-        onStalled?.invoke(if (animator == null) "noFrame" else "noEnd", keys.size)
-        finish()
+    private val watchdog = Runnable { limitReached() }
+
+    /** The keys leaving their window (the keyboard's view replaced, or its window gone) end the entrance. */
+    private val detachWatch = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = Unit
+        override fun onViewDetachedFromWindow(v: View) {
+            if (v === host) finish()
+        }
     }
 
     /** Whether an entrance is under way: asked to play and not yet ended. */
@@ -65,6 +116,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
      * The keys stay as they are until the entrance's first frame: they are hidden only then, just before
      * it is drawn. A first frame that never comes (the keyboard's first show after its process started,
      * #286) must not leave them hidden, and an entrance that has not ended in time ([limitMs]) is ended there.
+     * The keys leaving their window end it at once (#331).
      */
     fun play(container: LinearLayout, stemColor: Int) {
         finish()
@@ -74,9 +126,19 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         val gen = ++generation
         host = container
         keys = rows.flatMapIndexed { r, row -> row.map { Key(it, r) } }
-        main.postDelayed(watchdog, limitMs(EntranceTiming.totalMs(rows.size), durationScale(container.context)))
+        scale = durationScale(container.context)
+        playAt = SystemClock.uptimeMillis()
+        startAt = 0L
+        frames = 0
+        container.addOnAttachStateChangeListener(detachWatch)
+        arm(limitMs(EntranceTiming.totalMs(rows.size), scale))
         // The keys may not be laid out yet: measure them just before the first frame.
         container.doOnPreDraw { if (gen == generation) start(container, stemColor, rows.size) }
+        // And ask for that frame now: the keys may be drawn already, and nothing else may draw them
+        // again for seconds, so the entrance would start whenever something else did (#331). A layout
+        // request always brings a pass with its pre-draw (an invalidate does not, on a view not yet drawn);
+        // the keys keep their sizes, so only the views above them are measured again.
+        container.requestLayout()
     }
 
     /** Ends the entrance at once, with every keycap in place; does nothing when none is playing. */
@@ -87,12 +149,49 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         if (a != null) {
             quiet = true
             a.end() // the last frame puts every key in place; the end listener cleans up
+            // An animator that did not call back still ends here: the keys are never left half drawn.
+            if (animator === a) cleanUp()
         } else if (host != null) {
             cleanUp()
         }
     }
 
+    /** The safety net: the entrance has not ended in time; it is ended now, and logged when it could be seen. */
+    private fun limitReached() {
+        val h = host ?: return
+        val a = animator
+        val attached = h.isAttachedToWindow
+        val windowVisible = h.windowVisibility == View.VISIBLE
+        val stall = Stall(
+            phase = if (a == null) "noFrame" else "noEnd",
+            keys = keys.size,
+            started = a?.isStarted == true,
+            running = a?.isRunning == true,
+            attached = attached,
+            shown = h.isShown,
+            windowVisible = windowVisible,
+            scale = scale,
+            firstFrameMs = if (startAt > 0L) startAt - playAt else null,
+            frames = frames,
+            lateMs = (SystemClock.uptimeMillis() - dueAt).coerceAtLeast(0L),
+        )
+        // Before its first frame the keys are not hidden yet: a first frame that never came while they
+        // could not be seen (out of the window, or the keyboard hidden) hid nothing, and is not a stall.
+        if (a != null || (attached && stall.shown && windowVisible)) onStalled?.invoke(stall)
+        finish()
+    }
+
+    /** (Re)sets the safety net to [ms] from now. */
+    private fun arm(ms: Long) {
+        main.removeCallbacks(watchdog)
+        dueAt = SystemClock.uptimeMillis() + ms
+        main.postDelayed(watchdog, ms)
+    }
+
     private fun start(container: LinearLayout, stemColor: Int, rowCount: Int) {
+        startAt = SystemClock.uptimeMillis().coerceAtLeast(1L)
+        // The animation's own time counts from its first frame: one that came late is not a stall (#331).
+        arm(limitMs(EntranceTiming.totalMs(rowCount), scale))
         // Hidden only now, right before the first frame draws them: bare switches on a rising plate.
         keys.forEach { it.view.alpha = 0f }
         val p = SwitchPlate(stemColor)
@@ -111,10 +210,11 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         }
         val total = EntranceTiming.totalMs(rowCount)
         var seated = 0
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        val a = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = total
             interpolator = LinearInterpolator()
             addUpdateListener {
+                frames++
                 val t = it.animatedFraction * total
                 frame(t, p, delays)
                 // One snap per frame at most, however many rows seated since the last one.
@@ -123,10 +223,15 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
                 if (snap.plays && !quiet) sounds.play(KeySound.SNAP, SNAP_GAIN)
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) = cleanUp()
+                // Also after a cancel (onAnimationCancel comes first); an older animator's late call does nothing.
+                override fun onAnimationEnd(animation: Animator) {
+                    if (animation === animator) cleanUp()
+                }
             })
-            start()
         }
+        // Known before it starts, so an end that comes at once is not taken for an older animator's.
+        animator = a
+        a.start()
     }
 
     private fun frame(t: Float, p: SwitchPlate, delays: LongArray) {
@@ -148,7 +253,11 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             k.view.scaleY = 1f
             k.view.translationY = 0f
         }
-        host?.let { restoreBackground(it) }
+        host?.let {
+            it.removeOnAttachStateChangeListener(detachWatch)
+            restoreBackground(it)
+            ends++
+        }
         host = null
         keys = emptyList()
         plate = null
@@ -188,7 +297,10 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         /** The snaps are softer than typing: one per row, and five rows in half a second. */
         const val SNAP_GAIN = 0.6f
 
-        /** How long past its own length an entrance may take (its first frame may come late) before it is ended. */
+        /**
+         * How long past its own length an entrance may take before it is ended: counted once from the
+         * request to play until the first frame, and again from the first frame (#331).
+         */
         const val LIMIT_MARGIN_MS = 1000L
 
         /**
@@ -197,8 +309,16 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
          */
         fun limitMs(totalMs: Long, scale: Float): Long = (totalMs * scale.coerceAtLeast(1f)).toLong() + LIMIT_MARGIN_MS
 
-        private fun durationScale(context: Context): Float =
+        private fun settingsScale(context: Context): Float =
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+        /**
+         * The duration scale the entrance's animator plays at: on Android 13+ the animator's own, which the
+         * system keeps in step with the setting ([ValueAnimator.getDurationScale] is public from API 33);
+         * before that, the setting.
+         */
+        private fun durationScale(context: Context): Float =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ValueAnimator.getDurationScale() else settingsScale(context)
 
         /**
          * Whether the system plays animations. "Remove animations" turns the duration scale to 0. On
@@ -207,7 +327,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
          * end at once, so there is no entrance to play.
          */
         fun animationsOn(context: Context): Boolean =
-            durationScale(context) > 0f &&
+            settingsScale(context) > 0f &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
     }
 }

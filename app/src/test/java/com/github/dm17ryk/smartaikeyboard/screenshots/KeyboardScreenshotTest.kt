@@ -26,6 +26,9 @@ enum class KeyboardScreen(
     /** The comma and period keys beside the space bar (#119), as set in Typing. */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
+    /** The keyboard's height and whether the keys follow it (#25), as set in Keys & look or by the grabber. */
+    val heightPct: Int = 100,
+    val responsiveKeys: Boolean = true,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -60,6 +63,10 @@ enum class KeyboardScreen(
     NO_COMMA_PERIOD_HE("no_comma_period_he", language = "he", commaKey = false, periodKey = false),
     /** The 123 page with both turned off on the letters (#119): it keeps the comma and the period. */
     DIGITS_NO_COMMA_PERIOD("digits_no_comma_period", commaKey = false, periodKey = false),
+    /** A keyboard at 130% with responsive keys (#25): the keys take all of it. */
+    TALL("tall", heightPct = 130),
+    /** The same height with responsive keys off (#25): the keys keep their size, the room is below them. */
+    TALL_KEPT_KEYS("tall_kept_keys", heightPct = 130, responsiveKeys = false),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -83,12 +90,12 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     @Test
     fun keyboard() {
         applyScreen(case.device, case.look)
-        if (!case.screen.commaKey || !case.screen.periodKey) {
-            StylePrefs.save(
-                ApplicationProvider.getApplicationContext(),
-                KeyboardStyle(commaKey = case.screen.commaKey, periodKey = case.screen.periodKey),
-            )
-        }
+        val screen = case.screen
+        val style = KeyboardStyle(
+            commaKey = screen.commaKey, periodKey = screen.periodKey,
+            heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys,
+        )
+        if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         // Closed after the image, also when it or a check fails: the service's threads stop.
         KeyboardHarness(case.look).use { draw(it) }
     }
@@ -195,8 +202,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val spaceKeysHe = listOf(KeyboardScreen.NO_COMMA_HE, KeyboardScreen.NO_PERIOD_HE, KeyboardScreen.NO_COMMA_PERIOD_HE)
             val spaceKeys = spaceKeysEn.map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
                 spaceKeysHe.map { KeyboardCase(it, Device.PHONE, Look.RTL) }
+            // The height with and without responsive keys (#25): a phone both ways and a large tablet turned, light.
+            val height = listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS)
+                .flatMap { s -> Device.FEW.map { KeyboardCase(s, it, Look.LIGHT) } }
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
-                spaceKeysEn + spaceKeysHe
+                spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS)
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -212,7 +222,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height
         }
     }
 }
