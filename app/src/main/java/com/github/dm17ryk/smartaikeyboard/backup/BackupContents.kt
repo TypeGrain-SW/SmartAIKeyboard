@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
+import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
@@ -89,6 +90,7 @@ object BackupContents {
                 TypingPrefs.KEY_PERSONAL to BOOLEAN,
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
+                TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
                 TypingPrefs.KEY_START_LANGUAGE to STRING,
                 TypingPrefs.KEY_FIXED_LANGUAGE to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
@@ -119,6 +121,7 @@ object BackupContents {
         StylePanelController.OWN_PREFS to Leave("instructions typed in Fix & style: private text, also kept out of Android backup"),
         ArtChoices.FILE to Leave("picture art's choices per app name the apps used; kept out of Android backup"),
         AppLanguages.FILE to Leave("the language of each app names the apps used; kept out of Android backup"),
+        LongPressPicks.FILE to Leave("how often each long-press option was picked on this phone (#120): learned, kept out of Android backup"),
         ModelStore.PREFS to Leave("the models on this phone, their downloads and the Hugging Face token"),
         DebugPrefs.FILE to Leave("Debug mode and its GitHub token"),
         InstallId.FILE to Leave("the random id of this phone's logs"),
