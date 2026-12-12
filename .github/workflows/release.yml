@@ -51,8 +51,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # Without the relay address: some tests check a build without one (FeedbackSenderTest). The Play
+      # build's own tests (#180) run here too, before anything is built with the address.
       - name: Unit tests
-        run: ./gradlew --console=plain :app:testDebugUnitTest
+        run: ./gradlew --console=plain :app:testDebugUnitTest :app:testPlayUnitTest
 
       - name: Release APK
         env:
@@ -77,7 +79,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew --console=plain :app:testPlayUnitTest :app:bundlePlay :app:assemblePlay \
+          ./gradlew --console=plain :app:bundlePlay :app:assemblePlay \
             -PversionName=${{ steps.version.outputs.name }} \
             -PversionCode=${{ steps.version.outputs.code }} \
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
