@@ -188,6 +188,39 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a message the app sends with its own Send button never comes back`() {
+        start()
+        type("glorp snibbet ")
+        // The chat app's own Send button: it clears the field itself, the input does not restart.
+        field.setText("")
+        settle()
+        assertEquals("", text())
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+        type("vremble ")
+        tapUndo()
+        assertEquals("the next draft keeps no old history", "", text())
+        assertFalse(undoButton().isEnabled)
+    }
+
+    @Test
+    fun `a search that keeps its text keeps the history`() {
+        start()
+        // A search field: the app handles the action and leaves the text and the connection as they are.
+        field.setOnEditorActionListener { _, _, _ -> true }
+        type("plonkus ")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER))
+        assertEquals("plonkus ", text())
+        type("qrentil ")
+        assertTrue(undoButton().isEnabled)
+        tapUndo()
+        assertEquals("the first word after the search is a step of its own", "plonkus ", text())
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
     fun `a password field keeps no history`() {
         start(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         type("hunter ")

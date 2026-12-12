@@ -158,7 +158,7 @@ class LlmKeyboardService : InputMethodService() {
      * or a selection report is handled, its reads of the text around the cursor share one read (#345).
      */
     private val connection: InputConnection?
-        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText) { beforeEdit() } }
+        get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, ::beforeEdit) }
 
     /** The field's own undo history (#367), for the toolbar's Undo and Redo; see [EditHistory]. */
     private val history = EditHistory()
@@ -170,19 +170,25 @@ class LlmKeyboardService : InputMethodService() {
     private var historyBoundary = false
     /** Undo, Redo or Undo of a correction is sending its edits: they are not new steps. */
     private var applyingHistory = false
+    /**
+     * The keyboard sent an edit that may take text out ([EditTrackingConnection]) since the history last
+     * read the field. Without one, a field found empty was emptied by the app: its own Send button.
+     */
+    private var keysDeleted = false
 
     /**
      * Every edit sent through [connection] comes here first: the reported selection is out of date
      * after it. An edit outside the keys (a paste, an emoji, a tool's answer, a picked suggestion) is a
      * step of its own in the history (#367): the field is read before it, if it may have changed since
-     * the last read, so the typing before it stays a step apart.
+     * the last read, so the typing before it stays a step apart. [mayDelete]: the edit may take text out.
      */
-    private fun beforeEdit() {
+    private fun beforeEdit(mayDelete: Boolean) {
         if (historyAllowed && !applyingHistory && !cursorText.active) {
             if (historyBehind) takeFieldSnapshot()
             history.split()
             historyBoundary = true
         }
+        if (mayDelete) keysDeleted = true
         selectionFresh = false
     }
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
@@ -937,6 +943,7 @@ class LlmKeyboardService : InputMethodService() {
         if (restarting && historyAllowed) history.fieldReplaced() else history.clear()
         historyBehind = false
         historyBoundary = false
+        keysDeleted = false
         if (historyAllowed) mainHandler.post(snapshotRunnable)
         updateUndoButtons()
     }
@@ -963,7 +970,8 @@ class LlmKeyboardService : InputMethodService() {
     /** The field as just read goes into the history; a field that cannot be read whole has none. */
     private fun noteHistory(state: FieldState?) {
         historyBehind = false
-        if (state == null) history.clear() else history.observe(state)
+        if (state == null) history.clear() else history.observe(state, keysDeleted)
+        keysDeleted = false
         updateUndoButtons()
     }
 
@@ -2780,8 +2788,11 @@ class LlmKeyboardService : InputMethodService() {
         val action = dyn.enterAction
         if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
             // A sent message is never brought back by Undo: the app's text after it starts afresh (#367).
+            // The field is read right after the action: one that kept its text (a search) replaced
+            // nothing, and its history goes on.
             history.fieldReplaced()
             ic.performEditorAction(action)
+            if (historyAllowed) mainHandler.post(snapshotRunnable)
             return
         }
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))

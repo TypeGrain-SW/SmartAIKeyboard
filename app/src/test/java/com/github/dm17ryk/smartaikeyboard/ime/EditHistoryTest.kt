@@ -151,15 +151,46 @@ class EditHistoryTest {
     }
 
     @Test
-    fun `after a restart or an editor action the next change starts a fresh history`() {
+    fun `after a restart or an editor action a changed text starts a fresh history`() {
         see("")
         typeEach("", "blorp ")
         history.fieldReplaced()
-        see("blorp ") // unchanged: the history stays
-        assertTrue(history.canUndo)
         see("") // the app sent the message and cleared the field
         assertFalse(history.canUndo)
         assertFalse(history.canRedo)
+    }
+
+    @Test
+    fun `an editor action that leaves the text as it was replaces nothing`() {
+        see("")
+        typeEach("", "blorp ")
+        history.fieldReplaced() // a search: the app keeps the text
+        see("blorp ") // read right after the action: unchanged
+        typeEach("blorp ", "zint ")
+        assertTrue(history.canUndo)
+        assertEquals("the word typed after it is a step of its own", "blorp ", undo())
+        assertEquals("", undo())
+    }
+
+    @Test
+    fun `the app emptying the field itself starts a fresh history`() {
+        see("")
+        typeEach("", "glorp snibbet ")
+        // The app's own Send button cleared the field: no delete from the keyboard since the last read.
+        history.observe(FieldState("", 0, 0), keysDeleted = false)
+        assertFalse("the sent message is not an undo step", history.canUndo)
+        assertFalse(history.canRedo)
+        typeEach("", "vremble ")
+        assertEquals("", undo())
+        assertFalse(history.canUndo)
+    }
+
+    @Test
+    fun `the keyboard deleting the whole text is an undo step`() {
+        see("")
+        typeEach("", "plimbo ")
+        history.observe(FieldState("", 0, 0), keysDeleted = true)
+        assertEquals("plimbo ", undo())
     }
 
     @Test
