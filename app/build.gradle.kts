@@ -332,6 +332,11 @@ tasks.withType<Test>().configureEach {
         maxHeapSize = "3g"
     } else {
         filter.excludeTestsMatching(screenshotTests)
+        // Over 2000 tests, many on Robolectric, outgrew Gradle's default 512 MB test heap on CI
+        // (#379: OutOfMemoryError in ShadowArscApkAssets9). A larger heap, and a fresh test JVM every
+        // 100 test classes so Robolectric's per-class state does not pile up in one heap.
+        maxHeapSize = "2g"
+        forkEvery = 100
     }
 }
 // A screenshot run keeps its own reports, so one after the unit tests (CI) leaves theirs in place.
