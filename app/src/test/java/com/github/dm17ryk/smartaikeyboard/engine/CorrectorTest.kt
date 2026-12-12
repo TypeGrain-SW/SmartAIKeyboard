@@ -56,7 +56,8 @@ class CorrectorTest {
     @Test
     fun `capitalisation of the typed word is kept`() {
         assertEquals("Hello", en.correct("Hrllo").autoCorrection)
-        assertEquals("ПРИВЕТ", ru.correct("ПРИВКТ").autoCorrection)
+        // All capitals are offered in capitals; an acronym is never put in on its own (#108).
+        assertEquals("ПРИВЕТ", ru.correct("ПРИВКТ").suggestions.first().text)
     }
 
     @Test
@@ -142,7 +143,8 @@ class CorrectorTest {
             Corrector.Kept.ABBREVIATION,
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation"),
+        assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -416,6 +418,113 @@ class CorrectorTest {
         assertNull(e.correct("ate", "i").autoCorrection)
     }
 
+    // ------------------------------------------------------------ correctly typed words are kept (#108)
+
+    @Test
+    fun `an all-caps word of two letters or more is never auto-corrected (#108)`() {
+        // "GOP" became "GO" (or "TOP"): an acronym. The corrections are still offered, in capitals.
+        val gop = en.correct("GOP")
+        assertNull(gop.suggestions.toString(), gop.autoCorrection)
+        assertEquals(Corrector.Kept.NAME, gop.kept)
+        assertTrue(gop.suggestions.toString(), gop.suggestions.any { it.text == "GO" || it.text == "TOP" })
+        assertNull(en.correct("GOP", BigramModel.START).autoCorrection)
+        // Even a clear typo in capitals: the word is offered, not put in.
+        assertNull(ru.correct("ПРИВКТ").autoCorrection)
+        assertTrue(Corrector.isAcronym("GOP"))
+        assertTrue(Corrector.isAcronym("ПК"))
+        assertEquals(false, Corrector.isAcronym("I"))
+        assertEquals(false, Corrector.isAcronym("Gop"))
+        assertEquals(false, Corrector.isAcronym("שלום"))
+    }
+
+    @Test
+    fun `a capitalised word inside a sentence is kept unless the typo is obvious (#108)`() {
+        // "Осакой" (a city) after "с" became "Собакой", two edits away: a likely name stays, and the
+        // word is offered.
+        val osaka = ru.correct("Осакой", "с")
+        assertEquals(false, osaka.typedIsKnown)
+        assertNull(osaka.suggestions.toString(), osaka.autoCorrection)
+        assertEquals(Corrector.Kept.NAME, osaka.kept)
+        assertEquals(osaka.suggestions.toString(), "Собакой", osaka.suggestions.first().text)
+        // A dictionary word with a capital inside a sentence is meant as typed.
+        assertNull(en.correct("Fur", "for").autoCorrection)
+        // Obvious: an unknown word one edit from a word that leads every other reading by nameLead.
+        assertEquals("Привет", ru.correct("Привкт", "и").autoCorrection)
+        assertEquals("Hello", en.correct("Hrllo", "the").autoCorrection)
+        // The same typo with nameLead out of reach: offered, not put in.
+        val strict = TestData.corrector("en", Corrector.Config(nameLead = 100.0)).correct("Hrllo", "the")
+        assertNull(strict.autoCorrection)
+        assertEquals(Corrector.Kept.NAME, strict.kept)
+        assertEquals("Hello", strict.suggestions.first().text)
+        // At the start of a sentence every word has a capital: judged as usual.
+        assertEquals("Hello", en.correct("Hrllo", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `a dictionary word is not replaced by a correction that scores lower (#108)`() {
+        // "логи" after "а": "они" (-13.2) scored lower than the typed word read as a word of its own
+        // (-10.7), and a bold setting let the context replace it. It never does now.
+        val c = TestData.corrector("ru")
+        c.strength = AutocorrectStrength.STRONG.boldness
+        val logi = c.correct("логи", "а")
+        assertTrue(logi.typedIsKnown)
+        assertTrue(logi.suggestions.toString(), logi.suggestions.first { it.text == "они" }.score < logi.typedScore)
+        assertNull(logi.suggestions.toString(), logi.autoCorrection)
+        // However bold the setting, the context bar cannot drop under keeping the typed word: "чего"
+        // (one edit from "его" after "и") scores lower than the typed word's own reading.
+        val bold = TestData.corrector("ru")
+        bold.strength = 40.0
+        val ego = bold.correct("его", "и")
+        assertTrue(ego.suggestions.toString(), ego.suggestions.first { it.text == "чего" }.score < ego.typedScore)
+        assertNull(ego.suggestions.toString(), ego.autoCorrection)
+        assertEquals(Corrector.Kept.KNOWN, ego.kept)
+        // "fur" after "for": "four" is one letter more and far more common there (it led the typed
+        // word in context by 5.25), but not by realWordMargin.
+        val fur = en.correct("fur", "for")
+        assertNull(fur.suggestions.toString(), fur.autoCorrection)
+        assertTrue(fur.suggestions.toString(), fur.suggestions.any { it.text == "four" })
+        // A real typo of one real word into another still gives way to a clear context.
+        assertEquals("привет", ru.correct("приет", "всем").autoCorrection)
+    }
+
+    @Test
+    fun `a dictionary word two edits from the correction needs a clear win (#108)`() {
+        // "они" is two edits from "логи": context alone does not swap them.
+        assertEquals(false, Corrector.isOneEdit("логи", "они"))
+        assertNull(ru.correct("логи", "а").autoCorrection)
+        // "todd" after "have": "to" (two letters fewer) wins the context by more than realWordMargin,
+        // but not by realWordFarLead on top of it. Without that extra lead it would be replaced.
+        assertEquals(false, Corrector.isOneEdit("todd", "to"))
+        val todd = en.correct("todd", "have")
+        assertNull(todd.suggestions.toString(), todd.autoCorrection)
+        assertEquals(Corrector.Kept.KNOWN, todd.kept)
+        assertEquals("to", TestData.corrector("en", Corrector.Config(realWordFarLead = 0.0)).correct("todd", "have").autoCorrection)
+    }
+
+    @Test
+    fun `a hebrew prefix letter added or dropped is not a correction of a dictionary word (#108)`() {
+        // "הישיבה" after "מקומות" became "ישיבה": both are words, the article dropped. "ישיבה" leads
+        // in context by 5.4; with the margin it had then (5) only the prefix rule keeps the word.
+        assertNull(he.correct("הישיבה", "מקומות").autoCorrection)
+        val r = TestData.corrector("he", Corrector.Config(realWordMargin = 5.0)).correct("הישיבה", "מקומות")
+        assertTrue(r.typedIsKnown)
+        assertEquals(r.suggestions.toString(), "ישיבה", r.suggestions.first().text)
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.KNOWN, r.kept)
+        // "חלו" at the start of a message became "לו" or "החלו".
+        assertNull(he.correct("חלו", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `one edit is one letter typed for another, left out, added, or two swapped (#108)`() {
+        assertTrue(Corrector.isOneEdit("hrllo", "hello"))
+        assertTrue(Corrector.isOneEdit("fur", "four"))
+        assertTrue(Corrector.isOneEdit("fourr", "four"))
+        assertTrue(Corrector.isOneEdit("teh", "the"))
+        assertEquals(false, Corrector.isOneEdit("осакой", "собакой"))
+        assertEquals(false, Corrector.isOneEdit("abc", "bca"))
+    }
+
     @Test
     fun `one slip is one letter typed for another or one left out`() {
         assertTrue(Corrector.isOneSlip("мегала", "мешала"))
@@ -490,7 +599,9 @@ class CorrectorTest {
 
     @Test
     fun `a dictionary word the user kept is not real-word corrected again`() {
-        val c = TestData.corrector("en")
+        // "graduates" leads by 5.2 in context: past the margin of 5 this test was written with, under
+        // the default since #108 (5.5).
+        val c = TestData.corrector("en", Corrector.Config(realWordMargin = 5.0))
         assertEquals("graduates", c.correct("graduated", "university").autoCorrection)
         c.addUserWord("graduated")
         assertNull(c.correct("graduated", "university").autoCorrection)
