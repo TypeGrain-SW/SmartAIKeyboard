@@ -1,0 +1,87 @@
+# Google Play Data safety form: answers for the Play build
+
+> **Draft for review (#63). Nothing is submitted.** The legal reasoning is in [docs/legal/data-safety.md](../legal/data-safety.md); this page turns it into the answers to type into Play Console (App content > Data safety), for the build as it is on `master` today. Every row points to an item of the [data inventory](../legal/data-inventory.md) (N = network, S = storage). `[lawyer]` marks an answer the lawyer review of `docs/legal/` must confirm.
+
+## Which build
+
+Two things decide the answers:
+
+1. **#180, still open:** whether the Play build leaves out Debug mode (N7, N7a, N7b level `full`, N11, S15), the development self-update (N8, N8a) and the two install permissions. The privacy policy draft already promises it does ("The Google Play version has no Debug mode and does not update itself", section 8).
+2. **The crash relay address.** `release.yml` builds with `-PcrashRelayUrl` from `tools/crash-relay-url.txt`, so a Play build made the same way has the crash relay (N12), the feedback form (N13) and the two Typing logs switches (N7b levels `anon` and `words`). The tables below assume it does. Without a relay address, only the ML Kit rows stay, and the answers are those of build A in `docs/legal/data-safety.md`.
+
+The two variants:
+
+| Variant | What the Play build has |
+|---|---|
+| **P1: #180 done (recommended)** | No Debug mode, no dev updates, no release self-update, no install permissions. Relay: crash relay, feedback form, Anonymous typing stats and Also send corrected words. ML Kit Translate. |
+| **P2: #180 not done** | All of P1, plus Debug mode with its full log sent through the relay, and the dev updates. **Cannot be published as it is** (see [Not a Data safety question](#not-a-data-safety-question-self-updates)). Listed only so the gap is visible. |
+
+## Section 1: Data collection and security
+
+| Question | P1 | P2 | Why |
+|---|---|---|---|
+| Does your app collect or share any of the required user data types? | **Yes** | **Yes** | ML Kit (N3); in a relay build also crash reports (N12), feedback (N13) and typing logs (N7b). |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** | **Yes** | ML Kit uses HTTPS (N3). The relay address must be https, or the build fails (N12); the logs and feedback go to the same address (N7b, N13). |
+| Do you provide a way for users to request that their data is deleted? | **Yes** | **Yes** | Feedback can be identified by its title and day (N13); typing logs by the install id shown under the switches (N7b, privacy policy "Your controls"). Users ask through the privacy policy's contact channel, **which is not decided yet** (`[DECISION]` in the policy). `docs/legal/data-safety.md` already moves this answer to "Yes" for a build with the feedback form. |
+
+No accounts, so Play's account-deletion link does not apply.
+
+## Section 2: Data types
+
+"Collected" and "Shared" follow Google's definitions, summarised in `docs/legal/data-safety.md`. All rows are **not processed ephemerally** and **optional**.
+
+### P1: #180 done
+
+| Category > type | Collected | Shared | Purposes | Source |
+|---|---|---|---|---|
+| **App activity > App interactions** | Yes | No | Analytics | Anonymous typing stats (N7b `anon`): key class, touch point, hold time, the row of a letter key, and correction kinds, positions and counts. No letters or words. Off until the user turns it on after a consent dialog. |
+| **App activity > Other user-generated content** | Yes | No | Analytics; App functionality | Two sources: (1) **Also send corrected words** (N7b `words`): the typed word and its result and up to 3 candidates, only common lower-case dictionary words, only for corrections, undos and picks. Off by default, after its own consent. `[lawyer: is a common dictionary word the user typed "user-generated content"? Declaring it is the safe answer.]` (2) The feedback form's title and text (N13), sent only when the user taps Send in the preview. |
+| **Personal info > Email address** | Yes | No | App functionality | The feedback form's optional contact field (N13). `[lawyer: add Personal info > Other info for a GitHub name?]` |
+| **App info and performance > Crash logs** | Yes | **Yes** | App functionality; Analytics | Crash relay (N12): the stack, app version and phone go to a **public** GitHub issue, which is sharing (decision of 2026-12-11 in `docs/legal/data-safety.md`). The dump stays private. |
+| **App info and performance > Diagnostics** | Yes | No | App functionality; Analytics | ML Kit metrics (N3); the crash dump (N12, S14); the phone maker, Android version and app version at the top of each typing-log file (N7b); the bug form's device line (N13). |
+| **Device or other IDs** | Yes | No | Analytics; Fraud prevention, security, and compliance | ML Kit's installation id (N3, Analytics); the typing-log **install id** (N7b, S18), a random number that names each log upload and keys the relay's daily cap (Analytics; Fraud prevention); the feedback form's random id (N13, Fraud prevention). |
+
+Not declared, as in `docs/legal/data-safety.md` § "Declared as not collected": typed text, the learned words and personal model, clipboard history, text given to the on-device AI or to Translate, the background photo, downloads of models, packs and fonts, and the settings in Android's own backup. All of them stay on the phone or are downloads the user starts.
+
+**Shared: No for the typing logs and feedback.** They go to the developer's relay (Cloudflare) and private repository (GitHub), which act as service providers. Only the automated engine-debugging script and, around a mistake it found, an AI agent (Claude, by Anthropic, working for the developer) look at the logs, per the privacy policy. `[lawyer: confirm Anthropic counts as a service provider here, so the logs are not "shared".]`
+
+**"No analytics of our own".** The privacy policy and the listings say this, meaning no analytics service or SDK. The form still gives the opt-in typing stats the purpose **Analytics**, because that is Google's word for "used to improve the app". `[lawyer: check that the two read as consistent, or reword the policy and listings, for example "no analytics services".]`
+
+**The network address.** The relay keeps no IP address; for its per-network cap it keeps a one-way code of the address, made with a salt that changes daily and is deleted after two days (N7b). `[lawyer: confirm this needs no declaration.]`
+
+### P2: #180 not done
+
+Everything in P1, plus Debug mode's full log through the relay (N7b level `full`, holding the N7a log). It is collected, not shared, optional, purpose App functionality and Analytics:
+
+| Category > type | Added because |
+|---|---|
+| **Messages > Other in-app messages** | The field text when the keyboard closes (up to 5,000 characters) can be chat content (N7). |
+| **App activity > Other user-generated content** | Field text and every typed word (N7). Already declared in P1, but now for all text, not only common corrected words. |
+| **App activity > App interactions** | Every key, with the letter, and the suggestions shown and picked (N7). Already declared in P1. |
+| **App activity > Other actions**, or **Installed apps** `[lawyer: choose]` | The package name of the app being typed in (N7). |
+| **App info and performance > Diagnostics** | Slow-key and stall timings (N7). Already declared. |
+| **Device or other IDs** | Crash reports carry the install id in Debug mode (N12). Already declared. |
+
+P2 also needs a rewritten privacy policy (section 8 would be false) and a prominent disclosure that covers the recording and the upload; see `docs/legal/data-safety.md` § Build C.
+
+## Not a Data safety question: self-updates
+
+Whatever the form says, Play's Device and Network Abuse policy does not let an app from Play update itself from another source, and `REQUEST_INSTALL_PACKAGES` is a restricted permission that this app has no allowed use for. Three code paths do it today:
+
+| Path | Gate | What the Play build needs |
+|---|---|---|
+| Dev updates from GitHub (N8) | A saved GitHub token | #180: remove the token, the updater and both install permissions (`tools:node="remove"` in a Play manifest). |
+| Dev builds through the relay (N8a) | Debug mode, in a build signed with the dev key | #180. |
+| **Release updates from GitHub Releases (#335)** | `BuildConfig.RELEASE_UPDATES`, **true** in every release build unless it is built with `-PreleaseUpdates=false` (`app/build.gradle.kts`); `release.yml` does not pass it | Build the Play bundle with `-PreleaseUpdates=false`, and have #180's manifest check cover it. **Not in the data inventory yet**: it asks `api.github.com/repos/TypeGrain-SW/SmartAIKeyboard/releases` once a day and downloads the APK and its checksum (`update/ReleaseUpdates.kt`). |
+
+## Gaps found in docs/legal (for the lawyer review, not fixed here)
+
+1. `data-safety.md` does not cover the typing logs of #336 (N7b): no App interactions row, no corrected-words row, no Anthropic note.
+2. `data-safety.md` § Crash relay says "the install id goes only while Debug mode is on". Since #336, every typing-log upload carries it, with Debug mode off.
+3. `data-safety.md` § Build C describes the Debug upload to GitHub (N7); N7b replaced it with the relay.
+4. `data-inventory.md` has no row for the release updater of #335 (see above).
+5. The section 1 deletion answer in `data-safety.md` is still "No" for build A; with the relay it is "Yes" (feedback and typing logs), as this page answers.
+
+## Store listing preview to expect
+
+With P1: **"Data is encrypted in transit"**, **"You can request that data be deleted"**, and a "Data shared" entry for crash logs (the public issue). "No data collected" and "No data shared" are not possible while the build has ML Kit and the crash relay.
