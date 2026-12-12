@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
-     emoticons (#288) and the one-tap fixes (#289) are translated so far; every
+     emoticons (#288), the one-tap fixes (#289) and resizing (#25) are translated so far; every
      other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
@@ -18,7 +18,7 @@
     <string name="help_us_step_fixed_desc">שלב 3: אותו טלפון אחרי עדכון, עם סימן וי: המקלדת עובדת שוב.</string>
     <string name="help_us_crash_why">כשדוחות הקריסה מופעלים, אנחנו יכולים לתקן קריסות בלי שתצטרכו לתאר אותן. כל תיקון מגיע לכל מי שמקליד עם Typegrain, בכל שפה.</string>
     <string name="help_us_sent">נשלח: דגם הטלפון וגרסת Android, גרסת האפליקציה, שורות הקוד שבהן התרחשה התקלה, וכמה פרטים על מצב האפליקציה באותו רגע (זיכרון, טמפרטורה, שפת המקלדת).</string>
-    <string name="help_us_never">אף פעם לא נשלח: שום דבר שאתם מקלידים, בשום מצב.</string>
+    <string name="help_us_never">דוח קריסה אף פעם לא כולל שום דבר שאתם מקלידים, בשום מצב.</string>
     <string name="help_us_privacy">מדיניות הפרטיות</string>
     <string name="help_us_privacy_desc">כל מה שהאפליקציה שומרת ושולחת, במלואו</string>
     <string name="help_us_turn_on">הפעלה</string>
@@ -142,6 +142,10 @@
     <string name="comma_key_switch">מקש פסיק</string>
     <string name="period_key_switch">מקש נקודה</string>
     <string name="space_keys_note">כשמכבים אחד מהם, מקש הרווח מתרחב ותופס את מקומו. הפסיק והנקודה נשארים בעמוד 123, יחד עם הסימנים שבלחיצה ארוכה עליהם.</string>
+    <string name="resize_height_slider">גובה המקלדת</string>
+    <string name="responsive_keys_switch">מקשים לפי הגובה</string>
+    <string name="responsive_keys_note">מופעל: המקשים גדלים וקטנים יחד עם גובה המקלדת. כבוי: המקשים שומרים על גודלם, ובמקלדת גבוהה יותר נשאר מקום מתחתיהם; במקלדת נמוכה יותר הם עדיין קטנים. כדי לשנות את הגובה תוך כדי הקלדה, גררו את הנקודות שבצד שמאל של סרגל הכלים.</string>
+    <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
     <string name="emoticons_to_emoji">מוקלד ← אימוג׳י</string>

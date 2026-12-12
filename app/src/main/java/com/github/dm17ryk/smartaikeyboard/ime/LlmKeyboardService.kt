@@ -244,8 +244,9 @@ class LlmKeyboardService : InputMethodService() {
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         session.onWordChanged = { showSuggestions(it) }
         DebugLog.init(this)
-        // An entrance that had to be ended: its first frame never came, or it never finished (#286).
-        dyn.onEntranceStalled = { phase, keys -> DebugLog.event("entrance_stall", "phase" to phase, "keys" to keys) }
+        // An entrance that had to be ended: its first frame never came, or it never finished (#286), and
+        // what may have held it up: the animator, the keys' window, the animation scale (#331).
+        dyn.onEntranceStalled = { stall -> DebugLog.event("entrance_stall", *stall.fields().toTypedArray()) }
         // A keyboard start sends the crashes kept so far, if automatic crash reports are on (#248).
         CrashRelay.sendAtStart(this)
         // ...and the feedback messages that could not go when written (#278).
@@ -317,12 +318,21 @@ class LlmKeyboardService : InputMethodService() {
         super.onDestroy()
     }
 
+    /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
+    private var windowShown = false
+
     override fun onWindowShown() {
         super.onWindowShown()
+        // Android calls this on every show request, also while the keyboard is already shown: a tap in
+        // the field, or an app asking for the keyboard again after its field restarted (#331).
+        val opening = !windowShown
+        windowShown = true
         dyn.resumeLights()
-        // The keycaps snap on each time the keyboard opens (#49). Android calls this on every show, also
-        // with a panel open (a tap in the field), and the entrance must never hide a panel's views (#200).
-        if (KeysArea.canPlayEntrance(ensureKeysArea())) dyn.playEntrance()
+        // The keycaps snap on each time the keyboard opens (#49), never again while it stays shown: the
+        // keys are drawn already, so the entrance would start whenever something else redrew them, or
+        // never (#331). It must never hide a panel's views (#200).
+        val shows = ensureKeysArea()
+        if (opening && KeysArea.canPlayEntrance(shows)) dyn.playEntrance()
         // A while later the keys must be there to see (#286).
         mainHandler.removeCallbacks(keysCheck)
         mainHandler.postDelayed(keysCheck, KEYS_CHECK_MS)
@@ -381,6 +391,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        windowShown = false // the next show opens the keyboard again, with its entrance
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         logFieldText("hidden")
@@ -1128,6 +1139,8 @@ class LlmKeyboardService : InputMethodService() {
             t.onUndo = { undoTap() }
             t.onRedo = { redoTap() }
             t.feedback = { v -> tapFeedback(v) }
+            t.onResize = { dy -> resizeBy(dy) }
+            t.onResizeEnd = { dy -> endResize(dy) }
             stripFrame.addView(t, FrameLayout.LayoutParams(fill))
         }
         updateUndoButtons()
@@ -1156,6 +1169,8 @@ class LlmKeyboardService : InputMethodService() {
         // The new area has the keys' height until a panel asks for more (#236).
         keysAreaPx = 0
         areaTaller = false
+        // A drag on the old toolbar's grabber ended with it (#25): the stored height stands.
+        resizeFromPct = null
         artTallerApplied = false
         watchKeysArea(container)
         // Also after the phone's dark mode switches while the keyboard is shown: the input method
@@ -1248,6 +1263,54 @@ class LlmKeyboardService : InputMethodService() {
     private fun fitRowsToWindow() {
         val window = KeyboardWindow.area(this)
         dyn.rowFit = KeyboardSize.windowFit(dyn.style, resources.displayMetrics.density, window.heightPx)
+    }
+
+    // ------------------------------------------------------------------ resizing by the grabber (#25)
+
+    /** The height the grabber's drag started from; null while no drag is under way. */
+    private var resizeFromPct: Int? = null
+
+    /** The rows' fit when the drag started: the drag maps to a height with it, so the mapping holds still. */
+    private var resizeFit = 1f
+
+    /**
+     * The grabber is dragged [dyPx] from where it went down (up negative): the keys are built again at the
+     * height the finger asks for ([KeyboardSize.heightPctAfterDrag]), each time it passes a whole percent.
+     * Like Shift or 123, building the keys brings them back in place of an open panel. Nothing is saved
+     * until the release ([endResize]).
+     */
+    private fun resizeBy(dyPx: Float) {
+        val from = resizeFromPct ?: dyn.style.heightPct.also {
+            resizeFromPct = it
+            resizeFit = dyn.rowFit
+        }
+        showHeight(KeyboardSize.heightPctAfterDrag(from, dyPx, resources.displayMetrics.density, resizeFit))
+    }
+
+    /**
+     * The drag ended: released after [dyPx], its height is saved as the Keyboard height setting (within
+     * the slider's range); taken back by the system (null), the height it started from comes back.
+     */
+    private fun endResize(dyPx: Float?) {
+        val from = resizeFromPct ?: return
+        resizeFromPct = null
+        if (dyPx == null) {
+            showHeight(from)
+            return
+        }
+        val pct = KeyboardSize.heightPctAfterDrag(from, dyPx, resources.displayMetrics.density, resizeFit)
+        showHeight(pct)
+        // Over the stored style, not the shown one: that has the theme as the phone's dark mode draws it (#46).
+        val stored = StylePrefs.load(this)
+        if (stored.heightPct != pct) StylePrefs.save(this, stored.copy(heightPct = pct))
+        DebugLog.event("keyboard_resize", "from" to from, "pct" to pct)
+    }
+
+    /** Builds the keys again at [pct], unless they are at that height already. */
+    private fun showHeight(pct: Int) {
+        if (pct == dyn.style.heightPct) return
+        dyn.style = dyn.style.copy(heightPct = pct)
+        rerender()
     }
 
     /** The letter layout typed on, for the word-free fields of the debug log (#336); null before the first. */

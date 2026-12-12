@@ -92,6 +92,7 @@ object DumpScrubber {
             "thermal" to ID, "powerSave" to B, "importance" to N, "foreground" to B,
         ),
         "keys_back" to mapOf("shown" to ID, "panelOpen" to B, "typing" to B),
+        "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
         // The toolbar's Undo and Redo (#367): what was taken back (history, correction, none) and the steps left; never text.
         "undo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
@@ -130,6 +131,11 @@ object DumpScrubber {
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
+        // An entrance ended by its safety net (#286), and why it may not have ended by itself (#331).
+        "entrance_stall" to mapOf(
+            "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
+            "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+        ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
         "undo_kept" to mapOf(LANG),

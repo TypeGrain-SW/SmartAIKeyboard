@@ -139,7 +139,7 @@
     <string name="help_us_step_fixed_desc">Step 3: the same phone, updated, with a check mark: the keyboard works again.</string>
     <string name="help_us_crash_why">With crash reports on, we can fix crashes you never have to describe. Each fix reaches everyone who types with Typegrain, in every language.</string>
     <string name="help_us_sent">Sent: the phone model and Android version, the app version, the lines of code where it failed, and a few facts about the app then (memory, temperature, the keyboard language).</string>
-    <string name="help_us_never">Never sent: anything you type, in any mode.</string>
+    <string name="help_us_never">A crash report never holds anything you type, in any mode.</string>
     <string name="help_us_privacy">Privacy policy</string>
     <string name="help_us_privacy_desc">Everything the app keeps and sends, in full</string>
     <string name="help_us_turn_on">Turn it on</string>
@@ -227,6 +227,12 @@
     <string name="comma_key_switch">Comma key</string>
     <string name="period_key_switch">Period key</string>
     <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
+    <!-- Resizing the keyboard (#25): the height slider and Responsive keys on Keys & look, and the
+         toolbar's grabber; values-ru and values-iw have them too -->
+    <string name="resize_height_slider">Keyboard height</string>
+    <string name="responsive_keys_switch">Responsive keys</string>
+    <string name="responsive_keys_note">On: the keys grow and shrink with the keyboard\'s height. Off: they keep their size, and a taller keyboard leaves room below them; a lower one still makes them shorter. To change the height as you type, drag the dots at the left of the toolbar.</string>
+    <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
     <string name="emoticons_row_desc">Type :) to get 🙂, or put in 🙂 to get :)</string>

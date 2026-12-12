@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Only the first-run step (#260), the feedback links it shares with Help & feedback, the
-     feedback form (#278), the emoticons (#288) and the one-tap fixes (#289) are translated so far;
+     feedback form (#278), the emoticons (#288), the one-tap fixes (#289) and resizing (#25) are translated so far;
      every other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">Помогите сделать Typegrain лучше</string>
@@ -17,7 +17,7 @@
     <string name="help_us_step_fixed_desc">Шаг 3: тот же телефон после обновления, с галочкой: клавиатура снова работает.</string>
     <string name="help_us_crash_why">С включёнными отчётами о сбоях мы можем исправлять сбои, которые вам не придётся описывать. Каждое исправление получают все, кто печатает с Typegrain, на любом языке.</string>
     <string name="help_us_sent">Отправляется: модель телефона и версия Android, версия приложения, строки кода, где произошёл сбой, и немного сведений о приложении в тот момент (память, температура, язык клавиатуры).</string>
-    <string name="help_us_never">Никогда не отправляется: всё, что вы печатаете, в любом режиме.</string>
+    <string name="help_us_never">В отчёт о сбое никогда не попадает то, что вы печатаете, ни в каком режиме.</string>
     <string name="help_us_privacy">Политика конфиденциальности</string>
     <string name="help_us_privacy_desc">Всё, что приложение хранит и отправляет, полностью</string>
     <string name="help_us_turn_on">Включить</string>
@@ -141,6 +141,10 @@
     <string name="comma_key_switch">Клавиша с запятой</string>
     <string name="period_key_switch">Клавиша с точкой</string>
     <string name="space_keys_note">Если выключить клавишу, пробел станет шире и займёт её место. Запятая и точка остаются на странице 123 вместе с символами по долгому нажатию.</string>
+    <string name="resize_height_slider">Высота клавиатуры</string>
+    <string name="responsive_keys_switch">Клавиши по высоте</string>
+    <string name="responsive_keys_note">Включено: клавиши растут и уменьшаются вместе с высотой клавиатуры. Выключено: клавиши сохраняют свой размер, и у более высокой клавиатуры под ними остаётся место; у более низкой они всё равно становятся меньше. Чтобы менять высоту прямо при наборе, потяните точки слева на панели над клавишами.</string>
+    <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>
     <string name="emoticons_intro">Наберите один из них в начале слова, и подсказки предложат его эмодзи. Вставьте одно из этих эмодзи, и подсказки предложат его текстовый вид. Нажмите, чтобы заменить, и сразу нажмите Delete, чтобы вернуть. Переключатель есть в разделе «Автоисправление и подсказки».</string>
     <string name="emoticons_to_emoji">Набрано → эмодзи</string>
