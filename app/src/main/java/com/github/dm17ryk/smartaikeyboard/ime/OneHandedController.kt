@@ -5,13 +5,15 @@ import android.view.View
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
  * One-handed mode (#30) in the keyboard: remembers the mode, docks the keyboard body (toolbar, keys
  * and the panels shown in their place) to one side with [OneHandedStrip] on the other, and tells
- * [keys] how narrow its rows are. The decisions themselves are in [OneHanded].
+ * [keys] how narrow its rows are. Off, it keeps the body in the middle of a row wider than the keys
+ * may be (#264). The decisions themselves are in [OneHanded].
  */
 class OneHandedController(private val context: Context, private val keys: DynamicKeyboardView) {
 
@@ -44,7 +46,7 @@ class OneHandedController(private val context: Context, private val keys: Dynami
             s.applyTheme(theme)
         }
         mode = prefs.oneHanded
-        apply()
+        layOut()
     }
 
     fun applyTheme(theme: KeyboardTheme) {
@@ -56,7 +58,7 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         val saved = prefs.oneHanded
         if (saved == mode) return false
         mode = saved
-        apply()
+        layOut()
         return true
     }
 
@@ -73,11 +75,16 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         if (next == mode) return false
         mode = next
         prefs.oneHanded = next
-        apply()
+        layOut()
         return true
     }
 
-    private fun apply() {
+    /**
+     * Lays the row out for the mode: the keys' width, the strip, and on a row wider than the keys may be
+     * (#264, [KeyboardSize.maxKeysWidthPx]) the keys in its middle. The widest keys follow the rows'
+     * height, so call it before every build of the keys, once [keys] has its style and its rows' fit.
+     */
+    fun layOut() {
         val row = row ?: return
         val body = body ?: return
         val strip = strip ?: return
@@ -85,7 +92,8 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         // less its padding. The strip shares the row by weight, so the layout follows its real width.
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
-        val split = OneHanded.split(mode, width, metrics.density)
+        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit)
+        val split = OneHanded.split(mode, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale
         strip.place(row, body, split)
