@@ -69,8 +69,26 @@ namespace_id = "2483"
   limit = 60
   period = 60
 
+# Dev builds (#338): GET /v1/dev/latest and /v1/dev/<versionCode>.apk read dev/ of this bucket, which
+# .github/workflows/dev-build.yml fills. A bucket of its own: the logs' lifecycle rule never reaches an
+# APK. Create it with `npx wrangler r2 bucket create typegrain-dev`; the daily cron keeps the 30 newest
+# builds (src/dev-relay.js DEV_KEEP).
+[[r2_buckets]]
+binding = "DEV"
+bucket_name = "typegrain-dev"
+
+# Per address (hashed), for APK downloads: a phone downloads one APK per new build, so this only stops
+# a flood from running up R2's reads.
+[[ratelimits]]
+name = "DEV_LIMITER"
+namespace_id = "2484"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
 # Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), files
-# the feedback messages GitHub did not take yet, and deletes debug logs older than 30 days with the
-# rows and salts of their daily limits (#336).
+# the feedback messages GitHub did not take yet, deletes debug logs older than 30 days with the
+# rows and salts of their daily limits (#336), and dev builds beyond the newest 30 (#338).
 [triggers]
 crons = ["17 3 * * *"]
