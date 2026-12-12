@@ -1026,6 +1026,8 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.bottomModeToggle = if (padKind != null) SpecialKey.MODE_PAD else SpecialKey.MODE_NUM
                 dyn.leftEdgeLabel = null
                 dyn.leftEdgeToggle = null
+                // The comma and period keys follow their switches here (#119).
+                dyn.symbolPage = false
 
                 dyn.buildInto(container, spec)
             }
@@ -1037,6 +1039,8 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.bottomModeToggle = SpecialKey.MODE_ALPHA
                 dyn.leftEdgeLabel = "{&="
                 dyn.leftEdgeToggle = SpecialKey.MODE_SYM
+                // Always the comma and period keys: where they are when turned off on the letters (#119).
+                dyn.symbolPage = true
 
                 dyn.buildInto(container, spec)
             }
@@ -1048,6 +1052,7 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.bottomModeToggle = SpecialKey.MODE_ALPHA
                 dyn.leftEdgeLabel = "123"
                 dyn.leftEdgeToggle = SpecialKey.MODE_NUM
+                dyn.symbolPage = true
 
                 dyn.buildInto(container, spec)
             }
