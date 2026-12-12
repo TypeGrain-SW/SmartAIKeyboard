@@ -19,7 +19,7 @@
     <string name="help_us_step_fixed_desc">שלב 3: אותו טלפון אחרי עדכון, עם סימן וי: המקלדת עובדת שוב.</string>
     <string name="help_us_crash_why">כשדוחות הקריסה מופעלים, אנחנו יכולים לתקן קריסות בלי שתצטרכו לתאר אותן. כל תיקון מגיע לכל מי שמקליד עם Typegrain, בכל שפה.</string>
     <string name="help_us_sent">נשלח: דגם הטלפון וגרסת Android, גרסת האפליקציה, שורות הקוד שבהן התרחשה התקלה, וכמה פרטים על מצב האפליקציה באותו רגע (זיכרון, טמפרטורה, שפת המקלדת).</string>
-    <string name="help_us_never">אף פעם לא נשלח: שום דבר שאתם מקלידים, בשום מצב.</string>
+    <string name="help_us_never">דוח קריסה אף פעם לא כולל שום דבר שאתם מקלידים, בשום מצב.</string>
     <string name="help_us_privacy">מדיניות הפרטיות</string>
     <string name="help_us_privacy_desc">כל מה שהאפליקציה שומרת ושולחת, במלואו</string>
     <string name="help_us_turn_on">הפעלה</string>

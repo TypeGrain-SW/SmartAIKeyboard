@@ -11,7 +11,7 @@ Typegrain is a keyboard for Android. It is made for typing in any language; Engl
 
 This policy covers the Typegrain app as published on Google Play by `[developer name exactly as shown on the Google Play listing]` ("we"). **The Google Play version has no Debug mode.** This policy describes the Google Play version, except for one section near the end, [Test builds with Debug mode](#test-builds-with-debug-mode). Test builds that the developer gives to testers outside Google Play can include Debug mode, which records typing and can send it to the developer. That section describes it.
 
-`[RELEASE CONDITION: publish this policy only with a Google Play build that leaves out Debug mode and the development updater (issue #180). If Debug mode stays in the Play build, the statements below that typing never leaves the phone are false and this policy must be rewritten.]`
+`[RELEASE CONDITION: publish this policy only with a Google Play build that leaves out Debug mode and the development updater (issue #180), and that is built with -PreleaseUpdates=false, so it has no release updater either (data inventory N16). If Debug mode stays in the Play build, the statements below that typing never leaves the phone are false and this policy must be rewritten.]`
 
 ## The short version
 
