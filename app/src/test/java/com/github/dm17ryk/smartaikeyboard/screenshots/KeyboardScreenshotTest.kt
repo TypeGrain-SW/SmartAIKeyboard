@@ -107,7 +107,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             if (case.screen == KeyboardScreen.TOOLS) toolTiles(keyboard, density) else emptyList()
 
         capture(keyboard.window, case.image)
-        assertEquals("layout problems in ${case.image}", emptyList<String>(), problems)
+        // Once drawn: the labels sit on the keycaps' faces only after the keycaps are drawn.
+        val overlaps = if (case.screen.keys) LayoutChecks.cornerHints(keyboard.keysContainer) else emptyList()
+        assertEquals("layout problems in ${case.image}", emptyList<String>(), problems + overlaps)
     }
 
     /** Every tool has a tile, whole on screen or once scrolled to (#267); the grid's layout is printed. */
@@ -149,10 +151,16 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases(): List<KeyboardCase> {
-            // The letters in full: every device, light, dark and a large font; Hebrew right to left.
+            // The letters in full: every device, light, dark, a large font and the largest; Hebrew right to left.
             val letters = Device.ALL.flatMap { d ->
-                listOf(Look.LIGHT, Look.DARK, Look.LARGE_FONT).map { KeyboardCase(KeyboardScreen.LETTERS_EN, d, it) } +
+                listOf(Look.LIGHT, Look.DARK, Look.LARGE_FONT, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LETTERS_EN, d, it) } +
                     KeyboardCase(KeyboardScreen.LETTERS_HE, d, Look.RTL)
+            }
+            // Cyrillic and Hebrew letters with their corner hints in a large font and the largest (#266):
+            // on a phone and on the shortest keys, a short screen's.
+            val bigFonts = listOf(Device.PHONE, Device.SPLIT).flatMap { d ->
+                listOf(Look.LARGE_FONT, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LETTERS_RU, d, it) } +
+                    listOf(Look.RTL_LARGE_FONT, Look.RTL_LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LETTERS_HE, d, it) }
             }
             // The rest on fewer devices, light and dark, so the images stay reviewable.
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN)
@@ -171,7 +179,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + rest + tools + emoticonOffer + styleOwn
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn
         }
     }
 }

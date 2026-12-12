@@ -1,11 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
 import android.graphics.Rect
+import android.graphics.RectF
 import android.text.Layout
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -62,6 +65,42 @@ object LayoutChecks {
             }
         }
         return problems
+    }
+
+    /**
+     * Every key under [root] whose label shares the key with a hint or an icon in its corner (#266): the
+     * label's letters and the hint's do not overlap, as drawn (the views' translations included). Call
+     * once the keys are drawn: the labels move onto the keycaps' faces then.
+     */
+    fun cornerHints(root: View): List<String> = descendants(root)
+        .filterIsInstance<FrameLayout>()
+        .filter { it.isShown && it.width > 0 }
+        .mapNotNull { key ->
+            val parts = (0 until key.childCount).map { key.getChildAt(it) }
+                .filter { it.visibility == View.VISIBLE && (it is TextView || it is ImageView) }
+            val label = parts.filterIsInstance<TextView>().firstOrNull { it.width == key.width && !it.text.isNullOrEmpty() }
+            val corner = parts.firstOrNull { it !== label && it.width < key.width }
+            if (label == null || corner == null) return@mapNotNull null
+            val letters = letters(label)
+            val hint = (corner as? TextView)?.let(::letters)
+                ?: RectF(corner.x, corner.y, corner.x + corner.width, corner.y + corner.height)
+            val across = minOf(letters.right, hint.right) - maxOf(letters.left, hint.left)
+            val down = minOf(letters.bottom, hint.bottom) - maxOf(letters.top, hint.top)
+            if (across > SLACK_PX && down > SLACK_PX) {
+                "${describe(label)} runs into ${describe(corner)} in its corner: letters at ${letters.toShortString()}, " +
+                    "the corner's at ${hint.toShortString()}"
+            } else null
+        }
+        .toList()
+
+    /** Where the letters of [tv]'s one line are drawn in its parent, from their bounds on the baseline. */
+    private fun letters(tv: TextView): RectF {
+        val text = tv.text.toString()
+        val bounds = Rect()
+        tv.paint.getTextBounds(text, 0, text.length, bounds)
+        val x = tv.x + tv.totalPaddingLeft + (tv.layout?.getLineLeft(0) ?: 0f)
+        val baseline = tv.y + tv.baseline
+        return RectF(x + bounds.left, baseline + bounds.top, x + bounds.right, baseline + bounds.bottom)
     }
 
     /** The keyboard (or anything shown at the bottom of a window) fits the window it is in. */
