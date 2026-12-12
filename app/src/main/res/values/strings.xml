@@ -77,6 +77,12 @@
     <string name="quick_fix_undone">Undone</string>
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
 
+    <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
+    <string name="toolbar_undo_desc">Undo</string>
+    <string name="toolbar_undo_none_desc">Undo: nothing to undo</string>
+    <string name="toolbar_redo_desc">Redo</string>
+    <string name="toolbar_redo_none_desc">Redo: nothing to redo</string>
+
     <!-- Settings > On-device AI > Translation language packs (#199) -->
     <string name="packs_title">Translation language packs</string>
     <string name="packs_about">The Translate panel uses Google ML Kit for the languages it covers. Each language needs a pack of about %1$d MB, downloaded from Google only when you tap Download, here or in the panel. English is built in. The translation itself runs on the phone. ML Kit starts only once you open the Translate panel or tap Download here; from then on it sends Google usage and diagnostics data (not your text). See Privacy in the README.</string>

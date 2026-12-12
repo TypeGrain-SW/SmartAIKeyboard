@@ -61,6 +61,12 @@
     <string name="quick_fix_undone">בוטל</string>
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
 
+    <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
+    <string name="toolbar_undo_desc">ביטול</string>
+    <string name="toolbar_undo_none_desc">ביטול: אין מה לבטל</string>
+    <string name="toolbar_redo_desc">ביצוע מחדש</string>
+    <string name="toolbar_redo_none_desc">ביצוע מחדש: אין מה לבצע מחדש</string>
+
     <!-- טופס המשוב (#278), בגרסאות עם crash relay: לא צריך חשבון GitHub -->
     <string name="feedback_rows_note_form">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. לא צריך חשבון GitHub: ההודעה מגיעה ישירות ובפרטיות למפתח.</string>
     <string name="feedback_bug_desc_form">משהו לא עובד כמו שצריך: ספרו למפתח, בפרטיות</string>

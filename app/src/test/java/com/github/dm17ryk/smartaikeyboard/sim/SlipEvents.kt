@@ -27,6 +27,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `emoji_after`, `keys_back`, `translate`, `picture_art`, `draw_me` | RESET | text put in or panels used between keys |
  * | `keys_empty` | RESET | the keys were shown empty after a show and were built again (#286): what came before was typed blind |
  * | `tool_*` | RESET | a toolbar tool used (style, translate, clipboard...; `tool_fix_errors` and `tool_punctuation` run a fix at once, #289): it may change the text |
+ * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
@@ -75,7 +76,7 @@ internal object SlipEvents {
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap",
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest",

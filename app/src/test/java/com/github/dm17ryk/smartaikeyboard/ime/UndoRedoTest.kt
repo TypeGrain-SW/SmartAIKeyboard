@@ -1,0 +1,295 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.os.Looper
+import android.text.InputType
+import android.text.Selection
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
+import org.json.JSONObject
+import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/**
+ * The toolbar's Undo and Redo (#367) on the real keyboard: it types into a real EditText through its
+ * own InputConnection, gets the selection reports the editor would send, and taps the toolbar's
+ * buttons. Words are made up; Cyrillic and Hebrew too.
+ */
+@RunWith(RobolectricTestRunner::class)
+class UndoRedoTest {
+    private lateinit var keyboard: KeyboardHarness
+    private lateinit var service: LlmKeyboardService
+    private lateinit var field: EditText
+    private var reportedStart = 0
+    private var reportedEnd = 0
+
+    /** Starts the keyboard in [language] in a field of [inputType]; with corrections off unless [corrects]. */
+    private fun start(
+        language: String = "en",
+        corrects: Boolean = false,
+        inputType: Int = InputType.TYPE_CLASS_TEXT or (if (corrects) 0 else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS),
+    ) {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        keyboard = KeyboardHarness(Look.LIGHT)
+        keyboard.start(language)
+        service = keyboard.service
+        field = EditText(keyboard.window)
+        keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        openField(inputType)
+        if (corrects) idleUntil("the $language dictionary") { (field("correctors") as CorrectorRepository).get(language) != null }
+        idle()
+    }
+
+    /** The keyboard moves to a new field of [inputType] (the same EditText, emptied). */
+    private fun openField(inputType: Int, text: String = "") {
+        field.setText(text)
+        field.setSelection(text.length)
+        reportedStart = text.length
+        reportedEnd = text.length
+        val info = EditorInfo().apply {
+            this.inputType = inputType
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            packageName = "org.example.chat"
+            initialSelStart = text.length
+            initialSelEnd = text.length
+        }
+        val ic = field.onCreateInputConnection(EditorInfo())
+        serviceField("mStartedInputConnection", ic)
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        settle()
+    }
+
+    @After
+    fun tearDown() = keyboard.close()
+
+    @Test
+    fun `undo takes back typed words one at a time and redo puts them back`() {
+        start()
+        assertFalse("nothing to undo in a new field", undoButton().isEnabled)
+        type("zorbly quintap flumox ")
+        assertTrue(undoButton().isEnabled)
+        assertFalse(redoButton().isEnabled)
+        tapUndo()
+        assertEquals("zorbly quintap ", text())
+        tapUndo()
+        assertEquals("zorbly ", text())
+        assertTrue(redoButton().isEnabled)
+        tapRedo()
+        assertEquals("zorbly quintap ", text())
+        tapRedo()
+        assertEquals("zorbly quintap flumox ", text())
+        assertFalse(redoButton().isEnabled)
+        tapUndo(); tapUndo(); tapUndo()
+        assertEquals("", text())
+        assertFalse(undoButton().isEnabled)
+        assertEquals("the cursor goes back where it was", 0, field.selectionStart)
+    }
+
+    @Test
+    fun `cyrillic words are undone and redone`() {
+        start(language = "ru")
+        type("бракозябр шлумпа ")
+        tapUndo()
+        assertEquals("бракозябр ", text())
+        tapRedo()
+        assertEquals("бракозябр шлумпа ", text())
+    }
+
+    @Test
+    fun `hebrew words are undone and redone`() {
+        start(language = "he")
+        type("שלומפר גדרוש ")
+        tapUndo()
+        assertEquals("שלומפר ", text())
+        tapUndo()
+        assertEquals("", text())
+        tapRedo()
+        assertEquals("שלומפר ", text())
+    }
+
+    @Test
+    fun `deleted text comes back`() {
+        start()
+        type("plimbo trundle quodge ")
+        // Delete slid left over a word, twice: one run of deletes, one step. (A plain Delete of text
+        // already in the field is a key event, which the test's editor does not take.)
+        repeat(2) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD)) }
+        assertEquals("plimbo ", text())
+        tapUndo()
+        assertEquals("plimbo trundle quodge ", text())
+        tapRedo()
+        assertEquals("plimbo ", text())
+    }
+
+    @Test
+    fun `an emoji put in from a panel is a step of its own`() {
+        start()
+        type("snorf")
+        call("commitEmoji", "🦄") // 🦄, as the emoji panel puts it in
+        settle()
+        assertEquals("snorf🦄", text())
+        tapUndo()
+        assertEquals("snorf", text())
+        tapUndo()
+        assertEquals("", text())
+        tapRedo(); tapRedo()
+        assertEquals("snorf🦄", text())
+    }
+
+    @Test
+    fun `undo right after an autocorrection takes back only the correction, as Delete does`() {
+        start(corrects = true)
+        type("a fsr ")
+        assertEquals("a far ", text())
+        tapUndo()
+        assertEquals("a fsr", text())
+        tapRedo()
+        assertEquals("a far ", text())
+        tapUndo()
+        assertEquals("a fsr", text())
+        tapUndo()
+        assertEquals("a ", text())
+    }
+
+    @Test
+    fun `a new field starts with nothing to undo`() {
+        start()
+        type("kwip blorp ")
+        assertTrue(undoButton().isEnabled)
+        openField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, text = "draft from the app")
+        assertFalse(undoButton().isEnabled)
+        assertFalse(redoButton().isEnabled)
+        tapUndo()
+        assertEquals("draft from the app", text())
+    }
+
+    @Test
+    fun `a password field keeps no history`() {
+        start(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        type("hunter ")
+        assertEquals("hunter ", text())
+        assertFalse(undoButton().isEnabled)
+        tapUndo()
+        assertEquals("hunter ", text())
+    }
+
+    @Test
+    fun `the debug log gets counts, never the text`() {
+        start(corrects = true)
+        DebugLog.setEnabled(service, true)
+        val taps = try {
+            type("zibblewort ")
+            tapUndo()
+            tapRedo()
+            DebugLog.recentEvents().map(::JSONObject).filter { it.getString("e") in setOf("undo_tap", "redo_tap") }
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+        assertEquals("one event per tap", listOf("undo_tap", "redo_tap"), taps.map { it.getString("e") })
+        for (tap in taps) {
+            assertEquals("only counts and what was undone: $tap", setOf("t", "e", "what", "undo", "redo"), tap.keys().asSequence().toSet())
+            assertFalse("typed text in $tap", "zibblewort" in tap.toString())
+            // The anonymous log (DumpScrubber) keeps the same fields.
+            val anon = JSONObject(DumpScrubber.event(tap.toString())!!)
+            for (key in listOf("e", "what", "undo", "redo")) assertEquals("$key in $anon", tap.get(key), anon.get(key))
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun text() = field.text.toString()
+
+    private fun type(text: String) = text.forEach { c ->
+        press(if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString()))
+    }
+
+    /** One key, the editor's selection report after it, and a pause long enough for the keyboard to read the field. */
+    private fun press(event: DynamicKeyboardView.KeyEvent) {
+        call("timedKey", event)
+        settle()
+    }
+
+    /** The editor's report of what changed, then a pause. */
+    private fun settle() {
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PAUSE_MS))
+        idle()
+    }
+
+    private fun report() {
+        val text = field.text
+        val start = Selection.getSelectionStart(text)
+        val end = Selection.getSelectionEnd(text)
+        if (start == reportedStart && end == reportedEnd) return
+        service.onUpdateSelection(
+            reportedStart, reportedEnd, start, end,
+            BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
+        )
+        reportedStart = start
+        reportedEnd = end
+    }
+
+    private fun undoButton(): ImageView = toolbarButton(R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+    private fun redoButton(): ImageView = toolbarButton(R.string.toolbar_redo_desc, R.string.toolbar_redo_none_desc)
+
+    private fun toolbarButton(desc: Int, noneDesc: Int): ImageView {
+        val names = setOf(service.getString(desc), service.getString(noneDesc))
+        val bar = keyboard.toolbar
+        return (0 until bar.childCount).map { bar.getChildAt(it) }.filterIsInstance<ImageView>()
+            .single { it.contentDescription in names }
+    }
+
+    private fun tapUndo() = tap(undoButton())
+    private fun tapRedo() = tap(redoButton())
+
+    /** A finger tap: a greyed-out button takes none. */
+    private fun tap(button: View) {
+        if (button.isEnabled) button.performClick()
+        settle()
+    }
+
+    private fun serviceField(name: String, value: Any) {
+        InputMethodService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun field(name: String): Any? =
+        LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+
+    private fun call(name: String, vararg args: Any) {
+        val method = LlmKeyboardService::class.java.declaredMethods
+            .firstOrNull { it.name == name && it.parameterCount == args.size }
+            ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
+        method.isAccessible = true
+        method.invoke(service, *args)
+    }
+
+    private companion object {
+        /** Longer than the keyboard waits after a change before it reads the field. */
+        const val PAUSE_MS = 400L
+    }
+}
