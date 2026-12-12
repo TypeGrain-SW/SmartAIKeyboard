@@ -228,6 +228,33 @@ test('the hourly check lists, reads and deletes a dump', async () => {
   assert.deepEqual((await listed()).json.objects, []);
 });
 
+test('deleting a dump also drops its copy left in D1, so the cron never brings it back', async () => {
+  const { crash, dumps, dumpKeys, payloads, cron, env } = setup();
+  await crash(javaReport({ dump: 'State' }));
+  const [key] = dumpKeys();
+  const id = key.split('/').pop().replace('.txt', '');
+  // The request wrote the dump to R2 but could not drop it from D1.
+  env.DB.query(`UPDATE reports SET payload = json_set(payload, '$.dump', 'State') WHERE id = ?`, id);
+  const path = `/${key.slice('dumps/'.length)}`;
+  assert.equal((await dumps(path, { method: 'DELETE' })).status, 204);
+  assert.equal('dump' in payloads()[0], false);
+  await cron();
+  assert.deepEqual(dumpKeys(), []);
+});
+
+test('when D1 fails, a delete keeps the dump for the next check', async () => {
+  const { crash, dumps, dumpKeys, env } = setup();
+  await crash(javaReport({ dump: 'State' }));
+  const [key] = dumpKeys();
+  const db = env.DB;
+  env.DB = { ...db, prepare: () => { throw new Error('D1 down'); } };
+  const response = await dumps(`/${key.slice('dumps/'.length)}`, { method: 'DELETE' });
+  env.DB = db;
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('retry-after'), '60');
+  assert.deepEqual(dumpKeys(), [key]);
+});
+
 test('the list goes page by page, and can be narrowed to a day or a signature', async () => {
   const { crash, listed, clock } = setup();
   const signatures = [];

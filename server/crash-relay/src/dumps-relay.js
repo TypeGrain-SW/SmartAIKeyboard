@@ -89,7 +89,7 @@ export async function handleDumps(request, env) {
   if (isList) return list(url, env.LOGS);
   const key = keyOf(url);
   if (key === null) return codedError(400, 'invalid', 'not a dump key');
-  return request.method === 'DELETE' ? remove(env.LOGS, key) : download(env.LOGS, key);
+  return request.method === 'DELETE' ? remove(env, key) : download(env.LOGS, key);
 }
 
 /** The dump key a read path names, or null when it names none. */
@@ -141,9 +141,20 @@ async function download(bucket, key) {
   });
 }
 
-/** DELETE /v1/dumps/<day>/<signature>/<id>.txt, once the dump is processed: 204, or 404 when it is gone already. */
-async function remove(bucket, key) {
+/**
+ * DELETE /v1/dumps/<day>/<signature>/<id>.txt, once the dump is processed: 204, or 404 when it is gone
+ * already. The report's copy in D1 goes first: a request that wrote the dump to R2 but could not drop
+ * it from D1 leaves one there, and the cron would store it again after this delete. When D1 fails the
+ * dump stays in R2 (503), so the next check deletes it again.
+ */
+async function remove(env, key) {
+  const bucket = env.LOGS;
   if (!(await bucket.head(key))) return codedError(404, 'not_found', 'no such dump');
+  try {
+    await dropStoredDump(env.DB, KEY.exec(key)[3]);
+  } catch {
+    return codedError(503, 'unavailable', 'could not delete the dump now, try later', RETRY_AFTER);
+  }
   await bucket.delete(key);
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }
