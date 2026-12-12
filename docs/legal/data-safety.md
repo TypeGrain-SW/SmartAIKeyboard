@@ -11,6 +11,8 @@ Sources read on 2026-12-10:
 
 Google's help page is the reference. Re-read it before submitting, because the form changes.
 
+Checked against the code on `origin/master` at `0693e23` (2026-12-12): the typing logs and their consent dialogs (#336, N7b) and the release updater (#335, N16) included.
+
 ## The rules that decide the answers
 
 Summarised from Google's Data safety help page:
@@ -24,11 +26,15 @@ Summarised from Google's Data safety help page:
 
 The answers depend on two open decisions (see [inventory § 5](data-inventory.md#5-findings-to-act-on-before-release)):
 
-| Build | Debug mode and dev updates | ML Kit Translate | Result |
+| Build | Debug mode and self-updates | ML Kit Translate | Result |
 |---|---|---|---|
 | **A (recommended)** | Removed from the Play build | Included | Collects two data types, through ML Kit only |
 | B | Removed | Not included | Collects nothing |
 | C | Kept | Included | Collects typing data as well. Needs a prominent disclosure with consent. **Not recommended.** |
+
+"Self-updates" means both updaters: the development one (N8, N8a) and the release one (N16), which every release build has unless it is built with `-PreleaseUpdates=false`. Builds A and B must be built with it.
+
+The table assumes a build **without a crash relay address**. The release build has one (`release.yml` passes `-PcrashRelayUrl`), and with it the app also has the crash relay, the feedback form and the typing-log switches. Each of those adds its own rows: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address), [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address) and [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address).
 
 The main answers below are for **build A**. The sections after them list what changes for B and C.
 
@@ -38,9 +44,9 @@ The main answers below are for **build A**. The sections after them list what ch
 
 | Question | Answer | Why |
 |---|---|---|
-| Does your app collect or share any of the required user data types? | **Yes** | ML Kit sends Google an installation identifier and diagnostics (N3). Nothing else leaves the phone as user data. |
+| Does your app collect or share any of the required user data types? | **Yes** | ML Kit sends Google an installation identifier and diagnostics (N3). Without a relay address, nothing else leaves the phone as user data. With one, the crash relay, the feedback form and the typing logs add theirs (sections below). |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | Google says ML Kit uses HTTPS (N3). All of the app's own connections are HTTPS (N1, N2, N14, N15: the model catalogue and downloads refuse any other link, also after a redirect). |
-| Do you provide a way for users to request that their data is deleted? | **No** | We hold no user data. The ML Kit data is held by Google, and the app cannot delete it. The app has no accounts, so Play's account-deletion URL rule does not apply. What the app keeps on the phone can be deleted in the app (S1-S17), but the form asks about collected data. `[Lawyer: confirm "No" over a "Yes" that points users to Google.]` |
+| Do you provide a way for users to request that their data is deleted? | **No** | We hold no user data. The ML Kit data is held by Google, and the app cannot delete it. The app has no accounts, so Play's account-deletion URL rule does not apply. What the app keeps on the phone can be deleted in the app (S1-S17), but the form asks about collected data. `[Lawyer: confirm "No" over a "Yes" that points users to Google.]` In a build with a relay address the answer is **Yes**: feedback and typing logs can be found again (see [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address) and [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address)). |
 
 ### Section 2: Data types
 
@@ -59,11 +65,11 @@ Declare only these two:
 
 | Data | Why it is not declared |
 |---|---|
-| Typed text, words, corrections, personal model, per-app languages (S1-S4) | Processed and stored only on the phone. |
+| Typed text, words, corrections, personal model, per-app languages (S1-S4) | Processed and stored only on the phone. One exception, only in a build with a relay address and only after the user turns it on: **Also send corrected words** sends the typed and corrected word of each correction and undo, common dictionary words only (N7b). It is declared under [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address). |
 | Clipboard history (S5, S6) | Only on the phone, and left out of backup. |
 | Text given to the on-device AI or to ML Kit translation (S10, N2) | Processed on the phone. Google says ML Kit does not send input or output to Google. |
 | Background photo (S13) | Only on the phone. The app gets only the one photo the user picks, through Android's photo picker. |
-| Crash reports (S14, N6) | Kept on the phone, and the app makes no network request with them (Build A has no Debug mode. In build C, Debug mode uploads them with its logs, N7; see [Build C](#build-c-debug-mode-kept-not-recommended)). But tapping Report hands the report to the browser inside a GitHub URL, so GitHub receives it as soon as the page opens, before the user posts anything. Whether that is collection or sharing is a separate question with its own reasoning: see [Crash report links](#crash-report-links). It is an open point for the lawyer, not a settled "not collected". In a build with the crash relay (N12), reports sent through it are collected: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address). |
+| Crash reports (S14, N6) | Kept on the phone, and, without a relay address, the app makes no network request with them (Debug mode no longer uploads them with its logs since #336; see [Build C](#build-c-debug-mode-kept-not-recommended)). But tapping Report hands the report to the browser inside a GitHub URL, so GitHub receives it as soon as the page opens, before the user posts anything. Whether that is collection or sharing is a separate question with its own reasoning: see [Crash report links](#crash-report-links). It is an open point for the lawyer, not a settled "not collected". In a build with the crash relay (N12), reports sent through it are collected: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address). |
 | Help & feedback links (N10) | In a build without the relay (in one with it, the rows open the form instead: see [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address); its **Open on GitHub** works as described here). The user's browser opens a GitHub page; the app makes no network request. Only **Report a bug** carries data: the app version and the phone maker, model and Android version, in the URL, so GitHub receives them when the page opens. Same reasoning as [Crash report links](#crash-report-links), with less data and no crash log. |
 | AI model download (N1) | A file download that the user starts. No user data is sent; Hugging Face sees only what any web server sees. |
 | Model catalogue and model downloads (N14, N15, #327) | Requests to `huggingface.co` (and, for a pasted link, its own https host) for the public list of models, a model's files, and the files the user taps Download for. The requests are fixed or name only the model; no user data is sent. The optional Hugging Face token (S23) is the user's own credential for Hugging Face, sent only to `huggingface.co` to open gated models, never to us; it is not user data the developer collects. |
@@ -100,9 +106,9 @@ If the Play build has a relay address, add:
 | **App info and performance > Crash logs** | Yes | **Yes**: the stack, the app version and the phone model are shared publicly as a GitHub issue; the dump is not | No | **Optional** (the user taps Report after a consent, or turns automatic sending on) | **App functionality**, **Analytics** | Kind, time, process, stack with class and method names (N12). The public issue counts as sharing (decision 2026-12-11): it is published to everyone, not only used by us. |
 | **App info and performance > Diagnostics** | Yes (already declared for ML Kit; add this purpose) | No | No | **Optional** | **App functionality**, **Analytics** | The dump: memory, thermal status, uptime, keyboard language, last tool, Debug mode and incognito on or off; the phone maker, model and Android version and the app version (N12, S14). |
 
-- **Device or other IDs** does not change for build A: the install id goes only while Debug mode is on, and build A has no Debug mode. In build C, the install id goes with relay reports too.
+- **Device or other IDs** does not change for the crash reports of build A: a crash report carries the install id only while Debug mode is on, and build A has no Debug mode. In build C, the install id goes with relay reports too. The typing logs carry it with every upload, Debug mode or not: see [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address).
 - **Encrypted in transit:** still **Yes** (HTTPS only; the build refuses a non-https relay address).
-- **Deletion request:** answer **"No"**: users cannot request deletion because nothing identifies them, and the data is deleted automatically. Reports carry no identity (the install id goes only in Debug mode, which the Play build does not have); the relay's D1 records are deleted after 90 days, and dumps once processed or after 30 days. The public issue stays, but it holds no personal data (stack, app version, phone model). `[Lawyer: confirm this "No" with automatic deletion, and that a public issue with no personal data may stay.]`
+- **Deletion request:** for the crash reports alone, answer **"No"**: users cannot request deletion because nothing identifies them, and the data is deleted automatically. (The feedback form and the typing logs, in the same builds, change the answer to "Yes"; see their sections.) Reports carry no identity (the install id goes only in Debug mode, which the Play build does not have); the relay's D1 records are deleted after 90 days, and dumps once processed or after 30 days. The public issue stays, but it holds no personal data (stack, app version, phone model). `[Lawyer: confirm this "No" with automatic deletion, and that a public issue with no personal data may stay.]`
 - **Prominent disclosure:** the consent dialog before the first send (`crash_relay_consent_text`) says what is sent, what is never sent, where it goes and for how long. Sending starts only after **Send** or **Turn on**.
 
 ### Feedback form (only in a build with a relay address)
@@ -123,21 +129,46 @@ If the Play build has a relay address, add:
 - **Encrypted in transit:** still **Yes** (HTTPS only, the same address check as the crash relay).
 - **Prominent disclosure:** not needed beyond what is there: the user writes the message and sends it from a preview that shows every field, the form's id included (only the message's own random id, made at Send so the relay does not file a retry twice, is not shown), and says that it goes privately to the developer (`feedback_preview_private`, `feedback_preview_id`). The form also says that the keyboard does not learn from its fields and that Debug mode does not record them (`feedback_form_privacy`).
 
+### Typing logs (only in a build with a relay address)
+
+**What happens (N7b, S15b, S18):** in the same builds as the crash relay, Settings > Help & feedback has two **Typing logs** switches, both off by default. Each asks for consent first, in a dialog that says what it sends and who sees the logs (`logs_stats_consent_text`, `logs_words_consent_text`, `logs_access`); nothing is recorded for sending until the user taps **Turn on** (or **Send them too**).
+
+- **Anonymous typing stats** (level `anon`): every event cut to numbers, yes/no values and fixed names. A key press is its kind (letter, space, delete, symbol...), where on the key it was touched, for how long, and for a letter its row only. A correction, pick or undo is its kind of slip, where in the word, the word's length and how many letters changed. No letter, word or field text. Each file starts with the phone maker, the Android version and the app version.
+- **Also send corrected words** (level `words`), on top of the stats; the app suggests it once when the stats turn on. It adds the word typed and what it became, only for a correction made, an undo, a learned word taken back or fixed, or a picked suggestion, and up to 3 other words a correction considered. Each word goes only when it is all lower-case letters and among the 20,000 most frequent words of its language's built-in dictionary; any other word (with a capital, a digit or @, an address, a name) goes as its length only. Never the words around it, the field's text, the clipboard, phrases or the app typed in (`DumpScrubber.WORD_FIELDS`, `Mode.WORDS`).
+
+The logs go when the keyboard hides, at most once a day, only on an unmetered network, over HTTPS to the relay (`POST /v1/logs`), under a random install id that is shown under the switches. The relay stores them for 30 days and keeps no IP address; for its per-network limit it keeps a one-way code of the address, with a salt that changes daily and is deleted after two days. Turning a switch off deletes its logs not sent yet; turning the stats off also turns the corrected words off. The engine-debugging script checks the logs; the developer does not read them; only around a mistake the script found does an AI agent (Claude, by Anthropic, working for the developer) look at the entries. The app makes the request itself, so this **is collection**.
+
+If the Play build has a relay address, add:
+
+| Category > type | Collected | Shared | Processed ephemerally | Required or optional | Purposes | Why |
+|---|---|---|---|---|---|---|
+| **App activity > App interactions** | Yes | No | No | **Optional** (only after the stats' consent) | **Analytics** | Anonymous typing stats: key kinds, touch points, hold times, letter rows, and the kind, place and size of corrections (N7b `anon`). |
+| **App activity > Other user-generated content** | Yes | No | No | **Optional** (only after the corrected words' own consent) | **Analytics** | Also send corrected words: the typed and corrected common dictionary words of corrections, undos and picks, and up to 3 candidates (N7b `words`). `[Lawyer: is a common dictionary word the user typed "user-generated content"? Declaring it is the safe answer.]` If the feedback form is in the build too, this type is already declared for it; add this purpose. |
+| **Device or other IDs** | Yes (already declared for ML Kit; add these purposes) | No | No | **Optional** | **Analytics**, **Fraud prevention, security, and compliance** | The install id (S18): a random UUID that names each upload and keys the relay's daily limit per install (N7b). |
+| **App info and performance > Diagnostics** | Yes (already declared) | No | No | **Optional** | **Analytics** | The phone maker, Android version and app version at the top of each log file (N7b). |
+
+- **Shared: No.** The logs go to our relay (Cloudflare) and are read only by the developer's own script and, around a mistake, by an AI agent working for the developer; both act on the developer's instructions. They are never shared, sold or used for advertising. `[Lawyer: confirm that Anthropic counts as a service provider here, so the logs are not "shared".]`
+- **Deletion request:** **"Yes"**: a user can ask for the logs of an install id to be deleted before their 30 days are up, through the privacy policy's contact channel (privacy policy, "Typing logs", "Your controls"). This changes the "No" in section 1, as the feedback form does.
+- **Encrypted in transit:** still **Yes** (the same https relay address as N12).
+- **Prominent disclosure:** the two consent dialogs, each shown before its switch turns on and each with an explicit **Turn on** (or **Send them too**) and **Cancel** (or **No, thanks**).
+- **"No analytics of our own".** The privacy policy says the app uses no advertising or analytics services of its own, while this form gives the opt-in stats the purpose **Analytics**, Google's word for "used to improve the app". `[Lawyer: check that the two read as consistent.]`
+- **The network address.** The relay's daily-salted code of the address is kept for two days at most and only for the per-network limit. `[Lawyer: confirm this needs no declaration.]`
+
 ### Security practices and other sections
 
 - **Independent security review (MASA):** optional; not planned.
 - **Families policy badge:** not applicable. The app is not aimed at children. The target audience in Play Console should be 13+ or 18+ `[decide]`.
-- **Store listing preview:** check that it shows "Data isn't shared with third parties" and "Data is encrypted in transit". In a build with the crash relay, crash logs are shared (the public issue), so the listing shows that instead of "Data isn't shared". With build A, "No data collected" is **not** possible.
+- **Store listing preview:** check that it shows "Data isn't shared with third parties" and "Data is encrypted in transit". In a build with the crash relay, crash logs are shared (the public issue), so the listing shows that instead of "Data isn't shared", and, with the feedback form and the typing logs, "You can request that data be deleted". With build A, "No data collected" is **not** possible.
 
 ## Build B: without ML Kit
 
-- Section 1: **"Does your app collect or share any of the required user data types?" No.** The other questions then do not appear.
+- Without a relay address, section 1: **"Does your app collect or share any of the required user data types?" No.** The other questions then do not appear. With a relay address, the crash relay, feedback form and typing logs sections apply as for build A.
 - The listing shows "No data collected" and "No data shared".
 - In the privacy policy, remove only subsection 2 of "When the app uses the internet" (Google ML Kit for Translate) and the other mentions of ML Kit: the short version, "What happens to what you type", the translation packs in "What is kept on your phone", the Internet permission row, "Children" and "Your choices and rights". Keep subsection 1 (the model download), subsection 3 (fonts) and the rest.
 
 ## Build C: Debug mode kept (not recommended)
 
-All of build A, plus the following for the Debug mode upload (N7). Recording alone (S15) stays on the phone and is not collection. The upload is collection, and it sends everything recorded since Debug mode was turned on, including logs written before the token was saved. **Send logs** uploads them even with Debug mode off, as long as a token is saved. The field text in each log is up to 5,000 characters (4,000 before the cursor, 1,000 after). Each item is collected, not shared (it goes to the developer's own repository), optional, purpose **App functionality** and **Analytics** (finding bugs):
+All of build A, plus the following for Debug mode's full log. Since #336 it no longer goes to GitHub with a token: in a build with a relay address it goes through the crash relay at the level `full` (N7b), the same way as the typing logs, while Debug mode is on; **Send logs now** on the Debug page sends at once, on any network. Turning Debug mode on is the consent to send it (N7a, N7b). Logs recorded before that consent are held back and never sent, and turning Debug mode off deletes its full logs not sent yet. Without a relay address Debug mode sends nothing; **Share logs** (N11) still hands a zip to an app the user picks. Recording alone (S15) stays on the phone and is not collection. The field text in each log is up to 5,000 characters (4,000 before the cursor, 1,000 after). Each item is collected, not shared (it goes to the developer's relay, read as in [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address)), optional, purpose **App functionality** and **Analytics** (finding bugs):
 
 | Category > type | Why |
 |---|---|
@@ -145,13 +176,13 @@ All of build A, plus the following for the Debug mode upload (N7). Recording alo
 | App activity > Other user-generated content | Field text and typed words (N7). |
 | App activity > App interactions | Keys, touch positions and durations, suggestions shown and picked (N7). |
 | App activity > Other actions, or Installed apps `[lawyer: choose]` | The package name of the app being typed in (N7). |
-| App info and performance > Crash logs | Crash reports in Debug mode (`[crash-reports]` N7). |
 | App info and performance > Diagnostics | Slow-key and stall timings (N7). |
+| Device or other IDs | Crash reports sent through the relay carry the install id while Debug mode is on (N12). Crash reports themselves do not go with the logs. |
 
 Build C also needs:
 - a rewritten privacy policy. The current draft covers only a Play build without Debug mode; its promises that typing stays on the phone would be false in build C;
-- a **prominent disclosure and consent** screen before Debug mode starts (see below);
-- the self-update must go in any case (see below).
+- a check that Debug mode's consent dialog (`debug_consent_text`) meets the prominent disclosure rule (see below);
+- the self-updates must go in any case (see below).
 
 ## Prominent disclosure
 
@@ -173,8 +204,9 @@ Under Play's User Data policy, the app must show an in-app disclosure and ask fo
 | Feedback form (N13) | No | The user writes the message and sends it from a preview that shows everything sent and where it goes. See [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address). |
 | Crash relay (N12) | **Yes, and it is there** | A one-time consent dialog before the first report goes to our relay, also before automatic sending is turned on. It lists what is sent and that what you type is never sent, in any mode, the public issue without the dump, the private repository for the dump (processed automatically, then deleted, at the latest after 30 days), no IP address stored and 90 days in the relay's database. |
 | Crash report (N6) | No, but the label must be clear | The user taps Report. GitHub receives the report when the page opens, before posting (see [Crash report links](#crash-report-links)). The card already says that Report opens GitHub and that GitHub receives the report when the page opens (`CrashCard.kt:79-83`); keep that text. |
-| Debug mode (N7, S15) | **Yes, if it stays in the Play build** | Keystrokes and field text are recorded on the phone as soon as Debug mode is on, and are uploaded once a token is saved, including what was recorded earlier. **Send logs** uploads them even with Debug mode off. Both are far outside what users expect from a keyboard. It would need a full-screen disclosure with an explicit "I agree" before Debug mode turns on, covering both the recording and the upload. The current note on the Debug page is not enough. Turning Debug mode off should also delete the unsent logs; today it does not. |
-| Dev-build self-update (N8) | Not a disclosure question | Play's policy does not allow an app from Google Play to update itself outside Play, and `REQUEST_INSTALL_PACKAGES` is a restricted permission. **Remove the updater and both permissions from the Play build.** |
+| Typing logs (N7b) | **Yes, and it is there** | Each switch asks first, in a dialog that says what it sends (for the corrected words: which words, and that nothing else typed goes), how and when, and who sees the logs; the switch turns on only after **Turn on** (or **Send them too**). See [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address). |
+| Debug mode (N7, N7a, N7b, S15) | **Yes, if it stays in the Play build; a dialog is there** | Keystrokes and field text are recorded on the phone and, with a relay address, sent through the relay. Both are far outside what users expect from a keyboard. Debug mode now turns on only after a consent dialog that lists what is recorded and says that turning it on is consent to send the full log, words and text included (`debug_consent_text`); an install upgraded with Debug mode on is asked again before anything is sent. Turning it off deletes the full logs not sent yet. `[Lawyer: confirm that a dialog behind a switch on the Debug page counts as a prominent disclosure, if Debug mode stays.]` |
+| Self-updates: dev builds (N8, N8a) and releases (N16) | Not a disclosure question | Play's policy does not allow an app from Google Play to update itself outside Play, and `REQUEST_INSTALL_PACKAGES` is a restricted permission. **Build the Play bundle with `-PreleaseUpdates=false` (N16), and remove the dev-build updater and both permissions from it.** |
 
 ## Privacy policy: Play requirements checklist
 
@@ -185,6 +217,6 @@ From the User Data policy:
 - [ ] At a public, active URL that is not geofenced, not a PDF, and not editable by visitors. Options: GitHub Pages for `docs/legal/`, or the GitHub file view of `privacy-policy.md` on `master` (public, read-only for visitors). `[DECISION: which URL.]`
 - [ ] Clearly titled as a privacy policy. Names the app (Typegrain) and the developer name shown on the Play listing.
 - [ ] Says who the developer is and how to contact them about privacy. `[DECISION: contact channel; GitHub issues are public.]`
-- [ ] Lists the data accessed, collected, used and shared, and with whom (ML Kit to Google; downloads from Hugging Face, Google and Google Play services; the Hugging Face model list and model downloads, with nothing personal sent; crash reports that reach GitHub when the user opens the Report page, and become public when the user posts them; the same for the app version and phone in the **Report a bug** form; in a build with the relay, crash reports and feedback messages sent to our Worker).
+- [ ] Lists the data accessed, collected, used and shared, and with whom (ML Kit to Google; downloads from Hugging Face, Google and Google Play services; the Hugging Face model list and model downloads, with nothing personal sent; crash reports that reach GitHub when the user opens the Report page, and become public when the user posts them; the same for the app version and phone in the **Report a bug** form; in a build with the relay, crash reports, feedback messages and the opt-in typing logs sent to our Worker, and who reads the logs).
 - [ ] Describes secure handling, retention and deletion (private storage, HTTPS, clipboard expiry, delete buttons, uninstall).
 - [ ] Matches these Data safety answers.
