@@ -127,7 +127,8 @@ def main():
     else:
         problems += [f'install permission in the Play build: {p}' for p in INSTALL_PERMISSIONS if p in permissions]
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
-        problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted(in_dex)]
+        # One line per source class: its nested and synthetic classes ($...) say nothing more.
+        problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted({d.split('$')[0] for d in in_dex})]
 
     kind = 'full (debug/release)' if args.expect_full else 'Play'
     print(f'{args.apk}: {len(permissions)} permissions, {len(classes)} src/full classes checked')
