@@ -14,7 +14,9 @@ import android.view.ViewGroup
 import android.widget.CompoundButton
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashInfo
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashKind
@@ -72,6 +74,8 @@ enum class SettingsScreen(
     val updateOffer: Boolean = false,
     /** The model process answers status as a phone with an NPU, the model loaded on it ([fakeModelService]). */
     val modelService: Boolean = false,
+    /** As [at], for a text from the app's strings: in the language the page is shown in. */
+    @StringRes val atRes: Int = 0,
 ) {
     HOME("home", null),
     CRASH_CARD("crash_card", null, crash = true),
@@ -130,6 +134,8 @@ enum class SettingsScreen(
      * font, the cloud fonts' cards with the placeholder while their previews are on the way.
      */
     KEYS_FONTS("keys_fonts", SettingsPage.KEYS, at = "Font"),
+    /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
+    TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -200,7 +206,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             scroll.scrollTo(0, (scroll.getChildAt(0).height - scroll.height).coerceAtLeast(0))
             idle()
         }
-        case.screen.at?.let { text ->
+        val at = case.screen.at ?: case.screen.atRes.takeIf { it != 0 }?.let(activity::getString)
+        at?.let { text ->
             val target = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text == text }
             val page = scroll.getChildAt(0) as ViewGroup
             // The step's section heading sits just above its title: it shows too.
@@ -342,6 +349,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val models = catalogScreens.flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // The font gallery: the phone, light, dark and Hebrew (#324).
             val fonts = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_FONTS, Device.PHONE, it) }
+            // Typing's comma and period switches (#119): the phone, light and Hebrew.
+            val spaceKeys = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_SPACE_KEYS, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
             val own = setOf(
@@ -351,13 +360,13 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
-                SettingsScreen.KEYS_FONTS,
+                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING_SPACE_KEYS,
             )
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + spaceKeys
         }
     }
 }
