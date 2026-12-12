@@ -4,7 +4,8 @@ A small Cloudflare Worker that lets Typegrain report a crash without a GitHub ac
 app sends the crash to the Worker; the Worker stores it, groups it with earlier reports of the same
 bug, and opens or updates a GitHub issue. It runs on Cloudflare's free plan: Workers and a D1
 database, and since #336 an R2 bucket for debug logs (R2's free tier, 10 GB, but turning R2 on asks
-for a payment method on the account).
+for a payment method on the account). Since #338 a second bucket holds the dev builds Debug mode
+installs (30 builds of about 64 MB: about 2 GB).
 
 ## What it does
 
@@ -108,12 +109,39 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
 | `429` | `rate_limited` | too many this minute; `Retry-After: 60` |
 | `503` | `unavailable` | D1 or R2 is unavailable, or the relay has no R2 binding; try later |
 
+## Dev builds (#338)
+
+- **Where they are:** the R2 bucket `typegrain-dev` (binding `DEV`), a bucket of its own so the logs'
+  30-day lifecycle rule never reaches an APK. After every merge to master, `dev-build.yml` puts
+  `dev/<versionCode>.apk`, then `dev/<versionCode>.apk.sha256` (`sha256sum` output), and last
+  `dev/latest.json`, so `latest.json` never names an APK that is not there yet.
+- **`GET /v1/dev/latest`** answers `latest.json` (cached a minute):
+
+  ```json
+  {"versionCode": 29951445, "versionName": "dev-29951445-8e3cc50", "commit": "<40 hex>",
+   "notes": "master, commit <sha> (CI run <id>)", "sha256": "<64 hex>", "size": 63883963,
+   "url": "/v1/dev/29951445.apk"}
+  ```
+
+  `url` is a path on the relay. With no build published, or no `DEV` binding, it is a `404`: a phone
+  in Debug mode then falls back to the GitHub token, if it has one.
+- **`GET /v1/dev/<versionCode>.apk`** streams the APK from R2 (`application/vnd.android.package-archive`,
+  cached a year: a build never changes); **`GET /v1/dev/<versionCode>.apk.sha256`** its checksum line.
+  Both answer an ETag, a `304` to a matching `If-None-Match`, and `HEAD`.
+- **Public, no token.** Dev APKs are debug builds of the public source, signed with the dev key; the
+  app checks the SHA-256 of `latest.json` before it installs. APK downloads are limited to 10 a
+  minute per address (`DEV_LIMITER`, `429 rate_limited` with `Retry-After: 60`); the limiter gets a
+  SHA-256 of the address, never the address, and nothing of a download is stored.
+- **Kept:** the 30 newest builds by versionCode, and always the one `latest.json` names. The daily
+  cron trigger deletes the APKs and checksums of older ones.
+
 ## Privacy
 
 - **No IP address stored.** The Worker reads `CF-Connecting-IP` only for a log upload (#336), to count
   uploads per address and day: it keeps a SHA-256 of the address with a random salt of that UTC day,
   never the address, and the daily cleanup deletes a day's salt the day after, so from then on no
-  hash can be matched to an address. Crash reports and feedback never read any address header. No
+  hash can be matched to an address. A dev APK download (#338) reads it only to key its per-minute
+  limiter with a SHA-256 of it, which is not stored. Crash reports and feedback never read any address header. No
   address is logged. Workers Logs are off in `wrangler.toml`, so the requests' details are not
   kept in the Worker's logs at Cloudflare either.
 - **No dump in public.** The issue holds the stack (class names and frames, no exception messages,
@@ -334,6 +362,43 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
 
 Later migrations go in `migrations/` with the next number; each is applied once, the same way.
 
+### Adding dev builds (#338), once
+
+1. **The bucket** (R2 is already on since #336). No lifecycle rule: the cron keeps the newest 30.
+
+   ```
+   npx wrangler r2 bucket create typegrain-dev
+   ```
+
+2. **Deploy** (`npx wrangler deploy`): `GET /v1/dev/latest` answers `404` until the first build is in.
+3. **An R2 token for CI that can write this bucket only.** In the dashboard: R2 Object Storage,
+   Manage API tokens, Create Account API token. Permissions: **Object Read & Write**; Specify
+   bucket(s): **Apply to specific buckets only**, `typegrain-dev`; no TTL is needed. Create it and copy
+   the **Access Key ID** and the **Secret Access Key** (shown once). Such a token works only through
+   R2's S3 API, which CI uses (`aws s3api`); it cannot reach the logs bucket, D1, the Worker or anything
+   else of the account. (Wrangler's `r2 object put` goes through the Cloudflare REST API, which takes
+   only an Admin token for the whole account, so CI does not use it.)
+4. **The GitHub secrets** of `TypeGrain-SW/SmartAIKeyboard`, each typed when asked, never in a file.
+   The account id is on the R2 overview page (it is not a secret, but keeping it with the keys is simplest):
+
+   ```
+   gh secret set R2_DEV_ACCESS_KEY_ID -R TypeGrain-SW/SmartAIKeyboard
+   gh secret set R2_DEV_SECRET_ACCESS_KEY -R TypeGrain-SW/SmartAIKeyboard
+   gh secret set CLOUDFLARE_ACCOUNT_ID -R TypeGrain-SW/SmartAIKeyboard
+   ```
+
+   Until all three are set, `dev-build.yml` skips the R2 upload with a notice and publishes to the
+   private debug repo only, as before.
+5. **Test:** merge anything to master (or run Dev build by hand on master), then:
+
+   ```
+   curl.exe -s https://crash-relay.<your-subdomain>.workers.dev/v1/dev/latest
+   curl.exe -sI https://crash-relay.<your-subdomain>.workers.dev/v1/dev/<versionCode>.apk
+   ```
+
+   The first shows the build; the second `200` with its size. A phone in Debug mode with no token
+   then finds it with Check for update on the Debug page.
+
 ## Tests
 
 No install needed: Node's own test runner, with fakes for D1 (Node's built-in SQLite running
@@ -354,6 +419,7 @@ CI runs them on every pull request.
 - `src/github.js`: issue, comment and dump texts; `src/github-api.js`: the GitHub calls.
 - `src/logs.js`: the debug log upload's checks and caps; `src/logs-relay.js`: its upload, read path
   and cleanup; `src/logs-store.js`: its D1 queries (`migrations/0002_logs.sql`).
+- `src/dev-relay.js`: dev builds from R2 (#338), and their cleanup.
 - `src/http.js`: answers and the capped body read.
 
 ## License

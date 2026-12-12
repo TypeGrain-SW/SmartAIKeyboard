@@ -1,8 +1,9 @@
 name: Dev build
 
-# After every merge to master, publish a development APK to the private debug repository as release
-# dev-<versionCode>. Phones in Debug mode with a token saved install it on their own (DebugSync).
-# Same job as tools/publish_dev.sh, which stays for builds from a local branch.
+# After every merge to master, publish a development APK to the crash relay's R2 bucket (#338), where
+# phones in Debug mode install it with no token (DebugSync), and to the private debug repository as
+# release dev-<versionCode>, kept as a backup and for phones with a token. Same GitHub job as
+# tools/publish_dev.sh, which stays for builds from a local branch.
 on:
   push:
     branches: [master]
@@ -116,6 +117,28 @@ jobs:
           # published one while this one was compiling): phones read only releases/latest.
           # No pipe here: without `shell:` the step runs `bash -e`, without pipefail.
           out=$(bash tools/dev_release.sh publish "$DEBUG_REPO" "$CODE" "$apk" "$NAME" \
+            "master, commit $GITHUB_SHA (CI run $GITHUB_RUN_ID)")
+          echo "$out"
+          echo "$out" >> "$GITHUB_STEP_SUMMARY"
+
+      # After the GitHub release, so a failure here never frees a number a published build uses. The
+      # token is an R2 token with Object Read & Write on typegrain-dev only, through R2's S3 API
+      # (server/crash-relay/README.md, "Adding dev builds"). Without it the build goes to GitHub only.
+      - name: Put on the relay
+        if: steps.fresh.outputs.go == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_DEV_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_DEV_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CODE: ${{ steps.version.outputs.code }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::notice::Not put on the relay: secret R2_DEV_ACCESS_KEY_ID, R2_DEV_SECRET_ACCESS_KEY or CLOUDFLARE_ACCOUNT_ID not set (server/crash-relay/README.md)"
+            exit 0
+          fi
+          # No pipe here either: bash -e without pipefail.
+          out=$(bash tools/dev_r2.sh app/build/outputs/apk/debug/app-debug.apk "$CODE" "$NAME" \
             "master, commit $GITHUB_SHA (CI run $GITHUB_RUN_ID)")
           echo "$out"
           echo "$out" >> "$GITHUB_STEP_SUMMARY"

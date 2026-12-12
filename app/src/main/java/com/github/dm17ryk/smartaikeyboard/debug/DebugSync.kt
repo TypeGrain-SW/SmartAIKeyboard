@@ -3,6 +3,8 @@ package com.github.dm17ryk.smartaikeyboard.debug
 import android.content.Context
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
+import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.update.ApkInstaller
 import com.github.dm17ryk.smartaikeyboard.update.GithubHttp
 import org.json.JSONObject
@@ -14,24 +16,31 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Talks to the private debug repository on GitHub over the internet, in development builds only:
- * installs a newer development build when one is published as a release tagged `dev-<versionCode>`.
- * The token only reads the repository; debug logs no longer go there, they go through the crash relay
- * ([RelayLogs], #336). The requests ([GithubHttp]) and the install ([ApkInstaller]) are shared with the
- * release updates (#335).
+ * Installs newer development builds, in development builds only. Debug mode on is the dev channel on
+ * (#338): the crash relay's GET /v1/dev/latest names the newest build, which is downloaded from the
+ * relay with no token, checked against its size and SHA-256, and installed ([DevCheck]). Only when the
+ * relay has no dev build, or the channel is off, a saved GitHub token reads the private debug
+ * repository's release tagged `dev-<versionCode>` instead (#307). The requests ([GithubHttp]), the
+ * checksum ([com.github.dm17ryk.smartaikeyboard.update.ApkChecksum]) and the install ([ApkInstaller])
+ * are shared with the release updates (#335).
  */
 object DebugSync {
     private const val TAG = "DebugSync"
     private const val API = DebugRepo.API
     private const val CHECK_EVERY_MS = 15 * 60 * 1000L
+    private const val APK_FILE = "update.apk"
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "debug-sync") }
 
-    /** Called when the keyboard hides: looks for an update, at most every few minutes, with a token saved. */
+    /** Why the relay's dev channel is off on this phone, or null when it is on. */
+    private fun offReason(prefs: DebugPrefs): String? =
+        DevChannel.offReason(debugMode = prefs.enabled, devBuild = BuildConfig.DEBUG, relay = CrashRelay.available)
+
+    /** Called when the keyboard hides: looks for an update, at most every few minutes, with the channel on or a token saved. */
     fun onKeyboardHidden(context: Context) {
         val app = context.applicationContext
         val prefs = DebugPrefs(app)
-        if (!prefs.hasToken) return
+        if (offReason(prefs) != null && !prefs.hasToken) return
         val now = System.currentTimeMillis()
         if (now - prefs.lastUpdateCheckAt > CHECK_EVERY_MS) {
             prefs.lastUpdateCheckAt = now
@@ -48,33 +57,62 @@ object DebugSync {
     private fun noToken(prefs: DebugPrefs) =
         if (prefs.hasToken) "The saved token cannot be read; type it again in Settings" else "No GitHub token"
 
-    /** Installs the newest `dev-N` release when N is above the installed version. */
+    /** The relay's newest dev build first; the token path when the relay has none (#338). */
     private fun checkUpdate(context: Context): String {
         val prefs = DebugPrefs(context)
-        val token = prefs.token.ifEmpty { return report(prefs, noToken(prefs)) }
+        val http = GithubHttp(token = null)
+        val check = DevCheck(
+            fetch = { url -> http.request("GET", url) },
+            download = { url, to, maxBytes -> http.download(url, to, maxBytes) },
+            install = { apk -> ApkInstaller.install(context, apk, ApkInstaller.Channel.DEV) },
+            githubCheck = { githubCheck(context, prefs) },
+        )
         return try {
-            val http = GithubHttp(token)
-            val (code, text) = http.request("GET", "$API/releases/latest")
-            if (code != 200) return report(prefs, "Update check: GitHub answered $code")
-            val release = JSONObject(text)
-            val latest = release.optString("tag_name").removePrefix("dev-").toLongOrNull()
-                ?: return report(prefs, "Update check: no dev build published")
-            val installed = PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
-            if (latest <= installed) return report(prefs, "Up to date (build $installed)")
-            val assets = release.optJSONArray("assets")
-            val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-                .firstOrNull { it.optString("name").endsWith(".apk") }
-                ?: return report(prefs, "Build $latest has no APK")
-            val file = File(context.cacheDir, "update.apk")
-            // Release assets redirect to storage, which gets the request without the token (GithubRedirect.sendsToken).
-            http.download("$API/releases/assets/${apk.getLong("id")}", file)
-            ApkInstaller.install(context, file, ApkInstaller.Channel.DEV)
-            report(prefs, "Installing build $latest")
+            val status = check.run(
+                latestUrl = DevChannel.latestUrl(CrashRelay.url),
+                offReason = offReason(prefs),
+                installed = installedCode(context),
+                hasToken = prefs.hasToken,
+                apk = File(context.cacheDir, APK_FILE),
+            )
+            report(prefs, status)
         } catch (e: IOException) {
             Log.w(TAG, "update check failed", e)
             report(prefs, "Update check failed: ${e.message}")
+        } catch (e: SecurityException) {
+            report(prefs, "Update not installed: ${e.message}")
+        }
+    }
+
+    private fun installedCode(context: Context): Long =
+        PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
+
+    /** The token path (#307): installs the newest `dev-N` release of the debug repository when N is above the installed version. */
+    private fun githubCheck(context: Context, prefs: DebugPrefs): String {
+        val token = prefs.token.ifEmpty { return noToken(prefs) }
+        return try {
+            val http = GithubHttp(token)
+            val (code, text) = http.request("GET", "$API/releases/latest")
+            if (code != 200) return "Update check: GitHub answered $code"
+            val release = JSONObject(text)
+            val latest = release.optString("tag_name").removePrefix("dev-").toLongOrNull()
+                ?: return "Update check: no dev build published"
+            val installed = installedCode(context)
+            if (latest <= installed) return "Up to date (build $installed)"
+            val assets = release.optJSONArray("assets")
+            val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+                .firstOrNull { it.optString("name").endsWith(".apk") }
+                ?: return "Build $latest has no APK"
+            val file = File(context.cacheDir, APK_FILE)
+            // Release assets redirect to storage, which gets the request without the token (GithubRedirect.sendsToken).
+            http.download("$API/releases/assets/${apk.getLong("id")}", file)
+            ApkInstaller.install(context, file, ApkInstaller.Channel.DEV)
+            "Installing build $latest"
+        } catch (e: IOException) {
+            Log.w(TAG, "update check failed", e)
+            "Update check failed: ${e.message}"
         } catch (e: org.json.JSONException) {
-            report(prefs, "Update check failed: ${e.message}")
+            "Update check failed: ${e.message}"
         }
     }
 
