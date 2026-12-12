@@ -21,7 +21,6 @@ import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
-import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
@@ -1651,9 +1650,9 @@ class LlmKeyboardService : InputMethodService() {
             sessionEdit(ic) { session.replaceWord(item.text) }
             return
         }
-        // Choosing exactly what was typed means "this is a real word": stop correcting it.
-        val learned = item.text == typed && session.learningEnabled &&
-            currentCorrector()?.addUserWord(typed, WordSource.PICKED, inUse = true) == true
+        // Choosing exactly what was typed means "this is a real word": stop correcting it, once an
+        // earlier message confirmed it (#89).
+        val learned = item.text == typed && session.learnTypedPick()
         // Word-free, for "Anonymous typing stats" (#336): the typed length; the edits and the slip are
         // worked out by WordFree.extra (logEvent), only when the event is recorded.
         // "n": the word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).

@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -422,6 +423,7 @@ class AutocorrectSessionTest {
 
     @Test
     fun `backspace right after a correction restores the typed word and learns it once kept`() {
+        ru.personal = PersonalModel("ru").also { it.learnWord(null, "привкт") } // kept in an earlier message (#89)
         type("привкт ")
         assertEquals("привет ", editor.toString())
         backspace()
@@ -430,6 +432,16 @@ class AutocorrectSessionTest {
         type(" привкт ")
         assertEquals("привкт привкт ", editor.toString())
         assertTrue(ru.isKnown("привкт"))
+    }
+
+    @Test
+    fun `an undo kept is not learned when no earlier message kept the word (#89)`() {
+        ru.personal = PersonalModel("ru")
+        type("привкт ")
+        backspace()
+        type(" ")
+        assertEquals("привкт ", editor.toString())
+        assertFalse(ru.isKnown("привкт"))
     }
 
     @Test
@@ -466,6 +478,7 @@ class AutocorrectSessionTest {
 
     @Test
     fun `a word restored by undo stays on the next space and is learned then`() {
+        ru.personal = PersonalModel("ru").also { it.learnWord(null, "клавиаткрв") } // kept in an earlier message (#89)
         val undone = ArrayList<Pair<String, String?>>()
         session.onUndone = { restored, learned -> undone += restored to learned }
         type("клавиаткрв ")
