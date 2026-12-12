@@ -372,6 +372,52 @@ class KeyboardSizeTest {
         }
     }
 
+    // ------------------------------------------------------------ no keys wider than an upright screen's (#264)
+
+    /** The width of the keys (the area behind them) the keyboard draws in a window [widthDp] x [heightDp] at 1 px per dp. */
+    private fun keysWidthDp(style: KeyboardStyle, widthDp: Int, heightDp: Int) =
+        KeyboardSize.backdropWidthPx(style, 1f, KeyboardWindow.Area(widthDp, heightDp, 0))
+
+    @Test
+    fun `the keys are at most ten letters wide, each letter one and a half times as wide as it is tall`() {
+        val s = KeyboardStyle(heightPct = 100, gapDp = 4)
+        assertEquals(1.5f, KeyboardSize.MAX_LETTER_ASPECT)
+        // A letter's touch area: the 48dp row and the 6dp gap. Ten of them, each 81dp wide.
+        assertEquals(10 * 81, KeyboardSize.maxKeysWidthPx(s, 1f))
+        assertEquals(2 * 10 * 81, KeyboardSize.maxKeysWidthPx(s, 2f))
+        // The case frame is not part of the row of letters: it comes on top.
+        val cased = s.copy(case = KeyboardCase.WOOD)
+        assertEquals(10 * 81 + 2 * KeyboardCase.WOOD.frameDp, KeyboardSize.maxKeysWidthPx(cased, 1f))
+    }
+
+    @Test
+    fun `taller keys may be wider, shorter rows of a short window narrower`() {
+        val s = KeyboardStyle(heightPct = 100, gapDp = 4)
+        // Key height 130%: 62dp rows, letters 68dp tall.
+        assertEquals((10 * 1.5f * 68).toInt(), KeyboardSize.maxKeysWidthPx(s.copy(heightPct = 130), 1f))
+        // A turned phone (411dp high) fits the rows to 37dp: letters 43dp tall.
+        val fit = KeyboardSize.windowFit(s, 1f, 411)
+        assertEquals(37, KeyboardSize.keyRowPx(s, 1f, fit))
+        assertEquals(645, KeyboardSize.maxKeysWidthPx(s, 1f, fit))
+    }
+
+    @Test
+    fun `no screen held upright is narrowed, every turned one is, its keys in the middle`() {
+        val s = KeyboardStyle(heightPct = 100, gapDp = 4)
+        // Upright (the screenshot tests' phone and tablets): the whole row less the 6dp side padding, as before.
+        for ((w, h) in listOf(411 to 891, 600 to 960, 800 to 1280, 411 to 400)) {
+            assertEquals("${w}x$h", w - 12, keysWidthDp(s, w, h))
+        }
+        // Turned: a phone (rows fitted to 37dp), a small tablet (44dp) and a large one (48dp).
+        assertEquals(645, keysWidthDp(s, 891, 411))
+        assertEquals(10 * 75, keysWidthDp(s, 960, 600))
+        assertEquals(10 * 81, keysWidthDp(s, 1280, 800))
+        // One-handed keys are narrower than the cap already: one-handed mode is laid out as before.
+        val row = 1280 - 12
+        assertEquals(OneHanded.split(OneHandedMode.RIGHT, row, 1f).keysPx,
+            KeyboardSize.backdropWidthPx(s, 1f, KeyboardWindow.Area(1280, 800, 0), OneHandedMode.RIGHT))
+    }
+
     @Test
     fun `on a turned phone the photo frame is as short as the fitted keys, not as tall as they were`() {
         // The review's case: 411dp high, the default look. The page was 266dp; the fitted rows make it 211dp.
@@ -381,9 +427,10 @@ class KeyboardSizeTest {
         assertEquals(4 * 111 + 116 + 4 * 18 + 63, KeyboardSize.backdropHeightPx(s, 3f, windowPx = 411 * 3, bottomInsetPx = 63))
         // Upright, nothing changes.
         assertEquals(266, KeyboardSize.backdropHeightPx(s, 1f, windowPx = 891, bottomInsetPx = 0))
-        // The frame is wider for its height on the turned phone than the old, unfitted one.
-        val turned = KeyboardSize.backdropAspect(s, KeyboardWindow.Area(891 * 3, 411 * 3, 0), 3f, 0)
-        val unfitted = KeyboardSize.backdropWidthPx(891 * 3, 3f) / (266f * 3)
+        // The frame is wider for its height on the turned phone than the old, unfitted one (as wide: #264).
+        val turnedPhone = KeyboardWindow.Area(891 * 3, 411 * 3, 0)
+        val turned = KeyboardSize.backdropAspect(s, turnedPhone, 3f, 0)
+        val unfitted = KeyboardSize.backdropWidthPx(s, 3f, turnedPhone) / (266f * 3)
         assertTrue("$turned vs $unfitted", turned > unfitted)
     }
 }
