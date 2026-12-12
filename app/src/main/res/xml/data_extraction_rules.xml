@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
    Backup and device-transfer rules for Android 12 (API 31) and newer.
-   What the keyboard learns from typing, the debug logs, the debug token and the install id never leave the phone.
+   What the keyboard learns from typing (with the long-press options picked most, #120), the debug logs, the debug token and the install id never leave the phone.
    The on-device model (gigabytes, far over the backup quota) and its download state stay out too,
    and so do crash reports waiting to be offered, and the crash relay choices (a new phone asks again).
    So does the user's own background photo: a personal picture stays on the phone, and so do
@@ -14,6 +14,7 @@
     <cloud-backup>
         <exclude domain="file" path="userdict" />
         <exclude domain="file" path="personal" />
+        <exclude domain="sharedpref" path="long_press_picks.xml" />
         <exclude domain="file" path="debug" />
         <exclude domain="sharedpref" path="debug.xml" />
         <exclude domain="sharedpref" path="install_id.xml" />
@@ -33,6 +34,7 @@
     <device-transfer>
         <exclude domain="file" path="userdict" />
         <exclude domain="file" path="personal" />
+        <exclude domain="sharedpref" path="long_press_picks.xml" />
         <exclude domain="file" path="debug" />
         <exclude domain="sharedpref" path="debug.xml" />
         <exclude domain="sharedpref" path="install_id.xml" />

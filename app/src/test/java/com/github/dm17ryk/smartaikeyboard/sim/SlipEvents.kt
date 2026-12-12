@@ -43,6 +43,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
+ * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
  *
  * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
  * `delete`, ...; [keyUse] reads them) with a letter key's `row`, and a correction, pick or finished-text
@@ -81,7 +82,7 @@ internal object SlipEvents {
             "gap", "slow_key", "art_taller", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download",
+            "catalog_refresh", "model_download", "long_press_first",
         ).forEach { put(it, Use.IGNORED) }
     }
 

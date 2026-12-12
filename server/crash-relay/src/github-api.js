@@ -1,4 +1,5 @@
-// The GitHub REST calls the relay makes (#248, #278). [fetch] is injected, so tests need no network.
+// The GitHub REST calls the relay makes (#248, #278): issues and comments only. Crash dumps never go
+// to GitHub (#257: they are kept in R2). [fetch] is injected, so tests need no network.
 
 const API = 'https://api.github.com';
 /** GitHub refuses requests without a User-Agent. */
@@ -44,19 +45,5 @@ export function githubClient({ fetch, token }) {
     async addComment(repo, number, body) {
       await call('POST', `/repos/${repo}/issues/${number}/comments`, { body });
     },
-    /** Creates the file [path] in [repo] with [text] (UTF-8), as one commit with [message]. */
-    async putFile(repo, path, text, message) {
-      const encoded = path.split('/').map(encodeURIComponent).join('/');
-      await call('PUT', `/repos/${repo}/contents/${encoded}`, { message, content: base64Utf8(text) });
-    },
   };
-}
-
-/** Base64 of [text]'s UTF-8 bytes (btoa alone takes Latin-1 only). */
-function base64Utf8(text) {
-  const bytes = new TextEncoder().encode(text);
-  const CHUNK = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  return btoa(binary);
 }
