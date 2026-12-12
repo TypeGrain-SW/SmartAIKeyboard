@@ -185,6 +185,15 @@ class Corrector(
          * mixes in how common a word is, so "are" after "i" comes out 1.5 times as likely as "ate".
          */
         val commonNeighbourContextRatio: Double = ln(5.0),
+        /**
+         * Fewest dictionary words a word must start ([prefixWords]) to count as a prefix word: a
+         * glued word read as such a word and a word never seen after it is not split on its own
+         * ([prefixedSplit], #369). At 20, of made-up prefixed verbs ("над" + a Russian past tense,
+         * "over" + an English one) that were split before, 725 of 727 (ru) and 475 of 580 (en) stay
+         * whole; of the word pairs of the eval sentences glued together, 0.9 (ru), 1.1 (en) and
+         * 1.3% (he) no longer split. At 40 about a sixth fewer stay whole for a third fewer pairs.
+         */
+        val prefixWords: Int = 20,
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -213,6 +222,8 @@ class Corrector(
         ABBREVIATION("abbreviation"),
         /** An acronym (all capitals), or a likely name that is no obvious typo ([Corrector.keepName], #108). */
         NAME("name"),
+        /** An unknown word read as a prefix word and a word that never follows it ([prefixedSplit], #369). */
+        PREFIXED("prefixed"),
     }
 
     data class Result(
@@ -275,6 +286,9 @@ class Corrector(
 
     /** How the dictionary's words change their endings, for the forms it lacks (#284). */
     private val inflections = Inflections(lexicon)
+
+    /** The dictionary's prefix words ([prefixWords], #369); none without word pairs to check a split. */
+    private val prefixWordSet: Set<String> = if (bigrams == null) emptySet() else prefixWords(lexicon, config.prefixWords)
 
     /**
      * The dictionary's hyphenated word for [parts] joined by hyphens, each letter in the case typed
@@ -529,7 +543,8 @@ class Corrector(
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             asUnknownWord -> {
-                val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount)
+                val usual = prefixedSplit(lower,
+                    pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount))
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenContext), typedAsForm)
@@ -701,6 +716,32 @@ class Corrector(
         if (strip.take(OFFERED_AT + 1).any(::oneSlip)) return strip
         val word = strip.firstOrNull(::oneSlip) ?: return strip
         return strip.take(OFFERED_AT) + word + strip.drop(OFFERED_AT).filter { it !== word }
+    }
+
+    /**
+     * [pick] for the unknown word [typed], unless it splits [typed] at a missed space into a prefix
+     * word ([prefixWords]) and a word of [MIN_PREFIXED_REST] letters or more that the word pair data
+     * never has right after it: then the typed word stays, and the split is only offered (#369).
+     *
+     * Such a word is most likely the prefix and the word written as one, a word the dictionary
+     * lacks (Russian "под" and a verb, English "over" and a past tense), and a preposition followed
+     * by a verb is hardly ever meant. A common pair ("не знал", "out of") still splits, and so does
+     * one after a word of one letter ("в доме"), too often a word of its own to be read as a
+     * prefix. A split the user has made by hand more than once is still made.
+     */
+    private fun prefixedSplit(typed: String, pick: Pick): Pick {
+        val text = pick.text ?: return pick
+        val model = bigrams ?: return pick
+        val space = text.indexOf(' ')
+        // Only a missed space: not a letter typed in place of the space.
+        if (space < 0 || text.length != typed.length + 1 || text.removeRange(space, space + 1) != typed) return pick
+        val left = text.substring(0, space)
+        val right = text.substring(space + 1)
+        if (left !in prefixWordSet || right.length < MIN_PREFIXED_REST) return pick
+        if ((habits?.fixCount(typed, text) ?: 0.0) >= TRUSTED_FIX_COUNT) return pick
+        val context = model.contextId(left) ?: return pick
+        val id = lexicon.rank(right) ?: return pick
+        return if (model.hasPair(context, id)) pick else Pick(null, Kept.PREFIXED)
     }
 
     /**
@@ -1359,6 +1400,29 @@ class Corrector(
          * 0.91); below it are words that only look alike ("ла" -> "лы" 0.12: past tenses have no "ы").
          */
         private const val MIN_FORM_RELIABILITY = 0.3
+        /** Shortest and longest prefix word ([prefixWords]): one letter is too often a word of its own. */
+        private const val MIN_PREFIX_WORD = 2
+        private const val MAX_PREFIX_WORD = 5
+        /** Fewest letters of the word after a prefix word ([prefixWords], [prefixedSplit]). */
+        private const val MIN_PREFIXED_REST = 4
+
+        /**
+         * The words of [lexicon] that start at least [minWords] other words of it, each of them the
+         * prefix word and a word of [MIN_PREFIXED_REST] letters or more: Russian "под" ("подсказал"),
+         * English "over" ("overtake"), #369. Nothing here knows a language: the prefixes are whatever
+         * the dictionary's words are made of. Of [MIN_PREFIX_WORD] to [MAX_PREFIX_WORD] letters.
+         */
+        internal fun prefixWords(lexicon: Lexicon, minWords: Int): Set<String> {
+            val counts = HashMap<String, Int>()
+            for (id in 0 until lexicon.size) {
+                val word = lexicon.word(id)
+                for (end in MIN_PREFIX_WORD..minOf(MAX_PREFIX_WORD, word.length - MIN_PREFIXED_REST)) {
+                    val prefix = word.substring(0, end)
+                    if (lexicon.contains(prefix) && lexicon.contains(word.substring(end))) counts.merge(prefix, 1, Int::plus)
+                }
+            }
+            return counts.filterValues { it >= minWords }.keys
+        }
 
         private val ALL_LETTERS: List<Char> =
             ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
