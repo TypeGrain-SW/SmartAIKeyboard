@@ -137,6 +137,9 @@ class KeyPopup(private val context: Context) {
 
     fun getSelected(): String? = cells.getOrNull(selectedIndex)?.text?.toString()
 
+    /** Which of the options given to [showMulti] is picked now; -1 while no grid is shown. */
+    fun pickedIndex(): Int = if (cells.isEmpty()) -1 else selectedIndex
+
     fun hideAll() {
         popup?.dismiss(); popup = null
         grid = null; rows = emptyList(); cells = emptyList()

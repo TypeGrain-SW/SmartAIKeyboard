@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -113,6 +114,73 @@ class PersonalLearningTest {
             learner.finish("Вот зюзяка!")
         }
         assertTrue(ru.isKnown("зюзяка"))
+    }
+
+    @Test
+    fun `a drawn-out word kept counts as the word it draws out (#346)`() {
+        commit("ну")
+        commit("дааа")
+        learner.finish("Ну дааа")
+        assertEquals(1.0, model.wordCount("да"), 0.0)
+        assertEquals(0.0, model.wordCount("дааа"), 0.0)
+        assertTrue(model.pairBonus("ну", "да") > 0)
+    }
+
+    @Test
+    fun `a drawn-out name kept three times teaches the name, not its drawn-out spelling (#346)`() {
+        repeat(3) {
+            commit("Даняяя")
+            learner.finish("Даняяя")
+        }
+        assertTrue(ru.isKnown("даня"))
+        assertFalse("даняяя" in ru.learnedWords())
+    }
+
+    @Test
+    fun `an undone correction of a drawn-out word does not learn it (#346)`() {
+        commit("Баа", "Ба", corrected = true)
+        learner.finish("Баа") // reverted by hand
+        assertFalse("баа" in ru.learnedWords())
+    }
+
+    @Test
+    fun `an abbreviation ending in a repeated letter counts as itself, not as a drawn-out word (#346)`() {
+        val ru = TestData.corrector("ru", withAbbreviations = true).also { it.personal = PersonalModel("ru") }
+        val learner = FinalEditLearner { ru }
+        for (w in listOf("про", "ИИ", "и", "ООО", "ИНН")) learner.onCommitted(CommittedWord(w, w, corrected = false, touches = null))
+        learner.finish("Про ИИ и ООО ИНН")
+        val model = ru.personal!!
+        assertEquals(1.0, model.wordCount("ии"), 0.0)
+        assertEquals(1.0, model.wordCount("ооо"), 0.0)
+        assertEquals(1.0, model.wordCount("инн"), 0.0)
+        assertEquals(1.0, model.wordCount("и"), 0.0) // only the "и" typed as a word
+        assertEquals(0.0, model.wordCount("о"), 0.0)
+        assertEquals(0.0, model.wordCount("ин"), 0.0)
+        assertTrue(model.pairBonus("про", "ии") > 0)
+        assertEquals(0.0, model.pairBonus("про", "и"), 0.0)
+        assertTrue(model.pairBonus("и", "ооо") > 0)
+    }
+
+    @Test
+    fun `a use of an abbreviation in the user's dictionary is counted (#346)`() {
+        val ru = TestData.corrector("ru", withAbbreviations = true).also { it.personal = PersonalModel("ru") }
+        ru.addUserWord("ИИ", WordSource.HAND)
+        val used = ArrayList<String>()
+        ru.onWordUsed = { used += it }
+        val learner = FinalEditLearner { ru }
+        learner.onCommitted(CommittedWord("ИИ", "ИИ", corrected = false, touches = null))
+        learner.finish("ИИ")
+        assertEquals(listOf("ии"), used)
+    }
+
+    @Test
+    fun `the ordinary word an abbreviation also is still counts as drawn out in lower case (#346)`() {
+        val ru = TestData.corrector("ru", withAbbreviations = true).also { it.personal = PersonalModel("ru") }
+        val learner = FinalEditLearner { ru }
+        learner.onCommitted(CommittedWord("ооо", "ооо", corrected = false, touches = null))
+        learner.finish("ооо")
+        assertEquals(1.0, ru.personal!!.wordCount("о"), 0.0)
+        assertEquals(0.0, ru.personal!!.wordCount("ооо"), 0.0)
     }
 
     @Test
