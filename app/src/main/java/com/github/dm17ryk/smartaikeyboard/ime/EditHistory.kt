@@ -19,6 +19,83 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
             if (suffix > 0 && Character.isLowSurrogate(from[from.length - suffix])) suffix--
             return TextChange(prefix, from.length - suffix, to.substring(prefix, to.length - suffix))
         }
+
+        /**
+         * The edit that made [to] of [from], as [between] finds it, but placed by the cursor the edit left:
+         * text put in or taken out next to the same characters ("a" typed before an "a") could be any of
+         * them (#381). Typed text ends at the cursor; deleted text, by Backspace or forward, was right
+         * after where the cursor is now. In a field with styled text, Undo then takes back the typed
+         * letter, not the styled one next to it. Only right for [to] read right after the edit: the
+         * history keeps the change it found then ([EditHistory]), not the cursor of later.
+         */
+        fun between(from: FieldState, to: FieldState): TextChange {
+            val change = between(from.text, to.text)
+            val grows = to.text.length - from.text.length
+            // A replacement has one place only; so has a text that did not change length.
+            if (grows == 0 || (grows > 0) != (change.start == change.end)) return change
+            val longer = if (grows > 0) to.text else from.text
+            val shorter = if (grows > 0) from.text else to.text
+            val n = kotlin.math.abs(grows)
+            val at = if (grows > 0) to.selEnd - n else to.selEnd
+            if (at == change.start || !fitsAt(longer, shorter, at, n)) return change
+            return if (grows > 0) TextChange(at, at, to.text.substring(at, at + n)) else TextChange(at, at + n, "")
+        }
+
+        /**
+         * Whether one place only makes [to] of [from] by one smallest change (#381): not text put in or
+         * taken out next to the same characters ("1" typed by a "1", one "a" of "aa" taken), which any of
+         * them could be. [between] puts such a change as far on as it goes; it could go back one when the
+         * character before it is the last one it puts in, or takes out. A replacement has one place only.
+         */
+        fun onePlace(from: String, to: String): Boolean {
+            val change = between(from, to)
+            if (change.start == 0) return true
+            val before = from[change.start - 1]
+            return when {
+                change.start == change.end && change.text.isNotEmpty() -> before != change.text.last()
+                change.text.isEmpty() && change.end > change.start -> before != from[change.end - 1]
+                else -> true
+            }
+        }
+
+        /** [longer] is [shorter] with [n] characters at [at] put in, and they cut no surrogate pair in half. */
+        private fun fitsAt(longer: String, shorter: String, at: Int, n: Int): Boolean {
+            if (at < 0 || at + n > longer.length) return false
+            if (Character.isLowSurrogate(longer[at]) || at + n < longer.length && Character.isLowSurrogate(longer[at + n])) return false
+            return longer.regionMatches(0, shorter, 0, at) && longer.regionMatches(at + n, shorter, at, shorter.length - at)
+        }
+    }
+
+    /**
+     * This change made in [old], without the characters at either end that it puts back as they were
+     * (a word's composing text replaced by itself and one more letter is told as the letter). Only for
+     * a change that covers just the text the keyboard's edits replaced, at one place
+     * ([ExpectedField.change] with [ExpectedField.placementSure]): each character trimmed was replaced
+     * by the same one, so which one of a run of them is told as kept does not matter (#381). It never
+     * cuts an emoji in half.
+     */
+    fun trimmedIn(old: String): TextChange {
+        var s = start
+        var e = end
+        var t = text
+        while (s < e && t.isNotEmpty() && old[s] == t[0] && !Character.isHighSurrogate(old[s])) { s++; t = t.substring(1) }
+        while (s < e && t.isNotEmpty() && old[e - 1] == t[t.length - 1] && !Character.isLowSurrogate(old[e - 1])) { e--; t = t.dropLast(1) }
+        return TextChange(s, e, t)
+    }
+
+    /** What this change makes of [text]; null when it does not fit there. */
+    fun appliedTo(text: String): String? =
+        if (start < 0 || end < start || end > text.length) null else text.substring(0, start) + this.text + text.substring(end)
+
+    /** The change that takes this one back: [old] is the text it was made in. */
+    fun inverse(old: String): TextChange = TextChange(start, start + text.length, old.substring(start, end))
+
+    /** This change, then [next] made in the text it gave, as one change; [result] is the text they give. */
+    fun then(next: TextChange, result: String): TextChange {
+        val mine = start + text.length
+        val from = minOf(start, next.start)
+        val to = maxOf(mine, next.end)
+        return TextChange(from, to - (text.length - (end - start)), result.substring(from, to + next.text.length - (next.end - next.start)))
     }
 }
 
@@ -40,8 +117,17 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     /** What the step being made covers in the present text, so the next change can join it. */
     private data class Open(val start: Int, val end: Int, val deleting: Boolean)
 
-    private val past = ArrayDeque<FieldState>()
-    private val future = ArrayDeque<FieldState>()
+    /**
+     * A state Undo or Redo goes to, with the change [up] that leads from the state below it to the one
+     * above, as it was found when the edit was read (#381): where the cursor is at Undo time does not
+     * tell which of the same letters next to each other was typed.
+     */
+    private class Entry(val state: FieldState, val up: TextChange)
+
+    /** Each with the change from its state up to the next one (the present, for the last). */
+    private val past = ArrayDeque<Entry>()
+    /** Each with the change from the state below it (the present, for the last) up to its state. */
+    private val future = ArrayDeque<Entry>()
     private var open: Open? = null
     private var splitNext = false
     private var replaceNext = false
@@ -83,15 +169,55 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     }
 
     /**
-     * The field read now: a changed text joins the step being made or starts the next one. [keysDeleted]
-     * is false when the keyboard sent nothing since the last read that could take text out: a field
-     * with text that is now empty was then emptied by the app itself (its own Send button), and the
-     * history starts afresh, so Undo never brings back a sent message.
+     * The step being made ends here: the next change starts a new one, and what follows it can join
+     * that (typing over a selection is a step of its own, not more of the word it cuts into).
      */
-    fun observe(state: FieldState, keysDeleted: Boolean = true) {
+    fun endStep() {
+        open = null
+    }
+
+    /**
+     * The field read now: a changed text joins the step being made or starts the next one. [expected]
+     * is the field as the keyboard's own edits since the last read leave it ([ExpectedField]), null when
+     * that is not known; by default the change is all the keyboard's.
+     * - Text it does not account for was changed by the app itself: the history starts afresh. Text the
+     *   app took away (its own Send button cleared the field) never comes back, and text the app wrote
+     *   is never taken away (#381), even what it only put in (an emoji from its own picker: it cannot be
+     *   told from a draft the app put back in place of a sent message).
+     * - With what the keyboard sent not known, changed text cannot be told from the app's: the history
+     *   starts afresh. When unsure, Undo loses its steps, never brings back text the app took away.
+     * - A selection not where the keyboard's edits left it was moved by the user: the step ends here.
+     * [stepEnds]: the step being made ends here in any case (a word or line ended, a selection).
+     * [made]: the change the keyboard's edits made, where they made it ([ExpectedField.change]); it
+     * tells a letter typed before the same letter from one typed after it (#381). With [placementSure]
+     * false (the cursor was moved while those edits were on their way, or they went to two places),
+     * neither [made] nor the cursor read places the change. It is kept only when it was one edit
+     * ([madeInOne]) that the text has one place for ([TextChange.onePlace]): two edits can give the
+     * text of one elsewhere ("2" typed after "x" and "1" typed before "y" in "x111y" give "21" put in
+     * after "x"). Otherwise it is not guessed, and the history starts afresh.
+     *
+     * False when the history started afresh because the field was changed by the app or what the
+     * keyboard's edits did is not known (an undo bound to the field as it was, a correction's, is
+     * then void too); true when it went on.
+     */
+    fun observe(
+        state: FieldState,
+        expected: FieldState? = state,
+        stepEnds: Boolean = false,
+        made: TextChange? = null,
+        placementSure: Boolean = true,
+        madeInOne: Boolean = true,
+    ): Boolean {
         val now = present
-        if (now == null || replaceNext && state.text != now.text) return startFrom(state)
-        if (!keysDeleted && state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
+        if (now == null) {
+            startFrom(state)
+            return true
+        }
+        if (replaceNext && state.text != now.text) return restarted(state)
+        // Text not checked against what the keyboard sent, or not what that left, is not to be undone:
+        // the app may have sent the text and put its own in meanwhile (#381).
+        if (expected == null && state.text != now.text || expected != null && state.text != expected.text) return restarted(state)
+        val ends = stepEnds || expected != null && (state.selStart != expected.selStart || state.selEnd != expected.selEnd)
         if (state.text == now.text) {
             // A split with no change after it (an action that edited nothing) is over: what is read
             // after an edit was sent always shows it. So is a [fieldReplaced] that replaced nothing
@@ -99,53 +225,97 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             present = state
             splitNext = false
             replaceNext = false
-            return
+            if (ends) open = null
+            return true
         }
-        val change = TextChange.between(now.text, state.text)
+        // Where the keyboard's own edits made it (#381), not where the cursor read puts it: a tap may
+        // have moved the cursor since. Without them, placed by the cursor they left, else the one read.
+        // With where they went unsure, by the text alone, when one edit made it and that has one place.
+        if (!placementSure && !(madeInOne && made?.appliedTo(now.text) == state.text && TextChange.onePlace(now.text, state.text))) {
+            return restarted(state)
+        }
+        val change = when {
+            !placementSure -> TextChange.between(now.text, state.text)
+            else -> made?.takeIf { it.appliedTo(now.text) == state.text }?.trimmedIn(now.text)
+                ?: TextChange.between(now, expected ?: state)
+        }
         val step = open
         future.clear()
-        if (!splitNext && step != null && continues(step, change, now.text)) {
+        val below = past.lastOrNull()
+        if (!splitNext && step != null && below != null && continues(step, change, now.text)) {
             present = state
             open = grown(step, change)
-            if (past.lastOrNull()?.text == state.text) {
+            if (below.state.text == state.text) {
                 past.removeLast()
                 open = null
+            } else {
+                past[past.lastIndex] = Entry(below.state, below.up.then(change, state.text))
             }
         } else {
-            past.addLast(now)
+            past.addLast(Entry(now, change))
             while (past.size > maxSteps) past.removeFirst()
             present = state
             open = if (splitNext) null else Open(change.start, change.start + change.text.length, deleting = change.text.isEmpty())
         }
         splitNext = false
+        if (ends) open = null
+        return true
     }
 
-    /** Takes back the last step: the change to send and the state it gives; null with nothing to undo. */
-    fun undo(): Move? {
-        val now = present ?: return null
-        val target = past.removeLastOrNull() ?: return null
-        future.addLast(now)
-        return moveTo(now, target)
-    }
-
-    /** Puts back the step last undone; null with nothing to redo. */
-    fun redo(): Move? {
-        val now = present ?: return null
-        val target = future.removeLastOrNull() ?: return null
-        past.addLast(now)
-        return moveTo(now, target)
+    /** The history starts afresh from [state], which the keyboard's edits do not account for: false, for [observe]. */
+    private fun restarted(state: FieldState): Boolean {
+        startFrom(state)
+        return false
     }
 
     /**
-     * Something else took back the last edit (Undo of an autocorrection, as Delete does): Redo puts it
-     * back. When that gives the text of the step below, that step is taken back with it, so the next
-     * Undo goes further back instead of to the same text.
+     * The editor reported [start] to [end] selected in the text last read, with no edit since: the
+     * selection an undo of the next edit gives back (the text typed over comes back selected).
      */
-    fun undoneOutside(state: FieldState) {
+    fun selectionSeen(start: Int, end: Int) {
+        val now = present ?: return
+        if (start < 0 || end < start || end > now.text.length) return
+        present = now.copy(selStart = start, selEnd = end)
+    }
+
+    /**
+     * Takes back the last step: the change to send and the state it gives; null with nothing to undo, or
+     * when the step's change does not make the state below of the present text exactly (the history
+     * then starts afresh, and nothing is written).
+     */
+    fun undo(): Move? {
+        val now = present ?: return null
+        val below = past.removeLastOrNull() ?: return null
+        future.addLast(Entry(now, below.up))
+        return moveTo(now, below.state, below.up.inverse(below.state.text))
+    }
+
+    /** Puts back the step last undone; null with nothing to redo, or as for [undo] when its change does not fit. */
+    fun redo(): Move? {
+        val now = present ?: return null
+        val above = future.removeLastOrNull() ?: return null
+        past.addLast(Entry(now, above.up))
+        return moveTo(now, above.state, above.up)
+    }
+
+    /**
+     * Something else took back the last edit (Undo of an autocorrection, as Delete does) by [change], made
+     * in the present text, giving [state]: Redo puts it back. When that gives the text of the step below,
+     * that step is taken back with it, so the next Undo goes further back instead of to the same text;
+     * else the step below now leads up to [state], [change] with it, so its Undo takes back exactly what
+     * it put in (#381). A [change] that does not give [state] starts the history afresh.
+     */
+    fun undoneOutside(state: FieldState, change: TextChange) {
         val now = present ?: return startFrom(state)
+        if (change.appliedTo(now.text) != state.text) return startFrom(state)
         future.clear()
-        future.addLast(now)
-        if (past.lastOrNull()?.text == state.text) past.removeLast()
+        future.addLast(Entry(now, change.inverse(now.text)))
+        val below = past.lastOrNull()
+        when {
+            below == null -> Unit
+            below.state.text == state.text -> past.removeLast()
+            else -> past[past.lastIndex] = Entry(below.state, below.up.then(change, state.text))
+        }
         present = state
         open = null
         splitNext = false
@@ -160,11 +330,20 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         }
     }
 
-    private fun moveTo(now: FieldState, target: FieldState): Move {
+    /**
+     * [change] as kept, when it makes [target] of the present text exactly. Else the history no longer
+     * matches the field: it starts afresh from it and nothing is moved (null). A change worked out from the
+     * two texts instead could take away a copy of the same word next to it (#381).
+     */
+    private fun moveTo(now: FieldState, target: FieldState, change: TextChange): Move? {
+        if (change.appliedTo(now.text) != target.text) {
+            startFrom(now)
+            return null
+        }
         present = target
         open = null
         splitNext = false
-        return Move(now.text, TextChange.between(now.text, target.text), target)
+        return Move(now.text, change, target)
     }
 
     private fun startFrom(state: FieldState) {
