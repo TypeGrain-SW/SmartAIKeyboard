@@ -250,7 +250,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
 
         // After the image: the check scrolls the page.
         val density = activity.resources.displayMetrics.density
-        val problems = mirrored + keyboard + LayoutChecks.page(scroll, density)
+        // Rows clear of their chevrons (#271); a page at a readable width, centred, on a tablet (#270).
+        val widths = LayoutChecks.chevronGaps(scroll, density) + LayoutChecks.pageWidth(scroll, case.device.tablet, density)
+        val problems = mirrored + keyboard + widths + LayoutChecks.page(scroll, density)
         assertEquals("layout problems in ${case.image}", emptyList<String>(), problems)
     }
 
