@@ -104,6 +104,44 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `no form of the noun том (volume) is put in as the name Tom`() {
+        // "во втором томе", "с первым томом": Tatoeba writes them far more often about Tom.
+        val list = TestData.properNouns("ru")
+        for (form in listOf("том", "тома", "тому", "томом", "томе", "томов", "томам", "томами", "томах")) {
+            val entry = list.lookup(form)
+            assertTrue("$form is put in by itself", entry == null || entry.ambiguous)
+        }
+        assertNull(ru.correct("томе", "втором").autoCorrection)
+        assertNull(ru.correct("томом", "первым").autoCorrection)
+    }
+
+    @Test
+    fun `names that are also everyday words are only offered`() {
+        // Listed by the counts, but ordinary words outside Tatoeba's sentences (tools/make_proper_nouns.py).
+        val ruList = TestData.properNouns("ru")
+        for (word in listOf("грека", "кубы", "лили", "стрелец", "медведицу", "соединённые")) {
+            val entry = ruList.lookup(word)
+            assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
+            assertNull(word, ru.correct(word, "и").autoCorrection)
+        }
+        val enList = TestData.properNouns("en")
+        for (word in listOf(
+            "valentine", "titan", "jubilee", "inquisition", "pantheon", "coliseum", "cupid", "hadron",
+            "westerners", "orientals", "republicans", "chile", "franks", "swede", "afghan", "ripper", "amazon",
+            "martian", "mu", "ph",
+        )) {
+            val entry = enList.lookup(word)
+            assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
+            val auto = en.correct(word, "the").autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+        // Real names stay names.
+        assertEquals("Томасом", ru.correct("томасом", "с").autoCorrection)
+        assertEquals("Китае", ru.correct("китае", "в").autoCorrection)
+        assertEquals("Victoria", en.correct("victoria", "and").autoCorrection)
+    }
+
+    @Test
     fun `adjectives that are part of names are ordinary words on their own, only offered`() {
         for (word in listOf("южную", "северную", "соединённых", "объединенных", "млечный", "полярную", "нобелевской")) {
             val result = ru.correct(word, "на")

@@ -22,7 +22,7 @@ Adriano
 Adriatic
 Aegean
 AEneas
-Afghan
+Afghan ?
 Afghanistan
 Africa
 African
@@ -73,7 +73,7 @@ Alsace
 Alzheimer
 Amanda
 Amaryllis
-Amazon
+Amazon ?
 Amazonian
 Amelia
 America
@@ -473,7 +473,7 @@ Chevy
 Chi ?
 Chiba
 Chicago
-Chile
+Chile ?
 Chilean
 China ?
 Chinatown
@@ -513,7 +513,7 @@ Clyde
 Cobb
 Coca ?
 Cockney
-Coliseum
+Coliseum ?
 Collins
 Colombia
 Colombian
@@ -562,7 +562,7 @@ Croatia
 Croatian
 Cuba
 Cuban
-Cupid
+Cupid ?
 Curie
 Cushing
 Cuthbert
@@ -808,7 +808,7 @@ Franco
 Frankenstein
 Frankfurt
 Franklin
-Franks
+Franks ?
 Franz
 Fraser
 Fred
@@ -938,7 +938,7 @@ Gutenberg
 Guyana
 Hades
 Hadrian
-Hadron
+Hadron ?
 Hague
 Hai
 Haida
@@ -1073,7 +1073,7 @@ Indonesian ?
 Indonesians
 Indus
 Inge
-Inquisition
+Inquisition ?
 Instagram
 Institute ?
 Internet ?
@@ -1193,7 +1193,7 @@ Jove
 Jovian
 Jr
 Juan
-Jubilee
+Jubilee ?
 Juda
 Judah
 Judaism
@@ -1497,7 +1497,7 @@ Marseille
 Marseilles
 Marta
 Martha
-Martian
+Martian ?
 Martin
 Martino
 Marx
@@ -1644,7 +1644,7 @@ Mr
 Mrs
 Ms
 Mt
-Mu
+Mu ?
 Mughal
 Muhammad
 Mumbai
@@ -1783,7 +1783,7 @@ Orban
 Oregon
 Orient ?
 Oriental ?
-Orientals
+Orientals ?
 Orion
 Orlando
 Orleans
@@ -1816,7 +1816,7 @@ Palin
 Pallas
 Panama
 Pandora
-Pantheon
+Pantheon ?
 Paola
 Paolo
 Papua
@@ -1857,7 +1857,7 @@ Peter
 Petersburg
 Peterson
 Pfizer
-Ph
+Ph ?
 Pharaoh ?
 Pharisee
 Pharisees
@@ -1981,7 +1981,7 @@ Renaissance ?
 Renault
 Republic ?
 Republican ?
-Republicans
+Republicans ?
 Rex ?
 Rhine
 Rhineland
@@ -1999,7 +1999,7 @@ Rico
 Riga
 Rima
 Rio
-Ripper
+Ripper ?
 Rita
 Robert
 Roberto
@@ -2261,7 +2261,7 @@ Suzuki
 Sven
 Svetlana
 Swahili
-Swede
+Swede ?
 Sweden
 Swedish
 Swiss
@@ -2336,7 +2336,7 @@ Timothy
 Tinder ?
 Tintin
 Tirana
-Titan
+Titan ?
 Titanic ?
 Titicaca
 Titus
@@ -2427,7 +2427,7 @@ Utah
 Uyghur
 Uzbek
 Uzbekistan
-Valentine
+Valentine ?
 Valyrian
 Vancouver
 Vandals ?
@@ -2500,7 +2500,7 @@ Welsh ?
 Wendy
 West ?
 Western ?
-Westerners
+Westerners ?
 Westman
 Westminster
 Westphalia

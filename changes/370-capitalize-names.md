@@ -9,6 +9,7 @@ Test:
 - Type `watch it on youtube `: it becomes `YouTube`.
 - Type `я живу в москве `: it becomes `в Москве`.
 - Type `a turkey `: it stays `turkey`, and `Turkey` is offered above the keys while you type it.
+- Type `во втором томе ` and `a valentine `: they stay in lower case.
 - Type `paris `, then press Delete right away: it goes back to `paris`. Type `paris ` again: it stays in lower case.
 - Type `в понедельник ` and `in english `: Russian stays `понедельник`, English becomes `English`.
 - Type `so do i. `: it becomes `so do I. `. Type `i.e. ` and `see youtube.com `: they stay in lower case.

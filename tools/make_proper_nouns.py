@@ -38,6 +38,13 @@ How a word is judged:
     (directions, colours, sizes, age) with any adjective ending, and ADJECTIVE_ENDING (endings only
     adjectives and participles have) catch the other forms, except the names in KEEP_NAME
     (a surname declined like an adjective: "Достоевского").
+  - A Russian form declined from a frequent ordinary word is only offered too ("томе", "томом" of
+    "том", a volume: "во втором томе"): its stem without a case ending (DECLINED_ENDING) is one of
+    the OFFER_MIN_RANK most frequent words of the dictionary and is used in lower case at least
+    STEM_MIN_LOWER times, at least STEM_LOWER_SHARE of its uses. Tatoeba writes "Томе" about Tom far
+    more often than about volumes, so the form's own counts cannot tell.
+  - OFFER_ONLY also lists, by hand, names that are everyday words outside Tatoeba's sentences
+    ("valentine", "titan", "кубы", "лили"): Tatoeba writes them almost only as names.
 
 Per-language rules need no code: English capitalises weekdays, months, languages and nationalities,
 and Tatoeba's English does too; Russian writes them in lower case, so they never qualify. German
@@ -54,6 +61,8 @@ MIN_CAPITAL_ONE_LETTER = 1000
 OFFER_SHARE = 0.6
 OFFER_MIN_CAPITAL = 20
 OFFER_MIN_RANK = 1000
+STEM_MIN_LOWER = 100
+STEM_LOWER_SHARE = 0.05
 HELD_OUT_EVERY = 50
 
 # Words checked by hand: Tatoeba writes them as names, but they are common ordinary words too.
@@ -72,6 +81,15 @@ OFFER_ONLY = {
         'red', 'white', 'black', 'green', 'blue', 'golden', 'royal', 'holy', 'united',
         'pacific',   # "a pacific gesture" (peaceful)
         'catholic',  # "catholic tastes" (wide-ranging)
+        # Everyday words that Tatoeba writes almost only as names.
+        'valentine', 'titan', 'jubilee', 'inquisition', 'pantheon', 'coliseum', 'cupid', 'hadron',
+        'westerners', 'orientals', 'republicans', 'ripper', 'amazon', 'martian',
+        'chile',   # the pepper
+        'franks',  # sausages
+        'swede',   # the vegetable
+        'afghan',  # a blanket
+        'mu',      # the Greek letter
+        'ph',      # "pH"
     },
     'ru': {
         'берлинская',  # "берлинская лазурь"; Берлинская стена
@@ -82,8 +100,16 @@ OFFER_ONLY = {
         'полярную',    # "полярную ночь"; Полярную звезду
         'востоком', 'западом',  # "между востоком и западом"; Ближним Востоком
         'соединённым', 'соединенным',  # "соединённым проводом"
+        # Everyday words that Tatoeba writes almost only as names.
+        'грека',      # genitive of "грек" (a Greek), written in lower case
+        'кубы',       # cubes; Кубы (Cuba's)
+        'лили',       # "лили воду" (poured)
+        'стрелец',    # an archer; the sign
+        'медведицу',  # a she-bear; Большую Медведицу
     },
 }
+# Russian case endings of a noun like "том": a form is the stem plus one of them (see the docstring).
+DECLINED_ENDING = {'ru': re.compile(r'(а|у|ом|е|ы|ов|ам|ами|ах)$')}
 # Russian adjective stems of directions, colours, sizes and age: every form is an ordinary word.
 ADJECTIVE_STEMS = {
     'ru': re.compile(
@@ -92,7 +118,7 @@ ADJECTIVE_STEMS = {
         r'(ый|ий|ой|ая|яя|ую|юю|ое|ее|ого|его|ому|ему|ом|ем|ым|им|ых|их|ыми|ими)$'),
 }
 # Endings only Russian adjectives and participles have ("северную", "соединённых", "млечный").
-ADJECTIVE_ENDING = {'ru': re.compile(r'(ого|его|ую|юю|ых|их|ыми|ими|ый)$')}
+ADJECTIVE_ENDING = {'ru': re.compile(r'(ого|его|ую|юю|ых|их|ыми|ими|ый|ые)$')}
 # Names declined like adjectives, or only ever written as names: kept as names.
 KEEP_NAME = {'ru': {'достоевского', 'средиземного', 'средиземное', 'диего', 'фридрих'}}
 
@@ -124,11 +150,25 @@ def count(path):
     return capital, lower, forms
 
 
-def offer_only(lang, key):
-    """Whether [key] (lower case) is an ordinary word as well as part of names: OFFER_ONLY, ADJECTIVE_*."""
+def declined_ordinary(lang, key, rank, capital, lower):
+    """Whether [key] is a case form of a frequent ordinary word ("томе" of "том"): see DECLINED_ENDING."""
+    ending = DECLINED_ENDING.get(lang)
+    m = ending.search(key) if ending else None
+    if not m:
+        return False
+    stem = key[:m.start()]
+    low = lower[stem]
+    return (rank.get(stem, OFFER_MIN_RANK) < OFFER_MIN_RANK and low >= STEM_MIN_LOWER
+            and low >= STEM_LOWER_SHARE * (low + capital[stem]))
+
+
+def offer_only(lang, key, rank, capital, lower):
+    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, ADJECTIVE_*, DECLINED_*."""
     if key in KEEP_NAME.get(lang, set()):
         return False
     if key in OFFER_ONLY.get(lang, set()):
+        return True
+    if declined_ordinary(lang, key, rank, capital, lower):
         return True
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 
@@ -147,7 +187,7 @@ def main(lang, sentences, dictionary, out):
         share = caps / (caps + lower[key])
         form = forms[key].most_common(1)[0][0]
         least = MIN_CAPITAL_ONE_LETTER if len(key) == 1 else MIN_CAPITAL
-        if share >= SHARE and caps >= least and not offer_only(lang, key):
+        if share >= SHARE and caps >= least and not offer_only(lang, key, rank, capital, lower):
             names.append(form)
         elif share >= SHARE and caps >= least and len(key) > 1:
             offers.append(form)  # a name by the counts, but an ordinary word as well
