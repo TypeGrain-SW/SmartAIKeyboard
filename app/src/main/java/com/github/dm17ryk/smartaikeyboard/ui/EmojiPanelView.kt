@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -227,6 +228,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         // One row for a single tone (plain + 5); two-person emoji get the plain one on top and a 5x5 grid.
         val rows = if (emoji.variants.size <= TONES) listOf(listOf(emoji.base) + emoji.variants)
             else listOf(listOf(emoji.base)) + emoji.variants.chunked(TONES)
+        // The cells grow with the keys (#386), but the popup does not scroll: on a narrow phone they narrow
+        // to fit the screen, and the emoji in them with the cells.
+        val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
+        val screenWidth = screen.width().takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val room = screenWidth - 2 * dp(TONE_MARGIN_DP) - box.paddingLeft - box.paddingRight
+        val full = cellPx()
+        val cell = popupCellWidth(full, full, room, rows.maxOf { it.size })
+        val emojiSp = EMOJI_SP * scale * cell / full
         for (items in rows) {
             val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
             box.addView(row, LayoutParams(MATCH, WRAP))
@@ -234,14 +243,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
                 text = variant
                 gravity = Gravity.CENTER
                 setTextColor(popupText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * scale)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, emojiSp)
                 setOnClickListener {
                     prefs.chooseTone(emoji.base, variant)
                     popup.dismiss()
                     pick(it, variant)
                     if (selected != RECENT) select(selected)
                 }
-            }, LayoutParams(cellPx(), cellPx()))
+            }, LayoutParams(cell, cell))
         }
         box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val x = ((anchor.width - box.measuredWidth) / 2)
@@ -286,6 +295,8 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         const val RECENT = -1
         /** Skin tones per row in the tone popup. */
         const val TONES = 5
+        /** The tone popup keeps this far from the screen's edges. */
+        const val TONE_MARGIN_DP = 4
         const val CELL_DP = 44
         /** A grid cell is this much taller than it is wide. */
         const val CELL_ROOM_DP = 4

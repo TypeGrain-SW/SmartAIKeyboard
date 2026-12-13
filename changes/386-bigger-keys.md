@@ -11,7 +11,7 @@ Test:
 - Set the height to 80%: the keys are shorter and the letters are the same size as before this change.
 - Turn Responsive keys off at 140%: the keys and letters keep their 100% size, with room below them.
 - Tap Large keys: the height slider moves to 130%, Letter size to 115% and Responsive keys turns on; move them on from there.
-- At 140%, open the 123 and symbols pages, the emoji panel (larger emoji), one-handed mode and a long press on a letter (larger options): nothing is cut off.
+- At 140%, open the 123 and symbols pages, the emoji panel (larger emoji, and a long press on 👍 for its skin tones), one-handed mode and a long press on a letter or the period (larger options): nothing is cut off, also on a narrow phone.
 - Try Russian and Hebrew at 140%, and Letter size at 150% with the phone's largest font: no letter, "123" or language name runs out of its key.
 - Drag the toolbar's grabber up past 100%: the letters grow as the keys do.
 

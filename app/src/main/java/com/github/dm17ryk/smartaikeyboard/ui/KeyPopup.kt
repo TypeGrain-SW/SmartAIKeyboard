@@ -66,7 +66,10 @@ class KeyPopup(private val context: Context) {
         box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val w = maxOf(box.measuredWidth, anchor.width)
         val h = maxOf(box.measuredHeight, (anchor.height * 1.3f).toInt())
-        show(box, anchor, w, h, xOff = (anchor.width - w) / 2)
+        val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
+        val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
+        val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
+        show(box, anchor, w, h, xOff = left - loc[0])
     }
 
     /**
@@ -108,7 +111,7 @@ class KeyPopup(private val context: Context) {
             for (position in 0 until columns) {
                 val text = rowOptions.getOrNull((position - firstColumn).mod(columns))
                 val v = optionView(text.orEmpty(), selected = false)
-                if (text == null) v.visibility = View.INVISIBLE
+                if (text == null) v.visibility = View.INVISIBLE else fitWidth(v, cellW - 2 * dp(OPTION_INSET_DP))
                 rowView.addView(v, LinearLayout.LayoutParams(cellW, cellH))
                 views += v
             }
@@ -179,6 +182,15 @@ class KeyPopup(private val context: Context) {
         if (selected) background = rounded(selectedColor, 10)
     }
 
+    /**
+     * Shrinks an option wider than its cell, such as ".com", to fit [room] pixels; a single letter keeps
+     * its full size. The options grow with the keys' height (#386), the cells do not on an upright phone.
+     */
+    private fun fitWidth(v: TextView, room: Int) {
+        val share = KeyFit.boxShare(room.toFloat(), Float.MAX_VALUE, listOf(v.paint.measureText(v.text.toString()) to 0f))
+        if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share)
+    }
+
     private fun show(content: View, anchor: View, w: Int, h: Int, xOff: Int) {
         val pw = PopupWindow(content, w, h, false).apply {
             isClippingEnabled = false
@@ -194,6 +206,8 @@ class KeyPopup(private val context: Context) {
         const val MAX_COLUMNS = 5
         const val MIN_CELL_DP = 36
         const val PAD_DP = 6
+        /** An option shrunk to fit keeps this much room at each side of its cell. */
+        const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
         const val PREVIEW_SP = 26f
         const val OPTION_SP = 22f
@@ -205,5 +219,13 @@ class KeyPopup(private val context: Context) {
  * enough for [columns] cells to fit in [available] pixels. Wide keys, such as the digit pad's, would
  * otherwise push the last columns off the screen.
  */
+/**
+ * Where a bubble [width] pixels wide goes over a key: centred on it, but kept between [screenLeft] and
+ * [screenRight]. The preview of a key at the screen's edge is wider than the key once the legends grow
+ * with the keys' height (#386), and would otherwise hang off the screen.
+ */
+internal fun bubbleLeft(keyLeft: Int, keyWidth: Int, width: Int, screenLeft: Int, screenRight: Int): Int =
+    (keyLeft + (keyWidth - width) / 2).coerceIn(screenLeft, maxOf(screenLeft, screenRight - width))
+
 internal fun popupCellWidth(keyWidth: Int, minCell: Int, available: Int, columns: Int): Int =
     minOf(maxOf(minCell, keyWidth), maxOf(1, available / maxOf(1, columns)))
