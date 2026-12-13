@@ -67,13 +67,14 @@ fun helpPage(host: SettingsHost): PageContent {
  * Report a bug, request a feature, post an idea, ask a question. Shared by this page and the
  * first-run step (#260). In a build with the crash relay each opens the feedback form (#278) for its
  * kind, no GitHub account needed; without it, GitHub's own form or a new discussion, as before.
+ * Each description takes at most [descriptionLines] lines (see [navRow]).
  */
-internal fun feedbackRows(host: SettingsHost): List<View> {
+internal fun feedbackRows(host: SettingsHost, descriptionLines: Int = NAV_ROW_DESCRIPTION_LINES): List<View> {
     val ctx = host.activity
     val target = FeedbackTarget.of(FeedbackRelay.available)
     val form = target == FeedbackTarget.FORM
     fun row(glyph: String, kind: FeedbackKind, @StringRes title: Int, @StringRes github: Int, @StringRes inForm: Int) =
-        ctx.navRow(glyph, ctx.getString(title), ctx.getString(if (form) inForm else github)) {
+        ctx.navRow(glyph, ctx.getString(title), ctx.getString(if (form) inForm else github), descriptionLines) {
             when (target) {
                 FeedbackTarget.FORM -> host.openFeedback(kind)
                 FeedbackTarget.GITHUB -> openOnGithub(ctx, kind)

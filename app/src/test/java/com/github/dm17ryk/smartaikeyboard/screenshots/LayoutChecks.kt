@@ -371,6 +371,30 @@ object LayoutChecks {
         .toList()
 
     /**
+     * Text under [root] cut short with an ellipsis (#275), for a page where every text must read in
+     * full; [texts] lets such text through, as most rows shorten a long description on purpose.
+     */
+    fun ellipsized(root: View): List<String> = descendants(root)
+        .filterIsInstance<TextView>()
+        .filter { it.isShown && !it.text.isNullOrEmpty() }
+        .filter { tv -> tv.layout?.let { layout -> (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 } } == true }
+        .map { "text cut short with an ellipsis: ${describe(it)}" }
+        .toList()
+
+    /**
+     * Each of [texts] is shown under [root] and takes at most [maxLines] lines (#276): a caption that
+     * wraps into a narrow column one word per line is found, and so is one that is not shown at all.
+     */
+    fun lines(root: View, texts: Collection<String>, maxLines: Int): List<String> {
+        val shown = descendants(root).filterIsInstance<TextView>().filter { it.isShown }.toList()
+        return texts.mapNotNull { text ->
+            val tv = shown.firstOrNull { it.text?.toString() == text } ?: return@mapNotNull "\"${text.take(40)}\" is not shown"
+            val count = tv.layout?.lineCount ?: return@mapNotNull null
+            if (count > maxLines) "${describe(tv)} takes $count lines, more than $maxLines" else null
+        }
+    }
+
+    /**
      * A keyboard's labels (#296 review): one without a right-to-left letter is laid out left to right,
      * as in the keyboard's own window, so a "[" or "(" hint is drawn as itself, not mirrored, whatever
      * page the keyboard is shown on.
