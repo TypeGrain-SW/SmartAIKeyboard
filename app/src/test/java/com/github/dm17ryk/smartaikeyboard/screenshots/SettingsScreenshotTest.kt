@@ -93,6 +93,8 @@ enum class SettingsScreen(
     EMOTICONS_END("emoticons_end", SettingsPage.EMOTICONS, atEnd = true),
     /** The feedback form (#278), new and empty, a bug chosen. */
     FEEDBACK("feedback", SettingsPage.FEEDBACK),
+    /** Backup and restore (#58): save, restore, and what never goes in the file. */
+    BACKUP("backup", SettingsPage.BACKUP),
     /** Themes, with the live keyboard under the page: its hints as the keyboard draws them, also in Hebrew. */
     THEMES("themes", SettingsPage.THEMES),
     /** Debug: what it records, where it goes, how to stop, and the way to the token guide (#307). */
@@ -366,13 +368,16 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
-                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.KEYS_SIZE,
+                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.BACKUP,
+                SettingsScreen.KEYS_SIZE,
             )
+            // Backup and restore (#58): the phone, light, dark and Hebrew.
+            val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + size
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + backup + size
         }
     }
 }

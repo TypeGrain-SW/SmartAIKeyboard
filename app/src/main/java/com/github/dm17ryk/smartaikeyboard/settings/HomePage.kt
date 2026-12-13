@@ -27,8 +27,10 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         addView(ctx.section("Settings"))
         SettingsPage.home.forEach { page ->
             // About carries the test guide's reminder: how many changes are still to test (#223).
-            val description = if (page == SettingsPage.ABOUT) withToTest(ctx, page.description) else page.description
-            addView(ctx.navRow(page.glyph, page.title, description) { open(page) }, navRowParams(ctx))
+            val described = if (page.descriptionRes != 0) ctx.getString(page.descriptionRes) else page.description
+            val description = if (page == SettingsPage.ABOUT) withToTest(ctx, described) else described
+            val title = if (page.titleRes != 0) ctx.getString(page.titleRes) else page.title
+            addView(ctx.navRow(page.glyph, title, description) { open(page) }, navRowParams(ctx))
         }
         addView(ctx.section("Start over"))
         addView(ctx.button("Restore default settings") { confirmRestore(host) })
