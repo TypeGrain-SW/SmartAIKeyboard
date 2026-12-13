@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tablets, either way up (smallest width wins over values-land): larger pictures in the help step (#260). -->
+<!-- Tablets, either way up (smallest width wins over values-land): larger pictures in the help step (#260),
+     and settings pages that keep a readable width, centred, instead of lines across the whole window (#270). -->
 <resources>
     <dimen name="help_step_picture">88dp</dimen>
+    <dimen name="settings_page_max_content_width">680dp</dimen>
 </resources>
