@@ -81,13 +81,15 @@ class KeyPopup(private val context: Context) {
         val opts = options.ifEmpty { listOf("") }
         val columns = minOf(maxColumns, opts.size)
         val rowCount = ceil(opts.size / columns.toDouble()).toInt()
-        val cellH = maxOf(dp(MIN_CELL_DP), (anchor.height * 0.95f).toInt())
-
         // Option 0 goes in the column nearest the key, with the grid kept on screen.
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val keyCenter = loc[0] + anchor.width / 2
         val pad = dp(PAD_DP)
+        // The grid grows up from the key and does not scroll: its rows, as tall as the key, shrink to fit the
+        // room above it, which a phone turned sideways at a tall keyboard (#386) does not always have.
+        val roomAbove = if (screen.isEmpty) Int.MAX_VALUE else loc[1] - screen.top - dp(4) - 2 * pad
+        val cellH = popupCellWidth(maxOf(dp(MIN_CELL_DP), (anchor.height * 0.95f).toInt()), 0, roomAbove, rowCount)
         val cellW = popupCellWidth(anchor.width, dp(MIN_CELL_DP), screen.width() - 2 * dp(4) - 2 * pad, columns)
         val gridW = columns * cellW + 2 * pad
         val minLeft = screen.left + dp(4)
@@ -111,7 +113,7 @@ class KeyPopup(private val context: Context) {
             for (position in 0 until columns) {
                 val text = rowOptions.getOrNull((position - firstColumn).mod(columns))
                 val v = optionView(text.orEmpty(), selected = false)
-                if (text == null) v.visibility = View.INVISIBLE else fitWidth(v, cellW - 2 * dp(OPTION_INSET_DP))
+                if (text == null) v.visibility = View.INVISIBLE else fitCell(v, cellW - 2 * dp(OPTION_INSET_DP), cellH)
                 rowView.addView(v, LinearLayout.LayoutParams(cellW, cellH))
                 views += v
             }
@@ -183,11 +185,13 @@ class KeyPopup(private val context: Context) {
     }
 
     /**
-     * Shrinks an option wider than its cell, such as ".com", to fit [room] pixels; a single letter keeps
-     * its full size. The options grow with the keys' height (#386), the cells do not on an upright phone.
+     * Shrinks an option that does not fit its cell to [width] by [height] pixels: one wider than it, such as
+     * ".com", or any in rows shrunk to fit above the key; a single letter otherwise keeps its full size.
+     * The options grow with the keys' height (#386), the cells do not always.
      */
-    private fun fitWidth(v: TextView, room: Int) {
-        val share = KeyFit.boxShare(room.toFloat(), Float.MAX_VALUE, listOf(v.paint.measureText(v.text.toString()) to 0f))
+    private fun fitCell(v: TextView, width: Int, height: Int) {
+        val line = v.paint.fontMetrics.let { it.descent - it.ascent }
+        val share = KeyFit.boxShare(width.toFloat(), height.toFloat(), listOf(v.paint.measureText(v.text.toString()) to line))
         if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share)
     }
 
