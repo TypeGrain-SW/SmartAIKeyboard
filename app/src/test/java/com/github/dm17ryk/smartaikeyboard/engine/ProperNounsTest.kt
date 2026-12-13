@@ -171,6 +171,26 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `машу, перу and сахары are everyday words, only offered as names`() {
+        // «машу рукой» (I wave), «к перу» (a pen), «простые сахары» (sugars); Машу, Перу, Сахары.
+        val list = TestData.properNouns("ru")
+        for (form in listOf("машу", "перу", "сахары")) {
+            val entry = list.lookup(form)
+            assertTrue("$form is listed", entry != null)
+            assertTrue("$form is put in by itself", entry!!.ambiguous)
+        }
+        val c = TestData.corrector("ru", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        "я машу рукой ".forEach { if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
+        assertEquals("я машу рукой ", editor.toString())
+        // Still one tap away for Masha.
+        val result = ru.correct("машу", "я")
+        assertNull(result.autoCorrection)
+        assertTrue("Машу" in shownOnStrip(result))
+    }
+
+    @Test
     fun `unit names that are also people's names are only offered`() {
         // "a force of one newton", "a field of one tesla": unit names are written in lower case.
         val units = mapOf(

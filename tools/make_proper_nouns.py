@@ -142,6 +142,9 @@ OFFER_ONLY = {
         'квинта',       # the musical fifth; genitive of Квинт
         # "кровь в вене" (a vein); "в Вене" (Vienna). Every case form of "вена", listed or not yet.
         'вена', 'вены', 'вене', 'вену', 'веной', 'вен', 'венам', 'венами', 'венах',
+        'машу',    # "машу рукой" (I wave); Машу (Masha)
+        'перу',    # dative of "перо" (a pen, a feather); Перу (Peru)
+        'сахары',  # plural of "сахар" ("простые сахары"); Сахары (the Sahara's)
     },
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
