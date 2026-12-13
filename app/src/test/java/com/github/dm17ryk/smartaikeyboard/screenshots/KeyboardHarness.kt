@@ -116,6 +116,24 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
     }
 
     /**
+     * The system destroys the keyboard while its field is still open (#400). The framework's onDestroy
+     * then ends the field itself: onFinishInputView, then onFinishInput, inside onDestroy. It does so only
+     * when its own flags say the field and its view were started; doStartInput and showWindow set them on
+     * a phone, but the harness calls onStartInput and onStartInputView itself, so they are set here.
+     */
+    fun destroyInField() {
+        val controller = serviceController ?: error("start the keyboard first")
+        listOf("mInputStarted", "mInputViewStarted").forEach { name ->
+            android.inputmethodservice.InputMethodService::class.java.getDeclaredField(name)
+                .apply { isAccessible = true }.setBoolean(service, true)
+        }
+        // Ended by the destroy, as on a phone: close must not end it again, nor destroy twice.
+        inputStarted = false
+        serviceController = null
+        controller.destroy()
+    }
+
+    /**
      * Starts the keyboard as a phone does on its first show after the keyboard's process starts (#286),
      * in the order of InputMethodService.showWindow: the field starts, the input view is created into the
      * window while that window is still hidden (it was added invisible when the service got its window
