@@ -34,6 +34,9 @@ class BigramModel private constructor(
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 
+    /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
+    fun hasPair(contextId: Int, id: Int): Boolean = pairs[key(contextId, id)] > 0
+
     /**
      * [logProb] with the pair count lowered by [share] of the context's pairs. The word pair data
      * split hyphenated words ("кто-то" was counted as "кто то"), so the share of [contextId] that

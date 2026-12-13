@@ -144,7 +144,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -550,6 +550,44 @@ class CorrectorTest {
     fun `glued words are split`() {
         assertEquals("привет как", ru.correct("приветкак").autoCorrection)
         assertEquals("hello world", en.correct("helloworld").autoCorrection)
+    }
+
+    @Test
+    fun `an unknown prefixed word is not split at its prefix (#369)`() {
+        // Made-up words of a prefix that is also a word (a preposition) and a known verb: the
+        // dictionary lacks them, and the word pair data never has the verb right after the
+        // preposition. The split is offered, not put in.
+        for ((c, typed, split) in listOf(
+            Triple(ru, "надсказал", "над сказал"),
+            Triple(ru, "безхотел", "без хотел"),
+            Triple(en, "overwanted", "over wanted"),
+            Triple(en, "underasked", "under asked"),
+        )) {
+            val r = c.correct(typed, BigramModel.START)
+            assertEquals(false, r.typedIsKnown)
+            assertNull("$typed: ${r.suggestions}", r.autoCorrection)
+            assertEquals(typed, Corrector.Kept.PREFIXED, r.kept)
+            assertTrue("$typed: ${r.suggestions}", r.suggestions.any { it.text == split })
+        }
+        // Glued words that are a common pair still split, the first one a prefix word or not, and so
+        // does a word after a one-letter word.
+        assertEquals("не знал", ru.correct("незнал", BigramModel.START).autoCorrection)
+        assertEquals("над морем", ru.correct("надморем", BigramModel.START).autoCorrection)
+        assertEquals("за дверью", ru.correct("задверью", BigramModel.START).autoCorrection)
+        assertEquals("в доме", ru.correct("вдоме", BigramModel.START).autoCorrection)
+        assertEquals("up there", en.correct("upthere", BigramModel.START).autoCorrection)
+        assertEquals("out now", en.correct("outnow", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `prefix words are the words that start many other words (#369)`() {
+        val lexicon = Lexicon.build(mapOf(
+            "under" to 50L, "over" to 40L, "go" to 30L, "take" to 20L, "stand" to 20L, "line" to 10L,
+            "undergo" to 5L, "undertake" to 5L, "understand" to 5L, "underline" to 5L, "overtake" to 5L,
+        ))
+        assertEquals(setOf("under"), Corrector.prefixWords(lexicon, minWords = 3))
+        // "under" + "go": the rest must keep MIN_PREFIXED_REST letters.
+        assertEquals(emptySet<String>(), Corrector.prefixWords(lexicon, minWords = 4))
     }
 
     @Test
