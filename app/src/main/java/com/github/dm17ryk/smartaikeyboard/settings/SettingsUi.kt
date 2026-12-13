@@ -11,7 +11,9 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -175,13 +177,49 @@ internal fun Context.navRow(glyph: String, title: String, description: String, o
         textDirection = View.TEXT_DIRECTION_LTR
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
         alpha = 0.5f
-    })
+        // The texts take the rest of the row; a gap keeps their longest line clear of the chevron (#271).
+    }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(NAV_ROW_CHEVRON_GAP_DP) })
     contentDescription = "$title. $description"
     setOnClickListener { onClick() }
 }
 
+/** The gap between a [navRow]'s texts and its chevron (#271). */
+internal const val NAV_ROW_CHEVRON_GAP_DP = 12
+
 /** Full width with a gap under it, for a list of [navRow]s. */
 internal fun navRowParams(ctx: Context) = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) }
+
+/** The space at each side of a settings page on a phone. */
+internal const val PAGE_SIDE_DP = 16
+
+/**
+ * The side padding of a page [width] pixels wide (#270): [minSide] at least, more where the page is
+ * wider than [maxContent] (0: no limit), so its content keeps that width, centred.
+ */
+internal fun pageSidePadding(width: Int, maxContent: Int, minSide: Int): Int =
+    if (maxContent <= 0) minSide else maxOf(minSide, (width - maxContent) / 2)
+
+/**
+ * The scrolling view a settings page sits in. On a tablet (values-sw600dp) it keeps the page's
+ * content at a readable width, centred, by widening the page's side padding (#270); a phone keeps
+ * [PAGE_SIDE_DP] at each side, either way up. The page stays its only child, as wide as the window,
+ * so scrolling and pointing out a setting ([spotlight]) work as before.
+ */
+internal class PageScrollView(context: Context) : ScrollView(context) {
+    private val maxContent = context.resources.getDimensionPixelSize(R.dimen.settings_page_max_content_width)
+    private val minSide = context.dp(PAGE_SIDE_DP)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val page = getChildAt(0)
+        if (page != null) {
+            val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val side = pageSidePadding(width, maxContent, minSide)
+            // Unchanged padding asks for no new layout: this runs before the page is measured.
+            if (page.paddingLeft != side || page.paddingRight != side) page.setPadding(side, page.paddingTop, side, page.paddingBottom)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
 
 /** Mid-grey with low alpha: visible on both the light and the dark system theme. */
 internal const val OUTLINE = 0x40888888
