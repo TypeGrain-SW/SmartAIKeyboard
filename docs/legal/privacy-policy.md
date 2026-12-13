@@ -3,7 +3,7 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.6 (draft) · 12 December 2026**
+**Version 0.7 (draft) · 13 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -178,19 +178,29 @@ At no level is anything logged from password, e-mail, web address or private (in
 
 ## Permissions
 
+The Google Play version asks Android for these permissions:
+
 | Permission | What it is for |
 |---|---|
 | Vibration | Key vibration |
 | Internet | The downloads, the ML Kit traffic, the crash relay, the feedback form and the typing logs described above |
+| Network state | To see whether the phone is online, and whether it is on Wi-Fi or a metered network. A download set to Wi-Fi only then waits for Wi-Fi, the list of models says when the phone is offline, and typing logs go only on Wi-Fi or another unmetered network. ML Kit's own code asks for this permission too. Nothing is sent with it. |
+| Foreground service (data sync) | A model download goes on with the screen off. The service runs only while something downloads, and shows a notification while it runs. |
+| Notifications (Android 13 and newer) | The progress notification of a model download. Android asks you the first time you start a download. If you refuse, downloads still run. |
+| Keep the phone awake | Keeps the processor running while a model downloads with the screen off. It is released when the downloads end, and after 6 hours at the latest. |
 
-`[Check the merged manifest of the Play build: ML Kit and Play services can add permissions, for example network state. The two install permissions must not be in it (issue #180); the Play build removes them and CI fails if either is in its APK. Its merged manifest on 2026-12-12 has VIBRATE, INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, WAKE_LOCK and the app's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (added by AndroidX); decide which of these the table above names.]`
+AndroidX, a library from Google inside the app, also adds a permission of the app's own (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Only apps signed with the app's own key can hold it. It keeps the app's internal messages from other apps and gives no access to anything on the phone.
+
+Builds from outside Google Play (test builds and the APKs on GitHub Releases) also ask for two install permissions, to update themselves (see [Test builds with Debug mode](#test-builds-with-debug-mode)). The Google Play version does not have them.
+
+`[Checked on 2026-12-13 against the merged manifests of the play build and of the debug build (the GitHub release build uses the same manifest as the debug build). Check again before each release: libraries can add permissions. The two install permissions must not be in the Play build (issue #180); the Play build removes them and CI fails if either is in its APK.]`
 
 The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission.
 
 ## Security
 
 - Everything the keyboard keeps is stored in the app's private storage, which other apps cannot read.
-- All downloads and connections use encrypted HTTPS.
+- All downloads and connections use encrypted HTTPS. When a server sends the app's own code on to another address (a redirect), the app follows it only to an HTTPS address and refuses plain http.
 - The AI model is checked against a fixed fingerprint (SHA-256) before it is used, so a changed file is rejected.
 - The code is open, so anyone can check these statements.
 
