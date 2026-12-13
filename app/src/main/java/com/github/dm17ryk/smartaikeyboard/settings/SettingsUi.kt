@@ -142,8 +142,18 @@ internal fun Context.twoColumns(cells: List<View>) = column {
     }
 }
 
-/** A tappable row: glyph, title, one-line description and a chevron (settings categories, help links). */
-internal fun Context.navRow(glyph: String, title: String, description: String, onClick: () -> Unit): View = LinearLayout(this).apply {
+/**
+ * A tappable row: glyph, title, short description and a chevron (settings categories, help links). The
+ * description takes at most [descriptionLines] lines and ends with an ellipsis past them; a page that
+ * must show it in full passes [Int.MAX_VALUE] (#275).
+ */
+internal fun Context.navRow(
+    glyph: String,
+    title: String,
+    description: String,
+    descriptionLines: Int = NAV_ROW_DESCRIPTION_LINES,
+    onClick: () -> Unit,
+): View = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
     setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -166,7 +176,7 @@ internal fun Context.navRow(glyph: String, title: String, description: String, o
             text = description
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             alpha = 0.7f
-            maxLines = 2
+            maxLines = descriptionLines
             ellipsize = TextUtils.TruncateAt.END
         })
     }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -182,6 +192,9 @@ internal fun Context.navRow(glyph: String, title: String, description: String, o
     contentDescription = "$title. $description"
     setOnClickListener { onClick() }
 }
+
+/** The lines a [navRow]'s description takes at most, unless its page asks for more. */
+internal const val NAV_ROW_DESCRIPTION_LINES = 2
 
 /** The gap between a [navRow]'s texts and its chevron (#271). */
 internal const val NAV_ROW_CHEVRON_GAP_DP = 12
