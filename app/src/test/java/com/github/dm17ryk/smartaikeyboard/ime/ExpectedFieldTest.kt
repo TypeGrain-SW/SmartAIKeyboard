@@ -114,6 +114,19 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `the change tells whether one edit of the keyboard's made it`() {
+        field.fieldStarted()
+        read("x111y", 1)
+        field.committed("2", 1)
+        assertTrue(field.madeInOne)
+        field.committed("1", 1)
+        assertFalse("two edits, even next to each other", field.madeInOne)
+        assertEquals(TextChange(1, 1, "21"), field.change)
+        read("x21111y", 3)
+        assertFalse("none since the read", field.madeInOne)
+    }
+
+    @Test
     fun `a report of a selection the keyboard's edits made before the last read may be a tap there`() {
         field.fieldStarted()
         read("111", 1)

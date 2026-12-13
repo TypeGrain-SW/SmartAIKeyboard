@@ -49,9 +49,10 @@ import kotlin.random.Random
  * After every Undo and Redo:
  * - (a) no text the app took away (a sent message) comes back: every character the Undo or Redo puts in
  *   is one the keyboard's own actions took away since the app last changed the text (which starts the
- *   history afresh), each character told from every other, each coming back once. A sent "aaaa" typed
- *   again and redone is fine; the sent one put back is not, nor an "a" the keyboard took before the
- *   app's Send that only looks like the one sent;
+ *   history afresh), each character told from every other by where it was taken from, each coming back
+ *   once. A sent "aaaa" typed again and redone is fine; the sent one put back is not, nor an "a" the
+ *   keyboard took before the app's Send, nor the app's "a" put back where the app took it while the
+ *   keyboard took another "a" elsewhere ([checkRestored]);
  * - (b) no character the app wrote (the field's own text, what it put in place of the message, its
  *   own emoji) is taken away or changed: Undo only takes back the keyboard's edits. The app writes the
  *   same letters the keyboard types, each marked as its own, so an Undo that takes away the app's "a"
@@ -74,44 +75,99 @@ class UndoRedoFuzzTest {
 
     /** The app is acting: what it takes away is not the keyboard's to put back. */
     private var appActing = false
-    /** The identity the next character marked gets: no two characters ever share one. */
-    private var nextId = 0L
+    /** Counts the removals, so the latest one at a place is told from earlier ones there. */
+    private var clock = 0L
+    /** An Undo or Redo being checked is under way: what it puts in is fresh, to be checked (a). */
+    private var tapping = false
 
     /**
-     * The very characters the keyboard's own actions (its keys, Undo and Redo) took away since the app
-     * last changed the text, and not put back since (a). A change of the app's starts the history
-     * afresh, so nothing taken before it may come back: neither what the app took (a sent message) nor
-     * an earlier character of the keyboard's that only looks the same.
+     * Every character the field held since it opened, in order (a): the ones it holds now ([Occ.gone]
+     * null), as the text has them, and the ones taken away, each kept where it was taken from, among
+     * them. Each one is itself: a character put back is a new one unless it is taken for one taken away
+     * there ([checkRestored]).
      */
-    private val takenByKeys = ArrayList<Taken>()
+    private val shadow = ArrayList<Occ>()
 
-    /** A character taken away: what it was, and which one ([Mark.id]). */
-    private class Taken(val c: Char, val id: Long)
+    /** How a character left the field: by the keyboard's own actions, which Undo may put back, or another way, which it may not. */
+    private enum class Gone { KEYS, FORBIDDEN }
+
+    /** One character of [shadow]: [gone] null while the field holds it; [fresh] when put in by the Undo or Redo being checked. */
+    private class Occ(val c: Char, var gone: Gone? = null, var at: Long = 0, var fresh: Boolean = false)
+
+    /** Where the [index]th character the field holds is in [shadow]; its size for the end. */
+    private fun shadowIndex(index: Int): Int {
+        var held = 0
+        for ((i, o) in shadow.withIndex()) {
+            if (o.gone != null) continue
+            if (held == index) return i
+            held++
+        }
+        return shadow.size
+    }
+
+    /** The characters the edit under way replaces, as [shadow] holds them. */
+    private var replacing: List<Occ> = emptyList()
 
     /**
-     * Takes the mark off every character an edit replaces or takes away: what is put there is a new
-     * character, not the app's. What goes outside the app's actions is kept as the keyboard's (a).
+     * Follows each edit in [shadow]: what goes stays there, taken away (by the keys, or else for good);
+     * what comes is new, put after what was taken there. The same letters at either end of what is
+     * replaced and what replaces it stay ("ap" made "a" takes away the "p"): no text tells the two apart.
+     * Also takes the mark off every character an edit replaces or takes away: what is put there is a new
+     * character, not the app's (b).
      */
     private val identity = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+            replacing = shadow.filter { it.gone == null }.subList(start, start + count).toList()
             if (count == 0 || s !is Spannable) return
-            val marks = s.getSpans(start, start + count, Mark::class.java)
+            s.getSpans(start, start + count, Mark::class.java)
                 .filter { s.getSpanStart(it) >= start && s.getSpanEnd(it) <= start + count }
-            if (!appActing) for (i in start until start + count) {
-                takenByKeys.add(Taken(s[i], marks.firstOrNull { s.getSpanStart(it) == i }?.id ?: nextId++))
-            }
-            marks.forEach { s.removeSpan(it) }
+                .forEach { s.removeSpan(it) }
         }
-        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+            val old = replacing
+            replacing = emptyList()
+            var kept = 0
+            while (kept < old.size && kept < count && old[kept].c == s[start + kept]) kept++
+            var keptEnd = 0
+            while (keptEnd < old.size - kept && keptEnd < count - kept && old[old.size - 1 - keptEnd].c == s[start + count - 1 - keptEnd]) keptEnd++
+            clock++
+            for (o in old.subList(kept, old.size - keptEnd)) {
+                o.gone = if (appActing) Gone.FORBIDDEN else Gone.KEYS
+                o.at = clock
+            }
+            // After whatever was taken away there: right before the next character the field holds.
+            val at = shadowIndex(start + kept)
+            val added = s.subSequence(start + kept, start + count - keptEnd)
+            if (!tapping && !appActing && retyped(added, at)) return
+            for (k in added.indices) shadow.add(at + k, Occ(added[k], fresh = true))
+        }
         override fun afterTextChanged(s: Editable) = Unit
     }
 
-    /** One character as it was put in, by the app ([AppChar]) or by the keyboard ([KeyChar]): [id] tells it from every other. */
-    private open class Mark(val c: Char, val id: Long)
-    /** A character the app wrote: Undo must never take it away (b). */
-    private class AppChar(c: Char, id: Long) : Mark(c, id)
-    /** A character the keyboard put in, marked before an Undo or Redo so what that puts in shows unmarked. */
-    private class KeyChar(c: Char, id: Long) : Mark(c, id)
+    /**
+     * [added], put in before [shadow]'s [at] by the keyboard but not by the Undo or Redo being checked, is the very
+     * letters taken away right there, in order (an editor that takes a word away and writes it back): they
+     * are those again, where they were. Else false, and they are new.
+     */
+    private fun retyped(added: CharSequence, at: Int): Boolean {
+        if (added.isEmpty()) return false
+        var from = at
+        while (from > 0 && shadow[from - 1].gone != null) from--
+        val again = ArrayList<Occ>()
+        for (j in from until at) if (again.size < added.length && shadow[j].c == added[again.size]) again.add(shadow[j])
+        if (again.size < added.length) return false
+        for (o in again) o.gone = null
+        return true
+    }
+
+    /** The app changed the text: the history starts afresh, so nothing taken away before may come back. */
+    private fun appChanged() {
+        for (o in shadow) if (o.gone == Gone.KEYS) o.gone = Gone.FORBIDDEN
+    }
+
+    /** A character as the app put it in ([AppChar]): Undo must never take it away (b). */
+    private open class Mark(val c: Char)
+    private class AppChar(c: Char) : Mark(c)
 
     private class Run(val seed: Long) {
         val random = Random(seed)
@@ -169,15 +225,19 @@ class UndoRedoFuzzTest {
                 if (ignoresComposing) c = ComposingIgnoringEditor(c)
                 c
             }
-            // The last sequence's text, taken away by the new field, is not the keyboard's to put back.
-            takenByKeys.clear()
             repeat(ACTIONS) {
                 if (r.nextInt(4) == 0) {
                     val before = field.text.toString()
+                    val was = shadow.map { Occ(it.c, it.gone, it.at) }
                     appActing = true
                     try { appAction(run) } finally { appActing = false }
-                    // The history starts afresh: nothing the keyboard took away before comes back.
-                    if (field.text.toString() != before) takenByKeys.clear()
+                    if (field.text.toString() != before) {
+                        appChanged()
+                    } else {
+                        // The app wrote back what was there: for the keyboard, nothing changed.
+                        shadow.clear()
+                        shadow.addAll(was)
+                    }
                 } else {
                     keyboardAction(run, corrects)
                 }
@@ -317,20 +377,104 @@ class UndoRedoFuzzTest {
         field.setText("")
     }
 
-    /** Marks every character not marked yet as the keyboard's: what an Undo or Redo puts in shows unmarked after it. */
-    private fun markKeys() {
-        val text = field.text
-        for (i in text.indices) {
-            if (text.getSpans(i, i + 1, Mark::class.java).none { text.getSpanStart(it) == i && text.getSpanEnd(it) == i + 1 }) {
-                text.setSpan(KeyChar(text[i], nextId++), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
+    /**
+     * (a): each character the Undo or Redo put in ([Occ.fresh]) is taken for one taken away where it now
+     * stands, and must be one the keyboard's actions took. Where it stands: between the nearest
+     * characters still there on either side that are not the same letter (the same letter next to it may
+     * be the one put back: "aa" shows no which) and could not trade places with one taken ([tradesPlaces]).
+     * Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
+     * latest first; it must not be one taken for good (by the app, or before the app last changed the
+     * text). One taken for good at that very place before the keyboard took its own gives the same text
+     * either way, so no test can tell them apart; anywhere else it fails. Taken for it, it is that one
+     * again, and is not put back twice. Gives what went wrong, or null.
+     */
+    private fun checkRestored(): String? {
+        if (shadow.filter { it.gone == null }.map { it.c }.joinToString("") != field.text.toString()) return "the test lost track of the text"
+        // Those already taken for what they were stay fresh: what this tap put in next to them is still near.
+        val done = HashSet<Occ>()
+        try {
+            return restoreEach(done)
+        } finally {
+            for (o in shadow) o.fresh = false
         }
     }
 
-    /** Where the characters with no mark are: put in since [markKeys]. */
-    private fun unmarked(): List<Int> {
-        val text = field.text
-        return text.indices.filter { i -> text.getSpans(i, i + 1, Mark::class.java).none { text.getSpanStart(it) == i && text.getSpanEnd(it) == i + 1 } }
+    /**
+     * The character at [k] in [shadow] could as well be one of the same letter taken away next to it
+     * (with nothing the field holds between them): the text is the same either way ("ab" taken away and
+     * "a" typed again, or only the "b" taken away), so what was taken on its other side is near too.
+     */
+    private fun tradesPlaces(k: Int): Boolean {
+        val c = shadow[k].c
+        // The other half of its emoji (a surrogate pair) goes with it.
+        val partner = when {
+            Character.isHighSurrogate(c) -> shadow.getOrNull(k + 1)?.takeIf { it.gone == null && Character.isLowSurrogate(it.c) }
+            Character.isLowSurrogate(c) -> shadow.getOrNull(k - 1)?.takeIf { it.gone == null && Character.isHighSurrogate(it.c) }
+            else -> null
+        }
+        fun between(o: Occ) = o.gone != null || o.fresh || o === partner
+        var j = k - 1
+        while (j >= 0 && between(shadow[j])) { if (shadow[j].gone != null && shadow[j].c == c) return true; j-- }
+        j = k + 1
+        while (j < shadow.size && between(shadow[j])) { if (shadow[j].gone != null && shadow[j].c == c) return true; j++ }
+        return false
+    }
+
+    /**
+     * [taken] is in the field again in place of [put]: as near where it was taken from as the text lets
+     * it be, so what was taken on its far side stays there.
+     */
+    private fun putBack(taken: Occ, put: Occ) {
+        val p = shadow.indexOf(put)
+        shadow.removeAt(p)
+        val t = shadow.indexOf(taken)
+        // The characters the field holds between where it was taken and where it is put: it goes past them, and no further.
+        val target = if (t < p) {
+            (t + 1 until p).lastOrNull { shadow[it].gone == null }
+        } else {
+            (p until t).firstOrNull { shadow[it].gone == null }
+        }
+        if (target != null) {
+            shadow.removeAt(t)
+            shadow.add(target, taken)
+        }
+        taken.gone = null
+        taken.fresh = true
+    }
+
+    /** [shadow] as a failure shows it: [x] taken by the keys, {x} taken for good, x* put in by this tap. */
+    private fun shadowShown() = shadow.joinToString("", "(the text, with what was taken away: ", ")") {
+        when (it.gone) {
+            Gone.KEYS -> "[${it.c}]"
+            Gone.FORBIDDEN -> "{${it.c}}"
+            null -> if (it.fresh) "${it.c}*" else "${it.c}"
+        }
+    }
+
+    private fun restoreEach(done: MutableSet<Occ>): String? {
+        while (true) {
+            val i = shadow.indexOfFirst { it.gone == null && it.fresh && it !in done }
+            if (i < 0) return null
+            val put = shadow[i]
+            fun near(k: Int) = shadow[k].let { it.gone != null || it.fresh || it.c == put.c } || tradesPlaces(k)
+            var lo = i
+            while (lo > 0 && near(lo - 1)) lo--
+            var hi = i
+            while (hi < shadow.size - 1 && near(hi + 1)) hi++
+            val taken = (lo..hi).map { shadow[it] }.filter { it.gone != null && it.c == put.c }.maxByOrNull { it.at }
+                ?: return "put in '${put.c}', which was never taken away there ${shadowShown()}"
+            if (taken.gone == Gone.FORBIDDEN) return "put back '${put.c}', taken away for good (by the app, or before the app last changed the text) ${shadowShown()}"
+            // An emoji's second half comes back with its first: the very one taken with it.
+            val putLow = shadow.getOrNull(i + 1)?.takeIf { it.gone == null && it.fresh && it !in done && Character.isLowSurrogate(it.c) }
+            val takenLow = shadow.getOrNull(shadow.indexOf(taken) + 1)?.takeIf { it.gone != null && putLow != null && it.c == putLow.c }
+            putBack(taken, put)
+            done.add(taken)
+            if (putLow != null && takenLow != null) {
+                if (takenLow.gone == Gone.FORBIDDEN) return "put back '${putLow.c}', taken away for good (by the app, or before the app last changed the text) ${shadowShown()}"
+                putBack(takenLow, putLow)
+                done.add(takenLow)
+            }
+        }
     }
 
     /** An Undo or Redo tap, with the invariants checked around it. */
@@ -349,20 +493,19 @@ class UndoRedoFuzzTest {
             return
         }
         run.log.add(if (undo) "UNDO on \"$before\"" else "REDO on \"$before\"")
-        markKeys()
-        button.performClick()
-        idle()
+        // What is there now is not this tap's: what it puts in shows as fresh after it.
+        for (o in shadow) o.fresh = false
+        tapping = true
+        try {
+            button.performClick()
+            idle()
+        } finally {
+            tapping = false
+        }
         val after = field.text.toString()
         run.log.add("  -> \"$after\"")
-        // Each character put in is one the keyboard's actions took away (this tap's own included) since
-        // the app last changed the text, each only once: it comes back as that very character.
+        checkRestored()?.let { failWith(run, "(a) the ${if (undo) "undo" else "redo"} $it") }
         val now = field.text
-        for (i in unmarked()) {
-            val c = now[i]
-            val taken = takenByKeys.indexOfFirst { it.c == c }
-            if (taken < 0) failWith(run, "(a) the ${if (undo) "undo" else "redo"} put in '$c', which the keyboard did not take away since the app last changed the text (a sent message)")
-            now.setSpan(KeyChar(c, takenByKeys.removeAt(taken).id), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
         for ((span, at) in app) {
             val start = now.getSpanStart(span)
             val end = now.getSpanEnd(span)
@@ -409,7 +552,7 @@ class UndoRedoFuzzTest {
 
     /** [text] with each character marked as the app's. */
     private fun fixed(text: String): SpannableString = SpannableString(text).apply {
-        text.forEachIndexed { i, c -> setSpan(AppChar(c, nextId++), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        text.forEachIndexed { i, c -> setSpan(AppChar(c), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     // ------------------------------------------------------------------ the keyboard and the editor
@@ -429,6 +572,9 @@ class UndoRedoFuzzTest {
     private fun openField(inputType: Int, text: String, editor: (InputConnection) -> InputConnection) {
         service.onFinishInput()
         field.setText(fixed(text))
+        // A new field: the last one's text, taken away, is not the keyboard's to put back.
+        shadow.clear()
+        text.forEach { shadow.add(Occ(it)) }
         field.setSelection(text.length)
         reported = intArrayOf(text.length, text.length, -1, -1)
         val info = EditorInfo().apply {

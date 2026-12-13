@@ -92,11 +92,33 @@ class EditHistoryTest {
         history.observe(FieldState("глаап", 4, 4))
         history.observe(FieldState("глап", 0, 0), expected = FieldState("глап", 0, 0), made = TextChange(3, 4, ""), placementSure = false)
         assertFalse(history.canUndo)
-        // Where the text has one place for it, that place is the one.
+        // Where the text has one place for the one edit, that place is the one.
         history.clear()
         history.observe(FieldState("x1", 2, 2))
-        history.observe(FieldState("xш1", 0, 0), expected = FieldState("xш1", 0, 0), made = TextChange(2, 2, "ш"), placementSure = false)
+        history.observe(FieldState("xш1", 0, 0), expected = FieldState("xш1", 0, 0), made = TextChange(1, 1, "ш"), placementSure = false)
         assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+    }
+
+    @Test
+    fun `where the keyboard's edits went unsure, two of them are never taken for the one change the text shows`() {
+        // "2" typed after "x", then "1" typed before "y" while a tap there was on its way: the text shows
+        // "21" put in after "x", which one place alone gives, and which neither edit made.
+        assertTrue(history.observe(FieldState("x111y", 1, 1)))
+        val wentOn = history.observe(
+            FieldState("x21111y", 6, 6), expected = FieldState("x21111y", 3, 3), made = TextChange(1, 1, "21"),
+            placementSure = false, madeInOne = false,
+        )
+        assertFalse("started afresh", wentOn)
+        assertFalse(history.canUndo)
+        // One edit, unsure, that the text has one place for: kept.
+        history.clear()
+        history.observe(FieldState("x111y", 1, 1))
+        assertTrue(history.observe(FieldState("x2111y", 2, 2), expected = FieldState("x2111y", 2, 2), made = TextChange(1, 1, "2"), placementSure = false))
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+        // Not explained by the keyboard's edits (the app's): started afresh, and told so.
+        history.clear()
+        history.observe(FieldState("a far ", 6, 6))
+        assertFalse(history.observe(FieldState("a bar ", 6, 6), expected = FieldState("a far ", 6, 6)))
     }
 
     @Test

@@ -35,6 +35,12 @@ class ExpectedField {
     var change: TextChange? = null
         private set
 
+    /** The keyboard's edits [change] is made of, since the field was last read. */
+    private var edits = 0
+
+    /** Whether [change] is one edit of the keyboard's: with where it went unsure, more than one may give the text of one elsewhere. */
+    val madeInOne: Boolean get() = edits == 1
+
     /**
      * Where the keyboard's edits put the selection, oldest first, for the editor's reports still to
      * come ([selectionReported]): a report of one of them is the keyboard's own; any other selection
@@ -72,6 +78,7 @@ class ExpectedField {
         text = null
         deletedFrom = null
         change = null
+        edits = 0
         sentSelections.clear()
         readPast.clear()
         placementSure = true
@@ -165,6 +172,7 @@ class ExpectedField {
         text = read?.text
         deletedFrom = null
         change = null
+        edits = 0
         placementSure = true
         // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
         readPast.addAll(sentSelections)
@@ -289,6 +297,7 @@ class ExpectedField {
         val before = change
         if (before != null && (edit.start > before.start + before.text.length || edit.end < before.start)) placementSure = false
         change = before?.then(edit, now) ?: edit
+        edits++
     }
 
     /** The selection the keyboard's last edit left: the editor's report of it will be the keyboard's own. */

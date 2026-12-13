@@ -28,6 +28,8 @@ Test:
 - In "111" with the first "1" bold, put the cursor after it and type "1", tap at the start, wait a moment, tap after the second "1" and type "1": Undo takes back that "1", and the bold one stays. Do it again with Undo right after the last "1".
 - In "aa" with the second "a" bold, select that "a" and slide left from Delete (or press the word Delete): the first "a" goes; Undo puts it back before the bold one, which stays bold and selected.
 - Type a message, send it with the app's Send button while it puts a reply text in, and press the word Delete at once: Undo never brings the sent text back.
+- In "x111y" with the first "1" bold, type "2" after "x", then tap before "y" and type "1" at once, as fast as you can: Undo takes back one digit at a time or is greyed out, and the bold "1" always stays.
+- Type "a fsr " (corrected to "a far "), let an app with its own formatting rewrite the word in place, then tap Undo: the corrected word is not turned back into "fsr", also after the app puts "far" back.
 
 Watch for:
 - A sent message coming back after Undo.
@@ -40,3 +42,5 @@ Watch for:
 - In an app whose own Delete does nothing, a Delete right before the app sends and puts the draft back without its last character can let Undo bring the sent text back: expected, the keyboard cannot tell this from its own Delete.
 - In an editor that says it ended the underlined word but keeps it underlined, Undo may write over that word once, then starts again from there: expected in such editors.
 - In a note app, select a word and paste a link whose label is that same word with the app's own Paste (not the keyboard's): Undo may turn the link back into plain text: expected, the keyboard cannot see links.
+- Select all, then tap the app's Send and press Delete in the very same instant: Undo may bring the sent text back. Expected: the two would have to land within one keystroke, and the keyboard cannot tell them apart.
+- While typing fast, Undo may be greyed out for a moment after a tap whose report reaches the keyboard only after the next key: expected and safe (Undo loses its steps rather than undo the wrong text), and rare.

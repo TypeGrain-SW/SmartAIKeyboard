@@ -1072,6 +1072,45 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `two digits, the second typed while a tap elsewhere was on its way, are never undone as one`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "x111y")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(1)
+        report()
+        settle()
+        // "2" after "x", then a tap before "y" and "1" typed before the editor reported anything.
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "2"))
+        field.setSelection(5)
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        service.onUpdateSelection(1, 1, 2, 2, -1, -1) // the "2"
+        service.onUpdateSelection(2, 2, 5, 5, -1, -1) // the tap
+        service.onUpdateSelection(5, 5, 6, 6, -1, -1) // the "1"
+        reportedStart = 6
+        reportedEnd = 6
+        settle()
+        assertEquals("x21111y", text())
+        tapUndo()
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled digit stays: ${text()}", "1", field.text.subSequence(field.text.getSpanStart(styled), field.text.getSpanEnd(styled)).toString())
+    }
+
+    @Test
+    fun `undo of a correction is void once the app rewrote the word, even when it puts the same text back`() {
+        start(corrects = true)
+        type("a fsr ")
+        assertEquals("a far ", text())
+        // The app rewrites the word in place, the cursor where it was.
+        field.text.replace(2, 5, "bar")
+        tapUndo()
+        assertEquals("a bar ", text())
+        // And later puts the corrected word back, the cursor where it was: not the correction any more.
+        field.text.replace(2, 5, "far")
+        tapUndo()
+        assertEquals("a far ", text())
+    }
+
+    @Test
     fun `a digit typed right after a tap inside a word goes where the tap went, and undo takes it back there`() {
         start()
         openField(NO_SUGGESTIONS, text = "глорп")

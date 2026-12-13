@@ -1154,18 +1154,26 @@ class LlmKeyboardService : InputMethodService() {
         val stepEnds = readOwed
         historyBehind = false
         readOwed = false
+        var wentOn = true
         if (historyUnsure) {
             // A key edited a field not known to the keyboard: what is read now is where Undo stops.
             historyUnsure = false
             history.clear()
+            wentOn = false
         }
         // A field Delete key events may have left is taken as the keyboard's only when they can explain it.
         if (state == null) {
             history.clear()
+            wentOn = false
         } else {
             val known = expected.state
-            history.observe(state, known ?: state.takeIf(expected::explains), stepEnds, expected.change.takeIf { known != null }, expected.placementSure)
+            val made = expected.change.takeIf { known != null }
+            if (!history.observe(state, known ?: state.takeIf(expected::explains), stepEnds, made, expected.placementSure, expected.madeInOne)) wentOn = false
         }
+        // The history started afresh (the app changed the field, or what the keys did is not known): the
+        // correction's Undo, bound to the field as the correction left it, goes with it (#381). The app may
+        // put that same text back later; it is not the correction's any more.
+        if (!wentOn) correctionField = null
         expected.read(state)
         editedSinceRead = false
         updateUndoButtons()
@@ -1178,7 +1186,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun updateUndoButtons() {
         toolbar?.setUndoRedo(
-            canUndo = historyAllowed && (history.canUndo || session.canTakeBack && history.present != null),
+            canUndo = historyAllowed && (history.canUndo || session.canTakeBack && correctionField != null && history.present != null),
             canRedo = historyAllowed && history.canRedo,
         )
     }

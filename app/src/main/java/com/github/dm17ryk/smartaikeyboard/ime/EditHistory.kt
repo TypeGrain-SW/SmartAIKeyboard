@@ -191,9 +191,14 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
      * [made]: the change the keyboard's edits made, where they made it ([ExpectedField.change]); it
      * tells a letter typed before the same letter from one typed after it (#381). With [placementSure]
      * false (the cursor was moved while those edits were on their way, or they went to two places),
-     * neither [made] nor the cursor read places the change: only the text can, when one place alone
-     * makes it ([TextChange.onePlace]). When several could (a "1" typed by a "1"), it is not guessed,
-     * and the history starts afresh.
+     * neither [made] nor the cursor read places the change. It is kept only when it was one edit
+     * ([madeInOne]) that the text has one place for ([TextChange.onePlace]): two edits can give the
+     * text of one elsewhere ("2" typed after "x" and "1" typed before "y" in "x111y" give "21" put in
+     * after "x"). Otherwise it is not guessed, and the history starts afresh.
+     *
+     * False when the history started afresh because the field was changed by the app or what the
+     * keyboard's edits did is not known (an undo bound to the field as it was, a correction's, is
+     * then void too); true when it went on.
      */
     fun observe(
         state: FieldState,
@@ -201,12 +206,17 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         stepEnds: Boolean = false,
         made: TextChange? = null,
         placementSure: Boolean = true,
-    ) {
+        madeInOne: Boolean = true,
+    ): Boolean {
         val now = present
-        if (now == null || replaceNext && state.text != now.text) return startFrom(state)
+        if (now == null) {
+            startFrom(state)
+            return true
+        }
+        if (replaceNext && state.text != now.text) return restarted(state)
         // Text not checked against what the keyboard sent, or not what that left, is not to be undone:
         // the app may have sent the text and put its own in meanwhile (#381).
-        if (expected == null && state.text != now.text || expected != null && state.text != expected.text) return startFrom(state)
+        if (expected == null && state.text != now.text || expected != null && state.text != expected.text) return restarted(state)
         val ends = stepEnds || expected != null && (state.selStart != expected.selStart || state.selEnd != expected.selEnd)
         if (state.text == now.text) {
             // A split with no change after it (an action that edited nothing) is over: what is read
@@ -216,12 +226,14 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             splitNext = false
             replaceNext = false
             if (ends) open = null
-            return
+            return true
         }
         // Where the keyboard's own edits made it (#381), not where the cursor read puts it: a tap may
         // have moved the cursor since. Without them, placed by the cursor they left, else the one read.
-        // With where they went unsure, by the text alone, when that has one place for it.
-        if (!placementSure && !TextChange.onePlace(now.text, state.text)) return startFrom(state)
+        // With where they went unsure, by the text alone, when one edit made it and that has one place.
+        if (!placementSure && !(madeInOne && made?.appliedTo(now.text) == state.text && TextChange.onePlace(now.text, state.text))) {
+            return restarted(state)
+        }
         val change = when {
             !placementSure -> TextChange.between(now.text, state.text)
             else -> made?.takeIf { it.appliedTo(now.text) == state.text }?.trimmedIn(now.text)
@@ -247,6 +259,13 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         }
         splitNext = false
         if (ends) open = null
+        return true
+    }
+
+    /** The history starts afresh from [state], which the keyboard's edits do not account for: false, for [observe]. */
+    private fun restarted(state: FieldState): Boolean {
+        startFrom(state)
+        return false
     }
 
     /**
