@@ -77,6 +77,54 @@ class CorrectorEvalTest {
         }
     }
 
+    /**
+     * Word pairs of the held-out sentences typed with the space between them missed (#293), in
+     * their context (the word before them): once with both words right, once with one in-word slip
+     * in one of them. Counts the pairs put back (fixed), the ones turned into something else
+     * (wrong) and the ones left as typed (kept).
+     */
+    @Test
+    fun `glued word pairs`() {
+        val word = Regex("\\p{L}+")
+        for (lang in listOf("en", "ru", "he")) {
+            val corrector = TestData.corrector(lang)
+            val geometry = TestData.geometry(lang)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val rnd = Random(SEED)
+            val exact = Tally()
+            val slipped = Tally()
+            fun count(tally: Tally, typed: String, expected: String, previous: String) {
+                when (corrector.correct(typed, previous).autoCorrection) {
+                    expected -> tally.fixed++
+                    null -> tally.missed++
+                    else -> tally.wrong++
+                }
+            }
+            for (line in File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)) {
+                val words = word.findAll(line.lowercase()).map { it.value }.toList()
+                for (i in 0 until words.lastIndex) {
+                    val (left, right) = words[i] to words[i + 1]
+                    if (minOf(left.length, right.length) < 2 || corrector.isKnown(left + right)) continue
+                    val editLeft = rnd.nextBoolean()
+                    val slip = typo(if (editLeft) left else right, pickOp(rnd, Typos.IN_WORD_WEIGHTS), geometry, letters, rnd)
+                        ?: continue
+                    val typed = if (editLeft) slip + right else left + slip
+                    if (corrector.isKnown(typed)) continue
+                    val previous = words.getOrNull(i - 1) ?: BigramModel.START
+                    count(exact, left + right, "$left $right", previous)
+                    count(slipped, typed, "$left $right", previous)
+                    if (exact.total == GLUED_PAIRS) break
+                }
+                if (exact.total == GLUED_PAIRS) break
+            }
+            println("GLUED %s %d pairs: exact fixed %s wrong %s kept %s; one slip fixed %s wrong %s kept %s".format(
+                lang, exact.total, exact.pct(exact.fixed), exact.pct(exact.wrong), exact.pct(exact.missed),
+                slipped.pct(slipped.fixed), slipped.pct(slipped.wrong), slipped.pct(slipped.missed)))
+            val slipFixedPct = 100.0 * slipped.fixed / slipped.total
+            assertTrue("$lang: glued pairs with a slip fixed $slipFixedPct%", slipFixedPct >= MIN_GLUED_SLIP_FIXED_PCT)
+        }
+    }
+
     /** [previous]: the word typed before each typo and rare word; null for none. */
     private fun evaluate(
         lang: String,
@@ -147,8 +195,9 @@ class CorrectorEvalTest {
         }
         println("typos that produced another valid word (need context, skipped): ${all.realWord}")
         timesUs.sort()
-        println("SPEED: correct() avg %.2f ms, p99 %.2f ms, max %.2f ms".format(
-            timesUs.average() / 1000, timesUs[timesUs.size * 99 / 100] / 1000.0, timesUs.last() / 1000.0))
+        println("SPEED: correct() avg %.2f ms, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms".format(
+            timesUs.average() / 1000, timesUs[timesUs.size / 2] / 1000.0, timesUs[timesUs.size * 95 / 100] / 1000.0,
+            timesUs[timesUs.size * 99 / 100] / 1000.0, timesUs.last() / 1000.0))
         println("HARM: %.1f%% of valid rare words were changed".format(harmPct))
         println("  wrong examples: " + wrongExamples.shuffled(Random(1)).take(15))
         println("  harm examples:  " + harmed.shuffled(Random(1)).take(15))
@@ -158,6 +207,10 @@ class CorrectorEvalTest {
     private companion object {
         const val SEED = 7
         const val SAMPLES = 3000
+        /** Word pairs per language in [`glued word pairs`]. */
+        const val GLUED_PAIRS = 500
+        /** Regression guard: 2026-12-14, 49% (he) to 63% (ru) of glued pairs with a slip split right. */
+        const val MIN_GLUED_SLIP_FIXED_PCT = 40.0
         const val SWEEP_SAMPLES = 700
         const val POOL_SIZE = 20000
         // Regression guards, a few points around the tuned baseline (alpha 3, oov prior 4).

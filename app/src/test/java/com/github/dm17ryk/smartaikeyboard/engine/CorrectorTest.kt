@@ -598,7 +598,9 @@ class CorrectorTest {
             val r = c.correct(typed, BigramModel.START)
             assertEquals(false, r.typedIsKnown)
             assertNull("$typed: ${r.suggestions}", r.autoCorrection)
-            assertEquals(typed, Corrector.Kept.PREFIXED, r.kept)
+            // Read in context (#293), a split after a word it never follows may already score
+            // too low to replace the word (#384); either way it stays.
+            assertTrue("$typed: ${r.kept}", r.kept == Corrector.Kept.PREFIXED || r.kept == Corrector.Kept.TYPED)
             assertTrue("$typed: ${r.suggestions}", r.suggestions.any { it.text == split })
         }
         // Glued words that are a common pair still split, the first one a prefix word or not, and so
