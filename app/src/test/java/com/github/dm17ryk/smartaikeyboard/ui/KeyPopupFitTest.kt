@@ -35,6 +35,14 @@ class KeyPopupFitTest {
     fun `long-press options fit their cells on a 360dp phone at 140 percent`() = assertOptionsFit()
 
     @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xxhdpi")
+    fun `three rows of options fit above a top-row key on a 360dp phone turned sideways`() = assertRowsFitAbove()
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun `three rows of options fit above a top-row key on a 320dp phone turned sideways`() = assertRowsFitAbove()
+
+    @Test
     fun `a preview bubble wider than its key is centred on it`() {
         assertEquals(90, bubbleLeft(keyLeft = 100, keyWidth = 80, width = 100, screenLeft = 0, screenRight = 1000))
     }
@@ -52,6 +60,33 @@ class KeyPopupFitTest {
     @Test
     fun `a preview bubble no wider than its key sits right over it`() {
         assertEquals(4, bubbleLeft(keyLeft = 4, keyWidth = 80, width = 80, screenLeft = 0, screenRight = 1000))
+    }
+
+    /**
+     * A key of the top letter row of a keyboard at 140% on a phone turned sideways, with fifteen options in
+     * three rows: the grid grows up from the key and does not scroll, so it must fit in the room above it.
+     */
+    private fun assertRowsFitAbove() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val metrics = activity.resources.displayMetrics
+        val keyH = (metrics.density * 50).toInt()
+        val key = View(activity)
+        val root = FrameLayout(activity).apply {
+            addView(key, FrameLayout.LayoutParams(metrics.widthPixels / 10, keyH).apply { topMargin = metrics.heightPixels - 5 * keyH })
+        }
+        activity.setContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        idle()
+        val popup = KeyPopup(activity).apply { textScale = 1.4f }
+        popup.showMulti(key, ('a'..'o').map { it.toString() })
+        idle()
+        val window = shadowOf(activity.application).latestPopupWindow
+        assertTrue("no options popup", window != null && window.isShowing)
+        val keyTop = IntArray(2).also { key.getLocationOnScreen(it) }[1]
+        assertTrue("the options are ${window!!.height}px tall with ${keyTop}px above the key", window.height <= keyTop)
+        for (option in descendants(window.contentView).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }) {
+            val line = option.paint.fontMetrics.let { it.descent - it.ascent }
+            assertTrue("\"${option.text}\" is ${line}px tall in a ${option.layoutParams.height}px cell", line <= option.layoutParams.height)
+        }
     }
 
     private fun assertOptionsFit() {

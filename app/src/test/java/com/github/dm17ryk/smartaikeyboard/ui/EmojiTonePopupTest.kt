@@ -21,9 +21,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The skin-tone popup of a long-pressed emoji fits the screen on a narrow phone when the keys are taller
- * than 100% and the emoji grow with them (#386): its cells narrow to fit, and the emoji in them with the
- * cells, instead of the rightmost tone running off the screen's edge.
+ * The skin-tone popup of a long-pressed emoji fits the screen when the keys are taller than 100% and the
+ * emoji grow with them (#386): on a narrow phone its cells shrink to fit the width, and on one turned
+ * sideways the two-person grid's six rows to fit the height, with the emoji in them, instead of the last
+ * tone or row running off the screen.
  */
 @RunWith(RobolectricTestRunner::class)
 class EmojiTonePopupTest {
@@ -49,6 +50,18 @@ class EmojiTonePopupTest {
     fun `the two-person grid fits a 320dp phone at 140 percent`() = assertTonesFit(holdingHands, scale = 1.4f)
 
     @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xxhdpi")
+    fun `the two-person grid fits a 360dp phone turned sideways at 140 percent`() = assertTonesFit(holdingHands, scale = 1.4f)
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun `the two-person grid fits a 320dp phone turned sideways at 140 percent`() = assertTonesFit(holdingHands, scale = 1.4f)
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun `a single tone row fits a 320dp phone turned sideways at 140 percent`() = assertTonesFit(thumbsUp, scale = 1.4f)
+
+    @Test
     @Config(qualifiers = "w360dp-h740dp-xxhdpi")
     fun `at 100 percent the tones keep their full size`() {
         val box = openTones(thumbsUp, scale = 1f)
@@ -59,8 +72,11 @@ class EmojiTonePopupTest {
     private fun assertTonesFit(emoji: Emoji, scale: Float) {
         val box = openTones(emoji, scale)
         val screen = box.resources.displayMetrics.widthPixels
+        val screenHeight = box.resources.displayMetrics.heightPixels
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         assertTrue("the tone popup is ${box.measuredWidth}px wide on a ${screen}px screen", box.measuredWidth <= screen)
+        // It does not scroll either: on a phone turned sideways the two-person grid's six rows must fit its height.
+        assertTrue("the tone popup is ${box.measuredHeight}px tall on a ${screenHeight}px screen", box.measuredHeight <= screenHeight)
         cells(box).forEach { cell ->
             // The emoji keeps its share of the cell (26sp in 44dp at 100%), so it is not cut off either.
             assertTrue("a ${cell.textSize}px emoji in a ${cell.layoutParams.width}px cell", cell.textSize <= cell.layoutParams.width * 26f / 44f + 1f)

@@ -228,13 +228,16 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         // One row for a single tone (plain + 5); two-person emoji get the plain one on top and a 5x5 grid.
         val rows = if (emoji.variants.size <= TONES) listOf(listOf(emoji.base) + emoji.variants)
             else listOf(listOf(emoji.base)) + emoji.variants.chunked(TONES)
-        // The cells grow with the keys (#386), but the popup does not scroll: on a narrow phone they narrow
-        // to fit the screen, and the emoji in them with the cells.
+        // The cells grow with the keys (#386), but the popup does not scroll: on a narrow phone they shrink
+        // to fit the screen's width, and on one turned sideways the two-person grid's six rows to fit its
+        // height; the emoji shrink with the cells.
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val screenWidth = screen.width().takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val room = screenWidth - 2 * dp(TONE_MARGIN_DP) - box.paddingLeft - box.paddingRight
+        val screenHeight = screen.height().takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val widthRoom = screenWidth - 2 * dp(TONE_MARGIN_DP) - box.paddingLeft - box.paddingRight
+        val heightRoom = screenHeight - 2 * dp(TONE_MARGIN_DP) - box.paddingTop - box.paddingBottom
         val full = cellPx()
-        val cell = popupCellWidth(full, full, room, rows.maxOf { it.size })
+        val cell = minOf(popupCellWidth(full, full, widthRoom, rows.maxOf { it.size }), popupCellWidth(full, full, heightRoom, rows.size))
         val emojiSp = EMOJI_SP * scale * cell / full
         for (items in rows) {
             val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }

@@ -148,8 +148,8 @@ enum class SettingsScreen(
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
     /**
-     * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
-     * height slider with Responsive keys under it (#25).
+     * Keys & look's Size section, with the live keyboard: the Large keys for low vision and Number row
+     * switches (#386, #387), then the Keyboard height slider with Responsive keys under it (#25).
      */
     KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
 }
