@@ -149,9 +149,13 @@ object DumpScrubber {
             "slip" to ID, "slipAt" to N, "n" to N, LANG,
             // Put in as a proper noun, with its capitals (#370): a flag, never the word.
             "capitalized" to B,
+            // A word finished while the corrector loaded, checked once it came (#285): fixed, kept, changed.
+            "late" to ID,
         ),
         // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
         "name_lowered" to mapOf("n" to N, LANG),
+        // How long the keyboard typed without the language's corrector, and whether one came (#285).
+        "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),

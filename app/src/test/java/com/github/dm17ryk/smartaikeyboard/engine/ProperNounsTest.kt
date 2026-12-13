@@ -309,6 +309,33 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `a word checked once the corrector has loaded gets the same capitals as one typed after (#285)`() {
+        val c = TestData.corrector("en", withNames = true)
+        for (text in listOf("in paris ", "user_paris ", "so i18n ", "mail paris@example.com ")) {
+            var current: Corrector? = null
+            val editor = Editor()
+            val session = AutocorrectSession(editor) { current }
+            val words = ArrayList<Map<String, Any?>>()
+            session.trace = { event, fields -> if (event == "word" && fields.toMap()["late"] != null) words += fields.toMap() }
+            text.forEach {
+                when {
+                    it == ' ' -> session.onSpace()
+                    it.isLetter() -> session.onLetter(it.toString())
+                    else -> session.onSeparator(it.toString())
+                }
+            }
+            current = c
+            session.onCorrectorReady()
+            assertEquals(text, typeEnglish(text).first, editor.toString())
+            if (text == "in paris ") {
+                assertEquals(listOf(false, true), words.map { it["capitalized"] })
+            } else {
+                assertTrue(text, words.none { it["capitalized"] == true })
+            }
+        }
+    }
+
+    @Test
     fun `a name at a period is left alone once the cursor has moved`() {
         val c = TestData.corrector("en", withNames = true)
         val editor = Editor()
