@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Approximate key centres of one letter layout, in key-width units.
+ * Approximate key centres of one letter layout, in key-width units (the standard layout's: [keyWidth]).
  *
  * Mirrors how DynamicKeyboardView lays keys out: every letter row stretches across the full
  * width with equal-weight keys, except the last letter row, which sits between Shift and Delete.
@@ -19,10 +19,15 @@ class KeyGeometry(
     letterRows: List<List<String>>,
     /** Whether the page shows Shift: its [com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]. */
     shiftKey: Boolean,
-    /** Distance between two letter rows' centres, in key widths: rows of wider keys are closer in key widths ([large]). */
+    /** Distance between two letter rows' centres, in this geometry's units. */
     rowHeight: Double = ROW_HEIGHT,
     /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
     edgeKeysAsLetters: Boolean = false,
+    /**
+     * How wide a key of the widest row is in this geometry's units: 1 for the standard layout; wider for
+     * the large keys layout ([large]), measured in the standard layout's key widths, as a finger's scatter is.
+     */
+    val keyWidth: Double = 1.0,
 ) {
 
     private data class Pos(val x: Double, val y: Double)
@@ -48,11 +53,11 @@ class KeyGeometry(
                 // No Shift: the letters and Delete share the row equally.
                 else -> 0.0 to widest / (row.size + 1)
             }
-            row.forEachIndexed { i, ch -> map[ch] = Pos(left + (i + 0.5) * keyWidth, r * rowHeight) }
+            row.forEachIndexed { i, ch -> map[ch] = Pos((left + (i + 0.5) * keyWidth) * this.keyWidth, r * rowHeight) }
         }
         positions = map
-        spaceLeft = widest * SPACE_START
-        spaceRight = widest * SPACE_END
+        spaceLeft = widest * SPACE_START * keyWidth
+        spaceRight = widest * SPACE_END * keyWidth
         spaceY = rows.size * rowHeight + SPACE_ROW_EXTRA
     }
 
@@ -85,14 +90,15 @@ class KeyGeometry(
         /**
          * The keys of the large keys layout (#387), [letterRows] without a digit row, as DynamicKeyboardView
          * draws them: Shift and Delete as wide as a letter. Its keys are wider than the standard layout's,
-         * which has [standardKeysAcross] keys in its widest row, in the same keyboard as tall: the rows are
-         * closer together in key widths, by as much as the keys are wider.
+         * which has [standardKeysAcross] keys in its widest row, in the same keyboard as tall. It is measured
+         * in the standard layout's key widths, as a finger's scatter is: its keys are farther apart side by
+         * side, and its rows as far apart as the standard layout's, so a slip to a key above or below costs as
+         * much as there, and one to a key beside it more.
          */
         fun large(letterRows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int): KeyGeometry {
             val sizes = letterRows.map { row -> row.count { it.length == 1 } }.filter { it > 0 }
             require(sizes.isNotEmpty() && standardKeysAcross > 0) { "layout has no single-letter keys" }
-            // In widths of the widest row's keys, the unit KeyGeometry measures in.
-            return KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * sizes.max() / standardKeysAcross, edgeKeysAsLetters = true)
+            return KeyGeometry(letterRows, shiftKey, ROW_HEIGHT, edgeKeysAsLetters = true, keyWidth = standardKeysAcross.toDouble() / sizes.max())
         }
     }
 }

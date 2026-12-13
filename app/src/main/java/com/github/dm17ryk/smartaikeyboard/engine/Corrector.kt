@@ -1252,10 +1252,12 @@ class Corrector(
             if (touch == null || EQUIVALENT[intended] == typedCh || EQUIVALENT[typedCh] == intended) return null
             val (ix, iy) = geometry.center(intended) ?: return null
             val (tx, ty) = geometry.center(typedCh) ?: return null
-            val px = tx + touch.dx
-            val py = ty + touch.dy
-            val (iox, ioy) = me?.touchOffset(intended) ?: (0.0 to 0.0)
-            val (tox, toy) = me?.touchOffset(typedCh) ?: (0.0 to 0.0)
+            // Touches and the learned offsets are in the touched key's widths; the geometry may count in narrower ones (#387).
+            val k = geometry.keyWidth
+            val px = tx + touch.dx * k
+            val py = ty + touch.dy * k
+            val (iox, ioy) = me?.touchOffset(intended)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
+            val (tox, toy) = me?.touchOffset(typedCh)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
             val toIntended = sq(px - ix - iox) + sq(py - iy - ioy)
             val toTyped = sq(px - tx - tox) + sq(py - ty - toy)
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
@@ -1278,7 +1280,8 @@ class Corrector(
         val after = t.getOrNull(j)
         when {
             ch == before -> 1.0 // key registered twice
-            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 } -> 1.4 // finger touched two keys
+            // Finger touched two keys: neighbours, in the layout's own key widths.
+            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 * geometry.keyWidth } -> 1.4
             else -> config.extraCost
         }
     }

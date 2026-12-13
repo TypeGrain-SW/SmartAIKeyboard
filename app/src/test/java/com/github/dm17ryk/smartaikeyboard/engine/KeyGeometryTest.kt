@@ -50,16 +50,20 @@ class KeyGeometryTest {
     }
 
     @Test
-    fun `the large keys layout has equal keys with Shift and Delete as wide, and rows closer in key widths`() {
-        // English C (#387): 7/7/7/5 with Shift and Delete, every key a seventh of the width.
+    fun `the large keys layout has equal keys with Shift and Delete as wide, measured in today's key widths`() {
+        // English C (#387): 7/7/7/5 with Shift and Delete, every key a seventh of the width: 10/7 of today's keys.
         val rows = listOf("qwertyu", "iopasdf", "ghjklzx", "cvbnm").map { r -> r.map { it.toString() } }
         val g = KeyGeometry.large(rows, shiftKey = true, standardKeysAcross = 10)
-        assertEquals(0.5, x(g, 'q'), eps)
-        assertEquals(1.5, x(g, 'c'), eps) // after Shift, one key wide
+        val key = 10.0 / 7
+        assertEquals(key, g.keyWidth, eps)
+        assertEquals(0.5 * key, x(g, 'q'), eps)
+        assertEquals(1.5 * key, x(g, 'c'), eps) // after Shift, one key wide
         assertEquals(x(g, 'w'), x(g, 'c'), eps)
-        // Keys 10/7 as wide as today's in a keyboard as tall: 1.35 of today's key widths is 1.35 * 7/10 of these.
-        assertEquals(1.35 * 7 / 10, y(g, 'i') - y(g, 'q'), eps)
-        assertEquals(1.35 * 7 / 10, g.distance('q', 'i')!!, eps)
+        assertEquals(key, g.distance('q', 'w')!!, eps)
+        // A keyboard as tall as today's: rows as far apart as today's.
+        assertEquals(1.35, g.distance('q', 'i')!!, eps)
+        // Today's keyboard is measured in its own key widths.
+        assertEquals(1.0, TestData.geometry("en").keyWidth, eps)
     }
 
     @Test
