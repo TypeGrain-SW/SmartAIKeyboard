@@ -81,6 +81,23 @@ class HyphenSessionTest {
     }
 
     @Test
+    fun `a dash join of words typed in two alphabets is undone to the very letters typed (#381)`() {
+        session.script = Character.UnicodeScript.CYRILLIC
+        // "кoе" with a Latin "o" (U+006F): it goes in as Russian "кое" before the dash.
+        type("Он кoе–что ")
+        assertEquals("Он кое-что ", editor.toString())
+        backspace()
+        assertEquals("the letters as typed, the Latin \"o\" with them", "Он кoе–что", editor.toString())
+        // The word after the dash too: "тo" with a Latin "o".
+        editor.text.setLength(0)
+        session.reset()
+        type("Он кто–тo ")
+        assertEquals("Он кто-то ", editor.toString())
+        backspace()
+        assertEquals("Он кто–тo", editor.toString())
+    }
+
+    @Test
     fun `a dash between words that do not make a hyphenated word stays`() {
         type("Москва–Петербург ")
         assertEquals("Москва–Петербург ", editor.toString())
