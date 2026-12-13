@@ -150,6 +150,30 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         modelPicker.launch(arrayOf("*/*"))
     }
 
+    /**
+     * Where a backup file goes (#58): the system's save dialog (ACTION_CREATE_DOCUMENT, no storage
+     * permission). A file without a password is a zip; one with a password is not, so it gets its own type.
+     */
+    private val backupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        BackupFlow.saveTo(this, uri)
+    }
+    private val encryptedBackupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        BackupFlow.saveTo(this, uri)
+    }
+
+    override fun saveBackupFile(name: String, encrypted: Boolean) {
+        (if (encrypted) encryptedBackupSaver else backupSaver).launch(name)
+    }
+
+    /** A backup to restore (#58), picked with ACTION_OPEN_DOCUMENT; any type, as providers name it as they like. */
+    private val backupOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        BackupFlow.restoreFrom(this, uri)
+    }
+
+    override fun openBackupFile() {
+        backupOpener.launch(arrayOf("*/*"))
+    }
+
     /** Android 13+ shows a download's notification only with this permission (#327); asked once per screen. */
     private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var askedForNotifications = false
@@ -380,6 +404,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
         /** The settings screen on show, if any (main thread only). */
         private var shown: WeakReference<SettingsActivity>? = null
+
+        /** The settings screen on show and not finishing, if any (main thread only): where a backup's dialogs go (#58). */
+        internal fun showing(): SettingsActivity? = shown?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
 
         /**
          * A photo import ended: the new photo goes behind the keys in the saved style, which the

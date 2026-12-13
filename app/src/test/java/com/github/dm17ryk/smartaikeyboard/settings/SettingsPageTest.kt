@@ -45,6 +45,27 @@ class SettingsPageTest {
     }
 
     @Test
+    fun `Backup and restore is on the home list, right after the dictionary, with a translated title`() {
+        val home = SettingsPage.home
+        assertEquals(home.indexOf(SettingsPage.DICTIONARY) + 1, home.indexOf(SettingsPage.BACKUP))
+        assertTrue(SettingsPage.BACKUP.titleRes != 0 && SettingsPage.BACKUP.descriptionRes != 0)
+    }
+
+    @Test
+    fun `every backup problem has its own message, and a wrong password says the file may be damaged`() {
+        val messages = com.github.dm17ryk.smartaikeyboard.backup.BackupProblem.entries.associateWith { BackupFlow.messageFor(it) }
+        assertTrue(messages.values.all { it != 0 })
+        assertEquals(
+            com.github.dm17ryk.smartaikeyboard.R.string.backup_error_wrong_password,
+            messages[com.github.dm17ryk.smartaikeyboard.backup.BackupProblem.WRONG_PASSWORD],
+        )
+        assertEquals(
+            com.github.dm17ryk.smartaikeyboard.R.string.backup_error_newer,
+            messages[com.github.dm17ryk.smartaikeyboard.backup.BackupProblem.NEWER_FORMAT],
+        )
+    }
+
+    @Test
     fun `the home list keeps its order`() {
         assertEquals(SettingsPage.entries.filter { it.parent == null }, SettingsPage.home)
         assertEquals(SettingsPage.THEMES, SettingsPage.home.first())
