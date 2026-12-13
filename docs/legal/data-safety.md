@@ -28,11 +28,19 @@ The answers depend on two open decisions (see [inventory § 5](data-inventory.md
 
 | Build | Debug mode and self-updates | ML Kit Translate | Result |
 |---|---|---|---|
-| **A (recommended)** | Removed from the Play build | Included | Collects two data types, through ML Kit only |
+| **A (recommended, built)** | Removed from the Play build | Included | Collects two data types, through ML Kit only |
 | B | Removed | Not included | Collects nothing |
 | C | Kept | Included | Collects typing data as well. Needs a prominent disclosure with consent. **Not recommended.** |
 
-"Self-updates" means both updaters: the development one (N8, N8a) and the release one (N16), which every release build has unless it is built with `-PreleaseUpdates=false`. Builds A and B must be built with it.
+"Self-updates" means both updaters: the development one (N8, N8a) and the release one (N16), which every release build has unless it is built with `-PreleaseUpdates=false`.
+
+Build A is the one the project makes (#180): the `play` build type, `./gradlew :app:bundlePlay`, which release.yml builds for every release tag with the crash relay's address. It does not compile Debug mode or either updater, so it needs no `-PreleaseUpdates` flag, and its manifest has neither install permission; CI checks each Play APK for them (`tools/check_play_build.py`). The "Help make Typegrain better" typing logs (#336) stay in it, off until the user turns them on, so the relay rows below apply. The other builds are not for Google Play:
+
+| Build | Gradle | Debug mode and dev updates | Release updater (N16) | Install permissions | Where it goes |
+|---|---|---|---|---|---|
+| Play | `bundlePlay` / `assemblePlay` | Not in the build | Not in the build | None | Google Play |
+| Release | `assembleRelease` | In the build, off by default | On | Both | GitHub Releases |
+| Dev | `assembleDebug` | In the build, off by default | Off | Both | Testers (dev builds) |
 
 The table assumes a build **without a crash relay address**. The release build has one (`release.yml` passes `-PcrashRelayUrl`), and with it the app also has the crash relay, the feedback form and the typing-log switches. Each of those adds its own rows: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address), [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address) and [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address).
 
@@ -206,7 +214,7 @@ Under Play's User Data policy, the app must show an in-app disclosure and ask fo
 | Crash report (N6) | No, but the label must be clear | The user taps Report. GitHub receives the report when the page opens, before posting (see [Crash report links](#crash-report-links)). The card already says that Report opens GitHub and that GitHub receives the report when the page opens (`CrashCard.kt:79-83`); keep that text. |
 | Typing logs (N7b) | **Yes, and it is there** | Each switch asks first, in a dialog that says what it sends (for the corrected words: which words, and that nothing else typed goes), how and when, and who sees the logs; the switch turns on only after **Turn on** (or **Send them too**). See [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address). |
 | Debug mode (N7, N7a, N7b, S15) | **Yes, if it stays in the Play build; a dialog is there** | Keystrokes and field text are recorded on the phone and, with a relay address, sent through the relay. Both are far outside what users expect from a keyboard. Debug mode now turns on only after a consent dialog that lists what is recorded and says that turning it on is consent to send the full log, words and text included (`debug_consent_text`); an install upgraded with Debug mode on is asked again before anything is sent. Turning it off deletes the full logs not sent yet. `[Lawyer: confirm that a dialog behind a switch on the Debug page counts as a prominent disclosure, if Debug mode stays.]` |
-| Self-updates: dev builds (N8, N8a) and releases (N16) | Not a disclosure question | Play's policy does not allow an app from Google Play to update itself outside Play, and `REQUEST_INSTALL_PACKAGES` is a restricted permission. **Build the Play bundle with `-PreleaseUpdates=false` (N16), and remove the dev-build updater and both permissions from it.** |
+| Self-updates: dev builds (N8, N8a) and releases (N16) | Not a disclosure question | Play's policy does not allow an app from Google Play to update itself outside Play, and `REQUEST_INSTALL_PACKAGES` is a restricted permission. **Done in #180:** the Play bundle (`bundlePlay`) has neither updater (N8, N8a, N16) nor either install permission, and CI checks it. |
 
 ## Privacy policy: Play requirements checklist
 

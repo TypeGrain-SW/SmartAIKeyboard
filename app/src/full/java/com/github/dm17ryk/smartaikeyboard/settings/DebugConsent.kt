@@ -7,10 +7,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // Debug mode asks before it starts recording and before it deletes (#231). Plain words: a tester
 // should know what is recorded, what never is, where it goes, who sees it and how to stop it. Since
-// #336 turning it on is also the consent to send the full log through the crash relay.
-
-/** A consent text followed by who sees the logs and for how long (#336), the same words everywhere. */
-internal fun Activity.withLogAccess(text: Int): String = getString(text) + "\n\n" + getString(R.string.logs_access)
+// #336 turning it on is also the consent to send the full log through the crash relay. Not in the
+// Play build (#180): this file is in src/full.
 
 /** Asks before Debug mode starts recording; [onYes] only when the user agrees. Cancel leaves it off. */
 internal fun Activity.confirmDebugOn(onYes: () -> Unit) {

@@ -11,7 +11,7 @@ Typegrain is a keyboard for Android. It is made for typing in any language; Engl
 
 This policy covers the Typegrain app as published on Google Play by `[developer name exactly as shown on the Google Play listing]` ("we"). **The Google Play version has no Debug mode.** This policy describes the Google Play version, except for one section near the end, [Test builds with Debug mode](#test-builds-with-debug-mode). Test builds that the developer gives to testers outside Google Play can include Debug mode, which records typing and can send it to the developer. That section describes it.
 
-`[RELEASE CONDITION: publish this policy only with a Google Play build that leaves out Debug mode and the development updater (issue #180), and that is built with -PreleaseUpdates=false, so it has no release updater either (data inventory N16). If Debug mode stays in the Play build, the statements below that typing never leaves the phone are false and this policy must be rewritten.]`
+`[RELEASE CONDITION: publish this policy only with a Google Play build that leaves out Debug mode, the development updater and the release updater (issue #180, data inventory N16). That is the play build type (./gradlew :app:bundlePlay, made by release.yml for every release tag): it does not compile Debug mode, the development updater or the GitHub release updater, and has neither install permission; CI checks every Play APK for them (tools/check_play_build.py). No -PreleaseUpdates flag is needed for it. Upload only that bundle to Google Play, never the debug or release APK. If Debug mode stays in the Play build, the statements below that typing never leaves the phone are false and this policy must be rewritten.]`
 
 ## The short version
 
@@ -183,7 +183,7 @@ At no level is anything logged from password, e-mail, web address or private (in
 | Vibration | Key vibration |
 | Internet | The downloads, the ML Kit traffic, the crash relay, the feedback form and the typing logs described above |
 
-`[Check the merged manifest of the Play build: ML Kit and Play services can add permissions, for example network state. The two install permissions must not be in it (issue #180).]`
+`[Check the merged manifest of the Play build: ML Kit and Play services can add permissions, for example network state. The two install permissions must not be in it (issue #180); the Play build removes them and CI fails if either is in its APK. Its merged manifest on 2026-12-12 has VIBRATE, INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, WAKE_LOCK and the app's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (added by AndroidX); decide which of these the table above names.]`
 
 The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission.
 

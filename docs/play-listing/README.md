@@ -22,7 +22,7 @@
 
 ## Open questions
 
-1. **#180:** confirm Debug mode, the dev updates and the release updater of #335 stay out of the Play build (`-PreleaseUpdates=false`). The listings, the privacy policy and the Data safety answers all assume it.
+1. **#180 (done):** the Play build (`./gradlew :app:bundlePlay`) leaves out Debug mode, the dev updates and the release updater of #335, with both install permissions; CI checks it. The listings, the privacy policy and the Data safety answers all assume it: upload only that bundle.
 2. **Relay in the Play build:** keep the crash relay, the feedback form and the Typing logs switches? The listings and the form assume yes; without it, drop the typing-stats bullet.
 3. **Privacy policy:** finish the lawyer review, then publish it at a stable URL (GitHub Pages or the current blob link) and use that URL in the app and in Play Console.
 4. **Contact:** a dedicated project email for the listing and the policy's private contact channel; not a personal address.

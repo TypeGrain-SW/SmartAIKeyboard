@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev (debug) and GitHub release (release) builds only, merged over src/main (#180): they update
+     themselves, the dev builds through Debug mode (#338), the release builds from this repository's
+     public Releases (#335). The Play build (src/play) has none of this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets later self-updates install without a confirmation prompt. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <receiver
+            android:name="com.github.dm17ryk.smartaikeyboard.update.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

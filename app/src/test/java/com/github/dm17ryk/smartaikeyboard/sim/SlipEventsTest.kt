@@ -1,8 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
-import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.AppSources
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,8 +16,8 @@ class SlipEventsTest {
         val names = HashSet<String>()
         val prefixes = HashSet<String>()
         val problems = ArrayList<String>()
-        val sources = File(TestData.moduleDir, "src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }
-        for (file in sources) {
+        // Every build's sources (#180): src/main, src/full and src/play.
+        for (file in AppSources.files()) {
             val text = file.readText(Charsets.UTF_8)
             for (call in CALL.findAll(text)) {
                 val arg = firstArgument(text, call.range.last + 1)

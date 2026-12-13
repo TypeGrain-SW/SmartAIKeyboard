@@ -14,6 +14,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
@@ -48,10 +49,8 @@ import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
-import com.github.dm17ryk.smartaikeyboard.debug.DebugSync
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
-import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
 import java.text.BreakIterator
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -484,9 +483,9 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         logFieldText("hidden")
         learner.finish(fieldText)
-        DebugSync.onKeyboardHidden(this)
         RelayLogs.onKeyboardHidden(this)
-        ReleaseUpdates.onKeyboardHidden(this) // release builds: at most once a day (#335)
+        // The dev self-update (#338) and the release updater (#335); nothing in the Play build (#180).
+        Distribution.onKeyboardHidden(this)
         closeEmoji() // the keyboard comes back with its keys
         closeStyle() // and stops a running style
         stylePanel?.keyboardHidden() // a hot phone also unloads the model (#148)
