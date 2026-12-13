@@ -1160,7 +1160,12 @@ class LlmKeyboardService : InputMethodService() {
             history.clear()
         }
         // A field Delete key events may have left is taken as the keyboard's only when they can explain it.
-        if (state == null) history.clear() else history.observe(state, expected.state ?: state.takeIf(expected::explains), stepEnds)
+        if (state == null) {
+            history.clear()
+        } else {
+            val known = expected.state
+            history.observe(state, known ?: state.takeIf(expected::explains), stepEnds, expected.change.takeIf { known != null }, expected.placementSure)
+        }
         expected.read(state)
         editedSinceRead = false
         updateUndoButtons()
@@ -1332,13 +1337,17 @@ class LlmKeyboardService : InputMethodService() {
         }
         composingNotOurs = reported != null &&
             if (expected.composingKnownNow) reported != expected.composing else reported.second - reported.first != session.currentWord.length
+        // A selection the keyboard's edits did not make (a tap, the handles, a word selected, the app):
+        // its next edit goes there (#381).
+        val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // The text changed, maybe by the app itself: read it again, once for everything below (#345).
         cursorText.forget()
-        // A step of the undo history (#367) ends here when text is selected (a key types over it) or the
-        // app may have cleared the field: the next key reads the field first if the read due has not run.
+        // A step of the undo history (#367) ends here when text is selected (a key types over it), the
+        // cursor was moved by the user or the app (typing there is a step of its own), or the app may
+        // have cleared the field: the next key reads the field first if the read due has not run.
         // Marked once the report is handled: the edits it makes itself (the word being typed kept as it
         // is) are not read for.
-        val stepEnds = historyAllowed && (newSelStart != newSelEnd || maybeCleared(newSelStart, newSelEnd))
+        val stepEnds = historyAllowed && (newSelStart != newSelEnd || movedByOthers || maybeCleared(newSelStart, newSelEnd))
         handlingReport = true
         try {
             cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd) }

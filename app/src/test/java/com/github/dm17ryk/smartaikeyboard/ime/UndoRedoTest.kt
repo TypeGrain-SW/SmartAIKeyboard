@@ -944,11 +944,62 @@ class UndoRedoTest {
         field.setSelection(0)
         settle()
         call("timedKey", DynamicKeyboardView.KeyEvent(text = "a"))
+        report() // the editor reports the key's edit before the tap
         field.setSelection(2) // a tap after both, before the keyboard's read after the key
         settle()
         tapUndo()
         assertEquals("a", text())
         assertTrue("the styled letter stays", field.text.getSpans(0, 1, ForegroundColorSpan::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `a word deleted right after the app's Send and text of its own never makes undo bring the message back`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "glorp")
+        field.setText("plonk") // the app sends and puts its own text in; the keyboard has not read it yet
+        field.setSelection(5)
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD))
+        settle()
+        assertEquals("", text())
+        repeat(2) {
+            tapUndo()
+            assertFalse("the sent message does not come back: ${text()}", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `a digit typed right after a tap before the same digit is the one undo takes back`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "x1")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // A tap between "x" and "1", reported, and the "1" typed before the keyboard read the field.
+        field.setSelection(1)
+        report()
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        settle()
+        assertEquals("x11", text())
+        tapUndo()
+        assertEquals("x1", text())
+        assertTrue("the styled digit stays", field.text.getSpans(1, 2, ForegroundColorSpan::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `a digit typed while a tap before the same digit is on its way never makes undo take the one there`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "x1")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // The tap's report comes only after the key: where the "1" went cannot be told from the text.
+        field.setSelection(1)
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        service.onUpdateSelection(2, 2, 1, 1, -1, -1) // the tap
+        service.onUpdateSelection(1, 1, 2, 2, -1, -1) // the "1" put in after it
+        reportedStart = 2
+        reportedEnd = 2
+        settle()
+        assertEquals("x11", text())
+        tapUndo()
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled digit stays: ${text()}", "1", field.text.subSequence(field.text.getSpanStart(styled), field.text.getSpanEnd(styled)).toString())
     }
 
     @Test

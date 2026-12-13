@@ -58,6 +58,29 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `the change is the one the keyboard's edits made, and when where they went is unsure and the cursor read says otherwise, history starts afresh`() {
+        // The "1" went before the "1" there (a tap reported before the key); a later tap moved the cursor after both.
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 3, 3), expected = FieldState("x11", 3, 3), made = TextChange(1, 1, "1"))
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+        // The tap was on its way while the key was: the keyboard thinks it appended, the cursor read says before.
+        history.clear()
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 2, 2), expected = FieldState("x11", 3, 3), made = TextChange(2, 2, "1"), placementSure = false)
+        assertFalse("not guessed: nothing to undo", history.canUndo)
+        // A word deleted before a selection, told with the selected text kept: Undo puts back only what went.
+        history.clear()
+        history.observe(FieldState("шh17vN", 1, 4))
+        history.observe(FieldState("h17vN", 0, 3), expected = FieldState("h17vN", 0, 3), made = TextChange(0, 4, "h17"))
+        assertEquals(TextChange(0, 0, "ш"), history.undo()!!.change)
+        // Unsure, but both tell the same place: kept.
+        history.clear()
+        history.observe(FieldState("glorp", 5, 5))
+        history.observe(FieldState("glorpш", 6, 6), expected = FieldState("glorpш", 6, 6), made = TextChange(5, 5, "ш"), placementSure = false)
+        assertTrue(history.canUndo)
+    }
+
+    @Test
     fun `the change undone is the one made, wherever the cursor went since`() {
         // An "a" typed before an "a", then a tap after both: the typed one goes, the one there stays.
         history.observe(FieldState("a", 0, 0))

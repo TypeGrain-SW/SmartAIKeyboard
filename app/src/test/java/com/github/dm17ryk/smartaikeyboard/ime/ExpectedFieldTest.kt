@@ -27,6 +27,70 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `the change the keyboard's edits made is kept where they made it`() {
+        field.fieldStarted()
+        read("a", 0)
+        field.committed("a", 1)
+        assertEquals("before the \"a\" there, not after it", TextChange(0, 0, "a"), field.change)
+        field.committed("ш", 1)
+        assertEquals(TextChange(0, 0, "aш"), field.change)
+        read("aшa", 3)
+        assertNull("each read starts it again", field.change)
+        field.composed("гл", 1)
+        field.composed("глорп", 1)
+        assertEquals(TextChange(3, 3, "глорп"), field.change)
+        field.unknown()
+        assertNull(field.change)
+    }
+
+    @Test
+    fun `a selection the keyboard did not make moves where its next edit goes`() {
+        field.fieldStarted()
+        read("x1")
+        // A tap between "x" and "1", reported before the next key: the "1" typed goes before the "1" there.
+        field.selectionReported(1, 1)
+        field.committed("1", 1)
+        assertEquals(FieldState("x11", 2, 2), field.state)
+        assertEquals(TextChange(1, 1, "1"), field.change)
+        assertTrue(field.placementSure)
+        // The editor's report of that edit is the keyboard's own: nothing moves.
+        field.selectionReported(2, 2)
+        assertEquals(FieldState("x11", 2, 2), field.state)
+        assertTrue(field.placementSure)
+    }
+
+    @Test
+    fun `composing text reported where the keyboard's edits left none makes what edits do with it unknown`() {
+        field.fieldStarted()
+        read("глорп")
+        field.composed("x", 1)
+        field.finishedComposing() // the editor says yes and keeps "x" composing
+        field.selectionReported(6, 6, 5, 6)
+        field.deleteKey() // with a selection, the editor may delete only the composing text
+        assertNull("a Delete over composing text the keyboard thought ended is not known", field.state)
+        // A late report of an earlier edit (more of the keyboard's edits on their way) tells nothing.
+        field.fieldStarted()
+        read("глорп")
+        field.composed("x", 1)
+        field.committed("xy", 1)
+        field.selectionReported(6, 6, 5, 6)
+        field.selectionReported(7, 7)
+        assertEquals(FieldState("глорпxy", 7, 7), field.state)
+        assertTrue(field.composingKnownNow)
+    }
+
+    @Test
+    fun `a selection moved while the keyboard's edit is on its way leaves where it went unsure`() {
+        field.fieldStarted()
+        read("x1")
+        field.committed("1", 1) // sent before the tap's report came
+        field.selectionReported(2, 2) // the tap went first: the editor put the "1" at 1
+        assertFalse(field.placementSure)
+        read("x11", 2)
+        assertTrue("a read starts again", field.placementSure)
+    }
+
+    @Test
     fun `a read after Delete key events is theirs only when they can explain it`() {
         field.fieldStarted()
         read("sent snibbet!")

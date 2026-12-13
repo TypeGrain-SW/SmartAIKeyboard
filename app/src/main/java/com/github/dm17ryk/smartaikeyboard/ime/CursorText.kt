@@ -35,7 +35,7 @@ class CursorText(
     private var depth = 0
     private var before: Side? = null
     private var after: Side? = null
-    /** An edit was sent in this key or report: the text kept is what that edit leaves, not what was read. */
+    /** An edit of the text was sent in this key or report: the text kept is what that edit leaves, not what was read. */
     private var edited = false
 
     /** The selected text, read with the text around it ([Around]) before this key's first edit; null when not read so. */
@@ -57,7 +57,7 @@ class CursorText(
     /** True while a key or a selection report is handled: reads are shared. */
     val active: Boolean get() = depth > 0
 
-    /** True while a key or a selection report is handled and has sent no edit yet. */
+    /** True while a key or a selection report is handled and has sent no edit of the text yet. */
     val unedited: Boolean get() = active && !edited
 
     /** Runs [block] with reads shared; the text is forgotten when the outermost call ends. */
@@ -255,26 +255,28 @@ class CursorText(
         return if (count <= old.length || whole) Side(cut(old), whole) else null
     }
 
-    /** finishComposingText() was sent: the text stays, none of it composing. */
+    /**
+     * finishComposingText() was sent: the text stays, none of it composing. Not an edit of the text: what
+     * the key reads after it is still the field before its first edit, so it is checked against what the
+     * keyboard expects (#381); else a Delete of a word right after the app changed it would take the
+     * app's change away unseen.
+     */
     fun finishedComposing() {
-        markEdited()
         composing = 0
         composingAtCursor = false
     }
 
-    /** setComposingRegion was sent: the text stays; which of it is composing is not known here. */
+    /** setComposingRegion was sent: the text stays, as for [finishedComposing]; which of it is composing is not known here. */
     fun regionSet() {
-        markEdited()
         composing = null
         composingAtCursor = false
     }
 
     /**
      * The [count] characters right before the cursor were made the composing text, the cursor checked
-     * to be where the region was marked (see [regionCursor]).
+     * to be where the region was marked (see [regionCursor]). The text stays, as for [finishedComposing].
      */
     fun composingBefore(count: Int) {
-        markEdited()
         composing = count
         composingAtCursor = active
     }

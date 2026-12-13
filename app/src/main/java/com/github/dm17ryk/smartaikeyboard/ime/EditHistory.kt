@@ -49,6 +49,20 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
         }
     }
 
+    /**
+     * This change made in [old], without the characters at either end that it puts back as they were:
+     * a Delete before a selection kept is told as the characters it took, so an Undo of it leaves the
+     * selected text itself (a link, the app's own) untouched. It never cuts an emoji in half.
+     */
+    fun trimmedIn(old: String): TextChange {
+        var s = start
+        var e = end
+        var t = text
+        while (s < e && t.isNotEmpty() && old[s] == t[0] && !Character.isHighSurrogate(old[s])) { s++; t = t.substring(1) }
+        while (s < e && t.isNotEmpty() && old[e - 1] == t[t.length - 1] && !Character.isLowSurrogate(old[e - 1])) { e--; t = t.dropLast(1) }
+        return TextChange(s, e, t)
+    }
+
     /** What this change makes of [text]; null when it does not fit there. */
     fun appliedTo(text: String): String? =
         if (start < 0 || end < start || end > text.length) null else text.substring(0, start) + this.text + text.substring(end)
@@ -154,8 +168,19 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
      *   starts afresh. When unsure, Undo loses its steps, never brings back text the app took away.
      * - A selection not where the keyboard's edits left it was moved by the user: the step ends here.
      * [stepEnds]: the step being made ends here in any case (a word or line ended, a selection).
+     * [made]: the change the keyboard's edits made, where they made it ([ExpectedField.change]); it
+     * tells a letter typed before the same letter from one typed after it (#381). With [placementSure]
+     * false (the cursor was moved while those edits were on their way), where they went is checked
+     * against the cursor read: when that places the change elsewhere, it is not guessed, and the
+     * history starts afresh.
      */
-    fun observe(state: FieldState, expected: FieldState? = state, stepEnds: Boolean = false) {
+    fun observe(
+        state: FieldState,
+        expected: FieldState? = state,
+        stepEnds: Boolean = false,
+        made: TextChange? = null,
+        placementSure: Boolean = true,
+    ) {
         val now = present
         if (now == null || replaceNext && state.text != now.text) return startFrom(state)
         // Text not checked against what the keyboard sent, or not what that left, is not to be undone:
@@ -172,9 +197,11 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             if (ends) open = null
             return
         }
-        // Placed by the cursor the keyboard's own edits left (#381), not the one read: a tap may have
-        // moved it before this read. Known only from [expected]; else the cursor read.
-        val change = TextChange.between(now, expected ?: state)
+        // Where the keyboard's own edits made it (#381), not where the cursor read puts it: a tap may
+        // have moved the cursor since. Without them, placed by the cursor they left, else the one read.
+        val kept = made?.takeIf { it.appliedTo(now.text) == state.text }?.trimmedIn(now.text)
+        if (kept != null && !placementSure && kept != TextChange.between(now, state)) return startFrom(state)
+        val change = kept ?: TextChange.between(now, expected ?: state)
         val step = open
         future.clear()
         val below = past.lastOrNull()

@@ -24,6 +24,8 @@ Test:
 - In a chat app whose Delete is its own (a number field, some messengers), press Delete, then send with the app's Send button while it puts a draft or reply text in: Undo does not bring the sent text back.
 - Put an emoji in with the app's own emoji button (not the keyboard's) and type a word: Undo takes back the word, never the app's emoji, and goes back no further.
 - Select a few words and type a digit over them: no slow key.
+- In "x1", tap between "x" and "1" and type "1" at once, as fast as you can: Undo takes back the typed "1" or is greyed out, and never the "1" that was there. Do the same after selecting a word with a long press, and after dragging the cursor handle.
+- Type a message, send it with the app's Send button while it puts a reply text in, and press the word Delete at once: Undo never brings the sent text back.
 
 Watch for:
 - A sent message coming back after Undo.
@@ -35,3 +37,4 @@ Watch for:
 - Undo doing nothing in an app that underlines text by itself (some messengers, note apps): expected there; report it if it happens in ordinary fields.
 - In an app whose own Delete does nothing, a Delete right before the app sends and puts the draft back without its last character can let Undo bring the sent text back: expected, the keyboard cannot tell this from its own Delete.
 - In an editor that says it ended the underlined word but keeps it underlined, Undo may write over that word once, then starts again from there: expected in such editors.
+- In a note app, select a word and paste a link whose label is that same word with the app's own Paste (not the keyboard's): Undo may turn the link back into plain text: expected, the keyboard cannot see links.
