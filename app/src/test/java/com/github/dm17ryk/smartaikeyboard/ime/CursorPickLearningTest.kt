@@ -151,6 +151,38 @@ class CursorPickLearningTest {
     }
 
     @Test
+    fun `a pasted copy of a typed word is learned as a pick and leaves the journal alone`() {
+        val saved = ArrayList<PersonalModel>()
+        learner.onModelChanged = { saved += it }
+        val events = ArrayList<String>()
+        learner.trace = { event, _ -> events += event }
+        commit("cat")
+        commit("dog")
+        // " cat" pasted at the end, and "car" chosen for it: the typed "cat" is not at the cursor's place.
+        pickAtCursor("cat", "car", textBefore = "cat dog ", fieldStart = true)
+        assertEquals("the journal stays as typed", 2, learner.pending)
+        assertEquals("the explicit fix is learned", setOf("car"), model.fixesOf("cat"))
+        assertEquals("and saved at once", listOf(model), saved)
+        learner.finish("cat dog car")
+        assertEquals("the untouched typed \"cat\" is not taken for a replaced word", emptyList<String>(), events)
+        assertEquals("the typed words were kept", 1.0, model.wordCount("cat"), 0.0)
+        assertEquals(1.0, model.wordCount("dog"), 0.0)
+        assertEquals("nothing taken for a fix by hand", 0.0, model.boldness, 0.0)
+        assertEquals("learned once, by the pick", 1.0, model.fixCount("cat", "car"), 0.0)
+    }
+
+    @Test
+    fun `the first word typed after a draft is found`() {
+        commit("cta")
+        commit("dog")
+        pickAtCursor("cta", "cat", textBefore = "Hello ", fieldStart = true)
+        learner.finish("Hello cat dog")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.wordCount("cat"), 0.0)
+        assertEquals(1.0, model.fixCount("cta", "cat"), 0.0)
+    }
+
+    @Test
     fun `a word this message did not type is learned as a pick and not journaled`() {
         commit("dog")
         pickAtCursor("Cat", "Car", textBefore = "")

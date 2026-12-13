@@ -80,11 +80,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * The user picked [w] for a word already in the text, [w.typed][CommittedWord.typed], the cursor put
      * in it (#385). The pick is learned as a pick is, and it takes the place of that word's entry, where
      * it is in the journal: the journal stays in the text's order, so [finish] lines it up with the text
-     * and never takes the pick for a fix by hand. Of several entries of the word, it is the one whose
-     * words before it fit [textBefore], the text before the word ([fieldStart]: all of it, from the start
-     * of the field), agreeing with it the longest; the latest on a tie. A word this message did not type
-     * (an older draft, pasted text) has no entry: none is added. What the pick taught is saved at once
-     * ([onModelChanged]): with no entry, no finished message saves it.
+     * and never takes the pick for a fix by hand. The entry must be of the same word and sit at the
+     * word's place ([fitsAt]) by [textBefore], the text before the word ([fieldStart]: all of it, from
+     * the start of the field). A word this message did not type (an older draft, pasted text) has no
+     * such entry, and where the place cannot be told every entry stays as it is: the pick is then
+     * learned but not journaled. What the pick taught is saved at once ([onModelChanged]): with no
+     * entry, no finished message saves it.
      *
      * What is learned is [fix], (what the corrector checks, the picked word in the same form): of a
      * contraction only the part before the apostrophe ([CursorWord.learnedPick]), as the corrector looks
@@ -92,8 +93,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      *
      * [head]: for a contraction, the pick in the form typing journals it, its part before the apostrophe
      * ("cna" -> "can" for "cna't" -> "can't"; typing journals only that part, never the ending). With no
-     * entry of the whole word, the head's entry is replaced by [head], but only where it sits at the
-     * word's place ([headFits]), so an unrelated earlier word of the same letters is not taken.
+     * entry of the whole word, the head's entry at the word's place is replaced by [head].
      */
     fun onReplaced(
         w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?, head: CommittedWord? = null,
@@ -103,30 +103,30 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
         // Not from the field's start, the text's first word may be cut off.
         val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
-        val word = tokens(w.typed)
-        val at = journal.indices.filter { tokens(journal[it].word.committed) == word }
-            .maxWithOrNull(compareBy({ agreement(it, before, fieldStart) }, { it }))
-        if (at != null) {
-            journal[at] = Entry(w, model)
-            return
+        for (pick in listOfNotNull(w, head)) {
+            val word = tokens(pick.typed)
+            val at = journal.indices.firstOrNull { tokens(journal[it].word.committed) == word && fitsAt(it, before, fieldStart) }
+            if (at != null) {
+                journal[at] = Entry(pick, model)
+                return
+            }
         }
-        if (head == null) return
-        val headWord = tokens(head.typed)
-        val headAt = journal.indices.filter { tokens(journal[it].word.committed) == headWord && headFits(it, before, fieldStart) }
-            .lastOrNull() ?: return
-        journal[headAt] = Entry(head, model)
     }
 
     /**
-     * The entry [at] is at the place of the word the cursor is in: the word opens the field and so does
-     * the entry, or the journal's words before the entry agree with the text's words before the word
-     * ([agreement], at least one) better than they do at any other place in the journal. A word typed
-     * earlier, with more typed words between it and the cursor, fits better at a later place.
+     * The entry [at] is at the place of the word the cursor is in, by [before], the text's words before
+     * the word: the journal's words before the entry agree with them ([agreement]) better than at any
+     * other place in the journal, so a word typed earlier, with more typed words between it and the
+     * cursor, fits better at a later place, and so does a word pasted after the typed ones. With no
+     * typed word before it (the journal's first entry, after a draft or at the field's start), neither
+     * it nor the entry after it may be among the words before: those are typed words the cursor is past.
      */
-    private fun headFits(at: Int, before: List<String>, fieldStart: Boolean): Boolean {
-        if (fieldStart && before.isEmpty()) return at == 0
+    private fun fitsAt(at: Int, before: List<String>, fieldStart: Boolean): Boolean {
         val fit = agreement(at, before, fieldStart)
-        return fit >= 1 && (0..journal.size).none { it != at && agreement(it, before, fieldStart) >= fit }
+        if (fit < 0 || (0..journal.size).any { it != at && agreement(it, before, fieldStart) >= fit }) return false
+        if (fit > 0) return true
+        val words = before.toHashSet()
+        return (at..minOf(at + 1, journal.lastIndex)).none { j -> tokens(journal[j].word.committed).any { it in words } }
     }
 
     /**
