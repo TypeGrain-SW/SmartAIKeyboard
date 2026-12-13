@@ -33,7 +33,7 @@ import kotlin.math.abs
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
  * Undo and Redo (#367) end the row in every state, after what [ToolbarState] lists, so they are always
- * in the same place; right to left they end it on the left.
+ * in the same place; right to left they end it on the left. With Hide they are compact (#388), close together.
  */
 class ToolbarView(context: Context) : LinearLayout(context) {
 
@@ -277,12 +277,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Emoji -> addView(emoji, buttonParams())
                 BarItem.Suggestions -> suggestions?.let { addView(it, flexParams()) }
                 BarItem.Fill -> addView(fill, flexParams())
-                BarItem.Hide -> addView(hide, buttonParams())
+                BarItem.Hide -> addView(hide, buttonParams(COMPACT_DP))
             }
         }
         // Outside the state's items: the same place in every state, the bar's far end (#367).
-        addView(undo, buttonParams())
-        addView(redo, buttonParams())
+        addView(undo, buttonParams(COMPACT_DP))
+        addView(redo, buttonParams(COMPACT_DP))
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }
@@ -346,8 +346,9 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Buttons are [BUTTON_DP] wide when there is room. On a narrow screen with every pin in use they
-     * share what is left after [MIN_FLEX_DP] for the chip or the suggestions, so those and Hide always fit.
+     * Buttons are [BUTTON_DP] wide when there is room, and the bar's end (Hide, Undo, Redo) [COMPACT_DP]
+     * (#388). On a narrow screen with every pin in use they share what is left after [MIN_FLEX_DP] for the
+     * chip or the suggestions, so those and Hide always fit: the wide buttons narrow first ([fitWidths]).
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
@@ -358,14 +359,18 @@ class ToolbarView(context: Context) : LinearLayout(context) {
             val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - dp(GRABBER_DP) -
                 if (needsRoom) dp(MIN_FLEX_DP) else 0
             val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
-            val width = if (unbounded) dp(BUTTON_DP) else minOf(dp(BUTTON_DP), room / buttons.size).coerceAtLeast(1)
+            val preferred = buttons.map { dp(widthDp(it)) }
+            val widths = if (unbounded) preferred else fitWidths(preferred, room)
             // Set in place, without a new layout request: the measure below reads it right away.
-            for (b in buttons) b.layoutParams.width = width
+            buttons.forEachIndexed { i, b -> b.layoutParams.width = widths[i] }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private fun buttonParams() = LayoutParams(dp(BUTTON_DP), LayoutParams.MATCH_PARENT)
+    /** A button's width when there is room: [COMPACT_DP] for the bar's end (#388), else [BUTTON_DP]. */
+    private fun widthDp(b: View) = if (b === hide || b === undo || b === redo) COMPACT_DP else BUTTON_DP
+
+    private fun buttonParams(widthDp: Int = BUTTON_DP) = LayoutParams(dp(widthDp), LayoutParams.MATCH_PARENT)
 
     private fun flexParams() = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
 
@@ -410,6 +415,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
 
     private companion object {
         const val BUTTON_DP = 52
+        /**
+         * Hide, Undo and Redo at the bar's end (#388): narrower, so their icons sit close together and the
+         * suggestions or the chip get the room; each is still hit over the bar's whole height.
+         */
+        const val COMPACT_DP = 36
         /** The grabber's width: narrow, so the suggestions and the chip lose little of the row. */
         const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
@@ -420,6 +430,28 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
+}
+
+/**
+ * The toolbar buttons' widths in [room] px, in the order of [preferred] (their widths when there is
+ * room, #388). All [preferred] when they fit; else the widest narrow first, down to the next width,
+ * then all alike, so the compact end keeps its width as long as a wider button can give room. Never
+ * below 1px; the sum stays within [room] while [room] has at least 1px per button.
+ */
+internal fun fitWidths(preferred: List<Int>, room: Int): List<Int> {
+    if (preferred.sum() <= room) return preferred
+    val sorted = preferred.sorted()
+    var left = room
+    var cap = 0
+    for ((i, w) in sorted.withIndex()) {
+        val sharing = sorted.size - i
+        if (w * sharing > left) {
+            cap = left / sharing
+            break
+        }
+        left -= w
+    }
+    return preferred.map { minOf(it, cap).coerceAtLeast(1) }
 }
 
 /**
