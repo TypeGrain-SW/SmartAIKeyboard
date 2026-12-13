@@ -29,9 +29,11 @@ import com.google.android.material.button.MaterialButton
  * It turns nothing on. Turn it on opens the crash card's switch and points it out ([Highlight]); the
  * switch still asks for its consent. In a build without a crash relay only the feedback part shows.
  *
- * In a wide window (values-w600dp) the content keeps a readable width, centred, and the pictures go
- * beside the text; the pictures are smaller on a phone on its side (values-land) and larger on
- * tablets (values-sw600dp). The page scrolls like every page, so a short window reaches everything.
+ * In a wide window (values-w600dp) the content keeps a readable width, centred. On a tablet
+ * (values-sw600dp) the pictures go beside the crash text; on a phone on its side they stay above it,
+ * across the whole width, so each caption fits in two lines (#276). The pictures are smaller on a phone
+ * on its side (values-land) and larger on tablets. Every row's description shows in full, in any
+ * language (#275). The page scrolls like every page, so a short window reaches everything.
  */
 fun helpUsPage(host: SettingsHost): PageContent {
     val ctx = host.activity
@@ -46,7 +48,7 @@ fun helpUsPage(host: SettingsHost): PageContent {
         HelpSection.of(CrashRelay.available).forEach { section ->
             when (section) {
                 HelpSection.CRASH_REPORTS -> addView(crashReportsPart(host, twoColumns))
-                HelpSection.FEEDBACK -> addView(feedbackPart(host, twoColumns))
+                HelpSection.FEEDBACK -> addView(feedbackPart(host))
             }
         }
         addView(ctx.button(ctx.getString(R.string.help_us_done), leave), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
@@ -68,7 +70,7 @@ private fun crashReportsPart(host: SettingsHost, twoColumns: Boolean): View {
         addView(ctx.bodyText(ctx.getString(R.string.help_us_crash_why)))
         addView(ctx.bodyText(ctx.getString(R.string.help_us_sent)))
         addView(ctx.bodyText(ctx.getString(R.string.help_us_never)).apply { setTypeface(typeface, Typeface.BOLD) })
-        addView(ctx.navRow("🔒", ctx.getString(R.string.help_us_privacy), ctx.getString(R.string.help_us_privacy_desc)) {
+        addView(ctx.navRow("🔒", ctx.getString(R.string.help_us_privacy), ctx.getString(R.string.help_us_privacy_desc), IN_FULL) {
             ctx.openInTab(GithubLinks.PRIVACY_POLICY)
         }, navRowParams(ctx).apply { topMargin = ctx.dp(4) })
         if (prefs.autoSend && prefs.consent) {
@@ -141,20 +143,22 @@ private fun Context.stepCell(size: Int, @DrawableRes picture: Int, @StringRes ca
 /**
  * Report a bug, request a feature, post an idea, ask a question: the rows of Help & feedback (#172).
  * With the crash relay they open the feedback form (#278), no GitHub account needed.
+ *
+ * One under the other at every width (#275): side by side, in the step's column of at most
+ * help_step_max_width (560dp), each row's description had about 170dp and was cut short, the more so
+ * in longer languages and larger fonts. Two columns would need some 700dp, more than the column gets.
  */
-private fun feedbackPart(host: SettingsHost, twoColumns: Boolean): View {
+private fun feedbackPart(host: SettingsHost): View {
     val ctx = host.activity
     return ctx.column {
         addView(ctx.section(ctx.getString(R.string.help_us_feedback_section)))
         addView(ctx.bodyText(feedbackNote(ctx)))
-        val rows = feedbackRows(host)
-        if (twoColumns) {
-            addView(ctx.twoColumns(rows), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        } else {
-            rows.forEach { addView(it, navRowParams(ctx)) }
-        }
+        feedbackRows(host, IN_FULL).forEach { addView(it, navRowParams(ctx)) }
     }
 }
+
+/** A row's description on the step shows in full, never cut short with an ellipsis (#275). */
+private const val IN_FULL = Int.MAX_VALUE
 
 /**
  * What the feedback rows do: with the crash relay they open the private form, no account needed
