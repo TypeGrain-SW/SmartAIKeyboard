@@ -120,24 +120,24 @@ class ToolbarCompactEndTest {
 
     @Test
     fun `fitWidths keeps the widths that fit`() {
-        assertEquals(listOf(52, 52, 40, 40), fitWidths(listOf(52, 52, 40, 40), 184))
-        assertEquals(listOf(52, 40), fitWidths(listOf(52, 40), 1000))
+        assertEquals(listOf(52, 52, 36, 36), fitWidths(listOf(52, 52, 36, 36), 176))
+        assertEquals(listOf(52, 36), fitWidths(listOf(52, 36), 1000))
     }
 
     @Test
     fun `fitWidths narrows the widest first, then all alike`() {
-        // 2*52 + 2*40 = 184; 170 room: the 52s go to 45 each, the 40s stay.
-        assertEquals(listOf(45, 45, 40, 40), fitWidths(listOf(52, 52, 40, 40), 170))
+        // 2*52 + 2*36 = 176; 170 room: the 52s go to 49 each, the 36s stay.
+        assertEquals(listOf(49, 49, 36, 36), fitWidths(listOf(52, 52, 36, 36), 170))
         // Less than the compact width for everyone: all share alike.
-        assertEquals(listOf(35, 35, 35, 35), fitWidths(listOf(52, 52, 40, 40), 140))
+        assertEquals(listOf(35, 35, 35, 35), fitWidths(listOf(52, 52, 36, 36), 140))
         // Order is kept.
-        assertEquals(listOf(40, 45, 40, 45), fitWidths(listOf(40, 52, 40, 52), 170))
+        assertEquals(listOf(36, 49, 36, 49), fitWidths(listOf(36, 52, 36, 52), 170))
     }
 
     @Test
     fun `fitWidths never goes past the room nor below one pixel`() {
-        for (room in listOf(-10, 0, 3, 77, 150, 183, 184, 400)) {
-            val out = fitWidths(listOf(52, 52, 52, 40, 40, 40), room)
+        for (room in listOf(-10, 0, 3, 77, 150, 175, 176, 400)) {
+            val out = fitWidths(listOf(52, 52, 52, 36, 36, 36), room)
             assertTrue("room=$room: $out", out.all { it >= 1 })
             if (room >= 6) assertTrue("room=$room: $out", out.sum() <= room)
         }
@@ -145,6 +145,6 @@ class ToolbarCompactEndTest {
 
     private companion object {
         const val BUTTON_DP = 52
-        const val COMPACT_DP = 40
+        const val COMPACT_DP = 36
     }
 }

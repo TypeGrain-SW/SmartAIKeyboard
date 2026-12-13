@@ -419,7 +419,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
          * Hide, Undo and Redo at the bar's end (#388): narrower, so their icons sit close together and the
          * suggestions or the chip get the room; each is still hit over the bar's whole height.
          */
-        const val COMPACT_DP = 40
+        const val COMPACT_DP = 36
         /** The grabber's width: narrow, so the suggestions and the chip lose little of the row. */
         const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
