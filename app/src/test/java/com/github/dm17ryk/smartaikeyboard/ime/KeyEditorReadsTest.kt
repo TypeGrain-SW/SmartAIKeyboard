@@ -100,6 +100,21 @@ class KeyEditorReadsTest {
     }
 
     @Test
+    fun `a letter right after a space, before the space is reported or read, reads the editor at most twice`() {
+        type("Hello there")
+        val counted = ArrayList<Pair<String, Int>>()
+        for (c in " my") {
+            // Back to back: no report and no pause between the keys, so the read due after the space is still to run.
+            editor.reads = 0
+            call("timedKey", keyFor(c))
+            counted.add(c.toString() to editor.reads)
+        }
+        assertTrue("keys with more than $MAX_READS_PER_KEY editor reads: $counted", counted.all { (_, n) -> n <= MAX_READS_PER_KEY })
+        idle()
+        assertEquals("Hello there my", field.text.toString())
+    }
+
+    @Test
     fun `a selection report reads the editor at most once`() {
         type("Hello there")
         val counted = ArrayList<Int>()

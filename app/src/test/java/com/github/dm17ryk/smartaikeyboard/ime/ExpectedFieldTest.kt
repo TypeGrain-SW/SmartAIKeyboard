@@ -1,0 +1,154 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.view.KeyEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * The field as the keyboard's own edits leave it (#367), worked out the way the editor does them: the
+ * history takes a field found empty for the keyboard's doing only when these edits emptied it.
+ */
+class ExpectedFieldTest {
+    private val field = ExpectedField()
+
+    private fun read(text: String, start: Int = text.length, end: Int = start) = field.read(FieldState(text, start, end))
+
+    @Test
+    fun `nothing is known before the first read`() {
+        field.fieldStarted()
+        field.committed("x", 1)
+        assertNull(field.state)
+        read("")
+        field.committed("x", 1)
+        assertEquals(FieldState("x", 1, 1), field.state)
+    }
+
+    @Test
+    fun `composing text typed, changed and committed replaces itself`() {
+        field.fieldStarted()
+        read("кто ")
+        field.composed("п", 1)
+        field.composed("пр", 1)
+        field.composed("при", 1)
+        assertEquals(FieldState("кто при", 7, 7), field.state)
+        field.committed("приз", 1)
+        field.committed(" ", 1)
+        assertEquals(FieldState("кто приз ", 9, 9), field.state)
+    }
+
+    @Test
+    fun `a word picked up as composing text and deleted letter by letter empties the field`() {
+        field.fieldStarted()
+        read("זרבוב")
+        field.regionSet(0, 5)
+        for (n in 4 downTo 0) field.composed("זרבוב".take(n), 1)
+        assertEquals(FieldState("", 0, 0), field.state)
+    }
+
+    @Test
+    fun `an insert goes in place of the selection when nothing is composing`() {
+        field.fieldStarted()
+        read("alpha beta", 6, 10)
+        field.committed("x", 1)
+        assertEquals(FieldState("alpha x", 7, 7), field.state)
+    }
+
+    @Test
+    fun `a delete around the cursor keeps the composing text whole`() {
+        field.fieldStarted()
+        read("one two")
+        field.regionSet(4, 7)
+        field.deleted(2, 0) // before the composing text, not before the cursor
+        assertEquals(FieldState("ontwo", 5, 5), field.state)
+        field.finishedComposing()
+        field.deleted(5, 3)
+        assertEquals(FieldState("", 0, 0), field.state)
+    }
+
+    @Test
+    fun `a delete counted in code points takes a whole emoji`() {
+        field.fieldStarted()
+        read("a🦄")
+        field.deletedCodePoints(1, 0)
+        assertEquals(FieldState("a", 1, 1), field.state)
+    }
+
+    @Test
+    fun `Delete as a key event takes a selection, nothing at the start, and is not known otherwise`() {
+        field.fieldStarted()
+        read("glorp", 0, 5)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        assertEquals("all of it was selected", FieldState("", 0, 0), field.state)
+        field.fieldStarted()
+        read("glorp", 0)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        assertEquals("at the start nothing goes", FieldState("glorp", 0, 0), field.state)
+        // e and a combining accent: the editor's Delete may take the accent alone, or both.
+        field.fieldStarted()
+        read("é")
+        keyEventSent(field, KeyEvent.KEYCODE_DEL)
+        assertNull(field.state)
+    }
+
+    @Test
+    fun `Enter and other keys sent as key events are the editor's to handle`() {
+        for (key in listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_FORWARD_DEL)) {
+            field.fieldStarted()
+            read("glorp snibbet")
+            keyEventSent(field, key)
+            assertNull("key $key", field.state)
+        }
+        read("glorp", 0, 5)
+        keyEventSent(field, KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON)
+        assertNull("Delete with a modifier", field.state)
+    }
+
+    @Test
+    fun `select all and cut empties the field, copy changes nothing, paste is not known`() {
+        field.fieldStarted()
+        read("glorp snibbet")
+        field.contextMenuAction(android.R.id.selectAll)
+        field.contextMenuAction(android.R.id.copy)
+        assertEquals(FieldState("glorp snibbet", 0, 13), field.state)
+        field.contextMenuAction(android.R.id.cut)
+        assertEquals(FieldState("", 0, 0), field.state)
+        field.contextMenuAction(android.R.id.paste)
+        assertNull(field.state)
+    }
+
+    @Test
+    fun `composing text the editor did not take is not known after the read, nor what deleting it does`() {
+        field.fieldStarted()
+        read("q")
+        field.composed("x", 1) // a length filter keeps it out
+        read("q")
+        field.composed("", 1) // Delete takes back the x the keyboard typed
+        assertNull("which text was composing is not known", field.state)
+        read("q")
+        field.finishedComposing()
+        field.committed("z", 1)
+        assertEquals("finishing the composing text makes it known again", FieldState("qz", 2, 2), field.state)
+    }
+
+    @Test
+    fun `a selection set by the keyboard is followed, one outside the text is not known`() {
+        field.fieldStarted()
+        read("snorf")
+        field.selectionSet(4, 1)
+        assertEquals(FieldState("snorf", 1, 4), field.state)
+        field.selectionSet(0, 9)
+        assertNull(field.state)
+    }
+
+    @Test
+    fun `composing text set where the text is not known stays unknown after the next read`() {
+        field.fieldStarted()
+        read("plimbo")
+        field.contextMenuAction(android.R.id.paste)
+        field.composed("zz", 1)
+        read("plimbozz")
+        field.composed("zzz", 1)
+        assertNull(field.state)
+    }
+}

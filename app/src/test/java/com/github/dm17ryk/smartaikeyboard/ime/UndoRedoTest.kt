@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
+import android.text.InputFilter
 import android.text.InputType
 import android.text.Selection
 import android.view.KeyEvent
@@ -71,14 +72,19 @@ class UndoRedoTest {
      * The keyboard moves to a new field of [inputType] (the same EditText, holding [text]); [editor]
      * stands for how the app's editor answers the keyboard, by default as the EditText does.
      */
-    private fun openField(inputType: Int, text: String = "", editor: (InputConnection) -> InputConnection = { it }) {
+    private fun openField(
+        inputType: Int,
+        text: String = "",
+        action: Int = EditorInfo.IME_ACTION_SEND,
+        editor: (InputConnection) -> InputConnection = { it },
+    ) {
         field.setText(text)
         field.setSelection(text.length)
         reportedStart = text.length
         reportedEnd = text.length
         val info = EditorInfo().apply {
             this.inputType = inputType
-            imeOptions = EditorInfo.IME_ACTION_SEND
+            imeOptions = action
             packageName = "org.example.chat"
             initialSelStart = text.length
             initialSelEnd = text.length
@@ -386,15 +392,176 @@ class UndoRedoTest {
     }
 
     @Test
-    fun `deleting the only character with a key event is an undo step, not the app clearing the field`() {
+    fun `a field emptied by a Delete key event is taken as the app's clear`() {
         start()
         // A number field filled by the app: Delete goes as a key event, which the app's editor handles.
+        // What a key event did is the editor's business, not known to the keyboard: the field found
+        // empty is the app's (its Send could have cleared it), and the history starts afresh.
         openField(InputType.TYPE_CLASS_NUMBER, text = "7", editor = { KeyEventEditor(it) })
         press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
         assertEquals("", text())
+        assertFalse(undoButton().isEnabled)
+    }
+
+    @Test
+    fun `select all, then Delete, is an undo step`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "glorp snibbet", editor = { KeyEventEditor(it) })
+        field.selectAll()
+        settle()
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("", text())
+        assertTrue("the keyboard deleted the selected text", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("glorp snibbet", text())
+    }
+
+    @Test
+    fun `select all and cut from the editing panel is an undo step`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "glorp snibbet")
+        call("editAction", EditAction.SELECT_ALL)
+        settle()
+        call("editAction", EditAction.CUT)
+        settle()
+        assertEquals("", text())
+        assertTrue("the keyboard cut the text", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("glorp snibbet", text())
+    }
+
+    @Test
+    fun `deleting a word letter by letter down to an empty field is an undo step`() {
+        start(corrects = true)
+        // Delete picks the word up as composing text and takes its letters off one by one.
+        openField(InputType.TYPE_CLASS_TEXT, text = "zorb")
+        repeat(4) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
+        assertEquals("", text())
         assertTrue(undoButton().isEnabled)
         tapUndo()
-        assertEquals("7", text())
+        assertEquals("zorb", text())
+    }
+
+    @Test
+    fun `deleting every word with the word Delete is an undo step`() {
+        start()
+        type("plimbo trundle ")
+        repeat(2) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD)) }
+        assertEquals("", text())
+        assertTrue(undoButton().isEnabled)
+        tapUndo()
+        assertEquals("plimbo trundle ", text())
+    }
+
+    @Test
+    fun `a letter typed before the report of the app's Send does not bring the sent draft back`() {
+        start(corrects = true)
+        sendThenTypeBeforeTheReport()
+    }
+
+    @Test
+    fun `a letter typed before the report of the app's Send does not bring the sent draft back, corrections off`() {
+        start()
+        sendThenTypeBeforeTheReport()
+    }
+
+    private fun sendThenTypeBeforeTheReport() {
+        type("glorp snibbet ")
+        field.setText("") // the app's Send; its report comes only after the next key
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "x"))
+        settle()
+        assertEquals("x", text())
+        repeat(3) {
+            tapUndo()
+            assertFalse("the sent draft does not come back", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `a chat field that sends on Enter itself does not bring the message back`() {
+        start()
+        // No editor action: Enter goes to the app as a key event, and this app sends on it.
+        openField(NO_SUGGESTIONS, action = EditorInfo.IME_ACTION_NONE, editor = { EnterSendingEditor(it) { field.setText("") } })
+        type("glorp snibbet")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.ENTER))
+        assertEquals("", text())
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `a Delete key event that takes only the accent, then the app's Send, does not bring the message back`() {
+        start()
+        // "é" written as e and a combining accent: the editor's own Delete takes only the accent.
+        openField(NO_SUGGESTIONS, text = "é", editor = { KeyEventEditor(it) })
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("e", text())
+        field.setText("") // the app sends what is left before the keyboard reads the field
+        settle()
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `a letter the field has no room for, deleted again, then the app's Send, does not bring the message back`() {
+        start()
+        field.filters = arrayOf(InputFilter.LengthFilter(1))
+        openField(NO_SUGGESTIONS, text = "q")
+        press(DynamicKeyboardView.KeyEvent(text = "x")) // no room: the field keeps its text
+        assertEquals("q", text())
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) // takes back the x, which never went in
+        field.setText("") // the app sends before the keyboard reads the field
+        settle()
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `undo of typing over a selection moved before its report selects what was typed over`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "alpha beta")
+        field.setSelection(0, 5)
+        report() // "alpha" selected, not yet read for the history
+        field.setSelection(6, 10) // then "beta": its report is still on its way when the key comes
+        press(DynamicKeyboardView.KeyEvent(text = "x"))
+        assertEquals("alpha x", text())
+        tapUndo()
+        assertEquals("alpha beta", text())
+        assertEquals(6, field.selectionStart)
+        assertEquals(10, field.selectionEnd)
+    }
+
+    @Test
+    fun `a letter typed at the start of the word just typed is a step of its own`() {
+        start()
+        type("qwip")
+        field.setSelection(0)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(text = "x"))
+        assertEquals("xqwip", text())
+        tapUndo()
+        assertEquals("qwip", text())
+    }
+
+    @Test
+    fun `text the app puts in itself is a step of its own, text it takes away starts afresh`() {
+        start()
+        type("glorp ")
+        // The app's own emoji picker puts one in at the cursor.
+        field.text.insert(field.selectionEnd, "🦄")
+        settle()
+        type("snibbet ")
+        tapUndo()
+        assertEquals("glorp 🦄", text())
+        tapUndo()
+        assertEquals("glorp ", text())
+        // The app takes text away (its own formatting, a limit): what it took never comes back.
+        field.text.delete(0, 2)
+        settle()
+        assertFalse(undoButton().isEnabled)
     }
 
     @Test
@@ -716,10 +883,23 @@ class UndoRedoTest {
         override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
     }
 
-    /** An editor that handles Delete key events as an app's editor does (the test's EditText takes none). */
+    /**
+     * An editor that handles Delete key events as an app's editor does (the test's EditText takes none):
+     * the selection goes, or else the character (UTF-16 unit) before the cursor.
+     */
     private class KeyEventEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun sendKeyEvent(event: KeyEvent): Boolean {
-            if (event.keyCode == KeyEvent.KEYCODE_DEL && event.action == KeyEvent.ACTION_DOWN) super.deleteSurroundingText(1, 0)
+            if (event.keyCode == KeyEvent.KEYCODE_DEL && event.action == KeyEvent.ACTION_DOWN) {
+                if (super.getSelectedText(0).isNullOrEmpty()) super.deleteSurroundingText(1, 0) else super.commitText("", 1)
+            }
+            return true
+        }
+    }
+
+    /** A chat app's editor that sends the message on an Enter key event: [send] clears the field. */
+    private class EnterSendingEditor(target: InputConnection, private val send: () -> Unit) : InputConnectionWrapper(target, false) {
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN) send()
             return true
         }
     }

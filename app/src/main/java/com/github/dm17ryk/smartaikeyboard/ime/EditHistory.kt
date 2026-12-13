@@ -91,15 +91,27 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     }
 
     /**
-     * The field read now: a changed text joins the step being made or starts the next one.
-     * [keysMayHaveEmptied] is false when what the keyboard sent since the last read cannot have taken
-     * all the text out ([OwnEdits]): a field with text that is now empty was then emptied by the app
-     * itself (its own Send button), and the history starts afresh, so Undo never brings back a sent message.
+     * The field read now: a changed text joins the step being made or starts the next one. [expected]
+     * is the field as the keyboard's own edits since the last read leave it ([ExpectedField]), null when
+     * that is not known; by default the change is all the keyboard's.
+     * - Text it does not account for was changed by the app itself. Text the app took away (its own
+     *   Send button cleared the field, it cut the text short) never comes back: the history starts
+     *   afresh. Text it only put in (an emoji from its own picker) is a step of its own.
+     * - With what the keyboard sent not known, a field with text now empty was emptied by the app.
+     * - A selection not where the keyboard's edits left it was moved by the user: the step ends here.
+     * [stepEnds]: the step being made ends here in any case (a word or line ended, a selection).
      */
-    fun observe(state: FieldState, keysMayHaveEmptied: Boolean = true) {
+    fun observe(state: FieldState, expected: FieldState? = state, stepEnds: Boolean = false) {
         val now = present
         if (now == null || replaceNext && state.text != now.text) return startFrom(state)
-        if (!keysMayHaveEmptied && state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
+        if (expected == null) {
+            if (state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
+        } else if (state.text != expected.text) {
+            val outside = TextChange.between(expected.text, state.text)
+            if (outside.start != outside.end) return startFrom(state)
+            splitNext = true
+        }
+        val ends = stepEnds || expected != null && (state.selStart != expected.selStart || state.selEnd != expected.selEnd)
         if (state.text == now.text) {
             // A split with no change after it (an action that edited nothing) is over: what is read
             // after an edit was sent always shows it. So is a [fieldReplaced] that replaced nothing
@@ -107,6 +119,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             present = state
             splitNext = false
             replaceNext = false
+            if (ends) open = null
             return
         }
         val change = TextChange.between(now.text, state.text)
@@ -126,6 +139,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             open = if (splitNext) null else Open(change.start, change.start + change.text.length, deleting = change.text.isEmpty())
         }
         splitNext = false
+        if (ends) open = null
     }
 
     /**

@@ -26,6 +26,8 @@ class CursorText {
     private var depth = 0
     private var before: Side? = null
     private var after: Side? = null
+    /** An edit was sent in this key or report: the text kept is what that edit leaves, not what was read. */
+    private var edited = false
 
     /**
      * How many characters of composing text the editor has: 0 for none, null when not known. A new
@@ -44,7 +46,10 @@ class CursorText {
 
     /** Runs [block] with reads shared; the text is forgotten when the outermost call ends. */
     fun <T> during(block: () -> T): T {
-        if (depth == 0) forget()
+        if (depth == 0) {
+            forget()
+            edited = false
+        }
         depth++
         try {
             return block()
@@ -93,6 +98,33 @@ class CursorText {
         return capsModeBefore(text, side.whole, reqModes) ?: readCaps()
     }
 
+    /**
+     * Whether what this key read around the cursor, before its first edit, is the text of [state] around
+     * its selection (#367): false when it differs (the app changed the field since), null when the key
+     * read nothing yet or has already edited. The selected text itself is not read, only both sides of it.
+     */
+    fun agrees(state: FieldState): Boolean? {
+        if (!active || edited) return null
+        val b = before?.takeIf { it.text != null }
+        val a = after?.takeIf { it.text != null }
+        if (b == null && a == null) return null
+        val text = state.text
+        if (b != null) {
+            val read = b.text!!
+            // The end of the text before the selection; all of it when the editor had no more.
+            val ok = (if (b.whole) state.selStart == read.length else state.selStart >= read.length) &&
+                text.regionMatches(state.selStart - read.length, read, 0, read.length)
+            if (!ok) return false
+        }
+        if (a != null) {
+            val read = a.text!!
+            val rest = text.length - state.selEnd
+            val ok = (if (a.whole) rest == read.length else rest >= read.length) && text.regionMatches(state.selEnd, read, 0, read.length)
+            if (!ok) return false
+        }
+        return true
+    }
+
     private fun Side.serves(n: Int): Boolean = text == null || n <= text.length || whole
 
     private fun readSide(n: Int, window: Int, read: (Int) -> CharSequence?): Side {
@@ -105,6 +137,7 @@ class CursorText {
 
     /** commitText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
     fun committed(text: CharSequence, newCursorPosition: Int) {
+        edited = true
         replaceComposing(text.toString(), newCursorPosition)
         composing = 0
         composingAtCursor = false
@@ -112,6 +145,7 @@ class CursorText {
 
     /** setComposingText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
     fun composed(text: CharSequence, newCursorPosition: Int) {
+        edited = true
         replaceComposing(text.toString(), newCursorPosition)
         composing = text.length
         composingAtCursor = active && newCursorPosition == 1
@@ -137,6 +171,7 @@ class CursorText {
 
     /** deleteSurroundingText([beforeLength], [afterLength]) was sent. */
     fun deleted(beforeLength: Int, afterLength: Int) {
+        edited = true
         // With composing text the editor deletes around it, not around the cursor: read again.
         if (composing != 0 || beforeLength < 0 || afterLength < 0) {
             before = null
@@ -155,12 +190,14 @@ class CursorText {
 
     /** finishComposingText() was sent: the text stays, none of it composing. */
     fun finishedComposing() {
+        edited = true
         composing = 0
         composingAtCursor = false
     }
 
     /** setComposingRegion was sent: the text stays; which of it is composing is not known here. */
     fun regionSet() {
+        edited = true
         composing = null
         composingAtCursor = false
     }
@@ -170,6 +207,7 @@ class CursorText {
      * to be where the region was marked (see [regionCursor]).
      */
     fun composingBefore(count: Int) {
+        edited = true
         composing = count
         composingAtCursor = active
     }
@@ -179,6 +217,7 @@ class CursorText {
      * paste. The text is read again; composing text the editor had stays unknown, and none stays none.
      */
     fun unknownEdit() {
+        edited = true
         before = null
         after = null
         if (composing != 0) composing = null
