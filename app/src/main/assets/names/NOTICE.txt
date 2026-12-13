@@ -19,7 +19,8 @@ sentence's start, nor after a period, a quote, a dash or a bracket). A word writ
 capital in at least 97% of those uses, and at least 5 times, is a name; one written so in at
 least 60% (20 times or more) is also an ordinary word and is only offered (" ?"), and so are
 adjectives that are part of names but ordinary words on their own ("Южную", "New"), forms of
-frequent ordinary Russian words ("Томе", "томе" of "том") and names that are everyday words
+frequent ordinary Russian words ("Томе", "томе" of "том"), Russian names that are also
+masculine nouns, told by a plural in lower case ("Боб": "бобы"), and names that are everyday words
 outside the sentences ("Valentine", "Кубы"). Every 50th
 sentence by id was left out: those are the evaluation sentences. Format: one written form per
 line; "#" starts a comment.

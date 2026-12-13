@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import com.github.dm17ryk.smartaikeyboard.ime.AutocorrectSession
+import com.github.dm17ryk.smartaikeyboard.ime.CommittedWord
 import com.github.dm17ryk.smartaikeyboard.ime.TextTarget
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -119,7 +120,7 @@ class ProperNounsTest {
     fun `names that are also everyday words are only offered`() {
         // Listed by the counts, but ordinary words outside Tatoeba's sentences (tools/make_proper_nouns.py).
         val ruList = TestData.properNouns("ru")
-        for (word in listOf("грека", "кубы", "лили", "стрелец", "медведицу", "соединённые")) {
+        for (word in listOf("грека", "кубы", "лили", "стрелец", "медведицу", "соединённые", "боб", "боба", "бобом")) {
             val entry = ruList.lookup(word)
             assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
             assertNull(word, ru.correct(word, "и").autoCorrection)
@@ -128,15 +129,20 @@ class ProperNounsTest {
         for (word in listOf(
             "valentine", "titan", "jubilee", "inquisition", "pantheon", "coliseum", "cupid", "hadron",
             "westerners", "orientals", "republicans", "chile", "franks", "swede", "afghan", "ripper", "amazon",
-            "martian", "mu", "ph",
+            "martian", "mu", "ph", "dolly", "sierra",
         )) {
             val entry = enList.lookup(word)
             assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
             val auto = en.correct(word, "the").autoCorrection
             assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
         }
+        // «боб», a bean: "один боб", "с бобом".
+        assertNull(ru.correct("боб", "один").autoCorrection)
+        assertNull(ru.correct("бобом", "с").autoCorrection)
+        assertTrue("Бобом" in shownOnStrip(ru.correct("бобом", "с")))
         // Real names stay names.
         assertEquals("Томасом", ru.correct("томасом", "с").autoCorrection)
+        assertEquals("Марком", ru.correct("марком", "с").autoCorrection)
         assertEquals("Китае", ru.correct("китае", "в").autoCorrection)
         assertEquals("Victoria", en.correct("victoria", "and").autoCorrection)
     }
@@ -287,6 +293,38 @@ class ProperNounsTest {
         }
         val (_, events) = typeEnglish("visit.london ")
         assertTrue(events.filter { it.first == "word" }.none { it.second["capitalized"] == true })
+    }
+
+    @Test
+    fun `a word that is part of an identifier, user name, address or path is never a name`() {
+        for (text in listOf(
+            "i18n ", "my username is paris123 ", "123paris ", "paris_london ", "user_paris ",
+            "mail paris@example.com ", "follow @paris ", "cd photos/paris ", "i5 ",
+        )) {
+            assertEquals(text, typeEnglish(text).first)
+        }
+        // A space between them keeps the name.
+        assertEquals("Paris 2024 ", typeEnglish("paris 2024 ").first)
+        assertEquals("in 2024 Paris ", typeEnglish("in 2024 paris ").first)
+    }
+
+    @Test
+    fun `a name at a period is left alone once the cursor has moved`() {
+        val c = TestData.corrector("en", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        val events = ArrayList<String>()
+        session.trace = { event, _ -> events += event }
+        "so do i.".forEach { if (it == '.') session.onSeparator(".") else if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
+        assertEquals("so do I.", editor.toString())
+        val committed = ArrayList<CommittedWord>()
+        session.onCommitted = { committed += it }
+        // The cursor goes elsewhere, here after another "I." the fake editor cannot tell apart.
+        session.onCursorMoved()
+        session.onLetter("e")
+        assertEquals("so do I.e", editor.toString())
+        assertTrue(events.none { it == "name_lowered" })
+        assertTrue(committed.none { it.replaces > 0 })
     }
 
     /**

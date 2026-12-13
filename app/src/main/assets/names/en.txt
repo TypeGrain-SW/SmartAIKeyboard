@@ -641,7 +641,7 @@ Djibouti
 Dmitri
 Dobson
 Dodgers
-Dolly
+Dolly ?
 Dominican
 Donald
 Dora
@@ -2167,7 +2167,7 @@ Sichem
 Sicilian
 Sicily
 Siddhartha
-Sierra
+Sierra ?
 Sikh
 Sikhs
 Silesian

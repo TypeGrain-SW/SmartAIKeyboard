@@ -43,6 +43,11 @@ How a word is judged:
     the OFFER_MIN_RANK most frequent words of the dictionary and is used in lower case at least
     STEM_MIN_LOWER times, at least STEM_LOWER_SHARE of its uses. Tatoeba writes "Томе" about Tom far
     more often than about volumes, so the form's own counts cannot tell.
+  - So is a Russian name that is also a masculine noun ("Боб", "Боба", "Бобом" and "боб", a bean):
+    its stem (the name itself, or a listed name it is a case form of) is used in the plural
+    (PLURAL_ENDING: "бобы", "бобов") in lower case at least PLURAL_MIN_LOWER times, at least
+    PLURAL_LOWER_SHARE of those uses. A first name is almost never put in the plural, an ordinary
+    noun often is; the name's own forms cannot tell, as Tatoeba writes far more about Bob than beans.
   - OFFER_ONLY also lists, by hand, names that are everyday words outside Tatoeba's sentences
     ("valentine", "titan", "кубы", "лили"): Tatoeba writes them almost only as names.
 
@@ -63,6 +68,8 @@ OFFER_MIN_CAPITAL = 20
 OFFER_MIN_RANK = 1000
 STEM_MIN_LOWER = 100
 STEM_LOWER_SHARE = 0.05
+PLURAL_MIN_LOWER = 10
+PLURAL_LOWER_SHARE = 0.9
 HELD_OUT_EVERY = 50
 
 # Words checked by hand: Tatoeba writes them as names, but they are common ordinary words too.
@@ -90,6 +97,8 @@ OFFER_ONLY = {
         'afghan',  # a blanket
         'mu',      # the Greek letter
         'ph',      # "pH"
+        'dolly',   # a doll; a camera dolly
+        'sierra',  # a mountain range; the radio letter
     },
     'ru': {
         'берлинская',  # "берлинская лазурь"; Берлинская стена
@@ -110,6 +119,11 @@ OFFER_ONLY = {
 }
 # Russian case endings of a noun like "том": a form is the stem plus one of them (see the docstring).
 DECLINED_ENDING = {'ru': re.compile(r'(а|у|ом|е|ы|ов|ам|ами|ах)$')}
+# A Russian masculine name and its singular case endings ("Боб", "Боба", "Бобу", "Бобом", "Бобе"),
+# and the plural endings only masculine nouns have ("бобы", "бобов"; not "-ам", "-ах" of "марками").
+MASCULINE_NAME = {'ru': re.compile(r'[бвгджзклмнпрстфхцчшщ](а|у|ом|е)?$')}
+SINGULAR_ENDING = {'ru': re.compile(r'(а|у|ом|е)$')}
+PLURAL_ENDING = {'ru': ('ы', 'ов')}
 # Russian adjective stems of directions, colours, sizes and age: every form is an ordinary word.
 ADJECTIVE_STEMS = {
     'ru': re.compile(
@@ -162,13 +176,32 @@ def declined_ordinary(lang, key, rank, capital, lower):
             and low >= STEM_LOWER_SHARE * (low + capital[stem]))
 
 
+def plural_ordinary(lang, key, capital, lower):
+    """Whether [key] is a masculine name that is also an ordinary noun ("боб", "бобом"): see PLURAL_ENDING."""
+    shape = MASCULINE_NAME.get(lang)
+    if not shape or not shape.search(key):
+        return False
+    stems = {key}
+    m = SINGULAR_ENDING[lang].search(key)
+    if m:
+        stems.add(key[:m.start()])
+    for stem in stems:
+        if not shape.search(stem) or SINGULAR_ENDING[lang].search(stem):
+            continue  # only a bare stem ending in a consonant: "боб", not "боба"
+        low = sum(lower[stem + e] for e in PLURAL_ENDING[lang])
+        caps = sum(capital[stem + e] for e in PLURAL_ENDING[lang])
+        if low >= PLURAL_MIN_LOWER and low >= PLURAL_LOWER_SHARE * (low + caps):
+            return True
+    return False
+
+
 def offer_only(lang, key, rank, capital, lower):
-    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, ADJECTIVE_*, DECLINED_*."""
+    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, ADJECTIVE_*, DECLINED_*, PLURAL_*."""
     if key in KEEP_NAME.get(lang, set()):
         return False
     if key in OFFER_ONLY.get(lang, set()):
         return True
-    if declined_ordinary(lang, key, rank, capital, lower):
+    if declined_ordinary(lang, key, rank, capital, lower) or plural_ordinary(lang, key, capital, lower):
         return True
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 

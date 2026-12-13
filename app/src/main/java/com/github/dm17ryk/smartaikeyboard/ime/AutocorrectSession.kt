@@ -151,10 +151,11 @@ class AutocorrectSession(
     private var nameAtPeriod: NameAtPeriod? = null
 
     /**
-     * The word being typed starts right after a period glued to a letter or digit ("visit.|london",
-     * "www.|paris"): a part of an address or a dotted name, never written as a proper noun (#370).
+     * The word being typed is glued to the text before it as part of an identifier, a user name, an
+     * address or a path ("visit.|london", "www.|paris", "123|paris", "user_|paris", "@|paris",
+     * "photos/|paris"): never written as a proper noun (#370). See [gluedToIdentifier].
      */
-    private var afterPeriod = false
+    private var inIdentifier = false
     /**
      * The word being typed continues letters already in the editor ("an" + "ything"): only part of
      * the word is known, so it is neither corrected nor merged.
@@ -215,6 +216,8 @@ class AutocorrectSession(
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
         keepRestored()
+        // "I." elsewhere in the text is not the name just written: a letter there must not lower it.
+        nameAtPeriod = null
         spaceDue = false
         colonTook = 0
         undo = null
@@ -296,12 +299,12 @@ class AutocorrectSession(
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
      * have no touches. Returns how many characters of the editor it took, 0 when there is none.
      * The caller turns them into composing text. Every word starts here, typed or picked up
-     * (Backspace into a word), so this also sets [afterPeriod] from the text before it.
+     * (Backspace into a word), so this also sets [inIdentifier] from the text before it.
      */
     private fun pickUpWord(): Int {
         replacesUndone = false
         val existing = wordAtCursor()
-        afterPeriod = gluedToPeriod(existing?.length ?: 0)
+        inIdentifier = gluedToIdentifier(existing?.length ?: 0)
         if (existing == null) return 0
         word.append(existing)
         repeat(existing.length) { touches.add(null) }
@@ -634,7 +637,7 @@ class AutocorrectSession(
         undo = null
         head = null
         nameAtPeriod = null
-        afterPeriod = false
+        inIdentifier = false
         onWordChanged("")
     }
 
@@ -647,8 +650,9 @@ class AutocorrectSession(
         val pending = head
         head = null
         nameAtPeriod = null
-        val dotted = afterPeriod
-        afterPeriod = false
+        // Glued to an identifier before ("user_paris") or after ("paris123", "paris@"): never a name.
+        val identifier = inIdentifier || continuesIdentifier(next)
+        inIdentifier = false
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
             if (pending != null && finishContraction(pending, "", trailing)) return
@@ -682,8 +686,8 @@ class AutocorrectSession(
         val started = System.nanoTime()
         val result = c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
-        // "visit.london": a word glued to a period after a word is part of an address, never a name (#370).
-        val named = result?.capitalized == true && !dotted
+        // "visit.london", "paris123", "i18n": part of an address or an identifier, never a name (#370).
+        val named = result?.capitalized == true && !identifier
         val corrected = result?.autoCorrection?.let {
             if (result.capitalized && !named) withoutNameCapitals(typed, it).takeIf { w -> w != typed } else it
         }
@@ -723,14 +727,22 @@ class AutocorrectSession(
     }
 
     /**
-     * Whether the word starting at the cursor, after the [skip] letters picked up before it, comes
-     * right after a period glued to a letter or digit ("visit.|london"): see [afterPeriod].
+     * Whether the word starting at the cursor, after the [skip] letters picked up before it, is glued
+     * to an identifier before it: right after a digit or [IDENTIFIER_GLUE] ("123|paris", "user_|paris",
+     * "@|paris", "photos/|paris"), or after a period glued to a letter or digit ("visit.|london").
+     * See [inIdentifier].
      */
-    private fun gluedToPeriod(skip: Int): Boolean {
+    private fun gluedToIdentifier(skip: Int): Boolean {
         val before = target.textBefore(skip + 2)?.toString() ?: return false
-        if (before.length < skip + 2) return false
-        return before[1].toString() == PERIOD && before[0].isLetterOrDigit()
+        val glued = before.getOrNull(before.length - skip - 1) ?: return false
+        if (glued.isDigit() || glued in IDENTIFIER_GLUE) return true
+        val beforePeriod = before.getOrNull(before.length - skip - 2) ?: return false
+        return glued.toString() == PERIOD && beforePeriod.isLetterOrDigit()
     }
+
+    /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
+    private fun continuesIdentifier(next: String): Boolean =
+        next.firstOrNull()?.let { it.isDigit() || it in IDENTIFIER_GLUE } == true
 
     /**
      * [committed], the corrector's word for [typed] written as a name, without the name's capitals:
@@ -886,6 +898,8 @@ class AutocorrectSession(
         /** The typewriter apostrophe and the typographic one. */
         private const val APOSTROPHES = "'’"
         private const val PERIOD = "."
+        /** Characters that glue words into an identifier, a user name, an address or a path (#370). */
+        private const val IDENTIFIER_GLUE = "_@/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
         /** Hebrew geresh and gershayim: part of a word, like a letter. */
