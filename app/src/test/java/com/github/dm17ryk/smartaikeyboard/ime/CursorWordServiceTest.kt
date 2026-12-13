@@ -207,6 +207,8 @@ class CursorWordServiceTest {
         tapAt(3)
         pick("can't")
         assertEquals("I can't go", text())
+        assertEquals("learned as the corrector checks it", setOf("can"), personal().fixesOf("cna"))
+        assertTrue(personal().fixesOf("cna't").isEmpty())
     }
 
     @Test

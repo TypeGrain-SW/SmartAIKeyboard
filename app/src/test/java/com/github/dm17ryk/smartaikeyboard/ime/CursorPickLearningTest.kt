@@ -21,7 +21,46 @@ class CursorPickLearningTest {
 
     /** [textBefore]: what the keyboard read before the word; from the field's start when it is empty. */
     private fun pickAtCursor(word: String, picked: String, textBefore: String, fieldStart: Boolean = textBefore.isEmpty()) =
-        learner.onReplaced(CommittedWord(word, picked, corrected = false, touches = null, picked = true), textBefore, fieldStart)
+        learner.onReplaced(CommittedWord(word, picked, corrected = false, touches = null, picked = true), textBefore, fieldStart, fix = word to picked)
+
+    /** The word around the end of [before], as the keyboard finds it in the field "[before][after]". */
+    private fun cursorWord(before: String, after: String): CursorWord =
+        CursorWord.find(before, beforeWhole = true, after, afterWhole = true, script = Character.UnicodeScript.LATIN)!!
+
+    /** A candidate of [found] picked, as the keyboard reports it. */
+    private fun pickFound(found: CursorWord, picked: String) = learner.onReplaced(
+        CommittedWord(found.word, picked, corrected = false, touches = null, picked = true), found.textBefore, found.fieldStart,
+        fix = found.learnedPick(picked),
+    )
+
+    @Test
+    fun `a contraction pick teaches the part the corrector checks`() {
+        val found = cursorWord("I cna", "'t go")
+        assertEquals("cna", found.checked)
+        pickFound(found, "can't")
+        assertEquals("what the corrector looks up for \"cna\"", setOf("can"), model.fixesOf("cna"))
+        assertTrue("the fix is used when \"cna\" is checked again", model.fixBonus("cna", "can") > 0.0)
+        assertTrue("nothing under the whole word, never checked", model.fixesOf("cna't").isEmpty())
+        pickFound(found, "can't")
+        assertEquals("a second pick strengthens the same fix", 2.0, model.fixCount("cna", "can"), 0.0)
+    }
+
+    @Test
+    fun `a pick of a word without an apostrophe still teaches the whole word`() {
+        val found = cursorWord("the quick br", "onw fox")
+        assertEquals("bronw" to "brown", found.learnedPick("brown"))
+        pickFound(found, "brown")
+        assertEquals(setOf("brown"), model.fixesOf("bronw"))
+    }
+
+    @Test
+    fun `a pick that drops the contraction ending teaches nothing`() {
+        val found = cursorWord("I cna", "'t go")
+        assertEquals(null, found.learnedPick("can"))
+        pickFound(found, "can")
+        assertTrue(model.fixesOf("cna").isEmpty())
+        assertTrue(model.fixesOf("cna't").isEmpty())
+    }
 
     @Test
     fun `a pick for a word before others replaces its entry and is not a fix by hand`() {

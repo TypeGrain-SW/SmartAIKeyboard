@@ -70,6 +70,18 @@ data class CursorWord(
     }
 
     /**
+     * What a pick of [picked] teaches, in the form the corrector looks it up: [checked] to the picked
+     * word less the same [ending] ("cna't" -> "can't" teaches "cna" -> "can"), as typing learns the
+     * part before an apostrophe. Null when [picked] does not end with [ending]: then nothing is learned,
+     * since no part of it lines up with what is checked.
+     */
+    fun learnedPick(picked: String): Pair<String, String>? {
+        if (!picked.endsWith(ending)) return null
+        val head = picked.dropLast(ending.length)
+        return if (head.isEmpty()) null else checked to head
+    }
+
+    /**
      * The strip's three slots, left to right; null for an empty slot. A slot with the word itself keeps
      * it as it is. [corrected]: the middle is the correction Space would make.
      */

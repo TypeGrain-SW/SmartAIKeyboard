@@ -2099,8 +2099,12 @@ class LlmKeyboardService : InputMethodService() {
             ic.endBatchEdit()
         }
         // Off in private fields and incognito: the learner then journals nothing (applyLearning). The pick
-        // takes the replaced word's place in the journal, which follows the text's order.
-        learner.onReplaced(CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart)
+        // takes the replaced word's place in the journal, which follows the text's order; what it teaches
+        // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it.
+        learner.onReplaced(
+            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart,
+            fix = found.learnedPick(item.text),
+        )
         showSuggestions(session.currentWord)
     }
 

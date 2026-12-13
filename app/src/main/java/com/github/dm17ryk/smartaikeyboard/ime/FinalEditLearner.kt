@@ -85,11 +85,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * of the field), agreeing with it the longest; the latest on a tie. A word this message did not type
      * (an older draft, pasted text) has no entry: none is added. What the pick taught is saved at once
      * ([onModelChanged]): with no entry, no finished message saves it.
+     *
+     * What is learned is [fix], (what the corrector checks, the picked word in the same form): of a
+     * contraction only the part before the apostrophe ([CursorWord.learnedPick]), as the corrector looks
+     * fixes up by what it checks; null learns nothing. The journal keeps the whole word, [w].
      */
-    fun onReplaced(w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean) {
+    fun onReplaced(w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?) {
         if (!enabled) return
         val model = corrector()?.personal ?: return
-        if (learnPick(w, model)) onModelChanged(model)
+        if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
         val word = tokens(w.typed)
         // Not from the field's start, the text's first word may be cut off.
         val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
@@ -116,9 +120,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     }
 
     /** A word picked from the suggestions over another one: a fix the user chose. True when it was learned. */
-    private fun learnPick(w: CommittedWord, model: PersonalModel): Boolean {
-        if (!w.picked || w.typed.lowercase() == w.committed.lowercase() || w.committed.contains(' ')) return false
-        model.learnFix(w.typed.lowercase(), w.committed.lowercase())
+    private fun learnPick(w: CommittedWord, model: PersonalModel): Boolean = w.picked && learnChosen(w.typed, w.committed, model)
+
+    /** [picked] chosen from the suggestions for [typed]: a fix the user chose. True when it was learned. */
+    private fun learnChosen(typed: String, picked: String, model: PersonalModel): Boolean {
+        if (typed.isEmpty() || typed.lowercase() == picked.lowercase() || picked.contains(' ')) return false
+        model.learnFix(typed.lowercase(), picked.lowercase())
         return true
     }
 
