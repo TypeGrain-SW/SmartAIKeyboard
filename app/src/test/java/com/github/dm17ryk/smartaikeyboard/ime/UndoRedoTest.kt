@@ -8,6 +8,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
@@ -476,6 +478,138 @@ class UndoRedoTest {
         }
     }
 
+    @Test
+    fun `a Backspace that deletes nothing, then the app's Send before the read, does not bring the message back`() {
+        start()
+        type("glorp ")
+        field.setSelection(0)
+        settle()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) // at the start: deletes nothing
+        field.setText("") // the app sends before the keyboard reads the field; the cursor stays: no report
+        settle()
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `a Backspace right before the app's Send does not bring the message back`() {
+        start()
+        type("glorp snibbet ")
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) // its read is still to come
+        field.setText("")
+        settle()
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `undo with all the text selected, before the keyboard read it, is not a sent message`() {
+        start(corrects = true)
+        DebugLog.setEnabled(service, true)
+        val events = try {
+            type("glimp blorf ")
+            field.selectAll()
+            report() // the keyboard's read of the selection has not run yet
+            eventsDuring { tap(undoButton()) }
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+        assertFalse("a selection is not a send: $events", events.any { it.getString("e") == "text" && it.optString("why") == "sent" })
+    }
+
+    @Test
+    fun `undo that leaves all the text selected keeps what the learner waits on`() {
+        start(corrects = true)
+        type("glimp ")
+        field.selectAll()
+        settle()
+        press(DynamicKeyboardView.KeyEvent(text = "x"))
+        val learner = field("learner") as FinalEditLearner
+        assertTrue("the typed word waits to be learned", learner.pending > 0)
+        tapUndo()
+        assertEquals("glimp ", text())
+        assertEquals(0, field.selectionStart)
+        assertEquals(6, field.selectionEnd)
+        assertTrue("a field with selected text is not empty", learner.pending > 0)
+    }
+
+    @Test
+    fun `undo in an editor that keeps its composing text replaces only the step's text`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { ComposingKeepingEditor(it) })
+        call("commitEmoji", "🦄")
+        settle()
+        assertEquals("plimbo🦄", text())
+        // The editor still marks all of it as composing text, and finishComposingText does not end that.
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, text().length)
+        tapUndo()
+        assertEquals("plimbo", text())
+    }
+
+    @Test
+    fun `a key at the start of the field that comes before its read keeps the history`() {
+        start()
+        type("glorp snibbet ")
+        field.setSelection(0)
+        report() // the cursor went to the start; the keyboard's read of it has not run yet
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "v"))
+        settle()
+        assertEquals("vglorp snibbet ", text())
+        tapUndo()
+        assertEquals("glorp snibbet ", text())
+        tapUndo()
+        assertEquals("glorp ", text())
+    }
+
+    @Test
+    fun `a word ended by a space is a step even when the next key comes before its report`() {
+        start()
+        type("zorbly")
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)) // its report and read still to come
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "q"))
+        settle()
+        assertEquals("zorbly q", text())
+        tapUndo()
+        assertEquals("zorbly ", text())
+    }
+
+    @Test
+    fun `a key right after a paste whose read has not run yet is a step of its own`() {
+        start()
+        type("snorf ")
+        call("commitEmoji", "🦄") // its read is posted and has not run yet
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "q"))
+        settle()
+        assertEquals("snorf 🦄q", text())
+        tapUndo()
+        assertEquals("snorf 🦄", text())
+    }
+
+    @Test
+    fun `typing over a selection inside the word just typed is a step of its own`() {
+        start()
+        type("qwip")
+        field.setSelection(1, 3)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(text = "x"))
+        assertEquals("qxp", text())
+        tapUndo()
+        assertEquals("qwip", text())
+        assertEquals(1, field.selectionStart)
+        assertEquals(3, field.selectionEnd)
+    }
+
+    @Test
+    fun `undo of a correction is greyed out in an editor that does not give its whole text`() {
+        start(corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT, editor = { ExtractRefusingEditor(it) })
+        type("a fsr ")
+        assertEquals("a far ", text())
+        assertFalse("an Undo that cannot check the field does nothing, so it is greyed out", undoButton().isEnabled)
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The debug events logged while [action] runs. */
@@ -570,6 +704,16 @@ class UndoRedoTest {
     /** An editor that takes no setSelection from the keyboard. */
     private class SelectionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun setSelection(start: Int, end: Int): Boolean = false
+    }
+
+    /** An editor whose composing text stays composing when the keyboard asks it to finish it. */
+    private class ComposingKeepingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun finishComposingText(): Boolean = true
+    }
+
+    /** An editor that gives the text around the cursor but not its whole text (getExtractedText). */
+    private class ExtractRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
     }
 
     /** An editor that handles Delete key events as an app's editor does (the test's EditText takes none). */

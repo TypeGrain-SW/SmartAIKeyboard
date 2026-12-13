@@ -191,7 +191,7 @@ class EditHistoryTest {
         see("")
         typeEach("", "glorp snibbet ")
         // The app's own Send button cleared the field: no delete from the keyboard since the last read.
-        history.observe(FieldState("", 0, 0), keysDeleted = false)
+        history.observe(FieldState("", 0, 0), keysMayHaveEmptied = false)
         assertFalse("the sent message is not an undo step", history.canUndo)
         assertFalse(history.canRedo)
         typeEach("", "vremble ")
@@ -203,8 +203,71 @@ class EditHistoryTest {
     fun `the keyboard deleting the whole text is an undo step`() {
         see("")
         typeEach("", "plimbo ")
-        history.observe(FieldState("", 0, 0), keysDeleted = true)
+        history.observe(FieldState("", 0, 0), keysMayHaveEmptied = true)
         assertEquals("plimbo ", undo())
+    }
+
+    @Test
+    fun `an ended step takes nothing more in, and the change after it starts the next`() {
+        see("")
+        typeEach("", "qwip")
+        history.observe(FieldState("qwip", 1, 3)) // "wi" selected
+        history.endStep()
+        history.observe(FieldState("qxp", 2, 2)) // typed over
+        history.observe(FieldState("qxyp", 3, 3)) // and on
+        assertEquals("the selection comes back with the text", FieldState("qwip", 1, 3), history.undo()?.target)
+        assertEquals("", undo())
+    }
+
+    // ------------------------------------------------------------------ the keyboard's own edits
+
+    @Test
+    fun `own edits tell when the keyboard cannot have emptied the field`() {
+        val own = OwnEdits()
+        own.read(FieldState("glorp", 0, 0))
+        own.deleteKey { "" } // at the start: deletes nothing
+        assertFalse(own.mayHaveEmptied)
+        own.read(FieldState("glorp ", 6, 6))
+        own.deleteKey { "glorp " }
+        own.removed(1)
+        assertFalse("two of six characters at most", own.mayHaveEmptied)
+        own.removed(4)
+        assertTrue(own.mayHaveEmptied)
+    }
+
+    @Test
+    fun `typed and deleted composing text is counted, the rest of the field stays`() {
+        val own = OwnEdits()
+        own.read(FieldState("кто ", 4, 4))
+        own.inserted(composing = 0, length = 1)
+        own.inserted(composing = 1, length = 2)
+        own.inserted(composing = 2, length = 1)
+        own.inserted(composing = 1, length = 0)
+        assertFalse("the word typed and deleted again leaves the text before it", own.mayHaveEmptied)
+        own.unknown()
+        assertTrue(own.mayHaveEmptied)
+    }
+
+    @Test
+    fun `a selection the keyboard knows of is what Delete or an insert takes out`() {
+        val own = OwnEdits()
+        own.read(FieldState("שלום", 0, 4))
+        own.deleteKey { error("not read: the selection is what goes") }
+        assertTrue("all of it was selected", own.mayHaveEmptied)
+        own.read(FieldState("שלום", 0, 2))
+        own.inserted(composing = 0, length = 1)
+        assertFalse(own.mayHaveEmptied)
+        own.selectionUnknown()
+        own.deleteKey { "ש" }
+        assertTrue("an unknown selection may be all of it", own.mayHaveEmptied)
+    }
+
+    @Test
+    fun `Delete takes a whole emoji at most`() {
+        val own = OwnEdits()
+        own.read(FieldState("a🦄", 3, 3))
+        own.deleteKey { "a🦄" }
+        assertFalse(own.mayHaveEmptied)
     }
 
     @Test

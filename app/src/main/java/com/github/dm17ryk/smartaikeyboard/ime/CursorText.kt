@@ -36,6 +36,9 @@ class CursorText {
     /** The composing text ends at the cursor: an edit of this key put it there, or the cursor was checked. */
     private var composingAtCursor = false
 
+    /** How many characters of composing text the editor has, as the keyboard's own edits tell: 0 for none, null when not known. */
+    val composingLength: Int? get() = composing
+
     /** True while a key or a selection report is handled: reads are shared. */
     val active: Boolean get() = depth > 0
 

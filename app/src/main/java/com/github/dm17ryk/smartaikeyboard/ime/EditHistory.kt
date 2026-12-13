@@ -83,15 +83,23 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     }
 
     /**
-     * The field read now: a changed text joins the step being made or starts the next one. [keysDeleted]
-     * is false when the keyboard sent nothing since the last read that could take text out: a field
-     * with text that is now empty was then emptied by the app itself (its own Send button), and the
-     * history starts afresh, so Undo never brings back a sent message.
+     * The step being made ends here: the next change starts a new one, and what follows it can join
+     * that (typing over a selection is a step of its own, not more of the word it cuts into).
      */
-    fun observe(state: FieldState, keysDeleted: Boolean = true) {
+    fun endStep() {
+        open = null
+    }
+
+    /**
+     * The field read now: a changed text joins the step being made or starts the next one.
+     * [keysMayHaveEmptied] is false when what the keyboard sent since the last read cannot have taken
+     * all the text out ([OwnEdits]): a field with text that is now empty was then emptied by the app
+     * itself (its own Send button), and the history starts afresh, so Undo never brings back a sent message.
+     */
+    fun observe(state: FieldState, keysMayHaveEmptied: Boolean = true) {
         val now = present
         if (now == null || replaceNext && state.text != now.text) return startFrom(state)
-        if (!keysDeleted && state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
+        if (!keysMayHaveEmptied && state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
         if (state.text == now.text) {
             // A split with no change after it (an action that edited nothing) is over: what is read
             // after an edit was sent always shows it. So is a [fieldReplaced] that replaced nothing
