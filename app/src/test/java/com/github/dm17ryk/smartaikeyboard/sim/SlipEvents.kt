@@ -122,6 +122,7 @@ internal object SlipEvents {
         "DELETE" to KeyUse.DELETE,
         "LANG" to KeyUse.RESET, "LANG_PREV" to KeyUse.RESET, "LANG_NEXT" to KeyUse.RESET,
         "CURSOR_LEFT" to KeyUse.RESET, "CURSOR_RIGHT" to KeyUse.RESET, "DELETE_WORD" to KeyUse.RESET,
+        "CURSOR_UP" to KeyUse.RESET, "CURSOR_DOWN" to KeyUse.RESET,
         "DELETE_FORWARD" to KeyUse.RESET, "SELECT_WORDS" to KeyUse.RESET, "EMOJI" to KeyUse.RESET,
     )
 

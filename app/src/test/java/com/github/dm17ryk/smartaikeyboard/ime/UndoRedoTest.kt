@@ -302,6 +302,79 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `vertical space arrows finish the word as typed before moving and add no undo step`() {
+        val multiline = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        start(corrects = true, inputType = multiline)
+        val session = field("session") as AutocorrectSession
+        val arrows = listOf(
+            SpecialKey.CURSOR_UP to KeyEvent.KEYCODE_DPAD_UP,
+            SpecialKey.CURSOR_DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
+        )
+        for ((key, code) in arrows) {
+            val up = key == SpecialKey.CURSOR_UP
+            val original = if (up) "abc\n" else "\nabc"
+            val destination = if (up) 3 else 7
+            val events = mutableListOf<Pair<Int, Int>>()
+            openField(multiline, original) { target ->
+                // The harness's EditText doesn't handle key events. Model a move to the same column.
+                object : InputConnectionWrapper(target, false) {
+                    override fun sendKeyEvent(event: KeyEvent): Boolean {
+                        events.add(event.action to event.keyCode)
+                        assertEquals(-1, BaseInputConnection.getComposingSpanStart(field.text))
+                        assertEquals("", session.currentWord)
+                        if (event.action == KeyEvent.ACTION_DOWN) setSelection(destination, destination)
+                        return true
+                    }
+                }
+            }
+            assertTrue((field("dyn") as DynamicKeyboardView).cursorLines)
+            if (!up) {
+                field.setSelection(0)
+                settle()
+            }
+            type("fsr")
+            assertEquals("fsr", session.currentWord)
+            assertTrue(BaseInputConnection.getComposingSpanStart(field.text) >= 0)
+            val typed = text()
+            press(DynamicKeyboardView.KeyEvent(special = key))
+            assertEquals(listOf(KeyEvent.ACTION_DOWN to code, KeyEvent.ACTION_UP to code), events)
+            assertEquals(typed, text())
+            assertEquals(destination, field.selectionStart)
+            assertFalse(session.canTakeBack)
+            tapUndo()
+            assertEquals(original, text())
+            tapRedo()
+            assertEquals(typed, text())
+        }
+    }
+
+    @Test
+    fun `vertical space arrows cannot move focus or end composition in a single line`() {
+        start(corrects = true)
+        val events = mutableListOf<Int>()
+        openField(InputType.TYPE_CLASS_TEXT) { target ->
+            object : InputConnectionWrapper(target, false) {
+                override fun sendKeyEvent(event: KeyEvent): Boolean {
+                    events.add(event.keyCode)
+                    return true
+                }
+            }
+        }
+        // The space bar's slide moves by character only here; an arrow that still comes is dropped.
+        assertFalse((field("dyn") as DynamicKeyboardView).cursorLines)
+        type("fsr")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_UP))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_DOWN))
+        assertTrue(events.isEmpty())
+        assertEquals("fsr", (field("session") as AutocorrectSession).currentWord)
+        assertEquals(0, BaseInputConnection.getComposingSpanStart(field.text))
+        assertEquals(3, field.selectionStart)
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_LEFT))
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT), events)
+        assertEquals(-1, BaseInputConnection.getComposingSpanStart(field.text))
+    }
+
+    @Test
     fun `a key that overtakes the read after the app cleared the field does not bring the sent text back`() {
         start()
         type("glorp snibbet ")
