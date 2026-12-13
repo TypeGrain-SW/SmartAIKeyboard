@@ -161,8 +161,12 @@ class ExpectedField {
         selEnd = maxOf(start, end)
     }
 
-    /** performContextMenuAction([id]): Select all, Copy and Cut are known; anything else (a paste) is not. */
-    fun contextMenuAction(id: Int) {
+    /**
+     * performContextMenuAction([id]): Select all, Copy and Cut are known; Paste too when the text on the
+     * clipboard is known ([pasted]): it goes in place of the selection, the cursor after it, as the
+     * editor pastes it. Anything else is not known.
+     */
+    fun contextMenuAction(id: Int, pasted: String? = null) {
         val now = text ?: return if (id == android.R.id.selectAll || id == android.R.id.copy) Unit else unknown()
         when (id) {
             android.R.id.selectAll -> {
@@ -171,6 +175,12 @@ class ExpectedField {
             }
             android.R.id.copy -> Unit
             android.R.id.cut -> deleteKey()
+            android.R.id.paste, android.R.id.pasteAsPlainText -> {
+                if (pasted == null || !composingKnown || composingStart >= 0) return unknown()
+                text = now.substring(0, selStart) + pasted + now.substring(selEnd)
+                selStart += pasted.length
+                selEnd = selStart
+            }
             else -> unknown()
         }
     }

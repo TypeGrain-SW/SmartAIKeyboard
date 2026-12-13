@@ -148,6 +148,22 @@ class KeyEditorReadsTest {
     }
 
     @Test
+    fun `a digit typed over a selection reads the editor once`() {
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('1'))
+        val reads = editor.reads
+        idle()
+        assertEquals("Hello 1", field.text.toString())
+        assertEquals("one read takes the selected text and both sides of it", 1, reads)
+    }
+
+    @Test
     fun `a selection report reads the editor at most once`() {
         type("Hello there")
         val counted = ArrayList<Int>()

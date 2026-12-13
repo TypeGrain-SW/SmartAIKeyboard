@@ -24,6 +24,26 @@ class EditHistoryTest {
     private fun redo(): String? = history.redo()?.target?.text
 
     @Test
+    fun `a letter typed before the same letter is the one undo and redo change`() {
+        history.observe(FieldState("aab", 0, 0))
+        history.observe(FieldState("aaab", 1, 1)) // an "a" typed at the start, before the two there
+        val undo = history.undo()!!
+        assertEquals(TextChange(0, 1, ""), undo.change)
+        val redo = history.redo()!!
+        assertEquals(TextChange(0, 0, "a"), redo.change)
+        // Deleted with Backspace after the last "a": that one comes back, after the cursor's place.
+        history.clear()
+        history.observe(FieldState("aab", 2, 2))
+        history.observe(FieldState("ab", 1, 1))
+        assertEquals(TextChange(1, 1, "a"), history.undo()!!.change)
+        // Deleted forward from the start: the first comes back.
+        history.clear()
+        history.observe(FieldState("aab", 0, 0))
+        history.observe(FieldState("ab", 0, 0))
+        assertEquals(TextChange(0, 0, "a"), history.undo()!!.change)
+    }
+
+    @Test
     fun `nothing to undo or redo in a new field`() {
         assertFalse(history.canUndo)
         assertFalse(history.canRedo)

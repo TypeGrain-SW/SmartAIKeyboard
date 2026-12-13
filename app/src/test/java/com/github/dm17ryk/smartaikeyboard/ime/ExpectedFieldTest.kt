@@ -118,6 +118,20 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a paste of known text goes in place of the selection`() {
+        field.fieldStarted()
+        read("glorp snibbet")
+        field.selectionSet(6, 13)
+        field.contextMenuAction(android.R.id.paste, "plonk")
+        assertEquals(FieldState("glorp plonk", 11, 11), field.state)
+        field.contextMenuAction(android.R.id.pasteAsPlainText, "!")
+        assertEquals(FieldState("glorp plonk!", 12, 12), field.state)
+        field.composed("zib", 1)
+        field.contextMenuAction(android.R.id.paste, "q")
+        assertNull("next to composing text the editor's paste is not worked out", field.state)
+    }
+
+    @Test
     fun `composing text the editor did not take is not known after the read, nor what deleting it does`() {
         field.fieldStarted()
         read("q")

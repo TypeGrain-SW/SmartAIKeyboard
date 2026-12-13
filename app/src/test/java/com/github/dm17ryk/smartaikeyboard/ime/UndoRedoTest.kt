@@ -1,10 +1,15 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.text.InputFilter
 import android.text.InputType
 import android.text.Selection
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -843,27 +848,70 @@ class UndoRedoTest {
     }
 
     @Test
-    fun `undo in an editor that keeps its composing text and refuses to move it writes nothing`() {
+    fun `undo in an editor that reports composing text the keyboard did not put there writes nothing`() {
         start()
-        openField(NO_SUGGESTIONS, text = "plimbo", editor = { RegionRefusingEditor(it) })
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { ComposingIgnoringEditor(it) })
         call("commitEmoji", "🦄")
         settle()
         assertEquals("plimbo🦄", text())
-        // All of it composing; finishComposingText does not end that, and setComposingRegion is refused.
-        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, text().length)
+        // The editor marks all of it as composing text and reports that. It ignores finishComposingText
+        // and setComposingRegion, and says yes to both, as any editor in another app seems to.
+        markComposingAndReport(0, text().length)
         tapUndo()
         assertEquals("plimbo🦄", text())
     }
 
     @Test
-    fun `undo of a correction in an editor that keeps its composing text and refuses to move it writes nothing`() {
+    fun `undo of a correction in an editor that reports composing text the keyboard did not put there writes nothing`() {
         start(corrects = true)
-        openField(InputType.TYPE_CLASS_TEXT, editor = { RegionRefusingEditor(it) })
+        openField(InputType.TYPE_CLASS_TEXT, editor = { ComposingIgnoringEditor(it) })
         type("a fsr ")
         assertEquals("a far ", text())
-        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, text().length)
+        markComposingAndReport(0, text().length)
         tapUndo()
         assertEquals("a far ", text())
+    }
+
+    @Test
+    fun `a paste from the editing panel is an undo step`() {
+        start()
+        type("glorp ")
+        clip("plonk")
+        call("editAction", EditAction.PASTE)
+        settle()
+        assertEquals("glorp plonk", text())
+        tapUndo()
+        assertEquals("glorp ", text())
+    }
+
+    @Test
+    fun `a paste from the editing panel right after the app's Send does not bring the message back`() {
+        start()
+        type("glorp snibbet ")
+        clip("plonk")
+        field.setText("") // the app's Send; its report comes only after the paste
+        call("editAction", EditAction.PASTE)
+        settle()
+        assertEquals("plonk", text())
+        repeat(2) {
+            tapUndo()
+            assertFalse("the sent message does not come back: ${text()}", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `undo of a letter typed before the same letter takes back the typed one`() {
+        start()
+        // One "a" in the field, styled (a link, bold): a tap puts the cursor before it and an "a" is typed.
+        openField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, text = "a")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(0)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(text = "a"))
+        assertEquals("aa", text())
+        tapUndo()
+        assertEquals("a", text())
+        assertTrue("the styled letter stays", field.text.getSpans(0, 1, ForegroundColorSpan::class.java).isNotEmpty())
     }
 
     @Test
@@ -976,10 +1024,26 @@ class UndoRedoTest {
         override fun finishComposingText(): Boolean = true
     }
 
-    /** An editor that keeps its composing text on finishComposingText and refuses setComposingRegion. */
-    private class RegionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+    /**
+     * An editor that ignores finishComposingText and setComposingRegion yet says yes to both: an editor
+     * in another app answers through a connection that returns true once a call is sent.
+     */
+    private class ComposingIgnoringEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun finishComposingText(): Boolean = true
-        override fun setComposingRegion(start: Int, end: Int): Boolean = false
+        override fun setComposingRegion(start: Int, end: Int): Boolean = true
+    }
+
+    /** The editor makes [start] to [end] its composing text by itself and reports it. */
+    private fun markComposingAndReport(start: Int, end: Int) {
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(start, end)
+        service.onUpdateSelection(reportedStart, reportedEnd, reportedStart, reportedEnd, start, end)
+        idle()
+    }
+
+    /** [text] on the clipboard. */
+    private fun clip(text: String) {
+        service.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
+        idle()
     }
 
     /** An editor that gives the text around the cursor but not its whole text (getExtractedText). */

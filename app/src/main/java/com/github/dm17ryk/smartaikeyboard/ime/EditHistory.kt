@@ -19,6 +19,36 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
             if (suffix > 0 && Character.isLowSurrogate(from[from.length - suffix])) suffix--
             return TextChange(prefix, from.length - suffix, to.substring(prefix, to.length - suffix))
         }
+
+        /**
+         * The change from [from] to [to], as [between] finds it, but placed by the cursor: text put in
+         * or taken out next to the same characters ("a" typed before an "a") could be any of them, and
+         * the one at the cursor of the longer text is the one typed or deleted (#381). In a field with
+         * styled text, Undo then takes back the typed letter, not the styled one next to it.
+         */
+        fun between(from: FieldState, to: FieldState): TextChange {
+            val change = between(from.text, to.text)
+            val grows = to.text.length - from.text.length
+            // A replacement has one place only; so has a text that did not change length.
+            if (grows == 0 || (grows > 0) != (change.start == change.end)) return change
+            val longer = if (grows > 0) to else from
+            val shorter = if (grows > 0) from.text else to.text
+            val n = kotlin.math.abs(grows)
+            // Ending at the cursor (typed, or deleted with Backspace), else starting there (deleted forward).
+            for (at in intArrayOf(longer.selEnd - n, longer.selEnd)) {
+                if (at == change.start) return change
+                if (!fitsAt(longer.text, shorter, at, n)) continue
+                return if (grows > 0) TextChange(at, at, to.text.substring(at, at + n)) else TextChange(at, at + n, "")
+            }
+            return change
+        }
+
+        /** [longer] is [shorter] with [n] characters at [at] put in, and they cut no surrogate pair in half. */
+        private fun fitsAt(longer: String, shorter: String, at: Int, n: Int): Boolean {
+            if (at < 0 || at + n > longer.length) return false
+            if (Character.isLowSurrogate(longer[at]) || at + n < longer.length && Character.isLowSurrogate(longer[at + n])) return false
+            return longer.regionMatches(0, shorter, 0, at) && longer.regionMatches(at + n, shorter, at, shorter.length - at)
+        }
     }
 }
 
@@ -122,7 +152,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             if (ends) open = null
             return
         }
-        val change = TextChange.between(now.text, state.text)
+        val change = TextChange.between(now, state)
         val step = open
         future.clear()
         if (!splitNext && step != null && continues(step, change, now.text)) {
@@ -196,7 +226,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         present = target
         open = null
         splitNext = false
-        return Move(now.text, TextChange.between(now.text, target.text), target)
+        return Move(now.text, TextChange.between(now, target), target)
     }
 
     private fun startFrom(state: FieldState) {

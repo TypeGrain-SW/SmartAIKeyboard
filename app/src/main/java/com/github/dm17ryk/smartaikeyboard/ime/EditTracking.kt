@@ -25,6 +25,8 @@ class EditTrackingConnection(
     private val cursorText: CursorText,
     private val expected: ExpectedField,
     private val onEdit: () -> Unit,
+    /** The text a Paste puts in (the clipboard's, as the editor takes it); null when not known. */
+    private val pasteText: () -> String? = { null },
 ) : InputConnectionWrapper(target, false) {
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
         expected.committed(text, newCursorPosition)
@@ -50,7 +52,7 @@ class EditTrackingConnection(
     // The app may change the text on its action (a chat app sends and clears it).
     override fun performEditorAction(editorAction: Int): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.performEditorAction(editorAction) }
     override fun performContextMenuAction(id: Int): Boolean =
-        edit({ expected.contextMenuAction(id); cursorText.unknownEdit() }) { super.performContextMenuAction(id) }
+        edit({ expected.contextMenuAction(id, if (isPaste(id)) pasteText() else null); cursorText.unknownEdit() }) { super.performContextMenuAction(id) }
     override fun commitCompletion(text: CompletionInfo?): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCompletion(text) }
     override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean =
         edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCorrection(correctionInfo) }
@@ -77,6 +79,8 @@ class EditTrackingConnection(
         read { super.getExtractedText(request, flags) }
 
     private inline fun <T> read(block: () -> T): T = timing.editorCall(read = true, block)
+
+    private fun isPaste(id: Int): Boolean = id == android.R.id.paste || id == android.R.id.pasteAsPlainText
 
     /** A key the editor handles its own way; see [keyEventSent]. */
     private fun keyEventSent(event: KeyEvent?) {
