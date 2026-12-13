@@ -1622,7 +1622,7 @@ class LlmKeyboardService : InputMethodService() {
         session.autoCorrectEnabled = strength != AutocorrectStrength.OFF
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
-        correctors.configure(strength.boldness, typingPrefs.personalSuggestions)
+        correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
         reloadDictionaryIfChanged()
     }
 
@@ -1974,7 +1974,8 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun renderSuggestions(word: String, result: Corrector.Result, emoji: String?, phrase: String?) {
         strip?.showEmoji(emoji)
-        val auto = result.autoCorrection?.takeIf { session.autoCorrectEnabled }
+        // What Space commits, so tapping the middle slot does too: "user_paris" stays without capitals (#370).
+        val auto = session.correctionOnSpace(result)
         // Space commits the word in one alphabet when it was typed in two (#245).
         val onSpace = auto ?: result.typed
         val others = result.suggestions.map { it.text }.filter { it != onSpace && it != word }

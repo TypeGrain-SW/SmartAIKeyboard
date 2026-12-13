@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import java.io.File
@@ -53,6 +54,8 @@ class CorrectorRepository(
     @Volatile private var strength = 0.0
     /** False: suggest from the built-in dictionary only, ignoring what was learned about the user. */
     @Volatile private var usePersonal = true
+    /** False: proper nouns stay in the case typed (the user's "Capitalize names" setting, #370). */
+    @Volatile private var capitalizeNames = true
     /** The stamp of the last change to the saved words seen by this keyboard; null before the first look. */
     @Volatile private var dictionaryStamp: Long? = null
 
@@ -72,15 +75,17 @@ class CorrectorRepository(
     fun get(lang: String): Corrector? = if (loadedLang == lang) corrector else null
 
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
-    fun configure(strength: Double, usePersonal: Boolean) {
+    fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true) {
         this.strength = strength
         this.usePersonal = usePersonal
+        this.capitalizeNames = capitalizeNames
         corrector?.let(::applySettings)
     }
 
     private fun applySettings(c: Corrector) {
         c.strength = strength
         c.usePersonal = usePersonal
+        c.capitalizeNames = capitalizeNames
     }
 
     /**
@@ -150,8 +155,12 @@ class CorrectorRepository(
         val abbreviations = "$lang.txt".takeIf { it in context.assets.list(ABBREV_DIR).orEmpty() }?.let { name ->
             context.assets.open("$ABBREV_DIR/$name").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
         } ?: Abbreviations.EMPTY
+        val properNouns = "$lang.txt".takeIf { it in context.assets.list(NAMES_DIR).orEmpty() }?.let { name ->
+            context.assets.open("$NAMES_DIR/$name").bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) }
+        } ?: ProperNouns.EMPTY
         val built = Languages.buildCorrector(
             lang, lexicon, letterRows, shiftKey, bigrams = bigrams, abbreviations = abbreviations, misspellings = misspellings,
+            properNouns = properNouns,
         )
         val personal = loadPersonal(lang, gen)
         val learned = loadLearned(lang, personal, gen)
@@ -278,5 +287,7 @@ class CorrectorRepository(
         const val ABBREV_DIR = "abbrev"
         /** Known misspellings per language: assets/misspell/<lang>.txt (see [Misspellings]). */
         const val MISSPELL_DIR = "misspell"
+        /** Proper nouns per language: assets/names/<lang>.txt (see [ProperNouns], #370). */
+        const val NAMES_DIR = "names"
     }
 }

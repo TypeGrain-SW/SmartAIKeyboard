@@ -54,7 +54,7 @@ internal class SimLanguage(
             shiftKey = TestData.shiftKey(code),
             sentences = lines(File(TestData.resourceDir, "eval/sentences_$code.txt")),
             layoutId = code,
-        ) { TestData.corrector(code) }
+        ) { TestData.corrector(code, withNames = true) }
 
         private fun testOnly(code: String): SimLanguage {
             val dir = File(testDir, code)
@@ -65,7 +65,9 @@ internal class SimLanguage(
                 val lexicon = File(dir, "dict.txt").bufferedReader(Charsets.UTF_8).use { Lexicon.load(it) }
                 val bigrams = File(dir, "bigrams.txt").takeIf { it.isFile }
                     ?.bufferedReader(Charsets.UTF_8)?.use { BigramModel.load(it, lexicon) }
-                Languages.buildCorrector(code, lexicon, rows, shiftKey, bigrams = bigrams)
+                // Proper nouns (#370) when the folder has a list, as the app loads assets/names.
+                val names = TestData.properNouns(File(dir, "names.txt"))
+                Languages.buildCorrector(code, lexicon, rows, shiftKey, bigrams = bigrams, properNouns = names)
             }
         }
 

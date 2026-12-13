@@ -16,9 +16,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Hide, Undo and Redo at the toolbar's end are compact (#388): narrower than the other buttons and close
- * together, the width they save going to the suggestions or the chip; on a narrow screen the wide
- * buttons give up room first.
+ * The toolbar's end group is compact (#388, #395): the grid while the tools are grouped, Hide, Undo and
+ * Redo, narrower than the other buttons and close together, the width they save going to the suggestions
+ * or the chip; on a narrow screen the wide buttons give up room first. The width is [ToolbarView.COMPACT_DP].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
@@ -47,15 +47,35 @@ class ToolbarCompactEndTest {
     }
 
     @Test
-    fun `hide undo and redo are compact and side by side, the other buttons keep their width`() {
+    fun `grid hide undo and redo are compact and side by side`() {
         lay(411)
+        val grid = child("Show tools")
         val hide = child(hideDesc)
         val undo = child(undoDesc)
         val redo = child(redoDesc)
-        for (b in listOf(hide, undo, redo)) assertEquals("${b.contentDescription}", dp(COMPACT_DP), b.width)
+        for (b in listOf(grid, hide, undo, redo)) assertEquals("${b.contentDescription}", dp(COMPACT_DP), b.width)
+        assertEquals(grid.right, hide.left)
         assertEquals(hide.right, undo.left)
         assertEquals(undo.right, redo.left)
-        assertEquals(dp(BUTTON_DP), child("Show tools").width)
+    }
+
+    @Test
+    fun `tool row, the pinned tools and More keep their width`() {
+        child("Show tools").performClick()
+        lay(600)
+        for (b in Tools.DEFAULT_PINNED.map { child(it.description(context)) } + child("Close tools") + child("All tools")) {
+            assertEquals("${b.contentDescription}", dp(BUTTON_DP), b.width)
+        }
+        for (b in listOf(child(hideDesc), child(undoDesc), child(redoDesc))) assertEquals(dp(COMPACT_DP), b.width)
+    }
+
+    @Test
+    fun `tools not grouped, the grid leads the pinned tools and is as wide as they are`() {
+        toolbar.setGrouped(false)
+        lay(600)
+        // Not grouped, the grid opens the tools panel: read as "All tools".
+        assertEquals(dp(BUTTON_DP), child("All tools").width)
+        for (b in listOf(child(hideDesc), child(undoDesc), child(redoDesc))) assertEquals(dp(COMPACT_DP), b.width)
     }
 
     @Test
@@ -66,6 +86,7 @@ class ToolbarCompactEndTest {
         val shown = children().filter { it.visibility != View.GONE }
         val fixed = shown.filter { it !== suggestions }.sumOf { it.width }
         assertEquals(dp(411) - toolbar.paddingLeft - toolbar.paddingRight - fixed, suggestions.width)
+        assertEquals(dp(COMPACT_DP), child("Show tools").width)
         assertEquals(dp(COMPACT_DP), child(undoDesc).width)
         assertEquals(dp(COMPACT_DP), child(redoDesc).width)
     }
@@ -77,14 +98,14 @@ class ToolbarCompactEndTest {
         val clip = child("Paste 6 characters")
         val grabber = children().first()
         // Collapsed: grabber, chip, grid, Hide, Undo, Redo (the emoji chip is gone).
-        val expected = dp(411) - toolbar.paddingLeft - toolbar.paddingRight - grabber.width - dp(BUTTON_DP) - 3 * dp(COMPACT_DP)
+        val expected = dp(411) - toolbar.paddingLeft - toolbar.paddingRight - grabber.width - 4 * dp(COMPACT_DP)
         assertEquals(expected, clip.width)
     }
 
     @Test
     fun `each compact button is hit over the bar's whole height, with no touch delegate reaching a neighbour`() {
         lay(411, heightPx = dp(48))
-        for (b in listOf(child(hideDesc), child(undoDesc), child(redoDesc))) {
+        for (b in listOf(child("Show tools"), child(hideDesc), child(undoDesc), child(redoDesc))) {
             assertEquals("${b.contentDescription}", dp(48), b.height)
             assertNull("${b.contentDescription}", b.touchDelegate)
         }
@@ -144,7 +165,7 @@ class ToolbarCompactEndTest {
     }
 
     private companion object {
-        const val BUTTON_DP = 52
-        const val COMPACT_DP = 36
+        const val BUTTON_DP = ToolbarView.BUTTON_DP
+        const val COMPACT_DP = ToolbarView.COMPACT_DP
     }
 }

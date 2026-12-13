@@ -33,7 +33,8 @@ import kotlin.math.abs
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
  * Undo and Redo (#367) end the row in every state, after what [ToolbarState] lists, so they are always
- * in the same place; right to left they end it on the left. With Hide they are compact (#388), close together.
+ * in the same place; right to left they end it on the left. With Hide, and the grid while the tools are
+ * grouped, they are compact (#388, #395), close together.
  */
 class ToolbarView(context: Context) : LinearLayout(context) {
 
@@ -268,21 +269,21 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         addView(grabber, LayoutParams(dp(GRABBER_DP), LayoutParams.MATCH_PARENT))
         for (item in state.items(pinned, aiVisible)) {
             when (item) {
-                BarItem.Grid -> addView(grid, buttonParams())
-                BarItem.Close -> addView(close, buttonParams())
-                is BarItem.Pin -> pinButtons[item.tool]?.let { addView(it, buttonParams()) }
-                BarItem.More -> addView(more, buttonParams())
+                BarItem.Grid -> addButton(grid)
+                BarItem.Close -> addButton(close)
+                is BarItem.Pin -> pinButtons[item.tool]?.let { addButton(it) }
+                BarItem.More -> addButton(more)
                 BarItem.Clip -> addView(clip, flexParams())
                 BarItem.Notice -> addView(notice, flexParams())
-                BarItem.Emoji -> addView(emoji, buttonParams())
+                BarItem.Emoji -> addButton(emoji)
                 BarItem.Suggestions -> suggestions?.let { addView(it, flexParams()) }
                 BarItem.Fill -> addView(fill, flexParams())
-                BarItem.Hide -> addView(hide, buttonParams(COMPACT_DP))
+                BarItem.Hide -> addButton(hide)
             }
         }
         // Outside the state's items: the same place in every state, the bar's far end (#367).
-        addView(undo, buttonParams(COMPACT_DP))
-        addView(redo, buttonParams(COMPACT_DP))
+        addButton(undo)
+        addButton(redo)
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }
@@ -346,8 +347,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Buttons are [BUTTON_DP] wide when there is room, and the bar's end (Hide, Undo, Redo) [COMPACT_DP]
-     * (#388). On a narrow screen with every pin in use they share what is left after [MIN_FLEX_DP] for the
+     * Buttons are [BUTTON_DP] wide when there is room, and the bar's end group (the grid while the tools
+     * are grouped, Hide, Undo, Redo) [COMPACT_DP] (#388, #395). On a narrow screen with every pin in use they share what is left after [MIN_FLEX_DP] for the
      * chip or the suggestions, so those and Hide always fit: the wide buttons narrow first ([fitWidths]).
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -367,10 +368,15 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    /** A button's width when there is room: [COMPACT_DP] for the bar's end (#388), else [BUTTON_DP]. */
-    private fun widthDp(b: View) = if (b === hide || b === undo || b === redo) COMPACT_DP else BUTTON_DP
+    /**
+     * A button's width when there is room: [COMPACT_DP] for the bar's end group (#388, #395), else
+     * [BUTTON_DP]. The grid is in that group while the tools are grouped; not grouped, it leads the pinned
+     * tools at the bar's start and is as wide as they are.
+     */
+    private fun widthDp(b: View) =
+        if (b === hide || b === undo || b === redo || (b === grid && state.grouped)) COMPACT_DP else BUTTON_DP
 
-    private fun buttonParams(widthDp: Int = BUTTON_DP) = LayoutParams(dp(widthDp), LayoutParams.MATCH_PARENT)
+    private fun addButton(b: View) = addView(b, LayoutParams(dp(widthDp(b)), LayoutParams.MATCH_PARENT))
 
     private fun flexParams() = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
 
@@ -413,20 +419,21 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val BUTTON_DP = 52
         /**
-         * Hide, Undo and Redo at the bar's end (#388): narrower, so their icons sit close together and the
-         * suggestions or the chip get the room; each is still hit over the bar's whole height.
+         * The bar's end group (#388, #395): the grid while the tools are grouped, Hide, Undo and Redo.
+         * Narrower than [BUTTON_DP], so their icons sit close together and the suggestions or the chip get
+         * the room; each is still hit over the bar's whole height. The one value to change for that width.
          */
-        const val COMPACT_DP = 36
+        const val COMPACT_DP = 28
         /** The grabber's width: narrow, so the suggestions and the chip lose little of the row. */
-        const val GRABBER_DP = 24
+        private const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
-        const val MIN_FLEX_DP = 64
-        const val SHOW_TOOLS = "Show tools"
+        private const val MIN_FLEX_DP = 64
+        private const val SHOW_TOOLS = "Show tools"
         /** A greyed-out Undo or Redo: the share of the icon color's alpha kept (Material's disabled 38%). */
-        const val DISABLED_ALPHA = 0.38f
+        private const val DISABLED_ALPHA = 0.38f
     }
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
