@@ -136,10 +136,26 @@ internal fun pastedText(clip: ClipData?): String? {
     return items.joinToString("\n")
 }
 
-/** A key event sent to the editor: plain Delete is worked out where it can be ([ExpectedField.deleteKey]); any other key may change anything. */
+/**
+ * A key event sent to the editor: plain Delete is worked out where it can be ([ExpectedField.deleteKey]);
+ * a key that only moves the cursor or takes text away leaves the text no longer than it was
+ * ([ExpectedField.moveOrDeleteKey]); any other key may change anything.
+ */
 internal fun keyEventSent(expected: ExpectedField, keyCode: Int, metaState: Int = 0) {
-    if (keyCode == KeyEvent.KEYCODE_DEL && metaState == 0) expected.deleteKey() else expected.unknown()
+    when {
+        keyCode == KeyEvent.KEYCODE_DEL && metaState == 0 -> expected.deleteKey()
+        keyCode in MOVE_OR_DELETE_KEYS -> expected.moveOrDeleteKey()
+        else -> expected.unknown()
+    }
 }
+
+/** Keys that move the cursor or the selection, take text away, or only hold a modifier: none puts text in. */
+private val MOVE_OR_DELETE_KEYS = setOf(
+    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+    KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL,
+    KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
+)
 
 /**
  * Where the cursor is, for marking the [count] characters before it as the composing region

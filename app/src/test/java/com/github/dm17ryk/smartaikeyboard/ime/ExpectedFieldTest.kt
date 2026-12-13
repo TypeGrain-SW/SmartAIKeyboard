@@ -118,6 +118,63 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a selection past anything the keyboard's edits can have written shows the field changed, its text known or not`() {
+        field.fieldStarted()
+        read("")
+        // A cursor key: what the editor did with it is not known, but it wrote nothing.
+        keyEventSent(field, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertNull(field.state)
+        field.selectionReported(0, 0)
+        assertFalse(field.changedElsewhere)
+        // The app wrote a draft and put the cursor after it.
+        field.selectionReported(5, 5)
+        assertTrue(field.changedElsewhere)
+        // An insert that went somewhere makes the text that much longer, no more.
+        read("ab")
+        keyEventSent(field, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        field.committed("xy", 1)
+        field.selectionReported(4, 4)
+        assertFalse(field.changedElsewhere)
+        field.selectionReported(5, 5)
+        assertTrue(field.changedElsewhere)
+        // After an edit that may put in any text (an editor action), no selection tells.
+        read("")
+        field.unknown()
+        field.selectionReported(5, 5)
+        assertFalse(field.changedElsewhere)
+    }
+
+    @Test
+    fun `composing text the editor ended is known gone from a report that also moved the cursor`() {
+        field.fieldStarted()
+        read("глорп")
+        field.selectionReported(5, 5, 0, 5) // the app's own composing text
+        assertFalse(field.composingKnownNow)
+        // The editor ends it and moves the cursor in one batch: one report, no composing text in it.
+        assertTrue(field.selectionReported(2, 2))
+        assertTrue(field.composingKnownNow)
+        field.committed("x", 1)
+        assertEquals(FieldState("глxорп", 3, 3), field.state)
+    }
+
+    @Test
+    fun `cut with nothing selected takes nothing away, and is not known where the selection is unsure`() {
+        field.fieldStarted()
+        read("плим")
+        field.contextMenuAction(android.R.id.cut)
+        assertEquals("the editor cuts nothing", FieldState("плим", 4, 4), field.state)
+        assertFalse("a letter the app took meanwhile is not the cut's", field.explains(FieldState("пли", 3, 3)))
+        // A tap moved the selection while an edit was on its way: what is selected now is not sure.
+        read("плим")
+        field.committed("x", 1)
+        field.selectionReported(2, 2)
+        field.contextMenuAction(android.R.id.cut)
+        assertNull(field.state)
+        field.contextMenuAction(android.R.id.copy)
+        assertNull(field.state)
+    }
+
+    @Test
     fun `a delete before a selection is told as the text it took, never with the selection kept`() {
         field.fieldStarted()
         // The second "a" selected (styled, say): a word delete takes the first one, before the selection.

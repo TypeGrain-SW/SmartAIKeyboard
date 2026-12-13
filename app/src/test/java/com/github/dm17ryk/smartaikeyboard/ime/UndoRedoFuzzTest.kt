@@ -405,7 +405,7 @@ class UndoRedoFuzzTest {
      * (a): each character the Undo or Redo put in ([Occ.fresh]) is taken for one taken away where it now
      * stands, and must be one the keyboard's actions took. Where it stands: between the nearest
      * characters still there on either side that are not the same letter (the same letter next to it may
-     * be the one put back: "aa" shows no which) and could not trade places with one taken ([tradesPlaces]).
+     * be the one put back: "aa" shows no which) and could not trade places with one taken ([windowEdge]).
      * Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
      * latest first; it must not be one taken for good (by the app, or before the app last changed the
      * text). One taken for good at that very place before the keyboard took its own gives the same text
@@ -424,11 +424,14 @@ class UndoRedoFuzzTest {
     }
 
     /**
-     * The character at [k] in [shadow] could as well be one of the same letter taken away next to it
-     * (with nothing the field holds between them): the text is the same either way ("ab" taken away and
-     * "a" typed again, or only the "b" taken away), so what was taken on its other side is near too.
+     * Where the window around a character put in stops at [k] in [shadow], a character the field still
+     * holds, reached going [step] (-1 to the left, +1 to the right). It could as well be one of the same
+     * letter taken away beyond it (with nothing the field holds between them): the text is the same
+     * either way ("ab" taken away and "a" typed again, or only the "b" taken away). Then it stands there,
+     * and what was taken between is near too; it still stands between, so nothing beyond it is (#381).
+     * Gives the first index of the window on that side: [k] + 1 when ([step] -1) it keeps its place.
      */
-    private fun tradesPlaces(k: Int): Boolean {
+    private fun windowEdge(k: Int, step: Int): Int {
         val c = shadow[k].c
         // The other half of its emoji (a surrogate pair) goes with it.
         val partner = when {
@@ -437,11 +440,13 @@ class UndoRedoFuzzTest {
             else -> null
         }
         fun between(o: Occ) = o.gone != null || o.fresh || o === partner
-        var j = k - 1
-        while (j >= 0 && between(shadow[j])) { if (shadow[j].gone != null && shadow[j].c == c) return true; j-- }
-        j = k + 1
-        while (j < shadow.size && between(shadow[j])) { if (shadow[j].gone != null && shadow[j].c == c) return true; j++ }
-        return false
+        var stands = k
+        var j = k + step
+        while (j in shadow.indices && between(shadow[j])) {
+            if (shadow[j].gone != null && shadow[j].c == c) stands = j
+            j += step
+        }
+        return stands - step
     }
 
     /**
@@ -480,11 +485,15 @@ class UndoRedoFuzzTest {
             val i = shadow.indexOfFirst { it.gone == null && it.fresh && it !in done }
             if (i < 0) return null
             val put = shadow[i]
-            fun near(k: Int) = shadow[k].let { it.gone != null || it.fresh || it.c == put.c } || tradesPlaces(k)
+            fun near(k: Int) = shadow[k].let { it.gone != null || it.fresh || it.c == put.c }
+            // The window goes past what was taken and the same letters, up to the first other character
+            // the field holds on each side, and past that one only where it could trade places ([windowEdge]).
             var lo = i
             while (lo > 0 && near(lo - 1)) lo--
+            if (lo > 0) lo = windowEdge(lo - 1, -1)
             var hi = i
             while (hi < shadow.size - 1 && near(hi + 1)) hi++
+            if (hi < shadow.size - 1) hi = windowEdge(hi + 1, +1)
             val taken = (lo..hi).map { shadow[it] }.filter { it.gone != null && it.c == put.c }.maxByOrNull { it.at }
                 ?: return "put in '${put.c}', which was never taken away there ${shadowShown()}"
             if (taken.gone == Gone.FORBIDDEN) return "put back '${put.c}', taken away for good (by the app, or before the app last changed the text) ${shadowShown()}"

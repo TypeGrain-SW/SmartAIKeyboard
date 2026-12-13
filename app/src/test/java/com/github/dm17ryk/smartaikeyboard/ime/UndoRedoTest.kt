@@ -1137,6 +1137,56 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `redo puts nothing back once the app wrote and emptied the field after a cursor key`() {
+        start()
+        type("плом")
+        tapUndo()
+        assertEquals("", text())
+        // A cursor key: what the editor did with it is not known, though it wrote nothing.
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_RIGHT))
+        // Before the keyboard reads the field, the app puts its draft back, the cursor after it, then sends it.
+        field.setText("dרaft")
+        field.setSelection(5)
+        report()
+        field.setText("")
+        report()
+        tapRedo()
+        assertEquals("the app changed the field, so nothing is put back", "", text())
+    }
+
+    @Test
+    fun `cut with nothing selected never makes undo put back what the app took just before`() {
+        start()
+        // A field the keyboard types in has the focus; an EditText without it would cut all its text.
+        field.isFocusableInTouchMode = true
+        assertTrue(field.requestFocus())
+        type("plim")
+        // The app shortens the draft; its report comes only after Cut, which then cuts nothing.
+        field.text.delete(3, 4)
+        call("editAction", EditAction.CUT)
+        settle()
+        assertEquals("pli", text())
+        tapUndo()
+        assertEquals("the app's \"m\" is not the keyboard's to put back", "pli", text())
+    }
+
+    @Test
+    fun `typing after the editor ended the app's composing text and moved the cursor in one batch keeps undo`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { ComposingIgnoringEditor(it) })
+        markComposingAndReport(0, 6)
+        // The editor ends the app's composing text and moves the cursor at once: one report.
+        field.onCreateInputConnection(EditorInfo()).finishComposingText()
+        field.setSelection(3)
+        settle()
+        type("zq")
+        assertEquals("plizqmbo", text())
+        assertTrue("the keyboard's letters are known its own", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("plimbo", text())
+    }
+
+    @Test
     fun `a digit typed right after a tap inside a word goes where the tap went, and undo takes it back there`() {
         start()
         openField(NO_SUGGESTIONS, text = "глорп")

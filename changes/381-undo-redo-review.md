@@ -33,6 +33,9 @@ Test:
 - With English and Russian on, type "a tеh " with a Russian "е" (corrected to "a the "), then tap Undo: "tеh" comes back as typed, with the Russian "е", never as a Latin "teh".
 - Type a word, tap Undo, then let the app put text in and clear the field (a draft it sends at once): Redo puts nothing back.
 - In an app that puts its own emoji or text in at the cursor and keeps it underlined, type a word and tap Undo: Undo writes nothing, or takes back only the typed word; it never moves a letter or takes the app's text.
+- With nothing selected, tap Cut in the editing panel right as the app shortens the draft: Undo never puts back what the app took away. Cut with nothing selected changes nothing.
+- Type a word, tap Undo, press an arrow key, then let the app put a draft in and send it at once: Redo puts nothing back.
+- In an app that underlines its own text, once it ends that and moves the cursor at the same time, type a word: Undo takes it back.
 
 Watch for:
 - A sent message coming back after Undo.
