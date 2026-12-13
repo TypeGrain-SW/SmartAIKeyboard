@@ -25,6 +25,7 @@ Test:
 - Put an emoji in with the app's own emoji button (not the keyboard's) and type a word: Undo takes back the word, never the app's emoji, and goes back no further.
 - Select a few words and type a digit over them: no slow key.
 - In "x1", tap between "x" and "1" and type "1" at once, as fast as you can: Undo takes back the typed "1" or is greyed out, and never the "1" that was there. Do it again with a tap at the start of the message right after the "1". Do the same after selecting a word with a long press, and after dragging the cursor handle.
+- In "111" with the first "1" bold, put the cursor after it and type "1", tap at the start, wait a moment, tap after the second "1" and type "1": Undo takes back that "1", and the bold one stays. Do it again with Undo right after the last "1".
 - In "aa" with the second "a" bold, select that "a" and slide left from Delete (or press the word Delete): the first "a" goes; Undo puts it back before the bold one, which stays bold and selected.
 - Type a message, send it with the app's Send button while it puts a reply text in, and press the word Delete at once: Undo never brings the sent text back.
 

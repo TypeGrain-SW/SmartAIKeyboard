@@ -114,6 +114,37 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a report of a selection the keyboard's edits made before the last read may be a tap there`() {
+        field.fieldStarted()
+        read("111", 1)
+        field.committed("1", 1) // the editor's report of (2, 2) is on its way
+        field.unknown() // Left twice, as key events
+        read("1111", 0) // read before any report came
+        // A tap at 2: the report cannot be told from the late one of the "1" typed, so it is not taken for it.
+        assertTrue("the next key reads the field first", field.selectionReported(2, 2))
+        assertEquals(FieldState("1111", 2, 2), field.state)
+        assertFalse(field.placementSure)
+        // With other letters, the text alone tells nothing either: the next key goes where the tap went.
+        field.fieldStarted()
+        read("глп", 1)
+        field.committed("x", 1)
+        field.unknown()
+        read("гxлп", 0)
+        assertTrue(field.selectionReported(2, 2))
+        field.committed("ш", 1)
+        assertEquals(FieldState("гxшлп", 3, 3), field.state)
+        // A report of what the read saw: all came, and older ones no longer stand for the keyboard's.
+        field.fieldStarted()
+        read("111", 1)
+        field.committed("1", 1)
+        field.unknown()
+        read("1111", 0)
+        assertFalse(field.selectionReported(0, 0))
+        assertTrue(field.placementSure)
+        assertTrue("a tap at 2 after that is a tap", field.selectionReported(2, 2))
+    }
+
+    @Test
     fun `a selection moved while the keyboard's edit is on its way leaves where it went unsure`() {
         field.fieldStarted()
         read("x1")

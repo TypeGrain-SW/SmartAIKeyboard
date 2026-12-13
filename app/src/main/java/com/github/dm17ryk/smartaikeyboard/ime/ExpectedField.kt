@@ -43,6 +43,13 @@ class ExpectedField {
     private val sentSelections = ArrayDeque<Pair<Int, Int>>()
 
     /**
+     * Selections of [sentSelections] still to be reported when the field was last read, oldest first.
+     * The read told where the selection is since; a late report of one of them cannot be told from a
+     * tap there, so it is not taken for the keyboard's own ([selectionReported]).
+     */
+    private val readPast = ArrayDeque<Pair<Int, Int>>()
+
+    /**
      * False when the selection was moved by the user or the app while edits of the keyboard were on
      * their way to the editor: they may have gone where the cursor went instead of where [change] has
      * them, and the text may not tell (a "1" typed before or after a "1"). False too when the edits
@@ -66,6 +73,7 @@ class ExpectedField {
         deletedFrom = null
         change = null
         sentSelections.clear()
+        readPast.clear()
         placementSure = true
         noComposing()
         composingKnown = true
@@ -77,7 +85,12 @@ class ExpectedField {
      * handles, a word selected, the app's own setSelection): the keyboard's next edit goes there, so it
      * is modelled there at once, before the read due (#381). Edits still on their way then may have
      * gone there too ([placementSure]). True when it moved the selection of a known field so: the
-     * step being made ends there.
+     * step being made ends there, and the next key reads the field first.
+     *
+     * A selection the keyboard's edits made before the field was last read ([readPast]) is not taken
+     * for theirs: the read already told where the selection went since, so the report is late or a tap
+     * that landed there. Neither can be told, so it is taken as a move, and where edits on their way
+     * went is unsure.
      *
      * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
      * the keyboard's edits arrived, composing text where they left none means the editor kept it (one
@@ -88,6 +101,8 @@ class ExpectedField {
         val reported = minOf(start, end) to maxOf(start, end)
         val i = sentSelections.indexOf(reported)
         if (i >= 0) {
+            // Reports come in order: those of selections from before the read will not come any more.
+            readPast.clear()
             if (i == sentSelections.lastIndex) composingSeen(composingStart, composingEnd)
             repeat(i + 1) { sentSelections.removeFirst() }
             return false
@@ -96,8 +111,14 @@ class ExpectedField {
         if (now != null && reported.first == selStart && reported.second == selEnd) {
             // Where the keyboard's edits left it (a report of composing text ended, say): all arrived.
             sentSelections.clear()
+            readPast.clear()
             composingSeen(composingStart, composingEnd)
             return false
+        }
+        val late = readPast.indexOf(reported)
+        if (late >= 0) {
+            placementSure = false
+            repeat(late + 1) { readPast.removeFirst() }
         }
         if (sentSelections.isNotEmpty()) {
             placementSure = false
@@ -145,6 +166,10 @@ class ExpectedField {
         deletedFrom = null
         change = null
         placementSure = true
+        // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
+        readPast.addAll(sentSelections)
+        sentSelections.clear()
+        while (readPast.size > MAX_SENT_SELECTIONS) readPast.removeFirst()
         if (read != null) {
             selStart = read.selStart
             selEnd = read.selEnd

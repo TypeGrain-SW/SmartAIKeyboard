@@ -1023,6 +1023,70 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a tap where the keyboard's last edit left the cursor, after the field was read elsewhere, is where the next digit goes`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "111")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(1)
+        report()
+        settle()
+        // A "1" typed, the cursor moved to the start, and the field read before the editor reported either.
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        field.setSelection(0)
+        pause()
+        // Then a tap at 2, where the "1" left the cursor: the editor reports only that.
+        field.setSelection(2)
+        service.onUpdateSelection(1, 1, 2, 2, -1, -1)
+        reportedStart = 2
+        reportedEnd = 2
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        settle()
+        assertEquals("11111", text())
+        tapUndo()
+        assertEquals("1111", text())
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled first digit stays", 0, field.text.getSpanStart(styled))
+    }
+
+    @Test
+    fun `a tap where the keyboard's last edit left the cursor, after the field was read elsewhere, then a digit and Undo at once`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "111")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(1)
+        report()
+        settle()
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        field.setSelection(0)
+        pause()
+        field.setSelection(2)
+        service.onUpdateSelection(1, 1, 2, 2, -1, -1)
+        reportedStart = 2
+        reportedEnd = 2
+        // The digit, and Undo before the editor reports the digit.
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        tapUndo()
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled first digit stays: ${text()}", 0, field.text.getSpanStart(styled))
+        assertEquals("1", field.text.subSequence(0, 1).toString())
+    }
+
+    @Test
+    fun `a digit typed right after a tap inside a word goes where the tap went, and undo takes it back there`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "глорп")
+        field.setSelection(2)
+        report()
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "7"))
+        settle()
+        assertEquals("гл7орп", text())
+        assertTrue("the history is kept", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("глорп", text())
+        assertEquals(2, Selection.getSelectionStart(field.text))
+    }
+
+    @Test
     fun `a word deleted before a selected letter the same as it comes back where it was, the selection on the styled one`() {
         start()
         openField(NO_SUGGESTIONS, text = "aa")
@@ -1132,6 +1196,11 @@ class UndoRedoTest {
     /** The editor's report of what changed, then a pause. */
     private fun settle() {
         report()
+        pause()
+    }
+
+    /** The keyboard's pause, its read of the field included, with no report from the editor. */
+    private fun pause() {
         idle()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PAUSE_MS))
         idle()
