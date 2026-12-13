@@ -31,7 +31,8 @@ class ProperNouns(entries: List<Entry>) {
      * - A correction that is a name gets its capitals ("pariss" -> "Paris"); so does the typed word
      *   itself when nothing replaces it ("paris" -> "Paris"), which then leads the suggestions.
      * - A name that is also an ordinary word ("turkey"), or one the user kept in lower case, is
-     *   offered second, the last place the strip always shows, and never put in.
+     *   offered second, the last place the strip always shows, and never put in. A correction to a
+     *   name the user kept ("parsi" -> "paris") is put in without the capitals, and the name offered.
      * - Only a word typed in lower case, or with a capital first letter alone, is changed: one typed
      *   all in capitals ("PARIS") or with capitals of its own ("PaRis") stays as typed.
      */
@@ -39,14 +40,17 @@ class ProperNouns(entries: List<Entry>) {
         if (byKey.isEmpty()) return result
         val typed = result.typed
         val auto = result.autoCorrection
-        val named = auto?.let(::named)
+        // The correction is a name the user keeps in lower case: the fix goes in, the name is offered.
+        val keptName = auto?.takeIf { kept(it.lowercase()) }?.let(::named)
+        val named = auto?.takeIf { keptName == null }?.let(::named)
         val own = if (auto == null) lookup(typed)?.takeIf { written(typed, it) != null } else null
         val sure = own?.takeIf { !it.ambiguous && !kept(typed.lowercase()) }?.let { written(typed, it) }
-        val suggestions = result.suggestions.map { s -> named(s.text)?.let { s.copy(text = it) } ?: s }
+        val suggestions = result.suggestions.map { s -> named(s.text, kept)?.let { s.copy(text = it) } ?: s }
             .distinctBy { it.text }
         val shown = when {
             sure != null -> (listOf(Corrector.Suggestion(sure, 0.0, 0.0, Corrector.Kind.CORRECTION)) + suggestions.filter { it.text != sure })
             own != null -> offered(suggestions, written(typed, own)!!)
+            keptName != null -> offered(suggestions, keptName)
             else -> suggestions
         }.take(maxResults)
         val replaced = sure ?: named ?: auto
@@ -61,6 +65,9 @@ class ProperNouns(entries: List<Entry>) {
 
     /** [word] written as the name it is, when it is one that is put in by itself; null otherwise. */
     private fun named(word: String): String? = lookup(word)?.takeIf { !it.ambiguous }?.let { written(word, it) }
+
+    /** [named], unless the user keeps [word] in lower case ([kept]): then [word] stays as it is. */
+    private fun named(word: String, kept: (String) -> Boolean): String? = named(word)?.takeIf { !kept(word.lowercase()) }
 
     /** [suggestions] with [form] second ([OFFERED_AT]), unless it is among the first two already. */
     private fun offered(suggestions: List<Corrector.Suggestion>, form: String): List<Corrector.Suggestion> {

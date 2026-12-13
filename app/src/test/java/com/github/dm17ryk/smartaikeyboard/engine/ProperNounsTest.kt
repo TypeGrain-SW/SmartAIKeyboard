@@ -148,6 +148,46 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `unit names that are also people's names are only offered`() {
+        // "a force of one newton", "a field of one tesla": unit names are written in lower case.
+        val units = mapOf(
+            "en" to listOf(
+                "ampere", "amperes", "volt", "volts", "watt", "watts", "joule", "joules", "kelvin", "kelvins",
+                "hertz", "pascal", "pascals", "ohm", "ohms", "coulomb", "coulombs", "henry", "henries", "henrys",
+                "weber", "webers", "siemens", "tesla", "teslas", "newton", "newtons", "farad", "farads",
+                "gray", "grays", "sievert", "sieverts", "becquerel", "becquerels", "gauss", "curie", "curies",
+            ),
+            "ru" to listOf(
+                "ампер", "ампера", "амперов", "вольт", "вольта", "ватт", "ватта", "джоуль", "джоуля", "джоулей",
+                "кельвин", "кельвина", "герц", "герца", "паскаль", "паскаля", "ом", "ома", "кулон", "кулона",
+                "генри", "вебер", "вебера", "сименс", "тесла", "теслы", "ньютон", "ньютона", "ньютонов",
+                "фарад", "фарада", "грей", "грея", "зиверт", "зиверта", "беккерель", "беккереля", "гаусс",
+                "гаусса", "кюри",
+            ),
+        )
+        for ((lang, words) in units) {
+            val list = TestData.properNouns(lang)
+            for (word in words) {
+                val entry = list.lookup(word)
+                assertTrue("$lang: $word is put in by itself", entry == null || entry.ambiguous)
+            }
+        }
+        for ((lang, word, before) in listOf(
+            Triple("en", "newton", "one"), Triple("en", "tesla", "one"), Triple("en", "henry", "one"), Triple("en", "curie", "one"),
+            Triple("ru", "ньютон", "один"), Triple("ru", "ньютона", "два"), Triple("ru", "генри", "один"), Triple("ru", "кюри", "один"),
+        )) {
+            assertTrue("$word is listed", TestData.properNouns(lang).lookup(word) != null)
+            val auto = (if (lang == "en") en else ru).correct(word, before).autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+        // Still one tap away for the people: Newton's laws, Nikola Tesla.
+        assertTrue("Newton" in shownOnStrip(en.correct("newton", "isaac")))
+        // Names that are no unit stay names; so do the scales written with a capital.
+        assertEquals("Celsius", en.correct("celsius", "degrees").autoCorrection)
+        assertEquals("Einstein", en.correct("einstein", "albert").autoCorrection)
+    }
+
+    @Test
     fun `adjectives that are part of names are ordinary words on their own, only offered`() {
         for (word in listOf("южную", "северную", "соединённых", "объединенных", "млечный", "полярную", "нобелевской")) {
             val result = ru.correct(word, "на")
@@ -226,6 +266,16 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `a typo of a name kept in lower case is corrected without the capitals`() {
+        val c = TestData.corrector("en", withNames = true)
+        c.addUserWord("paris", WordSource.UNDO)
+        val result = c.correct("parsi", "in")
+        assertEquals("the spelling fix stays", "paris", result.autoCorrection)
+        assertFalse(result.capitalized)
+        assertTrue("the name is still offered", "Paris" in shownOnStrip(result))
+    }
+
+    @Test
     fun `undoing a capitalisation keeps the word in lower case from then on`() {
         val c = TestData.corrector("en", withNames = true)
         val editor = Editor()
@@ -238,6 +288,9 @@ class ProperNounsTest {
         assertEquals("in paris", editor.toString())
         type(" and paris ")
         assertEquals("in paris and paris ", editor.toString())
+        // A typo of it later is corrected, still without the capitals taken back.
+        type("or parsi ")
+        assertEquals("in paris and paris or paris ", editor.toString())
         // Still offered on the strip, so it is one tap away.
         assertTrue("Paris" in shownOnStrip(c.correct("paris", "and")))
     }
@@ -315,6 +368,31 @@ class ProperNounsTest {
         assertEquals("Paris 2024 ", typeEnglish("paris 2024 ").first)
         assertEquals("It was Paris. 2024 was ", typeEnglish("It was paris. 2024 was ").first)
         assertEquals("in 2024 Paris ", typeEnglish("in 2024 paris ").first)
+    }
+
+    @Test
+    fun `the strip's middle word for a word in an identifier is what Space commits`() {
+        // LlmKeyboardService.renderSuggestions shows session.correctionOnSpace in the middle slot.
+        val c = TestData.corrector("en", withNames = true)
+        for ((text, expected) in listOf(
+            "user_paris" to null, "visit.paris" to null, "user_pariss" to "paris", "visit.londno" to "london",
+            "in paris" to "Paris", "in parsi" to "Paris",
+        )) {
+            val editor = Editor()
+            val session = AutocorrectSession(editor) { c }
+            text.forEach {
+                when {
+                    it == ' ' -> session.onSpace()
+                    it.isLetter() -> session.onLetter(it.toString())
+                    else -> session.onSeparator(it.toString())
+                }
+            }
+            val typed = session.unmixed(session.currentWord)
+            val onStrip = session.correctionOnSpace(c.correct(typed, session.contextWord(), session.currentTouches()))
+            assertEquals(text, expected, onStrip)
+            session.onSpace()
+            assertEquals(text, text.substringBeforeLast(typed) + (onStrip ?: typed) + " ", editor.toString())
+        }
     }
 
     @Test
@@ -472,6 +550,14 @@ class ProperNounsTest {
         assertNull(kept.autoCorrection)
         assertEquals(Corrector.Kept.KNOWN, kept.kept)
         assertEquals(listOf("zorvanian", "Zorvania"), kept.suggestions.map { it.text })
+    }
+
+    @Test
+    fun `a correction to a made-up name the user kept in lower case keeps the fix, not the capitals`() {
+        val r = madeUp.apply(result("zorvanai", "zorvania", "zorvania", "zorvanian"), 3) { it == "zorvania" }
+        assertEquals("zorvania", r.autoCorrection)
+        assertFalse(r.capitalized)
+        assertEquals(listOf("zorvania", "Zorvania", "zorvanian"), r.suggestions.map { it.text })
     }
 
     @Test

@@ -50,6 +50,8 @@ How a word is judged:
     noun often is; the name's own forms cannot tell, as Tatoeba writes far more about Bob than beans.
   - OFFER_ONLY also lists, by hand, names that are everyday words outside Tatoeba's sentences
     ("valentine", "titan", "кубы", "лили"): Tatoeba writes them almost only as names.
+  - UNITS lists the units named after people ("newton", "tesla", "henry", "ньютон"): written in
+    lower case as units, so only offered, whatever the counts.
 
 Per-language rules need no code: English capitalises weekdays, months, languages and nationalities,
 and Tatoeba's English does too; Russian writes them in lower case, so they never qualify. German
@@ -115,6 +117,39 @@ OFFER_ONLY = {
         'лили',       # "лили воду" (poured)
         'стрелец',    # an archer; the sign
         'медведицу',  # a she-bear; Большую Медведицу
+    },
+}
+# Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
+# "сила в один ньютон"), so only offered, whatever the counts (Tatoeba writes about Newton and Tesla,
+# not units). The SI units and the common older ones (gauss, curie), with their plural forms. Not the
+# scales written with a capital ("degrees Celsius", "градусов Цельсия"); German writes every noun,
+# unit names too, with a capital, so it has none.
+UNITS = {
+    'en': {
+        'ampere', 'amperes', 'volt', 'volts', 'watt', 'watts', 'joule', 'joules', 'kelvin', 'kelvins',
+        'hertz', 'pascal', 'pascals', 'ohm', 'ohms', 'coulomb', 'coulombs', 'henry', 'henries', 'henrys',
+        'weber', 'webers', 'siemens', 'tesla', 'teslas', 'newton', 'newtons', 'farad', 'farads',
+        'gray', 'grays', 'sievert', 'sieverts', 'becquerel', 'becquerels', 'gauss', 'curie', 'curies',
+    },
+    'ru': {
+        'ампер', 'ампера', 'амперу', 'ампером', 'ампере', 'амперы', 'амперов',
+        'вольт', 'вольта', 'вольту', 'вольтом', 'вольте', 'вольты', 'вольтов',
+        'ватт', 'ватта', 'ватту', 'ваттом', 'ватте', 'ватты', 'ваттов',
+        'джоуль', 'джоуля', 'джоулю', 'джоулем', 'джоуле', 'джоули', 'джоулей',
+        'кельвин', 'кельвина', 'кельвину', 'кельвином', 'кельвине', 'кельвины', 'кельвинов',
+        'герц', 'герца', 'герцу', 'герцем', 'герце', 'герцы', 'герцев',
+        'паскаль', 'паскаля', 'паскалю', 'паскалем', 'паскале', 'паскали', 'паскалей',
+        'ом', 'ома', 'ому', 'омом', 'оме', 'омы', 'омов',
+        'кулон', 'кулона', 'кулону', 'кулоном', 'кулоне', 'кулоны', 'кулонов',
+        'генри', 'сименс', 'сименса', 'сименсу', 'сименсом', 'сименсе', 'кюри',
+        'вебер', 'вебера', 'веберу', 'вебером', 'вебере', 'веберы', 'веберов',
+        'тесла', 'теслы', 'тесле', 'теслу', 'теслой', 'тесл',
+        'ньютон', 'ньютона', 'ньютону', 'ньютоном', 'ньютоне', 'ньютоны', 'ньютонов',
+        'фарад', 'фарада', 'фараду', 'фарадом', 'фараде', 'фарады', 'фарадов',
+        'грей', 'грея', 'грею', 'греем', 'грее', 'греи', 'греев',
+        'зиверт', 'зиверта', 'зиверту', 'зивертом', 'зиверте', 'зиверты', 'зивертов',
+        'беккерель', 'беккереля', 'беккерелю', 'беккерелем', 'беккереле', 'беккерели', 'беккерелей',
+        'гаусс', 'гаусса', 'гауссу', 'гауссом', 'гауссе', 'гауссы', 'гауссов',
     },
 }
 # Russian case endings of a noun like "том": a form is the stem plus one of them (see the docstring).
@@ -196,7 +231,9 @@ def plural_ordinary(lang, key, capital, lower):
 
 
 def offer_only(lang, key, rank, capital, lower):
-    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, ADJECTIVE_*, DECLINED_*, PLURAL_*."""
+    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, UNITS, ADJECTIVE_*, DECLINED_*, PLURAL_*."""
+    if key in UNITS.get(lang, set()):
+        return True
     if key in KEEP_NAME.get(lang, set()):
         return False
     if key in OFFER_ONLY.get(lang, set()):

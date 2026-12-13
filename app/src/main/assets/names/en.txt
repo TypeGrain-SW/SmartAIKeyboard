@@ -563,7 +563,7 @@ Croatian
 Cuba
 Cuban
 Cupid ?
-Curie
+Curie ?
 Cushing
 Cuthbert
 Cyclops
@@ -991,7 +991,7 @@ Helena
 Helsinki
 Henoch
 Henri
-Henry
+Henry ?
 Heracles
 Herbert
 Hercules
@@ -1711,7 +1711,7 @@ Newcastle
 Newfoundland
 Newport
 Newsom
-Newton
+Newton ?
 Newtonian
 Niagara
 Nicaragua
@@ -2311,7 +2311,7 @@ Telugu
 Tennessee
 Teresa
 Terry
-Tesla
+Tesla ?
 Tetris
 Texan
 Texas

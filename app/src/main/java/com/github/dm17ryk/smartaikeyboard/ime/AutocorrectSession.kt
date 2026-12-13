@@ -760,13 +760,23 @@ class AutocorrectSession(
     /**
      * The corrector's word for [typed] ([result]), less the name's capitals when the word is part of an
      * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays. Null when nothing
-     * is left to change. Used for words checked as they finish and those checked late (#285) alike.
+     * is left to change. Used for words checked as they finish, those checked late (#285) and the
+     * suggestion strip ([correctionOnSpace]) alike.
      */
     private fun autoCorrection(result: Corrector.Result, typed: String, identifier: Boolean): String? {
         val auto = result.autoCorrection ?: return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
     }
+
+    /**
+     * What Space would put in for the word being typed, given the corrector's [result] for it; null
+     * to keep it as typed. The suggestion strip's middle word (LlmKeyboardService.renderSuggestions),
+     * so it shows what Space commits: a word glued to an identifier before it ("user_paris",
+     * "visit.paris") gets the spelling fix without the name's capitals ([autoCorrection], #370).
+     */
+    fun correctionOnSpace(result: Corrector.Result): String? =
+        autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
     private fun continuesIdentifier(next: String): Boolean =
