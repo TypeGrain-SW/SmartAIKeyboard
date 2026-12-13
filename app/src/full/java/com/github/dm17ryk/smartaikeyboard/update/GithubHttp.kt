@@ -11,7 +11,7 @@ import java.net.URL
  * token) and the release updates (#335, with no token at all: the public repository's releases need
  * none). GitHub's redirects (#307) are followed by hand, the same request sent again to the new
  * address; the token and GitHub's headers go only to https://api.github.com ([GithubRedirect.sendsToken]),
- * never to the storage a release asset is served from.
+ * never to the storage a release asset is served from. A redirect to plain http stops the request (#363).
  */
 class GithubHttp(private val token: String?) {
 
@@ -80,7 +80,7 @@ class GithubHttp(private val token: String?) {
             if (!GithubRedirect.isRedirect(code)) return conn
             val next = GithubRedirect.next(target, conn.getHeaderField("Location"))
             conn.disconnect()
-            target = next ?: throw IOException("GitHub answered $code without a new address")
+            target = next ?: throw IOException("GitHub answered $code without a new https address")
         }
         throw IOException("GitHub redirected more than ${GithubRedirect.MAX} times")
     }

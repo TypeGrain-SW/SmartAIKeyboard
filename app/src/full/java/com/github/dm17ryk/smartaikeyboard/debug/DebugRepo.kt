@@ -60,7 +60,8 @@ object DebugRepo {
  * GitHub's redirects (#307): a moved or renamed repository answers its old address with 301 or 307
  * (and a release asset with 302, to its storage). The request is repeated at the new address, the
  * token only ever to https://api.github.com: never to another host, such as the storage an asset
- * download goes to, and never over plain http.
+ * download goes to, and never over plain http. A redirect to plain http is not followed at all (#363):
+ * every request, with a token or without, stays on https.
  */
 object GithubRedirect {
     /** How many redirects one request follows before it gives up. */
@@ -70,7 +71,10 @@ object GithubRedirect {
 
     fun isRedirect(code: Int): Boolean = code in CODES
 
-    /** Where a redirect from [from] with the Location header [location] leads; null when it leads nowhere usable. */
+    /**
+     * Where a redirect from [from] with the Location header [location] leads; null when it leads
+     * nowhere usable: no address, or one that is not https (plain http included, #363).
+     */
     fun next(from: URL, location: String?): URL? {
         if (location.isNullOrBlank()) return null
         val to = try {
@@ -78,7 +82,7 @@ object GithubRedirect {
         } catch (e: MalformedURLException) {
             return null
         }
-        return to.takeIf { it.protocol == "https" || it.protocol == "http" }
+        return to.takeIf { it.protocol == "https" }
     }
 
     /** Whether a request to [url] may carry the GitHub token: https to api.github.com on its own port only. */

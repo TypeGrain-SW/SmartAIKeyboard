@@ -41,6 +41,22 @@ class GithubRedirectTest {
     }
 
     @Test
+    fun `a redirect to plain http is refused (#363)`() {
+        assertNull(GithubRedirect.next(old, "http://api.github.com/repositories/123/contents/x"))
+        assertNull(GithubRedirect.next(old, "HTTP://objects.githubusercontent.com/a?sig=1"))
+        assertNull(GithubRedirect.next(URL("${DebugRepo.API}/releases/assets/1"), "http://release-assets.githubusercontent.com/x"))
+    }
+
+    @Test
+    fun `https redirects to GitHub's hosts are still followed`() {
+        listOf(
+            "https://api.github.com/repositories/123/contents/x",
+            "https://objects.githubusercontent.com/github-production-release-asset/1/2?sig=1",
+            "https://release-assets.githubusercontent.com/x",
+        ).forEach { assertEquals(it, URL(it), GithubRedirect.next(old, it)) }
+    }
+
+    @Test
     fun `the token goes to the API over https`() {
         assertTrue(GithubRedirect.sendsToken(old))
         assertTrue(GithubRedirect.sendsToken(URL("https://API.GitHub.com/repositories/123")))

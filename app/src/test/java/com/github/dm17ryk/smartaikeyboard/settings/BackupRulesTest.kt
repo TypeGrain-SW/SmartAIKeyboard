@@ -55,6 +55,9 @@ class BackupRulesTest {
         "sharedpref:${FeedbackPrefs.FILE}.xml",
         // The recent own instructions typed in Fix & style (#328).
         "sharedpref:${StylePanelController.OWN_PREFS}.xml",
+        // The release updater's state (#335, #363): this phone's last check, the version it found and
+        // whether it takes beta builds. Only builds with the updater write it; a new phone starts afresh.
+        "sharedpref:${SettingsReset.RELEASE_UPDATES_FILE}.xml",
     )
 
     @Test

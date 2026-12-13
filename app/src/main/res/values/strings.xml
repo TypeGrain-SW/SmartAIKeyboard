@@ -85,7 +85,7 @@
 
     <!-- Settings > On-device AI > Translation language packs (#199) -->
     <string name="packs_title">Translation language packs</string>
-    <string name="packs_about">The Translate panel uses Google ML Kit for the languages it covers. Each language needs a pack of about %1$d MB, downloaded from Google only when you tap Download, here or in the panel. English is built in. The translation itself runs on the phone. ML Kit starts only once you open the Translate panel or tap Download here; from then on it sends Google usage and diagnostics data (not your text). See Privacy in the README.</string>
+    <string name="packs_about">The Translate panel uses Google ML Kit for the languages it covers. Each language needs a pack of about %1$d MB, downloaded from Google only when you tap Download, here or in the panel. English is built in. The translation itself runs on the phone. ML Kit first starts when you open the Translate panel or tap Download here. After that, opening this page starts it too, to list the packs on the phone (also when your settings came from a backup of a phone where it ran). Once started, it sends Google usage and diagnostics data (not your text). See Privacy in the README.</string>
     <string name="packs_wifi_only">Download only on Wi-Fi</string>
     <string name="packs_search_hint">Search languages</string>
     <string name="packs_reading">Reading the list…</string>
