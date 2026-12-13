@@ -1155,6 +1155,59 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a second undo after the undo of a correction takes back the typed word, never the styled one after it`() {
+        start(corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT, text = "a fsr")
+        val styled = ForegroundColorSpan(Color.RED)
+        field.text.setSpan(styled, 2, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(2)
+        settle()
+        type("fsr ")
+        assertEquals("a far fsr", text())
+        tapUndo()
+        assertEquals("a fsrfsr", text())
+        tapUndo()
+        assertEquals("a fsr", text())
+        assertEquals("the styled \"fsr\" stays", 2 to 5, field.text.getSpanStart(styled) to field.text.getSpanEnd(styled))
+    }
+
+    @Test
+    fun `typing after the app's composing text ended while the text was not known keeps undo`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { ComposingIgnoringEditor(it) })
+        markComposingAndReport(0, 6)
+        // A cursor key; the editor ends the app's composing text as the cursor goes, reported before any read.
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.CURSOR_LEFT))
+        field.onCreateInputConnection(EditorInfo()).finishComposingText()
+        field.setSelection(5)
+        report()
+        pause()
+        type("zq")
+        assertEquals("plimbzqo", text())
+        assertTrue("the keyboard's letters are known its own", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("plimbo", text())
+    }
+
+    @Test
+    fun `redo puts nothing back once the app wrote its draft as composing text, the cursor where it was`() {
+        start()
+        type("zemo")
+        tapUndo()
+        assertEquals("", text())
+        // The app puts its draft back as composing text with the cursor at its start: only the composing
+        // text is reported changed. Then it sends the draft.
+        field.setText("zemo")
+        field.setSelection(0)
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, 4)
+        service.onUpdateSelection(0, 0, 0, 0, 0, 4)
+        field.setText("")
+        service.onUpdateSelection(0, 0, 0, 0, -1, -1)
+        tapRedo()
+        assertEquals("the app changed the field, so nothing is put back", "", text())
+    }
+
+    @Test
     fun `cut with nothing selected never makes undo put back what the app took just before`() {
         start()
         // A field the keyboard types in has the focus; an EditText without it would cut all its text.

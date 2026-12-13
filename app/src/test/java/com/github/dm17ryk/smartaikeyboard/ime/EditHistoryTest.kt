@@ -280,9 +280,35 @@ class EditHistoryTest {
     fun `an edit taken back elsewhere can be redone`() {
         see("vel fsr")
         see("vel far ")
-        history.undoneOutside(FieldState("vel fsr", 7, 7)) // Delete-style undo of the correction
+        history.undoneOutside(FieldState("vel fsr", 7, 7), TextChange(4, 8, "fsr")) // Delete-style undo of the correction
         assertTrue(history.canRedo)
         assertEquals("vel far ", redo())
+    }
+
+    @Test
+    fun `undo after a correction taken back elsewhere takes back the typed word, never the same word after it`() {
+        // "fsr " typed before a "fsr" there (styled, say), then corrected to "far ".
+        history.observe(FieldState("a fsr", 2, 2))
+        history.observe(FieldState("a far fsr", 6, 6), made = TextChange(2, 2, "far "))
+        // Undo of the correction, as Delete does: "far " goes back to "fsr", the space with it.
+        history.undoneOutside(FieldState("a fsrfsr", 5, 5), TextChange(2, 6, "fsr"))
+        val undo = history.undo()!!
+        assertEquals(FieldState("a fsr", 2, 2), undo.target)
+        assertEquals("the typed \"fsr\" goes, the one after it stays", TextChange(2, 5, ""), undo.change)
+        val redo = history.redo()!!
+        assertEquals(TextChange(2, 2, "fsr"), redo.change)
+        assertEquals("a fsrfsr", redo.target.text)
+        assertEquals("a far fsr", redo())
+    }
+
+    @Test
+    fun `a change taken back elsewhere that does not give the text read starts the history afresh`() {
+        see("")
+        typeEach("", "plim ")
+        history.undoneOutside(FieldState("plim", 4, 4), TextChange(0, 5, "plom"))
+        assertFalse(history.canUndo)
+        assertFalse(history.canRedo)
+        assertEquals(FieldState("plim", 4, 4), history.present)
     }
 
     @Test
@@ -301,7 +327,7 @@ class EditHistoryTest {
         typeEach("", "кто–то")
         history.split() // the corrector's edit, read as a step of its own
         see("кто-то ")
-        history.undoneOutside(FieldState("кто–то", 6, 6)) // Undo of the correction, as Delete does
+        history.undoneOutside(FieldState("кто–то", 6, 6), TextChange(0, 7, "кто–то")) // Undo of the correction, as Delete does
         assertEquals("the next undo goes further back, not to the same text", "", undo())
         assertFalse(history.canUndo)
         assertEquals("кто–то", redo())

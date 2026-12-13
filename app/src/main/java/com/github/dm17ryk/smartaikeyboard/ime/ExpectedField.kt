@@ -88,6 +88,13 @@ class ExpectedField {
      */
     private var lengthLimit = -1
 
+    /**
+     * The most characters the field can have held at any moment since it was last read, the keyboard's
+     * edits on their way included; -1 when any number. A selection or composing text reported past it,
+     * whatever else the report tells, was put there by the app ([changedElsewhere]) (#381).
+     */
+    private var reach = -1
+
     /** The field as the keyboard's edits leave it; null when not known. */
     val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
 
@@ -109,6 +116,7 @@ class ExpectedField {
         changedElsewhere = false
         composingKept = false
         lengthLimit = -1
+        reach = -1
         noComposing()
         composingKnown = true
     }
@@ -132,48 +140,53 @@ class ExpectedField {
      * its own: which text is composing is not known any more, and an edit that depends on it is not
      * either; none reported makes it known again.
      *
-     * With the text not known, a selection past the most text the keyboard's edits can have left
-     * ([lengthLimit]) was put there by the app ([changedElsewhere]).
+     * Whatever the report is taken for, what it proves is settled first, the text known or not (#381): a
+     * selection or composing text past all the keyboard's edits can have held ([reach]; with the text not
+     * known and none of the keyboard's edits on their way, [lengthLimit]) was put there by the app, and so
+     * was composing text where they left none ([composingSeen]); both mark [changedElsewhere].
      */
     fun selectionReported(start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1): Boolean {
         val reported = minOf(start, end) to maxOf(start, end)
+        val composingReported = if (composingStart >= 0 && composingEnd >= 0 && composingStart != composingEnd) {
+            minOf(composingStart, composingEnd) to maxOf(composingStart, composingEnd)
+        } else {
+            null
+        }
+        val now = text
         val i = sentSelections.indexOf(reported)
+        val ours = i >= 0 || now != null && reported.first == selStart && reported.second == selEnd
+        // A late report of a selection from before the read: what the field held then is not bounded here.
+        val late = if (ours) -1 else readPast.indexOf(reported)
+        // The keyboard's edits all arrived: the report is of the field as they leave it.
+        val allArrived = if (i >= 0) i == sentSelections.lastIndex else ours || sentSelections.isEmpty()
+        val farthest = maxOf(reported.second, composingReported?.second ?: 0)
+        if (late < 0 && reach >= 0 && farthest > reach) changedElsewhere = true
+        if (late < 0 && !ours && now == null && sentSelections.isEmpty() && lengthLimit >= 0 && farthest > lengthLimit) changedElsewhere = true
+        if (allArrived) composingSeen(composingReported)
         if (i >= 0) {
             // Reports come in order: those of selections from before the read will not come any more.
             readPast.clear()
-            if (i == sentSelections.lastIndex) composingSeen(composingStart, composingEnd)
             repeat(i + 1) { sentSelections.removeFirst() }
             return false
         }
-        val now = text
-        if (now != null && reported.first == selStart && reported.second == selEnd) {
+        if (ours) {
             // Where the keyboard's edits left it (a report of composing text ended, say): all arrived.
             sentSelections.clear()
             readPast.clear()
-            composingSeen(composingStart, composingEnd)
             return false
         }
-        val late = readPast.indexOf(reported)
         if (late >= 0) {
             placementSure = false
             repeat(late + 1) { readPast.removeFirst() }
         }
-        val onTheirWay = sentSelections.isNotEmpty()
-        if (onTheirWay) {
+        if (sentSelections.isNotEmpty()) {
             placementSure = false
             sentSelections.clear()
         }
-        if (now == null) {
-            // Past all the keyboard's edits can have written: the app wrote text there (#381).
-            if (late < 0 && lengthLimit >= 0 && reported.second > lengthLimit) changedElsewhere = true
-            return false
-        }
-        // With none of the keyboard's edits on their way, the composing text reported is the editor's now,
-        // also when the cursor moved with it (the editor ended composing text and moved it at once).
-        if (!onTheirWay) composingSeen(composingStart, composingEnd)
-        if (reported.first < 0 || reported.second > now.length) {
+        if (now == null) return false
+        if (reported.first < 0 || farthest > now.length) {
             // Past the end of the text, and no late report of the keyboard's: the text is not what it was.
-            if (late < 0 && reported.second > now.length) changedElsewhere = true
+            if (late < 0 && farthest > now.length) changedElsewhere = true
             unknown()
             return true
         }
@@ -217,6 +230,7 @@ class ExpectedField {
         placementSure = true
         changedElsewhere = false
         lengthLimit = -1
+        reach = read?.text?.length ?: -1
         // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
         readPast.addAll(sentSelections)
         sentSelections.clear()
@@ -239,7 +253,7 @@ class ExpectedField {
         val old = text
         if (old == null || !composingKnown || newCursorPosition != 1) {
             // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
-            lengthLimit = limitAfter(inserted?.length ?: 0)
+            limitTo(limitAfter(inserted?.length ?: 0))
             text = null
             change = null
             noComposing()
@@ -326,13 +340,18 @@ class ExpectedField {
         selectionSent()
     }
 
-    /** The editor reported composing text [start] to [end] (-1: none) after all the keyboard's edits: see [selectionReported]. */
-    private fun composingSeen(start: Int, end: Int) {
-        val some = start >= 0 && end >= 0 && start != end
-        if (some && composingKnown && composingStart < 0) {
+    /**
+     * The editor reported composing text [reported] (null: none) after all the keyboard's edits arrived:
+     * see [selectionReported]. Some where they left none the keyboard did not make: the app made its own
+     * (it may have put that text in too, with the cursor where it was), or the editor kept the keyboard's.
+     * Either way what edits do next to it is not known, and the field is taken as changed by the app.
+     */
+    private fun composingSeen(reported: Pair<Int, Int>?) {
+        if (reported != null && composingKnown && composingStart < 0) {
             composingKnown = false
             composingKept = true
-        } else if (!some && composingKept) {
+            changedElsewhere = true
+        } else if (reported == null && composingKept) {
             // None in the editor now: the keyboard's edits are known again.
             composingKept = false
             noComposing()
@@ -348,6 +367,7 @@ class ExpectedField {
     private fun edited(old: String, edit: TextChange) {
         val now = old.substring(0, edit.start) + edit.text + old.substring(edit.end)
         text = now
+        if (reach >= 0) reach = maxOf(reach, now.length)
         val before = change
         if (before != null && (edit.start > before.start + before.text.length || edit.end < before.start)) placementSure = false
         change = before?.then(edit, now) ?: edit
@@ -355,8 +375,10 @@ class ExpectedField {
     }
 
     /** The selection the keyboard's last edit left: the editor's report of it will be the keyboard's own. */
-    private fun selectionSent() {
-        val sent = selStart to selEnd
+    private fun selectionSent() = sent(selStart to selEnd)
+
+    /** [sent] is where one of the keyboard's edits puts the selection: see [selectionSent]. */
+    private fun sent(sent: Pair<Int, Int>) {
         if (sentSelections.lastOrNull() == sent) return
         sentSelections.addLast(sent)
         if (sentSelections.size > MAX_SENT_SELECTIONS) sentSelections.removeFirst()
@@ -392,9 +414,16 @@ class ExpectedField {
         }
     }
 
-    /** setSelection([start], [end]); one outside the text the editor ignores. */
+    /**
+     * setSelection([start], [end]); one outside the text the editor ignores. With the text not known, the
+     * editor's report of that very selection is still the keyboard's own (#381).
+     */
     fun selectionSet(start: Int, end: Int) {
-        val now = text ?: run { deletedFrom = null; return }
+        val now = text ?: run {
+            deletedFrom = null
+            if (start >= 0 && end >= 0 && (lengthLimit < 0 || maxOf(start, end) <= lengthLimit)) sent(minOf(start, end) to maxOf(start, end))
+            return
+        }
         if (start < 0 || end < 0 || start > now.length || end > now.length) return lost(0)
         selStart = minOf(start, end)
         selEnd = maxOf(start, end)
@@ -452,11 +481,17 @@ class ExpectedField {
      * the text is not known, nor what changed; [lengthLimit] still bounds it.
      */
     private fun lost(grows: Int?) {
-        lengthLimit = limitAfter(grows)
+        limitTo(limitAfter(grows))
         text = null
         deletedFrom = null
         change = null
         if (composingStart >= 0) composingKnown = false
+    }
+
+    /** The text not known, at most [limit] characters long (-1: any): [lengthLimit], and [reach] with it. */
+    private fun limitTo(limit: Int) {
+        lengthLimit = limit
+        reach = if (limit < 0 || reach < 0) -1 else maxOf(reach, limit)
     }
 
     /** [lengthLimit] once an edit that put in at most [grows] characters (null: any number) leaves the text not known. */

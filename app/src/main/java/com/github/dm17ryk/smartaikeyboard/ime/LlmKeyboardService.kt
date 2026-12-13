@@ -1292,7 +1292,7 @@ class LlmKeyboardService : InputMethodService() {
             history.applied(now)
             return "mismatch"
         }
-        history.undoneOutside(now)
+        history.undoneOutside(now, TextChange(start, end, original))
         return "correction"
     }
 

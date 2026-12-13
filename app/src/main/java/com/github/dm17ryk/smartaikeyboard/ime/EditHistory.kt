@@ -278,7 +278,11 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         present = now.copy(selStart = start, selEnd = end)
     }
 
-    /** Takes back the last step: the change to send and the state it gives; null with nothing to undo. */
+    /**
+     * Takes back the last step: the change to send and the state it gives; null with nothing to undo, or
+     * when the step's change does not make the state below of the present text exactly (the history
+     * then starts afresh, and nothing is written).
+     */
     fun undo(): Move? {
         val now = present ?: return null
         val below = past.removeLastOrNull() ?: return null
@@ -286,7 +290,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         return moveTo(now, below.state, below.up.inverse(below.state.text))
     }
 
-    /** Puts back the step last undone; null with nothing to redo. */
+    /** Puts back the step last undone; null with nothing to redo, or as for [undo] when its change does not fit. */
     fun redo(): Move? {
         val now = present ?: return null
         val above = future.removeLastOrNull() ?: return null
@@ -295,15 +299,23 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     }
 
     /**
-     * Something else took back the last edit (Undo of an autocorrection, as Delete does): Redo puts it
-     * back. When that gives the text of the step below, that step is taken back with it, so the next
-     * Undo goes further back instead of to the same text.
+     * Something else took back the last edit (Undo of an autocorrection, as Delete does) by [change], made
+     * in the present text, giving [state]: Redo puts it back. When that gives the text of the step below,
+     * that step is taken back with it, so the next Undo goes further back instead of to the same text;
+     * else the step below now leads up to [state], [change] with it, so its Undo takes back exactly what
+     * it put in (#381). A [change] that does not give [state] starts the history afresh.
      */
-    fun undoneOutside(state: FieldState) {
+    fun undoneOutside(state: FieldState, change: TextChange) {
         val now = present ?: return startFrom(state)
+        if (change.appliedTo(now.text) != state.text) return startFrom(state)
         future.clear()
-        future.addLast(Entry(now, TextChange.between(state.text, now.text)))
-        if (past.lastOrNull()?.state?.text == state.text) past.removeLast()
+        future.addLast(Entry(now, change.inverse(now.text)))
+        val below = past.lastOrNull()
+        when {
+            below == null -> Unit
+            below.state.text == state.text -> past.removeLast()
+            else -> past[past.lastIndex] = Entry(below.state, below.up.then(change, state.text))
+        }
         present = state
         open = null
         splitNext = false
@@ -318,13 +330,20 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         }
     }
 
-    /** [change] as kept, when it still makes [target] of the present text; else the smallest change that does. */
-    private fun moveTo(now: FieldState, target: FieldState, change: TextChange): Move {
+    /**
+     * [change] as kept, when it makes [target] of the present text exactly. Else the history no longer
+     * matches the field: it starts afresh from it and nothing is moved (null). A change worked out from the
+     * two texts instead could take away a copy of the same word next to it (#381).
+     */
+    private fun moveTo(now: FieldState, target: FieldState, change: TextChange): Move? {
+        if (change.appliedTo(now.text) != target.text) {
+            startFrom(now)
+            return null
+        }
         present = target
         open = null
         splitNext = false
-        val kept = change.takeIf { it.appliedTo(now.text) == target.text } ?: TextChange.between(now.text, target.text)
-        return Move(now.text, kept, target)
+        return Move(now.text, change, target)
     }
 
     private fun startFrom(state: FieldState) {

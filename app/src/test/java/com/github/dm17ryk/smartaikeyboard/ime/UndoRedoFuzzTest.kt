@@ -60,7 +60,9 @@ import kotlin.random.Random
  * - (d) the history is what the field holds, as read back, or it was dropped;
  * - (e) an Undo or Redo that changed the text made the change the history planned: the history still
  *   has it to redo (or undo) after the read-back, so a write that broke the text and then dropped the
- *   history is caught;
+ *   history is caught. The one accepted exception: an editor that keeps its composing text against
+ *   the keyboard has the write land on exactly that text, and the history starts afresh; then
+ *   nothing taken away before may come back ([landsOnComposing]);
  * - (c) nothing throws.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -403,10 +405,11 @@ class UndoRedoFuzzTest {
 
     /**
      * (a): each character the Undo or Redo put in ([Occ.fresh]) is taken for one taken away where it now
-     * stands, and must be one the keyboard's actions took. Where it stands: between the nearest
-     * characters still there on either side that are not the same letter (the same letter next to it may
-     * be the one put back: "aa" shows no which) and could not trade places with one taken ([windowEdge]).
-     * Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
+     * stands, and must be one the keyboard's actions took. Where it stands, exactly: between the
+     * characters still there right before and after it. Each one taken away stays in [shadow] between
+     * the ones it stood between, through every later edit, so that gap is its place; one put back
+     * anywhere else is a new character, even the same letter next to its place ("aa": the keyboard's
+     * Undo puts its "a" where it took it, not by the other one). Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
      * latest first; it must not be one taken for good (by the app, or before the app last changed the
      * text). One taken for good at that very place before the keyboard took its own gives the same text
      * either way, so no test can tell them apart; anywhere else it fails. Taken for it, it is that one
@@ -421,32 +424,6 @@ class UndoRedoFuzzTest {
         } finally {
             for (o in shadow) o.fresh = false
         }
-    }
-
-    /**
-     * Where the window around a character put in stops at [k] in [shadow], a character the field still
-     * holds, reached going [step] (-1 to the left, +1 to the right). It could as well be one of the same
-     * letter taken away beyond it (with nothing the field holds between them): the text is the same
-     * either way ("ab" taken away and "a" typed again, or only the "b" taken away). Then it stands there,
-     * and what was taken between is near too; it still stands between, so nothing beyond it is (#381).
-     * Gives the first index of the window on that side: [k] + 1 when ([step] -1) it keeps its place.
-     */
-    private fun windowEdge(k: Int, step: Int): Int {
-        val c = shadow[k].c
-        // The other half of its emoji (a surrogate pair) goes with it.
-        val partner = when {
-            Character.isHighSurrogate(c) -> shadow.getOrNull(k + 1)?.takeIf { it.gone == null && Character.isLowSurrogate(it.c) }
-            Character.isLowSurrogate(c) -> shadow.getOrNull(k - 1)?.takeIf { it.gone == null && Character.isHighSurrogate(it.c) }
-            else -> null
-        }
-        fun between(o: Occ) = o.gone != null || o.fresh || o === partner
-        var stands = k
-        var j = k + step
-        while (j in shadow.indices && between(shadow[j])) {
-            if (shadow[j].gone != null && shadow[j].c == c) stands = j
-            j += step
-        }
-        return stands - step
     }
 
     /**
@@ -485,15 +462,14 @@ class UndoRedoFuzzTest {
             val i = shadow.indexOfFirst { it.gone == null && it.fresh && it !in done }
             if (i < 0) return null
             val put = shadow[i]
-            fun near(k: Int) = shadow[k].let { it.gone != null || it.fresh || it.c == put.c }
-            // The window goes past what was taken and the same letters, up to the first other character
-            // the field holds on each side, and past that one only where it could trade places ([windowEdge]).
+            // Its place exactly (#381): between the characters the field held on either side of it, the
+            // gap where each one taken away stays, its neighbours when it went kept through every later
+            // edit. Nothing beyond a character the field still holds, whatever its letter.
+            fun inGap(k: Int) = shadow[k].let { it.gone != null || it.fresh }
             var lo = i
-            while (lo > 0 && near(lo - 1)) lo--
-            if (lo > 0) lo = windowEdge(lo - 1, -1)
+            while (lo > 0 && inGap(lo - 1)) lo--
             var hi = i
-            while (hi < shadow.size - 1 && near(hi + 1)) hi++
-            if (hi < shadow.size - 1) hi = windowEdge(hi + 1, +1)
+            while (hi < shadow.size - 1 && inGap(hi + 1)) hi++
             val taken = (lo..hi).map { shadow[it] }.filter { it.gone != null && it.c == put.c }.maxByOrNull { it.at }
                 ?: return "put in '${put.c}', which was never taken away there ${shadowShown()}"
             if (taken.gone == Gone.FORBIDDEN) return "put back '${put.c}', taken away for good (by the app, or before the app last changed the text) ${shadowShown()}"
@@ -514,7 +490,8 @@ class UndoRedoFuzzTest {
     private fun checkedTap(run: Run, undo: Boolean) {
         val before = field.text.toString()
         val editable = field.text
-        val composing = BaseInputConnection.getComposingSpanStart(editable) >= 0
+        val composingStart = BaseInputConnection.getComposingSpanStart(editable)
+        val composingEnd = BaseInputConnection.getComposingSpanEnd(editable)
         // The app's characters still there as it wrote them: a character replaced or taken away by any
         // edit loses its mark ([identity]), so only the very ones the app wrote are checked.
         val app = editable.getSpans(0, editable.length, AppChar::class.java)
@@ -537,24 +514,37 @@ class UndoRedoFuzzTest {
         }
         val after = field.text.toString()
         run.log.add("  -> \"$after\"")
-        checkRestored()?.let { failWith(run, "(a) the ${if (undo) "undo" else "redo"} $it") }
+        val history = field("history") as EditHistory
+        val afresh = after != before && !(if (undo) history.canRedo else history.canUndo)
+        if (afresh && run.ignoresComposing && landsOnComposing(before, after, composingStart, composingEnd)) {
+            // Accepted limit (#381): an editor that says yes to finishComposingText and to
+            // setComposingRegion but keeps its composing text has the keyboard's commitText land on that
+            // text, exactly there and nowhere else; the read-back sees it and the history starts afresh.
+            // What it wrote is new, and nothing taken away before may come back.
+            acceptedOverwrites++
+            run.log.add("  accepted: the ${if (undo) "undo" else "redo"} landed on the composing text the editor kept, and the history started afresh")
+            for (o in shadow) o.fresh = false
+            appChanged()
+        } else {
+            checkRestored()?.let { failWith(run, "(a) the ${if (undo) "undo" else "redo"} $it") }
+            if (afresh) failWith(run, "(e) the ${if (undo) "undo" else "redo"} wrote \"$after\", not what the history planned (it started afresh)")
+        }
         val now = field.text
         for ((span, at) in app) {
             val start = now.getSpanStart(span)
             val end = now.getSpanEnd(span)
             if (start < 0 || end != start + 1 || now[start] != span.c) failWith(run, "(b) the app's '${span.c}' at $at was taken away or changed")
         }
-        val history = field("history") as EditHistory
         val present = history.present
         if (present != null && present.text != after) failWith(run, "(d) the history holds \"${present.text}\", the field \"$after\"")
-        if (after != before && !(if (undo) history.canRedo else history.canUndo)) {
-            val what = "(e) the ${if (undo) "undo" else "redo"} wrote \"$after\", not what the history planned (it started afresh)"
-            // Accepted limit (#381): an editor that says yes to finishComposingText but keeps its
-            // composing text has the write land on that text; the read-back sees it and starts afresh.
-            if (!(run.ignoresComposing && composing)) failWith(run, what)
-            acceptedOverwrites++
-            run.log.add("  accepted: $what")
-        }
+    }
+
+    /** [after] is [before] with only its composing text, [start] to [end], written over: what a commitText does there. */
+    private fun landsOnComposing(before: String, after: String, start: Int, end: Int): Boolean {
+        if (start < 0 || end < start) return false
+        val head = before.substring(0, start)
+        val tail = before.substring(end)
+        return after.length >= head.length + tail.length && after.startsWith(head) && after.endsWith(tail)
     }
 
     private fun failWith(run: Run, what: String): Nothing =

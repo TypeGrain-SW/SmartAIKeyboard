@@ -158,6 +158,43 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a report with the text not known still shows the app's composing text ended`() {
+        field.fieldStarted()
+        read("глорп")
+        field.selectionReported(5, 5, 0, 5) // the app's own composing text
+        assertFalse(field.composingKnownNow)
+        keyEventSent(field, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        assertNull(field.state)
+        // The editor ends the composing text as the cursor goes left; the report comes before the next read.
+        field.selectionReported(4, 4)
+        assertTrue(field.composingKnownNow)
+        read("глорп", 4)
+        field.committed("x", 1)
+        assertEquals(FieldState("глорxп", 5, 5), field.state)
+    }
+
+    @Test
+    fun `composing text the keyboard did not make shows the field changed, the cursor where it was or not`() {
+        field.fieldStarted()
+        read("")
+        // The app put a draft back as composing text, the cursor at its start: the selection did not move.
+        assertFalse(field.selectionReported(0, 0, 0, 4))
+        assertTrue(field.changedElsewhere)
+        // Composing text past all the keyboard's edits can have written, the text not known.
+        read("")
+        keyEventSent(field, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        field.selectionReported(0, 0, 0, 4)
+        assertTrue(field.changedElsewhere)
+        // The keyboard's own composing text, reported as it made it: nothing changed elsewhere.
+        field.fieldStarted()
+        read("ab")
+        field.composed("cd", 1)
+        field.selectionReported(4, 4, 2, 4)
+        assertFalse(field.changedElsewhere)
+        assertEquals(FieldState("abcd", 4, 4), field.state)
+    }
+
+    @Test
     fun `cut with nothing selected takes nothing away, and is not known where the selection is unsure`() {
         field.fieldStarted()
         read("плим")
