@@ -251,6 +251,28 @@ class ProperNounsTest {
         assertTrue(events.filter { it.first == "word" }.none { it.second["capitalized"] == true })
     }
 
+    /**
+     * Backspace at the end of [field] (the cursor put there, nothing typed yet), then Space: the word
+     * picked up from the field is finished again. Returns the editor's text.
+     */
+    private fun backspaceThenSpace(field: String): String {
+        val c = TestData.corrector("en", withNames = true)
+        val editor = Editor(field)
+        val session = AutocorrectSession(editor) { c }
+        session.onBackspace { editor.deleteBefore(1) }
+        session.onSpace()
+        return editor.toString()
+    }
+
+    @Test
+    fun `a word picked up by Backspace after a glued period is still part of an address`() {
+        assertEquals("visit.london ", backspaceThenSpace("visit.londons"))
+        assertEquals("www.paris ", backspaceThenSpace("www.pariss"))
+        // After a period and a space it is a name again.
+        assertEquals("it was paris. London ", backspaceThenSpace("it was paris. londons"))
+        assertEquals("we saw London ", backspaceThenSpace("we saw londons"))
+    }
+
     @Test
     fun `a name after a period and a space is a name again`() {
         assertEquals("it was Paris. London is ", typeEnglish("it was paris. london is ").first)
@@ -363,9 +385,10 @@ class ProperNounsTest {
         return listOfNotNull(auto) + others.take(if (auto != null) 1 else 2)
     }
 
-    /** Editor with the cursor at the end of the text. */
-    private class Editor : TextTarget {
-        private val text = StringBuilder()
+    /** Editor with the cursor at the end of the text, [initial] already in the field. */
+    private class Editor(initial: String = "") : TextTarget {
+        private val text = StringBuilder(initial)
+        override fun textAfter(count: Int): CharSequence = ""
         private var composingStart = -1
         override fun setComposing(text: CharSequence) {
             clear()

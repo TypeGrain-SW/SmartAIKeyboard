@@ -251,7 +251,6 @@ class AutocorrectSession(
         }
         spaceDue = false
         val picked = if (word.isEmpty()) pickUpWord() else 0
-        if (picked > 0 || word.isEmpty()) afterPeriod = gluedToPeriod(picked)
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)
@@ -296,11 +295,14 @@ class AutocorrectSession(
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
      * have no touches. Returns how many characters of the editor it took, 0 when there is none.
-     * The caller turns them into composing text.
+     * The caller turns them into composing text. Every word starts here, typed or picked up
+     * (Backspace into a word), so this also sets [afterPeriod] from the text before it.
      */
     private fun pickUpWord(): Int {
         replacesUndone = false
-        val existing = wordAtCursor() ?: return 0
+        val existing = wordAtCursor()
+        afterPeriod = gluedToPeriod(existing?.length ?: 0)
+        if (existing == null) return 0
         word.append(existing)
         repeat(existing.length) { touches.add(null) }
         attached = false
