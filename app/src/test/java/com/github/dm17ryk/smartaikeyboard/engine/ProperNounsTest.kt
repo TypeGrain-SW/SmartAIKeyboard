@@ -151,6 +151,26 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `вене (in a vein) is never put in as Вене (in Vienna), only offered`() {
+        // «кровь в вене»: the dative and prepositional of «вена» (a vein), written in lower case.
+        val list = TestData.properNouns("ru")
+        for (form in listOf("вена", "вены", "вене", "вену", "веной", "вен", "венам", "венами", "венах")) {
+            val entry = list.lookup(form)
+            assertTrue("$form is put in by itself", entry == null || entry.ambiguous)
+        }
+        assertTrue("вене is listed", list.lookup("вене") != null)
+        val c = TestData.corrector("ru", withNames = true)
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { c }
+        "кровь в вене ".forEach { if (it == ' ') session.onSpace() else session.onLetter(it.toString()) }
+        assertEquals("кровь в вене ", editor.toString())
+        // Still one tap away for the city.
+        val result = ru.correct("вене", "в")
+        assertNull(result.autoCorrection)
+        assertTrue("Вене" in shownOnStrip(result))
+    }
+
+    @Test
     fun `unit names that are also people's names are only offered`() {
         // "a force of one newton", "a field of one tesla": unit names are written in lower case.
         val units = mapOf(

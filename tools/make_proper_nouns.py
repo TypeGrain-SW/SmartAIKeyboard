@@ -49,7 +49,7 @@ How a word is judged:
     PLURAL_LOWER_SHARE of those uses. A first name is almost never put in the plural, an ordinary
     noun often is; the name's own forms cannot tell, as Tatoeba writes far more about Bob than beans.
   - OFFER_ONLY also lists, by hand, names that are everyday words outside Tatoeba's sentences
-    ("valentine", "titan", "кубы", "лили"): Tatoeba writes them almost only as names.
+    ("valentine", "titan", "кубы", "лили", "вене"): Tatoeba writes them almost only as names.
   - UNITS lists the units named after people ("newton", "tesla", "henry", "ньютон"): written in
     lower case as units, so only offered, whatever the counts.
   - An English word whose other number is a frequent ordinary word is only offered too ("dungeons":
@@ -140,6 +140,8 @@ OFFER_ONLY = {
         'бора',         # genitive of "бор" (a pine forest); Нильса Бора
         'иуда',         # "иуда" (a traitor)
         'квинта',       # the musical fifth; genitive of Квинт
+        # "кровь в вене" (a vein); "в Вене" (Vienna). Every case form of "вена", listed or not yet.
+        'вена', 'вены', 'вене', 'вену', 'веной', 'вен', 'венам', 'венами', 'венах',
     },
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
