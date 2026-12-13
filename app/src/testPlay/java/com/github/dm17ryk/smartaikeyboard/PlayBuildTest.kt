@@ -78,6 +78,14 @@ class PlayBuildTest {
     }
 
     @Test
+    fun `Backup and restore is in the Play build`() {
+        // A normal user feature (#58): only Debug mode's pages are left out.
+        assertTrue(SettingsPage.BACKUP in SettingsPage.home)
+        assertEquals(SettingsPage.BACKUP, SettingsPage.byName(SettingsPage.BACKUP.name))
+        assertTrue(app.getString(R.string.backup_title) in shown(null))
+    }
+
+    @Test
     fun `Debug mode stays off, even with its old setting on`() {
         app.getSharedPreferences(DebugPrefs.FILE, Context.MODE_PRIVATE).edit().putBoolean("enabled", true).commit()
         assertFalse(DebugPrefs(app).enabled)
