@@ -252,8 +252,20 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         val density = activity.resources.displayMetrics.density
         // Rows clear of their chevrons (#271); a page at a readable width, centred, on a tablet (#270).
         val widths = LayoutChecks.chevronGaps(scroll, density) + LayoutChecks.pageWidth(scroll, case.device.tablet, density)
-        val problems = mirrored + keyboard + widths + LayoutChecks.page(scroll, density)
+        val helpUs = if (case.screen == SettingsScreen.HELP_US) helpUsChecks(activity, scroll) else emptyList()
+        val problems = mirrored + keyboard + widths + LayoutChecks.page(scroll, density) + helpUs
         assertEquals("layout problems in ${case.image}", emptyList<String>(), problems)
+    }
+
+    /**
+     * The first-run step: every text reads in full, none cut short with an ellipsis (#275); on a phone,
+     * either way up, the pictures' captions take at most two lines (#276).
+     */
+    private fun helpUsChecks(activity: SettingsActivity, scroll: ScrollView): List<String> {
+        val inFull = LayoutChecks.ellipsized(scroll)
+        if (case.device.tablet || case.look.fontScale != 1f) return inFull
+        val captions = listOf(R.string.help_us_step_stops, R.string.help_us_step_report, R.string.help_us_step_fixed).map(activity::getString)
+        return inFull + LayoutChecks.lines(scroll, captions, HELP_US_CAPTION_LINES)
     }
 
     companion object {
@@ -326,9 +338,15 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, LlmService::class.java), service.binder)
         }
 
-        /** The first-run step: phone both ways, the small tablet upright, the large one turned. */
-        private val HELP_US_DEVICES = listOf(Device.PHONE, Device.PHONE_LAND, Device.TABLET7, Device.TABLET10_LAND)
+        /** The first-run step: phone and small tablet both ways (#275), the large tablet turned. */
+        private val HELP_US_DEVICES = listOf(Device.PHONE, Device.PHONE_LAND, Device.TABLET7, Device.TABLET7_LAND, Device.TABLET10_LAND)
         private val HELP_US_LOOKS = listOf(Look.LIGHT, Look.DARK, Look.RTL)
+
+        /** The small tablet with a large font, both ways: longer text, as in a longer language, still reads in full (#275). */
+        private val HELP_US_LARGE_FONT = listOf(Device.TABLET7, Device.TABLET7_LAND)
+
+        /** A picture's caption on the first-run step takes at most this many lines on a phone (#276). */
+        private const val HELP_US_CAPTION_LINES = 2
 
         /** The feedback form: the phone, light, dark and Hebrew. */
         private val FEEDBACK_LOOKS = listOf(Look.LIGHT, Look.DARK, Look.RTL)
@@ -338,7 +356,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         fun cases(): List<SettingsCase> {
             // Home in full: every device and every look.
             val home = Device.ALL.flatMap { d -> Look.ALL.map { SettingsCase(SettingsScreen.HOME, d, it) } }
-            val helpUs = HELP_US_DEVICES.flatMap { d -> HELP_US_LOOKS.map { SettingsCase(SettingsScreen.HELP_US, d, it) } }
+            val helpUs = HELP_US_DEVICES.flatMap { d -> HELP_US_LOOKS.map { SettingsCase(SettingsScreen.HELP_US, d, it) } } +
+                HELP_US_LARGE_FONT.map { SettingsCase(SettingsScreen.HELP_US, it, Look.LARGE_FONT) }
             val spotlight = Look.LIGHT_DARK.map { SettingsCase(SettingsScreen.SPOTLIGHT, Device.PHONE, it) }
             val emoticons = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.EMOTICONS, Device.PHONE, it) } +
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.EMOTICONS_END, Device.PHONE, it) }

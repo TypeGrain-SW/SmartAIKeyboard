@@ -43,8 +43,11 @@ class CorrectorRepository(
     /** What was learned about the user per language (see [PersonalModel]). */
     private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
 
-    /** Called on the main thread when a language finished loading (or failed: corrector null). */
-    var onLoaded: (lang: String, corrector: Corrector?) -> Unit = { _, _ -> }
+    /**
+     * Called on the main thread when a language finished loading (or failed: corrector null); [ms]:
+     * how long since it was requested, the time the keyboard typed without it (#285).
+     */
+    var onLoaded: (lang: String, corrector: Corrector?, ms: Long) -> Unit = { _, _, _ -> }
 
     /** Shifts every correction decision: negative = gentler, positive = bolder (the user's setting). */
     @Volatile private var strength = 0.0
@@ -114,6 +117,7 @@ class CorrectorRepository(
     fun request(lang: String, letterRows: List<List<String>>, shiftKey: Boolean) {
         if (requestedLang == lang) return
         requestedLang = lang
+        val requestedAt = System.nanoTime()
         worker.execute {
             if (requestedLang != lang) return@execute // a newer request superseded this one
             val gen = generation
@@ -124,7 +128,8 @@ class CorrectorRepository(
             if (requestedLang != lang || generation != gen) return@execute
             corrector = result
             loadedLang = lang
-            main.post { onLoaded(lang, result) }
+            val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
+            main.post { onLoaded(lang, result, ms) }
         }
     }
 
@@ -268,6 +273,7 @@ class CorrectorRepository(
 
     private companion object {
         const val TAG = "CorrectorRepository"
+        const val NANOS_PER_MS = 1_000_000L
         /** Known abbreviations per language: assets/abbrev/<lang>.txt (see [Abbreviations]). */
         const val ABBREV_DIR = "abbrev"
         /** Known misspellings per language: assets/misspell/<lang>.txt (see [Misspellings]). */
