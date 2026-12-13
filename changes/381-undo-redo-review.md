@@ -19,7 +19,8 @@ Test:
 - Type "far a fsr " (corrected to "far a far "), tap right after the first "far" and tap Undo at once: the first "far" stays.
 - With corrections off, press Delete and type a letter right after it: the letter goes in; Undo may have nothing older to take back. That is expected.
 - Type a message, send it with the app's Send button and paste at once with Paste in the editing panel, then tap Undo: the sent text does not come back. A paste from the editing panel in a normal message is one Undo step.
-- In a message with a link or bold word, put the cursor right before its first letter and type that same letter: Undo takes back the typed letter, and the link or bold stays, also after a tap at the end of the message first.
+- In a message with a link or bold word, put the cursor right before its first letter and type that same letter: Undo takes back the typed letter, and the link or bold stays, also after a tap at the end of the message first, even a quick one right after the letter.
+- Copy a link with a label from a web page and paste it in a note app that keeps links: Undo may be greyed out right after it, and Undo or Redo never leaves the label without its link.
 - In a chat app whose Delete is its own (a number field, some messengers), press Delete, then send with the app's Send button while it puts a draft or reply text in: Undo does not bring the sent text back.
 - Put an emoji in with the app's own emoji button (not the keyboard's) and type a word: Undo takes back the word, never the app's emoji, and goes back no further.
 - Select a few words and type a digit over them: no slow key.
@@ -32,3 +33,5 @@ Watch for:
 - Undo greyed out after typing in an app that changes text by itself (its own emoji, formatting): it starts again from there, but what is typed after it undoes.
 - Undo greyed out too often right after Delete or the arrow keys in fields with corrections off.
 - Undo doing nothing in an app that underlines text by itself (some messengers, note apps): expected there; report it if it happens in ordinary fields.
+- In an app whose own Delete does nothing, a Delete right before the app sends and puts the draft back without its last character can let Undo bring the sent text back: expected, the keyboard cannot tell this from its own Delete.
+- In an editor that says it ended the underlined word but keeps it underlined, Undo may write over that word once, then starts again from there: expected in such editors.

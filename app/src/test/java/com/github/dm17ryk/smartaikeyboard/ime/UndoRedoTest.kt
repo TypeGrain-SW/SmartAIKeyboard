@@ -9,8 +9,10 @@ import android.os.Looper
 import android.text.InputFilter
 import android.text.InputType
 import android.text.Selection
+import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.URLSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -935,6 +937,21 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `undo of a letter typed before the same letter takes back the typed one after a tap before the keyboard read the field`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "a")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(0)
+        settle()
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "a"))
+        field.setSelection(2) // a tap after both, before the keyboard's read after the key
+        settle()
+        tapUndo()
+        assertEquals("a", text())
+        assertTrue("the styled letter stays", field.text.getSpans(0, 1, ForegroundColorSpan::class.java).isNotEmpty())
+    }
+
+    @Test
     fun `a Delete key event, then the app's Send and text of its own, does not bring the message back`() {
         start()
         openField(NO_SUGGESTIONS, editor = { KeyEventEditor(it) })
@@ -983,6 +1000,15 @@ class UndoRedoTest {
         assertNull(pastedText(ClipData.newRawUri("", Uri.parse("content://org.example.files/big.txt"))))
         assertNull(pastedText(ClipData.newPlainText("", "z".repeat(EditHistory.MAX_CHARS + 1))))
         assertNull(pastedText(null))
+    }
+
+    @Test
+    fun `the text a rich paste puts in is not known`() {
+        // A link: its plain text is only its label, so Redo would put the label back without the link.
+        assertNull(pastedText(ClipData.newHtmlText("", "Open invoice", "<a href=\"https://example.org/i/7\">Open invoice</a>")))
+        val styled = SpannableString("глорп").apply { setSpan(URLSpan("https://example.org"), 0, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        assertNull(pastedText(ClipData("", arrayOf("text/plain"), ClipData.Item(styled))))
+        assertEquals("plonk", pastedText(ClipData.newPlainText("", SpannableString("plonk"))))
     }
 
     @Test

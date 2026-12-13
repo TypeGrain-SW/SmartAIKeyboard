@@ -90,27 +90,23 @@ class CursorText(
 
     /**
      * Whether the editor gives the selected text with the text around it in one read ([Around]): null
-     * until found out ([learnSurrounding]), outside the keys. Kept for the fields of one
-     * [app][fieldStarted]. A key asks for it only where it is given, so it never spends a read on an
-     * editor that gives none (#345).
+     * until found out ([learnSurrounding]), outside the keys. Kept for one field only ([fieldStarted]):
+     * two fields of one app may be different editors (#381). A key asks for it only where it is given,
+     * so it never spends a read on an editor that gives none (#345).
      */
     var surroundingGiven: Boolean? = null
         private set
-    private var app: String? = null
 
-    /** Finds out [surroundingGiven], once for an app, between keys: [probe] asks the editor for it. */
+    /** Finds out [surroundingGiven], once for a field, between keys: [probe] asks the editor for it. */
     fun learnSurrounding(probe: () -> Boolean) {
         if (surroundingGiven == null && !active) surroundingGiven = probe()
     }
 
-    /** A new field, in [app]: nothing is known of its text, and it has no composing text yet. */
-    fun fieldStarted(app: String? = null) {
+    /** A new field: nothing is known of its text or whether it gives surrounding text, and it has no composing text yet. */
+    fun fieldStarted() {
         forget()
         composing = 0
-        if (app != this.app) {
-            this.app = app
-            surroundingGiven = null
-        }
+        surroundingGiven = null
     }
 
     /** Up to [n] characters before the cursor, as getTextBeforeCursor(n, 0) gives them; [read] asks the editor. */

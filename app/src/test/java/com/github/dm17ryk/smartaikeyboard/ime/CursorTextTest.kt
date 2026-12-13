@@ -229,11 +229,26 @@ class CursorTextTest {
         text.learnSurrounding { false }
         text.during { text.before(2, editor.readBefore, around) }
         assertEquals(0, arounds)
-        // Found out again in another app.
-        text.fieldStarted("org.example.other")
+        // Found out again in another field.
+        text.fieldStarted()
         text.learnSurrounding { true }
         text.during { assertEquals("p ", text.before(2, editor.readBefore, around)) }
         assertEquals(1, arounds)
+    }
+
+    @Test
+    fun `another field of the same app is asked again whether it gives surrounding text`() {
+        val text = CursorText { true }
+        val editor = Editor("glorp ", "")
+        var arounds = 0
+        val around = { arounds++; CursorText.Around("glorp snibbet", 6, 13) }
+        text.fieldStarted()
+        text.learnSurrounding { true }
+        // The next field (of the same app) gives none: a key there does not try it.
+        text.fieldStarted()
+        text.learnSurrounding { false }
+        text.during { assertEquals("p ", text.before(2, editor.readBefore, around)) }
+        assertEquals(0, arounds)
     }
 
     @Test

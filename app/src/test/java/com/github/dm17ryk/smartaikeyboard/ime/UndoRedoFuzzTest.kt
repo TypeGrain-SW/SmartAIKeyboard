@@ -4,10 +4,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
 import android.text.Selection
+import android.text.Spannable
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -45,8 +48,13 @@ import kotlin.random.Random
  * After every Undo and Redo:
  * - (a) no text the app took away (a sent message) comes back;
  * - (b) no character the app wrote (the field's own text, what it put in place of the message, its
- *   own emoji) is taken away or changed: Undo only takes back the keyboard's edits;
+ *   own emoji) is taken away or changed: Undo only takes back the keyboard's edits. The app writes the
+ *   same letters the keyboard types, each marked as its own, so an Undo that takes away the app's "a"
+ *   next to the typed "a" (the wrong one of the two) is caught;
  * - (d) the history is what the field holds, as read back, or it was dropped;
+ * - (e) an Undo or Redo that changed the text made the change the history planned: the history still
+ *   has it to redo (or undo) after the read-back, so a write that broke the text and then dropped the
+ *   history is caught;
  * - (c) nothing throws.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +64,20 @@ class UndoRedoFuzzTest {
     private lateinit var field: EditText
     /** What the editor last reported: selection start and end, composing start and end. */
     private var reported = intArrayOf(0, 0, -1, -1)
+    /** Undo or Redo writes that landed on composing text an editor kept against the keyboard's word: the accepted limit of (e). */
+    private var acceptedOverwrites = 0
+
+    /** Takes the app's mark off every character an edit replaces or takes away: what is put there is not the app's. */
+    private val identity = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+            if (count == 0 || s !is Spannable) return
+            s.getSpans(start, start + count, AppChar::class.java)
+                .filter { s.getSpanStart(it) >= start && s.getSpanEnd(it) <= start + count }
+                .forEach { s.removeSpan(it) }
+        }
+        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: Editable) = Unit
+    }
 
     /** A character the app wrote: Undo must never take it away (b). */
     private class AppChar(val c: Char)
@@ -63,6 +85,8 @@ class UndoRedoFuzzTest {
     private class Run(val seed: Long) {
         val random = Random(seed)
         val log = ArrayList<String>()
+        /** The editor says yes to finishComposingText and setComposingRegion but ignores them. */
+        var ignoresComposing = false
         /** Text the app took away (sent), long enough to tell apart. */
         val sent = ArrayList<String>()
         var counter = 0
@@ -96,6 +120,7 @@ class UndoRedoFuzzTest {
                 if (failures.size >= MAX_FAILURES) break
             }
         }
+        println("UndoRedoFuzzTest: ${seeds.count()} sequences, ${failures.size} failing, $acceptedOverwrites accepted overwrites of kept composing text")
         if (failures.isNotEmpty()) fail("${failures.size} failing sequences:\n\n" + failures.joinToString("\n\n"))
     }
 
@@ -104,6 +129,7 @@ class UndoRedoFuzzTest {
     private fun runSequence(run: Run, corrects: Boolean) {
         val r = run.random
         val ignoresComposing = r.nextInt(3) == 0
+        run.ignoresComposing = ignoresComposing
         val keyEvents = r.nextBoolean()
         val initial = if (r.nextBoolean()) "" else appText(run, 1 + r.nextInt(6))
         val inputType = InputType.TYPE_CLASS_TEXT or (if (corrects) 0 else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
@@ -131,7 +157,9 @@ class UndoRedoFuzzTest {
         val r = run.random
         when (r.nextInt(20)) {
             in 0..5 -> {
-                val c = letter(run)
+                // Often the letter right after the cursor (a doubled letter): which of the two was typed
+                // then matters to Undo when the one there is the app's.
+                val c = (if (r.nextInt(3) == 0) nextLetter() else null) ?: letter(run)
                 run.log.add("key $c")
                 key(DynamicKeyboardView.KeyEvent(text = c))
             }
@@ -161,12 +189,15 @@ class UndoRedoFuzzTest {
             }
             14 -> { run.log.add("cut"); call("editAction", EditAction.CUT) }
             15 -> {
-                // A tap in the text: the editor moves the cursor (or selects) itself, never inside an emoji.
-                val n = field.text.length
-                val a = whole(r.nextInt(n + 1))
-                val b = if (r.nextInt(3) == 0) whole(r.nextInt(n + 1)) else a
-                run.log.add("tap $a..$b")
-                field.setSelection(minOf(a, b), maxOf(a, b))
+                tapAnywhere(run)
+                if (r.nextBoolean()) {
+                    // A quick fix: a letter typed at the tap (often the one there), and a tap elsewhere
+                    // at once, before the editor reports or the keyboard reads the field.
+                    val c = nextLetter() ?: letter(run)
+                    run.log.add("key $c")
+                    key(DynamicKeyboardView.KeyEvent(text = c))
+                    tapAnywhere(run)
+                }
             }
             16, 17 -> checkedTap(run, undo = true)
             else -> checkedTap(run, undo = false)
@@ -217,6 +248,16 @@ class UndoRedoFuzzTest {
         }
     }
 
+    /** A tap in the text: the editor moves the cursor (or selects) itself, never inside an emoji. */
+    private fun tapAnywhere(run: Run) {
+        val r = run.random
+        val n = field.text.length
+        val a = whole(r.nextInt(n + 1))
+        val b = if (r.nextInt(3) == 0) whole(r.nextInt(n + 1)) else a
+        run.log.add("tap $a..$b")
+        field.setSelection(minOf(a, b), maxOf(a, b))
+    }
+
     /** [at] in the field, moved back off the middle of an emoji (a surrogate pair), as a tap lands. */
     private fun whole(at: Int): Int {
         val text = field.text
@@ -234,8 +275,9 @@ class UndoRedoFuzzTest {
     private fun checkedTap(run: Run, undo: Boolean) {
         val before = field.text.toString()
         val editable = field.text
-        // The app's characters still there as it wrote them (the keyboard's typing may have replaced
-        // some, in an editor that kept the app's composing text: that is not Undo's doing).
+        val composing = BaseInputConnection.getComposingSpanStart(editable) >= 0
+        // The app's characters still there as it wrote them: a character replaced or taken away by any
+        // edit loses its mark ([identity]), so only the very ones the app wrote are checked.
         val app = editable.getSpans(0, editable.length, AppChar::class.java)
             .filter { editable.getSpanEnd(it) == editable.getSpanStart(it) + 1 && editable[editable.getSpanStart(it)] == it.c }
             .associateWith { editable.getSpanStart(it) }
@@ -258,8 +300,17 @@ class UndoRedoFuzzTest {
             val end = now.getSpanEnd(span)
             if (start < 0 || end != start + 1 || now[start] != span.c) failWith(run, "(b) the app's '${span.c}' at $at was taken away or changed")
         }
-        val present = (field("history") as EditHistory).present
+        val history = field("history") as EditHistory
+        val present = history.present
         if (present != null && present.text != after) failWith(run, "(d) the history holds \"${present.text}\", the field \"$after\"")
+        if (after != before && !(if (undo) history.canRedo else history.canUndo)) {
+            val what = "(e) the ${if (undo) "undo" else "redo"} wrote \"$after\", not what the history planned (it started afresh)"
+            // Accepted limit (#381): an editor that says yes to finishComposingText but keeps its
+            // composing text has the write land on that text; the read-back sees it and starts afresh.
+            if (!(run.ignoresComposing && composing)) failWith(run, what)
+            acceptedOverwrites++
+            run.log.add("  accepted: $what")
+        }
     }
 
     private fun failWith(run: Run, what: String): Nothing =
@@ -273,10 +324,20 @@ class UndoRedoFuzzTest {
         return if (r.nextBoolean()) SAME[r.nextInt(SAME.length)].toString() else MANY[r.nextInt(MANY.length)].toString()
     }
 
+    /** The letter right after the cursor, when it is one the keyboard types here. */
+    private fun nextLetter(): String? {
+        val text = field.text
+        val at = Selection.getSelectionEnd(text)
+        val c = if (at in 0 until text.length) text[at] else return null
+        return if (c in SAME || c in MANY) c.toString() else null
+    }
+
     private fun keyboardText(run: Run, n: Int) = (1..n).joinToString("") { letter(run) }
 
-    /** Text the app writes: capitals and digits, never typed by the keyboard here. */
-    private fun appText(run: Run, n: Int) = (1..n).joinToString("") { APP[run.random.nextInt(APP.length)].toString() }
+    /** Text the app writes: mostly the letters the keyboard types, so the two sit side by side; else capitals and digits. */
+    private fun appText(run: Run, n: Int) = (1..n).joinToString("") {
+        if (run.random.nextInt(4) == 0) APP[run.random.nextInt(APP.length)].toString() else letter(run)
+    }
 
     /** [text] with each character marked as the app's. */
     private fun fixed(text: String): SpannableString = SpannableString(text).apply {
@@ -291,6 +352,7 @@ class UndoRedoFuzzTest {
         keyboard.start("en")
         service = keyboard.service
         field = EditText(keyboard.window)
+        field.addTextChangedListener(identity)
         keyboard.window.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         if (corrects) idleUntil("the en dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
         idle()

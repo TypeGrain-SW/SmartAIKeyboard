@@ -172,7 +172,9 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
             if (ends) open = null
             return
         }
-        val change = TextChange.between(now, state)
+        // Placed by the cursor the keyboard's own edits left (#381), not the one read: a tap may have
+        // moved it before this read. Known only from [expected]; else the cursor read.
+        val change = TextChange.between(now, expected ?: state)
         val step = open
         future.clear()
         val below = past.lastOrNull()

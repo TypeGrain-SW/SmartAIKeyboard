@@ -44,6 +44,20 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `the change is placed where the keyboard made it, not where the cursor is read after a tap`() {
+        // An "a" typed before an "a" (the keyboard's cursor after it: 1), but the first read after it
+        // already has the cursor after both (a tap came first): the typed one goes, the one there stays.
+        history.observe(FieldState("a", 0, 0))
+        history.observe(FieldState("aa", 2, 2), expected = FieldState("aa", 1, 1))
+        assertEquals(TextChange(0, 1, ""), history.undo()!!.change)
+        // Backspace between two "ш"s, then a tap at the end before the read: it comes back where it was.
+        history.clear()
+        history.observe(FieldState("шш", 1, 1))
+        history.observe(FieldState("ш", 1, 1), expected = FieldState("ш", 0, 0))
+        assertEquals(TextChange(0, 0, "ш"), history.undo()!!.change)
+    }
+
+    @Test
     fun `the change undone is the one made, wherever the cursor went since`() {
         // An "a" typed before an "a", then a tap after both: the typed one goes, the one there stays.
         history.observe(FieldState("a", 0, 0))

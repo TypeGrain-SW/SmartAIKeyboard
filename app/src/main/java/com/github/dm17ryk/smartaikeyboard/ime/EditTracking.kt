@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.ClipData
 import android.os.Build
+import android.text.Spanned
 import android.view.KeyEvent
 import android.view.inputmethod.CompletionInfo
 import android.view.inputmethod.CorrectionInfo
@@ -76,7 +77,7 @@ class EditTrackingConnection(
      */
     fun readAround() = cursorText.readAround(::around)
 
-    /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for an app ([CursorText.learnSurrounding]). */
+    /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
     fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
 
     /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
@@ -119,12 +120,18 @@ class EditTrackingConnection(
  * The text a Paste of [clip] puts in: its items as text, one per line, as an EditText pastes them
  * (#367). An editor that pastes it otherwise (styled, filtered) is found out by the read after it, and
  * the history starts afresh there. Null, not known, when an item is not plain text (a file or a link
- * the editor would open itself: never read here, it may be big) or the text is longer than the history
- * keeps (#381).
+ * the editor would open itself: never read here, it may be big), is rich text (HTML, or text with
+ * styles or links: its plain text alone would put back a link's label without the link), or the text
+ * is longer than the history keeps (#381).
  */
 internal fun pastedText(clip: ClipData?): String? {
     if (clip == null || clip.itemCount == 0) return null
-    val items = (0 until clip.itemCount).map { clip.getItemAt(it).text ?: return null }
+    val items = (0 until clip.itemCount).map { i ->
+        val item = clip.getItemAt(i)
+        val text = item.text ?: return null
+        if (item.htmlText != null || text is Spanned && text.getSpans(0, text.length, Any::class.java).isNotEmpty()) return null
+        text
+    }
     if (items.sumOf { it.length } + items.size > EditHistory.MAX_CHARS) return null
     return items.joinToString("\n")
 }

@@ -953,7 +953,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        cursorText.fieldStarted(attribute?.packageName)
+        cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
         session.reset()
@@ -1059,7 +1059,7 @@ class LlmKeyboardService : InputMethodService() {
         val after = if (before == null) null else ic.getTextAfterCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS / 4, 0)
         val state = if (historyAllowed) fieldState(ic, before, after) else null
         if (historyAllowed) noteHistory(state)
-        // Between keys, once for an app: whether a key can read the selection with the text around it in one (#345).
+        // Between keys, once for a field: whether a key can read the selection with the text around it in one (#345).
         if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
         if (!learns || before == null) return
         // The field read whole, a selection in it included; else the text on each side of the selection,
