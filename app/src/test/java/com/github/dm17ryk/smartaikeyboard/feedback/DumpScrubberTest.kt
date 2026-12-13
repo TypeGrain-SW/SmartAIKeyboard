@@ -337,6 +337,16 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `a word written as a name keeps the capitalized flag, never the name`() {
+        assertEquals(
+            listOf("""{"t":1,"e":"word","len":6,"corrected":true,"capitalized":true,"known":true,"lang":"en"}"""),
+            DumpScrubber.events(
+                listOf("""{"t":1,"e":"word","typed":"zorvia","len":6,"committed":"Zorvia","corrected":true,"capitalized":true,"known":true,"lang":"en"}"""),
+            ),
+        )
+    }
+
+    @Test
     fun `a late check keeps its outcome and number, and the corrector's load time is kept (#285)`() {
         val lines = listOf(
             """{"t":1,"e":"corrector_ready","ms":840,"found":true,"lang":"ru"}""",

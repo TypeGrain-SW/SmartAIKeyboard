@@ -35,6 +35,12 @@ Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/
   License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 
+Proper nouns (app/src/main/assets/names/*.txt)
+  Counted from the Tatoeba sentence collection, https://tatoeba.org/: the words
+  its sentences write with a capital letter away from a sentence's start
+  (tools/make_proper_nouns.py).
+  License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
+
 Emoji data (app/src/main/assets/emoji/emoji.tsv)
   Generated from Unicode emoji-test.txt, Unicode Emoji 18.0.
   Copyright (c) 1991-2026 Unicode, Inc. License: Unicode License v3,
