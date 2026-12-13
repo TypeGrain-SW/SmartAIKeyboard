@@ -1348,6 +1348,9 @@ class LlmKeyboardService : InputMethodService() {
         // A selection the keyboard's edits did not make (a tap, the handles, a word selected, the app):
         // its next edit goes there (#381).
         val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // A selection past the end of the text: the app changed it, even if the read due finds the same
+        // text again (it wrote, then emptied the field): what is read next is where Undo stops (#381).
+        if (historyAllowed && expected.changedElsewhere) historyUnsure = true
         // The text changed, maybe by the app itself: read it again, once for everything below (#345).
         cursorText.forget()
         // A step of the undo history (#367) ends here when text is selected (a key types over it), the

@@ -80,6 +80,44 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `composing text an editor kept against finishComposingText is not believed ended until a report shows none`() {
+        field.fieldStarted()
+        read("глорп")
+        // The app made its own composing text, or the editor kept the keyboard's: either may do it again.
+        field.selectionReported(5, 5, 0, 5)
+        assertFalse(field.composingKnownNow)
+        field.finishedComposing() // the editor says yes, and may keep it
+        field.deleted(1, 0) // goes before composing text the editor kept: nothing at all may go
+        assertNull("a delete next to composing text that may still be there is not known", field.state)
+        read("глорп")
+        field.regionSet(5, 5)
+        field.committed("x", 1)
+        assertNull("nor an insert, which goes in place of that composing text", field.state)
+        // A report with no composing text, once the keyboard's edits arrived: the editor holds none now.
+        read("глорпx")
+        field.selectionReported(6, 6)
+        assertTrue(field.composingKnownNow)
+        field.deleted(1, 0)
+        assertEquals(FieldState("глорп", 5, 5), field.state)
+    }
+
+    @Test
+    fun `a selection reported outside the text the keyboard's edits left shows the field changed elsewhere`() {
+        field.fieldStarted()
+        read("")
+        assertFalse(field.changedElsewhere)
+        // The app wrote "bת1" and put the cursor after it: that text the keyboard never saw.
+        assertTrue(field.selectionReported(3, 3))
+        assertTrue(field.changedElsewhere)
+        // Even when the app empties the field again before it is read, the read starts it again.
+        read("")
+        assertFalse(field.changedElsewhere)
+        read("ab")
+        field.selectionReported(1, 1)
+        assertFalse("a tap inside the text tells nothing of it", field.changedElsewhere)
+    }
+
+    @Test
     fun `a delete before a selection is told as the text it took, never with the selection kept`() {
         field.fieldStarted()
         // The second "a" selected (styled, say): a word delete takes the first one, before the selection.

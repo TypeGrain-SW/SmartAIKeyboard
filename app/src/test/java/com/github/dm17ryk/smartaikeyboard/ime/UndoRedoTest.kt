@@ -1111,6 +1111,32 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `undo of a correction of a word typed in two alphabets puts back the word as it was typed`() {
+        start(corrects = true)
+        // "teh" with a Russian "е": checked as "teh", corrected to "the".
+        type("a tеh ")
+        assertEquals("a the ", text())
+        tapUndo()
+        assertEquals("the very letters typed, never the word in one alphabet the field never held", "a tеh", text())
+    }
+
+    @Test
+    fun `redo puts nothing back once the app wrote and emptied the field, even before the keyboard read it`() {
+        start()
+        type("мa")
+        tapUndo()
+        assertEquals("", text())
+        // The app writes a draft of its own and empties the field again; each report comes, no read between.
+        field.setText("bת1")
+        field.setSelection(3)
+        report()
+        field.setText("")
+        report()
+        tapRedo()
+        assertEquals("the history started again with the app's text, so nothing is put back", "", text())
+    }
+
+    @Test
     fun `a digit typed right after a tap inside a word goes where the tap went, and undo takes it back there`() {
         start()
         openField(NO_SUGGESTIONS, text = "глорп")

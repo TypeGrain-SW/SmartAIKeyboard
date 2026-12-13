@@ -64,6 +64,22 @@ class ExpectedField {
     var placementSure = true
         private set
 
+    /**
+     * The editor reported a selection past the end of the text the keyboard's edits leave, not one they
+     * made: the text was changed by the app (it wrote text and put the cursor after it), and the read due
+     * may not show it, the app having put the same text back since (#381). Each read starts it again.
+     */
+    var changedElsewhere = false
+        private set
+
+    /**
+     * The editor holds composing text the keyboard's edits did not leave: the app made its own, or the
+     * editor kept the keyboard's after saying yes to finishComposingText. Such an editor may keep it again,
+     * so finishComposingText and setComposingRegion are not taken as done, and what an edit does next to
+     * it stays unknown ([composingKnown]) until a report shows no composing text (#381).
+     */
+    private var composingKept = false
+
     /** The field as the keyboard's edits leave it; null when not known. */
     val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
 
@@ -82,6 +98,8 @@ class ExpectedField {
         sentSelections.clear()
         readPast.clear()
         placementSure = true
+        changedElsewhere = false
+        composingKept = false
         noComposing()
         composingKnown = true
     }
@@ -133,6 +151,8 @@ class ExpectedField {
         }
         if (now == null) return false
         if (reported.first < 0 || reported.second > now.length) {
+            // Past the end of the text, and no late report of the keyboard's: the text is not what it was.
+            if (late < 0 && reported.second > now.length) changedElsewhere = true
             unknown()
             return true
         }
@@ -174,6 +194,7 @@ class ExpectedField {
         change = null
         edits = 0
         placementSure = true
+        changedElsewhere = false
         // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
         readPast.addAll(sentSelections)
         sentSelections.clear()
@@ -199,7 +220,7 @@ class ExpectedField {
             text = null
             change = null
             noComposing()
-            composingKnown = !composing || inserted.isNullOrEmpty()
+            composingKnown = (!composing || inserted.isNullOrEmpty()) && !composingKept
             return
         }
         val start = if (composingStart >= 0) composingStart else selStart
@@ -232,13 +253,14 @@ class ExpectedField {
             composingStart = a
             composingEnd = b
         }
-        composingKnown = true
+        // An editor that kept composing text against the keyboard may ignore this as well.
+        composingKnown = !composingKept
     }
 
-    /** finishComposingText(): the text stays, none of it composing. */
+    /** finishComposingText(): the text stays, none of it composing; not taken as done by an editor that kept it before ([composingKept]). */
     fun finishedComposing() {
         noComposing()
-        composingKnown = true
+        composingKnown = !composingKept
     }
 
     /** deleteSurroundingText([before], [after]): text before and after the selection goes; the composing text stays whole. */
@@ -283,7 +305,16 @@ class ExpectedField {
 
     /** The editor reported composing text [start] to [end] (-1: none) after all the keyboard's edits: see [selectionReported]. */
     private fun composingSeen(start: Int, end: Int) {
-        if (start >= 0 && end >= 0 && start != end && composingKnown && composingStart < 0) composingKnown = false
+        val some = start >= 0 && end >= 0 && start != end
+        if (some && composingKnown && composingStart < 0) {
+            composingKnown = false
+            composingKept = true
+        } else if (!some && composingKept) {
+            // None in the editor now: the keyboard's edits are known again.
+            composingKept = false
+            noComposing()
+            composingKnown = true
+        }
     }
 
     /**

@@ -193,8 +193,32 @@ class UndoRedoFuzzTest {
         runAll(10_001L..10_000L + CORRECTING_SEQUENCES, corrects = true)
     }
 
+    /**
+     * Sequences a wider run found wrong (#381), each on its own: edits next to composing text an editor
+     * kept against the keyboard taken as done, so the app's Send passed for the keyboard's Delete (3116)
+     * and an Undo wrote over that composing text (10733).
+     *
+     * Not here, the accepted limits of the same run (the "Watch for" of changes/381): a report the run
+     * skips stands for the app's change and the keyboard's next edit landing in one frame, so the editor
+     * reports them as one. The app's Send then hides behind the keyboard's composing word typed in again
+     * (8984, 13744) or behind a Delete key the editor ignored (11673); the app writes and clears the field
+     * unseen before Redo (3436); and the app's Send leaves what a word Delete refused by kept composing
+     * text would have left (7935).
+     */
+    @Test
+    fun `sequences that once made undo bring back sent text stay right`() {
+        start(corrects = false)
+        runAll(listOf(3116L), corrects = false)
+    }
+
+    @Test
+    fun `sequences with corrections that once made undo write text the field never held stay right`() {
+        start(corrects = true)
+        runAll(listOf(10_733L), corrects = true)
+    }
+
     /** Runs every sequence of [seeds]; the failures, up to [MAX_FAILURES] of them, are told together. */
-    private fun runAll(seeds: LongRange, corrects: Boolean) {
+    private fun runAll(seeds: Iterable<Long>, corrects: Boolean) {
         val failures = ArrayList<String>()
         for (seed in seeds) {
             try {

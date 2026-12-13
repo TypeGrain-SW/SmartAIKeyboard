@@ -753,7 +753,9 @@ class AutocorrectSession(
         if (correctable && late == null) {
             onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
         }
-        undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
+        // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
+        // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
+        undo = if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null
         previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out, late)).takeLast(MAX_MERGED - 1) else emptyList()
         if (next == PERIOD && trailing.isEmpty() && auto != null && named) nameAtPeriod = NameAtPeriod(typed, out, id)
         // The corrector came while the words before this one were being typed.
