@@ -90,6 +90,45 @@ class LayoutChecksTest {
         assertEquals(emptyList<String>(), LayoutChecks.texts(screen))
     }
 
+    /** A screen with one label [width] px wide on it, laid out. */
+    private fun label(width: Int, build: TextView.() -> Unit, check: (FrameLayout) -> Unit) =
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val window = controller.setup().get()
+            val screen = FrameLayout(window)
+            screen.addView(TextView(window).apply { text = "A report goes out, with no words in it"; build() }, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
+            window.setContentView(screen)
+            idle()
+            check(screen)
+        }
+
+    @Test
+    fun textCutShortWithAnEllipsisIsFoundWhereEverythingMustReadInFull() =
+        label(60, { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }) { screen ->
+            assertTrue(LayoutChecks.ellipsized(screen).single().startsWith("text cut short with an ellipsis"))
+        }
+
+    @Test
+    fun textThatWrapsInFullIsNotEllipsized() = label(60, {}) { screen ->
+        assertEquals(emptyList<String>(), LayoutChecks.ellipsized(screen))
+    }
+
+    @Test
+    fun aCaptionWrappingIntoManyLinesIsFound() = label(60, {}) { screen ->
+        val caption = (screen.getChildAt(0) as TextView).text.toString()
+        assertTrue(LayoutChecks.lines(screen, listOf(caption), maxLines = 2).single().contains("more than 2"))
+    }
+
+    @Test
+    fun aCaptionInTwoLinesIsFine() = label(250, {}) { screen ->
+        val caption = (screen.getChildAt(0) as TextView).text.toString()
+        assertEquals(emptyList<String>(), LayoutChecks.lines(screen, listOf(caption), maxLines = 2))
+    }
+
+    @Test
+    fun aCaptionNotShownIsFound() = label(250, {}) { screen ->
+        assertTrue(LayoutChecks.lines(screen, listOf("Not on the screen"), maxLines = 2).single().contains("is not shown"))
+    }
+
     /** A mirrored screen with [label] on it, laid out. */
     private fun rightToLeft(label: TextView.() -> Unit, check: (FrameLayout) -> Unit) =
         Robolectric.buildActivity(Activity::class.java).use { controller ->

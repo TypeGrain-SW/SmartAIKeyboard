@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The help step (#260) in two columns: pictures beside the text, feedback links side by side.
-         True from 600dp of window width (values-w600dp). -->
+    <!-- The help step (#260) with its pictures beside the crash text. True on tablets (values-sw600dp),
+         either way up. Not on a phone on its side (#276): there the pictures take the whole width,
+         above the text, so their captions do not wrap a word per line. -->
     <bool name="help_step_two_columns">false</bool>
 </resources>
