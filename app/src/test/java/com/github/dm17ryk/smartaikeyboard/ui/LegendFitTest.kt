@@ -96,6 +96,27 @@ class LegendFitTest {
     }
 
     @Test
+    fun `labels never grow out of their keys, even above the floor (#386)`() {
+        // A big keyboard with a large Letter size: one key's label fits only at 0.6 of its size.
+        val keys = listOf(key(right = 20f, top = -20f), key(right = 20f, top = -20f).copy(boxShare = 0.6f))
+        assertEquals(0.6f, LegendFit.pageShare(keys, floor = 1f), 1e-6f)
+        assertEquals(0.6f, LegendFit.pageShare(keys, floor = 1f / 1.3f), 1e-6f)
+        // A label with room in its key keeps the share the hints allow.
+        val roomy = listOf(key(right = 40f, top = -40f).copy(boxShare = 2f))
+        assertEquals(0.75f, LegendFit.pageShare(roomy, floor = 0.5f), 1e-6f)
+    }
+
+    @Test
+    fun `a label's box share is what its widest and tallest form leave in the key`() {
+        // A key 40 x 60 px; forms 50 px wide (30 px tall) and 30 px wide (75 px tall).
+        assertEquals(0.8f, KeyFit.boxShare(40f, 60f, listOf(50f to 30f, 30f to 75f)), 1e-6f)
+        assertEquals(40f / 32f, KeyFit.boxShare(40f, 60f, listOf(32f to 30f)), 1e-6f)
+        // Nothing measured (no text): no limit.
+        assertEquals(Float.MAX_VALUE, KeyFit.boxShare(40f, 60f, emptyList()), 0f)
+        assertEquals(Float.MAX_VALUE, KeyFit.boxShare(40f, 60f, listOf(0f to 0f)), 0f)
+    }
+
+    @Test
     fun `a key without a hint keeps its label and has no hint to shrink`() {
         val plain = KeyFit(centerX = 50f, centerY = 50f, letters = listOf(KeyFit.Letters(45f, -45f)), anchorX = null)
         assertEquals(1f, plain.labelShare(), 0f)

@@ -26,6 +26,12 @@ class KeyPopup(private val context: Context) {
     private var textColor = 0xFFFFFFFF.toInt()
     private var selectedColor = 0xFF3D7BFF.toInt()
 
+    /**
+     * How much larger than at 100% the preview and the options are drawn: the keys' legends' growth with
+     * their height ([KeyboardSize.legendScale], #386). The bubbles follow the key's size already.
+     */
+    var textScale: Float = 1f
+
     /** Colors of the bubble, its text and the picked option (from the keyboard theme). */
     fun setColors(background: Int, text: Int, selected: Int = selectedColor) {
         this.background = background
@@ -50,7 +56,7 @@ class KeyPopup(private val context: Context) {
     /** Preview of a tapped key: one tile above it. */
     fun showSingle(anchor: View, text: String) {
         hideAll()
-        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f) }
+        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
         val box = LinearLayout(context).apply {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -60,7 +66,10 @@ class KeyPopup(private val context: Context) {
         box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val w = maxOf(box.measuredWidth, anchor.width)
         val h = maxOf(box.measuredHeight, (anchor.height * 1.3f).toInt())
-        show(box, anchor, w, h, xOff = (anchor.width - w) / 2)
+        val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
+        val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
+        val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
+        show(box, anchor, w, h, xOff = left - loc[0])
     }
 
     /**
@@ -72,13 +81,15 @@ class KeyPopup(private val context: Context) {
         val opts = options.ifEmpty { listOf("") }
         val columns = minOf(maxColumns, opts.size)
         val rowCount = ceil(opts.size / columns.toDouble()).toInt()
-        val cellH = maxOf(dp(MIN_CELL_DP), (anchor.height * 0.95f).toInt())
-
         // Option 0 goes in the column nearest the key, with the grid kept on screen.
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val keyCenter = loc[0] + anchor.width / 2
         val pad = dp(PAD_DP)
+        // The grid grows up from the key and does not scroll: its rows, as tall as the key, shrink to fit the
+        // room above it, which a phone turned sideways at a tall keyboard (#386) does not always have.
+        val roomAbove = if (screen.isEmpty) Int.MAX_VALUE else loc[1] - screen.top - dp(4) - 2 * pad
+        val cellH = popupCellWidth(maxOf(dp(MIN_CELL_DP), (anchor.height * 0.95f).toInt()), 0, roomAbove, rowCount)
         val cellW = popupCellWidth(anchor.width, dp(MIN_CELL_DP), screen.width() - 2 * dp(4) - 2 * pad, columns)
         val gridW = columns * cellW + 2 * pad
         val minLeft = screen.left + dp(4)
@@ -102,7 +113,7 @@ class KeyPopup(private val context: Context) {
             for (position in 0 until columns) {
                 val text = rowOptions.getOrNull((position - firstColumn).mod(columns))
                 val v = optionView(text.orEmpty(), selected = false)
-                if (text == null) v.visibility = View.INVISIBLE
+                if (text == null) v.visibility = View.INVISIBLE else fitCell(v, cellW - 2 * dp(OPTION_INSET_DP), cellH)
                 rowView.addView(v, LinearLayout.LayoutParams(cellW, cellH))
                 views += v
             }
@@ -165,12 +176,23 @@ class KeyPopup(private val context: Context) {
     private fun optionView(text: String, selected: Boolean) = TextView(context).apply {
         this.text = text
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, OPTION_SP * textScale)
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(textColor)
         includeFontPadding = false
         maxLines = 1
         if (selected) background = rounded(selectedColor, 10)
+    }
+
+    /**
+     * Shrinks an option that does not fit its cell to [width] by [height] pixels: one wider than it, such as
+     * ".com", or any in rows shrunk to fit above the key; a single letter otherwise keeps its full size.
+     * The options grow with the keys' height (#386), the cells do not always.
+     */
+    private fun fitCell(v: TextView, width: Int, height: Int) {
+        val line = v.paint.fontMetrics.let { it.descent - it.ascent }
+        val share = KeyFit.boxShare(width.toFloat(), height.toFloat(), listOf(v.paint.measureText(v.text.toString()) to line))
+        if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share)
     }
 
     private fun show(content: View, anchor: View, w: Int, h: Int, xOff: Int) {
@@ -188,6 +210,11 @@ class KeyPopup(private val context: Context) {
         const val MAX_COLUMNS = 5
         const val MIN_CELL_DP = 36
         const val PAD_DP = 6
+        /** An option shrunk to fit keeps this much room at each side of its cell. */
+        const val OPTION_INSET_DP = 2
+        /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
+        const val PREVIEW_SP = 26f
+        const val OPTION_SP = 22f
     }
 }
 
@@ -196,5 +223,13 @@ class KeyPopup(private val context: Context) {
  * enough for [columns] cells to fit in [available] pixels. Wide keys, such as the digit pad's, would
  * otherwise push the last columns off the screen.
  */
+/**
+ * Where a bubble [width] pixels wide goes over a key: centred on it, but kept between [screenLeft] and
+ * [screenRight]. The preview of a key at the screen's edge is wider than the key once the legends grow
+ * with the keys' height (#386), and would otherwise hang off the screen.
+ */
+internal fun bubbleLeft(keyLeft: Int, keyWidth: Int, width: Int, screenLeft: Int, screenRight: Int): Int =
+    (keyLeft + (keyWidth - width) / 2).coerceIn(screenLeft, maxOf(screenLeft, screenRight - width))
+
 internal fun popupCellWidth(keyWidth: Int, minCell: Int, available: Int, columns: Int): Int =
     minOf(maxOf(minCell, keyWidth), maxOf(1, available / maxOf(1, columns)))

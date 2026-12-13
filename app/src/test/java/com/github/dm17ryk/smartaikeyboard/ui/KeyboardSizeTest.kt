@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 /** The size of the area behind the keys, which the photo frame in the settings matches (#163). */
 class KeyboardSizeTest {
@@ -432,5 +433,61 @@ class KeyboardSizeTest {
         val turned = KeyboardSize.backdropAspect(s, turnedPhone, 3f, 0)
         val unfitted = KeyboardSize.backdropWidthPx(s, 3f, turnedPhone) / (266f * 3)
         assertTrue("$turned vs $unfitted", turned > unfitted)
+    }
+
+    // ------------------------------------------------------------ a bigger keyboard, bigger keys both ways (#386)
+
+    @Test
+    fun `above 100 percent the legends grow as the keys get taller`() {
+        assertEquals(1f, KeyboardSize.legendScale(KeyboardStyle(heightPct = 100)), 0f)
+        assertEquals(1.3f, KeyboardSize.legendScale(KeyboardStyle(heightPct = 130)), 0.0001f)
+        assertEquals(1.4f, KeyboardSize.legendScale(KeyboardStyle(heightPct = 140)), 0.0001f)
+        // The largest height grows them most: the slider's top.
+        assertEquals(KeyboardStyle.HEIGHT_RANGE.last / 100f, KeyboardSize.legendScale(KeyboardStyle(heightPct = KeyboardStyle.HEIGHT_RANGE.last)), 0.0001f)
+    }
+
+    @Test
+    fun `below 100 percent the legends keep their size`() {
+        for (pct in KeyboardStyle.HEIGHT_RANGE.first..100) {
+            assertEquals("$pct%", 1f, KeyboardSize.legendScale(KeyboardStyle(heightPct = pct)), 0f)
+        }
+    }
+
+    @Test
+    fun `keys that keep their size keep their legends' size too`() {
+        // Responsive keys off (#25): the keys stay at 100%, the taller keyboard has room below them.
+        assertEquals(1f, KeyboardSize.legendScale(KeyboardStyle(heightPct = 140, responsiveKeys = false)), 0f)
+    }
+
+    @Test
+    fun `the Letter size setting comes on top of the height's growth, not in place of it`() {
+        // The scale is the height's alone: the Letter size is applied besides it, where the legends are drawn.
+        val big = KeyboardStyle(heightPct = 140, legendPct = 130)
+        assertEquals(1.4f, KeyboardSize.legendScale(big), 0.0001f)
+        assertEquals(1.4f * 1.3f, KeyboardSize.legendScale(big) * big.legendPct / 100f, 0.0001f)
+    }
+
+    @Test
+    fun `at 140 percent the keys of a turned tablet and phone get wider, in step with their height`() {
+        val normal = KeyboardStyle(heightPct = 100, gapDp = 4)
+        val big = normal.copy(heightPct = 140)
+        // A large tablet turned (1280 x 800): letters 48 + 6dp tall at 100%, 67 + 6dp at 140%, each 1.5 times as wide.
+        assertEquals(10 * 81, keysWidthDp(normal, 1280, 800))
+        assertEquals((10 * 1.5f * 73).roundToInt(), keysWidthDp(big, 1280, 800))
+        // A phone turned (891 x 411): wider too, still inside the row.
+        val phone = keysWidthDp(normal, 891, 411)
+        val bigPhone = keysWidthDp(big, 891, 411)
+        assertTrue("$bigPhone vs $phone", bigPhone > phone)
+        assertTrue("$bigPhone", bigPhone <= 891 - 12)
+    }
+
+    @Test
+    fun `on an upright phone the keys already fill the row and the gaps keep their size`() {
+        val normal = KeyboardStyle(heightPct = 100, gapDp = 4)
+        val big = normal.copy(heightPct = 140)
+        assertEquals(keysWidthDp(normal, 411, 891), keysWidthDp(big, 411, 891))
+        assertEquals(KeyboardSize.rowGapPx(normal, 3f), KeyboardSize.rowGapPx(big, 3f))
+        // The gain is in the keys' height: 67dp rows, not 48dp.
+        assertEquals(67, KeyboardSize.keyRowPx(big, 1f))
     }
 }

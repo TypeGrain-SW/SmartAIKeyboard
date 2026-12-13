@@ -29,6 +29,8 @@ enum class KeyboardScreen(
     /** The keyboard's height and whether the keys follow it (#25), as set in Keys & look or by the grabber. */
     val heightPct: Int = 100,
     val responsiveKeys: Boolean = true,
+    /** The Letter size setting, in percent. */
+    val legendPct: Int = 100,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -67,6 +69,20 @@ enum class KeyboardScreen(
     TALL("tall", heightPct = 130),
     /** The same height with responsive keys off (#25): the keys keep their size, the room is below them. */
     TALL_KEPT_KEYS("tall_kept_keys", heightPct = 130, responsiveKeys = false),
+    /**
+     * The tallest keyboard (#386): larger letters and icons on its taller keys, and on a wide window
+     * wider keys; English, Hebrew right to left, and Russian, whose rows have the most letters.
+     */
+    LARGE_KEYS("large_keys", heightPct = 140),
+    LARGE_KEYS_HE("large_keys_he", language = "he", heightPct = 140),
+    LARGE_KEYS_RU("large_keys_ru", language = "ru", heightPct = 140),
+    /** The tallest keyboard's other pages (#386): 123, symbols, the emoji panel, one-handed. */
+    LARGE_DIGITS("large_digits", heightPct = 140),
+    LARGE_SYMBOLS("large_symbols", heightPct = 140),
+    LARGE_EMOJI("large_emoji", keys = false, heightPct = 140),
+    LARGE_ONE_HANDED("large_one_handed", heightPct = 140),
+    /** The Size page's Large keys preset (#386): 130% high, letters at 130% on top of the height's growth. */
+    LARGE_KEYS_PRESET("large_keys_preset", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT, legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -93,7 +109,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val screen = case.screen
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
-            heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys,
+            heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
         )
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         // Closed after the image, also when it or a check fails: the service's threads stop.
@@ -103,13 +119,13 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     private fun draw(keyboard: KeyboardHarness) {
         keyboard.start(
             language = case.screen.language,
-            oneHanded = if (case.screen == KeyboardScreen.ONE_HANDED) OneHandedMode.RIGHT else OneHandedMode.OFF,
+            oneHanded = if (case.screen in ONE_HANDED_SCREENS) OneHandedMode.RIGHT else OneHandedMode.OFF,
             app = case.screen.app,
         )
         when (case.screen) {
-            KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD -> keyboard.showDigits()
-            KeyboardScreen.SYMBOLS -> keyboard.showSymbols()
-            KeyboardScreen.EMOJI -> keyboard.openEmoji()
+            KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD, KeyboardScreen.LARGE_DIGITS -> keyboard.showDigits()
+            KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
+            KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
             KeyboardScreen.TOOLS -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
@@ -166,6 +182,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         /** The width of [KeyboardScreen.PICTURE_ART_WIDE]: a stop of the slider's coarse part. */
         private const val WIDE_ART = 128
 
+        /** The screens drawn in one-handed mode (#30), the keys on the right. */
+        private val ONE_HANDED_SCREENS = setOf(KeyboardScreen.ONE_HANDED, KeyboardScreen.LARGE_ONE_HANDED)
+
         /** A smiling face drawn in black lines on white: a picture that draws the same everywhere. */
         fun smiley(): Luma {
             val w = 200
@@ -205,8 +224,20 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // The height with and without responsive keys (#25): a phone both ways and a large tablet turned, light.
             val height = listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS)
                 .flatMap { s -> Device.FEW.map { KeyboardCase(s, it, Look.LIGHT) } }
+            // The tallest keyboard (#386): phone, phone turned and a large tablet turned, light and Hebrew right to
+            // left, against letters_en and letters_he at 100%; Russian, a large font and the other pages on fewer.
+            val largeLetters = Device.FEW.flatMap { d ->
+                listOf(KeyboardCase(KeyboardScreen.LARGE_KEYS, d, Look.LIGHT), KeyboardCase(KeyboardScreen.LARGE_KEYS_HE, d, Look.RTL))
+            }
+            val largePages = listOf(KeyboardScreen.LARGE_DIGITS, KeyboardScreen.LARGE_SYMBOLS, KeyboardScreen.LARGE_EMOJI, KeyboardScreen.LARGE_ONE_HANDED)
+            val large = largeLetters + listOf(
+                KeyboardCase(KeyboardScreen.LARGE_KEYS_RU, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.LARGE_KEYS, Device.PHONE, Look.LARGE_FONT),
+                KeyboardCase(KeyboardScreen.LARGE_KEYS_PRESET, Device.PHONE, Look.LIGHT),
+            ) + largePages.flatMap { s -> listOf(Device.PHONE, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) } }
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
-                spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS)
+                spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
+                large.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -222,7 +253,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large
         }
     }
 }
