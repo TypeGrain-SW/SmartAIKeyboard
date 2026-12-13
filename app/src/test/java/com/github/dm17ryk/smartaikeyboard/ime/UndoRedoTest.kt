@@ -90,7 +90,10 @@ class UndoRedoTest {
     }
 
     @After
-    fun tearDown() = keyboard.close()
+    fun tearDown() {
+        // A test skipped before it started the keyboard (the Debug-mode ones in the Play build, #180) has none.
+        if (::keyboard.isInitialized) keyboard.close()
+    }
 
     @Test
     fun `undo takes back typed words one at a time and redo puts them back`() {
@@ -347,6 +350,8 @@ class UndoRedoTest {
 
     @Test
     fun `the debug log gets counts, never the text`() {
+        // Read through Debug mode's log, which the Play build does not have (#180).
+        org.junit.Assume.assumeTrue(com.github.dm17ryk.smartaikeyboard.Distribution.DEBUG_MODE)
         start(corrects = true)
         DebugLog.setEnabled(service, true)
         val taps = try {
@@ -369,6 +374,8 @@ class UndoRedoTest {
 
     @Test
     fun `undoing a correction from the toolbar logs what Backspace logs, and no word leaves the phone`() {
+        // Read through Debug mode's log, which the Play build does not have (#180).
+        org.junit.Assume.assumeTrue(com.github.dm17ryk.smartaikeyboard.Distribution.DEBUG_MODE)
         start(corrects = true)
         DebugLog.setEnabled(service, true)
         val (byToolbar, byBackspace) = try {

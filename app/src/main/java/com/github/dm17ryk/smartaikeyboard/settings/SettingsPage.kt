@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 
@@ -72,11 +73,17 @@ enum class SettingsPage(
         titleRes = R.string.feedback_form_title,
     );
 
+    /**
+     * Whether this build has the page: Debug and its token guide are only in builds with Debug mode,
+     * never in the Play build (#180), where they cannot be opened by name or from the home list.
+     */
+    val available: Boolean get() = Distribution.DEBUG_MODE || (this != DEBUG && parent != DEBUG)
+
     companion object {
-        fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name }
+        fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
 
         /** The categories of the home list. */
-        val home: List<SettingsPage> get() = entries.filter { it.parent == null }
+        val home: List<SettingsPage> get() = entries.filter { it.parent == null && it.available }
     }
 }
 
@@ -145,7 +152,8 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.BACKUP -> backupPage(host)
     SettingsPage.AI -> aiPage(host)
     SettingsPage.HELP -> helpPage(host)
-    SettingsPage.DEBUG -> debugPage(host)
+    // Debug mode's pages live with Debug mode (src/full); the Play build has neither (#180).
+    SettingsPage.DEBUG, SettingsPage.TOKEN_GUIDE -> Distribution.debugModePage(page, host)
     SettingsPage.WHATS_NEW -> whatsNewPage(host)
     SettingsPage.TEST_GUIDE -> testGuidePage(host)
     SettingsPage.OPEN_SOURCE -> openSourcePage(host)
@@ -154,7 +162,6 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.MODELS -> modelsPage(host)
     SettingsPage.MODEL -> modelPage(host)
     SettingsPage.DOWNLOADS -> downloadsPage(host)
-    SettingsPage.TOKEN_GUIDE -> tokenGuidePage(host)
     SettingsPage.HELP_US -> helpUsPage(host)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)

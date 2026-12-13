@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play build (#180), merged over src/main. Play apps update only through Play, and
+     REQUEST_INSTALL_PACKAGES is a restricted permission this app has no allowed use for. Neither install
+     permission is declared for this build; they are removed here too, so that no library can bring
+     them back. CI fails the build if either is in the Play APK (tools/check_play_build.py). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        tools:node="remove" />
+
+</manifest>

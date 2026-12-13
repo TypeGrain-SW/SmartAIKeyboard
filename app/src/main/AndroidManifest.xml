@@ -4,12 +4,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Debug mode: logs go to the private debug repository, development builds come from it.
-         Release builds get their updates from this repository's public Releases (#335). -->
+    <!-- Model and language pack downloads, and the crash relay (crash reports, feedback, typing logs).
+         The self-update permissions are in src/full/AndroidManifest.xml only: the dev and GitHub
+         builds update themselves, the Play build never does (#180). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Lets later self-updates install without a confirmation prompt. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Settings > Translation language packs says when a Wi-Fi only download must wait (#199). ML Kit
          Translate's own manifest already adds this permission; it is named here because our code uses it.
          Model downloads (#327) use it too: Wi-Fi only unless mobile data is allowed, and the catalogue
@@ -92,10 +90,6 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <receiver
-            android:name="com.github.dm17ryk.smartaikeyboard.update.InstallResultReceiver"
-            android:exported="false" />
 
         <!-- Share logs (#231): hands the debug log zip to the app picked in the share sheet, with a
              one-time read grant. Serves only cache/shared_logs (res/xml/shared_logs_paths.xml). -->

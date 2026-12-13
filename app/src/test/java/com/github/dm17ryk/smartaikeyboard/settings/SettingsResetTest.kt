@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import com.github.dm17ryk.smartaikeyboard.AppSources
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashPrefs
@@ -153,11 +154,8 @@ class SettingsResetTest {
         return resolve(value, home, all)
     }
 
-    private fun sources(): Map<File, String> {
-        val root = listOf("src/main/java", "app/src/main/java").map(::File).firstOrNull { it.isDirectory }
-            ?: error("sources not found from ${File(".").absolutePath}")
-        return root.walk().filter { it.isFile && it.extension == "kt" }.associateWith { it.readText() }
-    }
+    /** Every build's sources (#180): the release updates' file is opened in src/full only. */
+    private fun sources(): Map<File, String> = AppSources.files().associateWith { it.readText() }
 
     private companion object {
         val CALL = Regex("""getSharedPreferences\(\s*("[^"]*"|[A-Za-z_][\w.]*)""")

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
@@ -23,10 +24,12 @@ class DebugPrefs(context: Context) {
     /**
      * Debug mode: log keys, corrections and engine decisions on the phone, words included, to share or
      * to send through the crash relay (#336). Settings turns it on only after the consent dialog (#231),
-     * which says the log is sent.
+     * which says the log is sent. Always off in the Play build (#180), whatever the file holds (an
+     * install moved over from a test build): the crash dump's debug events, the install id on crash
+     * reports and the full log level all follow this one flag.
      */
     var enabled: Boolean
-        get() = prefs.getBoolean(KEY_ENABLED, false)
+        get() = Distribution.DEBUG_MODE && prefs.getBoolean(KEY_ENABLED, false)
         set(v) = prefs.edit().putBoolean(KEY_ENABLED, v).apply()
 
     private val tokenStore = TokenStore(PrefsSlots(prefs), KeystoreCipher())
@@ -148,7 +151,7 @@ object DebugLog {
     fun setEnabled(context: Context, on: Boolean) {
         DebugPrefs(context).enabled = on
         ensureInit(context)
-        debugMode = on
+        debugMode = on && Distribution.DEBUG_MODE
         if (!on) {
             recent.clear()
             LogShare.clear(context)

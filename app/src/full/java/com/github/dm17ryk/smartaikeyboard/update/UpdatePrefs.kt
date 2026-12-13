@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.update
 
 import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 
 /** What the last check, download or install of a release update came to (#335), for About. */
 data class UpdateStatus(val kind: Kind, val at: Long, val detail: String = "") {
@@ -81,7 +82,8 @@ class UpdatePrefs(context: Context) {
         }
 
     companion object {
-        const val FILE = "release_updates"
+        /** Named in SettingsReset, which every build has (the Play build has no updater, #180). */
+        const val FILE = SettingsReset.RELEASE_UPDATES_FILE
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_BETAS = "betas"
         private const val KEY_NOTIFIED = "notified_tag"

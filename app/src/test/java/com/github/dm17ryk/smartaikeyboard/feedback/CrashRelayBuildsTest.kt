@@ -25,14 +25,29 @@ class CrashRelayBuildsTest {
     @Test
     fun `every published build passes the relay address from that file`() {
         val pass = "-PcrashRelayUrl=\"\$(< tools/crash-relay-url.txt)\""
-        mapOf(
+        listOf(
             ".github/workflows/release.yml" to ":app:assembleRelease",
+            // The Google Play bundle (#180).
+            ".github/workflows/release.yml" to ":app:bundlePlay",
             ".github/workflows/dev-build.yml" to ":app:assembleDebug",
             "tools/publish_dev.sh" to "assembleDebug",
         ).forEach { (path, task) ->
             val text = repoFile(path).readText().replace("\r\n", "\n")
             val build = text.substring(text.indexOf(task)).substringBefore("\n\n")
             assertTrue("$path builds without the relay address", build.contains(pass))
+            // The unit tests run without it (#180): some check a build without a relay.
+            assertTrue("$path runs unit tests with the relay address: ${build.lines().first()}", "UnitTest" !in build)
+        }
+    }
+
+    @Test
+    fun `the published builds' unit tests run without the relay address`() {
+        listOf(".github/workflows/release.yml", ".github/workflows/dev-build.yml").forEach { path ->
+            val text = repoFile(path).readText().replace("\r\n", "\n")
+            // Each step is a block between blank lines: one that runs unit tests must not pass the address.
+            text.split("\n\n").filter { "UnitTest" in it }.forEach { step ->
+                assertTrue("$path: unit tests with the relay address:\n$step", "crashRelayUrl" !in step)
+            }
         }
     }
 
