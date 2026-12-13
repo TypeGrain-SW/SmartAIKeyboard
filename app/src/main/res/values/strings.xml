@@ -279,6 +279,30 @@
     <string name="debug_off_after">Logs you already shared stay where they went; logs already sent are deleted after 30 days. Crash reports stay on the crash card.</string>
     <string name="debug_off_yes">Turn off and delete</string>
 
+    <!-- What Send logs now did, under its button on the Debug page (#368); values-ru and values-iw have them too -->
+    <string name="logs_send_sending">Sending…</string>
+    <string name="logs_send_nothing">Nothing to send: no new logs</string>
+    <string name="logs_send_no_relay">This build has no crash relay: logs cannot be sent, use Share logs</string>
+    <string name="logs_send_off">Logs are off: turn on Debug mode or Anonymous typing stats to send them</string>
+    <string name="logs_send_no_consent">Debug mode\'s logs stay on this phone until you agree to send them, on the Debug page</string>
+    <string name="logs_send_error">Logs not sent: %1$s</string>
+    <plurals name="logs_sent">
+        <item quantity="one">Sent %d log</item>
+        <item quantity="other">Sent %d logs</item>
+    </plurals>
+    <plurals name="logs_sent_too_large">
+        <item quantity="one">, %d was too large to send</item>
+        <item quantity="other">, %d were too large to send</item>
+    </plurals>
+    <!-- %1$d sent of %2$d; the form follows %2$d -->
+    <plurals name="logs_sent_of">
+        <item quantity="one">Sent %1$d of %2$d log</item>
+        <item quantity="other">Sent %1$d of %2$d logs</item>
+    </plurals>
+    <string name="logs_send_turned_off">%1$s: logs were turned off meanwhile</string>
+    <string name="logs_send_limit">%1$s: the relay\'s limit for today is reached, the rest go later</string>
+    <string name="logs_send_failed" translatable="false">%1$s: %2$s</string>
+
     <!-- Updates for release builds, on About and in a notification (#335); values-ru and values-iw have them too -->
     <string name="updates_title">Updates</string>
     <string name="updates_available">Typegrain %1$s is out</string>
