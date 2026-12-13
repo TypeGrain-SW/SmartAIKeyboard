@@ -369,6 +369,14 @@ class ExpectedFieldTest {
         assertFalse("more taken than the Deletes can have", field.beforeDelete("гл", whole = true))
         field.deleteKey()
         assertFalse("a Delete not checked spoils those before it", field.explains(FieldState("гл", 2, 2)))
+        // Each against the text found right before the last one, never against the field before them all:
+        // the app's new draft after its Send, shorter than that field but longer than the last check.
+        read("глорпс")
+        checkedDelete("глорпс")
+        checkedDelete("глорп")
+        checkedDelete("глор")
+        assertFalse("text grown back in between two Deletes", field.beforeDelete("глорп", whole = true))
+        assertFalse(field.beforeDelete("глорп", whole = false))
         // Only the next Delete is checked so.
         read("глорп")
         assertTrue(field.beforeDelete("глорп", whole = true))

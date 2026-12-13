@@ -129,10 +129,12 @@ class AutocorrectSession(
     private var replacesUndone = false
 
     /**
-     * A finished word followed by exactly one space: what was typed and what ended up in the editor.
-     * [late]: it was finished while the corrector loaded, and waits to be checked ([checkLate], #285).
+     * A finished word followed by exactly one space: what was typed (in one alphabet, as checked) and
+     * what ended up in the editor. [asTyped]: the very letters typed, in the alphabets they were typed
+     * in, which an undo of its correction puts back (#381). [late]: it was finished while the corrector
+     * loaded, and waits to be checked ([checkLate], #285).
      */
-    private data class Previous(val typed: String, val committed: String, val late: Late? = null)
+    private data class Previous(val typed: String, val committed: String, val late: Late? = null, val asTyped: String = typed)
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
@@ -151,7 +153,7 @@ class AutocorrectSession(
      * A word finished by an apostrophe, whose correction waits for the rest of the word: "o'm" is
      * "i'm", but "o'clock" and "y'all" are words of their own (see [finishContraction]).
      */
-    private class Head(val typed: String, val corrected: String, val apostrophe: String)
+    private class Head(val typed: String, val corrected: String, val apostrophe: String, val asTyped: String = typed)
     private var head: Head? = null
 
     /**
@@ -712,15 +714,15 @@ class AutocorrectSession(
         val c = if (correctable) corrector() else null
         if (!correctable) previousWords = emptyList()
 
-        if (c != null && autoCorrectEnabled && mergeAccidentalSpaces(c, typed, trailing)) return
-        if (c != null && autoCorrectEnabled && joinWrongDash(c, typed, trailing)) return
+        if (c != null && autoCorrectEnabled && mergeAccidentalSpaces(c, typed, asTyped, trailing)) return
+        if (c != null && autoCorrectEnabled && joinWrongDash(c, typed, asTyped, trailing)) return
 
         val started = System.nanoTime()
         val result = c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
-        if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe)
+        if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe, asTyped)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
@@ -756,7 +758,7 @@ class AutocorrectSession(
         // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
         // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
         undo = if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null
-        previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out, late)).takeLast(MAX_MERGED - 1) else emptyList()
+        previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out, late, asTyped)).takeLast(MAX_MERGED - 1) else emptyList()
         if (next == PERIOD && trailing.isEmpty() && auto != null && named) nameAtPeriod = NameAtPeriod(typed, out, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
@@ -903,7 +905,7 @@ class AutocorrectSession(
             if (run.drop(i + 1).all { it.late != null }) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id))
             }
-            checked += Previous(p.typed, out)
+            checked += Previous(p.typed, out, asTyped = p.asTyped)
         }
         previousWords = checked
         val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return null
@@ -912,10 +914,11 @@ class AutocorrectSession(
         target.deleteBefore(removed)
         target.commit(replacement)
         // Backspace puts the last word back as typed when it was corrected now, as after any correction,
-        // whether or not the word before it was corrected too.
+        // whether or not the word before it was corrected too: in the alphabets it was typed in (#381),
+        // even when it went in as one alphabet while the corrector loaded.
         val last = checked.last()
         if (undo == null && last.committed != run.last().committed) {
-            undo = Undo(last.committed + " ", last.typed, learnWord = last.typed)
+            undo = Undo(last.committed + " ", last.asTyped, learnWord = last.typed)
         }
         return replacement.length - removed
     }
@@ -968,7 +971,8 @@ class AutocorrectSession(
         trace("contraction", listOf("typed" to typed, "committed" to fixed, "n" to id))
         // Replaces the head's journal entry, which recorded it as typed.
         onCommitted(CommittedWord(head.typed, head.corrected, corrected = true, touches = null, replaces = 1, id = id))
-        undo = Undo(fixed + trailing, typed, learnWord = head.typed)
+        // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
+        undo = Undo(fixed + trailing, head.asTyped + head.apostrophe + rest, learnWord = head.typed)
         previousWords = emptyList()
         return true
     }
@@ -977,7 +981,7 @@ class AutocorrectSession(
      * Joins the word being finished with the previous one or two words when the spaces between them
      * were accidents ("пр ивет", "при в ет", "бол шое" with the space hit instead of "ь").
      */
-    private fun mergeAccidentalSpaces(c: Corrector, typed: String, trailing: String): Boolean {
+    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String): Boolean {
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
             // The word being typed is still in the editor as composing text, right before the cursor.
@@ -998,7 +1002,8 @@ class AutocorrectSession(
             target.setComposing("")
             target.deleteBefore(expected.length - typed.length)
             target.commit(merged + trailing)
-            undo = Undo(merged + trailing, parts.joinToString(" ") { it.typed } + " " + typed, learnWord = null)
+            // Undo puts back the very letters typed, in the alphabets they were typed in (#381).
+            undo = Undo(merged + trailing, parts.joinToString(" ") { it.asTyped } + " " + asTyped, learnWord = null)
             onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id))
             previousWords = emptyList()
             return true
@@ -1010,7 +1015,7 @@ class AutocorrectSession(
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word
      * before and the one being finished, when the dictionary has them as one hyphenated word (#177).
      */
-    private fun joinWrongDash(c: Corrector, typed: String, trailing: String): Boolean {
+    private fun joinWrongDash(c: Corrector, typed: String, asTyped: String, trailing: String): Boolean {
         val before = target.textBefore(CONTEXT_CHARS + typed.length)?.toString() ?: return false
         if (!before.endsWith(typed)) return false
         val head = before.substring(0, before.length - typed.length)
@@ -1028,7 +1033,8 @@ class AutocorrectSession(
         target.setComposing("")
         target.deleteBefore(first.length + 1)
         target.commit(word + trailing)
-        undo = Undo(word + trailing, original, learnWord = null)
+        // Undo puts back the word being finished as typed, in its alphabets (#381); the one before the dash as the field held it.
+        undo = Undo(word + trailing, first + head.last() + asTyped, learnWord = null)
         // Replaces the journal entry of the word before the dash.
         onCommitted(CommittedWord(original, word, corrected = true, touches = null, replaces = 1, id = id))
         previousWords = emptyList()

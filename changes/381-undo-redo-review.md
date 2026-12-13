@@ -39,7 +39,9 @@ Test:
 - In "a fsr" with "fsr" bold, put the cursor after "a " and type "fsr " (corrected to "a far fsr"), then tap Undo twice: the first gives "a fsrfsr", the second takes the typed "fsr" away, and the bold "fsr" stays.
 - Type a word, tap Undo, then let the app put a draft back underlined with the cursor at its start and send it: Redo puts nothing back.
 - In a chat app that puts a draft in place of the sent message, send a message and press Backspace in the editing panel at once: Undo puts back only what Backspace took from the draft, never the sent text. Do it again with Delete on the keys, pressed twice with the Send in between.
-- Type "fsr " right as the keyboard opens (before the dictionary is ready): once it corrects the word to "far ", Undo gives "fsr" back.
+- Type "fsr " right as the keyboard opens (before the dictionary is ready): once it corrects the word to "far ", Undo gives "fsr" back. With English and Russian on, do it with "tеh " and a Russian "е": once corrected to "the ", Undo gives "tеh" back with the Russian "е".
+- In a chat app that puts a longer draft in place of the sent message, press Delete on the keys a few times, send, and press Delete once more: Undo never brings back the letters deleted before the Send.
+- In an app that puts a draft back underlined in its own way where the typed word was, type a word, send it and let the app put the draft back: Undo never takes the draft away.
 
 Watch for:
 - A sent message coming back after Undo.

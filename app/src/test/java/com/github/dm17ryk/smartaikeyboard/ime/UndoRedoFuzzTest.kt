@@ -95,7 +95,7 @@ class UndoRedoFuzzTest {
 
     /**
      * One character of [shadow]: [gone] null while the field holds it; [fresh] when put in by the Undo or
-     * Redo being checked. [madeIn] and [takenIn]: the action of the run ([action]) in which the keyboard
+     * Redo being checked. [madeIn] and [takenIn]: the action of the run ([keysAction]) in which the keyboard
      * put it in or took it away; 0 for the app's doing, or the field's text as it opened.
      */
     private class Occ(
@@ -109,6 +109,28 @@ class UndoRedoFuzzTest {
 
     /** Counts the actions of a run: what the keyboard puts in and takes away in one of them is one step of its own. */
     private var action = 0L
+
+    /** Set once the dictionary was taken for loading ([dictionaryLoading]): its late check may run in any action. */
+    private var lateChecks = false
+
+    /** The action of the late check under way ([lateAction]): numbered apart from [action], below 0. */
+    private var lateCount = 0L
+
+    /** Whether the keyboard's last edit was made in a late check. */
+    private var lastEditLate = false
+
+    /**
+     * The action an edit of the keyboard is made in: [action], or one of its own when the late check of
+     * the words typed while the dictionary loaded makes it (#285). That check runs when the dictionary
+     * comes or at the editor's next report, so in whatever action is under way then: never the key's
+     * own, which it did not make, nor is the key's letter a part of the correction's step.
+     */
+    private fun keysAction(): Long {
+        val late = lateChecks && Thread.currentThread().stackTrace.any { it.methodName == "checkLateWords" }
+        if (late && !lastEditLate) lateCount--
+        lastEditLate = late
+        return if (late) lateCount else action
+    }
 
     /** Where the [index]th character the field holds is in [shadow]; its size for the end. */
     private fun shadowIndex(index: Int): Int {
@@ -147,7 +169,7 @@ class UndoRedoFuzzTest {
             var keptEnd = 0
             while (keptEnd < old.size - kept && keptEnd < count - kept && old[old.size - 1 - keptEnd].c == s[start + count - 1 - keptEnd]) keptEnd++
             clock++
-            val keys = if (appActing) 0L else action
+            val keys = if (appActing) 0L else keysAction()
             for (o in old.subList(kept, old.size - keptEnd)) {
                 o.gone = if (appActing) Gone.FORBIDDEN else Gone.KEYS
                 o.at = clock
@@ -334,6 +356,7 @@ class UndoRedoFuzzTest {
 
     /** The dictionary, loaded once, is taken for still loading: the keyboard types plainly and keeps the words for a late check. */
     private fun dictionaryLoading() {
+        lateChecks = true
         loadedLang.set(correctors, null)
     }
 

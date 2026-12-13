@@ -1121,6 +1121,23 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `undo of a late correction of a word typed in two alphabets puts back the word as it was typed`() {
+        start(corrects = true)
+        val correctors = field("correctors") as CorrectorRepository
+        val loaded = CorrectorRepository::class.java.getDeclaredField("loadedLang").apply { isAccessible = true }
+        // The dictionary is still loading: "tеh" with a Russian "е" goes in as Latin "teh".
+        loaded.set(correctors, null)
+        type("a tеh ")
+        assertEquals("a teh ", text())
+        loaded.set(correctors, "en")
+        correctors.onLoaded("en", correctors.get("en"), 0L)
+        settle()
+        assertEquals("corrected once the dictionary came", "a the ", text())
+        tapUndo()
+        assertEquals("the very letters typed, the Russian \"е\" with them", "a tеh", text())
+    }
+
+    @Test
     fun `redo puts nothing back once the app wrote and emptied the field, even before the keyboard read it`() {
         start()
         type("мa")
@@ -1315,6 +1332,46 @@ class UndoRedoTest {
         tapUndo()
         assertFalse("the sent \"р\" does not come back: ${text()}", "р" in text())
         assertEquals("the draft's \"X\" the keyboard took is put back", "глоX", text())
+    }
+
+    @Test
+    fun `Delete key events in a row never bring back a message the app sent and replaced with a longer draft`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "глорпс", editor = { KeyEventEditor(it) })
+        // Each Delete reported, and none read after it.
+        repeat(3) {
+            call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+            report()
+        }
+        assertEquals("гло", text())
+        // The app sends "гло" and puts its draft "глорп" in its place, the cursor after it, before any read.
+        field.setText("глорп")
+        field.setSelection(5)
+        report()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        settle()
+        assertEquals("глор", text())
+        tapUndo()
+        assertFalse("the deleted \"с\" of the sent message does not come back: ${text()}", "с" in text())
+        assertEquals("the draft's \"п\" the keyboard took is put back", "глорп", text())
+    }
+
+    @Test
+    fun `undo never erases a draft the app put back as composing text of its own where the keyboard's was`() {
+        start(corrects = true)
+        type("хи")
+        assertEquals("the keyboard's composing text", 0 to 2, BaseInputConnection.getComposingSpanStart(field.text) to BaseInputConnection.getComposingSpanEnd(field.text))
+        // The app sends "хи" and puts its draft "хи" back, its own composing text over "и", the cursor where
+        // it was; then it ends that composing text.
+        field.setText("хи")
+        field.setSelection(2)
+        val connection = field.onCreateInputConnection(EditorInfo())
+        connection.setComposingRegion(1, 2)
+        service.onUpdateSelection(2, 2, 2, 2, 1, 2)
+        connection.finishComposingText()
+        service.onUpdateSelection(2, 2, 2, 2, -1, -1)
+        tapUndo()
+        assertEquals("the app's draft is not the keyboard's to take back", "хи", text())
     }
 
     @Test
