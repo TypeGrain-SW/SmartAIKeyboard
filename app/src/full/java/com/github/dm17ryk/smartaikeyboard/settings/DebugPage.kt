@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isVisible
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -44,12 +45,16 @@ fun debugPage(host: SettingsHost): PageContent {
         val hint = if (saved.isEmpty() && prefs.hasToken) "The saved token cannot be read; type it again" else tokenHint(saved)
         ctx.runOnUiThread { token.hint = hint }
     }
-    val status = TextView(ctx).apply {
-        text = prefs.status
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setPadding(0, ctx.dp(6), 0, 0)
-    }
+    // The token's and Check for update's results, under Check for update.
+    val status = statusLine(ctx, prefs.status)
     fun show(msg: String) = ctx.runOnUiThread { status.text = msg }
+    // The logs' own line, right under Send logs now (#368): what it sent, and what the log buttons above it
+    // did. Hidden until there is something to say.
+    val logStatus = statusLine(ctx, prefs.logStatus).apply { isVisible = text.isNotEmpty() }
+    fun showLog(msg: String) = ctx.runOnUiThread {
+        logStatus.text = msg
+        logStatus.isVisible = true
+    }
     val installId = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         setTextIsSelectable(true)
@@ -74,28 +79,32 @@ fun debugPage(host: SettingsHost): PageContent {
         addView(ctx.note(texts.stop))
         addView(debugSwitch(ctx, prefs) { on ->
             showInstallId()
-            show(if (on) "Debug mode on: recording on this phone" else "Debug mode off: the logs on this phone were deleted")
+            showLog(if (on) "Debug mode on: recording on this phone" else "Debug mode off: the logs on this phone were deleted")
         })
         addView(installId)
         addView(ctx.note("A new id starts a new folder of logs on the relay."))
         addView(ctx.row(
             ctx.button("Share logs") {
                 if (!prefs.enabled) {
-                    show("Turn on Debug mode first")
+                    showLog("Turn on Debug mode first")
                 } else {
-                    show("Making the zip…")
+                    showLog("Making the zip…")
                     ctx.shareLogs("Typegrain debug logs", ctx.logsText("Typegrain debug logs")) { problem ->
-                        show(problem ?: "Shared logs stay on the phone until they are uploaded or Debug mode is turned off")
+                        showLog(problem ?: "Shared logs stay on the phone until they are uploaded or Debug mode is turned off")
                     }
                 }
             },
             ctx.button("New install id") {
                 val renewed = InstallId.of(ctx).renew()
                 showInstallId()
-                show(if (renewed == null) "There is no install id yet: it is made when logs are turned on" else "New install id saved")
+                showLog(if (renewed == null) "There is no install id yet: it is made when logs are turned on" else "New install id saved")
             },
         ))
-        addView(ctx.button("Send logs now") { show("Sending…"); RelayLogs.uploadNow(ctx) { show(it) } })
+        addView(ctx.button("Send logs now") {
+            showLog(ctx.getString(R.string.logs_send_sending))
+            RelayLogs.uploadNow(ctx) { showLog(it) }
+        })
+        addView(logStatus)
         addView(ctx.section("Dev builds"))
         addView(ctx.note(texts.devBuilds))
         addView(ctx.section("GitHub token"))
@@ -159,7 +168,7 @@ fun debugPage(host: SettingsHost): PageContent {
         if (ctx.isFinishing || ctx.isDestroyed || !RelayLogs.needsFullConsent(ctx)) return
         ctx.confirmFullConsent {
             RelayLogs.acceptFullConsent(ctx)
-            show("Debug mode's logs are sent from now on; those recorded before stay on this phone")
+            showLog("Debug mode's logs are sent from now on; those recorded before stay on this phone")
         }
     }
     // Asked once the page shows, and again when the app comes back to it.
@@ -197,6 +206,13 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
         if (on) ctx.confirmDebugOn(apply) else ctx.confirmDebugOff(apply)
     }
     return switch
+}
+
+/** A small line under a button saying what it did, starting with [text] (the last result kept). */
+private fun statusLine(ctx: Activity, text: String) = TextView(ctx).apply {
+    this.text = text
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+    setPadding(0, ctx.dp(6), 0, 0)
 }
 
 /** Reads and saves of the debug token (Keystore work), in order and off the main thread. */

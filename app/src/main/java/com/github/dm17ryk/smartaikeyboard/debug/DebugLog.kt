@@ -48,10 +48,15 @@ class DebugPrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_CHECK, 0L)
         set(v) = prefs.edit().putLong(KEY_LAST_CHECK, v).apply()
 
-    /** Human-readable result of the last upload or update check, shown in settings. */
+    /** Human-readable result of the last update check or install, shown by Check for update. */
     var status: String
         get() = prefs.getString(KEY_STATUS, "").orEmpty()
         set(v) = prefs.edit().putString(KEY_STATUS, v).apply()
+
+    /** Human-readable result of the last log send ([LogSendStatus]), shown under Send logs now (#368). */
+    var logStatus: String
+        get() = prefs.getString(KEY_LOG_STATUS, "").orEmpty()
+        set(v) = prefs.edit().putString(KEY_LOG_STATUS, v).apply()
 
     companion object {
         /** Shared-preferences file name; holds the token, so it is excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
@@ -60,6 +65,7 @@ class DebugPrefs(context: Context) {
 
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_STATUS = "status"
+        private const val KEY_LOG_STATUS = "log_status"
     }
 }
 
