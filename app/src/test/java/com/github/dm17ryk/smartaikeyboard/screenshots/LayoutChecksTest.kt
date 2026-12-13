@@ -169,6 +169,78 @@ class LayoutChecksTest {
         assertTrue(problems.toString(), problems.any { it.startsWith("the end of the page") })
     }
 
+    /** A row with a description that fills its column, then a chevron [gap] px after it, laid out (mdpi: px = dp). */
+    private fun chevronRow(gap: Int, rtl: Boolean = false, check: (LinearLayout) -> Unit) =
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val window = controller.setup().get()
+            val row = LinearLayout(window).apply { if (rtl) layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            row.addView(TextView(window).apply {
+                text = "A description long enough to fill its whole column, two lines and more of it"
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                // Its lines run to the column's edge next to the chevron, as a full line does.
+                gravity = if (rtl) android.view.Gravity.LEFT else android.view.Gravity.RIGHT
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(TextView(window).apply {
+                text = if (rtl) "‹" else "›"
+                textDirection = View.TEXT_DIRECTION_LTR
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = gap })
+            window.setContentView(FrameLayout(window).apply { addView(row, FrameLayout.LayoutParams(300, FrameLayout.LayoutParams.WRAP_CONTENT)) })
+            idle()
+            check(row)
+        }
+
+    @Test
+    fun aDescriptionRunningIntoItsChevronIsFound() = chevronRow(gap = 0) { row ->
+        // #271: the description's longest line ends right where the chevron starts.
+        assertTrue(LayoutChecks.chevronGaps(row, density = 1f).single().contains("from its row's chevron"))
+    }
+
+    @Test
+    fun aDescriptionRunningIntoItsChevronOnAMirroredScreenIsFound() = chevronRow(gap = 0, rtl = true) { row ->
+        assertTrue(LayoutChecks.chevronGaps(row, density = 1f).single().contains("from its row's chevron"))
+    }
+
+    @Test
+    fun aDescriptionClearOfItsChevronIsFine() {
+        chevronRow(gap = 12) { row -> assertEquals(emptyList<String>(), LayoutChecks.chevronGaps(row, density = 1f)) }
+        chevronRow(gap = 12, rtl = true) { row -> assertEquals(emptyList<String>(), LayoutChecks.chevronGaps(row, density = 1f)) }
+    }
+
+    /** A page [width] px wide with sides of [left] and [right] px in a scrolling view, laid out (mdpi: px = dp). */
+    private fun sides(width: Int, left: Int, right: Int, check: (ScrollView) -> Unit) =
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val window = controller.setup().get()
+            val scroll = ScrollView(window)
+            scroll.addView(LinearLayout(window).apply { setPadding(left, 0, right, 0) })
+            window.setContentView(FrameLayout(window).apply { addView(scroll, FrameLayout.LayoutParams(width, 400)) })
+            idle()
+            check(scroll)
+        }
+
+    @Test
+    fun aTabletPageAcrossTheWholeWindowIsFound() = sides(width = 1280, left = 16, right = 16) { scroll ->
+        // #270: lines 1248dp long.
+        assertTrue(LayoutChecks.pageWidth(scroll, tablet = true, density = 1f).single().contains("wider than"))
+    }
+
+    @Test
+    fun aTabletPageOffCentreIsFound() = sides(width = 1280, left = 16, right = 584) { scroll ->
+        assertTrue(LayoutChecks.pageWidth(scroll, tablet = true, density = 1f).single().contains("not centred"))
+    }
+
+    @Test
+    fun aTabletPageCentredAndCappedIsFine() = sides(width = 1280, left = 300, right = 300) { scroll ->
+        assertEquals(emptyList<String>(), LayoutChecks.pageWidth(scroll, tablet = true, density = 1f))
+    }
+
+    @Test
+    fun aPhonePageKeepsItsSides() {
+        sides(width = 891, left = 16, right = 16) { scroll -> assertEquals(emptyList<String>(), LayoutChecks.pageWidth(scroll, tablet = false, density = 1f)) }
+        // Turned on its side, a phone still uses the whole window.
+        sides(width = 891, left = 105, right = 105) { scroll -> assertEquals(1, LayoutChecks.pageWidth(scroll, tablet = false, density = 1f).size) }
+    }
+
     /** A row of letters and a bottom row below it, its letter key [keyWidth] x 50 px at mdpi. */
     private fun letterRow(keyWidth: Int, label: String): LinearLayout {
         val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

@@ -32,6 +32,8 @@ import kotlin.math.abs
  * With the tools not grouped, the pinned tools are always on the bar and the strip takes the whole row.
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
+ * Undo and Redo (#367) end the row in every state, after what [ToolbarState] lists, so they are always
+ * in the same place; right to left they end it on the left.
  */
 class ToolbarView(context: Context) : LinearLayout(context) {
 
@@ -77,6 +79,15 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private val pinButtons = HashMap<Tool, ImageView>()
     private val hide = button(R.drawable.ic_tb_hide, "Hide keyboard") { onHide() }
     private val fill = Space(context)
+
+    /** Takes back the last edit in the field (#367); greyed out while there is none ([setUndoRedo]). */
+    var onUndo: () -> Unit = {}
+    /** Puts back the edit Undo took back. */
+    var onRedo: () -> Unit = {}
+    private var canUndo = false
+    private var canRedo = false
+    private val undo = button(R.drawable.ic_tb_undo, context.getString(R.string.toolbar_undo_none_desc)) { if (canUndo) onUndo() }
+    private val redo = button(R.drawable.ic_tb_redo, context.getString(R.string.toolbar_redo_none_desc)) { if (canRedo) onRedo() }
 
     /**
      * The grabber (#25, placed by #80): a few dots at the bar's left, on every bar. Dragging it up or
@@ -193,6 +204,14 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         refresh()
     }
 
+    /** Whether Undo and Redo have something to take back or put back; each is greyed out, and says so, while not. */
+    fun setUndoRedo(canUndo: Boolean, canRedo: Boolean) {
+        if (canUndo == this.canUndo && canRedo == this.canRedo) return
+        this.canUndo = canUndo
+        this.canRedo = canRedo
+        refresh()
+    }
+
     /** Highlights the pinned switch tools that are on ([tools], such as Incognito), whatever panel is open. */
     fun setSwitchedOn(tools: Set<Tool>) {
         if (tools == switchedOn) return
@@ -261,6 +280,9 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Hide -> addView(hide, buttonParams())
             }
         }
+        // Outside the state's items: the same place in every state, the bar's far end (#367).
+        addView(undo, buttonParams())
+        addView(redo, buttonParams())
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }
@@ -281,6 +303,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         paint(close, false)
         paint(hide, false)
         paint(grabber, false)
+        paintHistory(undo, canUndo, R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+        paintHistory(redo, canRedo, R.string.toolbar_redo_desc, R.string.toolbar_redo_none_desc)
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
@@ -298,6 +322,20 @@ class ToolbarView(context: Context) : LinearLayout(context) {
             GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(accent) }, dp(2), dp(5), dp(2), dp(5),
         ) else null
     }
+
+    /**
+     * Undo or Redo: the icon color when [able], else greyed out and disabled, so TalkBack says "disabled"
+     * after the description, which says there is nothing to take back ([noneDesc]).
+     */
+    private fun paintHistory(b: ImageView, able: Boolean, desc: Int, noneDesc: Int) {
+        b.isEnabled = able
+        b.imageTintList = ColorStateList.valueOf(if (able) iconColor else greyed(iconColor))
+        b.background = null
+        b.contentDescription = context.getString(if (able) desc else noneDesc)
+    }
+
+    /** [color] at [DISABLED_ALPHA] of its own alpha. */
+    private fun greyed(color: Int): Int = (((color ushr 24) * DISABLED_ALPHA).toInt() shl 24) or (color and 0xFFFFFF)
 
     private fun button(icon: Int, description: String, action: () -> Unit) = ImageView(context).apply {
         setImageResource(icon)
@@ -377,6 +415,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */
         const val MIN_FLEX_DP = 64
         const val SHOW_TOOLS = "Show tools"
+        /** A greyed-out Undo or Redo: the share of the icon color's alpha kept (Material's disabled 38%). */
+        const val DISABLED_ALPHA = 0.38f
     }
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
