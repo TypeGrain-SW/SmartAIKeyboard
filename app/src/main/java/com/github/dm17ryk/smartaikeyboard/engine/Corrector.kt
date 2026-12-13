@@ -190,12 +190,14 @@ class Corrector(
         /**
          * Fewest dictionary words a word must start ([prefixWords]) to count as a prefix word: a
          * glued word read as such a word and a word never seen after it is not split on its own
-         * ([prefixedSplit], #369). At 20, of made-up prefixed verbs ("над" + a Russian past tense,
+         * ([splitPick], #369). At 20, of made-up prefixed verbs ("над" + a Russian past tense,
          * "over" + an English one) that were split before, 725 of 727 (ru) and 475 of 580 (en) stay
          * whole; of the word pairs of the eval sentences glued together, 0.9 (ru), 1.1 (en) and
          * 1.3% (he) no longer split. At 40 about a sixth fewer stay whole for a third fewer pairs.
          */
         val prefixWords: Int = 20,
+        /** Below one occurrence per million tokens, check a split half against the letter model (#397). */
+        val minSplitLogProb: Double = ln(1e-6),
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -224,8 +226,10 @@ class Corrector(
         ABBREVIATION("abbreviation"),
         /** An acronym (all capitals), or a likely name that is no obvious typo ([Corrector.keepName], #108). */
         NAME("name"),
-        /** An unknown word read as a prefix word and a word that never follows it ([prefixedSplit], #369). */
+        /** An unknown word read as a prefix word and a word that never follows it ([splitPick], #369). */
         PREFIXED("prefixed"),
+        /** A very rare half of a split with no evidence for the pair ([splitPick], #397). */
+        RARE_SPLIT("rareSplit"),
     }
 
     data class Result(
@@ -556,8 +560,8 @@ class Corrector(
             // A dictionary word whose hyphenated spelling is not far more common ("wifi") is judged
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             asUnknownWord -> {
-                val usual = prefixedSplit(lower,
-                    pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness, truncated = true, afterOtherScript, farKeyDiscount))
+                val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness,
+                    truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount)
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenContext), typedAsForm)
@@ -732,29 +736,42 @@ class Corrector(
     }
 
     /**
-     * [pick] for the unknown word [typed], unless it splits [typed] at a missed space into a prefix
-     * word ([prefixWords]) and a word of [MIN_PREFIXED_REST] letters or more that the word pair data
-     * never has right after it: then the typed word stays, and the split is only offered (#369).
+     * A very common half can lift a split above [typed] even when the other half is barely attested
+     * ("זה חא", #397). For either kind of space error, trust a recorded pair. Otherwise check
+     * each half separately and leave a doubtful split on the strip so a weaker correction cannot
+     * take its place.
      *
-     * Such a word is most likely the prefix and the word written as one, a word the dictionary
+     * A missed space after a prefix word (#369) may instead be a word the dictionary
      * lacks (Russian "под" and a verb, English "over" and a past tense), and a preposition followed
      * by a verb is hardly ever meant. A common pair ("не знал", "out of") still splits, and so does
      * one after a word of one letter ("в доме"), too often a word of its own to be read as a
      * prefix. A split the user has made by hand more than once is still made.
      */
-    private fun prefixedSplit(typed: String, pick: Pick): Pick {
-        val text = pick.text ?: return pick
-        val model = bigrams ?: return pick
+    private fun splitPick(typed: String, text: String): Pick {
         val space = text.indexOf(' ')
-        // Only a missed space: not a letter typed in place of the space.
-        if (space < 0 || text.length != typed.length + 1 || text.removeRange(space, space + 1) != typed) return pick
         val left = text.substring(0, space)
         val right = text.substring(space + 1)
-        if (left !in prefixWordSet || right.length < MIN_PREFIXED_REST) return pick
-        if ((habits?.fixCount(typed, text) ?: 0.0) >= TRUSTED_FIX_COUNT) return pick
-        val context = model.contextId(left) ?: return pick
-        val id = lexicon.rank(right) ?: return pick
-        return if (model.hasPair(context, id)) pick else Pick(null, Kept.PREFIXED)
+        val leftId = lexicon.rank(left)
+        val rightId = lexicon.rank(right)
+        if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
+        if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
+        // Only a missed space can be a prefix, not a letter typed in place of the space.
+        if (text.length == typed.length + 1 && left in prefixWordSet && rightId != null && right.length >= MIN_PREFIXED_REST) {
+            return Pick(null, Kept.PREFIXED)
+        }
+        return Pick(text)
+    }
+
+    /**
+     * A rare word can still be distinctive. "пианистка" is far more likely as a dictionary word
+     * than its letter patterns alone predict. For "חא" the letters are about 23 times as likely
+     * as the word. Without a letter model use just the frequency floor.
+     */
+    private fun weakSplitHalf(id: Int?): Boolean {
+        if (id == null) return false // A word known only to the user has no corpus count.
+        val frequency = lexicon.logProb(id)
+        if (frequency >= config.minSplitLogProb) return false
+        return charModel == null || frequency <= charModel.logProb(lexicon.word(id))
     }
 
     /**
@@ -905,6 +922,7 @@ class Corrector(
             !isSameWord(it, top, pool) && !(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
         if (runnerUp != null && top.score - runnerUp.score < config.autoMargin) return Pick(null, Kept.MARGIN)
+        if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text)
         return Pick(top.text)
     }
 
@@ -1416,7 +1434,7 @@ class Corrector(
         /** Shortest and longest prefix word ([prefixWords]): one letter is too often a word of its own. */
         private const val MIN_PREFIX_WORD = 2
         private const val MAX_PREFIX_WORD = 5
-        /** Fewest letters of the word after a prefix word ([prefixWords], [prefixedSplit]). */
+        /** Fewest letters of the word after a prefix word ([prefixWords], [splitPick]). */
         private const val MIN_PREFIXED_REST = 4
 
         /**
