@@ -612,6 +612,59 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `an accidental space merged in a word typed in two alphabets is undone to the very letters typed`() {
+        session.script = Character.UnicodeScript.CYRILLIC
+        // "пр" with a Latin "p" (U+0070): checked as Russian "пр", merged into "привет".
+        type("пp ивет ")
+        assertEquals("привет ", editor.toString())
+        backspace()
+        assertEquals("the letters as typed, the Latin \"p\" with them", "пp ивет", editor.toString())
+        // The last part too, still composing as typed: "ивeт" with a Latin "e" (U+0065).
+        editor.text.setLength(0)
+        session.reset()
+        type("пр ивeт ")
+        assertEquals("привет ", editor.toString())
+        backspace()
+        assertEquals("пр ивeт", editor.toString())
+    }
+
+    @Test
+    fun `a late correction of a word before the last is taken back by the toolbar as typed (#381)`() {
+        val en = TestData.corrector("en")
+        var ready: com.github.dm17ryk.smartaikeyboard.engine.Corrector? = null
+        val editor = FakeEditor()
+        val session = AutocorrectSession(editor) { ready }
+        session.script = Character.UnicodeScript.LATIN
+        // "teh" with a Russian "е" (U+0435), then "cat", typed while the corrector loads.
+        for (ch in "tеh cat ") if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
+        assertEquals("teh cat ", editor.toString())
+        ready = en
+        session.onCorrectorReady()
+        assertEquals("the cat ", editor.toString())
+        assertEquals("the toolbar's Undo puts back the words as typed", "the cat " to "tеh cat", session.correctionToTakeBack)
+        // Backspace deletes as always: only a correction of the last word is Backspace's to take back.
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("the cat", editor.toString())
+    }
+
+    @Test
+    fun `a word corrected once the corrector loaded is undone to the very letters typed (#381)`() {
+        val en = TestData.corrector("en")
+        var ready: com.github.dm17ryk.smartaikeyboard.engine.Corrector? = null
+        val editor = FakeEditor()
+        val session = AutocorrectSession(editor) { ready }
+        session.script = Character.UnicodeScript.LATIN
+        // "teh" with a Russian "е" (U+0435), typed while the corrector loads: it goes in as Latin "teh".
+        for (ch in "a tеh ") if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
+        assertEquals("a teh ", editor.toString())
+        ready = en
+        session.onCorrectorReady()
+        assertEquals("a the ", editor.toString())
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("the letters as typed, the Russian \"е\" with them", "a tеh", editor.toString())
+    }
+
+    @Test
     fun `space pressed instead of a letter above it is undone`() {
         type("бол шое спаси о по ню ")
         assertEquals("большое спасибо помню ", editor.toString())

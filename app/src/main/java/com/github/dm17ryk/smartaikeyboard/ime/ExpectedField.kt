@@ -1,0 +1,656 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+/**
+ * The field as the keyboard's own edits since it was last read whole leave it (#367): its text, the
+ * selection and the composing text, worked out from what the keyboard sent the way the editor does it
+ * (BaseInputConnection), not read. Not known ([state] null) after an edit whose result the keyboard
+ * cannot tell: a key event the editor handles its own way (Enter, Delete of a character, a cursor key),
+ * an editor action, a paste, a refused edit, an insert in place of composing text it lost track of.
+ *
+ * The history compares each read with it ([EditHistory.observe]): text these edits do not account for
+ * was changed by the app, and a field found empty that they did not empty was cleared by the app (its
+ * own Send button), so Undo never brings that text back. Each read starts it again. Main thread only.
+ */
+class ExpectedField {
+    private var text: String? = null
+    private var selStart = 0
+    private var selEnd = 0
+    /** The composing text, [composingStart] to [composingEnd]; -1 for none. */
+    private var composingStart = -1
+    private var composingEnd = -1
+    /** False when which text is composing is not known: an insert that replaces it cannot be worked out. */
+    private var composingKnown = true
+    /**
+     * The field as last known, before Delete key events whose result the editor tells ([deleteKey]);
+     * null when the text is known, or not known for another reason. [deletedTo]: where in its text the
+     * text before the cursor ends now: where it was found right before the last Delete key event
+     * ([beforeDelete]), less exactly the one character that Delete took (#381). [deletedLowest]: the
+     * cursor the editor last reported in the run; one reported further on ends it ([deleteRunReported]).
+     */
+    private var deletedFrom: FieldState? = null
+    private var deletedTo = 0
+    private var deletedLowest = 0
+
+    /**
+     * The text before the cursor was just read and found to be what the field as the keyboard knows it
+     * holds there ([beforeDelete]): the next Delete key event takes a character the keyboard knows. A
+     * Delete key event without it takes one it does not know, which no read is explained by (#381).
+     */
+    private var deleteChecked = false
+
+    /**
+     * The keyboard's edits since the field was last read, as one change of the text read: where they
+     * put text in and took it away, as they did it (#381). Typed "a" before an "a" is told from one
+     * after it here, which the text alone does not tell. Null with no change, or when not known.
+     */
+    var change: TextChange? = null
+        private set
+
+    /** The keyboard's edits [change] is made of, since the field was last read. */
+    private var edits = 0
+
+    /** Whether [change] is one edit of the keyboard's: with where it went unsure, more than one may give the text of one elsewhere. */
+    val madeInOne: Boolean get() = edits == 1
+
+    /**
+     * Where the keyboard's edits put the selection, oldest first, for the editor's reports still to
+     * come ([selectionReported]): a report of one of them is the keyboard's own; any other selection
+     * was moved by the user (a tap, a drag of the handles, a word selected) or the app.
+     */
+    private val sentSelections = ArrayDeque<Pair<Int, Int>>()
+
+    /**
+     * Selections of [sentSelections] still to be reported when the field was last read, oldest first.
+     * The read told where the selection is since; a late report of one of them cannot be told from a
+     * tap there, so it is not taken for the keyboard's own ([selectionReported]).
+     */
+    private val readPast = ArrayDeque<Pair<Int, Int>>()
+
+    /**
+     * False when the selection was moved by the user or the app while edits of the keyboard were on
+     * their way to the editor: they may have gone where the cursor went instead of where [change] has
+     * them, and the text may not tell (a "1" typed before or after a "1"). False too when the edits
+     * went to two places, which one [change] cannot tell. Each read starts it again.
+     */
+    var placementSure = true
+        private set
+
+    /**
+     * The editor reported a selection past the end of the text the keyboard's edits leave, not one they
+     * made: the text was changed by the app (it wrote text and put the cursor after it), and the read due
+     * may not show it, the app having put the same text back since (#381). Each read starts it again.
+     */
+    var changedElsewhere = false
+        private set
+
+    /**
+     * The editor holds composing text the keyboard's edits did not leave: the app made its own, or the
+     * editor kept the keyboard's after saying yes to finishComposingText. Such an editor may keep it again,
+     * so finishComposingText and setComposingRegion are not taken as done, and what an edit does next to
+     * it stays unknown ([composingKnown]) until a report shows no composing text (#381).
+     */
+    private var composingKept = false
+
+    /**
+     * With the text not known: the most characters the keyboard's edits since it was last known can have
+     * left in it (a cursor key or a delete adds none, an insert its own length); -1 when any number (an
+     * editor action, a key the editor may type with, a paste of unknown text). A selection reported past
+     * it was put there by the app ([changedElsewhere]), the text not known or not (#381).
+     */
+    private var lengthLimit = -1
+
+    /**
+     * The most characters the field can have held at any moment since it was last read, the keyboard's
+     * edits on their way included; -1 when any number. A selection or composing text reported past it,
+     * whatever else the report tells, was put there by the app ([changedElsewhere]) (#381).
+     */
+    private var reach = -1
+
+    /** The field as the keyboard's edits leave it; null when not known. */
+    val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
+
+    /** The composing text as the keyboard's edits leave it, start to end; null for none, or when that is not known ([composingKnownNow]). */
+    val composing: Pair<Int, Int>? get() = if (composingKnown && composingStart >= 0) composingStart to composingEnd else null
+
+    /** Whether [composing] is known. */
+    val composingKnownNow: Boolean get() = composingKnown
+
+    /** A new field: its text not read yet, nothing of it composing (the system finishes that with the old connection). */
+    fun fieldStarted() {
+        text = null
+        deletedFrom = null
+        deleteChecked = false
+        deleteRunEnded = false
+        change = null
+        edits = 0
+        sentSelections.clear()
+        readPast.clear()
+        placementSure = true
+        changedElsewhere = false
+        composingKept = false
+        lengthLimit = -1
+        reach = -1
+        noComposing()
+        composingKnown = true
+    }
+
+    /**
+     * The editor reported [start] to [end] selected. Where one of the keyboard's own edits put it, that
+     * edit and those before it have arrived. Anywhere else, the user or the app moved it (a tap, the
+     * handles, a word selected, the app's own setSelection): the keyboard's next edit goes there, so it
+     * is modelled there at once, before the read due (#381). Edits still on their way then may have
+     * gone there too ([placementSure]). True when it moved the selection of a known field so: the
+     * step being made ends there, and the next key reads the field first.
+     *
+     * A selection the keyboard's edits made before the field was last read ([readPast]) is not taken
+     * for theirs: the read already told where the selection went since, so the report is late or a tap
+     * that landed there. Neither can be told, so it is taken as a move, and where edits on their way
+     * went is unsure.
+     *
+     * [composingStart] to [composingEnd]: the composing text reported (-1 for none). Reported once all
+     * the keyboard's edits arrived (the selection moved or not), composing text where they left none
+     * means the editor kept it (one that says yes to finishComposingText and ignores it) or the app made
+     * its own: which text is composing is not known any more, and an edit that depends on it is not
+     * either; none reported makes it known again.
+     *
+     * Whatever the report is taken for, what it proves is settled first, the text known or not (#381): a
+     * selection or composing text past all the keyboard's edits can have held ([reach]; with the text not
+     * known and none of the keyboard's edits on their way, [lengthLimit]) was put there by the app, and so
+     * was composing text where they left none ([composingSeen]); both mark [changedElsewhere].
+     */
+    fun selectionReported(start: Int, end: Int, composingStart: Int = -1, composingEnd: Int = -1): Boolean {
+        val reported = minOf(start, end) to maxOf(start, end)
+        val composingReported = if (composingStart >= 0 && composingEnd >= 0 && composingStart != composingEnd) {
+            minOf(composingStart, composingEnd) to maxOf(composingStart, composingEnd)
+        } else {
+            null
+        }
+        val now = text
+        val i = sentSelections.indexOf(reported)
+        val ours = i >= 0 || now != null && reported.first == selStart && reported.second == selEnd
+        // A late report of a selection from before the read: what the field held then is not bounded here.
+        val late = if (ours) -1 else readPast.indexOf(reported)
+        // The keyboard's edits all arrived: the report is of the field as they leave it.
+        val allArrived = if (i >= 0) i == sentSelections.lastIndex else ours || sentSelections.isEmpty()
+        val farthest = maxOf(reported.second, composingReported?.second ?: 0)
+        if (late < 0 && reach >= 0 && farthest > reach) changedElsewhere = true
+        if (late < 0 && !ours && now == null && sentSelections.isEmpty() && lengthLimit >= 0 && farthest > lengthLimit) changedElsewhere = true
+        if (allArrived) composingSeen(composingReported)
+        if (i >= 0) {
+            // Reports come in order: those of selections from before the read will not come any more.
+            readPast.clear()
+            repeat(i + 1) { sentSelections.removeFirst() }
+            return false
+        }
+        if (ours) {
+            // Where the keyboard's edits left it (a report of composing text ended, say): all arrived.
+            sentSelections.clear()
+            readPast.clear()
+            return false
+        }
+        if (late >= 0) {
+            placementSure = false
+            repeat(late + 1) { readPast.removeFirst() }
+        }
+        if (sentSelections.isNotEmpty()) {
+            placementSure = false
+            sentSelections.clear()
+        }
+        if (now == null) {
+            deleteRunReported(reported, composingReported)
+            return false
+        }
+        if (reported.first < 0 || farthest > now.length) {
+            // Past the end of the text, and no late report of the keyboard's: the text is not what it was.
+            if (late < 0 && farthest > now.length) changedElsewhere = true
+            unknown()
+            return true
+        }
+        selStart = reported.first
+        selEnd = reported.second
+        return true
+    }
+
+    /**
+     * A report the keyboard's edits before the Delete key events of a run did not make, with the text not
+     * known (#381). The editor reports in order, each Delete's cursor one character back: a report is of
+     * one of them only with nothing selected or composing, the cursor no further back than the last can
+     * have left it ([deletedTo]) and never past an earlier report of the run ([deletedLowest]). Any other
+     * (the cursor grew back: the app put its draft in after its Send) ends the run: no Delete after it
+     * is credited, and the read restarts the history at what the app put in.
+     */
+    private fun deleteRunReported(reported: Pair<Int, Int>, composing: Pair<Int, Int>?) {
+        val base = deletedFrom ?: return
+        val at = reported.first
+        if (composing == null && at == reported.second && at >= deletedTo && at <= deletedLowest && at <= base.selEnd) {
+            deletedLowest = at
+        } else {
+            deletedFrom = null
+            deleteChecked = false
+            deleteRunEnded = true
+        }
+    }
+
+    /**
+     * A report ended a run of Delete key events ([deleteRunReported]): the next Delete reads the field
+     * first ([deleteNeedsCheck]), so what the app put in is known and that Delete is credited against it.
+     */
+    private var deleteRunEnded = false
+
+    /**
+     * Whether [read] is what the Delete key events sent since the field was last known leave (#381):
+     * each checked right before it was sent ([beforeDelete]), the text before the cursor found exactly
+     * as the ones before it left it, so the last took exactly one character (as the eye sees it: an
+     * emoji, a letter with its accent) right before the cursor, and nothing else changed. A field the
+     * app changed meanwhile (its Send button cleared it and it put text of its own, a new draft) is not,
+     * nor one where a Delete took nothing or more than its character, nor a field found empty: the app's
+     * Send may have emptied it as well as the keys.
+     */
+    fun explains(read: FieldState): Boolean {
+        val base = deletedFrom ?: return false
+        if (read.text.isEmpty() && base.text.isNotEmpty()) return false
+        if (read.selStart != read.selEnd) return false
+        val after = base.text.substring(base.selEnd)
+        val at = deletedTo
+        return read.selStart == at && read.text.length == at + after.length &&
+            base.text.regionMatches(0, read.text, 0, at) && read.text.endsWith(after)
+    }
+
+    /**
+     * Whether a Delete key event sent now could be taken as the keyboard's by a read after it
+     * ([explains]): the cursor is known after the start of the text with nothing selected or composing,
+     * or Delete key events since the field was last known may still explain the read, or a report just
+     * ended their run ([deleteRunEnded]). It is then to be checked right before it is sent
+     * ([beforeDelete]), the field read first when that fails; otherwise what it takes is not credited.
+     */
+    val deleteNeedsCheck: Boolean
+        get() = text?.let { selStart == selEnd && selStart > 0 && composingKnown && composingStart < 0 } ?: (deletedFrom != null || deleteRunEnded)
+
+    /**
+     * [before], read right before the cursor just now (all the text there when [whole]), right before a
+     * Delete key event is sent: whether it is what the field as the keyboard knows it holds there (#381).
+     * With the text known, the text before its cursor. After Delete key events not read since, the text
+     * before the cursor as the last one leaves it ([deletedTo]): the text found right before it less
+     * exactly the one character it took. Never more, never less, never text grown back in (a new draft
+     * the app put in after its Send), and never an older state of the run. Then the character that
+     * Delete takes is the keyboard's to put back, and the read after it can be explained ([explains]);
+     * else it is not, and the read restarts the history when it shows any change. Only the next Delete
+     * key event is checked so.
+     */
+    fun beforeDelete(before: CharSequence, whole: Boolean): Boolean {
+        val now = text
+        val base = deletedFrom
+        deleteChecked = when {
+            now != null -> deleteNeedsCheck && endsWith(now, selStart, before, whole)
+            base != null -> endsWith(base.text, deletedTo, before, whole)
+            else -> false
+        }
+        return deleteChecked
+    }
+
+    /** Whether [s] up to [at] ends with [read] (is it, when [whole]). */
+    private fun endsWith(s: String, at: Int, read: CharSequence, whole: Boolean): Boolean =
+        (if (whole) at == read.length else at >= read.length) && s.regionMatches(at - read.length, read.toString(), 0, read.length)
+
+    /** Where in [s] the character as the eye sees it right before [at] starts: where a Delete there leaves the cursor; 0 at the start. */
+    private fun characterBefore(s: String, at: Int): Int {
+        if (at <= 0) return 0
+        val it = java.text.BreakIterator.getCharacterInstance()
+        it.setText(s.substring(0, at))
+        return it.preceding(at)
+    }
+
+    /**
+     * The field was read whole as [read]; null when it could not be. Composing text stays known only
+     * when the text read is what was expected: the editor did what the keyboard sent (a selection the
+     * user moved leaves the composing text where it was). None stays none, as for [unknown]: composing
+     * text the app made of its own is not the keyboard's to model, and an edit that went into it shows
+     * at the next read, which then restarts the history.
+     */
+    fun read(read: FieldState?) {
+        val expected = state
+        if (expected != null && read?.text != expected.text && composingStart >= 0) composingKnown = false
+        text = read?.text
+        deletedFrom = null
+        deleteRunEnded = false
+        change = null
+        edits = 0
+        placementSure = true
+        changedElsewhere = false
+        lengthLimit = -1
+        reach = read?.text?.length ?: -1
+        // What the edits before the read left is told by it: a report of their selections, still to come, is no longer theirs.
+        readPast.addAll(sentSelections)
+        sentSelections.clear()
+        while (readPast.size > MAX_SENT_SELECTIONS) readPast.removeFirst()
+        if (read != null) {
+            selStart = read.selStart
+            selEnd = read.selEnd
+            if (composingEnd > read.text.length) composingKnown = false
+        }
+    }
+
+    /** commitText([inserted], [newCursorPosition]): in place of the composing text, or else of the selection. */
+    fun committed(inserted: CharSequence?, newCursorPosition: Int) = replace(inserted, newCursorPosition, composing = false)
+
+    /** setComposingText([inserted], [newCursorPosition]): in place of the composing text, or else of the selection, and composing. */
+    fun composed(inserted: CharSequence?, newCursorPosition: Int) = replace(inserted, newCursorPosition, composing = true)
+
+    private fun replace(inserted: CharSequence?, newCursorPosition: Int, composing: Boolean) {
+        deletedFrom = null
+        deleteChecked = false
+        val old = text
+        if (old == null || !composingKnown || newCursorPosition != 1) {
+            // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
+            limitTo(limitAfter(inserted?.length ?: 0))
+            text = null
+            change = null
+            noComposing()
+            composingKnown = (!composing || inserted.isNullOrEmpty()) && !composingKept
+            return
+        }
+        val start = if (composingStart >= 0) composingStart else selStart
+        val end = if (composingStart >= 0) composingEnd else selEnd
+        val new = inserted?.toString().orEmpty()
+        edited(old, TextChange(start, end, new))
+        selStart = start + new.length
+        selEnd = selStart
+        selectionSent()
+        if (composing && new.isNotEmpty()) {
+            composingStart = start
+            composingEnd = start + new.length
+        } else {
+            noComposing()
+        }
+    }
+
+    /** setComposingRegion([start], [end]): that text, as it is, is composing; clamped to the text as the editor does. */
+    fun regionSet(start: Int, end: Int) {
+        val now = text
+        if (now == null) {
+            composingKnown = false
+            return
+        }
+        val a = minOf(start, end).coerceIn(0, now.length)
+        val b = maxOf(start, end).coerceIn(0, now.length)
+        if (a == b) {
+            noComposing()
+        } else {
+            composingStart = a
+            composingEnd = b
+        }
+        // An editor that kept composing text against the keyboard may ignore this as well.
+        composingKnown = !composingKept
+    }
+
+    /** finishComposingText(): the text stays, none of it composing; not taken as done by an editor that kept it before ([composingKept]). */
+    fun finishedComposing() {
+        noComposing()
+        composingKnown = !composingKept
+    }
+
+    /** deleteSurroundingText([before], [after]): text before and after the selection goes; the composing text stays whole. */
+    fun deleted(before: Int, after: Int) {
+        val old = text ?: return lost(0)
+        if (before < 0 || after < 0 || !composingKnown) return lost(0)
+        val (a, b) = keptRange()
+        remove(old, (a - before).coerceAtLeast(0), a, b, (b + after).coerceAtMost(old.length))
+    }
+
+    /** deleteSurroundingTextInCodePoints([before], [after]): as [deleted], counted in code points. */
+    fun deletedCodePoints(before: Int, after: Int) {
+        val old = text ?: return lost(0)
+        if (before < 0 || after < 0 || !composingKnown) return lost(0)
+        val (a, b) = keptRange()
+        val from = codePointsBack(old, a, before) ?: return lost(0)
+        val to = codePointsOn(old, b, after) ?: return lost(0)
+        remove(old, from, a, b, to)
+    }
+
+    /** The text a delete around the cursor keeps: the selection with the composing text, as the editor takes it. */
+    private fun keptRange(): Pair<Int, Int> =
+        if (composingStart < 0) selStart to selEnd else minOf(selStart, composingStart) to maxOf(selEnd, composingEnd)
+
+    /**
+     * [from] to [a] and [b] to [to] of [old] go; what is between, the selection and composing text with
+     * it, moves back. Each side is told as the text it took (#381): told with the kept text between, a
+     * letter taken before a selected same letter ("a" before a selected "a") could be either of them.
+     */
+    private fun remove(old: String, from: Int, a: Int, b: Int, to: Int) {
+        val shift = a - from
+        if (to > b) edited(old, TextChange(b, to, ""))
+        if (a > from) edited(text ?: old, TextChange(from, a, ""))
+        selStart -= shift
+        selEnd -= shift
+        if (composingStart >= 0) {
+            composingStart -= shift
+            composingEnd -= shift
+        }
+        selectionSent()
+    }
+
+    /**
+     * The editor reported composing text [reported] (null: none) after all the keyboard's edits arrived:
+     * see [selectionReported]. Some where they left none the keyboard did not make: the app made its own
+     * (it may have put that text in too, with the cursor where it was), or the editor kept the keyboard's.
+     * Either way what edits do next to it is not known, and the field is taken as changed by the app.
+     */
+    private fun composingSeen(reported: Pair<Int, Int>?) {
+        val own = if (composingStart >= 0) composingStart to composingEnd else null
+        if (reported != null && composingKnown && reported != own) {
+            composingKnown = false
+            composingKept = true
+            changedElsewhere = true
+        } else if (reported == null && composingKept) {
+            // None in the editor now: the keyboard's edits are known again.
+            composingKept = false
+            noComposing()
+            composingKnown = true
+        }
+    }
+
+    /**
+     * [edit] was made in [old]: the text now, and [change] with it. An edit away from the ones before
+     * it, with text neither touched between them, makes one change that covers that text too: where
+     * the edits went is then not told by it ([placementSure]).
+     */
+    private fun edited(old: String, edit: TextChange) {
+        val now = old.substring(0, edit.start) + edit.text + old.substring(edit.end)
+        text = now
+        if (reach >= 0) reach = maxOf(reach, now.length)
+        val before = change
+        if (before != null && (edit.start > before.start + before.text.length || edit.end < before.start)) placementSure = false
+        change = before?.then(edit, now) ?: edit
+        edits++
+    }
+
+    /** The selection the keyboard's last edit left: the editor's report of it will be the keyboard's own. */
+    private fun selectionSent() = sent(selStart to selEnd)
+
+    /** [sent] is where one of the keyboard's edits puts the selection: see [selectionSent]. */
+    private fun sent(sent: Pair<Int, Int>) {
+        if (sentSelections.lastOrNull() == sent) return
+        sentSelections.addLast(sent)
+        if (sentSelections.size > MAX_SENT_SELECTIONS) sentSelections.removeFirst()
+    }
+
+    /**
+     * Delete sent as a key event, which the editor handles its own way. Known only for a selection with
+     * nothing composing (the selection goes) and for the start of the field with nothing selected
+     * (nothing goes): otherwise how much goes (an accent, a letter, an emoji, a whole mention in a chat
+     * app) is the editor's to tell. The read after it is checked against the field before ([explains]),
+     * only when the text the Delete takes was checked right before it ([beforeDelete]): else that text
+     * is not known, and a read that shows any change restarts the history (#381).
+     */
+    fun deleteKey() {
+        val checked = deleteChecked
+        deleteChecked = false
+        val old = text
+        if (!composingKnown || composingStart >= 0) return lost(0)
+        if (old == null) {
+            // Checked: the text before the cursor was found right before it where the last one left it.
+            val base = deletedFrom
+            if (base == null || !checked) return lost(0)
+            deletedTo = characterBefore(base.text, deletedTo)
+            return
+        }
+        when {
+            selStart != selEnd -> {
+                edited(old, TextChange(selStart, selEnd, ""))
+                selEnd = selStart
+                selectionSent()
+            }
+            selStart == 0 -> Unit
+            else -> {
+                val before = state
+                lost(0)
+                if (checked && before != null) {
+                    deletedFrom = before
+                    deletedTo = characterBefore(before.text, before.selEnd)
+                    deletedLowest = before.selEnd
+                }
+            }
+        }
+    }
+
+    /**
+     * setSelection([start], [end]); one outside the text the editor ignores. With the text not known, the
+     * editor's report of that very selection is still the keyboard's own (#381).
+     */
+    fun selectionSet(start: Int, end: Int) {
+        val now = text ?: run {
+            deletedFrom = null
+            if (start >= 0 && end >= 0 && (lengthLimit < 0 || maxOf(start, end) <= lengthLimit)) sent(minOf(start, end) to maxOf(start, end))
+            return
+        }
+        if (start < 0 || end < 0 || start > now.length || end > now.length) return lost(0)
+        selStart = minOf(start, end)
+        selEnd = maxOf(start, end)
+        selectionSent()
+    }
+
+    /**
+     * performContextMenuAction([id]): Select all, Copy and Cut are known; Paste too when the text on the
+     * clipboard is known ([pasted]): it goes in place of the selection, the cursor after it, as the
+     * editor pastes it. Anything else is not known. Cut with nothing selected cuts nothing (#381): the
+     * editor cuts the empty selection, never the character before it as Delete takes it. Where the
+     * selection may have been moved meanwhile ([placementSure]), what it cut is not known.
+     */
+    fun contextMenuAction(id: Int, pasted: String? = null) {
+        val now = text ?: return when (id) {
+            android.R.id.copy -> Unit
+            android.R.id.selectAll, android.R.id.cut -> lost(0)
+            android.R.id.paste, android.R.id.pasteAsPlainText -> lost(pasted?.length)
+            else -> unknown()
+        }
+        when (id) {
+            android.R.id.selectAll -> {
+                selStart = 0
+                selEnd = now.length
+                selectionSent()
+            }
+            android.R.id.copy -> Unit
+            android.R.id.cut -> when {
+                selStart != selEnd -> deleteKey()
+                !placementSure -> lost(0)
+                else -> Unit
+            }
+            android.R.id.paste, android.R.id.pasteAsPlainText -> {
+                if (pasted == null || !composingKnown || composingStart >= 0) return lost(pasted?.length)
+                edited(now, TextChange(selStart, selEnd, pasted))
+                selStart += pasted.length
+                selEnd = selStart
+                selectionSent()
+            }
+            else -> unknown()
+        }
+    }
+
+    /**
+     * A key event that moves the cursor or the selection, or takes text away, and never puts any in
+     * (an arrow, Home, End, a modifier, Delete): what it did is not known, but the text grew none.
+     */
+    fun moveOrDeleteKey() = lost(0)
+
+    /** An edit whose result is not known here, which may have put in any text. Composing text the editor had stays unknown; none stays none. */
+    fun unknown() = lost(null)
+
+    /**
+     * An edit whose result is not known here, which put in at most [grows] characters (null: any number):
+     * the text is not known, nor what changed; [lengthLimit] still bounds it.
+     */
+    private fun lost(grows: Int?) {
+        limitTo(limitAfter(grows))
+        text = null
+        deletedFrom = null
+        deleteChecked = false
+        deleteRunEnded = false
+        change = null
+        if (composingStart >= 0) composingKnown = false
+    }
+
+    /** The text not known, at most [limit] characters long (-1: any): [lengthLimit], and [reach] with it. */
+    private fun limitTo(limit: Int) {
+        lengthLimit = limit
+        reach = if (limit < 0 || reach < 0) -1 else maxOf(reach, limit)
+    }
+
+    /** [lengthLimit] once an edit that put in at most [grows] characters (null: any number) leaves the text not known. */
+    private fun limitAfter(grows: Int?): Int {
+        val before = text?.length ?: lengthLimit
+        return if (grows == null || before < 0) -1 else before + grows
+    }
+
+    private fun noComposing() {
+        composingStart = -1
+        composingEnd = -1
+    }
+
+    private companion object {
+        /** The keyboard's selections kept for the editor's reports still to come ([selectionReported]). */
+        const val MAX_SENT_SELECTIONS = 16
+
+        /** How many characters as the eye sees them [s] holds (an emoji, a letter with its accent are one each). */
+        fun characters(s: String): Int {
+            if (s.isEmpty()) return 0
+            val it = java.text.BreakIterator.getCharacterInstance()
+            it.setText(s)
+            var count = 0
+            while (it.next() != java.text.BreakIterator.DONE) count++
+            return count
+        }
+
+        /** Where the [count] code points before [at] start in [s]; null at a lone surrogate, which the editor will not delete. */
+        fun codePointsBack(s: String, at: Int, count: Int): Int? {
+            var i = at
+            repeat(count) {
+                if (i == 0) return 0
+                i--
+                if (Character.isLowSurrogate(s[i])) {
+                    if (i == 0 || !Character.isHighSurrogate(s[i - 1])) return null
+                    i--
+                } else if (Character.isHighSurrogate(s[i])) {
+                    return null
+                }
+            }
+            return i
+        }
+
+        /** Where the [count] code points after [at] end in [s]; null at a lone surrogate. */
+        fun codePointsOn(s: String, at: Int, count: Int): Int? {
+            var i = at
+            repeat(count) {
+                if (i == s.length) return i
+                if (Character.isHighSurrogate(s[i])) {
+                    if (i + 1 == s.length || !Character.isLowSurrogate(s[i + 1])) return null
+                    i += 2
+                } else if (Character.isLowSurrogate(s[i])) {
+                    return null
+                } else {
+                    i++
+                }
+            }
+            return i
+        }
+    }
+}

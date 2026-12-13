@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.ClipData
+import android.os.Build
+import android.text.Spanned
 import android.view.KeyEvent
 import android.view.inputmethod.CompletionInfo
 import android.view.inputmethod.CorrectionInfo
@@ -10,9 +13,8 @@ import android.view.inputmethod.InputConnectionWrapper
 
 /**
  * The editor connection with every edit reported to [onEdit] before it is sent: after one, the
- * selection last reported by onUpdateSelection is out of date until the next report. [onEdit] is told
- * whether the edit may take text out of the field (a delete, a Delete or cut key, an empty commit), for
- * the undo history (#367): an editor action may too, but that is the app's doing, not the keyboard's.
+ * selection last reported by onUpdateSelection is out of date until the next report. Once sent, each
+ * edit goes to [expected], for the undo history (#367): the field as the keyboard's edits leave it.
  * While a key is timed, every read and edit also goes to [timing] (#292): a read waits for the app's answer.
  *
  * The text around the cursor is read through [cursorText] (#345): while a key is handled, its readers
@@ -23,52 +25,137 @@ class EditTrackingConnection(
     target: InputConnection,
     private val timing: KeyTiming,
     private val cursorText: CursorText,
-    private val onEdit: (mayDelete: Boolean) -> Unit,
+    private val expected: ExpectedField,
+    private val onEdit: () -> Unit,
+    /** The text a Paste puts in (the clipboard's, as the editor takes it); null when not known. */
+    private val pasteText: () -> String? = { null },
 ) : InputConnectionWrapper(target, false) {
-    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
-        edit(text.isNullOrEmpty(), { cursorText.committed(text ?: "", newCursorPosition) }) { super.commitText(text, newCursorPosition) }
-    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
-        edit(text.isNullOrEmpty(), { cursorText.composed(text ?: "", newCursorPosition) }) { super.setComposingText(text, newCursorPosition) }
-    override fun setComposingRegion(start: Int, end: Int): Boolean = edit(false, cursorText::regionSet) { super.setComposingRegion(start, end) }
-    override fun finishComposingText(): Boolean = edit(false, cursorText::finishedComposing) { super.finishComposingText() }
-    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
-        edit(true, { cursorText.deleted(beforeLength, afterLength) }) { super.deleteSurroundingText(beforeLength, afterLength) }
-    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
-        edit(true, cursorText::unknownEdit) { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
-    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit(deletes(event), cursorText::unknownEdit) { super.sendKeyEvent(event) }
-    override fun setSelection(start: Int, end: Int): Boolean = edit(false, cursorText::unknownEdit) { super.setSelection(start, end) }
-    override fun performEditorAction(editorAction: Int): Boolean = edit(false, cursorText::unknownEdit) { super.performEditorAction(editorAction) }
-    override fun performContextMenuAction(id: Int): Boolean = edit(true, cursorText::unknownEdit) { super.performContextMenuAction(id) }
-    override fun commitCompletion(text: CompletionInfo?): Boolean = edit(false, cursorText::unknownEdit) { super.commitCompletion(text) }
-    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = edit(true, cursorText::unknownEdit) { super.commitCorrection(correctionInfo) }
+    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
+        expected.committed(text, newCursorPosition)
+        cursorText.committed(text ?: "", newCursorPosition)
+    }) { super.commitText(text, newCursorPosition) }
+    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = edit({
+        expected.composed(text, newCursorPosition)
+        cursorText.composed(text ?: "", newCursorPosition)
+    }) { super.setComposingText(text, newCursorPosition) }
+    override fun setComposingRegion(start: Int, end: Int): Boolean =
+        edit({ expected.regionSet(start, end); cursorText.regionSet() }) { super.setComposingRegion(start, end) }
+    override fun finishComposingText(): Boolean = edit({ expected.finishedComposing(); cursorText.finishedComposing() }) { super.finishComposingText() }
+    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = edit({
+        expected.deleted(beforeLength, afterLength)
+        cursorText.deleted(beforeLength, afterLength)
+    }) { super.deleteSurroundingText(beforeLength, afterLength) }
+    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean = edit({
+        expected.deletedCodePoints(beforeLength, afterLength)
+        cursorText.unknownEdit()
+    }) { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
+    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit({ keyEventSent(event); cursorText.unknownEdit() }) { super.sendKeyEvent(event) }
+    override fun setSelection(start: Int, end: Int): Boolean = edit({ expected.selectionSet(start, end); cursorText.unknownEdit() }) { super.setSelection(start, end) }
+    // The app may change the text on its action (a chat app sends and clears it).
+    override fun performEditorAction(editorAction: Int): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.performEditorAction(editorAction) }
+    override fun performContextMenuAction(id: Int): Boolean =
+        edit({ expected.contextMenuAction(id, if (isPaste(id)) pasteText() else null); cursorText.unknownEdit() }) { super.performContextMenuAction(id) }
+    override fun commitCompletion(text: CompletionInfo?): Boolean = edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCompletion(text) }
+    override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean =
+        edit({ expected.unknown(); cursorText.unknownEdit() }) { super.commitCorrection(correctionInfo) }
 
     // Batches change nothing themselves: timed as edits, not reported.
     override fun beginBatchEdit(): Boolean = timing.editorCall(read = false) { super.beginBatchEdit() }
     override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit() }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n) { read { super.getTextBeforeCursor(it, 0) } }
+        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n, { read { super.getTextBeforeCursor(it, 0) } }, ::around)
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n) { read { super.getTextAfterCursor(it, 0) } }
+        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n, { read { super.getTextAfterCursor(it, 0) } }, ::around)
     override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
     override fun getCursorCapsMode(reqModes: Int): Int =
-        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }) { read { super.getCursorCapsMode(reqModes) } }
+        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }, { read { super.getCursorCapsMode(reqModes) } }, ::around)
+
+    /**
+     * With text selected, before this key's first edit: the selected text and the text around it, in one
+     * read, for this key's readers ([CursorText.readAround]); nothing is read where that cannot be had.
+     */
+    fun readAround() = cursorText.readAround(::around)
+
+    /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for a field ([CursorText.learnSurrounding]). */
+    fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
+
+    /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
+    private fun around(): CursorText.Around? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val read = read { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
+        return CursorText.Around(read.text.toString(), read.selectionStart, read.selectionEnd)
+    }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
         read { super.getExtractedText(request, flags) }
 
     private inline fun <T> read(block: () -> T): T = timing.editorCall(read = true, block)
 
-    /** A key event that takes text out: Delete, forward Delete, or Ctrl+X (cut); not Enter or a cursor key. */
-    private fun deletes(event: KeyEvent?): Boolean = event != null &&
-        (event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL ||
-            event.keyCode == KeyEvent.KEYCODE_X && event.isCtrlPressed)
+    private fun isPaste(id: Int): Boolean = id == android.R.id.paste || id == android.R.id.pasteAsPlainText
 
-    /** Sends one edit, then [model] brings [cursorText] up to date with it; a refused edit leaves the text unknown. */
-    private inline fun edit(mayDelete: Boolean, model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
-        onEdit(mayDelete)
-        send().also { sent -> if (sent) model() else cursorText.unknownEdit() }
+    /** A key the editor handles its own way; see [keyEventSent]. */
+    private fun keyEventSent(event: KeyEvent?) {
+        if (event == null || event.action != KeyEvent.ACTION_DOWN) return
+        keyEventSent(expected, event.keyCode, event.metaState)
+    }
+
+    /**
+     * Sends one edit, then [model] brings [cursorText] and [expected] up to date with it; after a refused
+     * edit nothing is known of the text.
+     */
+    private inline fun edit(model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
+        onEdit()
+        send().also { sent ->
+            if (sent) {
+                model()
+            } else {
+                expected.unknown()
+                cursorText.unknownEdit()
+            }
+        }
     }
 }
+
+/**
+ * The text a Paste of [clip] puts in: its items as text, one per line, as an EditText pastes them
+ * (#367). An editor that pastes it otherwise (styled, filtered) is found out by the read after it, and
+ * the history starts afresh there. Null, not known, when an item is not plain text (a file or a link
+ * the editor would open itself: never read here, it may be big), is rich text (HTML, or text with
+ * styles or links: its plain text alone would put back a link's label without the link), or the text
+ * is longer than the history keeps (#381).
+ */
+internal fun pastedText(clip: ClipData?): String? {
+    if (clip == null || clip.itemCount == 0) return null
+    val items = (0 until clip.itemCount).map { i ->
+        val item = clip.getItemAt(i)
+        val text = item.text ?: return null
+        if (item.htmlText != null || text is Spanned && text.getSpans(0, text.length, Any::class.java).isNotEmpty()) return null
+        text
+    }
+    if (items.sumOf { it.length } + items.size > EditHistory.MAX_CHARS) return null
+    return items.joinToString("\n")
+}
+
+/**
+ * A key event sent to the editor: plain Delete is worked out where it can be ([ExpectedField.deleteKey]);
+ * a key that only moves the cursor or takes text away leaves the text no longer than it was
+ * ([ExpectedField.moveOrDeleteKey]); any other key may change anything.
+ */
+internal fun keyEventSent(expected: ExpectedField, keyCode: Int, metaState: Int = 0) {
+    when {
+        keyCode == KeyEvent.KEYCODE_DEL && metaState == 0 -> expected.deleteKey()
+        keyCode in MOVE_OR_DELETE_KEYS -> expected.moveOrDeleteKey()
+        else -> expected.unknown()
+    }
+}
+
+/** Keys that move the cursor or the selection, take text away, or only hold a modifier: none puts text in. */
+private val MOVE_OR_DELETE_KEYS = setOf(
+    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+    KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+    KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL,
+    KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
+)
 
 /**
  * Where the cursor is, for marking the [count] characters before it as the composing region

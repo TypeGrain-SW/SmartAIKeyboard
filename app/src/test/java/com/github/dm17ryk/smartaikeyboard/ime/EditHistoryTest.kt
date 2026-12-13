@@ -24,6 +24,141 @@ class EditHistoryTest {
     private fun redo(): String? = history.redo()?.target?.text
 
     @Test
+    fun `a letter typed before the same letter is the one undo and redo change`() {
+        history.observe(FieldState("aab", 0, 0))
+        history.observe(FieldState("aaab", 1, 1)) // an "a" typed at the start, before the two there
+        val undo = history.undo()!!
+        assertEquals(TextChange(0, 1, ""), undo.change)
+        val redo = history.redo()!!
+        assertEquals(TextChange(0, 0, "a"), redo.change)
+        // Deleted with Backspace after the last "a": that one comes back, after the cursor's place.
+        history.clear()
+        history.observe(FieldState("aab", 2, 2))
+        history.observe(FieldState("ab", 1, 1))
+        assertEquals(TextChange(1, 1, "a"), history.undo()!!.change)
+        // Deleted forward from the start: the first comes back.
+        history.clear()
+        history.observe(FieldState("aab", 0, 0))
+        history.observe(FieldState("ab", 0, 0))
+        assertEquals(TextChange(0, 0, "a"), history.undo()!!.change)
+    }
+
+    @Test
+    fun `the change is placed where the keyboard made it, not where the cursor is read after a tap`() {
+        // An "a" typed before an "a" (the keyboard's cursor after it: 1), but the first read after it
+        // already has the cursor after both (a tap came first): the typed one goes, the one there stays.
+        history.observe(FieldState("a", 0, 0))
+        history.observe(FieldState("aa", 2, 2), expected = FieldState("aa", 1, 1))
+        assertEquals(TextChange(0, 1, ""), history.undo()!!.change)
+        // Backspace between two "ш"s, then a tap at the end before the read: it comes back where it was.
+        history.clear()
+        history.observe(FieldState("шш", 1, 1))
+        history.observe(FieldState("ш", 1, 1), expected = FieldState("ш", 0, 0))
+        assertEquals(TextChange(0, 0, "ш"), history.undo()!!.change)
+    }
+
+    @Test
+    fun `the change is the one the keyboard's edits made, and when where they went is unsure and the cursor read says otherwise, history starts afresh`() {
+        // The "1" went before the "1" there (a tap reported before the key); a later tap moved the cursor after both.
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 3, 3), expected = FieldState("x11", 3, 3), made = TextChange(1, 1, "1"))
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+        // The tap was on its way while the key was: the keyboard thinks it appended, the cursor read says before.
+        history.clear()
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 2, 2), expected = FieldState("x11", 3, 3), made = TextChange(2, 2, "1"), placementSure = false)
+        assertFalse("not guessed: nothing to undo", history.canUndo)
+        // A word deleted before a selection, told with the selected text kept: Undo puts back only what went.
+        history.clear()
+        history.observe(FieldState("шh17vN", 1, 4))
+        history.observe(FieldState("h17vN", 0, 3), expected = FieldState("h17vN", 0, 3), made = TextChange(0, 4, "h17"))
+        assertEquals(TextChange(0, 0, "ш"), history.undo()!!.change)
+        // Unsure, but both tell the same place: kept.
+        history.clear()
+        history.observe(FieldState("glorp", 5, 5))
+        history.observe(FieldState("glorpш", 6, 6), expected = FieldState("glorpш", 6, 6), made = TextChange(5, 5, "ш"), placementSure = false)
+        assertTrue(history.canUndo)
+    }
+
+    @Test
+    fun `where the keyboard's edits went unsure, a change the text alone does not place is never kept`() {
+        // A "1" typed while a tap before the "1" there was on its way, then a tap at the start: the cursor
+        // read tells nothing, and the text could be either "1". Not guessed, from the text or the cursor.
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 0, 0), expected = FieldState("x11", 0, 0), made = TextChange(2, 2, "1"), placementSure = false)
+        assertFalse("nothing to undo", history.canUndo)
+        // A run of the same letters taken away: which of them went is not told either.
+        history.clear()
+        history.observe(FieldState("глаап", 4, 4))
+        history.observe(FieldState("глап", 0, 0), expected = FieldState("глап", 0, 0), made = TextChange(3, 4, ""), placementSure = false)
+        assertFalse(history.canUndo)
+        // Where the text has one place for the one edit, that place is the one.
+        history.clear()
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("xш1", 0, 0), expected = FieldState("xш1", 0, 0), made = TextChange(1, 1, "ш"), placementSure = false)
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+    }
+
+    @Test
+    fun `where the keyboard's edits went unsure, two of them are never taken for the one change the text shows`() {
+        // "2" typed after "x", then "1" typed before "y" while a tap there was on its way: the text shows
+        // "21" put in after "x", which one place alone gives, and which neither edit made.
+        assertTrue(history.observe(FieldState("x111y", 1, 1)))
+        val wentOn = history.observe(
+            FieldState("x21111y", 6, 6), expected = FieldState("x21111y", 3, 3), made = TextChange(1, 1, "21"),
+            placementSure = false, madeInOne = false,
+        )
+        assertFalse("started afresh", wentOn)
+        assertFalse(history.canUndo)
+        // One edit, unsure, that the text has one place for: kept.
+        history.clear()
+        history.observe(FieldState("x111y", 1, 1))
+        assertTrue(history.observe(FieldState("x2111y", 2, 2), expected = FieldState("x2111y", 2, 2), made = TextChange(1, 1, "2"), placementSure = false))
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+        // Not explained by the keyboard's edits (the app's): started afresh, and told so.
+        history.clear()
+        history.observe(FieldState("a far ", 6, 6))
+        assertFalse(history.observe(FieldState("a bar ", 6, 6), expected = FieldState("a far ", 6, 6)))
+    }
+
+    @Test
+    fun `the change undone is the one made, wherever the cursor went since`() {
+        // An "a" typed before an "a", then a tap after both: the typed one goes, the one there stays.
+        history.observe(FieldState("a", 0, 0))
+        history.observe(FieldState("aa", 1, 1))
+        history.observe(FieldState("aa", 2, 2))
+        assertEquals(TextChange(0, 1, ""), history.undo()!!.change)
+        assertEquals(TextChange(0, 0, "a"), history.redo()!!.change)
+        // Forward Delete between two "a"s, then a tap at the start: it comes back where it was.
+        history.clear()
+        history.observe(FieldState("aa", 1, 1))
+        history.observe(FieldState("a", 1, 1))
+        history.observe(FieldState("a", 0, 0))
+        assertEquals(TextChange(1, 1, "a"), history.undo()!!.change)
+        // A word typed before the same letters, then a tap at the end: the typed word goes.
+        history.clear()
+        history.observe(FieldState("ab", 0, 0))
+        history.observe(FieldState("aab", 1, 1))
+        history.observe(FieldState("abab", 2, 2))
+        history.observe(FieldState("abab", 4, 4))
+        assertEquals(TextChange(0, 2, ""), history.undo()!!.change)
+        assertEquals(TextChange(0, 0, "ab"), history.redo()!!.change)
+    }
+
+    @Test
+    fun `a change not checked against what the keyboard sent is not an undo step`() {
+        history.observe(FieldState("snibbet!", 8, 8))
+        // A Delete key event, then the app's Send and text of its own before the read.
+        history.observe(FieldState("plonk", 5, 5), expected = null)
+        assertFalse("the sent text is not an undo step", history.canUndo)
+        assertEquals("plonk", history.present?.text)
+        // Unchanged text, not checked either, keeps the history.
+        history.observe(FieldState("plonk zib", 9, 9))
+        history.observe(FieldState("plonk zib", 3, 3), expected = null)
+        assertTrue(history.canUndo)
+    }
+
+    @Test
     fun `nothing to undo or redo in a new field`() {
         assertFalse(history.canUndo)
         assertFalse(history.canRedo)
@@ -145,9 +280,35 @@ class EditHistoryTest {
     fun `an edit taken back elsewhere can be redone`() {
         see("vel fsr")
         see("vel far ")
-        history.undoneOutside(FieldState("vel fsr", 7, 7)) // Delete-style undo of the correction
+        history.undoneOutside(FieldState("vel fsr", 7, 7), TextChange(4, 8, "fsr")) // Delete-style undo of the correction
         assertTrue(history.canRedo)
         assertEquals("vel far ", redo())
+    }
+
+    @Test
+    fun `undo after a correction taken back elsewhere takes back the typed word, never the same word after it`() {
+        // "fsr " typed before a "fsr" there (styled, say), then corrected to "far ".
+        history.observe(FieldState("a fsr", 2, 2))
+        history.observe(FieldState("a far fsr", 6, 6), made = TextChange(2, 2, "far "))
+        // Undo of the correction, as Delete does: "far " goes back to "fsr", the space with it.
+        history.undoneOutside(FieldState("a fsrfsr", 5, 5), TextChange(2, 6, "fsr"))
+        val undo = history.undo()!!
+        assertEquals(FieldState("a fsr", 2, 2), undo.target)
+        assertEquals("the typed \"fsr\" goes, the one after it stays", TextChange(2, 5, ""), undo.change)
+        val redo = history.redo()!!
+        assertEquals(TextChange(2, 2, "fsr"), redo.change)
+        assertEquals("a fsrfsr", redo.target.text)
+        assertEquals("a far fsr", redo())
+    }
+
+    @Test
+    fun `a change taken back elsewhere that does not give the text read starts the history afresh`() {
+        see("")
+        typeEach("", "plim ")
+        history.undoneOutside(FieldState("plim", 4, 4), TextChange(0, 5, "plom"))
+        assertFalse(history.canUndo)
+        assertFalse(history.canRedo)
+        assertEquals(FieldState("plim", 4, 4), history.present)
     }
 
     @Test
@@ -166,7 +327,7 @@ class EditHistoryTest {
         typeEach("", "кто–то")
         history.split() // the corrector's edit, read as a step of its own
         see("кто-то ")
-        history.undoneOutside(FieldState("кто–то", 6, 6)) // Undo of the correction, as Delete does
+        history.undoneOutside(FieldState("кто–то", 6, 6), TextChange(0, 7, "кто–то")) // Undo of the correction, as Delete does
         assertEquals("the next undo goes further back, not to the same text", "", undo())
         assertFalse(history.canUndo)
         assertEquals("кто–то", redo())
@@ -190,8 +351,8 @@ class EditHistoryTest {
     fun `the app emptying the field itself starts a fresh history`() {
         see("")
         typeEach("", "glorp snibbet ")
-        // The app's own Send button cleared the field: no delete from the keyboard since the last read.
-        history.observe(FieldState("", 0, 0), keysDeleted = false)
+        // The app's own Send button cleared the field: the keyboard's edits left its text there.
+        history.observe(FieldState("", 0, 0), expected = FieldState("glorp snibbet ", 14, 14))
         assertFalse("the sent message is not an undo step", history.canUndo)
         assertFalse(history.canRedo)
         typeEach("", "vremble ")
@@ -200,11 +361,67 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `a field found empty after edits the keyboard cannot tell is the app's clear`() {
+        see("")
+        typeEach("", "glorp ")
+        history.observe(FieldState("", 0, 0), expected = null)
+        assertFalse(history.canUndo)
+    }
+
+    @Test
     fun `the keyboard deleting the whole text is an undo step`() {
         see("")
         typeEach("", "plimbo ")
-        history.observe(FieldState("", 0, 0), keysDeleted = true)
+        history.observe(FieldState("", 0, 0), expected = FieldState("", 0, 0))
         assertEquals("plimbo ", undo())
+    }
+
+    @Test
+    fun `text the app put in or took away starts afresh`() {
+        see("")
+        typeEach("", "glorp ")
+        // The keyboard typed "s"; the app put an emoji in before it: never taken away by Undo (#381).
+        history.observe(FieldState("glorp 🦄s", 9, 9), expected = FieldState("glorp s", 7, 7))
+        assertFalse(history.canUndo)
+        history.observe(FieldState("glorp 🦄sn", 10, 10))
+        assertEquals("glorp 🦄s", undo())
+        assertFalse(history.canUndo)
+        redo()
+        // The app took text away: it never comes back.
+        history.observe(FieldState("p 🦄sn", 6, 6), expected = FieldState("glorp 🦄sn", 10, 10))
+        assertFalse(history.canUndo)
+        assertFalse(history.canRedo)
+    }
+
+    @Test
+    fun `a cursor the user moved ends the step, even with the text unchanged`() {
+        see("")
+        typeEach("", "qwip")
+        history.observe(FieldState("qwip", 0, 0), expected = FieldState("qwip", 4, 4))
+        history.observe(FieldState("xqwip", 1, 1))
+        assertEquals("qwip", undo())
+        assertEquals("", undo())
+    }
+
+    @Test
+    fun `a step ends where told, even with the text unchanged`() {
+        see("")
+        typeEach("", "qwip")
+        history.observe(FieldState("qwip", 4, 4), stepEnds = true)
+        history.observe(FieldState("qwipz", 5, 5))
+        assertEquals("qwip", undo())
+    }
+
+    @Test
+    fun `an ended step takes nothing more in, and the change after it starts the next`() {
+        see("")
+        typeEach("", "qwip")
+        history.observe(FieldState("qwip", 1, 3)) // "wi" selected
+        history.endStep()
+        history.observe(FieldState("qxp", 2, 2)) // typed over
+        history.observe(FieldState("qxyp", 3, 3)) // and on
+        assertEquals("the selection comes back with the text", FieldState("qwip", 1, 3), history.undo()?.target)
+        assertEquals("", undo())
     }
 
     @Test
