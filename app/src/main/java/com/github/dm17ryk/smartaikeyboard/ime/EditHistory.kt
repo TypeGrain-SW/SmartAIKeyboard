@@ -120,6 +120,16 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         splitNext = false
     }
 
+    /**
+     * The editor reported [start] to [end] selected in the text last read, with no edit since: the
+     * selection an undo of the next edit gives back (the text typed over comes back selected).
+     */
+    fun selectionSeen(start: Int, end: Int) {
+        val now = present ?: return
+        if (start < 0 || end < start || end > now.text.length) return
+        present = now.copy(selStart = start, selEnd = end)
+    }
+
     /** Takes back the last step: the change to send and the state it gives; null with nothing to undo. */
     fun undo(): Move? {
         val now = present ?: return null
