@@ -43,15 +43,22 @@ internal class SimTally(val lang: String, val typist: String) {
 /** Types a language's sentences with one typist through the real typing path and counts the outcome. */
 internal object SimRun {
 
-    fun run(lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory): SimTally {
-        val keyboard = lang.keyboard()
+    fun run(lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory): SimTally =
+        runOn(lang, seed, sentences, typist, lang.keyboard(), lang.corrector)
+
+    /** [keyboard] and [corrector]: another geometry than the language's own (#387 PHASE 1 EVAL). */
+    fun runOn(
+        lang: SimLanguage, seed: Int, sentences: Int, typist: TypistFactory,
+        keyboard: SimKeyboard,
+        corrector: com.github.dm17ryk.smartaikeyboard.engine.Corrector,
+    ): SimTally {
         val simTypist = typist(keyboard, Random(seed))
         val t = SimTally(lang.code, simTypist.name)
         for (sentence in lang.sentences.take(sentences)) {
             t.sentences++
             val typed = TypingSimulator.type(sentence, keyboard, simTypist)
-            val raw = TypingSimulator.replay(typed.strokes, lang.corrector, correct = false)
-            val fixed = TypingSimulator.replay(typed.strokes, lang.corrector, correct = true)
+            val raw = TypingSimulator.replay(typed.strokes, corrector, correct = false)
+            val fixed = TypingSimulator.replay(typed.strokes, corrector, correct = true)
             t.nanos += fixed.finishNanos
             count(t, sentence, typed, raw.text, fixed.text)
         }
