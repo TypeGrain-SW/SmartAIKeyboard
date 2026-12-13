@@ -2100,10 +2100,11 @@ class LlmKeyboardService : InputMethodService() {
         }
         // Off in private fields and incognito: the learner then journals nothing (applyLearning). The pick
         // takes the replaced word's place in the journal, which follows the text's order; what it teaches
-        // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it.
+        // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
+        // typed in this message is journaled as that part alone, so its entry is found by it.
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart,
-            fix = found.learnedPick(item.text),
+            fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
         )
         showSuggestions(session.currentWord)
     }

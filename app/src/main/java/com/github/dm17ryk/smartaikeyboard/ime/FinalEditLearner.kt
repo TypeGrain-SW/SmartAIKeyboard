@@ -89,17 +89,44 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * What is learned is [fix], (what the corrector checks, the picked word in the same form): of a
      * contraction only the part before the apostrophe ([CursorWord.learnedPick]), as the corrector looks
      * fixes up by what it checks; null learns nothing. The journal keeps the whole word, [w].
+     *
+     * [head]: for a contraction, the pick in the form typing journals it, its part before the apostrophe
+     * ("cna" -> "can" for "cna't" -> "can't"; typing journals only that part, never the ending). With no
+     * entry of the whole word, the head's entry is replaced by [head], but only where it sits at the
+     * word's place ([headFits]), so an unrelated earlier word of the same letters is not taken.
      */
-    fun onReplaced(w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?) {
+    fun onReplaced(
+        w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?, head: CommittedWord? = null,
+    ) {
         if (!enabled) return
         val model = corrector()?.personal ?: return
         if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
-        val word = tokens(w.typed)
         // Not from the field's start, the text's first word may be cut off.
         val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
+        val word = tokens(w.typed)
         val at = journal.indices.filter { tokens(journal[it].word.committed) == word }
-            .maxWithOrNull(compareBy({ agreement(it, before, fieldStart) }, { it })) ?: return
-        journal[at] = Entry(w, model)
+            .maxWithOrNull(compareBy({ agreement(it, before, fieldStart) }, { it }))
+        if (at != null) {
+            journal[at] = Entry(w, model)
+            return
+        }
+        if (head == null) return
+        val headWord = tokens(head.typed)
+        val headAt = journal.indices.filter { tokens(journal[it].word.committed) == headWord && headFits(it, before, fieldStart) }
+            .lastOrNull() ?: return
+        journal[headAt] = Entry(head, model)
+    }
+
+    /**
+     * The entry [at] is at the place of the word the cursor is in: the word opens the field and so does
+     * the entry, or the journal's words before the entry agree with the text's words before the word
+     * ([agreement], at least one) better than they do at any other place in the journal. A word typed
+     * earlier, with more typed words between it and the cursor, fits better at a later place.
+     */
+    private fun headFits(at: Int, before: List<String>, fieldStart: Boolean): Boolean {
+        if (fieldStart && before.isEmpty()) return at == 0
+        val fit = agreement(at, before, fieldStart)
+        return fit >= 1 && (0..journal.size).none { it != at && agreement(it, before, fieldStart) >= fit }
     }
 
     /**

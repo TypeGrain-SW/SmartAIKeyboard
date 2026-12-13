@@ -82,6 +82,18 @@ data class CursorWord(
     }
 
     /**
+     * A pick of [picked] as typing journals a contraction: its part before the apostrophe, [checked],
+     * to the picked word less the same [ending] (the whole picked word when it lacks that ending), so
+     * the pick finds the entry typing left ([FinalEditLearner.onReplaced]). Null for a word without an
+     * ending. [id]: the word's number in the pick's event.
+     */
+    fun headPick(picked: String, id: Int): CommittedWord? {
+        if (ending.isEmpty()) return null
+        val committed = learnedPick(picked)?.second ?: picked
+        return CommittedWord(checked, committed, corrected = false, touches = null, picked = true, id = id)
+    }
+
+    /**
      * The strip's three slots, left to right; null for an empty slot. A slot with the word itself keeps
      * it as it is. [corrected]: the middle is the correction Space would make.
      */

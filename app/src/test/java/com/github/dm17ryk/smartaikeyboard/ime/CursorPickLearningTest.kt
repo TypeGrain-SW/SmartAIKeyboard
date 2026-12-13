@@ -30,8 +30,58 @@ class CursorPickLearningTest {
     /** A candidate of [found] picked, as the keyboard reports it. */
     private fun pickFound(found: CursorWord, picked: String) = learner.onReplaced(
         CommittedWord(found.word, picked, corrected = false, touches = null, picked = true), found.textBefore, found.fieldStart,
-        fix = found.learnedPick(picked),
+        fix = found.learnedPick(picked), head = found.headPick(picked, id = 0),
     )
+
+    @Test
+    fun `a contraction typed in this message is replaced by its head and is not a fix by hand`() {
+        // Typing "I cna't say I can" journals "i", "cna", "say", "i", "can": the ending after the
+        // apostrophe is not journaled. A stale "cna" entry would be taken for a typo fixed by retyping it
+        // as the "can" right after.
+        listOf("I", "cna", "say", "I", "can").forEach(::commit)
+        pickFound(cursorWord("I cna", "'t say I can"), "can't")
+        assertEquals("the pick took the head's place", 5, learner.pending)
+        learner.finish("I can't say I can")
+        assertEquals("an explicit pick does not make auto-correction bolder", 0.0, model.boldness, 0.0)
+        assertEquals("learned once, by the pick", 1.0, model.fixCount("cna", "can"), 0.0)
+        assertEquals(2.0, model.wordCount("can"), 0.0)
+        assertEquals(0.0, model.wordCount("cna"), 0.0)
+    }
+
+    @Test
+    fun `an earlier word of the same letters as a pasted contraction's head is left alone`() {
+        commit("cna")
+        commit("is")
+        commit("a")
+        commit("typo")
+        // "I cna't" was pasted after the typed words: its head is not the typed "cna".
+        pickFound(cursorWord("cna is a typo. I cna", "'t"), "can't")
+        learner.finish("cna is a typo. I can't")
+        assertEquals("the typed \"cna\" was kept", 1.0, model.wordCount("cna"), 0.0)
+        assertEquals(0.0, model.boldness, 0.0)
+    }
+
+    @Test
+    fun `a head typed earlier with typed words after it fits there, not at the cursor`() {
+        commit("the")
+        commit("cna")
+        commit("is")
+        commit("the")
+        // "the cna't" pasted after "the cna is the": the typed "cna" is two words before the cursor's place.
+        pickFound(cursorWord("the cna is the ", "cna't"), "can't")
+        learner.finish("the cna is the can't")
+        assertEquals("the typed \"cna\" was kept", 1.0, model.wordCount("cna"), 0.0)
+    }
+
+    @Test
+    fun `a contraction that opens the field replaces the first entry`() {
+        commit("cna")
+        commit("go")
+        pickFound(cursorWord("", "cna't go"), "can't")
+        learner.finish("can't go")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.fixCount("cna", "can"), 0.0)
+    }
 
     @Test
     fun `a contraction pick teaches the part the corrector checks`() {

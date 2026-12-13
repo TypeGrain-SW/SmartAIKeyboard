@@ -212,6 +212,22 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `a contraction typed in this message and picked at the cursor is not a fix by hand when sent`() {
+        start()
+        val session = field("session") as AutocorrectSession
+        session.autoCorrectEnabled = false // "cna't" stays as typed
+        type("I cna't say I can")
+        assertEquals("I cna't say I can", text())
+        session.autoCorrectEnabled = true
+        tapAt(3) // "c|na't"
+        pick("can't")
+        assertEquals("I can't say I can", text())
+        (field("learner") as FinalEditLearner).finish(text()) // sent
+        assertEquals("no fix by hand made auto-correction bolder", 0.0, personal().boldness, 0.0)
+        assertEquals("learned once, by the pick", 1.0, personal().fixCount("cna", "can"), 0.0)
+    }
+
+    @Test
     fun `nothing in a password field`() {
         start(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         appSets("the quick bronw fox")
