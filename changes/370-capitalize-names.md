@@ -10,7 +10,7 @@ Test:
 - Type `я живу в москве `: it becomes `в Москве`.
 - Type `a turkey `: it stays `turkey`, and `Turkey` is offered above the keys while you type it.
 - Type `во втором томе `, `один боб ` and `a valentine `: they stay in lower case.
-- Type `i18n `, `my username is paris123 `, `user_paris ` and `mail paris@example.com `: they stay in lower case.
+- Type `i18n `, `my username is paris123 `, `user_paris `, `mail paris@example.com ` and `youtube.7z `: they stay in lower case.
 - Type `paris `, then press Delete right away: it goes back to `paris`. Type `paris ` again: it stays in lower case.
 - Type `в понедельник ` and `in english `: Russian stays `понедельник`, English becomes `English`.
 - Type `so do i. `: it becomes `so do I. `. Type `i.e. ` and `see youtube.com `: they stay in lower case.

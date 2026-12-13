@@ -303,8 +303,17 @@ class ProperNounsTest {
         )) {
             assertEquals(text, typeEnglish(text).first)
         }
+        // A digit or identifier character right after the period takes the name's capitals back,
+        // as a letter there does ("youtube.com").
+        for (text in listOf("youtube.7z ", "paris.2024 ", "see paris._x ", "paris.@home ")) {
+            assertEquals(text, typeEnglish(text).first)
+        }
+        // "txt" may get the corrector's own spelling fix: the names add nothing.
+        assertEquals(typeEnglish("london_1.txt ", withNames = false).first, typeEnglish("london_1.txt ").first)
+        assertTrue(typeEnglish("london_1.txt ").first.startsWith("london_1."))
         // A space between them keeps the name.
         assertEquals("Paris 2024 ", typeEnglish("paris 2024 ").first)
+        assertEquals("It was Paris. 2024 was ", typeEnglish("It was paris. 2024 was ").first)
         assertEquals("in 2024 Paris ", typeEnglish("in 2024 paris ").first)
     }
 

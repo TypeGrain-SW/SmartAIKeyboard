@@ -383,6 +383,9 @@ class AutocorrectSession(
     /** Punctuation, digits, symbols: finish the word, then insert [text]. */
     fun onSeparator(text: String) {
         keepRestored()
+        // "YouTube." + "7": a digit or identifier character after the name's period makes it a file
+        // or an address ("youtube.7z", "paris.2024"), as a letter there does (#370).
+        if (word.isEmpty() && continuesIdentifier(text)) lowerNameBeforePeriod()
         // "ok :" + ")": the colon was the start of a smiley, so it gets its space back (#288).
         if (Emoticons.startsEmoticon(gluedMark + text)) unglueMark()
         colonTook = 0
@@ -779,8 +782,9 @@ class AutocorrectSession(
     }
 
     /**
-     * A letter typed right after "I." or "YouTube." ([nameAtPeriod]): the letters are an abbreviation
-     * or an address ("i.e.", "youtube.com"), not a name, so the word loses the name's capitals (#370).
+     * A letter, digit or identifier character typed right after "I." or "YouTube." ([nameAtPeriod]):
+     * the text is an abbreviation, an address or a file name ("i.e.", "youtube.com", "youtube.7z"),
+     * not a name, so the word loses the name's capitals (#370).
      */
     private fun lowerNameBeforePeriod() {
         val name = nameAtPeriod ?: return
