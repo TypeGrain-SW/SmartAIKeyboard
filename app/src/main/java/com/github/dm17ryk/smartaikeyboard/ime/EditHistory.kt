@@ -34,8 +34,8 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
  * it began is dropped. At most [maxSteps] are kept.
  */
 class EditHistory(private val maxSteps: Int = MAX_STEPS) {
-    /** The field's state an undo goes from, and the [change] that makes [target] of it. */
-    class Move(val change: TextChange, val target: FieldState)
+    /** An undo or redo: the [change] that makes [target] of the field's text [from]. */
+    class Move(val from: String, val change: TextChange, val target: FieldState)
 
     /** What the step being made covers in the present text, so the next change can join it. */
     private data class Open(val start: Int, val end: Int, val deleting: Boolean)
@@ -136,11 +136,16 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         return moveTo(now, target)
     }
 
-    /** Something else took back the last edit (Undo of an autocorrection, as Delete does): Redo puts it back. */
+    /**
+     * Something else took back the last edit (Undo of an autocorrection, as Delete does): Redo puts it
+     * back. When that gives the text of the step below, that step is taken back with it, so the next
+     * Undo goes further back instead of to the same text.
+     */
     fun undoneOutside(state: FieldState) {
         val now = present ?: return startFrom(state)
         future.clear()
         future.addLast(now)
+        if (past.lastOrNull()?.text == state.text) past.removeLast()
         present = state
         open = null
         splitNext = false
@@ -159,7 +164,7 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         present = target
         open = null
         splitNext = false
-        return Move(TextChange.between(now.text, target.text), target)
+        return Move(now.text, TextChange.between(now.text, target.text), target)
     }
 
     private fun startFrom(state: FieldState) {

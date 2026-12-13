@@ -192,6 +192,10 @@ class LlmKeyboardService : InputMethodService() {
             // Posted: it runs once the edits sent now (a batch of them) are done.
             mainHandler.removeCallbacks(snapshotRunnable)
             mainHandler.post(snapshotRunnable)
+        } else if (cursorText.active) {
+            // A key's edit: the field is behind the history even before the editor reports it, so an
+            // edit outside the keys right after reads it first and stays a step of its own.
+            historyBehind = true
         }
         if (mayDelete) keysDeleted = true
         selectionFresh = false
@@ -395,10 +399,11 @@ class LlmKeyboardService : InputMethodService() {
     /**
      * Key events sent through the raw connection (cursor keys, Delete) are timed as edits too (#292),
      * and the text around the cursor is read again after them (#345). They go around [connection], so
-     * they are marked here as edits that may take text out, for the undo history (#367).
+     * the undo history (#367) is told here: the field changed, and Delete may have taken text out.
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
-        keysDeleted = true
+        historyBehind = true
+        if (keyEventCode == KeyEvent.KEYCODE_DEL || keyEventCode == KeyEvent.KEYCODE_FORWARD_DEL) keysDeleted = true
         keyTiming.editorCall(read = false) { super.sendDownUpKeyEvents(keyEventCode) }
         cursorText.unknownEdit()
     }
@@ -957,28 +962,31 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The field read for the history: its whole text with the selection, or null when it cannot be
-     * read whole ([EditHistory.MAX_CHARS] on a side). [before] and [after] are the text around the selection.
+     * read whole ([EditHistory.MAX_CHARS] on a side) or the reads disagree. [before] and [after] are the
+     * text around the selection. An editor may answer with less than asked for, so they are checked
+     * against the editor's whole text from getExtractedText: they must be all of it before and after
+     * its selection. Else Undo's offsets could land on other text.
      */
     private fun fieldState(ic: InputConnection, before: CharSequence?, after: CharSequence?): FieldState? {
         if (before == null || after == null) return null
         if (before.length >= EditHistory.MAX_CHARS || after.length >= EditHistory.MAX_CHARS) return null
-        // An editor may answer with less than asked for: then [before] is only the end of the text
-        // before the cursor, and Undo's offsets would land on other text. It must start the field.
-        if (selectionStartNow(ic) != before.length) return null
-        val selected = if (selectionFresh && selStart == selEnd) "" else ic.getSelectedText(0)?.toString().orEmpty()
-        val head = before.toString()
-        return FieldState(head + selected + after, head.length, head.length + selected.length)
+        val extracted = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = WHOLE_FIELD_CHARS }, 0) ?: return null
+        val text = extracted.text?.toString() ?: return null
+        val start = minOf(extracted.selectionStart, extracted.selectionEnd)
+        val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
+        if (extracted.startOffset != 0 || start < 0 || end > text.length) return null
+        if (start != before.length || text.length - end != after.length) return null
+        if (!text.startsWith(before.toString()) || !text.endsWith(after.toString())) return null
+        return FieldState(text, start, end)
     }
 
     /**
-     * Where the selection starts in the field right now: as last reported, if no edit was sent since;
-     * else as the editor tells (getExtractedText). Null when that is not known.
+     * The field holds [text] with [start] to [end] selected, as read now. Undo checks it before it
+     * replaces the selection: an editor that did not move the selection would get the text elsewhere.
      */
-    private fun selectionStartNow(ic: InputConnection): Int? {
-        if (selectionFresh) return minOf(selStart, selEnd)
-        val extracted = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = REPORT_CHARS }, 0) ?: return null
-        if (extracted.selectionStart < 0) return null
-        return extracted.startOffset + minOf(extracted.selectionStart, extracted.selectionEnd)
+    private fun selected(ic: InputConnection, text: String, start: Int, end: Int): Boolean {
+        val now = readField(ic) ?: return false
+        return now.text == text && now.selStart == start && now.selEnd == end
     }
 
     /** Reads the whole field for the history; see [fieldState]. */
@@ -1058,10 +1066,16 @@ class LlmKeyboardService : InputMethodService() {
         if (move == null) return "none"
         // The word being typed stays as typed; text an undo restored is not learned, it goes away again.
         session.textReplaced()
+        ic.finishComposingText()
+        ic.setSelection(move.change.start, move.change.end)
+        // Only once the editor shows the text to replace selected: else nothing is sent, and the
+        // history, which no longer matches what can be done, starts afresh.
+        if (!selected(ic, move.from, move.change.start, move.change.end)) {
+            history.clear()
+            return "refused"
+        }
         ic.beginBatchEdit()
         try {
-            ic.finishComposingText()
-            ic.setSelection(move.change.start, move.change.end)
             ic.commitText(move.change.text, 1)
             ic.setSelection(move.target.selStart, move.target.selEnd)
         } finally {
@@ -1091,7 +1105,11 @@ class LlmKeyboardService : InputMethodService() {
         // Enter or an edit outside the keys, so the undo history (#367) ends its step there.
         historyBehind = true
         mainHandler.removeCallbacks(snapshotRunnable)
-        if (historyBoundary) {
+        // The cursor at the start of a field the history last saw with text: the app may have cleared
+        // it (its own Send button). Read it before the next key, so a new draft never takes the sent
+        // text's place in the history.
+        val maybeCleared = newSelStart == 0 && newSelEnd == 0 && history.present?.text?.isNotEmpty() == true
+        if (historyBoundary || maybeCleared) {
             historyBoundary = false
             mainHandler.post(snapshotRunnable)
         } else {
@@ -2856,6 +2874,8 @@ class LlmKeyboardService : InputMethodService() {
         const val WORD_LOOKBACK = 64
         /** How much text to ask for when only the cursor position is wanted (a hint editors may ignore). */
         const val REPORT_CHARS = 1
+        /** How much text to ask for when the undo history (#367) checks the whole field: all it keeps. */
+        const val WHOLE_FIELD_CHARS = 2 * EditHistory.MAX_CHARS
         /** How much text before the cursor a slide from Delete reads: room for every word it can reach. */
         const val SLIDE_LOOKBACK = 1024
         /** How much text after the cursor is read for one character (an emoji sequence can be long). */

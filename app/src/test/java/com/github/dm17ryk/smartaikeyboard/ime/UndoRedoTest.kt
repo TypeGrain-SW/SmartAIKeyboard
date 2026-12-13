@@ -230,12 +230,77 @@ class UndoRedoTest {
     fun `an editor that gives back less text than asked for gets no history, and Undo leaves its text alone`() {
         start()
         // Some editors answer with only the last few characters before the cursor.
-        openField(NO_SUGGESTIONS, text = "quorvex ", editor = { CappedEditor(it, cap = 4) })
+        openField(NO_SUGGESTIONS, text = "quorvex ", editor = { CappedEditor(it, before = 4) })
         type("zint ")
         assertEquals("quorvex zint ", text())
         assertFalse("a part of the field is not the field", undoButton().isEnabled)
         tap(undoButton())
         assertEquals("quorvex zint ", text())
+    }
+
+    @Test
+    fun `an editor that gives back less text after the cursor gets no history either`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "quorvexblim", editor = { CappedEditor(it, after = 4) })
+        // Only the cursor moves; a part of the field read at each place must not look like an insert.
+        field.setSelection(0)
+        settle()
+        field.setSelection(2)
+        settle()
+        assertFalse(undoButton().isEnabled)
+        tap(undoButton())
+        assertEquals("quorvexblim", text())
+    }
+
+    @Test
+    fun `undo in an editor that does not move the selection changes nothing`() {
+        start()
+        openField(NO_SUGGESTIONS, editor = { SelectionRefusingEditor(it) })
+        type("plimbo trundle quodge ")
+        repeat(2) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD)) }
+        assertEquals("plimbo ", text())
+        // The user puts the cursor at the start; Undo must not put the words back there.
+        field.setSelection(0)
+        settle()
+        tapUndo()
+        assertEquals("plimbo ", text())
+    }
+
+    @Test
+    fun `a draft started right after the app sent the last one never brings it back`() {
+        start()
+        type("glorp snibbet ")
+        // The app's Send clears the field, and the next letter comes before the usual pause.
+        field.setText("")
+        report()
+        idle()
+        type("v")
+        tapUndo()
+        assertEquals("", text())
+        tapUndo()
+        assertEquals("the sent message does not come back", "", text())
+    }
+
+    @Test
+    fun `a cursor key does not make the app clearing the field look like a delete`() {
+        start()
+        type("glorp ")
+        call("moveCursor", call("getConnection") as InputConnection, KeyEvent.KEYCODE_DPAD_RIGHT) // at the end: moves nothing
+        field.setText("")
+        settle()
+        assertFalse("the sent message is not an undo step", undoButton().isEnabled)
+    }
+
+    @Test
+    fun `a paste right after a key whose report has not come yet is a step of its own`() {
+        start()
+        type("snorf ")
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "q")) // the editor has not reported it yet
+        call("commitEmoji", "🦄")
+        settle()
+        assertEquals("snorf q🦄", text())
+        tapUndo()
+        assertEquals("snorf q", text())
     }
 
     @Test
@@ -302,7 +367,43 @@ class UndoRedoTest {
         }
     }
 
+    @Test
+    fun `undoing a correction from the toolbar logs what Backspace logs, and no word leaves the phone`() {
+        start(corrects = true)
+        DebugLog.setEnabled(service, true)
+        val (byToolbar, byBackspace) = try {
+            type("a fsr ")
+            val toolbar = eventsDuring { tapUndo(); tapRedo() }
+            type("a fsr ")
+            val backspace = eventsDuring { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
+            toolbar to backspace
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+        assertEquals("a far a fsr", text())
+        // The correction taken back is the same "undo" event either way, so the same rules keep its words.
+        val undo = byToolbar.single { it.getString("e") == "undo" }
+        val undoByBackspace = byBackspace.single { it.getString("e") == "undo" }
+        assertEquals(undoByBackspace.keys().asSequence().toSet(), undo.keys().asSequence().toSet())
+        // Every event of the taps, not only undo_tap and redo_tap: no word in the anonymous log, nor in
+        // the words log when the dictionary calls neither word common.
+        val word = Regex("\\b(fsr|far)\\b")
+        for (event in byToolbar) {
+            for (mode in DumpScrubber.Mode.values()) {
+                val kept = DumpScrubber.event(event.toString(), mode) ?: continue
+                assertFalse("a word in ${event.getString("e")} at $mode: $kept", word.containsMatchIn(kept))
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The debug events logged while [action] runs. */
+    private fun eventsDuring(action: () -> Unit): List<JSONObject> {
+        val before = DebugLog.recentEvents().toSet()
+        action()
+        return DebugLog.recentEvents().filter { it !in before }.map(::JSONObject)
+    }
 
     private fun text() = field.text.toString()
 
@@ -371,9 +472,19 @@ class UndoRedoTest {
         return method.invoke(service, *args)
     }
 
-    /** An editor that answers with at most [cap] characters before the cursor, however many are asked for. */
-    private class CappedEditor(target: InputConnection, private val cap: Int) : InputConnectionWrapper(target, false) {
-        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, cap), flags)
+    /** An editor that answers with at most [before] / [after] characters around the cursor, however many are asked for. */
+    private class CappedEditor(
+        target: InputConnection,
+        private val before: Int = Int.MAX_VALUE,
+        private val after: Int = Int.MAX_VALUE,
+    ) : InputConnectionWrapper(target, false) {
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, before), flags)
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = super.getTextAfterCursor(minOf(n, after), flags)
+    }
+
+    /** An editor that takes no setSelection from the keyboard. */
+    private class SelectionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun setSelection(start: Int, end: Int): Boolean = false
     }
 
     /** An editor that handles Delete key events as an app's editor does (the test's EditText takes none). */

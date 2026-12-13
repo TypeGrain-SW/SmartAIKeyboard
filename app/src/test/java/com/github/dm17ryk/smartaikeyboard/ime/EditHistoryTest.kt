@@ -161,6 +161,20 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `a correction taken back outside the history that brings back the step below it consumes that step`() {
+        see("")
+        typeEach("", "кто–то")
+        history.split() // the corrector's edit, read as a step of its own
+        see("кто-то ")
+        history.undoneOutside(FieldState("кто–то", 6, 6)) // Undo of the correction, as Delete does
+        assertEquals("the next undo goes further back, not to the same text", "", undo())
+        assertFalse(history.canUndo)
+        assertEquals("кто–то", redo())
+        assertEquals("кто-то ", redo())
+        assertFalse(history.canRedo)
+    }
+
+    @Test
     fun `an editor action that leaves the text as it was replaces nothing`() {
         see("")
         typeEach("", "blorp ")

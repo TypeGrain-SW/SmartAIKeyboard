@@ -11,7 +11,7 @@ import android.view.inputmethod.InputConnectionWrapper
 /**
  * The editor connection with every edit reported to [onEdit] before it is sent: after one, the
  * selection last reported by onUpdateSelection is out of date until the next report. [onEdit] is told
- * whether the edit may take text out of the field (a delete, a key event, a cut, an empty commit), for
+ * whether the edit may take text out of the field (a delete, a Delete or cut key, an empty commit), for
  * the undo history (#367): an editor action may too, but that is the app's doing, not the keyboard's.
  * While a key is timed, every read and edit also goes to [timing] (#292): a read waits for the app's answer.
  *
@@ -35,7 +35,7 @@ class EditTrackingConnection(
         edit(true, { cursorText.deleted(beforeLength, afterLength) }) { super.deleteSurroundingText(beforeLength, afterLength) }
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
         edit(true, cursorText::unknownEdit) { super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
-    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit(true, cursorText::unknownEdit) { super.sendKeyEvent(event) }
+    override fun sendKeyEvent(event: KeyEvent?): Boolean = edit(deletes(event), cursorText::unknownEdit) { super.sendKeyEvent(event) }
     override fun setSelection(start: Int, end: Int): Boolean = edit(false, cursorText::unknownEdit) { super.setSelection(start, end) }
     override fun performEditorAction(editorAction: Int): Boolean = edit(false, cursorText::unknownEdit) { super.performEditorAction(editorAction) }
     override fun performContextMenuAction(id: Int): Boolean = edit(true, cursorText::unknownEdit) { super.performContextMenuAction(id) }
@@ -57,6 +57,11 @@ class EditTrackingConnection(
         read { super.getExtractedText(request, flags) }
 
     private inline fun <T> read(block: () -> T): T = timing.editorCall(read = true, block)
+
+    /** A key event that takes text out: Delete, forward Delete, or Ctrl+X (cut); not Enter or a cursor key. */
+    private fun deletes(event: KeyEvent?): Boolean = event != null &&
+        (event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL ||
+            event.keyCode == KeyEvent.KEYCODE_X && event.isCtrlPressed)
 
     /** Sends one edit, then [model] brings [cursorText] up to date with it; a refused edit leaves the text unknown. */
     private inline fun edit(mayDelete: Boolean, model: () -> Unit, send: () -> Boolean): Boolean = timing.editorCall(read = false) {
