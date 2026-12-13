@@ -107,6 +107,11 @@ object DumpScrubber {
         // A suggestion picked (#336): the typed word's length and how far the pick is from it. n: the
         // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
         "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // Candidates shown for the word the cursor was put in (#385): where the cursor was in it (start,
+        // middle, end), the word's length, and whether the middle one is a correction; never the words.
+        "cursor_word" to mapOf("at" to ID, "len" to N, "corrected" to B, LANG),
+        // One of them picked: as "pick", the word's length and how far the pick is from it.
+        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
         // A key's long-press options shown in another order (#120): only that it happened, never the key or the options.
         "long_press_first" to emptyMap(),
@@ -187,6 +192,7 @@ object DumpScrubber {
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
         "learn_fix" to mapOf("typed" to W, "committed" to W, "final" to W),
         "pick" to mapOf("typed" to W, "picked" to W),
+        "cursor_pick" to mapOf("typed" to W, "picked" to W),
     )
 
     /** A word event keeps its words only when it was corrected; the other events of [WORD_FIELDS] always. */

@@ -21,6 +21,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `text` | RESET | the field's text read when it is hidden, finished or sent; the learner checks and empties its journal right after, so it also closes the claims before it (see [SlipFit]) |
  * | `log_start` | IGNORED | the first line of every file; which files make one log is [TypistFitter.readLogs]'s call (a file cut at the size limit goes on in the next, even mid-word) |
  * | `clip_paste`, `clip_history_paste` | RESET | text pasted where the word was being typed |
+ * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
  * | `emoticon` | RESET | an emoticon offered its emoji or an emoji its text form (#288), or one was tapped or undone: emoticons are not words, so the word being typed (the "D" of ":D") is dropped, not judged |
@@ -33,7 +34,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
  * | `colon_unglue` | IGNORED | a letter right after a colon gives back the spaces the colon took ("so :rose"): spaces only, logged after the key of that letter, which stays the first of the word |
- * | `learn_word`, `suggest` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]) |
+ * | `learn_word`, `suggest`, `cursor_word` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385) |
  * | `gap`, `slow_key` | IGNORED | timing, counted by [TypistFitter]; the steps of a slow key and the phone's state on the first one (#292: `wait`, `ic_read`, `commit`, `session`, `suggest`, `draw`, `log`, `rest`, `ic_reads`, `ic_writes`, `ic_max`, `thermal`, `powerSave`, `importance`, `foreground`) are app health, not typing |
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
@@ -79,10 +80,10 @@ internal object SlipEvents {
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick",
         ).forEach { put(it, Use.RESET) }
         listOf(
-            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest",
+            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest", "cursor_word",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",

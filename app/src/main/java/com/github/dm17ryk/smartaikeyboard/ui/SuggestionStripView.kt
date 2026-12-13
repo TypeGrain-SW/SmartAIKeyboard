@@ -19,6 +19,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [phrase]: [text] finishes a common phrase (#140) rather than being a spelling of the typed word.
      * [emoji]: [text] is an emoji found for the code being typed (":rose", #42).
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
+     * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
      */
     data class Item(
         val text: String,
@@ -27,6 +28,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val phrase: Boolean = false,
         val emoji: Boolean = false,
         val replaces: String? = null,
+        val atCursor: Boolean = false,
     )
 
     var onPick: (Item) -> Unit = {}

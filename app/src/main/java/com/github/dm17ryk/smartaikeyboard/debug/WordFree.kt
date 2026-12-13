@@ -136,7 +136,8 @@ object WordFree {
                 if (fields["corrected"] == true) slipFields(text("typed"), text("committed")) else emptyList()
             "contraction" -> listOfNotNull(text("typed")?.let { "len" to claimedLength(it, text("committed")) }) +
                 slipFields(text("typed"), text("committed"))
-            "pick" -> editFields(text("typed"), text("picked")) + slipFields(text("typed"), text("picked"))
+            // A suggestion picked for the word being typed, or for the word the cursor was put in (#385).
+            "pick", "cursor_pick" -> editFields(text("typed"), text("picked")) + slipFields(text("typed"), text("picked"))
             "merge" -> (fields["parts"] as? List<*>).let { parts ->
                 // The parts' lengths: which corrections of the parts the merged word replaces.
                 listOfNotNull(parts?.takeIf { p -> p.all { it is String } }?.let { p -> "lens" to p.map { (it as String).length } }) +
