@@ -1003,6 +1003,43 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a digit typed while a tap before the same digit is on its way, then a tap at the start, never makes undo take the one there`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "x1")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(1)
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "1"))
+        field.setSelection(0) // a tap at the start before the keyboard reads the field
+        service.onUpdateSelection(2, 2, 1, 1, -1, -1) // the first tap
+        service.onUpdateSelection(1, 1, 2, 2, -1, -1) // the "1" put in after it
+        service.onUpdateSelection(2, 2, 0, 0, -1, -1) // the tap at the start
+        reportedStart = 0
+        reportedEnd = 0
+        settle()
+        assertEquals("x11", text())
+        tapUndo()
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled digit stays: ${text()}", "1", field.text.subSequence(field.text.getSpanStart(styled), field.text.getSpanEnd(styled)).toString())
+    }
+
+    @Test
+    fun `a word deleted before a selected letter the same as it comes back where it was, the selection on the styled one`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "aa")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(1, 2)
+        settle()
+        // The editor takes the text before the selection: the first "a", the styled one kept selected.
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD))
+        assertEquals("a", text())
+        tapUndo()
+        assertEquals("aa", text())
+        val styled = field.text.getSpans(0, field.text.length, ForegroundColorSpan::class.java).single()
+        assertEquals("the styled one is still the second", 1, field.text.getSpanStart(styled))
+        assertEquals("and selected", 1 to 2, Selection.getSelectionStart(field.text) to Selection.getSelectionEnd(field.text))
+    }
+
+    @Test
     fun `a Delete key event, then the app's Send and text of its own, does not bring the message back`() {
         start()
         openField(NO_SUGGESTIONS, editor = { KeyEventEditor(it) })

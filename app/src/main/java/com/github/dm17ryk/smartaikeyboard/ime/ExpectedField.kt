@@ -45,7 +45,8 @@ class ExpectedField {
     /**
      * False when the selection was moved by the user or the app while edits of the keyboard were on
      * their way to the editor: they may have gone where the cursor went instead of where [change] has
-     * them, and the text may not tell (a "1" typed before or after a "1"). Each read starts it again.
+     * them, and the text may not tell (a "1" typed before or after a "1"). False too when the edits
+     * went to two places, which one [change] cannot tell. Each read starts it again.
      */
     var placementSure = true
         private set
@@ -229,10 +230,15 @@ class ExpectedField {
     private fun keptRange(): Pair<Int, Int> =
         if (composingStart < 0) selStart to selEnd else minOf(selStart, composingStart) to maxOf(selEnd, composingEnd)
 
-    /** [from] to [a] and [b] to [to] of [old] go; what is between, the selection and composing text with it, moves back. */
+    /**
+     * [from] to [a] and [b] to [to] of [old] go; what is between, the selection and composing text with
+     * it, moves back. Each side is told as the text it took (#381): told with the kept text between, a
+     * letter taken before a selected same letter ("a" before a selected "a") could be either of them.
+     */
     private fun remove(old: String, from: Int, a: Int, b: Int, to: Int) {
         val shift = a - from
-        edited(old, TextChange(from, to, old.substring(a, b)))
+        if (to > b) edited(old, TextChange(b, to, ""))
+        if (a > from) edited(text ?: old, TextChange(from, a, ""))
         selStart -= shift
         selEnd -= shift
         if (composingStart >= 0) {
@@ -247,11 +253,17 @@ class ExpectedField {
         if (start >= 0 && end >= 0 && start != end && composingKnown && composingStart < 0) composingKnown = false
     }
 
-    /** [edit] was made in [old]: the text now, and [change] with it. */
+    /**
+     * [edit] was made in [old]: the text now, and [change] with it. An edit away from the ones before
+     * it, with text neither touched between them, makes one change that covers that text too: where
+     * the edits went is then not told by it ([placementSure]).
+     */
     private fun edited(old: String, edit: TextChange) {
         val now = old.substring(0, edit.start) + edit.text + old.substring(edit.end)
         text = now
-        change = change?.then(edit, now) ?: edit
+        val before = change
+        if (before != null && (edit.start > before.start + before.text.length || edit.end < before.start)) placementSure = false
+        change = before?.then(edit, now) ?: edit
     }
 
     /** The selection the keyboard's last edit left: the editor's report of it will be the keyboard's own. */

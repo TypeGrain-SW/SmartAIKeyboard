@@ -80,6 +80,40 @@ class ExpectedFieldTest {
     }
 
     @Test
+    fun `a delete before a selection is told as the text it took, never with the selection kept`() {
+        field.fieldStarted()
+        // The second "a" selected (styled, say): a word delete takes the first one, before the selection.
+        read("aa", 1, 2)
+        field.deleted(1, 0)
+        assertEquals(FieldState("a", 0, 1), field.state)
+        assertEquals("the first \"a\" went, not the selected one", TextChange(0, 1, ""), field.change)
+        assertTrue(field.placementSure)
+        // Text after it too: two places, which one change cannot tell apart from the selection between.
+        field.fieldStarted()
+        read("шaaш", 2, 3)
+        field.deleted(1, 1)
+        assertEquals(FieldState("шa", 1, 2), field.state)
+        assertFalse("where the edits went is not one change", field.placementSure)
+    }
+
+    @Test
+    fun `edits in two places since the read leave where they went unsure`() {
+        field.fieldStarted()
+        read("глорп")
+        field.deleted(1, 0) // "глор"
+        field.selectionSet(0, 0)
+        field.committed("x", 1) // "xглор": a text between the two that neither touched
+        assertEquals(FieldState("xглор", 1, 1), field.state)
+        assertFalse(field.placementSure)
+        // One place after another, touching: one change, and sure.
+        read("глорп")
+        field.deleted(1, 0)
+        field.committed("x", 1)
+        assertEquals(TextChange(4, 5, "x"), field.change)
+        assertTrue(field.placementSure)
+    }
+
+    @Test
     fun `a selection moved while the keyboard's edit is on its way leaves where it went unsure`() {
         field.fieldStarted()
         read("x1")

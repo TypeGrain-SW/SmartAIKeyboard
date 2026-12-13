@@ -48,8 +48,10 @@ import kotlin.random.Random
  *
  * After every Undo and Redo:
  * - (a) no text the app took away (a sent message) comes back: every character the Undo or Redo puts in
- *   is one the keyboard's own actions took away earlier, counted letter by letter, so a sent "aaaa"
- *   typed again and redone is fine, while one only the app took away is not;
+ *   is one the keyboard's own actions took away since the app last changed the text (which starts the
+ *   history afresh), each character told from every other, each coming back once. A sent "aaaa" typed
+ *   again and redone is fine; the sent one put back is not, nor an "a" the keyboard took before the
+ *   app's Send that only looks like the one sent;
  * - (b) no character the app wrote (the field's own text, what it put in place of the message, its
  *   own emoji) is taken away or changed: Undo only takes back the keyboard's edits. The app writes the
  *   same letters the keyboard types, each marked as its own, so an Undo that takes away the app's "a"
@@ -72,31 +74,44 @@ class UndoRedoFuzzTest {
 
     /** The app is acting: what it takes away is not the keyboard's to put back. */
     private var appActing = false
-    /** The characters the keyboard's own actions (its keys, Undo and Redo) took away and that were not put back since, by letter (a). */
-    private val takenByKeys = HashMap<Char, Int>()
+    /** The identity the next character marked gets: no two characters ever share one. */
+    private var nextId = 0L
+
+    /**
+     * The very characters the keyboard's own actions (its keys, Undo and Redo) took away since the app
+     * last changed the text, and not put back since (a). A change of the app's starts the history
+     * afresh, so nothing taken before it may come back: neither what the app took (a sent message) nor
+     * an earlier character of the keyboard's that only looks the same.
+     */
+    private val takenByKeys = ArrayList<Taken>()
+
+    /** A character taken away: what it was, and which one ([Mark.id]). */
+    private class Taken(val c: Char, val id: Long)
 
     /**
      * Takes the mark off every character an edit replaces or takes away: what is put there is a new
-     * character, not the app's. What goes outside the app's actions is counted as the keyboard's (a).
+     * character, not the app's. What goes outside the app's actions is kept as the keyboard's (a).
      */
     private val identity = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
             if (count == 0 || s !is Spannable) return
-            s.getSpans(start, start + count, Mark::class.java)
+            val marks = s.getSpans(start, start + count, Mark::class.java)
                 .filter { s.getSpanStart(it) >= start && s.getSpanEnd(it) <= start + count }
-                .forEach { s.removeSpan(it) }
-            if (!appActing) for (i in start until start + count) takenByKeys.merge(s[i], 1, Int::plus)
+            if (!appActing) for (i in start until start + count) {
+                takenByKeys.add(Taken(s[i], marks.firstOrNull { s.getSpanStart(it) == i }?.id ?: nextId++))
+            }
+            marks.forEach { s.removeSpan(it) }
         }
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
         override fun afterTextChanged(s: Editable) = Unit
     }
 
-    /** One character as it was put in: by the app ([AppChar]) or by the keyboard ([KeyChar]). */
-    private open class Mark(val c: Char)
+    /** One character as it was put in, by the app ([AppChar]) or by the keyboard ([KeyChar]): [id] tells it from every other. */
+    private open class Mark(val c: Char, val id: Long)
     /** A character the app wrote: Undo must never take it away (b). */
-    private class AppChar(c: Char) : Mark(c)
+    private class AppChar(c: Char, id: Long) : Mark(c, id)
     /** A character the keyboard put in, marked before an Undo or Redo so what that puts in shows unmarked. */
-    private class KeyChar(c: Char) : Mark(c)
+    private class KeyChar(c: Char, id: Long) : Mark(c, id)
 
     private class Run(val seed: Long) {
         val random = Random(seed)
@@ -158,8 +173,11 @@ class UndoRedoFuzzTest {
             takenByKeys.clear()
             repeat(ACTIONS) {
                 if (r.nextInt(4) == 0) {
+                    val before = field.text.toString()
                     appActing = true
                     try { appAction(run) } finally { appActing = false }
+                    // The history starts afresh: nothing the keyboard took away before comes back.
+                    if (field.text.toString() != before) takenByKeys.clear()
                 } else {
                     keyboardAction(run, corrects)
                 }
@@ -304,16 +322,15 @@ class UndoRedoFuzzTest {
         val text = field.text
         for (i in text.indices) {
             if (text.getSpans(i, i + 1, Mark::class.java).none { text.getSpanStart(it) == i && text.getSpanEnd(it) == i + 1 }) {
-                text.setSpan(KeyChar(text[i]), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(KeyChar(text[i], nextId++), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
     }
 
-    /** The characters with no mark: put in since [markKeys]. */
-    private fun unmarked(): List<Char> {
+    /** Where the characters with no mark are: put in since [markKeys]. */
+    private fun unmarked(): List<Int> {
         val text = field.text
         return text.indices.filter { i -> text.getSpans(i, i + 1, Mark::class.java).none { text.getSpanStart(it) == i && text.getSpanEnd(it) == i + 1 } }
-            .map { text[it] }
     }
 
     /** An Undo or Redo tap, with the invariants checked around it. */
@@ -337,13 +354,15 @@ class UndoRedoFuzzTest {
         idle()
         val after = field.text.toString()
         run.log.add("  -> \"$after\"")
-        // Each character put in is one the keyboard's actions took away (this tap's own included).
-        for (c in unmarked()) {
-            val left = takenByKeys[c] ?: 0
-            if (left == 0) failWith(run, "(a) the ${if (undo) "undo" else "redo"} put in '$c', which only the app took away (sent) or nobody had")
-            takenByKeys[c] = left - 1
-        }
+        // Each character put in is one the keyboard's actions took away (this tap's own included) since
+        // the app last changed the text, each only once: it comes back as that very character.
         val now = field.text
+        for (i in unmarked()) {
+            val c = now[i]
+            val taken = takenByKeys.indexOfFirst { it.c == c }
+            if (taken < 0) failWith(run, "(a) the ${if (undo) "undo" else "redo"} put in '$c', which the keyboard did not take away since the app last changed the text (a sent message)")
+            now.setSpan(KeyChar(c, takenByKeys.removeAt(taken).id), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         for ((span, at) in app) {
             val start = now.getSpanStart(span)
             val end = now.getSpanEnd(span)
@@ -390,7 +409,7 @@ class UndoRedoFuzzTest {
 
     /** [text] with each character marked as the app's. */
     private fun fixed(text: String): SpannableString = SpannableString(text).apply {
-        text.forEachIndexed { i, c -> setSpan(AppChar(c), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        text.forEachIndexed { i, c -> setSpan(AppChar(c, nextId++), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     // ------------------------------------------------------------------ the keyboard and the editor

@@ -24,7 +24,8 @@ Test:
 - In a chat app whose Delete is its own (a number field, some messengers), press Delete, then send with the app's Send button while it puts a draft or reply text in: Undo does not bring the sent text back.
 - Put an emoji in with the app's own emoji button (not the keyboard's) and type a word: Undo takes back the word, never the app's emoji, and goes back no further.
 - Select a few words and type a digit over them: no slow key.
-- In "x1", tap between "x" and "1" and type "1" at once, as fast as you can: Undo takes back the typed "1" or is greyed out, and never the "1" that was there. Do the same after selecting a word with a long press, and after dragging the cursor handle.
+- In "x1", tap between "x" and "1" and type "1" at once, as fast as you can: Undo takes back the typed "1" or is greyed out, and never the "1" that was there. Do it again with a tap at the start of the message right after the "1". Do the same after selecting a word with a long press, and after dragging the cursor handle.
+- In "aa" with the second "a" bold, select that "a" and slide left from Delete (or press the word Delete): the first "a" goes; Undo puts it back before the bold one, which stays bold and selected.
 - Type a message, send it with the app's Send button while it puts a reply text in, and press the word Delete at once: Undo never brings the sent text back.
 
 Watch for:

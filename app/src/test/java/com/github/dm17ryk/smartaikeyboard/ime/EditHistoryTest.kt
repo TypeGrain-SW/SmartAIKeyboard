@@ -81,6 +81,25 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `where the keyboard's edits went unsure, a change the text alone does not place is never kept`() {
+        // A "1" typed while a tap before the "1" there was on its way, then a tap at the start: the cursor
+        // read tells nothing, and the text could be either "1". Not guessed, from the text or the cursor.
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("x11", 0, 0), expected = FieldState("x11", 0, 0), made = TextChange(2, 2, "1"), placementSure = false)
+        assertFalse("nothing to undo", history.canUndo)
+        // A run of the same letters taken away: which of them went is not told either.
+        history.clear()
+        history.observe(FieldState("глаап", 4, 4))
+        history.observe(FieldState("глап", 0, 0), expected = FieldState("глап", 0, 0), made = TextChange(3, 4, ""), placementSure = false)
+        assertFalse(history.canUndo)
+        // Where the text has one place for it, that place is the one.
+        history.clear()
+        history.observe(FieldState("x1", 2, 2))
+        history.observe(FieldState("xш1", 0, 0), expected = FieldState("xш1", 0, 0), made = TextChange(2, 2, "ш"), placementSure = false)
+        assertEquals(TextChange(1, 2, ""), history.undo()!!.change)
+    }
+
+    @Test
     fun `the change undone is the one made, wherever the cursor went since`() {
         // An "a" typed before an "a", then a tap after both: the typed one goes, the one there stays.
         history.observe(FieldState("a", 0, 0))

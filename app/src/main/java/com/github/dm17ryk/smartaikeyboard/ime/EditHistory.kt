@@ -41,6 +41,23 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
             return if (grows > 0) TextChange(at, at, to.text.substring(at, at + n)) else TextChange(at, at + n, "")
         }
 
+        /**
+         * Whether one place only makes [to] of [from] by one smallest change (#381): not text put in or
+         * taken out next to the same characters ("1" typed by a "1", one "a" of "aa" taken), which any of
+         * them could be. [between] puts such a change as far on as it goes; it could go back one when the
+         * character before it is the last one it puts in, or takes out. A replacement has one place only.
+         */
+        fun onePlace(from: String, to: String): Boolean {
+            val change = between(from, to)
+            if (change.start == 0) return true
+            val before = from[change.start - 1]
+            return when {
+                change.start == change.end && change.text.isNotEmpty() -> before != change.text.last()
+                change.text.isEmpty() && change.end > change.start -> before != from[change.end - 1]
+                else -> true
+            }
+        }
+
         /** [longer] is [shorter] with [n] characters at [at] put in, and they cut no surrogate pair in half. */
         private fun fitsAt(longer: String, shorter: String, at: Int, n: Int): Boolean {
             if (at < 0 || at + n > longer.length) return false
@@ -50,9 +67,12 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
     }
 
     /**
-     * This change made in [old], without the characters at either end that it puts back as they were:
-     * a Delete before a selection kept is told as the characters it took, so an Undo of it leaves the
-     * selected text itself (a link, the app's own) untouched. It never cuts an emoji in half.
+     * This change made in [old], without the characters at either end that it puts back as they were
+     * (a word's composing text replaced by itself and one more letter is told as the letter). Only for
+     * a change that covers just the text the keyboard's edits replaced, at one place
+     * ([ExpectedField.change] with [ExpectedField.placementSure]): each character trimmed was replaced
+     * by the same one, so which one of a run of them is told as kept does not matter (#381). It never
+     * cuts an emoji in half.
      */
     fun trimmedIn(old: String): TextChange {
         var s = start
@@ -170,9 +190,10 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
      * [stepEnds]: the step being made ends here in any case (a word or line ended, a selection).
      * [made]: the change the keyboard's edits made, where they made it ([ExpectedField.change]); it
      * tells a letter typed before the same letter from one typed after it (#381). With [placementSure]
-     * false (the cursor was moved while those edits were on their way), where they went is checked
-     * against the cursor read: when that places the change elsewhere, it is not guessed, and the
-     * history starts afresh.
+     * false (the cursor was moved while those edits were on their way, or they went to two places),
+     * neither [made] nor the cursor read places the change: only the text can, when one place alone
+     * makes it ([TextChange.onePlace]). When several could (a "1" typed by a "1"), it is not guessed,
+     * and the history starts afresh.
      */
     fun observe(
         state: FieldState,
@@ -199,9 +220,13 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         }
         // Where the keyboard's own edits made it (#381), not where the cursor read puts it: a tap may
         // have moved the cursor since. Without them, placed by the cursor they left, else the one read.
-        val kept = made?.takeIf { it.appliedTo(now.text) == state.text }?.trimmedIn(now.text)
-        if (kept != null && !placementSure && kept != TextChange.between(now, state)) return startFrom(state)
-        val change = kept ?: TextChange.between(now, expected ?: state)
+        // With where they went unsure, by the text alone, when that has one place for it.
+        if (!placementSure && !TextChange.onePlace(now.text, state.text)) return startFrom(state)
+        val change = when {
+            !placementSure -> TextChange.between(now.text, state.text)
+            else -> made?.takeIf { it.appliedTo(now.text) == state.text }?.trimmedIn(now.text)
+                ?: TextChange.between(now, expected ?: state)
+        }
         val step = open
         future.clear()
         val below = past.lastOrNull()
