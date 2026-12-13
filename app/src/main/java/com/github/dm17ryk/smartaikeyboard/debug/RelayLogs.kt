@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.HttpsRelayTransport
@@ -133,19 +134,20 @@ object RelayLogs {
      * this install's id; a file is deleted once the relay took it, and kept when the try failed (no
      * network, or a relay that does not take logs yet). Asked again right before each request: a level
      * turned off meanwhile is not sent, and an [automatic] run stops, keeping the rest, once the network
-     * is metered (Wi-Fi gone mid-run). Returns a short status, also kept for the Debug page.
+     * is metered (Wi-Fi gone mid-run). Returns a short status ([LogSendStatus]), also kept for the Debug page.
      */
     private fun run(context: Context, automatic: Boolean): String {
         val prefs = DebugPrefs(context)
-        if (!available) return report(prefs, "This build has no crash relay: logs cannot be sent, use Share logs")
-        if (keptLevels(context).isEmpty()) return report(prefs, "Logs are off: turn on Debug mode or Anonymous typing stats to send them")
-        if (sentLevels(context).isEmpty()) return report(prefs, "Debug mode's logs stay on this phone until you agree to send them, on the Debug page")
+        val res = context.resources
+        if (!available) return report(prefs, res.getString(R.string.logs_send_no_relay))
+        if (keptLevels(context).isEmpty()) return report(prefs, res.getString(R.string.logs_send_off))
+        if (sentLevels(context).isEmpty()) return report(prefs, res.getString(R.string.logs_send_no_consent))
         return try {
             DebugLog.ensureInit(context)
             val files = DebugLog.closeAndList()
             if (files.isEmpty()) {
                 RelayPrefs(context).logsNextUploadAt = System.currentTimeMillis() + LogSchedule.DAY_MS
-                return report(prefs, "No new logs")
+                return report(prefs, res.getString(R.string.logs_send_nothing))
             }
             val install = InstallId.of(context).getOrCreate()
             val transport = HttpsRelayTransport()
@@ -159,10 +161,10 @@ object RelayLogs {
             val result = queue.send(files) { it in sentLevels(context) }
             RelayPrefs(context).logsNextUploadAt = LogSchedule.nextAfter(result, System.currentTimeMillis())
             DebugLog.event("log_upload", "files" to files.size, "sent" to result.sent, "dropped" to result.dropped, "stop" to stopName(result))
-            report(prefs, statusOf(result, files.size))
+            report(prefs, LogSendStatus.of(res, result, files.size))
         } catch (e: RuntimeException) {
             Log.w(TAG, "logs not sent", e)
-            report(prefs, "Logs not sent: ${e.message ?: e.javaClass.simpleName}")
+            report(prefs, res.getString(R.string.logs_send_error, e.message ?: e.javaClass.simpleName))
         }
     }
 
@@ -185,16 +187,6 @@ object RelayLogs {
         else -> null
     }
 
-    private fun statusOf(run: LogRun, total: Int): String {
-        val dropped = if (run.dropped > 0) ", ${run.dropped} too large to send" else ""
-        return when (val stop = run.stoppedBy) {
-            null -> if (run.turnedOff) "Turned off: sent ${run.sent} of $total logs" else "Sent ${run.sent} logs$dropped"
-            is LogUploadResult.RateLimited -> "Sent ${run.sent} of $total logs: the relay's limit for today is reached, the rest go later"
-            is LogUploadResult.Failed -> "Sent ${run.sent} of $total logs: ${stop.reason}"
-            else -> "Sent ${run.sent} of $total logs"
-        }
-    }
-
     /** True on Wi-Fi or another network Android counts as unmetered. */
     private fun unmetered(context: Context): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -202,9 +194,10 @@ object RelayLogs {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    /** Keeps [status], with the time, for the line under Send logs now (#368); returns it without. */
     private fun report(prefs: DebugPrefs, status: String): String {
         val stamp = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-        prefs.status = "$stamp $status"
+        prefs.logStatus = "$stamp $status"
         Log.i(TAG, status)
         return status
     }
