@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.text.TextUtils
@@ -30,6 +31,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 /**
  * How often a key reads the editor (#345): each read is a call into the app, about 15 ms in Telegram
@@ -112,6 +115,36 @@ class KeyEditorReadsTest {
         assertTrue("keys with more than $MAX_READS_PER_KEY editor reads: $counted", counted.all { (_, n) -> n <= MAX_READS_PER_KEY })
         idle()
         assertEquals("Hello there my", field.text.toString())
+    }
+
+    @Test
+    fun `a digit right after a space, before the space is reported or read, reads the editor at most twice`() {
+        type("Hello there")
+        val counted = ArrayList<Pair<String, Int>>()
+        for (c in " 1") {
+            editor.reads = 0
+            call("timedKey", keyFor(c))
+            counted.add(c.toString() to editor.reads)
+        }
+        assertTrue("keys with more than $MAX_READS_PER_KEY editor reads: $counted", counted.all { (_, n) -> n <= MAX_READS_PER_KEY })
+        idle()
+        assertEquals("Hello there 1", field.text.toString())
+    }
+
+    @Test
+    fun `a letter typed over a selection reads the editor at most twice`() {
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('w'))
+        val reads = editor.reads
+        idle()
+        assertEquals("Hello w", field.text.toString())
+        assertTrue("$reads editor reads", reads <= MAX_READS_PER_KEY)
     }
 
     @Test

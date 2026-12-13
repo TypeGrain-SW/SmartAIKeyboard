@@ -173,7 +173,7 @@ class CursorTextTest {
         text.during {
             assertNull(text.before(1, none))
             assertNull(text.before(50, none))
-            assertEquals(7, text.capsMode(0x4000, none) { 7 })
+            assertEquals(7, text.capsMode(0x4000, none, { 7 }))
         }
         assertEquals(1, reads)
     }
@@ -194,9 +194,32 @@ class CursorTextTest {
     }
 
     @Test
+    fun `with text selected, one read takes both sides and the selected text`() {
+        var selection = true
+        val text = CursorText { selection }
+        val editor = Editor("unused", "unused")
+        var arounds = 0
+        val around = { arounds++; CursorText.Around("glorp snibbet blim", 6, 13) }
+        text.during {
+            assertEquals("p ", text.before(2, editor.readBefore, around))
+            assertEquals(" blim", text.after(10, editor.readAfter, around))
+            assertEquals("snibbet", text.selectedRead)
+            assertEquals(true, text.agrees(FieldState("glorp snibbet blim", 6, 13)))
+            text.committed("x", 1)
+            assertNull("an edit makes the selected text as read out of date", text.selectedRead)
+        }
+        assertEquals(1, arounds)
+        assertEquals(0, editor.reads)
+        selection = false
+        text.during { text.before(2, editor.readBefore, around) }
+        assertEquals("no selection: read as before", 1, arounds)
+        assertEquals(1, editor.reads)
+    }
+
+    @Test
     fun `caps mode outside a key asks the editor`() {
         var asked = 0
-        assertEquals(0x2000, text.capsMode(0x4000, Editor("").readBefore) { asked++; 0x2000 })
+        assertEquals(0x2000, text.capsMode(0x4000, Editor("").readBefore, { asked++; 0x2000 }))
         assertEquals(1, asked)
     }
 

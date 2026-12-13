@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.os.Build
 import android.view.KeyEvent
 import android.view.inputmethod.CompletionInfo
 import android.view.inputmethod.CorrectionInfo
@@ -59,12 +60,19 @@ class EditTrackingConnection(
     override fun endBatchEdit(): Boolean = timing.editorCall(read = false) { super.endBatchEdit() }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n) { read { super.getTextBeforeCursor(it, 0) } }
+        if (flags != 0) read { super.getTextBeforeCursor(n, flags) } else cursorText.before(n, { read { super.getTextBeforeCursor(it, 0) } }, ::around)
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
-        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n) { read { super.getTextAfterCursor(it, 0) } }
+        if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n, { read { super.getTextAfterCursor(it, 0) } }, ::around)
     override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
     override fun getCursorCapsMode(reqModes: Int): Int =
-        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }) { read { super.getCursorCapsMode(reqModes) } }
+        cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }, { read { super.getCursorCapsMode(reqModes) } }, ::around)
+
+    /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
+    private fun around(): CursorText.Around? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val read = read { super.getSurroundingText(CursorText.BEFORE_WINDOW, CursorText.AFTER_WINDOW, 0) } ?: return null
+        return CursorText.Around(read.text.toString(), read.selectionStart, read.selectionEnd)
+    }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? =
         read { super.getExtractedText(request, flags) }
 

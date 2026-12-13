@@ -4,7 +4,7 @@ events: undo_tap, redo_tap
 ---
 A message sent with the app's own Send button, or by Enter in an app that sends on it, never comes back with Undo, even when the next letter comes right after; select all, then Undo, no longer counts as an empty field.
 Typing over a selection or where the cursor was moved is a step of its own, and a word, paste or emoji stays its own step even when the next key comes fast; Undo replaces only its own text, also in editors that keep the word underlined.
-Undo of a correction is greyed out in fields where it could not work, instead of doing nothing.
+Undo of a correction is greyed out in fields where it could not work, and takes back only the corrected word, not the same word elsewhere; when the keyboard cannot tell what a key did, Undo loses its steps rather than bring back sent text.
 
 Test:
 - In a chat app, type a message and send it with the app's Send button, then tap Undo: the sent text does not come back. Do it again with a Backspace right before Send.
@@ -15,6 +15,9 @@ Test:
 - Put the cursor at the start of a message and type a letter: Undo takes back only that letter. Do the same at the start of the word just typed.
 - In an app that sends on Enter, type a message and press Enter, then tap Undo: the sent text does not come back.
 - Select all the text and press Delete (or Cut in the editing panel), then tap Undo: the text comes back. Delete a word letter by letter, or with the word Delete, then Undo: it comes back too. Holding Delete across spaces down to an empty field may leave nothing to undo: that is expected.
+- Select all the text, tap the app's Send and type a letter right away: Undo never brings the sent text back.
+- Type "far a fsr " (corrected to "far a far "), tap right after the first "far" and tap Undo at once: the first "far" stays.
+- With corrections off, press Delete and type a letter right after it: the letter goes in; Undo may have nothing older to take back. That is expected.
 
 Watch for:
 - A sent message coming back after Undo.
@@ -22,3 +25,4 @@ Watch for:
 - Text or the cursor jumping after Undo or Redo.
 - A slow key right after a space or a paste in a big text field.
 - Undo greyed out after typing in an app that changes text by itself (its own emoji, formatting).
+- Undo greyed out too often right after Delete or the arrow keys in fields with corrections off.

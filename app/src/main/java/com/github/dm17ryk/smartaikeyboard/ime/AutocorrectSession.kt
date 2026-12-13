@@ -439,6 +439,10 @@ class AutocorrectSession(
     val correctionToTakeBack: Pair<String, String>?
         get() = undo?.takeIf { canTakeBack }?.let { it.committed to it.original }
 
+    /** Which edit [correctionToTakeBack] is: each new one is a new object, compared by identity. Null when there is none. */
+    val correctionToken: Any?
+        get() = undo?.takeIf { canTakeBack }
+
     /**
      * The toolbar's Undo right after a correction (#367): puts back what was typed, exactly as Backspace
      * right after it would, learning included. The caller has already selected the text the correction

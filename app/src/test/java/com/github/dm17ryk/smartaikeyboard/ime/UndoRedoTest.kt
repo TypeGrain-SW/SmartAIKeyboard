@@ -776,6 +776,97 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a letter typed over all the text selected, after the app sent it, does not bring it back`() {
+        start()
+        selectAllSendThenType()
+    }
+
+    @Test
+    fun `a letter typed over all the text selected, after the app sent it, does not bring it back, corrections on`() {
+        start(corrects = true)
+        selectAllSendThenType()
+    }
+
+    /** All the text selected and read so; the app's Send empties the field; a key comes before its report. */
+    private fun selectAllSendThenType() {
+        type("glorp snibbet")
+        field.selectAll()
+        settle() // the keyboard has read the selection
+        field.setText("") // the app's Send; its report comes only after the next key
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "x"))
+        settle()
+        assertEquals("x", text())
+        repeat(3) {
+            tapUndo()
+            assertFalse("the sent draft does not come back: ${text()}", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `Delete over all the text selected, after the app sent it, does not bring it back`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "glorp snibbet", editor = { KeyEventEditor(it) })
+        field.selectAll()
+        settle() // the keyboard has read the selection
+        field.setText("") // the app's Send; its report comes only after Delete
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        settle()
+        assertEquals("", text())
+        tapUndo()
+        assertEquals("the sent draft does not come back", "", text())
+    }
+
+    @Test
+    fun `a letter typed right after a Delete key event and the app's Send does not bring the message back`() {
+        start()
+        openField(NO_SUGGESTIONS, editor = { KeyEventEditor(it) })
+        type("glorp snibbet ")
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) // the editor's to tell what it took
+        field.setText("") // the app sends what is left; its report comes only after the next key
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "x"))
+        settle()
+        assertEquals("x", text())
+        repeat(3) {
+            tapUndo()
+            assertFalse("the sent message does not come back: ${text()}", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `undo of a correction after a tap elsewhere leaves the same word there alone`() {
+        start(corrects = true)
+        type("far a fsr ")
+        assertEquals("far a far ", text())
+        field.setSelection(4) // a tap right after the first "far "; its report has not come yet
+        tapUndo()
+        assertTrue("the first word stays as typed: ${text()}", text().startsWith("far a "))
+    }
+
+    @Test
+    fun `undo in an editor that keeps its composing text and refuses to move it writes nothing`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { RegionRefusingEditor(it) })
+        call("commitEmoji", "🦄")
+        settle()
+        assertEquals("plimbo🦄", text())
+        // All of it composing; finishComposingText does not end that, and setComposingRegion is refused.
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, text().length)
+        tapUndo()
+        assertEquals("plimbo🦄", text())
+    }
+
+    @Test
+    fun `undo of a correction in an editor that keeps its composing text and refuses to move it writes nothing`() {
+        start(corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT, editor = { RegionRefusingEditor(it) })
+        type("a fsr ")
+        assertEquals("a far ", text())
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, text().length)
+        tapUndo()
+        assertEquals("a far ", text())
+    }
+
+    @Test
     fun `undo of a correction is greyed out in an editor that does not give its whole text`() {
         start(corrects = true)
         openField(InputType.TYPE_CLASS_TEXT, editor = { ExtractRefusingEditor(it) })
@@ -883,6 +974,12 @@ class UndoRedoTest {
     /** An editor whose composing text stays composing when the keyboard asks it to finish it. */
     private class ComposingKeepingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun finishComposingText(): Boolean = true
+    }
+
+    /** An editor that keeps its composing text on finishComposingText and refuses setComposingRegion. */
+    private class RegionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun finishComposingText(): Boolean = true
+        override fun setComposingRegion(start: Int, end: Int): Boolean = false
     }
 
     /** An editor that gives the text around the cursor but not its whole text (getExtractedText). */

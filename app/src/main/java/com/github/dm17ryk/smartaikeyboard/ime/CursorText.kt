@@ -19,15 +19,28 @@ import android.text.InputType
  * The composing text's length is followed across keys too, from the keyboard's own edits: an insert
  * that replaces it is only modelled while that length is known. Main thread only.
  */
-class CursorText {
+class CursorText(
+    /**
+     * Text is selected in the field as the keyboard's edits left it (#367): the first read of a key
+     * then takes the selected text with the text on both sides of it, in one read ([Around]).
+     */
+    private val selectionExpected: () -> Boolean = { false },
+) {
     /** Text on one side of the cursor as read: null when the editor gave none; [whole]: nothing more there. */
     private class Side(val text: String?, val whole: Boolean)
+
+    /** The text around and inside the selection as one read gave it (getSurroundingText): the selection is [selStart] to [selEnd] of [text]. */
+    class Around(val text: String, val selStart: Int, val selEnd: Int)
 
     private var depth = 0
     private var before: Side? = null
     private var after: Side? = null
     /** An edit was sent in this key or report: the text kept is what that edit leaves, not what was read. */
     private var edited = false
+
+    /** The selected text, read with the text around it ([Around]) before this key's first edit; null when not read so. */
+    var selectedRead: String? = null
+        private set
 
     /**
      * How many characters of composing text the editor has: 0 for none, null when not known. A new
@@ -43,6 +56,9 @@ class CursorText {
 
     /** True while a key or a selection report is handled: reads are shared. */
     val active: Boolean get() = depth > 0
+
+    /** True while a key or a selection report is handled and has sent no edit yet. */
+    val unedited: Boolean get() = active && !edited
 
     /** Runs [block] with reads shared; the text is forgotten when the outermost call ends. */
     fun <T> during(block: () -> T): T {
@@ -63,7 +79,13 @@ class CursorText {
     fun forget() {
         before = null
         after = null
+        selectedRead = null
         composingAtCursor = false
+    }
+
+    private fun markEdited() {
+        edited = true
+        selectedRead = null
     }
 
     /** A new field: nothing is known of its text, and it has no composing text yet. */
@@ -73,15 +95,17 @@ class CursorText {
     }
 
     /** Up to [n] characters before the cursor, as getTextBeforeCursor(n, 0) gives them; [read] asks the editor. */
-    fun before(n: Int, read: (Int) -> CharSequence?): CharSequence? {
+    fun before(n: Int, read: (Int) -> CharSequence?, around: (() -> Around?)? = null): CharSequence? {
         if (!active || n < 0) return read(n)
+        readAround(around)
         val side = before?.takeIf { it.serves(n) } ?: readSide(n, BEFORE_WINDOW, read).also { before = it }
         return side.text?.takeLast(n)
     }
 
     /** Up to [n] characters after the cursor, as getTextAfterCursor(n, 0) gives them; [read] asks the editor. */
-    fun after(n: Int, read: (Int) -> CharSequence?): CharSequence? {
+    fun after(n: Int, read: (Int) -> CharSequence?, around: (() -> Around?)? = null): CharSequence? {
         if (!active || n < 0) return read(n)
+        readAround(around)
         val side = after?.takeIf { it.serves(n) } ?: readSide(n, AFTER_WINDOW, read).also { after = it }
         return side.text?.take(n)
     }
@@ -91,8 +115,9 @@ class CursorText {
      * before the cursor when that text tells; otherwise [readCaps] asks the editor. [readBefore] reads
      * that text when this key has not read it yet.
      */
-    fun capsMode(reqModes: Int, readBefore: (Int) -> CharSequence?, readCaps: () -> Int): Int {
+    fun capsMode(reqModes: Int, readBefore: (Int) -> CharSequence?, readCaps: () -> Int, around: (() -> Around?)? = null): Int {
         if (!active) return readCaps()
+        readAround(around)
         val side = before ?: readSide(BEFORE_WINDOW, BEFORE_WINDOW, readBefore).also { before = it }
         val text = side.text ?: return readCaps()
         return capsModeBefore(text, side.whole, reqModes) ?: readCaps()
@@ -101,7 +126,8 @@ class CursorText {
     /**
      * Whether what this key read around the cursor, before its first edit, is the text of [state] around
      * its selection (#367): false when it differs (the app changed the field since), null when the key
-     * read nothing yet or has already edited. The selected text itself is not read, only both sides of it.
+     * read nothing yet or has already edited. Only both sides of the selection are compared; the selected
+     * text, when it was read with them, is [selectedRead].
      */
     fun agrees(state: FieldState): Boolean? {
         if (!active || edited) return null
@@ -127,6 +153,23 @@ class CursorText {
 
     private fun Side.serves(n: Int): Boolean = text == null || n <= text.length || whole
 
+    /**
+     * With text selected ([selectionExpected]), the first read of a key, before its first edit, takes
+     * both sides of the selection and the selected text in one ([around]): the selected text is checked
+     * too (#367) without a read more (#345). Nothing is read when [around] gives nothing (before Android 12).
+     */
+    private fun readAround(around: (() -> Around?)?) {
+        if (around == null || edited || before != null || after != null || !selectionExpected()) return
+        val read = around() ?: return
+        val a = minOf(read.selStart, read.selEnd)
+        val b = maxOf(read.selStart, read.selEnd)
+        if (a < 0 || b > read.text.length) return
+        // Fewer characters than asked for: nothing more there, as [readSide] takes it.
+        before = Side(read.text.substring(0, a), whole = a < BEFORE_WINDOW)
+        after = Side(read.text.substring(b), whole = read.text.length - b < AFTER_WINDOW)
+        selectedRead = read.text.substring(a, b)
+    }
+
     private fun readSide(n: Int, window: Int, read: (Int) -> CharSequence?): Side {
         val want = maxOf(n, window)
         val text = read(want)?.toString()
@@ -137,7 +180,7 @@ class CursorText {
 
     /** commitText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
     fun committed(text: CharSequence, newCursorPosition: Int) {
-        edited = true
+        markEdited()
         replaceComposing(text.toString(), newCursorPosition)
         composing = 0
         composingAtCursor = false
@@ -145,7 +188,7 @@ class CursorText {
 
     /** setComposingText([text], [newCursorPosition]) was sent: it replaces the composing text, if any. */
     fun composed(text: CharSequence, newCursorPosition: Int) {
-        edited = true
+        markEdited()
         replaceComposing(text.toString(), newCursorPosition)
         composing = text.length
         composingAtCursor = active && newCursorPosition == 1
@@ -171,7 +214,7 @@ class CursorText {
 
     /** deleteSurroundingText([beforeLength], [afterLength]) was sent. */
     fun deleted(beforeLength: Int, afterLength: Int) {
-        edited = true
+        markEdited()
         // With composing text the editor deletes around it, not around the cursor: read again.
         if (composing != 0 || beforeLength < 0 || afterLength < 0) {
             before = null
@@ -190,14 +233,14 @@ class CursorText {
 
     /** finishComposingText() was sent: the text stays, none of it composing. */
     fun finishedComposing() {
-        edited = true
+        markEdited()
         composing = 0
         composingAtCursor = false
     }
 
     /** setComposingRegion was sent: the text stays; which of it is composing is not known here. */
     fun regionSet() {
-        edited = true
+        markEdited()
         composing = null
         composingAtCursor = false
     }
@@ -207,7 +250,7 @@ class CursorText {
      * to be where the region was marked (see [regionCursor]).
      */
     fun composingBefore(count: Int) {
-        edited = true
+        markEdited()
         composing = count
         composingAtCursor = active
     }
@@ -217,7 +260,7 @@ class CursorText {
      * paste. The text is read again; composing text the editor had stays unknown, and none stays none.
      */
     fun unknownEdit() {
-        edited = true
+        markEdited()
         before = null
         after = null
         if (composing != 0) composing = null
