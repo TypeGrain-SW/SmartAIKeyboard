@@ -9,12 +9,15 @@ import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
+/** A consent text followed by who sees the logs and for how long (#336), the same words everywhere. */
+internal fun Activity.withLogAccess(text: Int): String = getString(text) + "\n\n" + getString(R.string.logs_access)
+
 /**
  * "Typing logs" (#336), only in a build with a crash relay: "Anonymous typing stats" (no words) and,
  * on top of it, "Also send corrected words" (common dictionary words of corrections only). Both off
  * by default; each asks first, with what it sends and who sees it, and the words are suggested once
  * the stats are on. Turning either off deletes the logs not sent yet. Debug mode sends the full log
- * instead, with its own consent.
+ * instead, with its own consent (not in the Play build, #180: there the note about it never shows).
  */
 internal fun Activity.typingLogsSettings(): View = column {
     val ctx = this@typingLogsSettings

@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
@@ -25,7 +26,6 @@ import com.github.dm17ryk.smartaikeyboard.translate.MlKitStart
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
-import com.github.dm17ryk.smartaikeyboard.update.UpdatePrefs
 import java.io.BufferedReader
 import java.io.StringReader
 
@@ -132,7 +132,8 @@ object BackupContents {
         RelayPrefs.FILE to Leave("consents to send crash reports and typing logs: each phone asks for its own"),
         FirstRunPrefs.FILE to Leave("whether this phone showed the first-run help"),
         FeedbackPrefs.FILE to Leave("the feedback form's random id"),
-        UpdatePrefs.FILE to Leave("this phone's update checks and which builds it takes"),
+        // UpdatePrefs.FILE, named in main: the updater is not in the Play build (#180).
+        SettingsReset.RELEASE_UPDATES_FILE to Leave("this phone's update checks and which builds it takes"),
     )
 
     /** The settings a backup may hold, by file and key. */

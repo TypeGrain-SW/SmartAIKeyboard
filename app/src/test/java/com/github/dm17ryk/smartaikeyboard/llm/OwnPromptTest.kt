@@ -78,7 +78,7 @@ class OwnPromptTest {
     fun `no regex in the app uses the inline Unicode flag Android rejects`() {
         // Android's regex engine (ICU) refuses "(?U)", which the JVM in these tests accepts: such a
         // pattern would only fail on a phone, as the keyboard crashes.
-        val sources = java.io.File("src/main/java").walk().filter { it.extension == "kt" }.toList()
+        val sources = com.github.dm17ryk.smartaikeyboard.AppSources.files()
         assertTrue(sources.isNotEmpty())
         val flagged = sources.filter { "(?U)" in it.readText() }.map { it.name }
         assertEquals(emptyList<String>(), flagged)
