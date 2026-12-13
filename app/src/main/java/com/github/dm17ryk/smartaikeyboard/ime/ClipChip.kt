@@ -26,11 +26,20 @@ object ClipChip {
     fun window(historyOn: Boolean, keepMs: Long): Long = if (historyOn) minOf(FRESH_MS, keepMs) else FRESH_MS
 
     /**
-     * Whether the copy with [key] may be offered: not when the user deleted or cleared its card
-     * ([dismissedKey]). A new copy ([copied]), even of the same text, is offered again.
+     * Whether the copy with [key] may be offered: not when the user deleted or cleared its card, or
+     * pasted it from the chip or its card ([dismissedKey], #405). A new copy ([copied]), even of the
+     * same text, is offered again.
      */
     fun offered(key: String?, dismissedKey: String?, copied: Boolean): Boolean =
         copied || key == null || key != dismissedKey
+
+    /**
+     * Whether a copy [length] characters long may be offered (#405): with the clipboard history on, not
+     * one too long for the history to keep ([ClipHistory.MAX_CHARS]). The clipboard panel has no card
+     * for it, so the chip would offer a copy the user cannot see or delete there. With the history off
+     * there is no panel to agree with, and pasting it hides the chip.
+     */
+    fun fits(historyOn: Boolean, length: Int): Boolean = !historyOn || length <= ClipHistory.MAX_CHARS
 
     /**
      * The chip's text: the copied [text] on one line, shortened to [MAX_LABEL] characters, or
