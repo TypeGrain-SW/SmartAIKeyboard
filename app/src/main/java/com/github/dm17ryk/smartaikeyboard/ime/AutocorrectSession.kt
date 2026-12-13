@@ -82,7 +82,10 @@ class AutocorrectSession(
     /** Called whenever the word being typed changes (empty string = no word). */
     var onWordChanged: (String) -> Unit = {}
 
-    /** Every word the keyboard put into the editor, for learning from what the user keeps or fixes. */
+    /**
+     * Every word the keyboard put into the editor, for learning from what the user keeps or fixes. A
+     * word finished while the corrector loaded is reported once it is checked ([onCorrectorReady]).
+     */
     var onCommitted: (CommittedWord) -> Unit = {}
 
     /** The last word number given ([takeWordId]). */
@@ -125,8 +128,14 @@ class AutocorrectSession(
      */
     private var replacesUndone = false
 
-    /** A finished word followed by exactly one space: what was typed and what ended up in the editor. */
-    private data class Previous(val typed: String, val committed: String)
+    /**
+     * A finished word followed by exactly one space: what was typed and what ended up in the editor.
+     * [late]: it was finished while the corrector loaded, and waits to be checked ([checkLate], #285).
+     */
+    private data class Previous(val typed: String, val committed: String, val late: Late? = null)
+
+    /** What a word finished without a corrector is checked with once one is there (#285). */
+    private class Late(val context: String?, val touches: List<Touch?>, val id: Int)
 
     private val word = StringBuilder()
     /** Where each letter of [word] was touched; null for letters that came without a touch. */
@@ -697,9 +706,105 @@ class AutocorrectSession(
             "ms" to correctMs,
         ))
         target.commit(out + trailing)
-        if (correctable) onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
+        // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
+        val late = if (correctable && c == null) Late(context, touched, id) else null
+        if (correctable && late == null) {
+            onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
+        }
         undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
-        previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out)).takeLast(MAX_MERGED - 1) else emptyList()
+        previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out, late)).takeLast(MAX_MERGED - 1) else emptyList()
+        // The corrector came while the words before this one were being typed.
+        if (c != null) checkLate(c)
+    }
+
+    /**
+     * The corrector finished loading (#285): the words finished without it are checked now
+     * ([checkLate]). While a word is being typed they wait until it is finished, so nothing changes
+     * under it. Returns how far the cursor moved (the change in the length of the text before it; 0 when
+     * the corrections kept the length), or null when the text did not change.
+     */
+    fun onCorrectorReady(): Int? {
+        if (word.isNotEmpty()) return null
+        val c = corrector() ?: return null
+        return checkLate(c)
+    }
+
+    /**
+     * Checks the words of [previousWords] finished while the corrector loaded (#285), each once. They are
+     * still safe to change: the last one or two words before the cursor, each followed by one space,
+     * with nothing typed, deleted or moved since (anything else empties [previousWords]). A correction
+     * replaces the word in place only when the text before the cursor is still exactly what was
+     * committed; otherwise the words stay as they are. Backspace right after a corrected last word
+     * puts back what was typed, as after any correction. The `word` event of each check carries the
+     * word's number and `late`: "fixed", "kept" or "changed" (the text was no longer as committed).
+     * Returns how far the cursor moved, or null when the text did not change (see [onCorrectorReady]).
+     */
+    private fun checkLate(c: Corrector): Int? {
+        val run = previousWords
+        if (run.none { it.late != null }) return null
+        val expected = run.joinToString("") { it.committed + " " }
+        val before = target.textBefore(expected.length + 1)?.toString()
+        val glued = before?.getOrNull(before.length - expected.length - 1)
+        if (before == null || !before.endsWith(expected) || (glued != null && !endsWord(glued))) {
+            run.forEach { p ->
+                val late = p.late ?: return@forEach
+                trace("word", listOf(
+                    "n" to late.id, "len" to p.typed.length, "corrected" to false,
+                    // Still unchecked, for the reason it was then (the corrector is there now).
+                    "why" to "loading", "checked" to false, "late" to "changed",
+                ))
+            }
+            previousWords = run.map { it.copy(late = null) }
+            return null
+        }
+        val checked = ArrayList<Previous>(run.size)
+        for ((i, p) in run.withIndex()) {
+            val late = p.late
+            if (late == null) {
+                checked += p
+                continue
+            }
+            // The word before it as it is now, corrected or not.
+            val context = if (i == 0) late.context else checked[i - 1].committed
+            val started = System.nanoTime()
+            val result = c.correct(p.typed, context, late.touches)
+            val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
+            val out = result.autoCorrection?.takeIf { autoCorrectEnabled && it != p.committed } ?: p.committed
+            val corrected = out != p.committed
+            trace("word", listOf(
+                "typed" to p.typed,
+                "n" to late.id,
+                "len" to p.typed.length,
+                "context" to context,
+                "committed" to out,
+                "corrected" to corrected,
+                "why" to result.kept?.tag,
+                "checked" to true,
+                "known" to result.typedIsKnown,
+                "typedScore" to result.typedScore,
+                "candidates" to result.suggestions.map { listOf(it.text, it.kind.name, it.score, it.cost) },
+                "ms" to correctMs,
+                "late" to if (corrected) "fixed" else "kept",
+            ))
+            // Journaled in the field's order: not after a word that already is.
+            if (run.drop(i + 1).all { it.late != null }) {
+                onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id))
+            }
+            checked += Previous(p.typed, out)
+        }
+        previousWords = checked
+        val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return null
+        val removed = run.drop(from).sumOf { it.committed.length + 1 }
+        val replacement = checked.drop(from).joinToString("") { it.committed + " " }
+        target.deleteBefore(removed)
+        target.commit(replacement)
+        // Backspace puts the last word back as typed when it was corrected now, as after any correction,
+        // whether or not the word before it was corrected too.
+        val last = checked.last()
+        if (undo == null && last.committed != run.last().committed) {
+            undo = Undo(last.committed + " ", last.typed, learnWord = last.typed)
+        }
+        return replacement.length - removed
     }
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
