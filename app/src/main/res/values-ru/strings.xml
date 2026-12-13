@@ -61,6 +61,12 @@
     <string name="quick_fix_undone">Отменено</string>
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
 
+    <!-- Отменить и Повторить в конце панели инструментов (#367) -->
+    <string name="toolbar_undo_desc">Отменить</string>
+    <string name="toolbar_undo_none_desc">Отменить: нечего отменять</string>
+    <string name="toolbar_redo_desc">Повторить</string>
+    <string name="toolbar_redo_none_desc">Повторить: нечего повторять</string>
+
     <!-- Форма обратной связи (#278), в сборках с crash relay: аккаунт GitHub не нужен -->
     <string name="feedback_rows_note_form">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Аккаунт GitHub не нужен: сообщение уходит разработчику лично.</string>
     <string name="feedback_bug_desc_form">Что-то работает не так: напишите разработчику лично</string>
