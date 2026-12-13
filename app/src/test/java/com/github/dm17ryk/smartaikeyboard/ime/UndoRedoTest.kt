@@ -172,6 +172,96 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `sentences selected by a slide up from Delete come back in one Undo (#406)`() {
+        start()
+        type("Plimbo trundle. Quodge vremble! Snorf blorp")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_SENTENCES, count = 1))
+        assertEquals("one row up: the sentence the cursor is in", "Snorf blorp", selected())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_SENTENCES, count = 2))
+        assertEquals("Quodge vremble! Snorf blorp", selected())
+        // Back down below a row, the finger left of Delete: words again.
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_WORDS, count = 1))
+        assertEquals("blorp", selected())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_SENTENCES, count = 2))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE, count = 2))
+        assertEquals("Plimbo trundle. ", text())
+        tapUndo()
+        assertEquals("Plimbo trundle. Quodge vremble! Snorf blorp", text())
+        tapRedo()
+        assertEquals("Plimbo trundle. ", text())
+    }
+
+    @Test
+    fun `a slide up that comes back onto Delete deletes nothing (#406)`() {
+        start()
+        type("Plimbo trundle. Quodge vremble")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_SENTENCES, count = 1))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.SELECT_WORDS, count = 0))
+        assertEquals("Plimbo trundle. Quodge vremble", text())
+        assertEquals("the cursor is back where the slide started", text().length, field.selectionStart)
+        assertEquals(field.selectionStart, field.selectionEnd)
+    }
+
+    @Test
+    fun `a held Delete that sped up to words and sentences comes back in one Undo (#407)`() {
+        start()
+        // A finished word at the end: a word being typed and deleted again is a step of its own that
+        // cancels out (#367), as with plain Delete.
+        type("Plimbo trundle. Quodge vremble! Snorf blorp gax ")
+        // The repeats of one hold, as the key sends them once it took words, then sentences.
+        repeat(2) { press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD)) }
+        assertEquals("Plimbo trundle. Quodge vremble! Snorf ", text())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE))
+        assertEquals("Plimbo trundle. Quodge vremble! ", text())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE))
+        assertEquals("Plimbo trundle. ", text())
+        tapUndo()
+        assertEquals("one Undo gives back everything the hold deleted", "Plimbo trundle. Quodge vremble! Snorf blorp gax ", text())
+        tapRedo()
+        assertEquals("Plimbo trundle. ", text())
+    }
+
+    @Test
+    fun `a hold that goes from letters to words right away still comes back in one Undo (#407)`() {
+        start()
+        // An editor that takes Delete key events, as an app's does: the letters of a hold go that way.
+        openField(NO_SUGGESTIONS, editor = { KeyEventEditor(it) })
+        // After marks, not a word: the letters go as Delete key events, not as the word being typed.
+        type("Plimbo trundle. Quodge vremble! Snorf blorp gax!!! ")
+        // Letters every 60 ms, then the first word right after the last letter: no pause for a read between.
+        val repeats = List(4) { DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE) } +
+            DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD) +
+            DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE)
+        for (repeat in repeats) {
+            call("timedKey", repeat)
+            report()
+            idle()
+        }
+        pause()
+        assertEquals("Plimbo trundle. Quodge vremble! ", text())
+        tapUndo()
+        assertEquals("Plimbo trundle. Quodge vremble! Snorf blorp gax!!! ", text())
+    }
+
+    @Test
+    fun `a held Shift Delete that sped up comes back in one Undo too (#407)`() {
+        start()
+        type("Plimbo trundle. Quodge vremble! Snorf")
+        field.setSelection(0)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD_FORWARD))
+        assertEquals(" trundle. Quodge vremble! Snorf", text())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD_FORWARD))
+        assertEquals(". Quodge vremble! Snorf", text())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE_FORWARD))
+        assertEquals("Quodge vremble! Snorf", text())
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_SENTENCE_FORWARD))
+        assertEquals("Snorf", text())
+        tapUndo()
+        assertEquals("Plimbo trundle. Quodge vremble! Snorf", text())
+    }
+
+    @Test
     fun `an emoji put in from a panel is a step of its own`() {
         start()
         type("snorf")
@@ -1477,6 +1567,9 @@ class UndoRedoTest {
     }
 
     private fun text() = field.text.toString()
+
+    /** The text selected in the field. */
+    private fun selected() = text().substring(field.selectionStart, field.selectionEnd)
 
     private fun type(text: String) = text.forEach { c ->
         press(if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString()))

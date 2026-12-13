@@ -37,6 +37,8 @@ data class KeyboardStyle(
     val cursorTicks: Boolean = true,
     /** A light tick for each repeat while holding Delete, and each word while sliding on it. */
     val deleteTicks: Boolean = true,
+    /** Holding Delete speeds up from letters to words to sentences (#407); off, it repeats letters only. */
+    val fasterDelete: Boolean = true,
     val uppercaseLegends: Boolean = false,
     val showHints: Boolean = true,
     val keyPreview: Boolean = true,
@@ -191,6 +193,7 @@ data class KeyboardStyle(
         SPACE_HAPTIC_PCT to spaceHapticPct.toString(),
         CURSOR_TICKS to cursorTicks.toString(),
         DELETE_TICKS to deleteTicks.toString(),
+        FASTER_DELETE to fasterDelete.toString(),
         UPPERCASE to uppercaseLegends.toString(),
         HINTS to showHints.toString(),
         PREVIEW to keyPreview.toString(),
@@ -247,6 +250,7 @@ data class KeyboardStyle(
         const val SPACE_HAPTIC_PCT = "space_haptic_pct"
         const val CURSOR_TICKS = "cursor_ticks"
         const val DELETE_TICKS = "delete_ticks"
+        const val FASTER_DELETE = "faster_delete"
         const val UPPERCASE = "uppercase_legends"
         const val HINTS = "show_hints"
         const val PREVIEW = "key_preview"
@@ -331,6 +335,7 @@ data class KeyboardStyle(
                 spaceHapticPct = int(SPACE_HAPTIC_PCT, HAPTIC_RANGE, d.spaceHapticPct),
                 cursorTicks = bool(CURSOR_TICKS, d.cursorTicks),
                 deleteTicks = bool(DELETE_TICKS, d.deleteTicks),
+                fasterDelete = bool(FASTER_DELETE, d.fasterDelete),
                 uppercaseLegends = bool(UPPERCASE, d.uppercaseLegends),
                 showHints = bool(HINTS, d.showHints),
                 keyPreview = bool(PREVIEW, d.keyPreview),

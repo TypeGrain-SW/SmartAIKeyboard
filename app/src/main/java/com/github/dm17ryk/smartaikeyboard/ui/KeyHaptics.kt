@@ -49,6 +49,12 @@ class KeyHaptics(context: Context) {
         if (scale > 0f) play(feedbackFor(down = false, scale))
     }
 
+    /** A firmer tick than [tick], as a key press: a hold of Delete moved on to words, then sentences (#407). */
+    fun stageTick() {
+        val scale = strengthPct.coerceIn(0, 100) / 100f
+        if (scale > 0f) play(feedbackFor(down = true, scale))
+    }
+
     /** Plays a system effect; the phone's "touch vibration" setting still applies. */
     private fun play(feedback: Int) {
         host?.performHapticFeedback(feedback, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)

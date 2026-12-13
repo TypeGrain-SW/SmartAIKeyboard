@@ -877,13 +877,44 @@ class LlmKeyboardService : InputMethodService() {
         sendDownUpKeyEvents(keyCode)
     }
 
-    /** Deletes the word before the cursor and the spaces after it. */
-    private fun deleteWordBefore(ic: InputConnection) {
+    /**
+     * Deletes the word, or with [sentence] the sentence, before the cursor and the spaces after it:
+     * one step of a held Delete that sped up (#407). A sentence reads more text before the cursor.
+     */
+    private fun deleteUnitBefore(ic: InputConnection, sentence: Boolean) {
+        knowFieldFirst()
         ic.finishComposingText()
         session.reset()
-        val before = ic.getTextBeforeCursor(WORD_LOOKBACK, 0)?.toString().orEmpty()
-        val count = wordDeleteLength(before)
+        val before = ic.getTextBeforeCursor(if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK, 0)?.toString().orEmpty()
+        val count = if (sentence) TextUnits.sentenceBack(before) else wordDeleteLength(before)
         if (count > 0) ic.deleteSurroundingText(count, 0)
+    }
+
+    /**
+     * Shift + a held Delete that sped up (#407): the word, or with [sentence] the sentence, after the
+     * cursor, with the spaces before it. A selection is deleted as Delete deletes it.
+     */
+    private fun deleteUnitForward(ic: InputConnection, sentence: Boolean) {
+        val selected = if (selectionFresh) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
+        if (selected) return deleteBack(ic)
+        knowFieldFirst()
+        ic.finishComposingText()
+        session.reset()
+        val after = ic.getTextAfterCursor(if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK, 0)?.toString().orEmpty()
+        val count = if (sentence) TextUnits.sentenceForward(after) else TextUnits.wordForward(after)
+        if (count > 0) ic.deleteSurroundingText(0, count)
+    }
+
+    /**
+     * Before a word or sentence step of Delete (#406, #407): the letters a hold deleted before it went
+     * as Delete key events, which leave the field not known to the keyboard ([expected]) until it is
+     * read. It is read now, once where a hold moves on from letters or a slide starts (the steps after
+     * it are edits the keyboard knows), so the step joins the history instead of starting it afresh
+     * ([keyEdited]), and one Undo gives back the whole press. Letter repeats read nothing more; a field
+     * the history cannot read whole is not read again.
+     */
+    private fun knowFieldFirst() {
+        if (historyAllowed && !applyingHistory && expected.state == null && history.present != null) takeFieldSnapshot()
     }
 
     /** Backspace: the letter before the cursor, the selection, or a step back in the word being typed. */
@@ -907,52 +938,57 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /**
-     * Where a slide from Delete started (#38): the cursor and the text before it. Set while the slide
-     * shows words selected; null when no slide is on or the cursor position is not known.
+     * Where a slide from Delete started (#38, #406): the cursor and the text before it. Set while the
+     * slide shows words or sentences selected; null when no slide is on or the cursor position is not known.
      */
-    private var wordSlide: WordSlide? = null
+    private var slideStart: SlideStart? = null
 
-    private class WordSlide(val cursor: Int, val before: String)
-
-    /**
-     * Shows the [words] words before the cursor selected while Delete is slid left; 0 puts the
-     * cursor back. Shows nothing when the cursor position is not known for sure, or text is selected.
-     */
-    private fun selectWords(ic: InputConnection, words: Int) {
-        if (words == 0 && wordSlide == null) return
-        val slide = wordSlide ?: startWordSlide(ic) ?: return
-        val start = slide.cursor - wordsDeleteLength(slide.before, words)
-        ic.setSelection(start, slide.cursor)
-        if (words == 0) wordSlide = null
+    private class SlideStart(val cursor: Int, val before: String) {
+        /** How many characters [count] words, or with [sentences] sentences, before [cursor] take. */
+        fun length(count: Int, sentences: Boolean): Int =
+            if (sentences) TextUnits.sentencesBack(before, count) else wordsDeleteLength(before, count)
     }
 
-    /** Finishes the word being typed and notes where the cursor is, for [selectWords]. */
-    private fun startWordSlide(ic: InputConnection): WordSlide? {
+    /**
+     * Shows the [count] words, or with [sentences] the sentences, before the cursor selected while
+     * Delete is slid left or up; 0 puts the cursor back. Shows nothing when the cursor position is not
+     * known for sure, or text is selected.
+     */
+    private fun selectSlid(ic: InputConnection, count: Int, sentences: Boolean) {
+        if (count == 0 && slideStart == null) return
+        val slide = slideStart ?: startSlide(ic) ?: return
+        ic.setSelection(slide.cursor - slide.length(count, sentences), slide.cursor)
+        if (count == 0) slideStart = null
+    }
+
+    /** Finishes the word being typed and notes where the cursor is, for [selectSlid]. */
+    private fun startSlide(ic: InputConnection): SlideStart? {
         // Read before any edit: an edit makes the reported position stale.
         val cursor = if (selectionFresh && selStart == selEnd && selStart >= 0) selStart else return null
+        knowFieldFirst()
         ic.finishComposingText()
         session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
         if (before.length > cursor) return null
-        return WordSlide(cursor, before).also { wordSlide = it }
+        return SlideStart(cursor, before).also { slideStart = it }
     }
 
     /**
-     * Deletes [words] words before the cursor: the ones a slide from Delete shows selected, or, with
-     * no slide shown, one word at a time.
+     * Deletes [count] words, or with [sentences] sentences, before the cursor: the ones a slide from
+     * Delete shows selected, or, with no slide shown, one at a time (a held Delete, #407).
      */
-    private fun deleteWords(ic: InputConnection, words: Int) {
-        val slide = wordSlide
-        wordSlide = null
+    private fun deleteSlid(ic: InputConnection, count: Int, sentences: Boolean) {
+        val slide = slideStart
+        slideStart = null
         if (slide == null) {
-            repeat(words) { deleteWordBefore(ic) }
+            repeat(count) { deleteUnitBefore(ic, sentences) }
             return
         }
-        val count = wordsDeleteLength(slide.before, words)
+        val length = slide.length(count, sentences)
         ic.beginBatchEdit()
         try {
             ic.setSelection(slide.cursor, slide.cursor)
-            if (count > 0) ic.deleteSurroundingText(count, 0)
+            if (length > 0) ic.deleteSurroundingText(length, 0)
         } finally {
             ic.endBatchEdit()
         }
@@ -981,7 +1017,7 @@ class LlmKeyboardService : InputMethodService() {
         justSwapped = false
         session.reset()
         lateCheckDue = false // the words it was for belong to the field before
-        wordSlide = null
+        slideStart = null
         languageNoted = false
         selStart = attribute?.initialSelStart ?: -1
         selEnd = attribute?.initialSelEnd ?: -1
@@ -1723,10 +1759,14 @@ class LlmKeyboardService : InputMethodService() {
             }
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
             SpecialKey.CURSOR_RIGHT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
-            SpecialKey.DELETE_WORD -> deleteWords(ic, ev.count)
-            SpecialKey.SELECT_WORDS -> selectWords(ic, ev.count)
+            SpecialKey.DELETE_WORD -> deleteSlid(ic, ev.count, sentences = false)
+            SpecialKey.DELETE_SENTENCE -> deleteSlid(ic, ev.count, sentences = true)
+            SpecialKey.SELECT_WORDS -> selectSlid(ic, ev.count, sentences = false)
+            SpecialKey.SELECT_SENTENCES -> selectSlid(ic, ev.count, sentences = true)
             SpecialKey.DELETE -> deleteBack(ic)
             SpecialKey.DELETE_FORWARD -> deleteForward(ic)
+            SpecialKey.DELETE_WORD_FORWARD -> deleteUnitForward(ic, sentence = false)
+            SpecialKey.DELETE_SENTENCE_FORWARD -> deleteUnitForward(ic, sentence = true)
             SpecialKey.ENTER -> {
                 lastSpaceAt = 0L
                 // Enter may send the message and clear the field: read the final text first.
@@ -2904,11 +2944,13 @@ class LlmKeyboardService : InputMethodService() {
             null -> ev.text?.let { panel.type(it) }
             SpecialKey.SPACE -> panel.type(" ")
             SpecialKey.DELETE -> panel.backspace()
-            SpecialKey.DELETE_WORD -> repeat(ev.count) { panel.deleteWord() }
+            // A line of a few words: a sentence step of Delete takes a word there (#406, #407).
+            SpecialKey.DELETE_WORD, SpecialKey.DELETE_SENTENCE -> repeat(ev.count) { panel.deleteWord() }
             SpecialKey.ENTER -> panel.doneTyping()
             // The line's cursor is always at its end: nothing to delete forward or to select.
             SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.EMOJI,
-            SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
+            SpecialKey.DELETE_FORWARD, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD,
+            SpecialKey.SELECT_WORDS, SpecialKey.SELECT_SENTENCES -> Unit
             else -> return false
         }
         if (styleSearching) updateAutoCaps()
@@ -3054,11 +3096,13 @@ class LlmKeyboardService : InputMethodService() {
             null -> ev.text?.let { panel.type(it) }
             SpecialKey.SPACE -> panel.type(" ")
             SpecialKey.DELETE -> panel.backspace()
-            SpecialKey.DELETE_WORD -> repeat(ev.count) { panel.deleteWord() }
+            // Short text typed to translate: a sentence step of Delete takes a word there (#406, #407).
+            SpecialKey.DELETE_WORD, SpecialKey.DELETE_SENTENCE -> repeat(ev.count) { panel.deleteWord() }
             SpecialKey.ENTER -> panel.doneTyping()
             // The panel's text is typed at its end: nothing to delete forward or to select.
             SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.EMOJI,
-            SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
+            SpecialKey.DELETE_FORWARD, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD,
+            SpecialKey.SELECT_WORDS, SpecialKey.SELECT_SENTENCES -> Unit
             else -> return false
         }
         updateAutoCaps()
@@ -3215,7 +3259,10 @@ class LlmKeyboardService : InputMethodService() {
         private const val TO_EMOJI = "to_emoji"
         private const val TO_TEXT = "to_text"
         /** The special keys that change the text (besides the keys that type it). */
-        private val EDIT_KEYS = setOf(SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD)
+        private val EDIT_KEYS = setOf(
+            SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,
+            SpecialKey.DELETE_SENTENCE, SpecialKey.DELETE_WORD_FORWARD, SpecialKey.DELETE_SENTENCE_FORWARD,
+        )
         /** Two spaces closer than this type a period. */
         const val DOUBLE_SPACE_MS = 600L
         /** How much text before the cursor is read for one word (Backspace-slide, the emoji chip). */
@@ -3224,20 +3271,16 @@ class LlmKeyboardService : InputMethodService() {
         const val REPORT_CHARS = 1
         /** How much text to ask for when the undo history (#367) checks the whole field: all it keeps. */
         const val WHOLE_FIELD_CHARS = 2 * EditHistory.MAX_CHARS
-        /** How much text before the cursor a slide from Delete reads: room for every word it can reach. */
-        const val SLIDE_LOOKBACK = 1024
+        /**
+         * How much text before the cursor a slide from Delete reads: room for every word or sentence it can
+         * reach (#406); a sentence step of a held Delete (#407) reads as much.
+         */
+        const val SLIDE_LOOKBACK = 4096
         /** How much text after the cursor is read for one character (an emoji sequence can be long). */
         const val CHAR_LOOKAHEAD = 32
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
-        fun wordsDeleteLength(before: String, words: Int): Int {
-            var count = 0
-            repeat(words) {
-                if (count == before.length) return count
-                count += wordDeleteLength(before.substring(0, before.length - count))
-            }
-            return count
-        }
+        fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)
 
         /**
          * How many characters (UTF-16 units) the first character the user sees in [after] takes: a
@@ -3253,20 +3296,8 @@ class LlmKeyboardService : InputMethodService() {
 
         /**
          * How many characters to delete for one word before the cursor in [before]: trailing spaces,
-         * then the word; a run of punctuation counts as a word of its own.
+         * then the word; a run of punctuation counts as a word of its own ([TextUnits.wordBack]).
          */
-        fun wordDeleteLength(before: String): Int {
-            var i = before.length
-            while (i > 0 && before[i - 1].isWhitespace()) i--
-            if (i == 0) return before.length
-            val wordy = isWordChar(before[i - 1])
-            while (i > 0 && !before[i - 1].isWhitespace() && isWordChar(before[i - 1]) == wordy) i--
-            return before.length - i
-        }
-
-        private fun isWordChar(c: Char) = c.isLetterOrDigit() || c in WORD_MARKS
-
-        /** Characters that belong to a word: apostrophes, hyphens and Hebrew geresh/gershayim. */
-        private val WORD_MARKS = setOf('\'', '\u2019', '-', '\u05F3', '\u05F4')
+        fun wordDeleteLength(before: String): Int = TextUnits.wordBack(before)
     }
 }

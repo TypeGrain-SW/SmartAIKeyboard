@@ -213,7 +213,9 @@ object DumpScrubber {
         DynamicKeyboardView.SpecialKey.SHIFT -> "shift"
         DynamicKeyboardView.SpecialKey.ENTER -> "enter"
         DynamicKeyboardView.SpecialKey.DELETE, DynamicKeyboardView.SpecialKey.DELETE_WORD,
-        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS -> "delete"
+        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS,
+        DynamicKeyboardView.SpecialKey.SELECT_SENTENCES, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE,
+        DynamicKeyboardView.SpecialKey.DELETE_WORD_FORWARD, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE_FORWARD -> "delete"
         else -> key.name
     }
 
