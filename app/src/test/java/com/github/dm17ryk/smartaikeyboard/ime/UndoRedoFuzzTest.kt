@@ -93,8 +93,22 @@ class UndoRedoFuzzTest {
     /** How a character left the field: by the keyboard's own actions, which Undo may put back, or another way, which it may not. */
     private enum class Gone { KEYS, FORBIDDEN }
 
-    /** One character of [shadow]: [gone] null while the field holds it; [fresh] when put in by the Undo or Redo being checked. */
-    private class Occ(val c: Char, var gone: Gone? = null, var at: Long = 0, var fresh: Boolean = false)
+    /**
+     * One character of [shadow]: [gone] null while the field holds it; [fresh] when put in by the Undo or
+     * Redo being checked. [madeIn] and [takenIn]: the action of the run ([action]) in which the keyboard
+     * put it in or took it away; 0 for the app's doing, or the field's text as it opened.
+     */
+    private class Occ(
+        val c: Char,
+        var gone: Gone? = null,
+        var at: Long = 0,
+        var fresh: Boolean = false,
+        val madeIn: Long = 0,
+        var takenIn: Long = 0,
+    )
+
+    /** Counts the actions of a run: what the keyboard puts in and takes away in one of them is one step of its own. */
+    private var action = 0L
 
     /** Where the [index]th character the field holds is in [shadow]; its size for the end. */
     private fun shadowIndex(index: Int): Int {
@@ -133,15 +147,17 @@ class UndoRedoFuzzTest {
             var keptEnd = 0
             while (keptEnd < old.size - kept && keptEnd < count - kept && old[old.size - 1 - keptEnd].c == s[start + count - 1 - keptEnd]) keptEnd++
             clock++
+            val keys = if (appActing) 0L else action
             for (o in old.subList(kept, old.size - keptEnd)) {
                 o.gone = if (appActing) Gone.FORBIDDEN else Gone.KEYS
                 o.at = clock
+                o.takenIn = keys
             }
             // After whatever was taken away there: right before the next character the field holds.
             val at = shadowIndex(start + kept)
             val added = s.subSequence(start + kept, start + count - keptEnd)
             if (!tapping && !appActing && retyped(added, at)) return
-            for (k in added.indices) shadow.add(at + k, Occ(added[k], fresh = true))
+            for (k in added.indices) shadow.add(at + k, Occ(added[k], fresh = true, madeIn = keys))
         }
         override fun afterTextChanged(s: Editable) = Unit
     }
@@ -196,6 +212,17 @@ class UndoRedoFuzzTest {
     }
 
     /**
+     * As above, the dictionary still loading as the field opens (#285): a word and a space come first,
+     * and the dictionary arrives a few actions later, so the words finished meanwhile are corrected late
+     * (the word taken away and its correction put in, as two edits), Undo and the app acting around that.
+     */
+    @Test
+    fun `random keys with corrections while the dictionary loads never make undo bring back sent text or take the app's`() {
+        start(corrects = true)
+        runAll(20_001L..20_000L + LOADING_SEQUENCES, corrects = true, loading = true)
+    }
+
+    /**
      * Sequences a wider run found wrong (#381), each on its own: edits next to composing text an editor
      * kept against the keyboard taken as done, so the app's Send passed for the keyboard's Delete (3116)
      * and an Undo wrote over that composing text (10733).
@@ -204,7 +231,7 @@ class UndoRedoFuzzTest {
      * skips stands for the app's change and the keyboard's next edit landing in one frame, so the editor
      * reports them as one. The app's Send then hides behind the keyboard's composing word typed in again
      * (8984, 13744) or behind a Delete key the editor ignored (11673); the app writes and clears the field
-     * unseen before Redo (3436); and the app's Send leaves what a word Delete refused by kept composing
+     * unseen before Redo (3436, and 21797 of the run with the dictionary loading); and the app's Send leaves what a word Delete refused by kept composing
      * text would have left (7935).
      */
     @Test
@@ -220,11 +247,11 @@ class UndoRedoFuzzTest {
     }
 
     /** Runs every sequence of [seeds]; the failures, up to [MAX_FAILURES] of them, are told together. */
-    private fun runAll(seeds: Iterable<Long>, corrects: Boolean) {
+    private fun runAll(seeds: Iterable<Long>, corrects: Boolean, loading: Boolean = false) {
         val failures = ArrayList<String>()
         for (seed in seeds) {
             try {
-                runSequence(Run(seed), corrects)
+                runSequence(Run(seed), corrects, loading)
             } catch (e: AssertionError) {
                 failures.add(e.message.orEmpty())
                 if (failures.size >= MAX_FAILURES) break
@@ -236,14 +263,20 @@ class UndoRedoFuzzTest {
 
     // ------------------------------------------------------------------ one sequence
 
-    private fun runSequence(run: Run, corrects: Boolean) {
+    private fun runSequence(run: Run, corrects: Boolean, loading: Boolean = false) {
         val r = run.random
         val ignoresComposing = r.nextInt(3) == 0
         run.ignoresComposing = ignoresComposing
         val keyEvents = r.nextBoolean()
         val initial = if (r.nextBoolean()) "" else appText(run, 1 + r.nextInt(6))
         val inputType = InputType.TYPE_CLASS_TEXT or (if (corrects) 0 else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        // Drawn only for these runs, so the others stay the sequences they were.
+        val loadsAt = if (loading) 1 + r.nextInt(LOADED_BY) else -1
         run.log.add("field ignoresComposing=$ignoresComposing keyEvents=$keyEvents text=\"$initial\"")
+        if (loading) {
+            run.log.add("the dictionary is loading")
+            dictionaryLoading()
+        }
         try {
             openField(inputType, initial) { ic ->
                 var c: InputConnection = ic
@@ -251,10 +284,17 @@ class UndoRedoFuzzTest {
                 if (ignoresComposing) c = ComposingIgnoringEditor(c)
                 c
             }
-            repeat(ACTIONS) {
-                if (r.nextInt(4) == 0) {
+            repeat(ACTIONS) { i ->
+                action++
+                if (i == loadsAt) {
+                    run.log.add("the dictionary is loaded")
+                    dictionaryLoaded()
+                }
+                if (loading && i == 0) {
+                    typeWord(run)
+                } else if (r.nextInt(4) == 0) {
                     val before = field.text.toString()
-                    val was = shadow.map { Occ(it.c, it.gone, it.at) }
+                    val was = shadow.map { Occ(it.c, it.gone, it.at, madeIn = it.madeIn, takenIn = it.takenIn) }
                     appActing = true
                     try { appAction(run) } finally { appActing = false }
                     if (field.text.toString() != before) {
@@ -274,7 +314,34 @@ class UndoRedoFuzzTest {
         } catch (e: Throwable) {
             if (e is AssertionError) throw e
             throw AssertionError("(c) seed ${run.seed} threw ${e}\n${run.log.joinToString("\n")}", e)
+        } finally {
+            if (loading) dictionaryLoaded()
         }
+    }
+
+    /** A word of [WORDS], one letter at a time, then a space. */
+    private fun typeWord(run: Run) {
+        val word = WORDS[run.random.nextInt(WORDS.size)]
+        run.log.add("word $word")
+        word.forEach { key(DynamicKeyboardView.KeyEvent(text = it.toString())); report() }
+        run.log.add("space")
+        key(DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE))
+    }
+
+    private val correctors: CorrectorRepository get() = field("correctors") as CorrectorRepository
+
+    private val loadedLang = CorrectorRepository::class.java.getDeclaredField("loadedLang").apply { isAccessible = true }
+
+    /** The dictionary, loaded once, is taken for still loading: the keyboard types plainly and keeps the words for a late check. */
+    private fun dictionaryLoading() {
+        loadedLang.set(correctors, null)
+    }
+
+    /** The dictionary arrives, as the repository tells the keyboard (#285); nothing when it is there already. */
+    private fun dictionaryLoaded() {
+        if (loadedLang.get(correctors) == "en") return
+        loadedLang.set(correctors, "en")
+        correctors.onLoaded("en", correctors.get("en"), 0L)
     }
 
     private fun keyboardAction(run: Run, corrects: Boolean) {
@@ -289,12 +356,11 @@ class UndoRedoFuzzTest {
             }
             6 -> {
                 if (corrects) {
-                    val word = WORDS[r.nextInt(WORDS.size)]
-                    run.log.add("word $word")
-                    word.forEach { key(DynamicKeyboardView.KeyEvent(text = it.toString())); report() }
+                    typeWord(run)
+                } else {
+                    run.log.add("space")
+                    key(DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE))
                 }
-                run.log.add("space")
-                key(DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE))
             }
             7, 8 -> { run.log.add("delete"); key(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
             9 -> { run.log.add("delete word"); key(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE_WORD)) }
@@ -409,7 +475,9 @@ class UndoRedoFuzzTest {
      * characters still there right before and after it. Each one taken away stays in [shadow] between
      * the ones it stood between, through every later edit, so that gap is its place; one put back
      * anywhere else is a new character, even the same letter next to its place ("aa": the keyboard's
-     * Undo puts its "a" where it took it, not by the other one). Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
+     * Undo puts its "a" where it took it, not by the other one). A character the keyboard put in is no
+     * boundary for the ones it took away in that same action ([madeWithTaken]: "fsr " taken away and
+     * "far " put in, a late correction; its Undo keeps the "f" there and puts the "s" after it). Of the same letters taken away there, the latest taken is the one put back, as an Undo puts back the
      * latest first; it must not be one taken for good (by the app, or before the app last changed the
      * text). One taken for good at that very place before the keyboard took its own gives the same text
      * either way, so no test can tell them apart; anywhere else it fails. Taken for it, it is that one
@@ -457,6 +525,25 @@ class UndoRedoFuzzTest {
         }
     }
 
+    /**
+     * Whether [shadow]'s [k], a character the field holds next to the gap [lo]..[hi] on its [side] (-1
+     * before it, 1 after), was put in by the keyboard in the action that took away a character in that
+     * gap or right beyond [k] (nothing between but characters gone, fresh or put in by that action).
+     */
+    private fun madeWithTaken(k: Int, lo: Int, hi: Int, side: Int): Boolean {
+        val m = shadow[k].madeIn
+        if (m == 0L || shadow[k].gone != null) return false
+        if ((lo..hi).any { shadow[it].gone != null && shadow[it].takenIn == m }) return true
+        var j = k + side
+        while (j in shadow.indices) {
+            val o = shadow[j]
+            if (o.gone != null && o.takenIn == m) return true
+            if (o.gone == null && !o.fresh && o.madeIn != m) return false
+            j += side
+        }
+        return false
+    }
+
     private fun restoreEach(done: MutableSet<Occ>): String? {
         while (true) {
             val i = shadow.indexOfFirst { it.gone == null && it.fresh && it !in done }
@@ -465,11 +552,21 @@ class UndoRedoFuzzTest {
             // Its place exactly (#381): between the characters the field held on either side of it, the
             // gap where each one taken away stays, its neighbours when it went kept through every later
             // edit. Nothing beyond a character the field still holds, whatever its letter.
+            // A character the keyboard put in is no boundary for those it took away in the same action
+            // (a late correction takes the word away and puts its correction in as two edits): an Undo
+            // of that action puts them back on its far side as well.
             fun inGap(k: Int) = shadow[k].let { it.gone != null || it.fresh }
             var lo = i
-            while (lo > 0 && inGap(lo - 1)) lo--
             var hi = i
-            while (hi < shadow.size - 1 && inGap(hi + 1)) hi++
+            while (true) {
+                while (lo > 0 && inGap(lo - 1)) lo--
+                while (hi < shadow.size - 1 && inGap(hi + 1)) hi++
+                when {
+                    lo > 0 && madeWithTaken(lo - 1, lo, hi, -1) -> lo--
+                    hi < shadow.size - 1 && madeWithTaken(hi + 1, lo, hi, 1) -> hi++
+                    else -> break
+                }
+            }
             val taken = (lo..hi).map { shadow[it] }.filter { it.gone != null && it.c == put.c }.maxByOrNull { it.at }
                 ?: return "put in '${put.c}', which was never taken away there ${shadowShown()}"
             if (taken.gone == Gone.FORBIDDEN) return "put back '${put.c}', taken away for good (by the app, or before the app last changed the text) ${shadowShown()}"
@@ -690,6 +787,9 @@ class UndoRedoFuzzTest {
     private companion object {
         const val SEQUENCES = 3000L
         const val CORRECTING_SEQUENCES = 600L
+        const val LOADING_SEQUENCES = 600L
+        /** The dictionary arrives within the first this many actions of a sequence that starts with it loading. */
+        const val LOADED_BY = 4
         const val ACTIONS = 14
         const val MAX_FAILURES = 8
         const val PAUSE_MS = 400L

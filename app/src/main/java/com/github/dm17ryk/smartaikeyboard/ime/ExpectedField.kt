@@ -28,6 +28,13 @@ class ExpectedField {
     private var rawDeletes = 0
 
     /**
+     * The text before the cursor was just read and found to be what the field as the keyboard knows it
+     * holds there ([beforeDelete]): the next Delete key event takes a character the keyboard knows. A
+     * Delete key event without it takes one it does not know, which no read is explained by (#381).
+     */
+    private var deleteChecked = false
+
+    /**
      * The keyboard's edits since the field was last read, as one change of the text read: where they
      * put text in and took it away, as they did it (#381). Typed "a" before an "a" is told from one
      * after it here, which the text alone does not tell. Null with no change, or when not known.
@@ -108,6 +115,7 @@ class ExpectedField {
     fun fieldStarted() {
         text = null
         deletedFrom = null
+        deleteChecked = false
         change = null
         edits = 0
         sentSelections.clear()
@@ -200,7 +208,9 @@ class ExpectedField {
      * most one character (as the eye sees it: an emoji, a letter with its accent) each, right before
      * the cursor, and nothing else changed (#381). A field the app changed meanwhile (its Send button
      * cleared it and it put text of its own) is not, nor a field found empty: the app's Send may have
-     * emptied it as well as the keys.
+     * emptied it as well as the keys. Only Delete key events each checked right before it was sent
+     * ([beforeDelete]) count: the app may have put other text in place of what the keyboard knew (its
+     * draft in place of a sent message), and a Delete then takes that text, not the keyboard's.
      */
     fun explains(read: FieldState): Boolean {
         val base = deletedFrom ?: return false
@@ -211,6 +221,52 @@ class ExpectedField {
         if (start < 0 || start > end || read.selStart != start) return false
         if (!base.text.regionMatches(0, read.text, 0, start) || !base.text.regionMatches(end, read.text, start, read.text.length - start)) return false
         return characters(base.text.substring(start, end)) <= rawDeletes
+    }
+
+    /**
+     * Whether a Delete key event sent now could be taken as the keyboard's by a read after it
+     * ([explains]): the cursor is known after the start of the text with nothing selected or composing,
+     * or Delete key events since the field was last known may still explain the read. It is then to be
+     * checked right before it is sent ([beforeDelete]); otherwise what it takes is not credited anyway.
+     */
+    val deleteNeedsCheck: Boolean
+        get() = text?.let { selStart == selEnd && selStart > 0 && composingKnown && composingStart < 0 } ?: (deletedFrom != null)
+
+    /**
+     * [before], read right before the cursor just now (all the text there when [whole]), right before a
+     * Delete key event is sent: whether it is what the field as the keyboard knows it holds there (#381).
+     * With the text known, the text before its cursor; after Delete key events not read since, the text
+     * before the cursor of the field before them ([deletedFrom]) with at most one character taken per
+     * event from its end. Then the character that Delete takes is the keyboard's to put back, and the
+     * read after it can be explained ([explains]); else it is not, and the read restarts the history
+     * when it shows any change. Only the next Delete key event is checked so.
+     */
+    fun beforeDelete(before: CharSequence, whole: Boolean): Boolean {
+        val now = text
+        val base = deletedFrom
+        deleteChecked = when {
+            now != null -> deleteNeedsCheck && endsWith(now, selStart, before, whole)
+            base != null -> base.selStart == base.selEnd && cutsTo(base.text.substring(0, base.selEnd), before, whole)
+            else -> false
+        }
+        return deleteChecked
+    }
+
+    /** Whether [s] up to [at] ends with [read] (is it, when [whole]). */
+    private fun endsWith(s: String, at: Int, read: CharSequence, whole: Boolean): Boolean =
+        (if (whole) at == read.length else at >= read.length) && s.regionMatches(at - read.length, read.toString(), 0, read.length)
+
+    /** Whether [head] with at most [rawDeletes] characters taken from its end, as the eye sees them, ends with [read] (is it, when [whole]). */
+    private fun cutsTo(head: String, read: CharSequence, whole: Boolean): Boolean {
+        val it = java.text.BreakIterator.getCharacterInstance()
+        it.setText(head)
+        var at = head.length
+        for (taken in 0..rawDeletes) {
+            if (endsWith(head, at, read, whole)) return true
+            if (at == 0) return false
+            at = it.preceding(at)
+        }
+        return false
     }
 
     /**
@@ -250,6 +306,7 @@ class ExpectedField {
 
     private fun replace(inserted: CharSequence?, newCursorPosition: Int, composing: Boolean) {
         deletedFrom = null
+        deleteChecked = false
         val old = text
         if (old == null || !composingKnown || newCursorPosition != 1) {
             // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
@@ -388,13 +445,17 @@ class ExpectedField {
      * Delete sent as a key event, which the editor handles its own way. Known only for a selection with
      * nothing composing (the selection goes) and for the start of the field with nothing selected
      * (nothing goes): otherwise how much goes (an accent, a letter, an emoji, a whole mention in a chat
-     * app) is the editor's to tell. The read after it is checked against the field before ([explains]).
+     * app) is the editor's to tell. The read after it is checked against the field before ([explains]),
+     * only when the text the Delete takes was checked right before it ([beforeDelete]): else that text
+     * is not known, and a read that shows any change restarts the history (#381).
      */
     fun deleteKey() {
+        val checked = deleteChecked
+        deleteChecked = false
         val old = text
         if (!composingKnown || composingStart >= 0) return lost(0)
         if (old == null) {
-            if (deletedFrom == null) return lost(0)
+            if (deletedFrom == null || !checked) return lost(0)
             rawDeletes++
             return
         }
@@ -408,8 +469,10 @@ class ExpectedField {
             else -> {
                 val before = state
                 lost(0)
-                deletedFrom = before
-                rawDeletes = 1
+                if (checked) {
+                    deletedFrom = before
+                    rawDeletes = 1
+                }
             }
         }
     }
@@ -484,6 +547,7 @@ class ExpectedField {
         limitTo(limitAfter(grows))
         text = null
         deletedFrom = null
+        deleteChecked = false
         change = null
         if (composingStart >= 0) composingKnown = false
     }

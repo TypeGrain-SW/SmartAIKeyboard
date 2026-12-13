@@ -248,7 +248,8 @@ class LlmKeyboardService : InputMethodService() {
      * - A key that edits while the field is not known (a key event the editor handled its own way, not
      *   read since) starts the history afresh from the next read ([historyUnsure]): when unsure, Undo
      *   loses its steps rather than bring back a message the app sent meanwhile. Delete is let be: it
-     *   can only take text away, and a field found empty after it starts afresh anyway.
+     *   can only take text away, a field found empty after it starts afresh anyway, and what it takes
+     *   is the keyboard's only when the text before the cursor was checked right before it ([checkBeforeDelete]).
      * - At the key's first edit after a read, the selection reported since is what an undo of it gives
      *   back, unless the key's own read just found it; typing over a selection is a step of its own.
      * - The field is read shortly after, even when the editor reports nothing (an edit that leaves the
@@ -539,9 +540,31 @@ class LlmKeyboardService : InputMethodService() {
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
         keyEdited(rawDelete = keyEventCode == KeyEvent.KEYCODE_DEL)
+        if (keyEventCode == KeyEvent.KEYCODE_DEL) checkBeforeDelete()
         keyEventSent(expected, keyEventCode)
         keyTiming.editorCall(read = false) { super.sendDownUpKeyEvents(keyEventCode) }
         cursorText.unknownEdit()
+    }
+
+    /**
+     * Right before a Delete key event, from the keys or the editing panel (#381): the editor takes the
+     * character before the cursor its own way, so what it took is credited to the keyboard (Undo puts
+     * it back) only when the text before the cursor was just read and is what the keyboard knows there
+     * ([ExpectedField.beforeDelete]). The app may have put its own text in meanwhile (its draft in place
+     * of a sent message, the cursor where it was, with no report); then the field is read first, so the
+     * Delete is checked against what the app put in. That read is shared with the key's own (#345).
+     */
+    private fun checkBeforeDelete() {
+        if (!historyAllowed || applyingHistory || !expected.deleteNeedsCheck) return
+        if (textBeforeHolds()) return
+        takeFieldSnapshot()
+        if (expected.deleteNeedsCheck) textBeforeHolds()
+    }
+
+    /** Reads the text before the cursor for [checkBeforeDelete]: whether it is what the keyboard knows there. */
+    private fun textBeforeHolds(): Boolean {
+        val before = connection?.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return false
+        return expected.beforeDelete(before, whole = before.length < CursorText.BEFORE_WINDOW)
     }
 
     override fun onWindowHidden() {
@@ -2819,7 +2842,11 @@ class LlmKeyboardService : InputMethodService() {
             // emptied: the history starts afresh from the read after it (#367), never keeps the sent text.
             if (menu == EditMenu.PASTE && historyAllowed && expected.state == null) historyUnsure = true
         } else {
-            EditKeys.keyFor(action, editSelecting)?.let { sendEditKey(ic, it) }
+            EditKeys.keyFor(action, editSelecting)?.let { key ->
+                // Backspace is a Delete key event: checked against the text before the cursor first (#381).
+                if (key.keyCode == KeyEvent.KEYCODE_DEL && key.meta == 0) checkBeforeDelete()
+                sendEditKey(ic, key)
+            }
         }
         editSelecting = EditKeys.selectingAfter(action, editSelecting)
         editPanel?.setSelecting(editSelecting)

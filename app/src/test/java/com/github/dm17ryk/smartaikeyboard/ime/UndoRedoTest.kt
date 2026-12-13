@@ -1287,6 +1287,37 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `the panel's Delete after the app put its draft in place of the message never brings the message back`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "зуб", editor = { KeyEventEditor(it) })
+        // The app sends "зуб" and puts its draft "зуX" in its place at once, the cursor where it was: no
+        // report tells the keyboard.
+        field.text.replace(2, 3, "X")
+        call("editAction", EditAction.BACKSPACE)
+        settle()
+        assertEquals("зу", text())
+        tapUndo()
+        assertFalse("the sent \"б\" does not come back: ${text()}", "б" in text())
+        assertEquals("the draft's \"X\" the keyboard took is put back", "зуX", text())
+    }
+
+    @Test
+    fun `Delete key events in a row never bring back a message the app sent between them`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "глорп", editor = { KeyEventEditor(it) })
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("глор", text())
+        // The app sends "глор" and puts its draft "глоX" in its place before the keyboard reads the field.
+        field.text.replace(3, 4, "X")
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        settle()
+        assertEquals("гло", text())
+        tapUndo()
+        assertFalse("the sent \"р\" does not come back: ${text()}", "р" in text())
+        assertEquals("the draft's \"X\" the keyboard took is put back", "глоX", text())
+    }
+
+    @Test
     fun `Delete key events letter by letter are an undo step`() {
         start()
         openField(NO_SUGGESTIONS, text = "glorp snibbet", editor = { KeyEventEditor(it) })

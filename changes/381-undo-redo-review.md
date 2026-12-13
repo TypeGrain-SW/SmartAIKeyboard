@@ -38,6 +38,8 @@ Test:
 - In an app that underlines its own text, once it ends that and moves the cursor at the same time, type a word: Undo takes it back. Do it again with an arrow key that ends the underline.
 - In "a fsr" with "fsr" bold, put the cursor after "a " and type "fsr " (corrected to "a far fsr"), then tap Undo twice: the first gives "a fsrfsr", the second takes the typed "fsr" away, and the bold "fsr" stays.
 - Type a word, tap Undo, then let the app put a draft back underlined with the cursor at its start and send it: Redo puts nothing back.
+- In a chat app that puts a draft in place of the sent message, send a message and press Backspace in the editing panel at once: Undo puts back only what Backspace took from the draft, never the sent text. Do it again with Delete on the keys, pressed twice with the Send in between.
+- Type "fsr " right as the keyboard opens (before the dictionary is ready): once it corrects the word to "far ", Undo gives "fsr" back.
 
 Watch for:
 - A sent message coming back after Undo.

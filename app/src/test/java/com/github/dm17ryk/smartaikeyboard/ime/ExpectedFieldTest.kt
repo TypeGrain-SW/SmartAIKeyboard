@@ -300,11 +300,17 @@ class ExpectedFieldTest {
         assertTrue("a read starts again", field.placementSure)
     }
 
+    /** A Delete key event sent right after [before], all the text before the cursor, was read and found as the keyboard knows it. */
+    private fun checkedDelete(before: String) {
+        assertTrue("\"$before\" before the cursor is as the keyboard knows it", field.beforeDelete(before, whole = true))
+        field.deleteKey()
+    }
+
     @Test
     fun `a read after Delete key events is theirs only when they can explain it`() {
         field.fieldStarted()
         read("sent snibbet!")
-        field.deleteKey()
+        checkedDelete("sent snibbet!")
         assertNull("how much a Delete key event takes is the editor's to tell", field.state)
         assertTrue(field.explains(FieldState("sent snibbet", 12, 12)))
         assertTrue("the editor took nothing", field.explains(FieldState("sent snibbet!", 13, 13)))
@@ -312,28 +318,67 @@ class ExpectedFieldTest {
         assertFalse("the app sent the text and put its own in", field.explains(FieldState("plonk", 5, 5)))
         assertFalse("emptied: the app's Send", field.explains(FieldState("", 0, 0)))
         assertFalse("the cursor elsewhere", field.explains(FieldState("sent snibbet", 3, 3)))
-        field.deleteKey()
+        checkedDelete("sent snibbet")
         assertTrue(field.explains(FieldState("sent snibbe", 11, 11)))
         // An emoji, a Hebrew letter with its point: one character each.
         read("שָׁ🦄")
-        field.deleteKey()
+        checkedDelete("שָׁ🦄")
         assertTrue(field.explains(FieldState("שָׁ", 3, 3)))
-        field.deleteKey()
+        checkedDelete("שָׁ")
         assertFalse("a field found empty may be the app's Send as well", field.explains(FieldState("", 0, 0)))
         // Anything else sent meanwhile: not known at all.
         read("glorp")
-        field.deleteKey()
+        checkedDelete("glorp")
         field.selectionSet(0, 0)
         assertFalse(field.explains(FieldState("glor", 4, 4)))
         read("glorp")
-        field.deleteKey()
+        checkedDelete("glorp")
         field.committed("x", 1)
         assertFalse(field.explains(FieldState("glox", 4, 4)))
         // A read starts it again.
         read("glorp")
-        field.deleteKey()
+        checkedDelete("glorp")
         read("glor")
         assertFalse(field.explains(FieldState("glo", 3, 3)))
+    }
+
+    @Test
+    fun `a Delete key event takes a character the keyboard knows only when the text before the cursor was checked right before it`() {
+        // Not checked: what it takes is not known, whatever the read after it shows.
+        field.fieldStarted()
+        read("зуб")
+        field.deleteKey()
+        assertFalse("the app may have put its draft \"зуX\" in place of the sent \"зуб\"", field.explains(FieldState("зу", 2, 2)))
+        // Checked, and the app's draft is there: not as the keyboard knows it, so not credited.
+        read("зуб")
+        assertFalse(field.beforeDelete("зуX", whole = true))
+        field.deleteKey()
+        assertFalse(field.explains(FieldState("зу", 2, 2)))
+        // Checked on a part of the text before the cursor: its end must match.
+        read("глорп")
+        assertTrue(field.beforeDelete("рп", whole = false))
+        assertFalse("all of it, when the editor had no more", field.beforeDelete("рп", whole = true))
+        assertTrue(field.beforeDelete("рп", whole = false))
+        field.deleteKey()
+        assertTrue(field.explains(FieldState("глор", 4, 4)))
+        // In a row: each checked against the field before them, at most one character taken per Delete.
+        assertTrue(field.beforeDelete("глор", whole = true))
+        field.deleteKey()
+        assertTrue(field.explains(FieldState("гло", 3, 3)))
+        assertFalse("the app's draft between the two Deletes", field.beforeDelete("глоX", whole = true))
+        assertFalse("more taken than the Deletes can have", field.beforeDelete("гл", whole = true))
+        field.deleteKey()
+        assertFalse("a Delete not checked spoils those before it", field.explains(FieldState("гл", 2, 2)))
+        // Only the next Delete is checked so.
+        read("глорп")
+        assertTrue(field.beforeDelete("глорп", whole = true))
+        field.deleteKey()
+        field.deleteKey()
+        assertFalse(field.explains(FieldState("гло", 3, 3)))
+        // An emoji is one character for a Delete.
+        read("ש🦄🦄")
+        checkedDelete("ש🦄🦄")
+        assertTrue(field.beforeDelete("ש🦄", whole = true))
     }
 
     @Test
