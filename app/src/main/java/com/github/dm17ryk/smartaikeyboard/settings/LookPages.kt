@@ -113,6 +113,9 @@ fun keysPage(host: SettingsHost): PageContent {
     val responsiveSwitch = ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
         host.update(host.style.copy(responsiveKeys = it))
     }
+    val largeLayoutSwitch = ctx.switch(ctx.getString(R.string.large_keys_layout_switch), style.largeKeysLayout) {
+        host.update(host.style.copy(largeKeysLayout = it))
+    }
     val legendSlider = ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
@@ -121,6 +124,7 @@ fun keysPage(host: SettingsHost): PageContent {
         heightSlider.setSlider(s.heightPct)
         legendSlider.setSlider(s.legendPct)
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
+        if (largeLayoutSwitch.isChecked != s.largeKeysLayout) largeLayoutSwitch.isChecked = s.largeKeysLayout
     }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
@@ -164,6 +168,8 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(heightSlider)
         addView(responsiveSwitch)
         addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))
+        addView(largeLayoutSwitch)
+        addView(ctx.note(ctx.getString(R.string.large_keys_layout_note)))
         addView(ctx.slider("Key width", KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(legendSlider)
         addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })

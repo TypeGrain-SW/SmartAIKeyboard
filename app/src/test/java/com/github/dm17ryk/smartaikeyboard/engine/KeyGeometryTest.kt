@@ -50,6 +50,19 @@ class KeyGeometryTest {
     }
 
     @Test
+    fun `the large keys layout has equal keys with Shift and Delete as wide, and rows closer in key widths`() {
+        // English C (#387): 7/7/7/5 with Shift and Delete, every key a seventh of the width.
+        val rows = listOf("qwertyu", "iopasdf", "ghjklzx", "cvbnm").map { r -> r.map { it.toString() } }
+        val g = KeyGeometry.large(rows, shiftKey = true, standardKeysAcross = 10)
+        assertEquals(0.5, x(g, 'q'), eps)
+        assertEquals(1.5, x(g, 'c'), eps) // after Shift, one key wide
+        assertEquals(x(g, 'w'), x(g, 'c'), eps)
+        // Keys 10/7 as wide as today's in a keyboard as tall: 1.35 of today's key widths is 1.35 * 7/10 of these.
+        assertEquals(1.35 * 7 / 10, y(g, 'i') - y(g, 'q'), eps)
+        assertEquals(1.35 * 7 / 10, g.distance('q', 'i')!!, eps)
+    }
+
+    @Test
     fun `english and russian keep their Shift and their key positions`() {
         for (lang in listOf("en", "ru")) {
             assertTrue(lang, TestData.shiftKey(lang))

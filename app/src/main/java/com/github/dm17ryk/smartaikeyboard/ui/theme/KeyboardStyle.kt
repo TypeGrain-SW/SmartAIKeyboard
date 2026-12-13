@@ -21,6 +21,11 @@ data class KeyboardStyle(
     val responsiveKeys: Boolean = true,
     /** Letter size, percent of the default. */
     val legendPct: Int = 100,
+    /**
+     * The large keys layout (#387): no digit row, the letters in four rows of fewer, wider keys, the
+     * digits on the top keys' long press and corners. Only where its keys keep their shape (a phone upright).
+     */
+    val largeKeysLayout: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -153,11 +158,13 @@ data class KeyboardStyle(
 
     /**
      * This style with large keys and letters, for poor eyesight (#386): the Size page's one-tap preset.
-     * It only sets the height, responsive keys and the Letter size, as their own settings would; the
-     * letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * It only sets the height, responsive keys, the Letter size and the large keys layout (#387), as their
+     * own settings would; the letters then grow with the keys' height too (KeyboardSize.legendScale), on
+     * top of that size.
      */
-    fun withLargeKeys(): KeyboardStyle =
-        copy(heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT)
+    fun withLargeKeys(): KeyboardStyle = copy(
+        heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true,
+    )
 
     /** This style with the case [c]; a case replaces the background. */
     fun withCase(c: KeyboardCase): KeyboardStyle =
@@ -183,6 +190,7 @@ data class KeyboardStyle(
         HEIGHT to heightPct.toString(),
         RESPONSIVE_KEYS to responsiveKeys.toString(),
         LEGEND to legendPct.toString(),
+        LARGE_KEYS_LAYOUT to largeKeysLayout.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -239,6 +247,7 @@ data class KeyboardStyle(
         const val HEIGHT = "height_pct"
         const val RESPONSIVE_KEYS = "responsive_keys"
         const val LEGEND = "legend_pct"
+        const val LARGE_KEYS_LAYOUT = "large_keys_layout"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -323,6 +332,7 @@ data class KeyboardStyle(
                 heightPct = int(HEIGHT, HEIGHT_RANGE, d.heightPct),
                 responsiveKeys = bool(RESPONSIVE_KEYS, d.responsiveKeys),
                 legendPct = int(LEGEND, LEGEND_RANGE, d.legendPct),
+                largeKeysLayout = bool(LARGE_KEYS_LAYOUT, d.largeKeysLayout),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),

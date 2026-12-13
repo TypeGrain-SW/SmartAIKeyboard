@@ -374,6 +374,25 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `the large keys layout learns its own touches and keeps them apart when saved`() {
+        repeat(20) { model.learnTouch('т', Touch(0.2f, -0.1f)) }
+        val before = model.version
+        model.largeKeys = true
+        assertTrue("a result for the other layout's touches is not reused", model.version > before)
+        assertNull("nothing learned on the large keys yet", model.touchOffset('т'))
+        repeat(20) { model.learnTouch('т', Touch(-0.3f, 0.05f)) }
+        assertEquals(-0.3, model.touchOffset('т')!!.first, 0.001)
+
+        val text = StringBuilder().also { model.save(it) }.toString()
+        val loaded = PersonalModel.load("ru", text.reader().buffered())
+        assertEquals(0.2, loaded.touchOffset('т')!!.first, 0.001) // the standard layout by default
+        loaded.largeKeys = true
+        assertEquals(-0.3, loaded.touchOffset('т')!!.first, 0.001)
+        model.largeKeys = false
+        assertEquals(0.2, model.touchOffset('т')!!.first, 0.001)
+    }
+
+    @Test
     fun `undoing a correction the user made a habit of forgets the habit`() {
         repeat(2) {
             commit("не")

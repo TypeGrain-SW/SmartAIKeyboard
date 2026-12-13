@@ -57,9 +57,11 @@ object Languages {
         abbreviations: Abbreviations = Abbreviations.EMPTY,
         /** Known misspellings; [lexicon] must be loaded without them ([Lexicon.load]). */
         misspellings: Misspellings = Misspellings.EMPTY,
+        /** Where the letters are; null: the standard layout of [letterRows]. */
+        geometry: KeyGeometry? = null,
     ): Corrector = Corrector(
         lexicon = lexicon,
-        geometry = KeyGeometry(letterRows, shiftKey),
+        geometry = geometry ?: KeyGeometry(letterRows, shiftKey),
         config = config,
         charModel = charModel ?: charModel(lexicon, misspellings),
         wordPrefixes = wordPrefixes(lang),

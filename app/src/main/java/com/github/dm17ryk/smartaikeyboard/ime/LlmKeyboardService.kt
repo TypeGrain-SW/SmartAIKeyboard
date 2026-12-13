@@ -69,6 +69,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 
@@ -1252,7 +1254,10 @@ class LlmKeyboardService : InputMethodService() {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
                 val lang = languages[currentLangIndex]
-                val spec = KeyboardLoader.load(this, lang.resId)
+                val standard = KeyboardLoader.load(this, lang.resId)
+                // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
+                val spec = letterSpec(standard)
+                useLetterKeys(currentLangCode(), standard, spec)
                 dyn.langLabel = lang.name.ifBlank { lang.label.ifBlank { ".." } }
 
                 // В буквенном режиме: нижний левый — "123", слева в последней строке — обычный Shift
@@ -1560,17 +1565,37 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun requestCorrector() {
         val lang = languages.getOrNull(currentLangIndex) ?: return
-        val spec = KeyboardLoader.load(this, lang.resId)
-        val letterRows = spec.rows.drop(1).map { row -> row.keys.map { it.label } } // row 0 = digits
+        val standard = KeyboardLoader.load(this, lang.resId)
         val code = currentLangCode()
         // A word in another alphabet is not picked up into this one (#245).
-        session.script = ScriptNormalizer.mainScript(letterRows.flatten())
-        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        correctors.request(code, letterRows, shiftKey = spec.cased)
-        // Where letter keys sit, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
+        session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
+        useLetterKeys(code, standard, letterSpec(standard))
         // So the main thread never reads the files.
         suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /**
+     * The letter page as drawn from its layout file's [standard] page: the large keys layout (#387) when
+     * it is on and its keys keep their shape on this screen (a phone upright), otherwise [standard] itself.
+     */
+    private fun letterSpec(standard: KeyboardSpec): KeyboardSpec {
+        if (!dyn.style.largeKeysLayout || !standard.digitRow) return standard
+        val large = LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH)
+        return if (dyn.fitsLargeKeys(LargeKeysLayout.keysAcross(large))) large else standard
+    }
+
+    /**
+     * Tells the corrector of [code] where the letter keys of [shown] are: the standard page's or the
+     * large keys layout's (#387), measured against [standard]'s keys. It only moves the keys of a loaded
+     * corrector, so it is cheap on every build of the page.
+     */
+    private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
+        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
+        val across = if (shown.digitRow) null else standard.letterRows.maxOf { it.keys.size }
+        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
+        correctors.request(code, CorrectorRepository.Keys(letterRows, shown.cased, across))
+        // Where letter keys sit, for the word-free fields of the debug log (#336).
+        logLayout = runCatching { WordFree.Layout(letterRows, shown.cased) }.getOrNull()
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)

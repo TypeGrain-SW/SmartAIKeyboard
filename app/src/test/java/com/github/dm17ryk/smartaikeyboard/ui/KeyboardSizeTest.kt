@@ -21,6 +21,17 @@ class KeyboardSizeTest {
         assertEquals(532, KeyboardSize.pageHeightPx(s, 2f))
     }
 
+    @Test
+    fun `the large keys layout only where its keys keep a letter's shape`() {
+        val s = KeyboardStyle(heightPct = 100, gapDp = 4)
+        // A letter cell is 48 + 6 dp tall: keys up to 1.5 x 54 = 81 dp wide keep their shape.
+        assertTrue("a phone upright: 411 dp / 7", KeyboardSize.largeKeysFit(s, 1f, 1f, widthPx = 411, keysAcross = 7))
+        assertTrue("russian, 9 across", KeyboardSize.largeKeysFit(s, 1f, 1f, widthPx = 411, keysAcross = 9))
+        assertTrue("just 81 dp", KeyboardSize.largeKeysFit(s, 1f, 1f, widthPx = 567, keysAcross = 7))
+        assertEquals("a phone turned sideways: 880 dp / 7", false, KeyboardSize.largeKeysFit(s, 1f, 1f, widthPx = 880, keysAcross = 7))
+        assertEquals("rows lowered in a short window", false, KeyboardSize.largeKeysFit(s, 1f, 0.6f, widthPx = 567, keysAcross = 7))
+    }
+
     // ------------------------------------------------------------ every page as tall as the letters (#265)
 
     /** A page's height: [keyRows] rows of keys, the bottom row, and a gap above every row but the first. */

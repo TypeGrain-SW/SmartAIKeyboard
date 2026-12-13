@@ -20,8 +20,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The Size section's "Large keys" button (#386): one tap sets the height, responsive keys and the Letter
- * size, and the sliders show the new values. It is only those settings, no mode of its own: every other
+ * The Size section's "Large keys" button (#386): one tap sets the height, responsive keys, the Letter
+ * size and the large keys layout (#387), and the sliders and switches show the new values. It is only
+ * those settings, no mode of its own: every other
  * setting stays, and the sliders still move the size on from there.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -52,9 +53,38 @@ class LargeKeysSettingsTest {
             assertEquals(KeyboardStyle.LARGE_KEYS_LEGEND_PCT, sliderAfter(views, "Letter size"))
             val responsive = views.filterIsInstance<MaterialSwitch>().single { it.text == activity.getString(R.string.responsive_keys_switch) }
             assertTrue("the switch shows responsive keys on", responsive.isChecked)
+            // ... and the large keys layout (#387), with its own switch.
+            assertTrue("large keys layout on", saved.largeKeysLayout)
+            assertTrue("its switch shows it", largeLayoutSwitch(views, activity).isChecked)
         }
         idle()
     }
+
+    @Test
+    fun `the large keys layout switch turns the layout on and off by itself`() {
+        FirstRunHelp.step(app).markShown()
+        StylePrefs.save(app, KeyboardStyle(heightPct = 100, legendPct = 100))
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.KEYS.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            val views = descendants(activity.window.decorView).toList()
+            val switch = largeLayoutSwitch(views, activity)
+            assertEquals(false, switch.isChecked)
+            switch.performClick()
+            idle()
+            val on = StylePrefs.load(app)
+            assertTrue(on.largeKeysLayout)
+            assertEquals("the height stays", 100, on.heightPct)
+            switch.performClick()
+            idle()
+            assertEquals(false, StylePrefs.load(app).largeKeysLayout)
+        }
+        idle()
+    }
+
+    private fun largeLayoutSwitch(views: List<android.view.View>, activity: android.app.Activity): MaterialSwitch =
+        views.filterIsInstance<MaterialSwitch>().single { it.text == activity.getString(R.string.large_keys_layout_switch) }
 
     /** The value of the slider under the caption that starts with [label]. */
     private fun sliderAfter(views: List<android.view.View>, label: String): Int {

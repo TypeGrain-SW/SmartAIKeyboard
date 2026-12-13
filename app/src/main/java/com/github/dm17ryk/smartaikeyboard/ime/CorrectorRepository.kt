@@ -7,6 +7,7 @@ import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
@@ -113,19 +114,45 @@ class CorrectorRepository(
 
     fun isLoading(lang: String): Boolean = requestedLang == lang && loadedLang != lang
 
-    /** [shiftKey]: whether the letter page shows Shift ([KeyboardSpec.cased][com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]). */
-    fun request(lang: String, letterRows: List<List<String>>, shiftKey: Boolean) {
+    /**
+     * Where the letter page's keys are: its [letterRows] (labels, without the digit row) and whether it
+     * shows Shift ([shiftKey], [KeyboardSpec.cased][com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]).
+     * On the large keys layout (#387) [standardKeysAcross] is the number of keys in the widest letter row of
+     * the standard layout, which its wider keys are measured against; null on the standard layout.
+     */
+    data class Keys(val letterRows: List<List<String>>, val shiftKey: Boolean, val standardKeysAcross: Int? = null) {
+        val large: Boolean get() = standardKeysAcross != null
+
+        fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it) }
+            ?: KeyGeometry(letterRows, shiftKey)
+    }
+
+    /** The keys asked for last and their geometry, built once for each change. */
+    @Volatile private var keys: Pair<Keys, KeyGeometry>? = null
+
+    private fun keysFor(wanted: Keys): Pair<Keys, KeyGeometry> =
+        keys?.takeIf { it.first == wanted } ?: (wanted to wanted.geometry()).also { keys = it }
+
+    /**
+     * Loads the corrector of [lang] for the letter page's [wanted] keys. When it is loaded already, only
+     * moves its keys there (the large keys layout turned on or off, #387): the language is not read again.
+     */
+    fun request(lang: String, wanted: Keys) {
+        val (_, geometry) = keysFor(wanted)
+        corrector?.takeIf { loadedLang == lang }?.let { useKeys(it, geometry, wanted.large) }
         if (requestedLang == lang) return
         requestedLang = lang
         val requestedAt = System.nanoTime()
         worker.execute {
             if (requestedLang != lang) return@execute // a newer request superseded this one
             val gen = generation
-            val result = runCatching { load(lang, letterRows, shiftKey, gen) }
+            val result = runCatching { load(lang, wanted, gen) }
                 .onFailure { Log.e(TAG, "cannot load corrector for $lang", it) }
                 .getOrNull()
             // The settings changed the files while they were read: the request after the change loads again.
             if (requestedLang != lang || generation != gen) return@execute
+            // The keys may have moved while it loaded.
+            keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
             corrector = result
             loadedLang = lang
             val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
@@ -133,7 +160,13 @@ class CorrectorRepository(
         }
     }
 
-    private fun load(lang: String, letterRows: List<List<String>>, shiftKey: Boolean, gen: Long): Corrector? {
+    /** Puts [c]'s letters at [geometry], and reads and learns the touches of that layout ([PersonalModel.largeKeys]). */
+    private fun useKeys(c: Corrector, geometry: KeyGeometry, large: Boolean) {
+        c.useGeometry(geometry)
+        c.personal?.largeKeys = large
+    }
+
+    private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
         val path = "dict/$lang.txt"
         val files = context.assets.list("dict").orEmpty()
         if ("$lang.txt" !in files) return null
@@ -151,9 +184,11 @@ class CorrectorRepository(
             context.assets.open("$ABBREV_DIR/$name").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
         } ?: Abbreviations.EMPTY
         val built = Languages.buildCorrector(
-            lang, lexicon, letterRows, shiftKey, bigrams = bigrams, abbreviations = abbreviations, misspellings = misspellings,
+            lang, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
+            misspellings = misspellings, geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         val personal = loadPersonal(lang, gen)
+        personal.largeKeys = wanted.large
         val learned = loadLearned(lang, personal, gen)
         learned.list().forEach { built.addUserWord(it.word) }
         // Set after loading: only what changes from now on is saved.

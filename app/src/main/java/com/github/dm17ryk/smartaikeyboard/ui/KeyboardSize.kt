@@ -237,6 +237,16 @@ object KeyboardSize {
      * side. It follows the user's key height and gaps, so the keys keep their shape whatever their size.
      * The area behind the keys (the toolbar and the panels shown in their place too) is never wider.
      */
+    /**
+     * Whether the large keys layout (#387), [keysAcross] keys across a row [widthPx] wide, keeps its keys'
+     * shape: no wider than [MAX_LETTER_ASPECT] times the letter cell is tall, as [maxKeysWidthPx] holds the
+     * standard letters. True on a phone held upright; turned sideways, or on a tablet, its keys would be bars.
+     */
+    fun largeKeysFit(style: KeyboardStyle, density: Float, fit: Float, widthPx: Int, keysAcross: Int): Boolean {
+        val letterHeight = keyRowPx(style, density, fit) + rowGapPx(style, density)
+        return keysAcross > 0 && widthPx.toFloat() / keysAcross <= MAX_LETTER_ASPECT * letterHeight
+    }
+
     fun maxKeysWidthPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int {
         val letterHeight = keyRowPx(style, density, fit) + rowGapPx(style, density)
         return (LETTERS_PER_ROW * MAX_LETTER_ASPECT * letterHeight).roundToInt() + 2 * caseFramePx(style, density)

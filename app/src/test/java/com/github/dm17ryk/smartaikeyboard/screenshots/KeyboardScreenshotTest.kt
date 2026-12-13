@@ -31,6 +31,8 @@ enum class KeyboardScreen(
     val responsiveKeys: Boolean = true,
     /** The Letter size setting, in percent. */
     val legendPct: Int = 100,
+    /** The large keys layout (#387), as set on the Size page. */
+    val largeKeysLayout: Boolean = false,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -83,6 +85,20 @@ enum class KeyboardScreen(
     LARGE_ONE_HANDED("large_one_handed", heightPct = 140),
     /** The Size page's Large keys preset (#386): 130% high, letters at 130% on top of the height's growth. */
     LARGE_KEYS_PRESET("large_keys_preset", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT, legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT),
+    /**
+     * The large keys layout (#387): no digit row, the letters in four rows of fewer, wider keys, the digits
+     * in the top keys' corners; at 100% and with the Large keys preset, in English, Russian and Hebrew.
+     * Where its keys would be too wide (a phone turned, a tablet) the standard layout stays.
+     */
+    LARGE_LAYOUT_EN("large_layout_en", largeKeysLayout = true),
+    LARGE_LAYOUT_RU("large_layout_ru", language = "ru", largeKeysLayout = true),
+    LARGE_LAYOUT_HE("large_layout_he", language = "he", largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_EN("large_layout_preset_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_RU("large_layout_preset_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_HE("large_layout_preset_he", language = "he", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -110,6 +126,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
+            largeKeysLayout = screen.largeKeysLayout,
         )
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         // Closed after the image, also when it or a check fails: the service's threads stop.
@@ -235,9 +252,17 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.LARGE_KEYS, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.LARGE_KEYS_PRESET, Device.PHONE, Look.LIGHT),
             ) + largePages.flatMap { s -> listOf(Device.PHONE, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) } }
+            // The large keys layout (#387): each language on a phone, Hebrew right to left; English also dark,
+            // in the largest font, and on a phone turned and a large tablet turned, where the standard layout stays.
+            val largeLayout = listOf(
+                KeyboardScreen.LARGE_LAYOUT_EN, KeyboardScreen.LARGE_LAYOUT_RU, KeyboardScreen.LARGE_LAYOUT_PRESET_EN, KeyboardScreen.LARGE_LAYOUT_PRESET_RU,
+            ).map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE).map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
+                listOf(Look.DARK, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, Device.PHONE, it) } +
+                (Device.FEW - Device.PHONE).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, it, Look.LIGHT) }
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
-                large.map { it.screen }
+                large.map { it.screen } + largeLayout.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -253,7 +278,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large + largeLayout
         }
     }
 }

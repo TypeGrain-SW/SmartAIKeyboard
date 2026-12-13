@@ -18,7 +18,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    private val geometry: KeyGeometry,
+    /** Where the letters' keys are; [useGeometry] moves them (#387). */
+    geometry: KeyGeometry,
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -345,6 +346,8 @@ class Corrector(
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
+        /** The keys' places it was computed for (compared by identity). */
+        val geometry: KeyGeometry,
     )
 
     /**
@@ -400,7 +403,7 @@ class Corrector(
      */
     fun correct(typed: String, previous: String? = null, touches: List<Touch?>? = null): Result {
         val me = personal
-        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L)
+        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -1167,8 +1170,25 @@ class Corrector(
 
     // ---------------------------------------------------------------- costs
 
-    private val lettersNearSpace: List<Char> =
-        ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+    /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
+    private class Keys(val geometry: KeyGeometry) {
+        val lettersNearSpace: List<Char> =
+            ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+    }
+
+    @Volatile private var keys = Keys(geometry)
+    private val geometry: KeyGeometry get() = keys.geometry
+    private val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+
+    /**
+     * Puts the letters where [geometry] has them, as when the large keys layout (#387) is turned on or off,
+     * without loading the language again. A result computed for the old places is not reused.
+     */
+    fun useGeometry(geometry: KeyGeometry) {
+        if (keys.geometry === geometry) return
+        keys = Keys(geometry)
+        latest = null
+    }
 
     private fun spaceSubCost(ch: Char): Double {
         val d = geometry.spaceDistance(ch) ?: return MAX_SUB_COST

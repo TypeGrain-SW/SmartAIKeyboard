@@ -19,6 +19,10 @@ class KeyGeometry(
     letterRows: List<List<String>>,
     /** Whether the page shows Shift: its [com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]. */
     shiftKey: Boolean,
+    /** Distance between two letter rows' centres, in key widths: rows of wider keys are closer in key widths ([large]). */
+    rowHeight: Double = ROW_HEIGHT,
+    /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
+    edgeKeysAsLetters: Boolean = false,
 ) {
 
     private data class Pos(val x: Double, val y: Double)
@@ -38,17 +42,18 @@ class KeyGeometry(
             val isLast = r == rows.lastIndex && rows.size > 1
             val (left, keyWidth) = when {
                 !isLast -> 0.0 to widest / row.size
+                shiftKey && edgeKeysAsLetters -> (widest / (row.size + 2)).let { it to it }
                 // Shift and Delete take about 1.5 key widths each on the last letter row.
                 shiftKey -> EDGE_KEYS_WIDTH to (widest - 2 * EDGE_KEYS_WIDTH) / row.size
                 // No Shift: the letters and Delete share the row equally.
                 else -> 0.0 to widest / (row.size + 1)
             }
-            row.forEachIndexed { i, ch -> map[ch] = Pos(left + (i + 0.5) * keyWidth, r * ROW_HEIGHT) }
+            row.forEachIndexed { i, ch -> map[ch] = Pos(left + (i + 0.5) * keyWidth, r * rowHeight) }
         }
         positions = map
         spaceLeft = widest * SPACE_START
         spaceRight = widest * SPACE_END
-        spaceY = rows.size * ROW_HEIGHT + SPACE_ROW_EXTRA
+        spaceY = rows.size * rowHeight + SPACE_ROW_EXTRA
     }
 
     fun contains(ch: Char): Boolean = positions.containsKey(ch)
@@ -70,11 +75,24 @@ class KeyGeometry(
         return hypot(p.x - nearestX, p.y - spaceY)
     }
 
-    private companion object {
-        const val ROW_HEIGHT = 1.35        // key height + gap, measured in key widths
-        const val EDGE_KEYS_WIDTH = 1.5
-        const val SPACE_START = 0.27       // space bar spans this fraction of the width
-        const val SPACE_END = 0.73
-        const val SPACE_ROW_EXTRA = 0.1
+    companion object {
+        private const val ROW_HEIGHT = 1.35        // key height + gap, measured in key widths
+        private const val EDGE_KEYS_WIDTH = 1.5
+        private const val SPACE_START = 0.27       // space bar spans this fraction of the width
+        private const val SPACE_END = 0.73
+        private const val SPACE_ROW_EXTRA = 0.1
+
+        /**
+         * The keys of the large keys layout (#387), [letterRows] without a digit row, as DynamicKeyboardView
+         * draws them: Shift and Delete as wide as a letter. Its keys are wider than the standard layout's,
+         * which has [standardKeysAcross] keys in its widest row, in the same keyboard as tall: the rows are
+         * closer together in key widths, by as much as the keys are wider.
+         */
+        fun large(letterRows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int): KeyGeometry {
+            val sizes = letterRows.map { row -> row.count { it.length == 1 } }.filter { it > 0 }
+            require(sizes.isNotEmpty() && standardKeysAcross > 0) { "layout has no single-letter keys" }
+            // In widths of the widest row's keys, the unit KeyGeometry measures in.
+            return KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * sizes.max() / standardKeysAcross, edgeKeysAsLetters = true)
+        }
     }
 }
