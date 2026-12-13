@@ -26,6 +26,12 @@ class KeyPopup(private val context: Context) {
     private var textColor = 0xFFFFFFFF.toInt()
     private var selectedColor = 0xFF3D7BFF.toInt()
 
+    /**
+     * How much larger than at 100% the preview and the options are drawn: the keys' legends' growth with
+     * their height ([KeyboardSize.legendScale], #386). The bubbles follow the key's size already.
+     */
+    var textScale: Float = 1f
+
     /** Colors of the bubble, its text and the picked option (from the keyboard theme). */
     fun setColors(background: Int, text: Int, selected: Int = selectedColor) {
         this.background = background
@@ -50,7 +56,7 @@ class KeyPopup(private val context: Context) {
     /** Preview of a tapped key: one tile above it. */
     fun showSingle(anchor: View, text: String) {
         hideAll()
-        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f) }
+        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
         val box = LinearLayout(context).apply {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -165,7 +171,7 @@ class KeyPopup(private val context: Context) {
     private fun optionView(text: String, selected: Boolean) = TextView(context).apply {
         this.text = text
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, OPTION_SP * textScale)
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(textColor)
         includeFontPadding = false
@@ -188,6 +194,9 @@ class KeyPopup(private val context: Context) {
         const val MAX_COLUMNS = 5
         const val MIN_CELL_DP = 36
         const val PAD_DP = 6
+        /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
+        const val PREVIEW_SP = 26f
+        const val OPTION_SP = 22f
     }
 }
 

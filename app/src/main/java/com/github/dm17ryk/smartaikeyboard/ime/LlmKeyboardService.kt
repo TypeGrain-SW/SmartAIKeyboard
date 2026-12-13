@@ -1975,6 +1975,8 @@ class LlmKeyboardService : InputMethodService() {
             emojiGroups?.let { p.setGroups(it) }
             emojiPanel = p
         }
+        // A big keyboard's emoji grow with its keys (#386).
+        panel.scale = KeyboardSize.legendScale(dyn.style)
         showInPlaceOfKeys(panel)
         panel.open()
         emojiOpen = true

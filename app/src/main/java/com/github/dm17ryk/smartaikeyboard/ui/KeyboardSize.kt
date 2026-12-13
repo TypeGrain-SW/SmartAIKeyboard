@@ -74,6 +74,19 @@ object KeyboardSize {
     fun keysPct(style: KeyboardStyle): Int =
         if (style.responsiveKeys) style.heightPct else minOf(style.heightPct, 100)
 
+    /**
+     * How much larger than at 100% the keys' legends are drawn (#386): their letters, corner hints and
+     * icons, the long-press bubbles and the emoji. Above 100% it is the keys' height ([keysPct]), so a
+     * bigger keyboard has bigger letters as well as taller keys, for poor eyesight; the Letter size
+     * setting comes on top. At 100% and below it is 1: shorter keys keep their letters, which are fitted
+     * to them ([LegendFit]), and keys that keep their size (responsive keys off) keep their legends too.
+     *
+     * The keys get wider with it where they can: on a wide window ([maxKeysWidthPx]) a letter key keeps
+     * its shape, as wide for its height as at 100%. On a phone held upright the keys already fill the
+     * row; the gaps between them keep their size everywhere.
+     */
+    fun legendScale(style: KeyboardStyle): Float = maxOf(keysPct(style), 100) / 100f
+
     /** [style] with the keys taking the whole height ([keysPct]): the keyboard's own height, whatever its keys take of it. */
     private fun wholeHeight(style: KeyboardStyle): KeyboardStyle =
         if (style.responsiveKeys) style else style.copy(responsiveKeys = true)

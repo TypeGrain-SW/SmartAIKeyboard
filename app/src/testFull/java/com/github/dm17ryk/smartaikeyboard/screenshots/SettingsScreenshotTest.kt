@@ -147,8 +147,11 @@ enum class SettingsScreen(
     TYPING("typing", SettingsPage.TYPING),
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
-    /** Keys & look's Keyboard height slider with Responsive keys under it (#25), with the live keyboard. */
-    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.responsive_keys_switch),
+    /**
+     * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
+     * height slider with Responsive keys under it (#25).
+     */
+    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -384,7 +387,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val fonts = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_FONTS, Device.PHONE, it) }
             // Typing's comma and period switches (#119): the phone, light and Hebrew.
             val spaceKeys = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_SPACE_KEYS, Device.PHONE, it) }
-            // Keys & look's height slider and Responsive keys (#25): the phone, light and Hebrew.
+            // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
             val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }

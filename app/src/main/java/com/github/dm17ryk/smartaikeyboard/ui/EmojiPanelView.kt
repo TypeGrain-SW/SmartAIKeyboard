@@ -54,10 +54,28 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private var popupColor = 0xFF2A2A2A.toInt()
     private var popupText = 0xFFFFFFFF.toInt()
 
+    /**
+     * How much larger than at 100% the emoji in the grid are, and their cells: the keys' legends' growth
+     * with their height ([KeyboardSize.legendScale], #386). The grid fits as many columns as it has room for.
+     */
+    var scale: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            grid.columnWidth = cellPx()
+            adapter.notifyDataSetChanged()
+        }
+
+    /** A grid cell's width at [scale]. */
+    private fun cellPx() = (resources.displayMetrics.density * CELL_DP * scale).toInt()
+
+    /** A grid cell's height at [scale]: a little taller than it is wide. */
+    private fun cellHeightPx() = (resources.displayMetrics.density * (CELL_DP * scale + CELL_ROOM_DP)).toInt()
+
     private val adapter = CellAdapter()
     private val grid = GridView(context).apply {
         numColumns = GridView.AUTO_FIT
-        columnWidth = dp(CELL_DP)
+        columnWidth = cellPx()
         stretchMode = GridView.STRETCH_COLUMN_WIDTH
         selector = ColorDrawable(Color.TRANSPARENT)
         isVerticalScrollBarEnabled = false
@@ -216,14 +234,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
                 text = variant
                 gravity = Gravity.CENTER
                 setTextColor(popupText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * scale)
                 setOnClickListener {
                     prefs.chooseTone(emoji.base, variant)
                     popup.dismiss()
                     pick(it, variant)
                     if (selected != RECENT) select(selected)
                 }
-            }, LayoutParams(dp(CELL_DP), dp(CELL_DP)))
+            }, LayoutParams(cellPx(), cellPx()))
         }
         box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val x = ((anchor.width - box.measuredWidth) / 2)
@@ -252,11 +270,10 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         override fun getItem(position: Int) = cells[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tv = convertView as? TextView ?: TextView(context).apply {
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP)
-                layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, dp(CELL_DP + 4))
-            }
+            val tv = convertView as? TextView ?: TextView(context).apply { gravity = Gravity.CENTER }
+            // Set on every cell, also a reused one: the scale may have changed since it was made.
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * scale)
+            tv.layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, cellHeightPx())
             tv.text = cells[position].text
             tv.setTextColor(textColor) // only text-style symbols take it; color emoji keep their own colors
             return tv
@@ -270,6 +287,8 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         /** Skin tones per row in the tone popup. */
         const val TONES = 5
         const val CELL_DP = 44
+        /** A grid cell is this much taller than it is wide. */
+        const val CELL_ROOM_DP = 4
         const val BAR_DP = 44
         const val EMOJI_SP = 26f
         const val FIRST_REPEAT_MS = 400L

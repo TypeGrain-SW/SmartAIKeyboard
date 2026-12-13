@@ -106,6 +106,22 @@ fun keysPage(host: SettingsHost): PageContent {
     }
     val shapeNote = ctx.note("Round typewriter keys keep their own corners and height.")
     val fonts = FontGallery(host)
+    // The toolbar's grabber sets the same height (#25); its description points here.
+    val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
+        host.update(host.style.copy(heightPct = it))
+    }
+    val responsiveSwitch = ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
+        host.update(host.style.copy(responsiveKeys = it))
+    }
+    val legendSlider = ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
+        host.update(host.style.copy(legendPct = it))
+    }
+    /** The size settings as [s] has them: the Large keys button (#386) moves them all at once. */
+    fun showSize(s: KeyboardStyle) {
+        heightSlider.setSlider(s.heightPct)
+        legendSlider.setSlider(s.legendPct)
+        if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
+    }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
         depthSlider.setSlider(s.depthSliderPct)
@@ -142,16 +158,14 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
         addView(ctx.section("Size"))
-        // The toolbar's grabber sets the same height (#25); its description points here.
-        addView(ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
-            host.update(host.style.copy(heightPct = it))
-        })
-        addView(ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
-            host.update(host.style.copy(responsiveKeys = it))
-        })
+        // One tap to big keys with big letters, for poor eyesight (#386): it only moves the sliders below.
+        addView(ctx.button(ctx.getString(R.string.large_keys_button)) { host.update(host.style.withLargeKeys()) })
+        addView(ctx.note(ctx.getString(R.string.large_keys_note)))
+        addView(heightSlider)
+        addView(responsiveSwitch)
         addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))
         addView(ctx.slider("Key width", KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
-        addView(ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") { host.update(host.style.copy(legendPct = it)) })
+        addView(legendSlider)
         addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
         addView(ctx.slider("Key spring", KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
 
@@ -176,6 +190,7 @@ fun keysPage(host: SettingsHost): PageContent {
         if (changed) renderShapes(s)
         showRoundCaps(s)
         showShapeSliders(s)
+        showSize(s)
         fonts.onStyle(s)
         drawn = s
     }
