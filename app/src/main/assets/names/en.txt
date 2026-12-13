@@ -72,7 +72,7 @@ Alps
 Alsace
 Alzheimer
 Amanda
-Amaryllis
+Amaryllis ?
 Amazon ?
 Amazonian
 Amelia
@@ -191,7 +191,7 @@ Australian
 Australians
 Austria
 Austrian
-Autobahn
+Autobahn ?
 Av
 Aviv
 Avonlea
@@ -202,7 +202,7 @@ Azores
 Aztec
 Aztecs
 Bab
-Babel
+Babel ?
 Babylon
 Babylonia
 Babylonian
@@ -640,7 +640,7 @@ Diwali
 Djibouti
 Dmitri
 Dobson
-Dodgers
+Dodgers ?
 Dolly ?
 Dominican
 Donald
@@ -657,7 +657,7 @@ Dubai
 Dublin
 Duke ?
 Dumpty
-Dungeons
+Dungeons ?
 Dupont
 Durga
 Dutch
@@ -901,7 +901,7 @@ Google ?
 Gorbachev
 Gordon
 Goshen
-Gospels
+Gospels ?
 Gothic ?
 Grammy
 Graz
@@ -923,7 +923,7 @@ Groningen
 Guam
 Guangzhou
 Guantanamo
-Guarani
+Guarani ?
 Guatemala
 Gucci
 Guerra
@@ -958,7 +958,7 @@ Hammad
 Hampshire
 Hanako
 Handel
-Hanks
+Hanks ?
 Hannah
 Hannibal
 Hanoi
@@ -1460,7 +1460,7 @@ Mali
 Mallorca
 Malta
 Maltese
-Mammon
+Mammon ?
 Manchester
 Mandarin ?
 Manhattan
@@ -1653,7 +1653,7 @@ Muriel
 Murphy
 Murray
 Muscovites
-Musk
+Musk ?
 Muslim
 Muslims
 Mussolini
@@ -1689,7 +1689,7 @@ Nazareth
 Nazi
 Nazis
 Nazism
-Neanderthals
+Neanderthals ?
 Neapolitan
 Nebraska
 Ned
@@ -1798,7 +1798,7 @@ Oslo
 Ottawa
 Otto
 Ottoman ?
-Ottomans
+Ottomans ?
 Ouija
 Oxford
 Oz
@@ -1901,7 +1901,7 @@ Polish ?
 Polynesia
 Polynesian
 Pomeranian
-Pompadour
+Pompadour ?
 Pompeii
 Pope ?
 Poppins
@@ -1971,7 +1971,7 @@ Ravenswood
 Reagan
 Rebecca
 Recife
-Regency
+Regency ?
 Reggio
 Reichstag
 Reilly
@@ -2067,7 +2067,7 @@ Samsung
 Samuel
 San ?
 Sanda
-Sanders
+Sanders ?
 Sandra
 Sanskrit
 Santa
@@ -2208,7 +2208,7 @@ Sony
 Sophia
 Sophie
 Soros
-Souk
+Souk ?
 Southampton
 Southeast ?
 Soviet
@@ -2528,7 +2528,7 @@ Wu
 Wuhan
 Wyoming
 Xbox
-Xi
+Xi ?
 Xiao
 Xiaoyu
 Xinjiang
@@ -2574,7 +2574,7 @@ Zarathustra
 Zealand
 Zelda
 Zen ?
-Zeppelin
+Zeppelin ?
 Zeus
 Zhang
 Zhou

@@ -52,6 +52,9 @@ How a word is judged:
     ("valentine", "titan", "кубы", "лили"): Tatoeba writes them almost only as names.
   - UNITS lists the units named after people ("newton", "tesla", "henry", "ньютон"): written in
     lower case as units, so only offered, whatever the counts.
+  - An English word whose other number is a frequent ordinary word is only offered too ("dungeons":
+    "dungeon" is written in lower case; Tatoeba writes "Dungeons" for the game): see COMMON_RANK.
+    Tatoeba has few sentences about it, so the word's own counts cannot tell.
 
 Per-language rules need no code: English capitalises weekdays, months, languages and nationalities,
 and Tatoeba's English does too; Russian writes them in lower case, so they never qualify. German
@@ -72,6 +75,14 @@ STEM_MIN_LOWER = 100
 STEM_LOWER_SHARE = 0.05
 PLURAL_MIN_LOWER = 10
 PLURAL_LOWER_SHARE = 0.9
+# Another form of the word ("dungeon" of "Dungeons") that is an ordinary word: one of the COMMON_RANK
+# most frequent words of the dictionary (the top 20,000 make 97.8% of all the words counted in the
+# English one: the words people actually type), used in lower case at least FORM_MIN_LOWER times and
+# at least FORM_LOWER_SHARE of its uses. Not the word's own counts: a name is common in the dictionary
+# too ("john", "paris"), whose counts are lower-cased, so they cannot tell a name from a word.
+COMMON_RANK = 20000
+FORM_MIN_LOWER = 5
+FORM_LOWER_SHARE = 0.9
 HELD_OUT_EVERY = 50
 
 # Words checked by hand: Tatoeba writes them as names, but they are common ordinary words too.
@@ -101,6 +112,11 @@ OFFER_ONLY = {
         'ph',      # "pH"
         'dolly',   # a doll; a camera dolly
         'sierra',  # a mountain range; the radio letter
+        # Found by checking every name against a cased spelling dictionary (Hunspell en_US, #376):
+        # everyday words written in lower case, too rare in Tatoeba for the counts to tell.
+        'musk', 'zeppelin', 'regency', 'babel', 'ottomans', 'sanders', 'hanks', 'souk', 'amaryllis',
+        'pompadour', 'autobahn', 'gospels', 'neanderthals', 'mammon', 'guarani',
+        'xi',      # the Greek letter
     },
     'ru': {
         'берлинская',  # "берлинская лазурь"; Берлинская стена
@@ -117,6 +133,13 @@ OFFER_ONLY = {
         'лили',       # "лили воду" (poured)
         'стрелец',    # an archer; the sign
         'медведицу',  # a she-bear; Большую Медведицу
+        # Found by checking every name against a cased spelling dictionary (Hunspell ru_RU, #376).
+        'бордо',        # the colour; Бордо (the city)
+        'коллегии',     # "коллегия адвокатов"
+        'олимпийские',  # "олимпийский чемпион" is written in lower case
+        'бора',         # genitive of "бор" (a pine forest); Нильса Бора
+        'иуда',         # "иуда" (a traitor)
+        'квинта',       # the musical fifth; genitive of Квинт
     },
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
@@ -230,8 +253,43 @@ def plural_ordinary(lang, key, capital, lower):
     return False
 
 
+ES_PLURAL = ('s', 'x', 'z', 'ch', 'sh')
+
+
+def english_number_forms(key):
+    """The other number of [key] read as an English noun: "dungeons" -> "dungeon", "dodger" -> "dodgers"."""
+    forms = set()
+    if key.endswith('ies'):
+        forms.add(key[:-3] + 'y')
+    elif key.endswith('es') and key[:-2].endswith(ES_PLURAL):
+        forms.add(key[:-2])
+    elif key.endswith('s') and not key.endswith(('ss', 'us', 'is')):
+        forms.add(key[:-1])
+    if not key.endswith('s'):
+        if key.endswith('y') and key[-2:-1] not in 'aeiou':
+            forms.add(key[:-1] + 'ies')
+        else:
+            forms.add(key + ('es' if key.endswith(ES_PLURAL) else 's'))
+    return {f for f in forms if len(f) >= 4}  # not "mar" of "Mars", "le" of "Les"
+
+
+# A language's other forms of a word, for form_ordinary. Russian has its own rules (DECLINED_*, PLURAL_*).
+OTHER_FORMS = {'en': english_number_forms}
+
+
+def form_ordinary(lang, key, rank, capital, lower):
+    """Whether another form of [key] is a frequent ordinary word ("dungeon" of "dungeons"): see COMMON_RANK."""
+    other = OTHER_FORMS.get(lang)
+    for form in other(key) if other else ():
+        low = lower[form]
+        if (rank.get(form, COMMON_RANK) < COMMON_RANK and low >= FORM_MIN_LOWER
+                and low >= FORM_LOWER_SHARE * (low + capital[form])):
+            return True
+    return False
+
+
 def offer_only(lang, key, rank, capital, lower):
-    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, UNITS, ADJECTIVE_*, DECLINED_*, PLURAL_*."""
+    """Whether [key] (lower case) is an ordinary word as well as a name: OFFER_ONLY, UNITS, ADJECTIVE_*, DECLINED_*, PLURAL_*, COMMON_RANK."""
     if key in UNITS.get(lang, set()):
         return True
     if key in KEEP_NAME.get(lang, set()):
@@ -239,6 +297,8 @@ def offer_only(lang, key, rank, capital, lower):
     if key in OFFER_ONLY.get(lang, set()):
         return True
     if declined_ordinary(lang, key, rank, capital, lower) or plural_ordinary(lang, key, capital, lower):
+        return True
+    if form_ordinary(lang, key, rank, capital, lower):
         return True
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 

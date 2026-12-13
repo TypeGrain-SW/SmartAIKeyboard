@@ -11,6 +11,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** tools/make_proper_nouns.py COMMON_RANK: the dictionary's most frequent words, the ones people type. */
+private const val COMMON_RANK = 20000
+
 /**
  * Proper nouns typed in lower case get their capitals (#370): countries, cities, companies, people's
  * names, and in English weekdays, months, languages and nationalities. Words that are also ordinary
@@ -185,6 +188,88 @@ class ProperNounsTest {
         // Names that are no unit stay names; so do the scales written with a capital.
         assertEquals("Celsius", en.correct("celsius", "degrees").autoCorrection)
         assertEquals("Einstein", en.correct("einstein", "albert").autoCorrection)
+    }
+
+    @Test
+    fun `frequent words that are also names are never put in as names by themselves`() {
+        // Words of the dictionary's top 20,000 that are names too (tools/make_proper_nouns.py: COMMON_RANK,
+        // OFFER_ONLY, the counts): "explore the dungeons", "tax dodgers", "the scent of musk".
+        val enList = TestData.properNouns("en")
+        for (word in listOf(
+            "dungeons", "dodgers", "bill", "mark", "rose", "grace", "hope", "may", "will", "china", "turkey",
+            "musk", "zeppelin", "regency", "babel", "ottomans", "sanders", "hanks", "gospels", "xi", "souk",
+        )) {
+            val entry = enList.lookup(word)
+            assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
+            val auto = en.correct(word, "the").autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+        assertTrue("Dungeons" in shownOnStrip(en.correct("dungeons", "the")))
+        val ruList = TestData.properNouns("ru")
+        for (word in listOf("бордо", "коллегии", "олимпийские", "бора", "иуда", "квинта")) {
+            val entry = ruList.lookup(word)
+            assertTrue("$word is put in by itself", entry == null || entry.ambiguous)
+        }
+    }
+
+    @Test
+    fun `no name put in by itself is a frequent word written in lower case in the held-out sentences`() {
+        // The held-out sentences (every 50th of Tatoeba's) were never counted by tools/make_proper_nouns.py:
+        // a frequent word of the dictionary (its top 20,000) that a name in the list stands for, or (in
+        // English) the name's other number ("dungeon" of "Dungeons"), is not written there in lower case
+        // as often as with a capital.
+        val joiner = Regex("^[ ,]*$|^[-'’]$")
+        for (lang in listOf("en", "ru")) {
+            val lower = HashMap<String, Int>()
+            val capital = HashMap<String, Int>()
+            File(TestData.resourceDir, "eval/sentences_$lang.txt").forEachLine(Charsets.UTF_8) { text ->
+                var end = -1
+                for (m in Regex("\\p{L}+").findAll(text)) {
+                    val gap = if (end < 0) null else text.substring(end, m.range.first)
+                    end = m.range.last + 1
+                    if (gap == null || !joiner.matches(gap)) continue
+                    val token = m.value
+                    val key = token.lowercase()
+                    if (token == key) lower.merge(key, 1, Int::plus)
+                    else if (token.length == 1 || token != token.uppercase()) capital.merge(key, 1, Int::plus)
+                }
+            }
+            val frequent = File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").useLines(Charsets.UTF_8) { lines ->
+                lines.take(COMMON_RANK).map { it.substringBefore('\t') }.toHashSet()
+            }
+            val list = TestData.properNouns(lang)
+            val names = File(TestData.moduleDir, "src/main/assets/names/$lang.txt").readLines(Charsets.UTF_8)
+                .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(' ')[0] }
+                .filter { !list.lookup(it)!!.ambiguous }
+            assertTrue(lang, names.size >= 1000)
+            for (name in names) {
+                val key = name.lowercase()
+                for (form in setOf(key) + (if (lang == "en") englishNumberForms(key) else emptySet())) {
+                    if (form !in frequent) continue
+                    val low = lower[form] ?: 0
+                    assertTrue("$lang: $name ($form) is a word in lower case $low times", low == 0 || low < (capital[form] ?: 0))
+                }
+            }
+        }
+    }
+
+    /** tools/make_proper_nouns.py english_number_forms: "dungeons" -> "dungeon", "dodger" -> "dodgers". */
+    private fun englishNumberForms(key: String): Set<String> {
+        val es = listOf("s", "x", "z", "ch", "sh")
+        val forms = HashSet<String>()
+        when {
+            key.endsWith("ies") -> forms += key.dropLast(3) + "y"
+            key.endsWith("es") && es.any { key.dropLast(2).endsWith(it) } -> forms += key.dropLast(2)
+            key.endsWith("s") && listOf("ss", "us", "is").none { key.endsWith(it) } -> forms += key.dropLast(1)
+        }
+        if (!key.endsWith("s")) {
+            forms += when {
+                key.endsWith("y") && key.length > 1 && key[key.length - 2] !in "aeiou" -> key.dropLast(1) + "ies"
+                es.any { key.endsWith(it) } -> key + "es"
+                else -> key + "s"
+            }
+        }
+        return forms.filter { it.length >= 4 }.toSet()
     }
 
     @Test
