@@ -232,12 +232,12 @@
     <string name="resize_height_slider">Keyboard height</string>
     <string name="responsive_keys_switch">Responsive keys</string>
     <string name="responsive_keys_note">On: the keys grow and shrink with the keyboard\'s height; above 100% their letters and icons grow too, and on a wide screen the keys get wider. Off: they keep their size, and a taller keyboard leaves room below them; a lower one still makes them shorter. To change the height as you type, drag the dots at the left of the toolbar.</string>
-    <!-- The Size section's one-tap preset (#386) -->
-    <string name="large_keys_button">Large keys</string>
-    <string name="large_keys_note">Taller and wider keys with bigger letters, for easier reading. It sets the height, Responsive keys, Large keys layout and the letter size below; change them from there as you like.</string>
-    <!-- The large keys layout (#387) -->
-    <string name="large_keys_layout_switch">Large keys layout</string>
-    <string name="large_keys_layout_note">No row of digits: the letters take four rows of fewer, wider keys. Hold a top key for its digit, shown in its corner. On a phone held upright only; turned sideways or on a tablet the usual layout stays.</string>
+    <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
+    <string name="low_vision_switch">Large keys for low vision</string>
+    <string name="low_vision_note">A layout with bigger, wider keys and large letters, for easier reading: four rows of fewer keys. It sets the height, Responsive keys and the letter size below; turned off, they go back to how they were, except the ones you changed meanwhile. On a phone held upright only; turned sideways or on a tablet the usual layout stays.</string>
+    <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
+    <string name="number_row_switch">Number row</string>
+    <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>

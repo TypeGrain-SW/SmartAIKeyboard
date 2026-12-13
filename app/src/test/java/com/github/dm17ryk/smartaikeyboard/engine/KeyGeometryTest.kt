@@ -64,6 +64,19 @@ class KeyGeometryTest {
         assertEquals(1.35, g.distance('q', 'i')!!, eps)
         // Today's keyboard is measured in its own key widths.
         assertEquals(1.0, TestData.geometry("en").keyWidth, eps)
+        // Rows drawn taller (a page with fewer rows, #387) are farther apart.
+        assertEquals(1.35 * 1.25, KeyGeometry.large(rows, shiftKey = true, standardKeysAcross = 10, rowStretch = 1.25).distance('q', 'i')!!, eps)
+    }
+
+    @Test
+    fun `the usual layout without its number row keeps its keys, the rows farther apart`() {
+        val rows = TestData.letterRows("en")
+        val usual = KeyGeometry.standard(rows, shiftKey = true)
+        val taller = KeyGeometry.standard(rows, shiftKey = true, rowStretch = 1.3)
+        assertEquals(x(usual, 'q'), x(taller, 'q'), eps)
+        assertEquals(usual.distance('q', 'w')!!, taller.distance('q', 'w')!!, eps)
+        assertEquals(1.3 * (y(usual, 'a') - y(usual, 'q')), y(taller, 'a') - y(taller, 'q'), eps)
+        assertEquals(1.0, taller.keyWidth, eps)
     }
 
     @Test

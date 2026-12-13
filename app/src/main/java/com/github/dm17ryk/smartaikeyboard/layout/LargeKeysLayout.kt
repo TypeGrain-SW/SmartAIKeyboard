@@ -11,7 +11,8 @@ import kotlin.math.roundToInt
  * a table of its own: the keys keep their reading order, left to right and row by row, and Shift and
  * Delete stay at the ends of the last letter row (only Delete where the letters have no case, #272).
  *
- * The result has no digit row: all four of its rows are letter rows.
+ * The result has no digit row unless asked for one (the Number row setting): then the layout file's
+ * digit row stays above the four letter rows.
  */
 object LargeKeysLayout {
 
@@ -42,21 +43,41 @@ object LargeKeysLayout {
 
     /**
      * The four rows of [spec] (a layout file: digits in row 0, then its letter rows) in [arrangement].
-     * The digits of row 0 go to the first keys in reading order, ahead of their own long-press options.
+     * Without [digitRow] the digits of row 0 go to the first keys in reading order, ahead of their own
+     * long-press options; with it (the Number row setting on) row 0 stays above the four rows.
      */
-    fun reflow(spec: KeyboardSpec, arrangement: Arrangement): KeyboardSpec {
+    fun reflow(spec: KeyboardSpec, arrangement: Arrangement, digitRow: Boolean = false): KeyboardSpec {
         require(spec.digitRow && spec.rows.size >= 2) { "a layout needs a digit row and letter rows" }
-        val digits = spec.rows.first().keys.map { it.label }.filter { it.isNotEmpty() }
         val letterRows = spec.rows.drop(1).map { it.keys }.filter { it.isNotEmpty() }
-        val keys = letterRows.flatten().mapIndexed { i, key -> digits.getOrNull(i)?.let { withDigit(key, it) } ?: key }
+        val keys = if (digitRow) letterRows.flatten() else withDigits(letterRows.flatten(), spec.rows.first())
         val sizes = rowSizes(letterRows.map { it.size }, edgeKeys(spec.cased), arrangement)
-        val rows = ArrayList<RowSpec>(sizes.size)
+        val rows = ArrayList<RowSpec>(sizes.size + 1)
+        if (digitRow) rows += spec.rows.first()
         var start = 0
         for (size in sizes) {
             rows += RowSpec(keys.subList(start, start + size).toList())
             start += size
         }
+        return spec.copy(rows = rows, digitRow = digitRow, largeKeys = true)
+    }
+
+    /**
+     * [spec] (a layout file) without its digit row (the Number row setting off, #387): its letter rows
+     * as they are, the digits on the first keys in reading order, as the large keys layout has them.
+     */
+    fun withoutDigitRow(spec: KeyboardSpec): KeyboardSpec {
+        require(spec.digitRow && spec.rows.size >= 2) { "a layout needs a digit row and letter rows" }
+        val letterRows = spec.rows.drop(1).filter { it.keys.isNotEmpty() }
+        val keys = withDigits(letterRows.flatMap { it.keys }, spec.rows.first())
+        var start = 0
+        val rows = letterRows.map { row -> RowSpec(keys.subList(start, start + row.keys.size).toList()).also { start += row.keys.size } }
         return spec.copy(rows = rows, digitRow = false)
+    }
+
+    /** [keys] with the labels of [digitRow] on the first of them, one each. */
+    private fun withDigits(keys: List<KeySpec>, digitRow: RowSpec): List<KeySpec> {
+        val digits = digitRow.keys.map { it.label }.filter { it.isNotEmpty() }
+        return keys.mapIndexed { i, key -> digits.getOrNull(i)?.let { withDigit(key, it) } ?: key }
     }
 
     /**

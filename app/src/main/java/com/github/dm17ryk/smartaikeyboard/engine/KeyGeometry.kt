@@ -95,10 +95,20 @@ class KeyGeometry(
          * side, and its rows as far apart as the standard layout's, so a slip to a key above or below costs as
          * much as there, and one to a key beside it more.
          */
-        fun large(letterRows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int): KeyGeometry {
+        fun large(letterRows: List<List<String>>, shiftKey: Boolean, standardKeysAcross: Int, rowStretch: Double = 1.0): KeyGeometry {
             val sizes = letterRows.map { row -> row.count { it.length == 1 } }.filter { it > 0 }
             require(sizes.isNotEmpty() && standardKeysAcross > 0) { "layout has no single-letter keys" }
-            return KeyGeometry(letterRows, shiftKey, ROW_HEIGHT, edgeKeysAsLetters = true, keyWidth = standardKeysAcross.toDouble() / sizes.max())
+            return KeyGeometry(
+                letterRows, shiftKey, ROW_HEIGHT * rowStretch, edgeKeysAsLetters = true,
+                keyWidth = standardKeysAcross.toDouble() / sizes.max(),
+            )
         }
+
+        /**
+         * The standard layout's keys, its rows [rowStretch] times as far apart as usual: a page without its
+         * digit row (the Number row setting off, #387) shares that row's room among its letter rows.
+         */
+        fun standard(letterRows: List<List<String>>, shiftKey: Boolean, rowStretch: Double = 1.0): KeyGeometry =
+            KeyGeometry(letterRows, shiftKey, ROW_HEIGHT * rowStretch)
     }
 }

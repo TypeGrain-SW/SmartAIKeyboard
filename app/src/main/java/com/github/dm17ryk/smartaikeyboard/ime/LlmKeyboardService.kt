@@ -70,7 +70,6 @@ import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
-import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 
@@ -1574,26 +1573,19 @@ class LlmKeyboardService : InputMethodService() {
         suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
     }
 
-    /**
-     * The letter page as drawn from its layout file's [standard] page: the large keys layout (#387) when
-     * it is on and its keys keep their shape on this screen (a phone upright), otherwise [standard] itself.
-     */
-    private fun letterSpec(standard: KeyboardSpec): KeyboardSpec {
-        if (!dyn.style.largeKeysLayout || !standard.digitRow) return standard
-        val large = LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH)
-        return if (dyn.fitsLargeKeys(LargeKeysLayout.keysAcross(large))) large else standard
-    }
+    /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
+    private fun letterSpec(standard: KeyboardSpec): KeyboardSpec = dyn.letterPage(standard)
 
     /**
      * Tells the corrector of [code] where the letter keys of [shown] are: the standard page's or the
-     * large keys layout's (#387), measured against [standard]'s keys. It only moves the keys of a loaded
-     * corrector, so it is cheap on every build of the page.
+     * large keys layout's (#387), measured against [standard]'s keys, its rows as far apart as they are
+     * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
      */
     private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
         val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
-        val across = if (shown.digitRow) null else standard.letterRows.maxOf { it.keys.size }
+        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        correctors.request(code, CorrectorRepository.Keys(letterRows, shown.cased, across))
+        correctors.request(code, CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown)))
         // Where letter keys sit, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(letterRows, shown.cased) }.getOrNull()
     }

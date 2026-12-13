@@ -151,7 +151,7 @@ enum class SettingsScreen(
      * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
      * height slider with Responsive keys under it (#25).
      */
-    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {

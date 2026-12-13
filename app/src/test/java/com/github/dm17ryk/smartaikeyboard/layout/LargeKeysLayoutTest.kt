@@ -121,6 +121,37 @@ class LargeKeysLayoutTest {
         assertEquals(10, LargeKeysLayout.keysAcross(layouts.getValue("en")))
     }
 
+    @Test
+    fun `with the number row on, the digit row stays above the same four letter rows`() {
+        for ((lang, spec) in layouts) {
+            val without = LargeKeysLayout.reflow(spec, Arrangement.EVEN_WIDTH)
+            val with = LargeKeysLayout.reflow(spec, Arrangement.EVEN_WIDTH, digitRow = true)
+            assertEquals(lang, LargeKeysLayout.LETTER_ROWS + 1, with.rows.size)
+            assertEquals(lang, spec.rows.first(), with.rows.first())
+            assertTrue(lang, with.digitRow && with.largeKeys && without.largeKeys && !without.digitRow)
+            // The letter keys are today's keys, without the digits moved onto them.
+            assertEquals(lang, spec.rows.drop(1).flatMap { it.keys }, with.rows.drop(1).flatMap { it.keys })
+            assertEquals(lang, without.rows.map { it.keys.size }, with.rows.drop(1).map { it.keys.size })
+            // The digit row is not a letter row: the letter keys keep their width.
+            assertEquals(lang, LargeKeysLayout.keysAcross(without), LargeKeysLayout.keysAcross(with))
+        }
+    }
+
+    @Test
+    fun `without the number row, the usual layout keeps its rows and the top keys take the digits`() {
+        for ((lang, spec) in layouts) {
+            val plain = LargeKeysLayout.withoutDigitRow(spec)
+            assertEquals(lang, spec.rows.drop(1).map { r -> r.keys.map { it.label } }, plain.rows.map { r -> r.keys.map { it.label } })
+            assertTrue(lang, !plain.digitRow && !plain.largeKeys)
+            val digits = spec.rows.first().keys.map { it.label }
+            val keys = plain.rows.flatMap { it.keys }
+            digits.forEachIndexed { i, digit ->
+                assertEquals("$lang '${keys[i].label}'", digit, keys[i].hintText)
+                assertEquals("$lang '${keys[i].label}'", digit, keys[i].options.first())
+            }
+        }
+    }
+
     private fun sizes(lang: String, arrangement: Arrangement) =
         LargeKeysLayout.reflow(layouts.getValue(lang), arrangement).rows.map { it.keys.size }
 

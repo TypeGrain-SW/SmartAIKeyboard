@@ -33,6 +33,9 @@ enum class KeyboardScreen(
     val legendPct: Int = 100,
     /** The large keys layout (#387), as set on the Size page. */
     val largeKeysLayout: Boolean = false,
+    /** The Number row setting of the usual layout and of the large keys layout (#387). */
+    val numberRow: Boolean = true,
+    val largeNumberRow: Boolean = false,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -104,6 +107,12 @@ enum class KeyboardScreen(
         legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
     LARGE_LAYOUT_CAPS_RU("large_layout_caps_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
         legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The large keys layout with its Number row on: the digit row above the four letter rows, the keyboard taller. */
+    LARGE_LAYOUT_NUMBER_ROW_EN("large_layout_number_row_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true, largeNumberRow = true),
+    /** The usual layout with its Number row off: three letter rows, taller, the digits in the top keys' corners. */
+    NO_NUMBER_ROW_EN("no_number_row_en", numberRow = false),
+    NO_NUMBER_ROW_HE("no_number_row_he", language = "he", numberRow = false),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -131,7 +140,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
-            largeKeysLayout = screen.largeKeysLayout,
+            largeKeysLayout = screen.largeKeysLayout, numberRow = screen.numberRow, largeNumberRow = screen.largeNumberRow,
         )
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         // Closed after the image, also when it or a check fails: the service's threads stop.
@@ -266,8 +275,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val largeLayout = listOf(
                 KeyboardScreen.LARGE_LAYOUT_EN, KeyboardScreen.LARGE_LAYOUT_RU, KeyboardScreen.LARGE_LAYOUT_PRESET_EN, KeyboardScreen.LARGE_LAYOUT_PRESET_RU,
                 KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU,
+                KeyboardScreen.LARGE_LAYOUT_NUMBER_ROW_EN, KeyboardScreen.NO_NUMBER_ROW_EN,
             ).map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
-                listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE).map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
+                listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE, KeyboardScreen.NO_NUMBER_ROW_HE)
+                    .map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
                 listOf(Look.DARK, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, Device.PHONE, it) } +
                 (Device.FEW - Device.PHONE).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, it, Look.LIGHT) }
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +

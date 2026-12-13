@@ -54,10 +54,12 @@ data class KeyboardSpec(
      */
     val cased: Boolean = true,
     /**
-     * Whether [rows] start with a digit row, as every layout file does. False for the Large keys layout
-     * ([LargeKeysLayout], #387): all its rows are letter rows and the digits are on the top row's keys.
+     * Whether [rows] start with a digit row, as every layout file does. False with the Number row setting
+     * off (#387, [LargeKeysLayout]): all its rows are letter rows and the digits are on the top keys.
      */
     val digitRow: Boolean = true,
+    /** Whether the letters are the large keys layout's four rows of wider keys ([LargeKeysLayout.reflow], #387). */
+    val largeKeys: Boolean = false,
 ) {
     /** The rows of letter keys: all rows but the digit row. */
     val letterRows: List<RowSpec> get() = if (digitRow) rows.drop(1) else rows

@@ -119,12 +119,19 @@ class CorrectorRepository(
      * shows Shift ([shiftKey], [KeyboardSpec.cased][com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]).
      * On the large keys layout (#387) [standardKeysAcross] is the number of keys in the widest letter row of
      * the standard layout, which its wider keys are measured against; null on the standard layout.
+     * [rowStretch]: how much farther apart than usual the rows are drawn (a page without its digit row
+     * shares that row's room among its letter rows; DynamicKeyboardView.rowStretch).
      */
-    data class Keys(val letterRows: List<List<String>>, val shiftKey: Boolean, val standardKeysAcross: Int? = null) {
+    data class Keys(
+        val letterRows: List<List<String>>,
+        val shiftKey: Boolean,
+        val standardKeysAcross: Int? = null,
+        val rowStretch: Double = 1.0,
+    ) {
         val large: Boolean get() = standardKeysAcross != null
 
-        fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it) }
-            ?: KeyGeometry(letterRows, shiftKey)
+        fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it, rowStretch) }
+            ?: KeyGeometry.standard(letterRows, shiftKey, rowStretch)
     }
 
     /** The keys asked for last and their geometry, built once for each change. */

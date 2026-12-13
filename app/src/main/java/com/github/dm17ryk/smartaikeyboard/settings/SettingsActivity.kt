@@ -384,7 +384,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // Here the app being typed in is this one: its own icon shows what "the app's color" does.
         previewKeyboard.appColor = if (style.lighting.usesAppColor) appIconColors.of(packageName) else null
         preview.setBackgroundColor(shown.theme.deck)
-        previewKeyboard.buildInto(preview, KeyboardLoader.load(this, R.xml.layout_en_qwerty))
+        // The letter page the keyboard shows with these settings: the large keys layout, the number row (#387).
+        previewKeyboard.buildInto(preview, previewKeyboard.letterPage(KeyboardLoader.load(this, R.xml.layout_en_qwerty)))
     }
 
     companion object {

@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.layout.Accents
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropDrawable
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
@@ -194,6 +195,32 @@ class DynamicKeyboardView(
      * the keys' width and height now ([KeyboardSize.largeKeysFit]).
      */
     fun fitsLargeKeys(keysAcross: Int): Boolean = KeyboardSize.largeKeysFit(style, density, rowFit, rowWidthPx(), keysAcross)
+
+    /**
+     * The letter page drawn from a layout file's [standard] page with the style now (#387): the large keys
+     * layout when Large keys for low vision is on and its keys keep their shape here (a phone upright),
+     * otherwise the standard one; each with its digit row or without it, as its Number row setting says.
+     */
+    fun letterPage(standard: KeyboardSpec): KeyboardSpec {
+        if (!standard.digitRow || standard.rows.size < 2) return standard
+        if (style.largeKeysLayout) {
+            val large = LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = style.numberRowShown(large = true))
+            if (fitsLargeKeys(LargeKeysLayout.keysAcross(large))) return large
+        }
+        return if (style.numberRowShown(large = false)) standard else LargeKeysLayout.withoutDigitRow(standard)
+    }
+
+    /**
+     * How much taller than the letter page's own rows the key rows of [spec] are drawn: a page with fewer
+     * rows shares the missing ones' room ([KeyboardSize.pageRows]), so its rows are farther apart: the
+     * distance from one row's centre to the next (key and gap) against the letter page's own.
+     */
+    fun rowStretch(spec: KeyboardSpec): Double {
+        val gap = KeyboardSize.rowGapPx(style, density)
+        val own = KeyboardSize.keyRowPx(style, density, rowFit) + gap
+        val drawn = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size).keyRowPx + gap
+        return if (own > 0) drawn.toDouble() / own else 1.0
+    }
 
     /** The case frame thickness in px for the current style. */
     fun caseFramePx(): Int = KeyboardSize.caseFramePx(style, density)
@@ -416,8 +443,8 @@ class DynamicKeyboardView(
         // Every page as tall as the letters page (#265): the digits and symbols pages' three rows share the room of the fourth.
         val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size)
         val keyH = rowsH.keyRowPx
-        // The large keys layout (#387) has no digit row: its fewer, wider letters take their size from the key.
-        val large = if (spec.digitRow) null else largeLegend(keyH)
+        // The large keys layout (#387): its fewer, wider letters take their size from the key.
+        val large = if (spec.largeKeys) largeLegend(keyH) else null
 
         // Ряд 0 (цифры) — как в текущей логике проекта: это spec.rows.first()
         if (spec.digitRow && spec.rows.isNotEmpty()) {
