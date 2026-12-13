@@ -186,6 +186,35 @@
     <string name="debug_off_after">Логи, которыми вы уже поделились, остаются там, куда ушли; уже отправленные удаляются через 30 дней. Отчёты о сбоях остаются на карточке сбоя.</string>
     <string name="debug_off_yes">Выключить и удалить</string>
 
+    <!-- Что сделала кнопка Send logs now, под ней на странице Debug (#368) -->
+    <string name="logs_send_sending">Отправляю…</string>
+    <string name="logs_send_nothing">Отправлять нечего: новых логов нет</string>
+    <string name="logs_send_no_relay">В этой сборке нет сервиса отчётов о сбоях: логи нельзя отправить, используйте Share logs</string>
+    <string name="logs_send_off">Логи выключены: включите режим отладки или анонимную статистику набора, чтобы их отправлять</string>
+    <string name="logs_send_no_consent">Логи режима отладки остаются на этом телефоне, пока вы не согласитесь их отправлять на странице Debug</string>
+    <string name="logs_send_error">Логи не отправлены: %1$s</string>
+    <plurals name="logs_sent">
+        <item quantity="one">Отправлен %d лог</item>
+        <item quantity="few">Отправлено %d лога</item>
+        <item quantity="many">Отправлено %d логов</item>
+        <item quantity="other">Отправлено %d лога</item>
+    </plurals>
+    <plurals name="logs_sent_too_large">
+        <item quantity="one">, %d лог слишком большой для отправки</item>
+        <item quantity="few">, %d лога слишком большие для отправки</item>
+        <item quantity="many">, %d логов слишком большие для отправки</item>
+        <item quantity="other">, %d лога слишком большие для отправки</item>
+    </plurals>
+    <!-- %1$d отправлено из %2$d; форма по %2$d, после «из» -->
+    <plurals name="logs_sent_of">
+        <item quantity="one">Отправлено %1$d из %2$d лога</item>
+        <item quantity="few">Отправлено %1$d из %2$d логов</item>
+        <item quantity="many">Отправлено %1$d из %2$d логов</item>
+        <item quantity="other">Отправлено %1$d из %2$d лога</item>
+    </plurals>
+    <string name="logs_send_turned_off">%1$s: логи тем временем выключили</string>
+    <string name="logs_send_limit">%1$s: дневной лимит сервиса исчерпан, остальные уйдут позже</string>
+
     <!-- Обновления релизных сборок (#335) -->
     <string name="updates_title">Обновления</string>
     <string name="updates_available">Вышел Typegrain %1$s</string>

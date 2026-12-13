@@ -187,6 +187,35 @@
     <string name="debug_off_after">יומנים ששיתפתם כבר נשארים במקום שאליו הגיעו; יומנים שכבר נשלחו נמחקים אחרי 30 יום. דיווחי קריסה נשארים בכרטיס הקריסה.</string>
     <string name="debug_off_yes">לכבות ולמחוק</string>
 
+    <!-- מה עשה הכפתור Send logs now, מתחתיו בדף Debug (#368) -->
+    <string name="logs_send_sending">בשליחה…</string>
+    <string name="logs_send_nothing">אין מה לשלוח: אין יומנים חדשים</string>
+    <string name="logs_send_no_relay">בגרסה הזו אין שירות דיווחי קריסות: אי אפשר לשלוח יומנים, השתמשו ב-Share logs</string>
+    <string name="logs_send_off">היומנים כבויים: הפעילו את מצב ניפוי באגים או סטטיסטיקת הקלדה אנונימית כדי לשלוח אותם</string>
+    <string name="logs_send_no_consent">היומנים של מצב ניפוי באגים נשארים בטלפון עד שתסכימו לשלוח אותם, בדף Debug</string>
+    <string name="logs_send_error">היומנים לא נשלחו: %1$s</string>
+    <plurals name="logs_sent">
+        <item quantity="one">נשלח יומן אחד</item>
+        <item quantity="two">נשלחו שני יומנים</item>
+        <item quantity="many">נשלחו %d יומנים</item>
+        <item quantity="other">נשלחו %d יומנים</item>
+    </plurals>
+    <plurals name="logs_sent_too_large">
+        <item quantity="one">, יומן אחד גדול מדי לשליחה</item>
+        <item quantity="two">, שני יומנים גדולים מדי לשליחה</item>
+        <item quantity="many">, %d יומנים גדולים מדי לשליחה</item>
+        <item quantity="other">, %d יומנים גדולים מדי לשליחה</item>
+    </plurals>
+    <!-- נשלחו %1$d מתוך %2$d; הצורה לפי %2$d -->
+    <plurals name="logs_sent_of">
+        <item quantity="one">נשלחו %1$d מתוך %2$d יומן</item>
+        <item quantity="two">נשלחו %1$d מתוך %2$d יומנים</item>
+        <item quantity="many">נשלחו %1$d מתוך %2$d יומנים</item>
+        <item quantity="other">נשלחו %1$d מתוך %2$d יומנים</item>
+    </plurals>
+    <string name="logs_send_turned_off">%1$s: היומנים כובו בינתיים</string>
+    <string name="logs_send_limit">%1$s: המכסה היומית של השירות הסתיימה, השאר יישלחו מאוחר יותר</string>
+
     <!-- עדכונים לגרסאות רשמיות (#335) -->
     <string name="updates_title">עדכונים</string>
     <string name="updates_available">‏Typegrain %1$s יצאה</string>
