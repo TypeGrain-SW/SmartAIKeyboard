@@ -7,4 +7,8 @@
     <dimen name="help_step_picture">72dp</dimen>
     <!-- The widest the step's content gets; 0 means the full width of the window. -->
     <dimen name="help_step_max_width">0dp</dimen>
+
+    <!-- Every settings page (#270): the widest its content gets, centred (PageScrollView); 0 means the
+         full width of the window, as on a phone either way up. Tablets: values-sw600dp. -->
+    <dimen name="settings_page_max_content_width">0dp</dimen>
 </resources>

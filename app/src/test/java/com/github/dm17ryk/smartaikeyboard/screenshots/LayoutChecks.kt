@@ -16,6 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
 import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGrid
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
+import kotlin.math.abs
 
 /**
  * Checks of the layout besides the pictures (#261): a view cut off by its parent, a label wider or
@@ -199,6 +200,68 @@ object LayoutChecks {
     }
 
     /**
+     * The chevron at the end of a row that leads somewhere (navRow, #271): as drawn, it keeps at least
+     * [MIN_CHEVRON_GAP_DP] from every text of its row, as drawn, so a long description never runs into
+     * it, at any font size and in either direction.
+     */
+    fun chevronGaps(root: View, density: Float): List<String> = descendants(root)
+        .filterIsInstance<TextView>()
+        .filter { it.isShown && it.text?.toString() in CHEVRONS }
+        .flatMap { chevron ->
+            val row = chevron.parent as? ViewGroup ?: return@flatMap emptyList<String>()
+            val glyph = drawnSpan(chevron) ?: return@flatMap emptyList<String>()
+            val rtl = row.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            descendants(row).filterIsInstance<TextView>()
+                .filter { it !== chevron && it.isShown && !it.text.isNullOrEmpty() }
+                .mapNotNull { tv ->
+                    val text = drawnSpan(tv) ?: return@mapNotNull null
+                    // The chevron is at the row's end: the right, or the left on a right-to-left screen.
+                    val gap = if (rtl) text.first - glyph.second else glyph.first - text.second
+                    if (gap >= MIN_CHEVRON_GAP_DP * density - SLACK_PX) null
+                    else "${describe(tv)} is drawn ${dp(gap.toInt(), density)}dp from its row's chevron, less than $MIN_CHEVRON_GAP_DP"
+                }
+                .toList()
+        }
+        .toList()
+
+    /** The left and right edges of [tv]'s text as drawn, in the window; null before it is laid out. */
+    private fun drawnSpan(tv: TextView): Pair<Float, Float>? {
+        val layout = tv.layout ?: return null
+        if (layout.lineCount == 0) return null
+        val at = IntArray(2)
+        tv.getLocationInWindow(at)
+        val x = (at[0] + tv.totalPaddingLeft - tv.scrollX).toFloat()
+        val lines = 0 until layout.lineCount
+        return x + lines.minOf { layout.getLineLeft(it) } to x + lines.maxOf { layout.getLineRight(it) }
+    }
+
+    /**
+     * How wide a Settings page's content runs (#270). On a tablet it is centred and at most
+     * [MAX_READABLE_DP] wide, and at least [MIN_READABLE_DP] where the window has the room, so lines
+     * stay readable across a wide screen. A phone, either way up, keeps [PHONE_SIDE_DP] at each side.
+     */
+    fun pageWidth(scroll: ScrollView, tablet: Boolean, density: Float): List<String> {
+        val page = scroll.getChildAt(0) ?: return emptyList()
+        val content = page.width - page.paddingLeft - page.paddingRight
+        val name = "the page's content, ${dp(content, density)}dp wide in ${dp(page.width, density)}dp"
+        if (!tablet) {
+            val side = PHONE_SIDE_DP * density
+            return if (abs(page.paddingLeft - side) > SLACK_PX || abs(page.paddingRight - side) > SLACK_PX) {
+                listOf("$name, has sides of ${page.paddingLeft}px and ${page.paddingRight}px on a phone, not ${PHONE_SIDE_DP}dp")
+            } else emptyList()
+        }
+        val problems = mutableListOf<String>()
+        if (content > MAX_READABLE_DP * density + SLACK_PX) problems += "$name, is wider than $MAX_READABLE_DP dp"
+        if (page.width >= (MIN_READABLE_DP + 2 * PHONE_SIDE_DP) * density && content < MIN_READABLE_DP * density - SLACK_PX) {
+            problems += "$name, is narrower than $MIN_READABLE_DP dp"
+        }
+        if (abs(page.paddingLeft - page.paddingRight) > SLACK_PX) {
+            problems += "$name, is not centred: sides of ${page.paddingLeft}px and ${page.paddingRight}px"
+        }
+        return problems
+    }
+
+    /**
      * The tools panel under [root] (#267): a tile for each of [labels], every tile at least
      * [MIN_TILE_DP] each way, inside the grid's width, and whole on screen or whole once the grid is
      * scrolled (never left under the panel's bottom bar).
@@ -371,4 +434,17 @@ object LayoutChecks {
 
     /** A page of Settings keeps at least this much of the window, even in a short one. */
     private const val MIN_PAGE_DP = 120
+
+    /** A row's chevron is at least this far from its texts, as drawn (#271). */
+    const val MIN_CHEVRON_GAP_DP = 8
+
+    /** The chevrons of navRow: to the end side, either way. */
+    private val CHEVRONS = setOf("›", "‹")
+
+    /** A Settings page on a tablet: its content's width where the window has room (#270). */
+    const val MIN_READABLE_DP = 600
+    const val MAX_READABLE_DP = 720
+
+    /** A Settings page on a phone: the space at each side. */
+    private const val PHONE_SIDE_DP = 16
 }

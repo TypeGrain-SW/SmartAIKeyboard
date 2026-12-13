@@ -420,6 +420,40 @@ class AutocorrectSession(
             onWordChanged(currentWord)
             return
         }
+        if (takeBack()) return
+        if (backspaceIntoWord()) return
+        restored = null // deleting restored text edits it
+        deleteOne()
+    }
+
+    /**
+     * The last correction, merge or swap can still be taken back as Backspace right after it does
+     * ([undoCorrection]): nothing typed or moved since.
+     */
+    val canTakeBack: Boolean get() = word.isEmpty() && undo != null
+
+    /**
+     * The toolbar's Undo right after a correction (#367): puts back what was typed, exactly as Backspace
+     * right after it would, learning included. False, and nothing changed, when there is none.
+     */
+    fun undoCorrection(): Boolean {
+        if (!canTakeBack) return false
+        spaceDue = false
+        colonTook = 0
+        return takeBack()
+    }
+
+    /**
+     * The toolbar's Undo or Redo (#367) is about to replace text around the cursor: the word being typed
+     * stays as typed, and text an undo restored is not learned, since it is being taken away again.
+     */
+    fun textReplaced() {
+        restored = null
+        reset()
+    }
+
+    /** Puts back what the last correction, merge or swap replaced, if it is still right before the cursor. */
+    private fun takeBack(): Boolean {
         val u = undo
         undo = null
         head = null // the apostrophe or text before it is being deleted
@@ -430,7 +464,7 @@ class AutocorrectSession(
             if (u.swap != null) {
                 // An emoticon or emoji put back (#288): no correction was made, so none is taken back.
                 trace("emoticon", u.swap + ("taken" to true) + ("undone" to true))
-                return
+                return true
             }
             trace("undo", listOf(
                 "committed" to u.committed, "restored" to u.original, "learnsIfKept" to u.learnWord,
@@ -440,11 +474,9 @@ class AutocorrectSession(
             ))
             // Learned only once kept: an edit right away means the typo was not meant.
             restored = Restored(u.original, u.learnWord)
-            return
+            return true
         }
-        if (backspaceIntoWord()) return
-        restored = null // deleting restored text edits it
-        deleteOne()
+        return false
     }
 
     /**
