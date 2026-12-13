@@ -53,6 +53,14 @@ class TypingPrefs(context: Context) {
         set(v) = prefs.edit().putBoolean(KEY_EMOTICONS, v).apply()
 
     /**
+     * Names typed in lower case get their capital letter: countries, cities, companies, people's
+     * names ("paris" -> "Paris", #370). On by default; off leaves every word in the case typed.
+     */
+    var capitalizeNames: Boolean
+        get() = prefs.getBoolean(KEY_CAPITALIZE_NAMES, true)
+        set(v) = prefs.edit().putBoolean(KEY_CAPITALIZE_NAMES, v).apply()
+
+    /**
      * A long press puts the option picked most on that key first, over the key (#120). Off by
      * default: the keys keep the order their layout gives, which is what the corner hints show.
      */
@@ -136,6 +144,7 @@ class TypingPrefs(context: Context) {
         const val KEY_EMOJI = "emoji_suggestions"
         const val KEY_EMOTICONS = "emoticons"
         const val KEY_LONG_PRESS_BY_USE = "long_press_by_use"
+        const val KEY_CAPITALIZE_NAMES = "capitalize_names"
         const val KEY_DICTIONARY_CHANGED_AT = "dictionary_changed_at"
         const val KEY_START_LANGUAGE = "start_language"
         const val KEY_FIXED_LANGUAGE = "fixed_language"

@@ -249,6 +249,10 @@
     <string name="long_press_by_use">Most picked long-press option first</string>
     <string name="long_press_by_use_note">On a long press, the letter or symbol you pick most often on that key sits right above your finger, once you have picked it twice. Counted on this phone only, never in incognito, in private fields or while learning from typing is off. Forget everything learned, in Dictionary &amp; learning, clears the counts too. Off: every key keeps its own order.</string>
 
+    <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
+    <string name="capitalize_names">Capitalize names</string>
+    <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>
+
     <!-- Typing logs through the crash relay (#336): Debug mode's full log, "Anonymous typing stats" and "Also send corrected words"; values-ru and values-iw have them too -->
     <string name="logs_section">Typing logs</string>
     <string name="logs_intro">Help the keyboard learn from real typing. These logs go to the developer through the crash relay once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number. Both switches are off until you turn them on.</string>
