@@ -46,6 +46,8 @@ class SpaceBarView @JvmOverloads constructor(
         textSize = 18f
         gravity = Gravity.CENTER
         setSingleLine(true)
+        // A long language name on a big keyboard's larger letters (#386) ends in "…" rather than being cut off.
+        ellipsize = android.text.TextUtils.TruncateAt.END
         isAllCaps = false
     }
     private val right = TextView(context).apply {
