@@ -1138,6 +1138,23 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `undo of a late correction of a word before the last puts back the words as they were typed`() {
+        start(corrects = true)
+        val correctors = field("correctors") as CorrectorRepository
+        val loaded = CorrectorRepository::class.java.getDeclaredField("loadedLang").apply { isAccessible = true }
+        // The dictionary is still loading: "tеh" with a Russian "е" goes in as Latin "teh", then "cat".
+        loaded.set(correctors, null)
+        type("tеh cat ")
+        assertEquals("teh cat ", text())
+        loaded.set(correctors, "en")
+        correctors.onLoaded("en", correctors.get("en"), 0L)
+        settle()
+        assertEquals("corrected once the dictionary came; \"cat\" stays", "the cat ", text())
+        tapUndo()
+        assertEquals("the very letters typed, the Russian \"е\" with them", "tеh cat", text())
+    }
+
+    @Test
     fun `redo puts nothing back once the app wrote and emptied the field, even before the keyboard read it`() {
         start()
         type("мa")
@@ -1345,6 +1362,28 @@ class UndoRedoTest {
         }
         assertEquals("гло", text())
         // The app sends "гло" and puts its draft "глорп" in its place, the cursor after it, before any read.
+        field.setText("глорп")
+        field.setSelection(5)
+        report()
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        settle()
+        assertEquals("глор", text())
+        tapUndo()
+        assertFalse("the deleted \"с\" of the sent message does not come back: ${text()}", "с" in text())
+        assertEquals("the draft's \"п\" the keyboard took is put back", "глорп", text())
+    }
+
+    @Test
+    fun `Delete key events, the app's Send and a draft as long as the text before the last Delete never bring the message back`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "глорпс", editor = { KeyEventEditor(it) })
+        // Two Deletes, each reported, none read after it.
+        repeat(2) {
+            call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+            report()
+        }
+        assertEquals("глор", text())
+        // The app sends "глор" and puts its draft "глорп" in, the cursor after it: reported, not read.
         field.setText("глорп")
         field.setSelection(5)
         report()

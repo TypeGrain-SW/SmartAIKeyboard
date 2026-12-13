@@ -40,7 +40,8 @@ Test:
 - Type a word, tap Undo, then let the app put a draft back underlined with the cursor at its start and send it: Redo puts nothing back.
 - In a chat app that puts a draft in place of the sent message, send a message and press Backspace in the editing panel at once: Undo puts back only what Backspace took from the draft, never the sent text. Do it again with Delete on the keys, pressed twice with the Send in between.
 - Type "fsr " right as the keyboard opens (before the dictionary is ready): once it corrects the word to "far ", Undo gives "fsr" back. With English and Russian on, do it with "tеh " and a Russian "е": once corrected to "the ", Undo gives "tеh" back with the Russian "е".
-- In a chat app that puts a longer draft in place of the sent message, press Delete on the keys a few times, send, and press Delete once more: Undo never brings back the letters deleted before the Send.
+- In a chat app that puts a longer draft in place of the sent message, press Delete on the keys a few times, send, and press Delete once more: Undo never brings back the letters deleted before the Send, also when the draft is just one letter longer.
+- With English and Russian on, type "tеh cat " with a Russian "е" right as the keyboard opens: once "tеh" is corrected to "the", tap Undo: "tеh cat" comes back with the Russian "е"; Backspace right after the correction only deletes the space. Type "кoе–что " with a Latin "o": it becomes "кое-что "; Backspace gives "кoе–что" back with the Latin "o".
 - In an app that puts a draft back underlined in its own way where the typed word was, type a word, send it and let the app put the draft back: Undo never takes the draft away.
 
 Watch for:
@@ -49,7 +50,7 @@ Watch for:
 - Text or the cursor jumping after Undo or Redo.
 - A slow key right after a space or a paste in a big text field.
 - Undo greyed out after typing in an app that changes text by itself (its own emoji, formatting): it starts again from there, but what is typed after it undoes.
-- Undo greyed out too often right after Delete or the arrow keys in fields with corrections off.
+- Undo greyed out too often right after Delete or the arrow keys in fields with corrections off, or after Delete in an editor whose Delete sometimes takes nothing.
 - Undo doing nothing in an app that underlines text by itself (some messengers, note apps): expected there; report it if it happens in ordinary fields.
 - In an app whose own Delete does nothing, a Delete right before the app sends and puts the draft back without its last character can let Undo bring the sent text back: expected, the keyboard cannot tell this from its own Delete.
 - In an editor that says it ended the underlined word but keeps it underlined, Undo may write over that word once, then starts again from there: expected in such editors. In such an editor, the word Delete on the word just typed may do nothing; if the app then sends, Undo may bring that word back: expected, the app's Send leaves what the Delete would have left.

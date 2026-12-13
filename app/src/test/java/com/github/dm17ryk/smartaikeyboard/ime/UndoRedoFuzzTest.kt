@@ -110,10 +110,9 @@ class UndoRedoFuzzTest {
     /** Counts the actions of a run: what the keyboard puts in and takes away in one of them is one step of its own. */
     private var action = 0L
 
-    /** Set once the dictionary was taken for loading ([dictionaryLoading]): its late check may run in any action. */
-    private var lateChecks = false
+    private val sessionField = LlmKeyboardService::class.java.getDeclaredField("session").apply { isAccessible = true }
 
-    /** The action of the late check under way ([lateAction]): numbered apart from [action], below 0. */
+    /** The action of the late check under way ([keysAction]): numbered apart from [action], below 0. */
     private var lateCount = 0L
 
     /** Whether the keyboard's last edit was made in a late check. */
@@ -121,12 +120,13 @@ class UndoRedoFuzzTest {
 
     /**
      * The action an edit of the keyboard is made in: [action], or one of its own when the late check of
-     * the words typed while the dictionary loaded makes it (#285). That check runs when the dictionary
-     * comes or at the editor's next report, so in whatever action is under way then: never the key's
-     * own, which it did not make, nor is the key's letter a part of the correction's step.
+     * the words typed while the dictionary loaded writes it (#285, [AutocorrectSession.writingLate]).
+     * That check runs when the dictionary comes, at the editor's next report, or when the next word is
+     * finished, so in whatever action is under way then: never the key's own, which it did not make,
+     * nor is the key's letter a part of the correction's step.
      */
     private fun keysAction(): Long {
-        val late = lateChecks && Thread.currentThread().stackTrace.any { it.methodName == "checkLateWords" }
+        val late = (sessionField.get(service) as AutocorrectSession).writingLate
         if (late && !lastEditLate) lateCount--
         lastEditLate = late
         return if (late) lateCount else action
@@ -356,7 +356,6 @@ class UndoRedoFuzzTest {
 
     /** The dictionary, loaded once, is taken for still loading: the keyboard types plainly and keeps the words for a late check. */
     private fun dictionaryLoading() {
-        lateChecks = true
         loadedLang.set(correctors, null)
     }
 

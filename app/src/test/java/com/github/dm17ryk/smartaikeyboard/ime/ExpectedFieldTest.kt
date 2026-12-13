@@ -313,7 +313,7 @@ class ExpectedFieldTest {
         checkedDelete("sent snibbet!")
         assertNull("how much a Delete key event takes is the editor's to tell", field.state)
         assertTrue(field.explains(FieldState("sent snibbet", 12, 12)))
-        assertTrue("the editor took nothing", field.explains(FieldState("sent snibbet!", 13, 13)))
+        assertFalse("the editor took nothing: the app may have put it back", field.explains(FieldState("sent snibbet!", 13, 13)))
         assertFalse("two characters for one Delete", field.explains(FieldState("sent snibbe", 11, 11)))
         assertFalse("the app sent the text and put its own in", field.explains(FieldState("plonk", 5, 5)))
         assertFalse("emptied: the app's Send", field.explains(FieldState("", 0, 0)))
@@ -377,7 +377,35 @@ class ExpectedFieldTest {
         checkedDelete("глор")
         assertFalse("text grown back in between two Deletes", field.beforeDelete("глорп", whole = true))
         assertFalse(field.beforeDelete("глорп", whole = false))
-        // Only the next Delete is checked so.
+        assertFalse("nor the text the last Delete was checked on", field.beforeDelete("глор", whole = true))
+        assertTrue(field.beforeDelete("гло", whole = true))
+        // The editor's reports of the Deletes, in order, keep the run; one that grew back ends it, even
+        // when the text then is what a Delete of the run once left.
+        read("глорпс")
+        checkedDelete("глорпс")
+        field.selectionReported(5, 5)
+        checkedDelete("глорп")
+        field.selectionReported(4, 4)
+        assertTrue("the run is kept by its own reports", field.explains(FieldState("глор", 4, 4)))
+        field.selectionReported(5, 5) // the app's draft "глорп", put in after its Send
+        assertFalse("text grown back in, seen in a report", field.beforeDelete("глор", whole = true))
+        assertFalse(field.explains(FieldState("глор", 4, 4)))
+        assertTrue("the next Delete reads the field first", field.deleteNeedsCheck)
+        // A late report of an earlier Delete is no growth; one further back than the last Delete left, or
+        // with text selected or composing, is not the run's.
+        read("глорпс")
+        checkedDelete("глорпс")
+        checkedDelete("глорп")
+        field.selectionReported(5, 5)
+        assertTrue(field.explains(FieldState("глор", 4, 4)))
+        field.selectionReported(3, 3)
+        assertFalse(field.explains(FieldState("глор", 4, 4)))
+        read("глорпс")
+        checkedDelete("глорпс")
+        field.selectionReported(5, 5, 0, 5)
+        assertFalse(field.explains(FieldState("глорп", 5, 5)))
+        // Only the next Delete is checked so (in a new field: that composing text is not known to be gone).
+        field.fieldStarted()
         read("глорп")
         assertTrue(field.beforeDelete("глорп", whole = true))
         field.deleteKey()

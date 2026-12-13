@@ -619,6 +619,32 @@ class AutocorrectSessionTest {
         assertEquals("привет ", editor.toString())
         backspace()
         assertEquals("the letters as typed, the Latin \"p\" with them", "пp ивет", editor.toString())
+        // The last part too, still composing as typed: "ивeт" with a Latin "e" (U+0065).
+        editor.text.setLength(0)
+        session.reset()
+        type("пр ивeт ")
+        assertEquals("привет ", editor.toString())
+        backspace()
+        assertEquals("пр ивeт", editor.toString())
+    }
+
+    @Test
+    fun `a late correction of a word before the last is taken back by the toolbar as typed (#381)`() {
+        val en = TestData.corrector("en")
+        var ready: com.github.dm17ryk.smartaikeyboard.engine.Corrector? = null
+        val editor = FakeEditor()
+        val session = AutocorrectSession(editor) { ready }
+        session.script = Character.UnicodeScript.LATIN
+        // "teh" with a Russian "е" (U+0435), then "cat", typed while the corrector loads.
+        for (ch in "tеh cat ") if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
+        assertEquals("teh cat ", editor.toString())
+        ready = en
+        session.onCorrectorReady()
+        assertEquals("the cat ", editor.toString())
+        assertEquals("the toolbar's Undo puts back the words as typed", "the cat " to "tеh cat", session.correctionToTakeBack)
+        // Backspace deletes as always: only a correction of the last word is Backspace's to take back.
+        session.onBackspace { editor.deleteBefore(1) }
+        assertEquals("the cat", editor.toString())
     }
 
     @Test
