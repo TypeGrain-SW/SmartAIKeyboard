@@ -236,13 +236,25 @@ class DynamicKeyboardView(
     }
 
     /**
-     * A label's size in px: [base] sp at the Letter size setting. It follows the system font size only
-     * up to [LegendFit.MAX_FONT_SCALE]: the keys do not grow with the font, so the labels cannot (#266).
+     * How much larger the legends are for the keys' height (#386, [KeyboardSize.legendScale]): above
+     * 100% they grow with the keys, on top of the Letter size setting.
      */
-    private fun legendPx(base: Float) = base * style.legendPct / 100f * density * LegendFit.fontScale(systemFontScale)
+    private val legendScale get() = KeyboardSize.legendScale(style)
 
-    /** A corner hint's or the space bar arrows' size in px: [base] sp at the Letter size, never grown by the font size (#266). */
-    private fun hintPx(base: Float) = base * style.legendPct / 100f * density * LegendFit.hintScale(systemFontScale)
+    /**
+     * A label's size in px: [base] sp at the Letter size setting and the keys' height ([legendScale]). It
+     * follows the system font size only up to [LegendFit.MAX_FONT_SCALE]: the keys do not grow with the
+     * font, so the labels cannot (#266).
+     */
+    private fun legendPx(base: Float) =
+        base * style.legendPct / 100f * legendScale * density * LegendFit.fontScale(systemFontScale)
+
+    /**
+     * A corner hint's or the space bar arrows' size in px: [base] sp at the Letter size and the keys'
+     * height ([legendScale]), never grown by the font size (#266).
+     */
+    private fun hintPx(base: Float) =
+        base * style.legendPct / 100f * legendScale * density * LegendFit.hintScale(systemFontScale)
 
     private val systemFontScale get() = context.resources.configuration.fontScale
 
@@ -447,14 +459,14 @@ class DynamicKeyboardView(
             PAD_DELETE -> addDeleteColumn(row, halfGap)
             PAD_ENTER -> {
                 val b = iconButton(style.theme.accent, KeySound.ENTER).apply {
-                    setImageResource(enterIcon(enterAction))
+                    setKeyIcon(enterIcon(enterAction))
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.ENTER)) }
                 }
                 row.addView(b, weighted); specialIconButtons[SpecialKey.ENTER] = b
             }
             PAD_SPACE -> {
                 val b = iconButton(style.theme.function, KeySound.SPACE).apply {
-                    setImageResource(R.drawable.ic_key_space)
+                    setKeyIcon(R.drawable.ic_key_space)
                     contentDescription = "Space"
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                 }
@@ -522,6 +534,7 @@ class DynamicKeyboardView(
         haptics.letterWidthPx = letterCellPx()
         lights.setUp(style)
         popup.setColors(style.theme.popup, style.theme.popupText)
+        popup.textScale = legendScale
     }
 
     private fun buildLetterRows(container: LinearLayout, spec: KeyboardSpec, rowTop: Int, keyH: Int, halfGap: Int) {
@@ -707,19 +720,20 @@ class DynamicKeyboardView(
         cell.addView(buttonBg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         cell.addView(tvMain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         corner?.let { view ->
-            val size = if (cornerIcon != null) dp(CORNER_ICON_DP) else ViewGroup.LayoutParams.WRAP_CONTENT
+            val size = if (cornerIcon != null) (dp(CORNER_ICON_DP) * legendScale).roundToInt() else ViewGroup.LayoutParams.WRAP_CONTENT
             cell.addView(view, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.TOP or Gravity.END })
-            // Keep it on the face of the keycap, whatever the key's shape and width, and the label clear of it (#266).
-            cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-                if (r - l != or - ol || b - t != ob - ot) {
-                    placeInCorner(view, cap, r - l, b - t)
-                    measureLegends(fit, cap, r - l, b - t)
-                    fitLegends()
-                }
-            }
             // Where it ends up (in the corner, or top centre on round keys) sets how much of each wash reaches it.
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
                 if (cell.width > 0) cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+            }
+        }
+        // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of
+        // it (#266) and, on every key, inside the key (#386): a big keyboard's letters grow only that far.
+        cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) {
+                corner?.let { placeInCorner(it, cap, r - l, b - t) }
+                measureLegends(fit, cap, r - l, b - t)
+                fitLegends()
             }
         }
 
@@ -837,7 +851,7 @@ class DynamicKeyboardView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addDeleteColumn(row: LinearLayout, halfGap: Int) {
-        val b = iconButton(editPalette, KeySound.DELETE).apply { setImageResource(R.drawable.ic_key_backspace) }
+        val b = iconButton(editPalette, KeySound.DELETE).apply { setKeyIcon(R.drawable.ic_key_backspace) }
         val initialDelay = 350L; val repeatDelay = 60L
         var isDown = false
         // Slide left on Backspace to delete whole words: one more word per WORD_STEP_DP.
@@ -970,7 +984,7 @@ class DynamicKeyboardView(
     private fun addSpecialFixedIcon(parent: LinearLayout, which: SpecialKey, resId: Int, fixedDp: Int, leftM: Int, rightM: Int) {
         val enter = which == SpecialKey.ENTER
         val b = iconButton(if (enter) style.theme.accent else style.theme.function, if (enter) KeySound.ENTER else KeySound.FUNCTION).apply {
-            setImageResource(resId)
+            setKeyIcon(resId)
             setOnClickListener { onKey(KeyEvent(special = which)) }
             setOnTouchListener { v, ev ->
                 false
@@ -1117,7 +1131,16 @@ class DynamicKeyboardView(
         isSoundEffectsEnabled = false
         imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
         setPadding(dp(6), dp(6), dp(6), dp(6))
-        setImageResource(R.drawable.ic_key_shift)
+        setKeyIcon(R.drawable.ic_key_shift)
+    }
+
+    /**
+     * Puts icon [res] on this key, as large as the keys' height makes the legends ([legendScale], #386);
+     * the key's CENTER_INSIDE shrinks it into a key too small for it.
+     */
+    private fun ImageView.setKeyIcon(res: Int) {
+        val scale = legendScale
+        if (scale == 1f) setImageResource(res) else setImageDrawable(ScaledIcon.of(context, res, scale))
     }
 
     /** The Enter key's icon for the editor's action: search, send, go, next, done or a plain return. */
@@ -1130,11 +1153,11 @@ class DynamicKeyboardView(
         else -> R.drawable.ic_key_enter
     }
 
-    /** A function key with a text label (mode switches such as "123"). */
-    private fun textFunctionButton(label: String): Button = Button(context).apply {
+    /** A function key with a text label (mode switches such as "123"), as large as its key allows (#386). */
+    private fun textFunctionButton(label: String): Button = FittedButton(context).apply {
         text = label
         setTextColor(style.functionLegend(style.theme.function))
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, legendPx(14f))
+        fullPx = legendPx(14f)
         typeface = legendFont()
         isAllCaps = false
         stateListAnimator = null
@@ -1200,9 +1223,9 @@ class DynamicKeyboardView(
             lights.keepLit(cap, shiftMode != ShiftMode.OFF)
         }
         when (shiftMode) {
-            ShiftMode.OFF -> shiftBtn.setImageResource(R.drawable.ic_key_shift)
-            ShiftMode.ONE_SHOT -> shiftBtn.setImageResource(R.drawable.ic_key_shift_on)
-            ShiftMode.LOCKED -> shiftBtn.setImageResource(R.drawable.ic_key_capslock)
+            ShiftMode.OFF -> shiftBtn.setKeyIcon(R.drawable.ic_key_shift)
+            ShiftMode.ONE_SHOT -> shiftBtn.setKeyIcon(R.drawable.ic_key_shift_on)
+            ShiftMode.LOCKED -> shiftBtn.setKeyIcon(R.drawable.ic_key_capslock)
         }
     }
 

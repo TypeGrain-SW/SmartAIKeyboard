@@ -151,6 +151,14 @@ data class KeyboardStyle(
         else -> copy(backdrop = b, case = KeyboardCase.NONE, theme = BackdropKeys.forBackdrop(b))
     }
 
+    /**
+     * This style with large keys and letters, for poor eyesight (#386): the Size page's one-tap preset.
+     * It only sets the height, responsive keys and the Letter size, as their own settings would; the
+     * letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     */
+    fun withLargeKeys(): KeyboardStyle =
+        copy(heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT)
+
     /** This style with the case [c]; a case replaces the background. */
     fun withCase(c: KeyboardCase): KeyboardStyle =
         if (c == KeyboardCase.NONE || backdrop == Backdrop.NONE) copy(case = c) else withBackdrop(Backdrop.NONE).copy(case = c)
@@ -273,6 +281,14 @@ data class KeyboardStyle(
         const val OWN = -1
         const val FULL_ROUND = 0.5f
         const val MAX_DEPTH_DP = 10f
+
+        /**
+         * The Large keys preset (#386, [withLargeKeys]): the keyboard's height and the Letter size, in
+         * percent. The height already grows the letters 1.3 times; the Letter size takes them to about 1.5
+         * times their size, as large as a phone's keys hold them with the corner symbols still clear.
+         */
+        const val LARGE_KEYS_HEIGHT_PCT = 130
+        const val LARGE_KEYS_LEGEND_PCT = 115
 
         val HEIGHT_RANGE = 70..140
         val CORNER_RANGE = 0..100

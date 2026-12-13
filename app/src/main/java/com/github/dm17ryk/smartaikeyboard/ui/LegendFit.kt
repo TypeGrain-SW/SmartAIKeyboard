@@ -48,7 +48,9 @@ object LegendFit {
     fun pageShare(keys: List<KeyFit>, floor: Float): Float {
         val grown = (keys.minOfOrNull { it.labelShare() } ?: 1f).coerceIn(floor.coerceAtMost(1f), 1f)
         val room = keys.minOfOrNull { it.labelShare(MIN_HINT_SHARE) } ?: 1f
-        return minOf(grown, room)
+        // Whatever the floor, no label grows out of its key (#386): a big keyboard's large letters stop there.
+        val box = keys.minOfOrNull { it.boxShare } ?: 1f
+        return minOf(grown, room, box)
     }
 }
 
@@ -62,6 +64,9 @@ object LegendFit {
  * corner the hint is anchored to. A key without a hint has a null [anchorX].
  *
  * [gap] is the room left between the two, so rounding when the views are laid out never makes them touch.
+ *
+ * [boxShare] is the largest share of its size the label fits its key at, as wide and as tall as its line
+ * is (#386); larger than 1 when it has room to spare.
  */
 data class KeyFit(
     val centerX: Float,
@@ -72,9 +77,21 @@ data class KeyFit(
     val anchorY: Float = 0f,
     val hintBottom: Float = 0f,
     val gap: Float = 0f,
+    val boxShare: Float = Float.MAX_VALUE,
 ) {
     /** The right and top edges of a label's letters, from its centre, at full size. */
     data class Letters(val right: Float, val top: Float)
+
+    companion object {
+        /**
+         * The largest share of their size the [lines] (each form's width and height at full size, a
+         * capital's drop included) fit a key [w] x [h] px at; [Float.MAX_VALUE] with nothing to fit.
+         */
+        fun boxShare(w: Float, h: Float, lines: List<Pair<Float, Float>>): Float =
+            lines.minOfOrNull { (width, height) ->
+                minOf(if (width > 0f) w / width else Float.MAX_VALUE, if (height > 0f) h / height else Float.MAX_VALUE)
+            } ?: Float.MAX_VALUE
+    }
 
     /**
      * The largest share (at most 1) of its size the label can be drawn at and stay clear of the hint
@@ -149,7 +166,15 @@ internal class KeyLegend(
             val baseline = padding / 2 - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
             KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
         }
-        val centered = KeyFit(centerX = w / 2f, centerY = h / 2f + faceDy, letters = letters, anchorX = null, gap = gap)
+        // Each form's line, as the label's view lays it out: its width and its height. A capital's padding
+        // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
+        val lineHeight = metrics.descent - metrics.ascent
+        val lines = forms.map { form -> paint.measureText(form) to lineHeight }
+        val centered = KeyFit(
+            centerX = w / 2f, centerY = h / 2f + faceDy, letters = letters, anchorX = null, gap = gap,
+            // A pixel of slack, as the views round their sizes: a label that fits as laid out keeps its size.
+            boxShare = KeyFit.boxShare(w + BOX_SLACK_PX, h + BOX_SLACK_PX, lines),
+        )
         val corner = corner ?: run { fit = centered; return }
         val lp = corner.layoutParams as FrameLayout.LayoutParams
         val middle = lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
@@ -178,6 +203,9 @@ internal class KeyLegend(
     }
 
     companion object {
+        /** The rounding a label's view may take beyond its key's edges when laid out (#386). */
+        private const val BOX_SLACK_PX = 1f
+
         /** How much taller a capital is than a small letter in [paint]: how much lower it is drawn. */
         fun capitalDrop(paint: Paint, scratch: Rect = Rect()): Int {
             paint.getTextBounds("H", 0, 1, scratch)
