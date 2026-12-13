@@ -83,12 +83,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * and never takes the pick for a fix by hand. Of several entries of the word, it is the one whose
      * words before it fit [textBefore], the text before the word ([fieldStart]: all of it, from the start
      * of the field), agreeing with it the longest; the latest on a tie. A word this message did not type
-     * (an older draft, pasted text) has no entry: none is added.
+     * (an older draft, pasted text) has no entry: none is added. What the pick taught is saved at once
+     * ([onModelChanged]): with no entry, no finished message saves it.
      */
     fun onReplaced(w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean) {
         if (!enabled) return
         val model = corrector()?.personal ?: return
-        learnPick(w, model)
+        if (learnPick(w, model)) onModelChanged(model)
         val word = tokens(w.typed)
         // Not from the field's start, the text's first word may be cut off.
         val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
@@ -114,11 +115,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         return n
     }
 
-    /** A word picked from the suggestions over another one: a fix the user chose. */
-    private fun learnPick(w: CommittedWord, model: PersonalModel) {
-        if (w.picked && w.typed.lowercase() != w.committed.lowercase() && !w.committed.contains(' ')) {
-            model.learnFix(w.typed.lowercase(), w.committed.lowercase())
-        }
+    /** A word picked from the suggestions over another one: a fix the user chose. True when it was learned. */
+    private fun learnPick(w: CommittedWord, model: PersonalModel): Boolean {
+        if (!w.picked || w.typed.lowercase() == w.committed.lowercase() || w.committed.contains(' ')) return false
+        model.learnFix(w.typed.lowercase(), w.committed.lowercase())
+        return true
     }
 
     /**

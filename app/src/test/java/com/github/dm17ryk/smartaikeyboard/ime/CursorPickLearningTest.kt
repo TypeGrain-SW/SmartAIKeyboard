@@ -72,9 +72,22 @@ class CursorPickLearningTest {
     }
 
     @Test
+    fun `a pick in text nothing was typed into is saved at once`() {
+        val saved = ArrayList<PersonalModel>()
+        learner.onModelChanged = { saved += it }
+        pickAtCursor("cat", "car", textBefore = "")
+        assertEquals("the learned pick is saved, though no message is finished", listOf(model), saved)
+        learner.finish("car")
+        assertEquals("nothing more to save", 1, saved.size)
+    }
+
+    @Test
     fun `nothing is learned where learning is off`() {
+        var saves = 0
+        learner.onModelChanged = { saves++ }
         learner.enabled = false
         pickAtCursor("cat", "car", textBefore = "")
         assertTrue(model.fixesOf("cat").isEmpty())
+        assertEquals(0, saves)
     }
 }
