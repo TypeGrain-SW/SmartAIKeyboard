@@ -72,10 +72,53 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val model = corrector()?.personal ?: return
         repeat(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
         journal += Entry(w, model)
+        learnPick(w, model)
+        if (journal.size > MAX_JOURNAL) journal.removeAt(0)
+    }
+
+    /**
+     * The user picked [w] for a word already in the text, [w.typed][CommittedWord.typed], the cursor put
+     * in it (#385). The pick is learned as a pick is, and it takes the place of that word's entry, where
+     * it is in the journal: the journal stays in the text's order, so [finish] lines it up with the text
+     * and never takes the pick for a fix by hand. Of several entries of the word, it is the one whose
+     * words before it fit [textBefore], the text before the word ([fieldStart]: all of it, from the start
+     * of the field), agreeing with it the longest; the latest on a tie. A word this message did not type
+     * (an older draft, pasted text) has no entry: none is added.
+     */
+    fun onReplaced(w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean) {
+        if (!enabled) return
+        val model = corrector()?.personal ?: return
+        learnPick(w, model)
+        val word = tokens(w.typed)
+        // Not from the field's start, the text's first word may be cut off.
+        val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
+        val at = journal.indices.filter { tokens(journal[it].word.committed) == word }
+            .maxWithOrNull(compareBy({ agreement(it, before, fieldStart) }, { it })) ?: return
+        journal[at] = Entry(w, model)
+    }
+
+    /**
+     * How well the journal's words before its entry [at] fit [before], the text's words before the
+     * word: -1 when they differ (or the text starts, [fieldStart], where the journal has more words),
+     * otherwise how many of the last ones agree.
+     */
+    private fun agreement(at: Int, before: List<String>, fieldStart: Boolean): Int {
+        var n = 0
+        for (j in at - 1 downTo 0) {
+            for (token in tokens(journal[j].word.committed).asReversed()) {
+                if (n == before.size) return if (fieldStart) -1 else n
+                if (before[before.lastIndex - n] != token) return -1
+                n++
+            }
+        }
+        return n
+    }
+
+    /** A word picked from the suggestions over another one: a fix the user chose. */
+    private fun learnPick(w: CommittedWord, model: PersonalModel) {
         if (w.picked && w.typed.lowercase() != w.committed.lowercase() && !w.committed.contains(' ')) {
             model.learnFix(w.typed.lowercase(), w.committed.lowercase())
         }
-        if (journal.size > MAX_JOURNAL) journal.removeAt(0)
     }
 
     /**

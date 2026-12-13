@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -31,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * Candidates for the word the cursor is put in (#385), on the real keyboard: it types into a real
@@ -107,8 +109,49 @@ class CursorWordServiceTest {
         assertEquals("the quick brown fox", text())
         assertEquals(15, field.selectionStart)
         assertEquals(15, field.selectionEnd)
-        assertEquals("the pick, not the replaced word, is journaled", 1, learner.pending)
+        assertTrue("the pick is learned", personal().fixesOf("bronw").contains("brown"))
+        assertEquals("text this message did not type is not journaled", 0, learner.pending)
         assertFalse("nothing is offered after the pick", stripInView())
+    }
+
+    @Test
+    fun `a pick for a typed word takes that word's place in the journal`() {
+        start()
+        type("the quick bronw")
+        tapAt(0) // away before a space: the word stays as typed
+        val learner = field("learner") as FinalEditLearner
+        val journaled = learner.pending
+        tapAt(12)
+        pick("brown")
+        assertEquals("the quick brown", text())
+        assertEquals("the pick replaced the typed word's entry, nothing was added", journaled, learner.pending)
+    }
+
+    @Test
+    fun `text selected after the candidates were shown is left alone`() {
+        start()
+        appSets("bronw xx bronw")
+        tapAt(2) // "br|onw"
+        assertTrue(shown().toString(), "brown" in shown())
+        // The finger selects "onw xx br" and taps a candidate before the editor's report of it arrives.
+        field.setSelection(2, 11)
+        pick("brown")
+        assertEquals("bronw xx bronw", text())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `before Android 12 too, text selected after the candidates were shown is left alone`() {
+        start()
+        appSets("bronw xx bronw")
+        tapAt(2)
+        assertTrue(shown().toString(), "brown" in shown())
+        field.setSelection(2, 11)
+        pick("brown")
+        assertEquals("bronw xx bronw", text())
+        tapAt(2)
+        pick("brown") // with nothing selected the pick works
+        assertEquals("brown xx bronw", text())
     }
 
     @Test
@@ -183,6 +226,7 @@ class CursorWordServiceTest {
         pick("brown")
         assertEquals("the quick brown fox", text())
         assertEquals(0, (field("learner") as FinalEditLearner).pending)
+        assertTrue("nothing is learned", personal().fixesOf("bronw").isEmpty())
     }
 
     @Test
@@ -221,6 +265,9 @@ class CursorWordServiceTest {
     // ------------------------------------------------------------------ helpers
 
     private fun text() = field.text.toString()
+
+    /** What the keyboard learned of the user's English. */
+    private fun personal(): PersonalModel = (field("correctors") as CorrectorRepository).get("en")!!.personal!!
 
     private fun key(c: Char) =
         if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString())

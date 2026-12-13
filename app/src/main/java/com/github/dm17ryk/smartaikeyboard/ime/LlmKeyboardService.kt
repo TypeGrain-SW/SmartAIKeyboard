@@ -1189,13 +1189,37 @@ class LlmKeyboardService : InputMethodService() {
      * no suggestions either (password, e-mail, number, "no suggestions" fields), while a word is typed,
      * and while a panel covers the keys.
      */
-    private fun findCursorWord(): CursorWord? {
+    private fun findCursorWord(live: Boolean = false): CursorWord? {
         if (!session.correctionEnabled || session.currentWord.isNotEmpty()) return null
         if (emojiOpen || clipOpen || styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen) return null
         val ic = connection ?: return null
+        val (before, after) = (if (live) liveAroundCursor(ic) else aroundCursor(ic)) ?: return null
+        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+    }
+
+    /** The text before and after the cursor, as a selection report's one read gives it (#345). */
+    private fun aroundCursor(ic: InputConnection): Pair<CharSequence, CharSequence>? {
         val before = ic.getTextBeforeCursor(CursorWord.READ_BEFORE, 0) ?: return null
         val after = ic.getTextAfterCursor(CursorWord.READ_AFTER, 0) ?: return null
-        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+        return before to after
+    }
+
+    /**
+     * The text before and after the cursor as it is now, asked of the editor, or null when text is
+     * selected: the user may have selected text since the last selection report, and the text on both
+     * sides of a selection would look like the word it was ([pickAtCursor]). On Android 12 and later one
+     * read gives the text and the selection together.
+     */
+    private fun liveAroundCursor(ic: InputConnection): Pair<CharSequence, CharSequence>? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val around = ic.getSurroundingText(CursorWord.READ_BEFORE, CursorWord.READ_AFTER, 0) ?: return null
+            val text = around.text
+            val start = around.selectionStart
+            if (start < 0 || start != around.selectionEnd || start > text.length) return null
+            return text.subSequence(0, start) to text.subSequence(start, text.length)
+        }
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
+        return aroundCursor(ic)
     }
 
     /** Set after a key that changed the text while the session waits on the cursor (see [onUpdateSelection]). */
@@ -2051,7 +2075,8 @@ class LlmKeyboardService : InputMethodService() {
         val found = cursorWord ?: return
         val ic = connection ?: return
         cursorWord = null
-        val now = findCursorWord()
+        // Read live: text selected since the last selection report means no word at the cursor now.
+        val now = findCursorWord(live = true)
         if (now?.word != found.word || now.before != found.before) {
             showSuggestions(session.currentWord)
             return
@@ -2073,8 +2098,9 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             ic.endBatchEdit()
         }
-        // Off in private fields and incognito: the learner then journals nothing (applyLearning).
-        learner.onCommitted(CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id))
+        // Off in private fields and incognito: the learner then journals nothing (applyLearning). The pick
+        // takes the replaced word's place in the journal, which follows the text's order.
+        learner.onReplaced(CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart)
         showSuggestions(session.currentWord)
     }
 

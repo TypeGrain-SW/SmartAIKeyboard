@@ -1,0 +1,80 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A candidate picked for a word already in the text (#385) takes the place of that word's journal
+ * entry, so the final text lines up with the journal and the pick is never taken for a fix by hand.
+ */
+class CursorPickLearningTest {
+
+    private val en: Corrector = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+    private val model get() = en.personal!!
+    private val learner = FinalEditLearner { en }
+
+    private fun commit(word: String) = learner.onCommitted(CommittedWord(word, word, corrected = false, touches = null))
+
+    /** [textBefore]: what the keyboard read before the word; from the field's start when it is empty. */
+    private fun pickAtCursor(word: String, picked: String, textBefore: String, fieldStart: Boolean = textBefore.isEmpty()) =
+        learner.onReplaced(CommittedWord(word, picked, corrected = false, touches = null, picked = true), textBefore, fieldStart)
+
+    @Test
+    fun `a pick for a word before others replaces its entry and is not a fix by hand`() {
+        commit("cat")
+        commit("dog")
+        pickAtCursor("cat", "car", textBefore = "")
+        assertEquals("the pick took the word's place", 2, learner.pending)
+        learner.finish("car dog")
+        assertEquals("an explicit pick does not make auto-correction bolder", 0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.wordCount("car"), 0.0)
+        assertEquals(1.0, model.wordCount("dog"), 0.0)
+        assertEquals(setOf("car"), model.fixesOf("cat"))
+    }
+
+    @Test
+    fun `of the same word twice, the one the text before it agrees with is replaced`() {
+        commit("cat")
+        commit("dog")
+        commit("cat")
+        pickAtCursor("cat", "car", textBefore = "") // the first "cat", at the start of the field
+        learner.finish("car dog cat")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.wordCount("car"), 0.0)
+        assertEquals(1.0, model.wordCount("cat"), 0.0)
+    }
+
+    @Test
+    fun `the later of the same word is found by the words before it`() {
+        commit("cat")
+        commit("dog")
+        commit("cat")
+        commit("ran")
+        pickAtCursor("cat", "car", textBefore = "the cat dog ")
+        learner.finish("cat dog car ran")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.wordCount("cat"), 0.0)
+        assertEquals(1.0, model.wordCount("car"), 0.0)
+    }
+
+    @Test
+    fun `a word this message did not type is learned as a pick and not journaled`() {
+        commit("dog")
+        pickAtCursor("Cat", "Car", textBefore = "")
+        assertEquals(1, learner.pending)
+        learner.finish("Car dog")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertTrue(model.fixesOf("cat").contains("car"))
+    }
+
+    @Test
+    fun `nothing is learned where learning is off`() {
+        learner.enabled = false
+        pickAtCursor("cat", "car", textBefore = "")
+        assertTrue(model.fixesOf("cat").isEmpty())
+    }
+}

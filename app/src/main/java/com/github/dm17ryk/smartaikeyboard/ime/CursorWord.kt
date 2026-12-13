@@ -34,6 +34,10 @@ data class CursorWord(
     val checked: String,
     /** What follows [checked] in the word and stays as it is: a contraction's apostrophe and ending, or nothing. */
     val ending: String,
+    /** The text read before the word, so a pick finds the word's place in the learner's journal. */
+    val textBefore: String = "",
+    /** [textBefore] is all of it, from the start of the field. */
+    val fieldStart: Boolean = false,
 ) {
     /** How many of its characters are after the cursor. */
     val after: Int get() = word.length - before
@@ -124,8 +128,9 @@ data class CursorWord(
             val ending = word.substring(head.length)
             // "o'clock": a word of its own; typing leaves both parts as typed, and so does this.
             if (ending.drop(1).length > CONTRACTION_END_MAX || ending.drop(1).any { it in APOSTROPHES }) return null
-            val context = AutocorrectSession.previousWordOf(text.substring(0, start), atFieldStart = beforeWhole)
-            return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending)
+            val textBefore = text.substring(0, start)
+            val context = AutocorrectSession.previousWordOf(textBefore, atFieldStart = beforeWhole)
+            return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole)
         }
 
         /** The character at [i] of [text] belongs to a word: a letter or mark, or a joiner between two. */
