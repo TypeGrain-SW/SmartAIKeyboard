@@ -21,6 +21,8 @@ enum class SettingsPage(
     val parent: SettingsPage? = null,
     /** The title from the app's strings, translated (0: [title], in English, as most pages so far). */
     @StringRes val titleRes: Int = 0,
+    /** The home list's description from the app's strings, translated (0: [description], in English). */
+    @StringRes val descriptionRes: Int = 0,
 ) {
     THEMES("🎨", "Themes", "Light, dark or AMOLED mode, and color themes in collections", true),
     BACKGROUND("🖼️", "Background", "Wood, metal, moods or your own photo behind the keys", true),
@@ -30,6 +32,11 @@ enum class SettingsPage(
     TYPING("✍️", "Typing", "Capitals, double-space period, cursor control, key preview", true),
     AUTOCORRECT("✅", "Autocorrect & suggestions", "How boldly typos are fixed, personal suggestions", false),
     DICTIONARY("📖", "Dictionary & learning", "Your saved words, learning from your typing", false),
+    /** Settings and words to a file the user keeps, and back (#58). */
+    BACKUP(
+        "💾", "Backup and restore", "Save your settings and words to a file, or bring them back", false,
+        titleRes = R.string.backup_title, descriptionRes = R.string.backup_desc,
+    ),
     AI("🧠", "On-device AI", "Language model on the phone: download it, try styles and translation", false),
     HELP("💬", "Help & feedback", "Report a bug, ask for a feature, share an idea, read the help", false),
     DEBUG("🐞", "Debug", "Debug mode, logs and development updates", false),
@@ -94,6 +101,14 @@ interface SettingsHost {
     fun pickPhoto()
     /** Opens the system file picker; a picked GGUF file is added as a model (ModelImporter, #327). */
     fun pickModelFile()
+    /**
+     * Opens the system's save dialog for a backup file named [name] (#58, ACTION_CREATE_DOCUMENT, no
+     * storage permission); the place picked goes to [BackupFlow.saveTo]. [encrypted]: a file with a
+     * password, which is not a zip anyone can open.
+     */
+    fun saveBackupFile(name: String, encrypted: Boolean) {}
+    /** Opens the system file picker for a backup to restore (#58); the file picked goes to [BackupFlow.restoreFrom]. */
+    fun openBackupFile() {}
     /** Asks once for the notification permission (Android 13+), so a download shows its progress (#327). */
     fun askForNotifications() {}
     /** Opens [page] (a page of this one, see [SettingsPage.parent]). */
@@ -127,6 +142,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.TYPING -> typingPage(host)
     SettingsPage.AUTOCORRECT -> autocorrectPage(host)
     SettingsPage.DICTIONARY -> dictionaryPage(host)
+    SettingsPage.BACKUP -> backupPage(host)
     SettingsPage.AI -> aiPage(host)
     SettingsPage.HELP -> helpPage(host)
     SettingsPage.DEBUG -> debugPage(host)
