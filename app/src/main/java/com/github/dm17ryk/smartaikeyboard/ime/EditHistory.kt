@@ -21,26 +21,24 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
         }
 
         /**
-         * The change from [from] to [to], as [between] finds it, but placed by the cursor: text put in
-         * or taken out next to the same characters ("a" typed before an "a") could be any of them, and
-         * the one at the cursor of the longer text is the one typed or deleted (#381). In a field with
-         * styled text, Undo then takes back the typed letter, not the styled one next to it.
+         * The edit that made [to] of [from], as [between] finds it, but placed by the cursor the edit left:
+         * text put in or taken out next to the same characters ("a" typed before an "a") could be any of
+         * them (#381). Typed text ends at the cursor; deleted text, by Backspace or forward, was right
+         * after where the cursor is now. In a field with styled text, Undo then takes back the typed
+         * letter, not the styled one next to it. Only right for [to] read right after the edit: the
+         * history keeps the change it found then ([EditHistory]), not the cursor of later.
          */
         fun between(from: FieldState, to: FieldState): TextChange {
             val change = between(from.text, to.text)
             val grows = to.text.length - from.text.length
             // A replacement has one place only; so has a text that did not change length.
             if (grows == 0 || (grows > 0) != (change.start == change.end)) return change
-            val longer = if (grows > 0) to else from
+            val longer = if (grows > 0) to.text else from.text
             val shorter = if (grows > 0) from.text else to.text
             val n = kotlin.math.abs(grows)
-            // Ending at the cursor (typed, or deleted with Backspace), else starting there (deleted forward).
-            for (at in intArrayOf(longer.selEnd - n, longer.selEnd)) {
-                if (at == change.start) return change
-                if (!fitsAt(longer.text, shorter, at, n)) continue
-                return if (grows > 0) TextChange(at, at, to.text.substring(at, at + n)) else TextChange(at, at + n, "")
-            }
-            return change
+            val at = if (grows > 0) to.selEnd - n else to.selEnd
+            if (at == change.start || !fitsAt(longer, shorter, at, n)) return change
+            return if (grows > 0) TextChange(at, at, to.text.substring(at, at + n)) else TextChange(at, at + n, "")
         }
 
         /** [longer] is [shorter] with [n] characters at [at] put in, and they cut no surrogate pair in half. */
@@ -49,6 +47,21 @@ data class TextChange(val start: Int, val end: Int, val text: String) {
             if (Character.isLowSurrogate(longer[at]) || at + n < longer.length && Character.isLowSurrogate(longer[at + n])) return false
             return longer.regionMatches(0, shorter, 0, at) && longer.regionMatches(at + n, shorter, at, shorter.length - at)
         }
+    }
+
+    /** What this change makes of [text]; null when it does not fit there. */
+    fun appliedTo(text: String): String? =
+        if (start < 0 || end < start || end > text.length) null else text.substring(0, start) + this.text + text.substring(end)
+
+    /** The change that takes this one back: [old] is the text it was made in. */
+    fun inverse(old: String): TextChange = TextChange(start, start + text.length, old.substring(start, end))
+
+    /** This change, then [next] made in the text it gave, as one change; [result] is the text they give. */
+    fun then(next: TextChange, result: String): TextChange {
+        val mine = start + text.length
+        val from = minOf(start, next.start)
+        val to = maxOf(mine, next.end)
+        return TextChange(from, to - (text.length - (end - start)), result.substring(from, to + next.text.length - (next.end - next.start)))
     }
 }
 
@@ -70,8 +83,17 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     /** What the step being made covers in the present text, so the next change can join it. */
     private data class Open(val start: Int, val end: Int, val deleting: Boolean)
 
-    private val past = ArrayDeque<FieldState>()
-    private val future = ArrayDeque<FieldState>()
+    /**
+     * A state Undo or Redo goes to, with the change [up] that leads from the state below it to the one
+     * above, as it was found when the edit was read (#381): where the cursor is at Undo time does not
+     * tell which of the same letters next to each other was typed.
+     */
+    private class Entry(val state: FieldState, val up: TextChange)
+
+    /** Each with the change from its state up to the next one (the present, for the last). */
+    private val past = ArrayDeque<Entry>()
+    /** Each with the change from the state below it (the present, for the last) up to its state. */
+    private val future = ArrayDeque<Entry>()
     private var open: Open? = null
     private var splitNext = false
     private var replaceNext = false
@@ -124,23 +146,21 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
      * The field read now: a changed text joins the step being made or starts the next one. [expected]
      * is the field as the keyboard's own edits since the last read leave it ([ExpectedField]), null when
      * that is not known; by default the change is all the keyboard's.
-     * - Text it does not account for was changed by the app itself. Text the app took away (its own
-     *   Send button cleared the field, it cut the text short) never comes back: the history starts
-     *   afresh. Text it only put in (an emoji from its own picker) is a step of its own.
-     * - With what the keyboard sent not known, a field with text now empty was emptied by the app.
+     * - Text it does not account for was changed by the app itself: the history starts afresh. Text the
+     *   app took away (its own Send button cleared the field) never comes back, and text the app wrote
+     *   is never taken away (#381), even what it only put in (an emoji from its own picker: it cannot be
+     *   told from a draft the app put back in place of a sent message).
+     * - With what the keyboard sent not known, changed text cannot be told from the app's: the history
+     *   starts afresh. When unsure, Undo loses its steps, never brings back text the app took away.
      * - A selection not where the keyboard's edits left it was moved by the user: the step ends here.
      * [stepEnds]: the step being made ends here in any case (a word or line ended, a selection).
      */
     fun observe(state: FieldState, expected: FieldState? = state, stepEnds: Boolean = false) {
         val now = present
         if (now == null || replaceNext && state.text != now.text) return startFrom(state)
-        if (expected == null) {
-            if (state.text.isEmpty() && now.text.isNotEmpty()) return startFrom(state)
-        } else if (state.text != expected.text) {
-            val outside = TextChange.between(expected.text, state.text)
-            if (outside.start != outside.end) return startFrom(state)
-            splitNext = true
-        }
+        // Text not checked against what the keyboard sent, or not what that left, is not to be undone:
+        // the app may have sent the text and put its own in meanwhile (#381).
+        if (expected == null && state.text != now.text || expected != null && state.text != expected.text) return startFrom(state)
         val ends = stepEnds || expected != null && (state.selStart != expected.selStart || state.selEnd != expected.selEnd)
         if (state.text == now.text) {
             // A split with no change after it (an action that edited nothing) is over: what is read
@@ -155,15 +175,18 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         val change = TextChange.between(now, state)
         val step = open
         future.clear()
-        if (!splitNext && step != null && continues(step, change, now.text)) {
+        val below = past.lastOrNull()
+        if (!splitNext && step != null && below != null && continues(step, change, now.text)) {
             present = state
             open = grown(step, change)
-            if (past.lastOrNull()?.text == state.text) {
+            if (below.state.text == state.text) {
                 past.removeLast()
                 open = null
+            } else {
+                past[past.lastIndex] = Entry(below.state, below.up.then(change, state.text))
             }
         } else {
-            past.addLast(now)
+            past.addLast(Entry(now, change))
             while (past.size > maxSteps) past.removeFirst()
             present = state
             open = if (splitNext) null else Open(change.start, change.start + change.text.length, deleting = change.text.isEmpty())
@@ -185,17 +208,17 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     /** Takes back the last step: the change to send and the state it gives; null with nothing to undo. */
     fun undo(): Move? {
         val now = present ?: return null
-        val target = past.removeLastOrNull() ?: return null
-        future.addLast(now)
-        return moveTo(now, target)
+        val below = past.removeLastOrNull() ?: return null
+        future.addLast(Entry(now, below.up))
+        return moveTo(now, below.state, below.up.inverse(below.state.text))
     }
 
     /** Puts back the step last undone; null with nothing to redo. */
     fun redo(): Move? {
         val now = present ?: return null
-        val target = future.removeLastOrNull() ?: return null
-        past.addLast(now)
-        return moveTo(now, target)
+        val above = future.removeLastOrNull() ?: return null
+        past.addLast(Entry(now, above.up))
+        return moveTo(now, above.state, above.up)
     }
 
     /**
@@ -206,8 +229,8 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
     fun undoneOutside(state: FieldState) {
         val now = present ?: return startFrom(state)
         future.clear()
-        future.addLast(now)
-        if (past.lastOrNull()?.text == state.text) past.removeLast()
+        future.addLast(Entry(now, TextChange.between(state.text, now.text)))
+        if (past.lastOrNull()?.state?.text == state.text) past.removeLast()
         present = state
         open = null
         splitNext = false
@@ -222,11 +245,13 @@ class EditHistory(private val maxSteps: Int = MAX_STEPS) {
         }
     }
 
-    private fun moveTo(now: FieldState, target: FieldState): Move {
+    /** [change] as kept, when it still makes [target] of the present text; else the smallest change that does. */
+    private fun moveTo(now: FieldState, target: FieldState, change: TextChange): Move {
         present = target
         open = null
         splitNext = false
-        return Move(now.text, TextChange.between(now, target), target)
+        val kept = change.takeIf { it.appliedTo(now.text) == target.text } ?: TextChange.between(now.text, target.text)
+        return Move(now.text, kept, target)
     }
 
     private fun startFrom(state: FieldState) {

@@ -88,10 +88,29 @@ class CursorText(
         selectedRead = null
     }
 
-    /** A new field: nothing is known of its text, and it has no composing text yet. */
-    fun fieldStarted() {
+    /**
+     * Whether the editor gives the selected text with the text around it in one read ([Around]): null
+     * until found out ([learnSurrounding]), outside the keys. Kept for the fields of one
+     * [app][fieldStarted]. A key asks for it only where it is given, so it never spends a read on an
+     * editor that gives none (#345).
+     */
+    var surroundingGiven: Boolean? = null
+        private set
+    private var app: String? = null
+
+    /** Finds out [surroundingGiven], once for an app, between keys: [probe] asks the editor for it. */
+    fun learnSurrounding(probe: () -> Boolean) {
+        if (surroundingGiven == null && !active) surroundingGiven = probe()
+    }
+
+    /** A new field, in [app]: nothing is known of its text, and it has no composing text yet. */
+    fun fieldStarted(app: String? = null) {
         forget()
         composing = 0
+        if (app != this.app) {
+            this.app = app
+            surroundingGiven = null
+        }
     }
 
     /** Up to [n] characters before the cursor, as getTextBeforeCursor(n, 0) gives them; [read] asks the editor. */
@@ -156,11 +175,20 @@ class CursorText(
     /**
      * With text selected ([selectionExpected]), the first read of a key, before its first edit, takes
      * both sides of the selection and the selected text in one ([around]): the selected text is checked
-     * too (#367) without a read more (#345). Nothing is read when [around] gives nothing (before Android 12).
+     * too (#367) without a read more (#345). Nothing is read where the editor gives no such read
+     * ([surroundingGiven]: not found out yet, or not given, as before Android 12).
      */
-    private fun readAround(around: (() -> Around?)?) {
-        if (around == null || edited || before != null || after != null || !selectionExpected()) return
-        val read = around() ?: return
+    fun readAround(around: (() -> Around?)?) {
+        if (active) readAroundNow(around)
+    }
+
+    private fun readAroundNow(around: (() -> Around?)?) {
+        if (around == null || surroundingGiven != true || edited || before != null || after != null || !selectionExpected()) return
+        val read = around()
+        if (read == null) {
+            surroundingGiven = false
+            return
+        }
         val a = minOf(read.selStart, read.selEnd)
         val b = maxOf(read.selStart, read.selEnd)
         if (a < 0 || b > read.text.length) return

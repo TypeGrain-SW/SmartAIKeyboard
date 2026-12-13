@@ -20,26 +20,60 @@ class ExpectedField {
     private var composingEnd = -1
     /** False when which text is composing is not known: an insert that replaces it cannot be worked out. */
     private var composingKnown = true
+    /**
+     * The field as last known, before Delete key events ([rawDeletes] of them) whose result the editor
+     * tells ([deleteKey]); null when the text is known, or not known for another reason.
+     */
+    private var deletedFrom: FieldState? = null
+    private var rawDeletes = 0
 
     /** The field as the keyboard's edits leave it; null when not known. */
     val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
 
+    /** The composing text as the keyboard's edits leave it, start to end; null for none, or when that is not known ([composingKnownNow]). */
+    val composing: Pair<Int, Int>? get() = if (composingKnown && composingStart >= 0) composingStart to composingEnd else null
+
+    /** Whether [composing] is known. */
+    val composingKnownNow: Boolean get() = composingKnown
+
     /** A new field: its text not read yet, nothing of it composing (the system finishes that with the old connection). */
     fun fieldStarted() {
         text = null
+        deletedFrom = null
         noComposing()
         composingKnown = true
     }
 
     /**
-     * The field was read whole as [read]; null when it could not be. Which text is composing stays
-     * known only when the text read is what was expected: the editor did what the keyboard sent (a
-     * selection the user moved leaves the composing text where it was).
+     * Whether [read] is what the Delete key events sent since the field was last known can leave: at
+     * most one character (as the eye sees it: an emoji, a letter with its accent) each, right before
+     * the cursor, and nothing else changed (#381). A field the app changed meanwhile (its Send button
+     * cleared it and it put text of its own) is not, nor a field found empty: the app's Send may have
+     * emptied it as well as the keys.
+     */
+    fun explains(read: FieldState): Boolean {
+        val base = deletedFrom ?: return false
+        if (read.text.isEmpty() && base.text.isNotEmpty()) return false
+        if (base.selStart != base.selEnd || read.selStart != read.selEnd) return false
+        val end = base.selEnd
+        val start = end - (base.text.length - read.text.length)
+        if (start < 0 || start > end || read.selStart != start) return false
+        if (!base.text.regionMatches(0, read.text, 0, start) || !base.text.regionMatches(end, read.text, start, read.text.length - start)) return false
+        return characters(base.text.substring(start, end)) <= rawDeletes
+    }
+
+    /**
+     * The field was read whole as [read]; null when it could not be. Composing text stays known only
+     * when the text read is what was expected: the editor did what the keyboard sent (a selection the
+     * user moved leaves the composing text where it was). None stays none, as for [unknown]: composing
+     * text the app made of its own is not the keyboard's to model, and an edit that went into it shows
+     * at the next read, which then restarts the history.
      */
     fun read(read: FieldState?) {
         val expected = state
-        if (expected != null && read?.text != expected.text) composingKnown = false
+        if (expected != null && read?.text != expected.text && composingStart >= 0) composingKnown = false
         text = read?.text
+        deletedFrom = null
         if (read != null) {
             selStart = read.selStart
             selEnd = read.selEnd
@@ -54,6 +88,7 @@ class ExpectedField {
     fun composed(inserted: CharSequence?, newCursorPosition: Int) = replace(inserted, newCursorPosition, composing = true)
 
     private fun replace(inserted: CharSequence?, newCursorPosition: Int, composing: Boolean) {
+        deletedFrom = null
         val old = text
         if (old == null || !composingKnown || newCursorPosition != 1) {
             // Where it went is not known; any composing text before it is gone, and new composing text is somewhere.
@@ -138,24 +173,34 @@ class ExpectedField {
      * Delete sent as a key event, which the editor handles its own way. Known only for a selection with
      * nothing composing (the selection goes) and for the start of the field with nothing selected
      * (nothing goes): otherwise how much goes (an accent, a letter, an emoji, a whole mention in a chat
-     * app) is the editor's to tell.
+     * app) is the editor's to tell. The read after it is checked against the field before ([explains]).
      */
     fun deleteKey() {
-        val old = text ?: return unknown()
+        val old = text
         if (!composingKnown || composingStart >= 0) return unknown()
+        if (old == null) {
+            if (deletedFrom == null) return unknown()
+            rawDeletes++
+            return
+        }
         when {
             selStart != selEnd -> {
                 text = old.substring(0, selStart) + old.substring(selEnd)
                 selEnd = selStart
             }
             selStart == 0 -> Unit
-            else -> unknown()
+            else -> {
+                val before = state
+                unknown()
+                deletedFrom = before
+                rawDeletes = 1
+            }
         }
     }
 
     /** setSelection([start], [end]); one outside the text the editor ignores. */
     fun selectionSet(start: Int, end: Int) {
-        val now = text ?: return
+        val now = text ?: run { deletedFrom = null; return }
         if (start < 0 || end < 0 || start > now.length || end > now.length) return unknown()
         selStart = minOf(start, end)
         selEnd = maxOf(start, end)
@@ -167,7 +212,7 @@ class ExpectedField {
      * editor pastes it. Anything else is not known.
      */
     fun contextMenuAction(id: Int, pasted: String? = null) {
-        val now = text ?: return if (id == android.R.id.selectAll || id == android.R.id.copy) Unit else unknown()
+        val now = text ?: return if (id == android.R.id.copy) Unit else unknown()
         when (id) {
             android.R.id.selectAll -> {
                 selStart = 0
@@ -188,6 +233,7 @@ class ExpectedField {
     /** An edit whose result is not known here. Composing text the editor had stays unknown; none stays none. */
     fun unknown() {
         text = null
+        deletedFrom = null
         if (composingStart >= 0) composingKnown = false
     }
 
@@ -197,6 +243,16 @@ class ExpectedField {
     }
 
     private companion object {
+        /** How many characters as the eye sees them [s] holds (an emoji, a letter with its accent are one each). */
+        fun characters(s: String): Int {
+            if (s.isEmpty()) return 0
+            val it = java.text.BreakIterator.getCharacterInstance()
+            it.setText(s)
+            var count = 0
+            while (it.next() != java.text.BreakIterator.DONE) count++
+            return count
+        }
+
         /** Where the [count] code points before [at] start in [s]; null at a lone surrogate, which the editor will not delete. */
         fun codePointsBack(s: String, at: Int, count: Int): Int? {
             var i = at

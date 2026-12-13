@@ -200,6 +200,7 @@ class CursorTextTest {
         val editor = Editor("unused", "unused")
         var arounds = 0
         val around = { arounds++; CursorText.Around("glorp snibbet blim", 6, 13) }
+        text.learnSurrounding { true }
         text.during {
             assertEquals("p ", text.before(2, editor.readBefore, around))
             assertEquals(" blim", text.after(10, editor.readAfter, around))
@@ -214,6 +215,25 @@ class CursorTextTest {
         text.during { text.before(2, editor.readBefore, around) }
         assertEquals("no selection: read as before", 1, arounds)
         assertEquals(1, editor.reads)
+    }
+
+    @Test
+    fun `an editor that gives no surrounding text is not asked for it in a key`() {
+        val text = CursorText { true }
+        val editor = Editor("glorp ", "")
+        var arounds = 0
+        val around = { arounds++; CursorText.Around("glorp snibbet", 6, 13) }
+        text.during { text.before(2, editor.readBefore, around) }
+        assertEquals("not found out yet: a key does not try it", 0, arounds)
+        text.during { text.learnSurrounding { error("only between keys") } }
+        text.learnSurrounding { false }
+        text.during { text.before(2, editor.readBefore, around) }
+        assertEquals(0, arounds)
+        // Found out again in another app.
+        text.fieldStarted("org.example.other")
+        text.learnSurrounding { true }
+        text.during { assertEquals("p ", text.before(2, editor.readBefore, around)) }
+        assertEquals(1, arounds)
     }
 
     @Test

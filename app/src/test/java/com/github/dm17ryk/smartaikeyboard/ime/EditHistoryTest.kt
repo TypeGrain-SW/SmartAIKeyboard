@@ -44,6 +44,43 @@ class EditHistoryTest {
     }
 
     @Test
+    fun `the change undone is the one made, wherever the cursor went since`() {
+        // An "a" typed before an "a", then a tap after both: the typed one goes, the one there stays.
+        history.observe(FieldState("a", 0, 0))
+        history.observe(FieldState("aa", 1, 1))
+        history.observe(FieldState("aa", 2, 2))
+        assertEquals(TextChange(0, 1, ""), history.undo()!!.change)
+        assertEquals(TextChange(0, 0, "a"), history.redo()!!.change)
+        // Forward Delete between two "a"s, then a tap at the start: it comes back where it was.
+        history.clear()
+        history.observe(FieldState("aa", 1, 1))
+        history.observe(FieldState("a", 1, 1))
+        history.observe(FieldState("a", 0, 0))
+        assertEquals(TextChange(1, 1, "a"), history.undo()!!.change)
+        // A word typed before the same letters, then a tap at the end: the typed word goes.
+        history.clear()
+        history.observe(FieldState("ab", 0, 0))
+        history.observe(FieldState("aab", 1, 1))
+        history.observe(FieldState("abab", 2, 2))
+        history.observe(FieldState("abab", 4, 4))
+        assertEquals(TextChange(0, 2, ""), history.undo()!!.change)
+        assertEquals(TextChange(0, 0, "ab"), history.redo()!!.change)
+    }
+
+    @Test
+    fun `a change not checked against what the keyboard sent is not an undo step`() {
+        history.observe(FieldState("snibbet!", 8, 8))
+        // A Delete key event, then the app's Send and text of its own before the read.
+        history.observe(FieldState("plonk", 5, 5), expected = null)
+        assertFalse("the sent text is not an undo step", history.canUndo)
+        assertEquals("plonk", history.present?.text)
+        // Unchanged text, not checked either, keeps the history.
+        history.observe(FieldState("plonk zib", 9, 9))
+        history.observe(FieldState("plonk zib", 3, 3), expected = null)
+        assertTrue(history.canUndo)
+    }
+
+    @Test
     fun `nothing to undo or redo in a new field`() {
         assertFalse(history.canUndo)
         assertFalse(history.canRedo)
@@ -236,15 +273,15 @@ class EditHistoryTest {
     }
 
     @Test
-    fun `text the app put in is a step of its own, text it took away starts afresh`() {
+    fun `text the app put in or took away starts afresh`() {
         see("")
         typeEach("", "glorp ")
-        // The keyboard typed "s"; the app put an emoji in before it.
+        // The keyboard typed "s"; the app put an emoji in before it: never taken away by Undo (#381).
         history.observe(FieldState("glorp 🦄s", 9, 9), expected = FieldState("glorp s", 7, 7))
+        assertFalse(history.canUndo)
         history.observe(FieldState("glorp 🦄sn", 10, 10))
-        assertEquals("nothing typed after it joins it", "glorp 🦄s", undo())
-        assertEquals("what the app put in is a step, with the keyboard's edits since the read before", "glorp ", undo())
-        redo()
+        assertEquals("glorp 🦄s", undo())
+        assertFalse(history.canUndo)
         redo()
         // The app took text away: it never comes back.
         history.observe(FieldState("p 🦄sn", 6, 6), expected = FieldState("glorp 🦄sn", 10, 10))

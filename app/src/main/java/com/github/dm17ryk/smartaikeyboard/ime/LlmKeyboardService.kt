@@ -159,15 +159,8 @@ class LlmKeyboardService : InputMethodService() {
     private val connection: InputConnection?
         get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText) }
 
-    /**
-     * The text the editor's Paste puts in: the clipboard's items as text, one per line, as an EditText
-     * pastes them (#367). An editor that pastes it otherwise (styled, filtered) is found out by the read
-     * after it, and the history starts afresh there; null when the clipboard holds no text.
-     */
-    private fun pasteText(): String? {
-        val clip = clipboard?.primaryClip?.takeIf { it.itemCount > 0 } ?: return null
-        return (0 until clip.itemCount).joinToString("\n") { clip.getItemAt(it).coerceToText(this).toString() }
-    }
+    /** The text the editor's Paste puts in, when known; see [pastedText]. */
+    private fun pasteText(): String? = pastedText(clipboard?.primaryClip)
 
     /** The field's own undo history (#367), for the toolbar's Undo and Redo; see [EditHistory]. */
     private val history = EditHistory()
@@ -204,8 +197,17 @@ class LlmKeyboardService : InputMethodService() {
     /** The correction Undo would take back ([AutocorrectSession.correctionToken]), and the field right after it; see [bindCorrection]. */
     private var boundCorrection: Any? = null
     private var correctionField: FieldState? = null
-    /** The composing text the editor last reported (onUpdateSelection's candidates); null for none. */
-    private var reportedComposing: Pair<Int, Int>? = null
+    /**
+     * The editor's last report (onUpdateSelection's candidates) showed composing text the keyboard did
+     * not put there: not where its own edits had left theirs ([expected]) when the report came, or, when
+     * that was not known, not as long as the word being typed. Undo writes nothing then, and the history
+     * stays as it is. Its edit names the text to replace as composing text ([stepTo]), but an editor that
+     * keeps its own (it ignores finishComposingText) may ignore that too, and an editor in another app
+     * says yes to both whatever it did: the replacement would go in place of that composing text. It
+     * holds until the next report, whatever the keyboard sent since: an edit that changed nothing (Select
+     * All of what is selected) gets none (#381).
+     */
+    private var composingNotOurs = false
 
     /**
      * Every edit sent through [connection] comes here first: the reported selection is out of date
@@ -309,8 +311,9 @@ class LlmKeyboardService : InputMethodService() {
     private fun selectionHolds(state: FieldState): Boolean {
         if (state.selStart == state.selEnd) return true
         // A key that read nothing yet (a digit) reads the text around the cursor now, the selection
-        // with it: the key's own reads after its edit are served from that (#345).
-        if (cursorText.selectedRead == null && cursorText.unedited) connection?.getTextBeforeCursor(1, 0)
+        // with it, where the editor gives that in one read: the key's own reads after its edit are
+        // served from it (#345). Where it does not, nothing more is read here.
+        if (cursorText.selectedRead == null && cursorText.unedited) (connection as? EditTrackingConnection)?.readAround()
         val selected = cursorText.selectedRead ?: connection?.getSelectedText(0)?.toString()
         return selected == state.text.substring(state.selStart, state.selEnd)
     }
@@ -950,7 +953,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        cursorText.fieldStarted()
+        cursorText.fieldStarted(attribute?.packageName)
         emojiJustInserted = false
         justSwapped = false
         session.reset()
@@ -1056,6 +1059,8 @@ class LlmKeyboardService : InputMethodService() {
         val after = if (before == null) null else ic.getTextAfterCursor(if (historyAllowed) EditHistory.MAX_CHARS else FIELD_TEXT_CHARS / 4, 0)
         val state = if (historyAllowed) fieldState(ic, before, after) else null
         if (historyAllowed) noteHistory(state)
+        // Between keys, once for an app: whether a key can read the selection with the text around it in one (#345).
+        if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
         if (!learns || before == null) return
         // The field read whole, a selection in it included; else the text on each side of the selection,
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
@@ -1096,7 +1101,7 @@ class LlmKeyboardService : InputMethodService() {
         historyBoundary = false
         editedSinceRead = false
         historyUnsure = false
-        reportedComposing = null
+        composingNotOurs = false
         expected.fieldStarted()
         // The field as it starts is what Undo goes back to: read before the first key's edit at the latest.
         readOwed = historyAllowed
@@ -1154,7 +1159,8 @@ class LlmKeyboardService : InputMethodService() {
             historyUnsure = false
             history.clear()
         }
-        if (state == null) history.clear() else history.observe(state, expected.state, stepEnds)
+        // A field Delete key events may have left is taken as the keyboard's only when they can explain it.
+        if (state == null) history.clear() else history.observe(state, expected.state ?: state.takeIf(expected::explains), stepEnds)
         expected.read(state)
         editedSinceRead = false
         updateUndoButtons()
@@ -1199,7 +1205,7 @@ class LlmKeyboardService : InputMethodService() {
         applyingHistory = true
         val what = try {
             takeFieldSnapshot()
-            if (composingNotOurs()) "composing" else tap(ic)
+            if (composingNotOurs) "composing" else tap(ic)
         } finally {
             applyingHistory = false
         }
@@ -1214,17 +1220,6 @@ class LlmKeyboardService : InputMethodService() {
         return what
     }
 
-    /**
-     * The editor reported composing text the keyboard did not put there: none is being typed, or not
-     * that much, and nothing was sent since the report. Undo writes nothing then, and the history stays
-     * as it is. Its edit names the text to replace as composing text ([stepTo]), but an editor that keeps
-     * its own (it ignores finishComposingText) may ignore that too, and an editor in another app says
-     * yes to both whatever it did: the replacement would go in place of that composing text.
-     */
-    private fun composingNotOurs(): Boolean {
-        val (start, end) = reportedComposing ?: return false
-        return selectionFresh && end - start != session.currentWord.length
-    }
 
     /**
      * After Undo or Redo the learner's view of the field ([fieldText]) follows what it now holds, so
@@ -1330,11 +1325,13 @@ class LlmKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        reportedComposing = if (candidatesStart >= 0 && candidatesEnd >= 0 && candidatesStart != candidatesEnd) {
+        val reported = if (candidatesStart >= 0 && candidatesEnd >= 0 && candidatesStart != candidatesEnd) {
             minOf(candidatesStart, candidatesEnd) to maxOf(candidatesStart, candidatesEnd)
         } else {
             null
         }
+        composingNotOurs = reported != null &&
+            if (expected.composingKnownNow) reported != expected.composing else reported.second - reported.first != session.currentWord.length
         // The text changed, maybe by the app itself: read it again, once for everything below (#345).
         cursorText.forget()
         // A step of the undo history (#367) ends here when text is selected (a key types over it) or the

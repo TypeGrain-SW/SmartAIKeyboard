@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Looper
 import android.text.InputFilter
 import android.text.InputType
@@ -36,6 +37,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -555,17 +557,20 @@ class UndoRedoTest {
     }
 
     @Test
-    fun `text the app puts in itself is a step of its own, text it takes away starts afresh`() {
+    fun `text the app puts in itself is never taken back, text it takes away starts afresh`() {
         start()
         type("glorp ")
-        // The app's own emoji picker puts one in at the cursor.
+        // The app's own emoji picker puts one in at the cursor: it cannot be told from a draft the app
+        // put back after sending, so Undo never takes it away, and goes back no further (#381).
         field.text.insert(field.selectionEnd, "🦄")
         settle()
         type("snibbet ")
         tapUndo()
         assertEquals("glorp 🦄", text())
+        assertFalse(undoButton().isEnabled)
         tapUndo()
-        assertEquals("glorp ", text())
+        assertEquals("glorp 🦄", text())
+        type("blim ")
         // The app takes text away (its own formatting, a limit): what it took never comes back.
         field.text.delete(0, 2)
         settle()
@@ -912,6 +917,72 @@ class UndoRedoTest {
         tapUndo()
         assertEquals("a", text())
         assertTrue("the styled letter stays", field.text.getSpans(0, 1, ForegroundColorSpan::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `undo of a letter typed before the same letter takes back the typed one after a tap elsewhere`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "a")
+        field.text.setSpan(ForegroundColorSpan(Color.RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        field.setSelection(0)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(text = "a"))
+        field.setSelection(2) // a tap after both
+        settle()
+        tapUndo()
+        assertEquals("a", text())
+        assertTrue("the styled letter stays", field.text.getSpans(0, 1, ForegroundColorSpan::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `a Delete key event, then the app's Send and text of its own, does not bring the message back`() {
+        start()
+        openField(NO_SUGGESTIONS, editor = { KeyEventEditor(it) })
+        type("glorp snibbet!")
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        field.setText("plonk") // the app sends and puts its own text in before the keyboard reads the field
+        field.setSelection(5)
+        settle()
+        repeat(3) {
+            tapUndo()
+            assertFalse("the sent message does not come back: ${text()}", "glorp" in text())
+        }
+    }
+
+    @Test
+    fun `Delete key events letter by letter are an undo step`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "glorp snibbet", editor = { KeyEventEditor(it) })
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("glorp snibb", text())
+        tapUndo()
+        assertEquals("glorp snibbet", text())
+    }
+
+    @Test
+    fun `undo writes nothing over the app's composing text after a Select All that changed nothing`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "plimbo", editor = { ComposingIgnoringEditor(it) })
+        press(DynamicKeyboardView.KeyEvent(text = "🦄"))
+        field.selectAll()
+        settle()
+        markComposingAndReport(0, 6)
+        call("editAction", EditAction.SELECT_ALL) // all of it is selected already: no report comes
+        idle()
+        tapUndo()
+        assertEquals("plimbo🦄", text())
+    }
+
+    @Test
+    fun `the text a paste puts in is known only for plain text of a size the history keeps`() {
+        assertEquals("plonk", pastedText(ClipData.newPlainText("", "plonk")))
+        val two = ClipData.newPlainText("", "plonk").apply { addItem(ClipData.Item("зиб")) }
+        assertEquals("plonk\nзиб", pastedText(two))
+        // A file is never read here: it may be big, and the editor may take it as an attachment.
+        assertNull(pastedText(ClipData.newRawUri("", Uri.parse("content://org.example.files/big.txt"))))
+        assertNull(pastedText(ClipData.newPlainText("", "z".repeat(EditHistory.MAX_CHARS + 1))))
+        assertNull(pastedText(null))
     }
 
     @Test

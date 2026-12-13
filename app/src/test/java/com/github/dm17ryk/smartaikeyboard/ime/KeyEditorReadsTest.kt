@@ -164,6 +164,33 @@ class KeyEditorReadsTest {
     }
 
     @Test
+    fun `a digit typed over a selection in an editor that gives no surrounding text reads the editor at most twice`() {
+        editor.surrounding = false
+        // A field of another app: what the last one gave is not taken for this one's.
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            packageName = "org.example.notes"
+        }
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        idle()
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('1'))
+        val reads = editor.reads
+        val kinds = editor.kinds.toList()
+        idle()
+        assertEquals("Hello 1", field.text.toString())
+        assertTrue("reads: $kinds", reads <= MAX_READS_PER_KEY)
+    }
+
+    @Test
     fun `a selection report reads the editor at most once`() {
         type("Hello there")
         val counted = ArrayList<Int>()
@@ -347,15 +374,29 @@ class KeyEditorReadsTest {
     /** The editor's InputConnection, with every read counted. */
     class CountingConnection(target: InputConnection) : InputConnectionWrapper(target, true) {
         var reads = 0
+            set(value) {
+                field = value
+                if (value == 0) kinds.clear()
+            }
+        /** What was read, in order, since [reads] was last set to 0. */
+        val kinds = ArrayList<String>()
 
-        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextBeforeCursor(n, flags) }
-        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextAfterCursor(n, flags) }
-        override fun getSelectedText(flags: Int): CharSequence? { reads++; return super.getSelectedText(flags) }
-        override fun getCursorCapsMode(reqModes: Int): Int { reads++; return super.getCursorCapsMode(reqModes) }
-        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? { reads++; return super.getExtractedText(request, flags) }
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+        private fun count(kind: String) {
             reads++
-            return super.getSurroundingText(beforeLength, afterLength, flags)
+            kinds.add(kind)
+        }
+
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { count("before"); return super.getTextBeforeCursor(n, flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { count("after"); return super.getTextAfterCursor(n, flags) }
+        override fun getSelectedText(flags: Int): CharSequence? { count("selected"); return super.getSelectedText(flags) }
+        override fun getCursorCapsMode(reqModes: Int): Int { count("caps"); return super.getCursorCapsMode(reqModes) }
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? { count("extracted"); return super.getExtractedText(request, flags) }
+        /** False for an editor that gives no getSurroundingText (it answers null). */
+        var surrounding = true
+
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+            count("surrounding")
+            return if (surrounding) super.getSurroundingText(beforeLength, afterLength, flags) else null
         }
     }
 

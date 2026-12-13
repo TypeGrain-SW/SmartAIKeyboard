@@ -2,7 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -22,6 +24,42 @@ class ExpectedFieldTest {
         read("")
         field.committed("x", 1)
         assertEquals(FieldState("x", 1, 1), field.state)
+    }
+
+    @Test
+    fun `a read after Delete key events is theirs only when they can explain it`() {
+        field.fieldStarted()
+        read("sent snibbet!")
+        field.deleteKey()
+        assertNull("how much a Delete key event takes is the editor's to tell", field.state)
+        assertTrue(field.explains(FieldState("sent snibbet", 12, 12)))
+        assertTrue("the editor took nothing", field.explains(FieldState("sent snibbet!", 13, 13)))
+        assertFalse("two characters for one Delete", field.explains(FieldState("sent snibbe", 11, 11)))
+        assertFalse("the app sent the text and put its own in", field.explains(FieldState("plonk", 5, 5)))
+        assertFalse("emptied: the app's Send", field.explains(FieldState("", 0, 0)))
+        assertFalse("the cursor elsewhere", field.explains(FieldState("sent snibbet", 3, 3)))
+        field.deleteKey()
+        assertTrue(field.explains(FieldState("sent snibbe", 11, 11)))
+        // An emoji, a Hebrew letter with its point: one character each.
+        read("שָׁ🦄")
+        field.deleteKey()
+        assertTrue(field.explains(FieldState("שָׁ", 3, 3)))
+        field.deleteKey()
+        assertFalse("a field found empty may be the app's Send as well", field.explains(FieldState("", 0, 0)))
+        // Anything else sent meanwhile: not known at all.
+        read("glorp")
+        field.deleteKey()
+        field.selectionSet(0, 0)
+        assertFalse(field.explains(FieldState("glor", 4, 4)))
+        read("glorp")
+        field.deleteKey()
+        field.committed("x", 1)
+        assertFalse(field.explains(FieldState("glox", 4, 4)))
+        // A read starts it again.
+        read("glorp")
+        field.deleteKey()
+        read("glor")
+        assertFalse(field.explains(FieldState("glo", 3, 3)))
     }
 
     @Test

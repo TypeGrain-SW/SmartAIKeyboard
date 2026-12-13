@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.ClipData
 import android.os.Build
 import android.view.KeyEvent
 import android.view.inputmethod.CompletionInfo
@@ -69,6 +70,15 @@ class EditTrackingConnection(
     override fun getCursorCapsMode(reqModes: Int): Int =
         cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }, { read { super.getCursorCapsMode(reqModes) } }, ::around)
 
+    /**
+     * With text selected, before this key's first edit: the selected text and the text around it, in one
+     * read, for this key's readers ([CursorText.readAround]); nothing is read where that cannot be had.
+     */
+    fun readAround() = cursorText.readAround(::around)
+
+    /** Whether the editor gives the text around the cursor in one read ([around]); asks it, once for an app ([CursorText.learnSurrounding]). */
+    fun learnSurrounding() = cursorText.learnSurrounding { around() != null }
+
     /** The selected text with the text on both sides of it, in one read (Android 12 and up); null before that or when the editor gives none. */
     private fun around(): CursorText.Around? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
@@ -103,6 +113,20 @@ class EditTrackingConnection(
             }
         }
     }
+}
+
+/**
+ * The text a Paste of [clip] puts in: its items as text, one per line, as an EditText pastes them
+ * (#367). An editor that pastes it otherwise (styled, filtered) is found out by the read after it, and
+ * the history starts afresh there. Null, not known, when an item is not plain text (a file or a link
+ * the editor would open itself: never read here, it may be big) or the text is longer than the history
+ * keeps (#381).
+ */
+internal fun pastedText(clip: ClipData?): String? {
+    if (clip == null || clip.itemCount == 0) return null
+    val items = (0 until clip.itemCount).map { clip.getItemAt(it).text ?: return null }
+    if (items.sumOf { it.length } + items.size > EditHistory.MAX_CHARS) return null
+    return items.joinToString("\n")
 }
 
 /** A key event sent to the editor: plain Delete is worked out where it can be ([ExpectedField.deleteKey]); any other key may change anything. */
