@@ -99,6 +99,11 @@ enum class KeyboardScreen(
         legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
     LARGE_LAYOUT_PRESET_HE("large_layout_preset_he", language = "he", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
         legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The same with Shift on: its capitals, the largest letters, moved down like the standard layout's. */
+    LARGE_LAYOUT_CAPS_EN("large_layout_caps_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_CAPS_RU("large_layout_caps_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -143,6 +148,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD, KeyboardScreen.LARGE_DIGITS -> keyboard.showDigits()
             KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
+            KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU -> {
+                keyboard.keyboardView.setAutoShift(true)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            }
             KeyboardScreen.TOOLS -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
@@ -256,6 +265,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             // in the largest font, and on a phone turned and a large tablet turned, where the standard layout stays.
             val largeLayout = listOf(
                 KeyboardScreen.LARGE_LAYOUT_EN, KeyboardScreen.LARGE_LAYOUT_RU, KeyboardScreen.LARGE_LAYOUT_PRESET_EN, KeyboardScreen.LARGE_LAYOUT_PRESET_RU,
+                KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU,
             ).map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
                 listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE).map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
                 listOf(Look.DARK, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, Device.PHONE, it) } +

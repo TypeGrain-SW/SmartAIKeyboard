@@ -162,7 +162,7 @@ internal class KeyLegend(
      * Measures [fit] for a key [w] x [h] px whose face's centre is [faceDy] px below the key's centre,
      * the label centred on the face, leaving [gap] px between label and hint. A form [isCapital] is
      * drawn lower by twice the height capitals have over small letters (the label is centred, so it
-     * moves by half of its top padding). The corner is where its layout params put it: its own layout
+     * moves by half of its top padding; a label drawn lower ([labelDrop]) is moved down by as much). The corner is where its layout params put it: its own layout
      * may not have caught up with them yet.
      */
     fun measure(w: Int, h: Int, faceDy: Float, gap: Float, isCapital: (String) -> Boolean) {
@@ -181,8 +181,10 @@ internal class KeyLegend(
         // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
         val lineHeight = metrics.descent - metrics.ascent
         val lines = forms.map { form ->
-            // A label drawn lower (#387) is held to its letters' own height: as far above and below its centre as they reach.
-            val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r) else lineHeight
+            // A label drawn lower (#387) is held to its letters' own height: as far above and below its centre as
+            // they reach, a capital moved down by its drop included (it may not reach into the key's lip).
+            val lower = if (isCapital(form)) drop.toFloat() else 0f
+            val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
             paint.measureText(form) to height
         }
         val centered = KeyFit(
@@ -192,7 +194,7 @@ internal class KeyLegend(
             // A label drawn lower keeps as much room under it as above it, inside the key.
             boxShare = minOf(
                 KeyFit.boxShare(w * (1f - 2f * sideMargin) + BOX_SLACK_PX, h - 2f * labelDrop + BOX_SLACK_PX, lines),
-                if (labelDrop > 0f) lineBoxShare(paint, h, drop, isCapital) else Float.MAX_VALUE,
+                if (labelDrop > 0f) lineBoxShare(paint, h) else Float.MAX_VALUE,
             ),
         )
         val corner = corner ?: run { fit = centered; return }
@@ -223,29 +225,29 @@ internal class KeyLegend(
     }
 
     /**
-     * Twice the farthest [form]'s letters reach above or below the centre of its line in [paint]: the
-     * height it needs, centred, to stay inside a key.
-     */
-    /**
      * The largest share of their size the forms' lines fit the label's view [h] px high at, laid out as
      * the view lays them out: a fallback font's taller line counts (#387, Hebrew). A line taller than its
      * view is no longer centred in it, so a label held only to its letters' height would be drawn higher.
-     * A capital's top padding ([drop] twice) takes from the view's height.
+     * Such a label's capital is moved down, not padded, so it has the view's whole height too.
      */
-    private fun lineBoxShare(paint: Paint, h: Int, drop: Int, isCapital: (String) -> Boolean): Float {
+    private fun lineBoxShare(paint: Paint, h: Int): Float {
         val text = TextPaint(paint)
         return forms.minOfOrNull { form ->
             val width = kotlin.math.ceil(text.measureText(form)).toInt().coerceAtLeast(1)
             val builder = StaticLayout.Builder.obtain(form, 0, form.length, text, width).setIncludePad(main.includeFontPadding)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(main.isFallbackLineSpacing)
-            val needed = builder.build().height + if (isCapital(form)) 2f * drop else 0f
+            val needed = builder.build().height.toFloat()
             if (needed > 0f) (h + BOX_SLACK_PX) / needed else Float.MAX_VALUE
         } ?: Float.MAX_VALUE
     }
 
-    private fun glyphHeight(paint: Paint, form: String, metrics: Paint.FontMetrics, r: Rect): Float {
+    /**
+     * Twice the farthest [form]'s letters, drawn [lower] px below their line's place, reach above or below
+     * the centre of its line in [paint]: the height it needs, centred, to stay inside a key.
+     */
+    private fun glyphHeight(paint: Paint, form: String, metrics: Paint.FontMetrics, r: Rect, lower: Float): Float {
         paint.getTextBounds(form, 0, form.length, r)
-        val baseline = -(metrics.descent - metrics.ascent) / 2 - metrics.ascent
+        val baseline = lower - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
         return 2f * maxOf(-(baseline + r.top), baseline + r.bottom)
     }
 

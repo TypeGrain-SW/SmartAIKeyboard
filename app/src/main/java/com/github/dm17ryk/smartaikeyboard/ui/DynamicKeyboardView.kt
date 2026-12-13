@@ -362,6 +362,8 @@ class DynamicKeyboardView(
     private val letterViews = mutableListOf<LetterViews>()
     /** Every key label of the page, fitted to one size clear of the corner hints (#266). */
     private val legends = mutableListOf<KeyLegend>()
+    /** The labels of the large keys layout (#387) and how far down each capital is moved now, in px ([dropCapital]). */
+    private val capitalShift = HashMap<TextView, Int>()
     private val specialTextButtons = mutableMapOf<SpecialKey, Button>()
     private val specialIconButtons = mutableMapOf<SpecialKey, AppCompatImageButton>()
 
@@ -553,6 +555,7 @@ class DynamicKeyboardView(
         container.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         letterViews.clear()
         legends.clear()
+        capitalShift.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
         spaceBar = null
@@ -756,7 +759,11 @@ class DynamicKeyboardView(
         // A large key's label (#387) sits a little lower, under its corner hint.
         val labelDrop = large?.labelDropPx ?: 0f
         tvMain.translationY = labelDrop
-        cap.onFaceMoved = { dy -> tvMain.translationY = dy + labelDrop; corner?.translationY = dy - cap.restingFaceOffset() }
+        if (large != null) capitalShift[tvMain] = 0
+        cap.onFaceMoved = { dy ->
+            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)
+            corner?.translationY = dy - cap.restingFaceOffset()
+        }
 
         // The hint as written and as Shift shows it (a letter becomes a capital).
         val hintForms = altHintRaw?.takeIf { tvAlt != null }?.let { listOf(it, toUpper(it)).distinct() }.orEmpty()
@@ -1137,7 +1144,10 @@ class DynamicKeyboardView(
     private fun dropCapital(tv: TextView) {
         val shown = tv.text.toString()
         val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
-        tv.setPadding(0, 2 * drop, 0, 0)
+        // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
+        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
+        tv.translationY += drop - shift
+        capitalShift[tv] = drop
     }
 
     /** [block] run on [cap] as if drawn [w] x [h] px: a drawable gets its bounds only when drawn. */
