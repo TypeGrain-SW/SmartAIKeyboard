@@ -12,6 +12,7 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
@@ -49,9 +50,9 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     /** When the entrance was asked to play, and when its first frame came (0: not yet). */
     private var playAt = 0L
     private var startAt = 0L
-    /** The frames it has drawn. */
+    /** Animator updates, including the initial value delivered by start() before another draw. */
     private var frames = 0
-    /** When the safety net is due ([limitMs]), to tell how late it ran. */
+    /** When the safety net is due, to tell how late it ran. */
     private var dueAt = 0L
 
     /** How many entrances have ended, by any path (for tests: each must end exactly once). */
@@ -59,11 +60,11 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         private set
 
     /**
-     * What an entrance that did not end by itself in time ([limitMs]) and was ended there looked like
+     * What an entrance that did not end by itself in time looked like
      * (#286, #331): numbers and switches only, never any text.
      */
     data class Stall(
-        /** `noFrame`: its first frame never came; `noEnd`: it started but did not finish. */
+        /** `noFrame` before pre-draw, `noSecondFrame` after just the initial update, `noEnd` otherwise. */
         val phase: String,
         val keys: Int,
         /** The animator's own state when it was ended. */
@@ -77,7 +78,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         val scale: Float,
         /** Milliseconds from the request to play to the first frame; null when no frame came. */
         val firstFrameMs: Long?,
-        /** The frames it drew. */
+        /** Animator updates before the safety net ended it. */
         val frames: Int,
         /** How long after its due time the safety net ran: the main thread was held up that long. */
         val lateMs: Long,
@@ -91,7 +92,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     }
 
     /**
-     * Told when an entrance did not end by itself in time ([limitMs]) and was ended there (#286). A first
+     * Told when the safety net ended an entrance (#286). A first
      * frame that never came while the keys could not be seen is ended quietly: it hid nothing (#331).
      */
     var onStalled: ((Stall) -> Unit)? = null
@@ -159,11 +160,21 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     /** The safety net: the entrance has not ended in time; it is ended now, and logged when it could be seen. */
     private fun limitReached() {
         val h = host ?: return
+        val now = SystemClock.uptimeMillis()
+        // Frames move the deadline forward without removing and posting a callback on every update.
+        if (now < dueAt) {
+            postWatchdog()
+            return
+        }
         val a = animator
         val attached = h.isAttachedToWindow
         val windowVisible = h.windowVisibility == View.VISIBLE
         val stall = Stall(
-            phase = if (a == null) "noFrame" else "noEnd",
+            phase = when {
+                a == null -> "noFrame"
+                frames == 1 -> "noSecondFrame"
+                else -> "noEnd"
+            },
             keys = keys.size,
             started = a?.isStarted == true,
             running = a?.isRunning == true,
@@ -173,7 +184,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             scale = scale,
             firstFrameMs = if (startAt > 0L) startAt - playAt else null,
             frames = frames,
-            lateMs = (SystemClock.uptimeMillis() - dueAt).coerceAtLeast(0L),
+            lateMs = now - dueAt,
         )
         // Before its first frame the keys are not hidden yet: a first frame that never came while they
         // could not be seen (out of the window, or the keyboard hidden) hid nothing, and is not a stall.
@@ -185,13 +196,23 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     private fun arm(ms: Long) {
         main.removeCallbacks(watchdog)
         dueAt = SystemClock.uptimeMillis() + ms
-        main.postDelayed(watchdog, ms)
+        postWatchdog()
+    }
+
+    /** A traversal barrier can outlive a missing vsync. Both deadlines must get past it (#394). */
+    private fun postWatchdog() {
+        val message = Message.obtain(main, watchdog)
+        message.isAsynchronous = true
+        main.sendMessageAtTime(message, dueAt)
     }
 
     private fun start(container: LinearLayout, stemColor: Int, rowCount: Int) {
         startAt = SystemClock.uptimeMillis().coerceAtLeast(1L)
         // The animation's own time counts from its first frame: one that came late is not a stall (#331).
-        arm(limitMs(EntranceTiming.totalMs(rowCount), scale))
+        val limitAt = startAt + limitMs(EntranceTiming.totalMs(rowCount), scale)
+        // start() can deliver the initial value and stay running without another update (#394).
+        // Once the keys are hidden, check for progress on the main handler, independent of frames.
+        arm(FRAME_TIMEOUT_MS)
         // Hidden only now, right before the first frame draws them: bare switches on a rising plate.
         keys.forEach { it.view.alpha = 0f }
         val p = SwitchPlate(stemColor)
@@ -215,6 +236,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             interpolator = LinearInterpolator()
             addUpdateListener {
                 frames++
+                dueAt = minOf(limitAt, SystemClock.uptimeMillis() + FRAME_TIMEOUT_MS)
                 val t = it.animatedFraction * total
                 frame(t, p, delays)
                 // One snap per frame at most, however many rows seated since the last one.
@@ -296,6 +318,9 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
 
         /** The snaps are softer than typing: one per row, and five rows in half a second. */
         const val SNAP_GAIN = 0.6f
+
+        /** Maximum silence between updates, regardless of the animator duration scale. */
+        private const val FRAME_TIMEOUT_MS = 100L
 
         /**
          * How long past its own length an entrance may take before it is ended: counted once from the

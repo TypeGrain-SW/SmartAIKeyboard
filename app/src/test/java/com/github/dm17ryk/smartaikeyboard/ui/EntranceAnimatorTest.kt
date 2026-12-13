@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.drawable.LayerDrawable
+import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
@@ -145,6 +146,60 @@ class EntranceAnimatorTest {
         assertEnded(ends = 1)
     }
 
+    /** #394: start() delivers one update in pre-draw, then no more arrive while the keys are hidden. */
+    @Test
+    fun `a missing second frame restores the keys within 100 ms and logs just once`() {
+        val background = keys.background
+        entrance.play(keys, Color.GRAY)
+        keys.viewTreeObserver.dispatchOnPreDraw()
+        animator().pause()
+        assertTrue(keyViews().any { it.alpha < 1f })
+
+        idleFor(100)
+        assertFalse("still waiting for a second frame: ${state()}", entrance.playing)
+        assertKeysWhole()
+        assertTrue("the switch plate is left behind", keys.background === background)
+        val stall = stalls.single()
+        assertEquals("noSecondFrame", stall.phase)
+        assertEquals(1, stall.frames)
+        assertEquals(0L, stall.lateMs)
+
+        idleFor(SETTLE_MS)
+        assertEquals(1, entrance.ends)
+        assertEquals(1, stalls.size)
+    }
+
+    /** #394: a traversal barrier stays in the queue if the next vsync never comes. */
+    @Test
+    fun `a sync barrier after the first update still lets the watchdog restore keys within 100 ms`() {
+        entrance.play(keys, Color.GRAY)
+        keys.viewTreeObserver.dispatchOnPreDraw()
+        animator().pause()
+        assertTrue(keyViews().any { it.alpha < 1f })
+
+        withSyncBarrierFor(100) {
+            assertFalse("watchdog blocked by the barrier: ${state()}", entrance.playing)
+            assertKeysWhole()
+            assertEquals("noSecondFrame", stalls.single().phase)
+            assertEquals(1, stalls.single().frames)
+        }
+        idleFor(SETTLE_MS)
+        assertEquals(1, entrance.ends)
+        assertEquals(1, stalls.size)
+    }
+
+    @Test
+    fun `a sync barrier before pre-draw still lets the hard limit end the entrance`() {
+        screen.removeView(keys)
+        idleFor(0)
+        entrance.play(keys, Color.GRAY)
+        assertTrue(entrance.playing)
+
+        withSyncBarrierFor(EntranceAnimator.limitMs(EntranceTiming.totalMs(ROWS), 1f)) {
+            assertEnded(ends = 1)
+        }
+    }
+
     /** An entrance that truly stops is ended by its limit, and the log says what it saw (#331). */
     @Test
     fun `an entrance that stops is ended and logged with its state`() {
@@ -236,6 +291,24 @@ class EntranceAnimatorTest {
             }
             addView(row, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+    }
+
+    /** Check the deadline while a real queue barrier still holds back an ordinary callback. */
+    private fun withSyncBarrierFor(ms: Long, checkDeadline: () -> Unit) {
+        val main = Looper.getMainLooper()
+        val queue = main.queue
+        val token = queue.javaClass.getMethod("postSyncBarrier").invoke(queue) as Int
+        var synchronousRan = false
+        try {
+            Handler(main).post { synchronousRan = true }
+            idleFor(ms)
+            assertFalse("the barrier let synchronous work through", synchronousRan)
+            checkDeadline()
+        } finally {
+            queue.javaClass.getMethod("removeSyncBarrier", Int::class.javaPrimitiveType).invoke(queue, token)
+        }
+        idleFor(0)
+        assertTrue("the synchronous callback never ran", synchronousRan)
     }
 
     /** Moves the clock [ms] on, a frame at a time: with the frames paused, each step brings the frame then due. */
