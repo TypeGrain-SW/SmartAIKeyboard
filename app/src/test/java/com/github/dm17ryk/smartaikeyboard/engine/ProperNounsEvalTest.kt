@@ -116,7 +116,7 @@ class ProperNounsEvalTest {
         const val MAX_WRONG_PER_MILLE = 5
         /**
          * At least this share (%) of the capitalised words after another word come back in the shipped
-         * languages (measured 77.8 and 42.7). Russian is lower: Tatoeba's most common name, Том, and its
+         * languages (measured 77.6 and 41.9). Russian is lower: Tatoeba's most common name, Том, and its
          * forms Тома and Тому (88 of the 370) are also ordinary words ("том", "тома", "тому назад"), so
          * they are never capitalised. Polite Вы and Бог are not names at all.
          */

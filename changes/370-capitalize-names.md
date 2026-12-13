@@ -12,6 +12,7 @@ Test:
 - Type `paris `, then press Delete right away: it goes back to `paris`. Type `paris ` again: it stays in lower case.
 - Type `в понедельник ` and `in english `: Russian stays `понедельник`, English becomes `English`.
 - Type `so do i. `: it becomes `so do I. `. Type `i.e. ` and `see youtube.com `: they stay in lower case.
+- Type `visit.london ` and `www.paris.com `: they stay in lower case. Type `it was paris. london is `: it becomes `it was Paris. London is `.
 - Turn off Settings > Typing > Capitalize names, type `paris `: it stays `paris`.
 
 Watch for:

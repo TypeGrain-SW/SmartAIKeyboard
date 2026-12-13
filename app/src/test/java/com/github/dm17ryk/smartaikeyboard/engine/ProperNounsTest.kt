@@ -104,6 +104,27 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `adjectives that are part of names are ordinary words on their own, only offered`() {
+        for (word in listOf("южную", "северную", "соединённых", "объединенных", "млечный", "полярную", "нобелевской")) {
+            val result = ru.correct(word, "на")
+            assertNull(word, result.autoCorrection)
+        }
+        for (word in listOf("new", "north", "western", "great", "pacific")) {
+            val auto = en.correct(word, "a").autoCorrection
+            assertTrue("$word -> $auto", auto == null || auto.first().isLowerCase())
+        }
+        assertTrue("Южную" in shownOnStrip(ru.correct("южную", "в")))
+        // Every form of these adjectives in the list is offered only (tools/make_proper_nouns.py, ADJECTIVE_STEMS).
+        val stems = Regex("^(южн|северн|западн|восточн|центральн|средн|верхн|нижн|ближн|дальн|нов|стар|велик|больш|мал|красн|бел|чёрн|черн|зелён|зелен|син|золот|свят)(ый|ий|ой|ая|яя|ую|юю|ое|ее|ого|его|ому|ему|ом|ем|ым|им|ых|их|ыми|ими)$")
+        val list = TestData.properNouns("ru")
+        val forms = File(TestData.moduleDir, "src/main/assets/names/ru.txt").readLines(Charsets.UTF_8)
+            .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(' ')[0] }
+        for (form in forms.filter { stems.matches(it.lowercase()) }) {
+            assertTrue("$form is put in by itself", list.lookup(form)!!.ambiguous)
+        }
+    }
+
+    @Test
     fun `a name that is also an ordinary word is offered on the strip`() {
         assertTrue("Turkey" in shownOnStrip(en.correct("turkey", "to")))
         assertTrue("Чили" in shownOnStrip(ru.correct("чили", "в")))
@@ -219,6 +240,20 @@ class ProperNounsTest {
         val (_, events) = typeEnglish("i.e. ")
         assertEquals(listOf(true), events.filter { it.first == "word" }.take(1).map { it.second["capitalized"] })
         assertEquals(1, events.count { it.first == "name_lowered" })
+    }
+
+    @Test
+    fun `a word glued to the period after a word is part of an address, never a name`() {
+        for (text in listOf("visit.london ", "www.paris.com ", "go to www.youtube.com now ")) {
+            assertEquals(text, typeEnglish(text).first)
+        }
+        val (_, events) = typeEnglish("visit.london ")
+        assertTrue(events.filter { it.first == "word" }.none { it.second["capitalized"] == true })
+    }
+
+    @Test
+    fun `a name after a period and a space is a name again`() {
+        assertEquals("it was Paris. London is ", typeEnglish("it was paris. london is ").first)
     }
 
     @Test

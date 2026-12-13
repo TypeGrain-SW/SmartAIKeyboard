@@ -31,6 +31,13 @@ How a word is judged:
   - The written form is the most frequent capital spelling.
   - DENY lists the words checked by hand that pass the counts but are ordinary words too often in
     everyday text (Tatoeba writes far more about "Tom" than about volumes, "тома").
+  - Adjectives and participles that are part of a name ("Южную Америку", "Северную Корею",
+    "Соединённых Штатов", "New York", "Great Britain") are ordinary words on their own ("на южную
+    сторону", "соединённых проводов", "a new car"): they are only offered, never put in by
+    themselves, whatever the counts. OFFER_ONLY lists them by hand; for Russian, ADJECTIVE_STEMS
+    (directions, colours, sizes, age) with any adjective ending, and ADJECTIVE_ENDING (endings only
+    adjectives and participles have) catch the other forms, except the names in KEEP_NAME
+    (a surname declined like an adjective: "Достоевского").
 
 Per-language rules need no code: English capitalises weekdays, months, languages and nationalities,
 and Tatoeba's English does too; Russian writes them in lower case, so they never qualify. German
@@ -56,6 +63,38 @@ DENY = {
         'тома',  # genitive of "том" (volume): "второго тома"
     },
 }
+
+# Words checked by hand that are part of names but ordinary words on their own: offered only.
+OFFER_ONLY = {
+    'en': {
+        'north', 'south', 'east', 'west', 'northern', 'southern', 'eastern', 'western', 'central',
+        'upper', 'lower', 'middle', 'far', 'near', 'new', 'old', 'great', 'grand', 'big', 'little',
+        'red', 'white', 'black', 'green', 'blue', 'golden', 'royal', 'holy', 'united',
+        'pacific',   # "a pacific gesture" (peaceful)
+        'catholic',  # "catholic tastes" (wide-ranging)
+    },
+    'ru': {
+        'берлинская',  # "берлинская лазурь"; Берлинская стена
+        'лазурном',    # "в лазурном небе"; на Лазурном берегу
+        'нобелевской', 'нобелевскую',  # "нобелевский лауреат" is written in lower case
+        'османской', 'саудовской',     # "османский султан", "саудовский принц"
+        'парковой',    # "в парковой зоне"
+        'полярную',    # "полярную ночь"; Полярную звезду
+        'востоком', 'западом',  # "между востоком и западом"; Ближним Востоком
+        'соединённым', 'соединенным',  # "соединённым проводом"
+    },
+}
+# Russian adjective stems of directions, colours, sizes and age: every form is an ordinary word.
+ADJECTIVE_STEMS = {
+    'ru': re.compile(
+        r'^(южн|северн|западн|восточн|центральн|средн|верхн|нижн|ближн|дальн|нов|стар|велик|больш|мал'
+        r'|красн|бел|чёрн|черн|зелён|зелен|син|золот|свят)'
+        r'(ый|ий|ой|ая|яя|ую|юю|ое|ее|ого|его|ому|ему|ом|ем|ым|им|ых|их|ыми|ими)$'),
+}
+# Endings only Russian adjectives and participles have ("северную", "соединённых", "млечный").
+ADJECTIVE_ENDING = {'ru': re.compile(r'(ого|его|ую|юю|ых|их|ыми|ими|ый)$')}
+# Names declined like adjectives, or only ever written as names: kept as names.
+KEEP_NAME = {'ru': {'достоевского', 'средиземного', 'средиземное', 'диего', 'фридрих'}}
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -85,6 +124,15 @@ def count(path):
     return capital, lower, forms
 
 
+def offer_only(lang, key):
+    """Whether [key] (lower case) is an ordinary word as well as part of names: OFFER_ONLY, ADJECTIVE_*."""
+    if key in KEEP_NAME.get(lang, set()):
+        return False
+    if key in OFFER_ONLY.get(lang, set()):
+        return True
+    return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
+
+
 def main(lang, sentences, dictionary, out):
     rank = {}
     with open(dictionary, encoding='utf-8') as f:
@@ -99,8 +147,10 @@ def main(lang, sentences, dictionary, out):
         share = caps / (caps + lower[key])
         form = forms[key].most_common(1)[0][0]
         least = MIN_CAPITAL_ONE_LETTER if len(key) == 1 else MIN_CAPITAL
-        if share >= SHARE and caps >= least:
+        if share >= SHARE and caps >= least and not offer_only(lang, key):
             names.append(form)
+        elif share >= SHARE and caps >= least and len(key) > 1:
+            offers.append(form)  # a name by the counts, but an ordinary word as well
         elif share >= OFFER_SHARE and caps >= OFFER_MIN_CAPITAL and rank[key] >= OFFER_MIN_RANK and len(key) > 1:
             offers.append(form)
     lines = sorted([n for n in names] + [o + ' ?' for o in offers], key=lambda s: (s.lower(), s))

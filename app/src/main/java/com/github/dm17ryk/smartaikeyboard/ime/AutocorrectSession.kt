@@ -149,6 +149,12 @@ class AutocorrectSession(
      */
     private class NameAtPeriod(val typed: String, val committed: String, val id: Int)
     private var nameAtPeriod: NameAtPeriod? = null
+
+    /**
+     * The word being typed starts right after a period glued to a letter or digit ("visit.|london",
+     * "www.|paris"): a part of an address or a dotted name, never written as a proper noun (#370).
+     */
+    private var afterPeriod = false
     /**
      * The word being typed continues letters already in the editor ("an" + "ything"): only part of
      * the word is known, so it is neither corrected nor merged.
@@ -245,6 +251,7 @@ class AutocorrectSession(
         }
         spaceDue = false
         val picked = if (word.isEmpty()) pickUpWord() else 0
+        if (picked > 0 || word.isEmpty()) afterPeriod = gluedToPeriod(picked)
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)
@@ -593,6 +600,7 @@ class AutocorrectSession(
         undo = null
         head = null
         nameAtPeriod = null
+        afterPeriod = false
         onWordChanged("")
     }
 
@@ -605,6 +613,8 @@ class AutocorrectSession(
         val pending = head
         head = null
         nameAtPeriod = null
+        val dotted = afterPeriod
+        afterPeriod = false
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
             if (pending != null && finishContraction(pending, "", trailing)) return
@@ -638,7 +648,12 @@ class AutocorrectSession(
         val started = System.nanoTime()
         val result = c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
-        val suggested = result?.autoCorrection?.takeIf { autoCorrectEnabled }
+        // "visit.london": a word glued to a period after a word is part of an address, never a name (#370).
+        val named = result?.capitalized == true && !dotted
+        val corrected = result?.autoCorrection?.let {
+            if (result.capitalized && !named) withoutNameCapitals(typed, it).takeIf { w -> w != typed } else it
+        }
+        val suggested = corrected?.takeIf { autoCorrectEnabled }
         if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
@@ -655,7 +670,7 @@ class AutocorrectSession(
             "committed" to out,
             "corrected" to (auto != null),
             // Put in as a proper noun, with its capitals ("paris" -> "Paris", #370): a flag, never the word.
-            "capitalized" to (auto != null && result?.capitalized == true),
+            "capitalized" to (auto != null && named),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
             "why" to (result?.kept?.tag ?: if (c == null) whyUnchecked(asTyped, emoticon) else null),
@@ -670,7 +685,26 @@ class AutocorrectSession(
         if (correctable) onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
         undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
         previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out)).takeLast(MAX_MERGED - 1) else emptyList()
-        if (next == PERIOD && trailing.isEmpty() && auto != null && result?.capitalized == true) nameAtPeriod = NameAtPeriod(typed, out, id)
+        if (next == PERIOD && trailing.isEmpty() && auto != null && named) nameAtPeriod = NameAtPeriod(typed, out, id)
+    }
+
+    /**
+     * Whether the word starting at the cursor, after the [skip] letters picked up before it, comes
+     * right after a period glued to a letter or digit ("visit.|london"): see [afterPeriod].
+     */
+    private fun gluedToPeriod(skip: Int): Boolean {
+        val before = target.textBefore(skip + 2)?.toString() ?: return false
+        if (before.length < skip + 2) return false
+        return before[1].toString() == PERIOD && before[0].isLetterOrDigit()
+    }
+
+    /**
+     * [committed], the corrector's word for [typed] written as a name, without the name's capitals:
+     * the spelling correction stays ("parsi" -> "paris"), and a first capital typed stays ("Youtube").
+     */
+    private fun withoutNameCapitals(typed: String, committed: String): String {
+        val lower = committed.lowercase()
+        return if (typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
     }
 
     /**
@@ -682,10 +716,7 @@ class AutocorrectSession(
         nameAtPeriod = null
         val shown = name.committed + PERIOD
         if (target.textBefore(shown.length)?.toString() != shown) return
-        // The correction stays, only the name's capitals go: "Paris" for "parsi" becomes "paris",
-        // "Youtube" typed at a sentence's start keeps its first capital.
-        val lower = name.committed.lowercase()
-        val restored = if (name.typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
+        val restored = withoutNameCapitals(name.typed, name.committed)
         target.deleteBefore(shown.length)
         target.commit(restored + PERIOD)
         trace("name_lowered", listOf("n" to name.id))

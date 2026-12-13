@@ -433,7 +433,7 @@ Catalan
 Catalonia
 Catania
 Catherine
-Catholic
+Catholic ?
 Catholicism
 Catholics
 Cathy
@@ -1803,7 +1803,7 @@ Ouija
 Oxford
 Oz
 Pablo
-Pacific
+Pacific ?
 Pacman
 Pakistan
 Pakistani
