@@ -282,6 +282,86 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `a key that overtakes the read after the app cleared the field does not bring the sent text back`() {
+        start()
+        type("glorp snibbet ")
+        field.setText("")
+        report() // the app's clear reported; the keyboard's read of it has not run yet
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "v")) // the next draft's first key comes first
+        settle()
+        assertEquals("v", text())
+        tapUndo()
+        assertFalse("the sent message does not come back", "glorp" in text())
+    }
+
+    @Test
+    fun `a Backspace that deletes nothing does not make the app clearing the field look like a delete`() {
+        start()
+        type("glorp ")
+        field.setSelection(0)
+        settle()
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) // at the start: deletes nothing
+        assertEquals("glorp ", text())
+        field.setText("") // the app sends; the cursor stays at the start, so no report
+        report()
+        tapUndo()
+        assertEquals("the sent message does not come back", "", text())
+    }
+
+    @Test
+    fun `a key edit the editor does not report is still a step`() {
+        start()
+        call("timedKey", DynamicKeyboardView.KeyEvent(text = "z")) // no selection report follows
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PAUSE_MS))
+        idle()
+        assertTrue(undoButton().isEnabled)
+        tapUndo()
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `undo of typing over a selection selects the text again`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "alpha beta")
+        field.setSelection(0, 5)
+        report() // reported, not yet read for the history
+        press(DynamicKeyboardView.KeyEvent(text = "x"))
+        assertEquals("x beta", text())
+        tapUndo()
+        assertEquals("alpha beta", text())
+        assertEquals(0, field.selectionStart)
+        assertEquals(5, field.selectionEnd)
+    }
+
+    @Test
+    fun `undo of a correction in an editor that ignores deletes changes the word, nothing else`() {
+        start(corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT, editor = { DeleteIgnoringEditor(it) })
+        type("a fsr ")
+        assertEquals("a far ", text())
+        tapUndo()
+        assertEquals("a fsr", text())
+        tapRedo()
+        assertEquals("a far ", text())
+    }
+
+    @Test
+    fun `undo back to an empty field is not logged or learned as a sent message`() {
+        start(corrects = true)
+        DebugLog.setEnabled(service, true)
+        val events = try {
+            type("glimp ")
+            // Two taps each way: the first may take back a correction of the word.
+            eventsDuring { repeat(2) { tapUndo() }; tapRedo(); repeat(2) { tapUndo() } }
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+        assertEquals("", text())
+        assertFalse("an undo is not a send: $events", events.any { it.getString("e") == "text" && it.optString("why") == "sent" })
+    }
+
+    @Test
     fun `a cursor key does not make the app clearing the field look like a delete`() {
         start()
         type("glorp ")
@@ -480,6 +560,11 @@ class UndoRedoTest {
     ) : InputConnectionWrapper(target, false) {
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, before), flags)
         override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = super.getTextAfterCursor(minOf(n, after), flags)
+    }
+
+    /** An editor that takes no deleteSurroundingText from the keyboard, but takes commitText. */
+    private class DeleteIgnoringEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = true
     }
 
     /** An editor that takes no setSelection from the keyboard. */

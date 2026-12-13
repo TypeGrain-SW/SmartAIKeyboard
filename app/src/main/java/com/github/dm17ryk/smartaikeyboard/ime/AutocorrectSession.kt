@@ -424,14 +424,24 @@ class AutocorrectSession(
     val canTakeBack: Boolean get() = word.isEmpty() && undo != null
 
     /**
+     * What the toolbar's Undo would take back ([undoCorrection]): the text the correction put in, right
+     * before the cursor, and the text it replaced. Null when there is none.
+     */
+    val correctionToTakeBack: Pair<String, String>?
+        get() = undo?.takeIf { canTakeBack }?.let { it.committed to it.original }
+
+    /**
      * The toolbar's Undo right after a correction (#367): puts back what was typed, exactly as Backspace
-     * right after it would, learning included. False, and nothing changed, when there is none.
+     * right after it would, learning included. The caller has already selected the text the correction
+     * put in ([correctionToTakeBack]) and seen it selected, so it is replaced, not deleted before the
+     * cursor: an editor that ignores deletes cannot get the typed text next to the corrected one. False,
+     * and nothing changed, when there is none.
      */
     fun undoCorrection(): Boolean {
         if (!canTakeBack) return false
         spaceDue = false
         colonTook = 0
-        return takeBack()
+        return takeBack(selected = true)
     }
 
     /**
@@ -443,14 +453,17 @@ class AutocorrectSession(
         reset()
     }
 
-    /** Puts back what the last correction, merge or swap replaced, if it is still right before the cursor. */
-    private fun takeBack(): Boolean {
+    /**
+     * Puts back what the last correction, merge or swap replaced, if it is still right before the cursor;
+     * [selected]: it is selected already, and the original replaces the selection.
+     */
+    private fun takeBack(selected: Boolean = false): Boolean {
         val u = undo
         undo = null
         head = null // the apostrophe or text before it is being deleted
         previousWords = emptyList()
-        if (u != null && target.textBefore(u.committed.length)?.toString() == u.committed) {
-            target.deleteBefore(u.committed.length)
+        if (u != null && (selected || target.textBefore(u.committed.length)?.toString() == u.committed)) {
+            if (!selected) target.deleteBefore(u.committed.length)
             target.commit(u.original)
             if (u.swap != null) {
                 // An emoticon or emoji put back (#288): no correction was made, so none is taken back.
