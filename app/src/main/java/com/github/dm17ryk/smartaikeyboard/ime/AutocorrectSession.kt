@@ -134,8 +134,11 @@ class AutocorrectSession(
      */
     private data class Previous(val typed: String, val committed: String, val late: Late? = null)
 
-    /** What a word finished without a corrector is checked with once one is there (#285). */
-    private class Late(val context: String?, val touches: List<Touch?>, val id: Int)
+    /**
+     * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
+     * it was part of an identifier, so it is never written as a name ([inIdentifier], #370).
+     */
+    private class Late(val context: String?, val touches: List<Touch?>, val id: Int, val identifier: Boolean)
 
     private val word = StringBuilder()
     /** Where each letter of [word] was touched; null for letters that came without a touch. */
@@ -150,6 +153,21 @@ class AutocorrectSession(
      */
     private class Head(val typed: String, val corrected: String, val apostrophe: String)
     private var head: Head? = null
+
+    /**
+     * A word just written as a name and ended by a period ("i" -> "I."), until the next key: a letter
+     * right after the period makes it an abbreviation or an address ("i.e.", "youtube.com"), and the
+     * word loses the name's capitals ([lowerNameBeforePeriod], #370). [id]: its `word` event's `n`.
+     */
+    private class NameAtPeriod(val typed: String, val committed: String, val id: Int)
+    private var nameAtPeriod: NameAtPeriod? = null
+
+    /**
+     * The word being typed is glued to the text before it as part of an identifier, a user name, an
+     * address or a path ("visit.|london", "www.|paris", "123|paris", "user_|paris", "@|paris",
+     * "photos/|paris"): never written as a proper noun (#370). See [gluedToIdentifier].
+     */
+    private var inIdentifier = false
     /**
      * The word being typed continues letters already in the editor ("an" + "ything"): only part of
      * the word is known, so it is neither corrected nor merged.
@@ -210,6 +228,8 @@ class AutocorrectSession(
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
         keepRestored()
+        // "I." elsewhere in the text is not the name just written: a letter there must not lower it.
+        nameAtPeriod = null
         spaceDue = false
         colonTook = 0
         undo = null
@@ -230,6 +250,8 @@ class AutocorrectSession(
     }
 
     fun onLetter(text: String, touch: Touch? = null) {
+        if (word.isEmpty()) lowerNameBeforePeriod()
+        nameAtPeriod = null
         undo = null
         // ";P" is a smiley, ";Peter" after "ok ;" is not: a letter unglues a semicolon only when it makes
         // a whole emoticon; a nose ("-" of ";-)") when it may start one.
@@ -288,11 +310,14 @@ class AutocorrectSession(
     /**
      * Starts the word being typed with the word right before the cursor ([wordAtCursor]); its letters
      * have no touches. Returns how many characters of the editor it took, 0 when there is none.
-     * The caller turns them into composing text.
+     * The caller turns them into composing text. Every word starts here, typed or picked up
+     * (Backspace into a word), so this also sets [inIdentifier] from the text before it.
      */
     private fun pickUpWord(): Int {
         replacesUndone = false
-        val existing = wordAtCursor() ?: return 0
+        val existing = wordAtCursor()
+        inIdentifier = gluedToIdentifier(existing?.length ?: 0)
+        if (existing == null) return 0
         word.append(existing)
         repeat(existing.length) { touches.add(null) }
         attached = false
@@ -358,6 +383,9 @@ class AutocorrectSession(
     /** Punctuation, digits, symbols: finish the word, then insert [text]. */
     fun onSeparator(text: String) {
         keepRestored()
+        // "YouTube." + "7": a digit or identifier character after the name's period makes it a file
+        // or an address ("youtube.7z", "paris.2024"), as a letter there does (#370).
+        if (word.isEmpty() && continuesIdentifier(text)) lowerNameBeforePeriod()
         // "ok :" + ")": the colon was the start of a smiley, so it gets its space back (#288).
         if (Emoticons.startsEmoticon(gluedMark + text)) unglueMark()
         colonTook = 0
@@ -409,6 +437,7 @@ class AutocorrectSession(
     }
 
     fun onBackspace(deleteOne: () -> Unit) {
+        nameAtPeriod = null
         spaceDue = false
         colonTook = 0
         if (word.isNotEmpty()) {
@@ -639,6 +668,8 @@ class AutocorrectSession(
         previousWords = emptyList()
         undo = null
         head = null
+        nameAtPeriod = null
+        inIdentifier = false
         onWordChanged("")
     }
 
@@ -650,6 +681,10 @@ class AutocorrectSession(
     private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing) {
         val pending = head
         head = null
+        nameAtPeriod = null
+        // Glued to an identifier before ("user_paris") or after ("paris123", "paris@"): never a name.
+        val identifier = inIdentifier || continuesIdentifier(next)
+        inIdentifier = false
         if (word.isEmpty()) {
             // "dpgs' " -> "dogs' ": nothing after the apostrophe.
             if (pending != null && finishContraction(pending, "", trailing)) return
@@ -683,7 +718,8 @@ class AutocorrectSession(
         val started = System.nanoTime()
         val result = c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
-        val suggested = result?.autoCorrection?.takeIf { autoCorrectEnabled }
+        val named = result?.capitalized == true && !identifier
+        val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
         if (apostrophe != null && suggested != null) head = Head(typed, suggested, apostrophe)
         val auto = suggested?.takeIf { apostrophe == null }
         val out = fixedFragment ?: auto ?: typed
@@ -699,6 +735,8 @@ class AutocorrectSession(
             "context" to context,
             "committed" to out,
             "corrected" to (auto != null),
+            // Put in as a proper noun, with its capitals ("paris" -> "Paris", #370): a flag, never the word.
+            "capitalized" to (auto != null && named),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
             "why" to (result?.kept?.tag ?: if (c == null) whyUnchecked(asTyped, emoticon) else null),
@@ -711,14 +749,80 @@ class AutocorrectSession(
         ))
         target.commit(out + trailing)
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
-        val late = if (correctable && c == null) Late(context, touched, id) else null
+        val late = if (correctable && c == null) Late(context, touched, id, identifier) else null
         if (correctable && late == null) {
             onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
         }
         undo = if (auto != null) Undo(out + trailing, typed, learnWord = typed) else null
         previousWords = if (trailing == " " && correctable) (previousWords + Previous(typed, out, late)).takeLast(MAX_MERGED - 1) else emptyList()
+        if (next == PERIOD && trailing.isEmpty() && auto != null && named) nameAtPeriod = NameAtPeriod(typed, out, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
+    }
+
+    /**
+     * Whether the word starting at the cursor, after the [skip] letters picked up before it, is glued
+     * to an identifier before it: right after a digit or [IDENTIFIER_GLUE] ("123|paris", "user_|paris",
+     * "@|paris", "photos/|paris"), or after a period glued to a letter or digit ("visit.|london").
+     * See [inIdentifier].
+     */
+    private fun gluedToIdentifier(skip: Int): Boolean {
+        val before = target.textBefore(skip + 2)?.toString() ?: return false
+        val glued = before.getOrNull(before.length - skip - 1) ?: return false
+        if (glued.isDigit() || glued in IDENTIFIER_GLUE) return true
+        val beforePeriod = before.getOrNull(before.length - skip - 2) ?: return false
+        return glued.toString() == PERIOD && beforePeriod.isLetterOrDigit()
+    }
+
+    /**
+     * The corrector's word for [typed] ([result]), less the name's capitals when the word is part of an
+     * [identifier] ("visit.london", "paris123", "i18n", #370): the spelling fix stays. Null when nothing
+     * is left to change. Used for words checked as they finish, those checked late (#285) and the
+     * suggestion strip ([correctionOnSpace]) alike.
+     */
+    private fun autoCorrection(result: Corrector.Result, typed: String, identifier: Boolean): String? {
+        val auto = result.autoCorrection ?: return null
+        if (!result.capitalized || !identifier) return auto
+        return withoutNameCapitals(typed, auto).takeIf { it != typed }
+    }
+
+    /**
+     * What Space would put in for the word being typed, given the corrector's [result] for it; null
+     * to keep it as typed. The suggestion strip's middle word (LlmKeyboardService.renderSuggestions),
+     * so it shows what Space commits: a word glued to an identifier before it ("user_paris",
+     * "visit.paris") gets the spelling fix without the name's capitals ([autoCorrection], #370).
+     */
+    fun correctionOnSpace(result: Corrector.Result): String? =
+        autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
+
+    /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
+    private fun continuesIdentifier(next: String): Boolean =
+        next.firstOrNull()?.let { it.isDigit() || it in IDENTIFIER_GLUE } == true
+
+    /**
+     * [committed], the corrector's word for [typed] written as a name, without the name's capitals:
+     * the spelling correction stays ("parsi" -> "paris"), and a first capital typed stays ("Youtube").
+     */
+    private fun withoutNameCapitals(typed: String, committed: String): String {
+        val lower = committed.lowercase()
+        return if (typed.first().isUpperCase()) lower.replaceFirstChar(Char::uppercaseChar) else lower
+    }
+
+    /**
+     * A letter, digit or identifier character typed right after "I." or "YouTube." ([nameAtPeriod]):
+     * the text is an abbreviation, an address or a file name ("i.e.", "youtube.com", "youtube.7z"),
+     * not a name, so the word loses the name's capitals (#370).
+     */
+    private fun lowerNameBeforePeriod() {
+        val name = nameAtPeriod ?: return
+        nameAtPeriod = null
+        val shown = name.committed + PERIOD
+        if (target.textBefore(shown.length)?.toString() != shown) return
+        val restored = withoutNameCapitals(name.typed, name.committed)
+        target.deleteBefore(shown.length)
+        target.commit(restored + PERIOD)
+        trace("name_lowered", listOf("n" to name.id))
+        onCommitted(CommittedWord(name.typed, restored, corrected = restored != name.typed, touches = null, replaces = 1, id = name.id))
     }
 
     /**
@@ -773,7 +877,8 @@ class AutocorrectSession(
             val started = System.nanoTime()
             val result = c.correct(p.typed, context, late.touches)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
-            val out = result.autoCorrection?.takeIf { autoCorrectEnabled && it != p.committed } ?: p.committed
+            val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
+                ?: p.committed
             val corrected = out != p.committed
             trace("word", listOf(
                 "typed" to p.typed,
@@ -782,6 +887,8 @@ class AutocorrectSession(
                 "context" to context,
                 "committed" to out,
                 "corrected" to corrected,
+                // Written as a name, as when checked on the spot (#370): a flag, never the word.
+                "capitalized" to (corrected && result.capitalized && !late.identifier),
                 "why" to result.kept?.tag,
                 "checked" to true,
                 "known" to result.typedIsKnown,
@@ -939,6 +1046,9 @@ class AutocorrectSession(
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */
         private const val APOSTROPHES = "'’"
+        private const val PERIOD = "."
+        /** Characters that glue words into an identifier, a user name, an address or a path (#370). */
+        private const val IDENTIFIER_GLUE = "_@/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
         /** Hebrew geresh and gershayim: part of a word, like a letter. */

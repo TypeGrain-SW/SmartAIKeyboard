@@ -9,6 +9,7 @@ They are test data, not shipped keyboards. Results for them are report-only.
 | `sentences.txt` | 400 sentences to type | Tatoeba, CC BY 2.0 FR (below) |
 | `sentence_ids.txt` | the Tatoeba ids of those sentences, in the same order | Tatoeba, CC BY 2.0 FR |
 | `dict.txt` | `word<TAB>count`: the words of all other Tatoeba sentences of the language | counted from Tatoeba, CC BY 2.0 FR |
+| `names.txt` (de, uk) | the words written with a capital away from a sentence's start (#370; German: its nouns), for the case check of `ProperNounsEvalTest` | counted from Tatoeba, CC BY 2.0 FR, by `tools/make_proper_nouns.py <lang> <export> dict.txt names.txt` |
 
 ## Tatoeba
 

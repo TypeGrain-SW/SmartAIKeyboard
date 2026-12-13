@@ -154,7 +154,7 @@ The code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). 
 
 - **Data and libraries in the app** keep their own licenses, which are listed in [`NOTICE`](NOTICE) and shown in **Settings > Open source**:
   - word lists: CC BY-SA 4.0;
-  - word pairs from Tatoeba: CC BY 2.0 FR;
+  - word pairs and proper nouns from Tatoeba: CC BY 2.0 FR;
   - emoji data: Unicode License;
   - FIGlet fonts: BSD-3-Clause;
   - libraries: Apache License 2.0, MIT (llama.cpp) and Google's terms (ML Kit, Play services).
