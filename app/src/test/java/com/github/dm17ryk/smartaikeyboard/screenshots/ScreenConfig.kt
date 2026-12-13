@@ -26,6 +26,9 @@ enum class Device(val id: String, private val widthDp: Int, private val heightDp
 
     val landscape: Boolean get() = widthDp > heightDp
 
+    /** A tablet, either way up: its smallest width is 600dp or more (values-sw600dp). */
+    val tablet: Boolean get() = minOf(widthDp, heightDp) >= 600
+
     /** Qualifiers in Android's order: [locale] [ldrtl] width height orientation night density. */
     fun qualifiers(look: Look): String = listOfNotNull(
         look.locale,

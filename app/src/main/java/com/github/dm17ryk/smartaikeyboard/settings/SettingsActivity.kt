@@ -286,7 +286,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             }
             addView(actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        scroll = ScrollView(this).apply { isFillViewport = true }
+        // On a tablet the page keeps a readable width, centred (#270); the header and keyboard span the window.
+        scroll = PageScrollView(this).apply { isFillViewport = true }
         preview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
@@ -328,7 +329,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         val built = if (target == null) homePage(this) { show(it) } else buildPage(target, this)
         content = built
         scroll.removeAllViews()
-        scroll.addView(built.root.apply { setPadding(dp(16), dp(8), dp(16), dp(32)) })
+        // The sides are PageScrollView's: wider on a tablet.
+        scroll.addView(built.root.apply { setPadding(dp(PAGE_SIDE_DP), dp(8), dp(PAGE_SIDE_DP), dp(32)) })
         actions.removeAllViews()
         built.actions.forEach { actions.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, dp(48))) }
         scroll.post { scroll.scrollTo(0, if (target == null) homeScrollY else 0) }

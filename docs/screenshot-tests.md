@@ -79,6 +79,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: the feedback form, new and empty | phone | light, dark, right to left |
 | Settings: Themes, with the live keyboard (System mode) | phone | light, dark, right to left |
 | Settings: Themes in Light mode on a dark phone, Dark mode on a light phone, AMOLED (#311) | phone | dark; light; light and right to left |
+| Settings rows that lead somewhere, with descriptions that fill two lines or are cut short (#271), `settings/nav_row/` | phone | light, dark, right to left, large font |
 
 The screenshots show the app as released, with a crash relay: each test sets an address that never
 resolves in place of the build's (`RelayShown`, through `CrashRelay.urlForTests`) and clears it after,
@@ -108,7 +109,10 @@ Besides the images, every test checks the layout (`LayoutChecks.kt`) and fails o
 - a tools panel without a tile for every tool, a tile less than 48dp each way, a tile that cannot be
   shown whole on screen or by scrolling, or a grid that scrolls with rows taller than its tiles need
   (#267);
-- a Settings page with less than 120dp of the window, or whose end cannot be scrolled to.
+- a Settings page with less than 120dp of the window, or whose end cannot be scrolled to;
+- a row's text drawn less than 8dp from the chevron at its end (#271);
+- a Settings page on a tablet whose content is wider than 720dp, narrower than 600dp where the
+  window has room, or not centred; on a phone, either way up, sides other than 16dp (#270).
 
 ## Add a screen
 
