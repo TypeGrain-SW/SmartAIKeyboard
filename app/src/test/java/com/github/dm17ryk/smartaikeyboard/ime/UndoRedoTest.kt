@@ -4,9 +4,12 @@ import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.text.InputType
 import android.text.Selection
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -62,8 +65,11 @@ class UndoRedoTest {
         idle()
     }
 
-    /** The keyboard moves to a new field of [inputType] (the same EditText, emptied). */
-    private fun openField(inputType: Int, text: String = "") {
+    /**
+     * The keyboard moves to a new field of [inputType] (the same EditText, holding [text]); [editor]
+     * stands for how the app's editor answers the keyboard, by default as the EditText does.
+     */
+    private fun openField(inputType: Int, text: String = "", editor: (InputConnection) -> InputConnection = { it }) {
         field.setText(text)
         field.setSelection(text.length)
         reportedStart = text.length
@@ -75,7 +81,7 @@ class UndoRedoTest {
             initialSelStart = text.length
             initialSelEnd = text.length
         }
-        val ic = field.onCreateInputConnection(EditorInfo())
+        val ic = editor(field.onCreateInputConnection(EditorInfo()))
         serviceField("mStartedInputConnection", ic)
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
@@ -221,6 +227,50 @@ class UndoRedoTest {
     }
 
     @Test
+    fun `an editor that gives back less text than asked for gets no history, and Undo leaves its text alone`() {
+        start()
+        // Some editors answer with only the last few characters before the cursor.
+        openField(NO_SUGGESTIONS, text = "quorvex ", editor = { CappedEditor(it, cap = 4) })
+        type("zint ")
+        assertEquals("quorvex zint ", text())
+        assertFalse("a part of the field is not the field", undoButton().isEnabled)
+        tap(undoButton())
+        assertEquals("quorvex zint ", text())
+    }
+
+    @Test
+    fun `deleting the only character with a key event is an undo step, not the app clearing the field`() {
+        start()
+        // A number field filled by the app: Delete goes as a key event, which the app's editor handles.
+        openField(InputType.TYPE_CLASS_NUMBER, text = "7", editor = { KeyEventEditor(it) })
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("", text())
+        assertTrue(undoButton().isEnabled)
+        tapUndo()
+        assertEquals("7", text())
+    }
+
+    @Test
+    fun `an edit outside the keys that leaves the cursor where it was is a step`() {
+        start()
+        openField(NO_SUGGESTIONS, text = "teh blarg ")
+        assertFalse(undoButton().isEnabled)
+        // A one-tap fix rewrites a word to one as long: the cursor and the composing bounds stay, so
+        // the editor reports no selection change.
+        val ic = call("getConnection") as InputConnection
+        ic.beginBatchEdit()
+        ic.setSelection(0, 3)
+        ic.commitText("the", 1)
+        ic.setSelection(10, 10)
+        ic.endBatchEdit()
+        settle()
+        assertEquals("the blarg ", text())
+        assertTrue("the fix is a step", undoButton().isEnabled)
+        tapUndo()
+        assertEquals("teh blarg ", text())
+    }
+
+    @Test
     fun `a password field keeps no history`() {
         start(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         type("hunter ")
@@ -313,15 +363,29 @@ class UndoRedoTest {
     private fun field(name: String): Any? =
         LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
 
-    private fun call(name: String, vararg args: Any) {
+    private fun call(name: String, vararg args: Any): Any? {
         val method = LlmKeyboardService::class.java.declaredMethods
             .firstOrNull { it.name == name && it.parameterCount == args.size }
             ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")
         method.isAccessible = true
-        method.invoke(service, *args)
+        return method.invoke(service, *args)
+    }
+
+    /** An editor that answers with at most [cap] characters before the cursor, however many are asked for. */
+    private class CappedEditor(target: InputConnection, private val cap: Int) : InputConnectionWrapper(target, false) {
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, cap), flags)
+    }
+
+    /** An editor that handles Delete key events as an app's editor does (the test's EditText takes none). */
+    private class KeyEventEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode == KeyEvent.KEYCODE_DEL && event.action == KeyEvent.ACTION_DOWN) super.deleteSurroundingText(1, 0)
+            return true
+        }
     }
 
     private companion object {
+        val NO_SUGGESTIONS = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         /** Longer than the keyboard waits after a change before it reads the field. */
         const val PAUSE_MS = 400L
     }
