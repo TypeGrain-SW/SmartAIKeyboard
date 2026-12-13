@@ -228,6 +228,25 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `a pick after a typed contraction is not a fix by hand when sent`() {
+        start()
+        val session = field("session") as AutocorrectSession
+        session.autoCorrectEnabled = false // everything stays as typed
+        type("I can't see cta cat ")
+        assertEquals("I can't see cta cat ", text())
+        val learner = field("learner") as FinalEditLearner
+        assertEquals("journaled: \"i\", \"can\", \"see\", \"cta\", \"cat\"; the ending after the apostrophe is not", 5, learner.pending)
+        session.autoCorrectEnabled = true
+        tapAt(14) // "ct|a"
+        pick("cat")
+        assertEquals("I can't see cat cat ", text())
+        assertEquals("the pick took the word's place", 5, learner.pending)
+        learner.finish(text()) // sent
+        assertEquals("no fix by hand made auto-correction bolder", 0.0, personal().boldness, 0.0)
+        assertEquals("learned once, by the pick", 1.0, personal().fixCount("cta", "cat"), 0.0)
+    }
+
+    @Test
     fun `nothing in a password field`() {
         start(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         appSets("the quick bronw fox")

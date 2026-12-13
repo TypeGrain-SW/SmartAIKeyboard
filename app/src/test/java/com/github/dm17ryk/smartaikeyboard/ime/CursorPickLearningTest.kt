@@ -171,6 +171,61 @@ class CursorPickLearningTest {
         assertEquals("learned once, by the pick", 1.0, model.fixCount("cat", "car"), 0.0)
     }
 
+    /**
+     * [typed] typed, which journals [journaled] (a contraction's ending is not journaled), then [picked]
+     * picked for [word] at the cursor after [before], then the text sent. The learner's events.
+     */
+    private fun typedThenPicked(typed: String, journaled: List<String>, before: String, word: String, picked: String): List<String> {
+        val events = ArrayList<String>()
+        learner.trace = { event, _ -> events += event }
+        journaled.forEach(::commit)
+        val journaled = learner.pending
+        pickAtCursor(word, picked, textBefore = before, fieldStart = true)
+        assertEquals("the pick took the word's place", journaled, learner.pending)
+        learner.finish(before + picked + typed.substring(before.length + word.length))
+        return events
+    }
+
+    @Test
+    fun `a pick after a typed contraction is found by the contraction's head`() {
+        val events = typedThenPicked(
+            "I can't cta cat ", journaled = listOf("I", "can", "cta", "cat"), before = "I can't ", word = "cta", picked = "cat",
+        )
+        assertEquals("not taken for a typo retyped as the later \"cat\"", emptyList<String>(), events)
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals("learned once, by the pick", 1.0, model.fixCount("cta", "cat"), 0.0)
+        assertEquals("the pick counted as a kept word", 2.0, model.wordCount("cat"), 0.0)
+        assertEquals(0.0, model.wordCount("cta"), 0.0)
+    }
+
+    @Test
+    fun `a pick a word after a typed contraction is not a typo retyped`() {
+        // A stale "cta" entry would be taken for a typo retyped as the "cat" after it.
+        val events = typedThenPicked(
+            "I can't see cta cat ", journaled = listOf("I", "can", "see", "cta", "cat"), before = "I can't see ", word = "cta", picked = "cat",
+        )
+        assertEquals(emptyList<String>(), events)
+        assertEquals("no learnMissedCorrection", 0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.fixCount("cta", "cat"), 0.0)
+    }
+
+    @Test
+    fun `a pick after two typed contractions is found`() {
+        val events = typedThenPicked(
+            "I can't say it's so cta cat ", journaled = listOf("I", "can", "say", "it", "so", "cta", "cat"),
+            before = "I can't say it's so ", word = "cta", picked = "cat",
+        )
+        assertEquals(emptyList<String>(), events)
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(1.0, model.fixCount("cta", "cat"), 0.0)
+        assertEquals(0.0, model.wordCount("cta"), 0.0)
+    }
+
+    @Test
+    fun `the words before the cursor are compared in the journal's form`() {
+        assertEquals(listOf("i", "can", "say", "it", "o", "кто", "то"), FinalEditLearner.journaledTokens("I can't say it’s o'clock, кто-то"))
+    }
+
     @Test
     fun `the first word typed after a draft is found`() {
         commit("cta")

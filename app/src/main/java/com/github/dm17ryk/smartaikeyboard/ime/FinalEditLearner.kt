@@ -101,8 +101,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (!enabled) return
         val model = corrector()?.personal ?: return
         if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
-        // Not from the field's start, the text's first word may be cut off.
-        val before = tokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
+        // Not from the field's start, the text's first word may be cut off. In the journal's form, as the
+        // journal's words are compared with it ([agreement]).
+        val before = journaledTokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
         for (pick in listOfNotNull(w, head)) {
             val word = tokens(pick.typed)
             val at = journal.indices.firstOrNull { tokens(journal[it].word.committed) == word && fitsAt(it, before, fieldStart) }
@@ -126,18 +127,18 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (fit < 0 || (0..journal.size).any { it != at && agreement(it, before, fieldStart) >= fit }) return false
         if (fit > 0) return true
         val words = before.toHashSet()
-        return (at..minOf(at + 1, journal.lastIndex)).none { j -> tokens(journal[j].word.committed).any { it in words } }
+        return (at..minOf(at + 1, journal.lastIndex)).none { j -> journaledTokens(journal[j].word.committed).any { it in words } }
     }
 
     /**
      * How well the journal's words before its entry [at] fit [before], the text's words before the
-     * word: -1 when they differ (or the text starts, [fieldStart], where the journal has more words),
-     * otherwise how many of the last ones agree.
+     * word in the journal's form ([journaledTokens]): -1 when they differ (or the text starts,
+     * [fieldStart], where the journal has more words), otherwise how many of the last ones agree.
      */
     private fun agreement(at: Int, before: List<String>, fieldStart: Boolean): Int {
         var n = 0
         for (j in at - 1 downTo 0) {
-            for (token in tokens(journal[j].word.committed).asReversed()) {
+            for (token in journaledTokens(journal[j].word.committed).asReversed()) {
                 if (n == before.size) return if (fieldStart) -1 else n
                 if (before[before.lastIndex - n] != token) return -1
                 n++
@@ -363,8 +364,21 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private val COMPOUND = Regex(
             "[\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+(?:[-'’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)+",
         )
+        /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
+        private val JOURNALED = Regex(
+            "([\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)(?:['’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)*",
+        )
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
+
+        /**
+         * The words of [text] as typing journals them, where [onReplaced] lines the text up with the
+         * journal: of a word with an apostrophe only its part before the first one ("can't" -> "can",
+         * the split [CursorWord] makes), since the letters typed right after an apostrophe are glued to
+         * the word and never journaled. Used for both the text and the journal's entries, so the two
+         * stay in one form; a hyphen splits words as typing does ("кто-то" -> "кто", "то").
+         */
+        internal fun journaledTokens(text: String): List<String> = JOURNALED.findAll(text).map { it.groupValues[1].lowercase() }.toList()
 
         /** [text] has an upper-case or title-case letter. */
         internal fun hasCapital(text: String): Boolean = text.any { it.isUpperCase() || it.isTitleCase() }
