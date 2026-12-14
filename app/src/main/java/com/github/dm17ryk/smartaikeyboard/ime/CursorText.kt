@@ -282,6 +282,17 @@ class CursorText(
     }
 
     /**
+     * This key, before its first edit, found the word being typed, [length] characters, right before the
+     * cursor, and the keyboard's own edits left that many characters composing (#392): the composing
+     * text is taken to end at the cursor, so an edit that replaces it keeps the text read up to date, and
+     * the key's readers after it are served from the one read (#345). A tap whose report is still on its
+     * way, right after the same letters elsewhere, cannot be told from it; any other tap can.
+     */
+    fun composingFound(length: Int) {
+        if (active && !edited && length > 0 && composing == length && before?.text != null) composingAtCursor = true
+    }
+
+    /**
      * An edit whose result is not modelled was sent: a key event, a selection, an editor action, a
      * paste. The text is read again; composing text the editor had stays unknown, and none stays none.
      */
