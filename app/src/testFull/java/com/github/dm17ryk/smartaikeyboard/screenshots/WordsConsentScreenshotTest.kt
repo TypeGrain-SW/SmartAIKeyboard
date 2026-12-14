@@ -13,7 +13,8 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
-import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.android.material.materialswitch.MaterialSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,9 +63,12 @@ class WordsConsentScreenshotTest(private val look: Look) {
 
     private fun latestDialog(): AlertDialog? = (ShadowDialog.getLatestDialog() as? AlertDialog)?.takeIf { it.isShowing }
 
+    /** The whole screen, the page under the dialog [dialog] too: the dialog is a window of its own. */
+    @OptIn(ExperimentalRoborazziApi::class)
     private fun captureDialog(dialog: AlertDialog, name: String) {
         idle()
-        dialog.window!!.decorView.captureRoboImage("settings/$name/phone_${look.id}.png", screenshotOptions)
+        assertTrue(dialog.isShowing)
+        captureScreenRoboImage("settings/$name/phone_${look.id}.png", screenshotOptions)
     }
 
     @Test
