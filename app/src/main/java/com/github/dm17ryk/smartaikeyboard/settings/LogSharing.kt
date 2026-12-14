@@ -6,9 +6,11 @@ import android.content.ClipData
 import android.content.Intent
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.debug.LogShare
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import java.io.File
 import java.io.IOException
@@ -49,6 +51,16 @@ internal fun Activity.shareLogs(subject: String, text: String, done: (String?) -
             }
         }
     }
+}
+
+/**
+ * Send logs now (#368): the finished logs go through the crash relay at once, on any network
+ * ([RelayLogs.uploadNow]). [show] gets "Sending…" at once, then the run's result, on the main thread.
+ * The Debug page's button and the one under the home page's try field (#85) are the same.
+ */
+internal fun Activity.sendLogsNow(show: (String) -> Unit) {
+    show(getString(R.string.logs_send_sending))
+    RelayLogs.uploadNow(this) { status -> runOnUiThread { show(status) } }
 }
 
 /**

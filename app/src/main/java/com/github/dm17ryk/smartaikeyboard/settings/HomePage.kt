@@ -1,17 +1,23 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.core.view.isVisible
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
- * The home page: a kept crash to report, turn the keyboard on, try it, the list of settings categories,
+ * The home page: a kept crash to report, turn the keyboard on, try it (in Debug mode with Done and
+ * Send logs under the field, #85), the list of settings categories,
  * and Restore defaults (#61) at the bottom.
  */
 fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
@@ -23,7 +29,9 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
             ctx.button("Enable keyboard") { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
             ctx.button("Switch keyboard") { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
         ))
-        addView(EditText(ctx).typedText().apply { hint = "Try typing here" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val tryField = EditText(ctx).typedText().apply { hint = "Try typing here" }
+        addView(tryField, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        if (DebugPrefs(ctx).enabled) addView(tryButtons(ctx, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.section("Settings"))
         SettingsPage.home.forEach { page ->
             // About carries the test guide's reminder: how many changes are still to test (#223).
@@ -37,6 +45,35 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         addView(ctx.note("Every setting goes back to how it came. Your languages and your words stay."))
     }
     return PageContent(root, onStart = { card.refreshCrashCard() })
+}
+
+/**
+ * Under the try field, in Debug mode only (#85): testing the keyboard without writing to anyone.
+ *
+ * Done ends the text as an app's Send button does: it empties the field in place. The keyboard then
+ * reads an empty field that held its words, and takes the text it read last as sent, as in any app
+ * (LlmKeyboardService.takeFieldSnapshot): the final `text` event (Debug mode) and the learner's run
+ * on it (FinalEditLearner.finish). So the keyboard's own rules decide, as for any sent message: no
+ * event and no learning in incognito, in a field that asks not to be learned from, or while learning
+ * from typing is off. Emptied with clear(), not setText(""): setText restarts the field's input, and
+ * the keyboard then starts the field afresh, without the text it read.
+ *
+ * Send logs sends the logs at once, as Send logs now on the Debug page does, its result under the buttons.
+ */
+private fun tryButtons(ctx: Activity, field: EditText): View {
+    val status = ctx.statusLine("").apply { isVisible = false }
+    fun show(message: String) {
+        status.text = message
+        status.isVisible = true
+    }
+    return ctx.column {
+        addView(ctx.row(
+            ctx.button(ctx.getString(R.string.try_done)) { field.text.clear() },
+            ctx.button(ctx.getString(R.string.try_send_logs)) { ctx.sendLogsNow(::show) },
+        ))
+        addView(status)
+        addView(ctx.note(ctx.getString(R.string.try_buttons_note)))
+    }
 }
 
 /** Asks first, saying plainly what goes back to its default and what stays (see [SettingsReset]). */
