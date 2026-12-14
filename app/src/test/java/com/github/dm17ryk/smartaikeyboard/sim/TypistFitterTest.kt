@@ -153,6 +153,25 @@ class TypistFitterTest {
     private fun fitOf(lines: List<String>) = TypistFitter(layouts).fit(listOf(lines.mapNotNull(TypistFitter::parseLine)))
 
     @Test
+    fun `space taps that say where they landed fit as before, with and without letters (#304)`() {
+        val (_, log) = syntheticLogs()
+        // A plain tap of the space bar logs its offsets and hold as a letter does (LlmKeyboardService.keyLogFields).
+        val touched = log.lines.map { it.replace(""""k":"SPACE","mode":"ALPHA",""", """"k":"SPACE","mode":"ALPHA","dx":0.31,"dy":-0.27,"hold":70,""") }
+        assertTrue(touched.count { it.contains(""""k":"SPACE","mode":"ALPHA","dx"""") } >= 150)
+        fun fit(lines: List<String>) = Json.write(fitOf(lines).toJson())
+        assertEquals(fit(log.lines), fit(touched))
+        val anon = sentAs(touched, DumpScrubber.Mode.ANON)
+        // Word-free, the tap keeps its class and its offsets.
+        assertTrue(anon.any { it.contains(""""k":"space","mode":"ALPHA","dx":0.31,"dy":-0.27,"hold":70""") })
+        assertEquals(fit(sentAs(log.lines, DumpScrubber.Mode.ANON)), fit(anon))
+        // The slip fit reads the same events from both.
+        fun slips(lines: List<String>) = SlipFit(layouts).fit(listOf(lines.mapNotNull(TypistFitter::parseLine))).let {
+            listOf(it.letters, it.spaces, it.words, it.slips, it.otherChanges, it.letterForSpace, it.spaceForLetter, it.missedSpace, it.intervals)
+        }
+        assertEquals(slips(log.lines), slips(touched))
+    }
+
+    @Test
     fun `logs without letters still fit the touch spread, hold and gap times and slip rates`() {
         val (_, log) = syntheticLogs()
         // A correction of a common word into another: only "Also send corrected words" keeps it as words.

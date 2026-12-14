@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -24,7 +25,16 @@ class SpaceSwipeController(
     private val langBubble: LangSwipeBubble,
     private val peekProvider: () -> Triple<String, String, String>?,
     private val onSwitchLang: (Int) -> Unit,
-    private val onSendSpace: () -> Unit,
+    /**
+     * Types a space. A plain tap passes where it went down ([tapTouch], #304) and how long it was held
+     * (ms); a hold that types a space on release passes neither.
+     */
+    private val onSendSpace: (touch: Touch?, holdMs: Long?) -> Unit,
+    /**
+     * The width of a letter key's cell in px (a full row's width over its letters, as KeyGeometry
+     * counts key widths): the unit of the tap's touch point; 0 when not known.
+     */
+    private val letterWidthPx: () -> Int = { 0 },
     /** Plays a gesture vibration ([HapticFeedbackConstants]); the keyboard decides whether it may. */
     private val feedback: (View, Int) -> Unit = { v, kind -> v.performHapticFeedback(kind) },
     /** One arrow per step after a hold. Null turns off both axes. */
@@ -45,6 +55,9 @@ class SpaceSwipeController(
     private var downX = 0f
     private var downY = 0f
     private var totalDx = 0f
+    /** Where the press went down on the space bar ([tapTouch]) and when (MotionEvent.eventTime). */
+    private var downTouch: Touch? = null
+    private var downAt = 0L
     private var swiping = false
     private var finished = false // гарантируем 1 завершение на жест
 
@@ -68,6 +81,8 @@ class SpaceSwipeController(
                     v.isPressed = true // sinks the keycap
                     downX = e.rawX
                     downY = e.rawY
+                    downTouch = tapTouch(e.x, e.y, v.width, v.height, letterWidthPx())
+                    downAt = e.eventTime
                     lastX = e.rawX
                     lastY = e.rawY
                     cursor = null
@@ -142,7 +157,7 @@ class SpaceSwipeController(
                     val held = cursor
                     if (held != null) {
                         // A hold without sliding is still a space.
-                        if (held.spaceOnRelease && e.actionMasked == MotionEvent.ACTION_UP) onSendSpace()
+                        if (held.spaceOnRelease && e.actionMasked == MotionEvent.ACTION_UP) onSendSpace(null, null)
                     } else if (swiping) {
                         val step = when {
                             totalDx >= switchThresholdPx -> -1   // вправо => prev
@@ -160,7 +175,7 @@ class SpaceSwipeController(
                         // step == 0 → остались на текущем, ничего не делаем
                     } else {
                         // Не было свайпа → обычный пробел
-                        onSendSpace()
+                        onSendSpace(downTouch, e.eventTime - downAt)
                     }
                     true
                 }
@@ -171,6 +186,16 @@ class SpaceSwipeController(
     }
 
     companion object {
+        /**
+         * Where a press at ([x], [y]) on a space bar [width] x [height] px landed, from the bar's centre,
+         * in letter-key widths ([letterWidth] px): x to the right, y down, as a letter key's touch
+         * (#304). Null when a size is not known yet.
+         */
+        fun tapTouch(x: Float, y: Float, width: Int, height: Int, letterWidth: Int): Touch? {
+            if (width <= 0 || height <= 0 || letterWidth <= 0) return null
+            return Touch((x - width / 2f) / letterWidth, (y - height / 2f) / letterWidth)
+        }
+
         private fun dp(view: View, value: Float): Int =
             (value * view.resources.displayMetrics.density).roundToInt()
     }

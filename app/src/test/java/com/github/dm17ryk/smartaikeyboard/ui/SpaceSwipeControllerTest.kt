@@ -6,8 +6,10 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +22,8 @@ import java.time.Duration
 class SpaceSwipeControllerTest {
     private val keys = mutableListOf<SpecialKey>()
     private val languages = mutableListOf<Int>()
+    /** What each space sent: where the tap went down and how long it was held (#304). */
+    private val spaces = mutableListOf<Pair<Touch?, Long?>>()
     private var ticks = 0
 
     private fun spaceBar(enabled: Boolean = true, lines: Boolean = true): View {
@@ -31,7 +35,8 @@ class SpaceSwipeControllerTest {
             langBubble = LangSwipeBubble(activity),
             peekProvider = { null },
             onSwitchLang = { languages.add(it) },
-            onSendSpace = { keys.add(SpecialKey.SPACE) },
+            onSendSpace = { touch, holdMs -> keys.add(SpecialKey.SPACE); spaces.add(touch to holdMs) },
+            letterWidthPx = { LETTER_PX },
             feedback = { _, kind -> if (kind == HapticFeedbackConstants.CLOCK_TICK) ticks++ },
             onMoveCursor = if (enabled) { key -> keys.add(key) } else null,
             onSpaceLabelOffset = {},
@@ -122,5 +127,38 @@ class SpaceSwipeControllerTest {
         assertEquals(listOf(-1), languages)
         assertTrue(keys.isEmpty())
         assertEquals(0, ticks)
+    }
+    @Test
+    fun `a plain tap sends where it went down on the bar, in letter widths from its centre, and its hold`() {
+        val bar = spaceBar()
+        bar.layout(0, 0, 400, 100)
+        bar.touch(MotionEvent.ACTION_DOWN, 260, 30)
+        bar.touch(MotionEvent.ACTION_UP, 262, 31)
+        assertEquals(listOf(SpecialKey.SPACE), keys)
+        val (touch, holdMs) = spaces.single()
+        // (260 - 200) / 40 and (30 - 50) / 40: the down point, not the up point.
+        assertEquals(Touch(1.5f, -0.5f), touch)
+        assertEquals(0L, holdMs)
+    }
+
+    @Test
+    fun `a hold that types a space on release sends no touch`() {
+        val bar = spaceBar()
+        bar.layout(0, 0, 400, 100)
+        bar.touch(MotionEvent.ACTION_DOWN, 260, 30)
+        hold()
+        bar.touch(MotionEvent.ACTION_UP, 260, 30)
+        assertEquals(listOf(null to null), spaces)
+    }
+
+    @Test
+    fun `the touch point needs the sizes`() {
+        assertNull(SpaceSwipeController.tapTouch(10f, 10f, 0, 100, 40))
+        assertNull(SpaceSwipeController.tapTouch(10f, 10f, 400, 100, 0))
+        assertEquals(Touch(0f, 0f), SpaceSwipeController.tapTouch(200f, 50f, 400, 100, 40))
+    }
+
+    private companion object {
+        const val LETTER_PX = 40
     }
 }

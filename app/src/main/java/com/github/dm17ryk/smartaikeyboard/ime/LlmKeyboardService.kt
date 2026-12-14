@@ -1775,19 +1775,10 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
-        val key = "k" to (ev.text ?: ev.special?.name)
-        val touch = ev.touch
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            val where = row?.let { arrayOf("row" to it) } ?: emptyArray()
-            if (touch == null || ev.holdMs == null) {
-                DebugLog.event("key", key, "mode" to mode.name, *where)
-            } else {
-                // Where the key was hit (key widths from its centre; the log keeps 2 decimals) and how
-                // long it was held: what the typing simulator (#98) is fitted to.
-                DebugLog.event("key", key, "mode" to mode.name, "dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to ev.holdMs, *where)
-            }
+            DebugLog.event("key", *keyLogFields(ev, mode.name, row).toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -1801,7 +1792,7 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.LANG_NEXT -> handleLang(+1)
             SpecialKey.LANG_PREV -> handleLang(-1)
             SpecialKey.SPACE -> {
-                if (!doubleSpacePeriod(ic)) sessionEdit(ic) { session.onSpace() }
+                if (!doubleSpacePeriod(ic)) sessionEdit(ic) { session.onSpace(ev.touch) }
                 stepEnds() // a word ends: its undo step closes here (#367)
             }
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -3323,6 +3314,20 @@ class LlmKeyboardService : InputMethodService() {
         const val CLUSTER_PAD = 16
         /** How much text after the cursor is read for one character (an emoji sequence can be long). */
         const val CHAR_LOOKAHEAD = 32
+
+        /**
+         * The fields of the debug log's `key` event for [ev], pressed in [mode]: the key (`k`), the mode,
+         * and for a press that says where it landed, `dx`/`dy` (key widths from the key's centre; for a
+         * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
+         * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
+         */
+        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?): List<Pair<String, Any?>> {
+            val touch = ev.touch
+            val hold = ev.holdMs
+            val landed = if (touch == null || hold == null) emptyList()
+            else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
+            return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+        }
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)
