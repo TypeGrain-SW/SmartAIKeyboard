@@ -152,6 +152,17 @@ class SpaceSwipeControllerTest {
     }
 
     @Test
+    fun `a hold with the cursor slide turned off still types a space but sends no touch`() {
+        val bar = spaceBar(enabled = false)
+        bar.layout(0, 0, 400, 100)
+        bar.touch(MotionEvent.ACTION_DOWN, 260, 30)
+        hold()
+        bar.touch(MotionEvent.ACTION_UP, 260, 30)
+        assertEquals(listOf(SpecialKey.SPACE), keys)
+        assertEquals(listOf(null to null), spaces)
+    }
+
+    @Test
     fun `the touch point needs the sizes`() {
         assertNull(SpaceSwipeController.tapTouch(10f, 10f, 0, 100, 40))
         assertNull(SpaceSwipeController.tapTouch(10f, 10f, 400, 100, 0))

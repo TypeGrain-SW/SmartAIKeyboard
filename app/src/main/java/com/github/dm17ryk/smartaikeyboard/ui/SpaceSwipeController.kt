@@ -173,6 +173,10 @@ class SpaceSwipeController(
                             spaceView.post { onSwitchLang(step) }
                         }
                         // step == 0 → остались на текущем, ничего не делаем
+                    } else if (longTriggered) {
+                        // A long hold with the cursor slide turned off is still a space, but not a tap:
+                        // keep it out of the tap measurements (#304).
+                        onSendSpace(null, null)
                     } else {
                         // Не было свайпа → обычный пробел
                         onSendSpace(downTouch, e.eventTime - downAt)
