@@ -28,7 +28,7 @@ A keyboard sees everything you type, including passwords and private messages. Y
 - In **password fields** and in fields that ask for privacy (for example a browser's incognito mode), the keyboard does not learn and does not store anything. The AI features are switched off there.
 - The **on-device AI** (styles and AI translation) runs on your phone. Text you give it stays in the phone's memory while it works and is not saved.
 - **Translate with Google ML Kit** also translates on your phone. Google says ML Kit does not send the text or the translation to Google.
-- The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a test build, sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
+- The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
 
 ## What is kept on your phone
 
@@ -91,7 +91,7 @@ When you pick a key font that is not on your phone yet, the app asks **Google Pl
 
 ### 4. Reporting a crash on GitHub (only when you choose to)
 
-If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a test build, which can share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
+If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), which can share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
 
 - **Opening the page sends the report to GitHub.** The report text is part of the web address that your browser loads, so GitHub receives it as soon as the page opens, even if you then close the page without posting. We do not receive it at that point.
 - **Posting makes it public.** Only when you submit the issue from your own GitHub account does the report appear on the project's public issue list, where we and everyone else can read it.
