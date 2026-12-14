@@ -91,6 +91,8 @@ class LlmKeyboardService : InputMethodService() {
     private lateinit var learner: FinalEditLearner
     /** The field's text as last read (see [takeFieldSnapshot]); null when unknown. */
     private var fieldText: String? = null
+    /** The field [fieldText] was read in (#427); null when none is open. */
+    private var fieldKey: FieldKey? = null
     private val snapshotRunnable = Runnable { takeFieldSnapshot() }
     private var strip: SuggestionStripView? = null
 
@@ -1094,8 +1096,7 @@ class LlmKeyboardService : InputMethodService() {
         editedSinceReport = false
         pickedCursor = -1
         session.reset()
-        // Another field: corrections rejected in the one before may be made again (#410). A restart is the same field.
-        if (!restarting) learner.newField()
+        startLearnerField(attribute, restarting)
         lateCheckDue = false // the words it was for belong to the field before
         slideStart = null
         languageNoted = false
@@ -1106,12 +1107,31 @@ class LlmKeyboardService : InputMethodService() {
         applyTypingPrefs()
         if (!restarting) fieldHadIncognito = false
         applyLearning(attribute)
-        fieldText = null
         startHistory(attribute, restarting)
         DebugLog.event(
             "field", "app" to attribute?.packageName, "inputType" to attribute?.inputType,
             "imeOptions" to attribute?.imeOptions, "restarting" to restarting,
         )
+    }
+
+    /**
+     * The learner's view of the field as [info]'s starts (#427). An app that empties its field after
+     * Send often restarts the same field's input; the field is then already empty, and the text last
+     * read there is the message that was sent, so it is kept: the read due right after the start
+     * ([startHistory]) finds the field empty, logs that text as sent and learns from it, once
+     * ([takeFieldSnapshot]). Any other field starts with no text: a new one ([onFinishInput] finished
+     * the last), or a restart that is another field ([FieldKey]); for that one, what the last field
+     * journaled is final as last read there, as when a field closes, and corrections rejected there
+     * may be made again (#410). Runs before [applyLearning], which drops the text where learning is off.
+     */
+    private fun startLearnerField(info: EditorInfo?, restarting: Boolean) {
+        val key = FieldKey.of(info)
+        val sameField = restarting && key != null && key == fieldKey
+        fieldKey = key
+        if (sameField) return
+        learner.finish(fieldText)
+        learner.newField()
+        fieldText = null
     }
 
     /**
@@ -1220,6 +1240,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.finish(fieldText)
         learner.newField()
         fieldText = null
+        fieldKey = null
         // The field is gone, and its history with it (#367).
         historyAllowed = false
         history.clear()

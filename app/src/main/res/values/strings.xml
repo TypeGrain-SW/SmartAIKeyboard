@@ -249,6 +249,12 @@
     <string name="long_press_by_use">Most picked long-press option first</string>
     <string name="long_press_by_use_note">On a long press, the letter or symbol you pick most often on that key sits right above your finger, once you have picked it twice. Counted on this phone only, never in incognito, in private fields or while learning from typing is off. Forget everything learned, in Dictionary &amp; learning, clears the counts too. Off: every key keeps its own order.</string>
 
+    <!-- How long a key is held before it counts as a long press (#39), on the Typing page; values-ru and values-iw have it too -->
+    <string name="long_press_time">Long-press time</string>
+    <!-- After the number on the slider's caption: "Long-press time: 300 ms" -->
+    <string name="long_press_time_unit">ms</string>
+    <string name="long_press_time_note">How long to hold a key before its other characters pop up, and before a held space bar moves the cursor. Shorter opens them sooner; longer keeps them from opening by mistake. Usual: 300 ms.</string>
+
     <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
     <string name="capitalize_names">Capitalize names</string>
     <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>

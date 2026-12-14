@@ -94,14 +94,15 @@ internal fun Context.switch(label: String, checked: Boolean, onChange: (Boolean)
     setOnCheckedChangeListener { _, c -> onChange(c) }
 }
 
-internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, onChange: (Int) -> Unit): View {
+/** A captioned slider over [range]; [step] must divide the range, and [value] be on a step. */
+internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, step: Int = 1, onChange: (Int) -> Unit): View {
     val caption = TextView(this)
     fun show(v: Int) { caption.text = "$label: $v$unit" }
     show(value)
     val slider = Slider(this).apply {
         valueFrom = range.first.toFloat()
         valueTo = range.last.toFloat()
-        stepSize = 1f
+        stepSize = step.toFloat()
         this.value = value.toFloat()
         addOnChangeListener { _, v, fromUser -> show(v.toInt()); if (fromUser) onChange(v.toInt()) }
     }
