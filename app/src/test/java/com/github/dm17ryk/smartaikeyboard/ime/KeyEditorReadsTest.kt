@@ -287,6 +287,74 @@ class KeyEditorReadsTest {
     }
 
     @Test
+    fun `a letter on a word being typed reads the editor once`() {
+        val text = "Hello there my friend"
+        val reads = type(text)
+        // Every letter but the first of a word: the check that the word is still there (#392) is that read.
+        val onWord = reads.filterIndexed { i, (key, _) -> key.single().isLetter() && i > 0 && text[i - 1].isLetter() }
+        assertTrue("no letters typed on a word", onWord.size > 10)
+        val over = onWord.filter { (_, n) -> n > 1 }
+        assertTrue("letters typed on a word with more than one editor read: $over", over.isEmpty())
+    }
+
+    @Test
+    fun `a letter right after the app's send, before its report, does not bring the sent word back`() {
+        type("glorp")
+        // The app's Send: it sends the message and empties the field; its report has not come yet (#392).
+        appSets("", report = false)
+        press(keyFor('x'))
+        assertEquals("x", field.text.toString())
+        assertEquals("x", session().currentWord)
+    }
+
+    @Test
+    fun `a letter right after the app's send, reported, does not bring the sent word back`() {
+        type("glorp")
+        appSets("")
+        type("x")
+        assertEquals("x", field.text.toString())
+    }
+
+    @Test
+    fun `a space or a comma right after the app's send, before its report, does not bring the sent word back`() {
+        type("glorp")
+        appSets("", report = false)
+        press(keyFor(' '))
+        assertFalse("the sent word came back: \"${field.text}\"", field.text.contains("glorp"))
+
+        type("Hello glorp")
+        appSets("", report = false)
+        press(keyFor(','))
+        assertFalse("the sent word came back: \"${field.text}\"", field.text.contains("glorp"))
+    }
+
+    @Test
+    fun `late reports of the keyboard's own edits keep the word being typed`() {
+        type("say ")
+        // Each key's report comes only after the next key: the editor is behind, not changed by the app.
+        val sent = ArrayList<IntArray>()
+        for (c in "glorp") {
+            call("timedKey", keyFor(c))
+            idle()
+            sent.add(fieldReport())
+            if (sent.size >= 2) report(sent[sent.size - 2])
+            assertEquals("the word was dropped at \"$c\"", "glorp".substring(0, sent.size), session().currentWord)
+        }
+        report(sent.last())
+        assertEquals("say glorp", field.text.toString())
+        type(" ")
+        assertEquals("glorp", words.last()["typed"])
+    }
+
+    @Test
+    fun `a letter after a tap still to be reported goes where the cursor went`() {
+        type("one two")
+        field.setSelection(3) // after "one": the user taps there; the report has not come yet
+        press(keyFor('s'))
+        assertEquals("ones two", field.text.toString())
+    }
+
+    @Test
     fun `caps mode read from the text matches the editor's`() {
         val modes = listOf(
             TextUtils.CAP_MODE_SENTENCES,
@@ -338,17 +406,26 @@ class KeyEditorReadsTest {
     }
 
     /** What the editor tells the keyboard after a change: the selection and the composing region. */
-    private fun report() {
+    private fun report() = report(fieldReport())
+
+    /** The field's selection and composing region now, as [report] tells them. */
+    private fun fieldReport(): IntArray {
         val text = field.text
-        val start = Selection.getSelectionStart(text)
-        val end = Selection.getSelectionEnd(text)
-        service.onUpdateSelection(
-            reportedStart, reportedEnd, start, end,
+        return intArrayOf(
+            Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
             BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
         )
+    }
+
+    /** A report of [state] ([fieldReport]), maybe one taken earlier: a report that comes late. */
+    private fun report(state: IntArray) {
+        val (start, end, composingStart, composingEnd) = state
+        service.onUpdateSelection(reportedStart, reportedEnd, start, end, composingStart, composingEnd)
         reportedStart = start
         reportedEnd = end
     }
+
+    private fun session() = field("session") as AutocorrectSession
 
     private fun shiftOn(): Boolean {
         val keys = field("dyn") as DynamicKeyboardView

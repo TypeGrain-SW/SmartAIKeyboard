@@ -154,6 +154,8 @@ object DumpScrubber {
         ),
         // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
         "name_lowered" to mapOf("n" to N, LANG),
+        // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.
+        "word_lost" to mapOf("len" to N),
         // How long the keyboard typed without the language's corrector, and whether one came (#285).
         "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
