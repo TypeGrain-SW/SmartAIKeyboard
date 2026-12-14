@@ -2,7 +2,7 @@
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
      emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335),
-     Backup and restore (#58) and resizing (#25) are translated so far; every
+     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far; every
      other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
@@ -263,7 +263,7 @@
     <string name="backup_intro">שמרו בקובץ אחד את ההגדרות, את המילים השמורות ואת מה שהמקלדת למדה מההקלדה שלכם. שמרו אותו איפה שנוח לכם, ושחזרו אותו בטלפון הזה או בטלפון חדש.</string>
     <string name="backup_save_section">גיבוי</string>
     <string name="backup_save">שמירה בקובץ</string>
-    <string name="backup_save_note">בקובץ: המראה של המקלדת, צליל ורטט, הגדרות ההקלדה והתיקון האוטומטי, סרגל הכלים, אמוג\'י אחרונים, המילים השמורות ומה שהמקלדת למדה מההקלדה שלכם.</string>
+    <string name="backup_save_note">בקובץ: המראה של המקלדת, צליל ורטט, הגדרות ההקלדה והתיקון האוטומטי, סרגל הכלים, אמוג\'י אחרונים, המילים השמורות, רשימת „לעולם לא להציע” ומה שהמקלדת למדה מההקלדה שלכם.</string>
     <string name="backup_restore_section">שחזור</string>
     <string name="backup_restore">שחזור מקובץ</string>
     <string name="backup_restore_note">השחזור מחליף את ההגדרות והמילים הנוכחיות באלה שבקובץ. קודם כל נבדק הקובץ כולו: אם משהו בו לא תקין, שום דבר לא משתנה.</string>
@@ -298,4 +298,35 @@
     <string name="backup_error_newer">הגיבוי הזה נוצר בגרסה חדשה יותר של Typegrain. עדכנו את האפליקציה ואז שחזרו אותו. שום דבר לא השתנה.</string>
     <string name="backup_error_not_written">לא ניתן היה לכתוב את השחזור, ולכן הכול הוחזר למצבו הקודם.</string>
     <string name="backup_error_read">לא ניתן לקרוא את הקובץ. שום דבר לא השתנה.</string>
+
+    <!-- מילון ולמידה > לעולם לא להציע (#45) -->
+    <string name="never_suggest_title">לעולם לא להציע</string>
+    <string name="never_suggest_desc">מילים שהמקלדת לעולם לא מציעה ולא מכניסה בשבילכם</string>
+    <string name="never_suggest_section_note">מילים שהמקלדת לעולם לא מציעה, לא מכניסה ולא לומדת, בכל שפה. עדיין אפשר להקליד אותן בעצמכם.</string>
+    <string name="never_suggest_summary_none">אין עדיין מילים. הוסיפו את אלה שאתם לא רוצים שיוצעו לכם.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">מילה אחת, בכל השפות</item>
+        <item quantity="two">שתי מילים, בכל השפות</item>
+        <item quantity="many">%d מילים, בכל השפות</item>
+        <item quantity="other">%d מילים, בכל השפות</item>
+    </plurals>
+    <string name="never_suggest_intro">המקלדת לעולם לא מציעה את המילים האלה בהצעות, לא מכניסה אותן בשבילכם (בתיקון, בהשלמה, בחיבור של שתי מילים) ולא לומדת אותן, בכל שפה. עדיין אפשר להקליד אותן: מילה שהוקלדה במלואה נשארת כפי שהקלדתם אותה.</string>
+    <string name="never_suggest_add">הוספת מילה</string>
+    <string name="never_suggest_add_title">מילה שלעולם לא תוצע</string>
+    <string name="never_suggest_word_hint">מילה</string>
+    <string name="never_suggest_add_action">הוספה</string>
+    <string name="never_suggest_cancel">ביטול</string>
+    <string name="never_suggest_not_one_word">הקלידו מילה אחת, בלי רווחים.</string>
+    <string name="never_suggest_already">„%1$s” כבר ברשימה.</string>
+    <string name="never_suggest_words_section">מילים</string>
+    <string name="never_suggest_empty">אין עדיין מילים.</string>
+    <string name="never_suggest_remove">הסרה</string>
+    <string name="never_suggest_remove_desc">הסרת %1$s מהרשימה</string>
+    <string name="never_suggest_removed">הוסרה. המקלדת עשויה להציע אותה שוב.</string>
+    <string name="never_suggest_kept_note">הרשימה נשמרת בטלפון הזה ונכנסת לקובץ הגיבוי שלכם. „לשכוח את כל מה שנלמד” לא משנה אותה.</string>
+    <!-- מילים שנלמדו: הפעולות על מילה והשורה שלה (#45) -->
+    <string name="learned_never_suggest">לעולם לא להציע</string>
+    <string name="learned_suggest_again">להציע שוב</string>
+    <string name="learned_never_suggest_done">היא לא תוצע יותר. כדי שתוצע שוב, הסירו אותה ב„לעולם לא להציע”.</string>
+    <string name="learned_never_suggested_tag">לא מוצעת</string>
 </resources>

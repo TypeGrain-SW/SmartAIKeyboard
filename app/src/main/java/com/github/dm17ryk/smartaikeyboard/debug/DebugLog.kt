@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
@@ -121,6 +122,12 @@ object DebugLog {
     @Volatile var commonWords: DumpScrubber.CommonWords = DumpScrubber.CommonWords.NONE
     /** True in fields whose text must never be recorded. */
     @Volatile var paused: Boolean = false
+    /**
+     * The user's Never suggest words (#45), set by the keyboard: never written to a log. Every text in
+     * an event has them as stars ([BlockedWords.mask]), at every level, also in the events kept for a
+     * crash report.
+     */
+    @Volatile var hidden: BlockedWords = BlockedWords.EMPTY
     /** The fields of the first event in each file: phone model and app version (the upload folder names neither). */
     @Volatile private var startFields: List<Pair<String, Any?>> = emptyList()
     private var current: File? = null // touched only on the writer thread
@@ -245,10 +252,12 @@ object DebugLog {
     /** The last events logged, oldest first; empty while Debug mode is off. Kept in memory only. */
     fun recentEvents(): List<String> = if (debugMode) recent.snapshot() else emptyList()
 
-    private fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
+    /** One event as its JSON line, the [hidden] words in it as stars (#45). Internal for its test. */
+    internal fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
+        val words = hidden
         put("t", System.currentTimeMillis())
         put("e", type)
-        fields.forEach { (k, v) -> put(k, toJson(v)) }
+        fields.forEach { (k, v) -> put(k, toJson(v, words)) }
     }.toString()
 
     /** A new file starts with a "log_start" event naming the phone and the app version (at [at]'s level). */
@@ -278,13 +287,15 @@ object DebugLog {
         logs?.finishAll().orEmpty()
     }.get()
 
-    private fun toJson(v: Any?): Any = when (v) {
+    /** [v] as JSON, every text in it with the [hidden] words as stars. */
+    private fun toJson(v: Any?, hidden: BlockedWords): Any = when (v) {
         null -> JSONObject.NULL
-        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(k.toString(), toJson(x)) } }
-        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it)) } }
+        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(hidden.mask(k.toString()), toJson(x, hidden)) } }
+        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it, hidden)) } }
         is Double -> if (v.isFinite()) Math.round(v * 100) / 100.0 else v.toString()
-        is Number, is Boolean, is String -> v
-        else -> v.toString()
+        is Number, is Boolean -> v
+        is String -> hidden.mask(v)
+        else -> hidden.mask(v.toString())
     }
 
     private val STAMP: ThreadLocal<SimpleDateFormat> =

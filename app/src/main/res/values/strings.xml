@@ -351,7 +351,7 @@
     <string name="backup_intro">Save your settings, your saved words and what the keyboard learned from your typing to one file. Keep it where you like, and restore it on this phone or a new one.</string>
     <string name="backup_save_section">Back up</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words and what the keyboard learned from your typing.</string>
+    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words, your Never suggest words and what the keyboard learned from your typing.</string>
     <string name="backup_restore_section">Restore</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_note">Restoring replaces your current settings and words with the ones in the file. The whole file is checked first: if any part of it is wrong, nothing changes.</string>
@@ -386,4 +386,33 @@
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
+
+    <!-- Settings > Dictionary & learning > Never suggest (#45); values-ru and values-iw have them too -->
+    <string name="never_suggest_title">Never suggest</string>
+    <string name="never_suggest_desc">Words the keyboard never offers or puts in for you</string>
+    <string name="never_suggest_section_note">Words the keyboard never offers, puts in or learns, in any language. You can still type them yourself.</string>
+    <string name="never_suggest_summary_none">No words yet. Add the ones you never want offered.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">%d word, in every language</item>
+        <item quantity="other">%d words, in every language</item>
+    </plurals>
+    <string name="never_suggest_intro">The keyboard never offers these words in the suggestions, never puts them in for you (a correction, a completion, two words joined) and never learns them, in any language. You can still type them: a word typed in full stays as you typed it.</string>
+    <string name="never_suggest_add">Add a word</string>
+    <string name="never_suggest_add_title">Never suggest a word</string>
+    <string name="never_suggest_word_hint">Word</string>
+    <string name="never_suggest_add_action">Add</string>
+    <string name="never_suggest_cancel">Cancel</string>
+    <string name="never_suggest_not_one_word">Type one word, without spaces.</string>
+    <string name="never_suggest_already">“%1$s” is already on the list.</string>
+    <string name="never_suggest_words_section">Words</string>
+    <string name="never_suggest_empty">No words yet.</string>
+    <string name="never_suggest_remove">Remove</string>
+    <string name="never_suggest_remove_desc">Remove %1$s from the list</string>
+    <string name="never_suggest_removed">Removed. The keyboard may offer it again.</string>
+    <string name="never_suggest_kept_note">The list stays on this phone and goes into your backup file. Forget everything learned leaves it as it is.</string>
+    <!-- Learned words: a word's actions and its row (#45) -->
+    <string name="learned_never_suggest">Never suggest</string>
+    <string name="learned_suggest_again">Suggest again</string>
+    <string name="learned_never_suggest_done">It will never be suggested. Remove it under Never suggest to have it offered again.</string>
+    <string name="learned_never_suggested_tag">never suggested</string>
 </resources>

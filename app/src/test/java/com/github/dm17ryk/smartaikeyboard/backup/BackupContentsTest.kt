@@ -12,6 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -70,6 +71,20 @@ class BackupContentsTest {
         assertEquals(keyConstants(StylePanelController::class.java) - StylePanelController.KEY_OWN_RECENT, classified(StylePanelController.PREFS))
         assertEquals(keyConstants(TranslatePanelController::class.java) + MlKitStart.KEY_EVER, classified(TranslatePanelController.PREFS))
         assertEquals(KeyboardStyle().toMap().keys, classified(StylePrefs.FILE))
+        assertEquals(keyConstants(NeverSuggest::class.java), classified(NeverSuggest.FILE))
+    }
+
+    @Test
+    fun `the Never suggest words go into a backup and come back whole (#45)`() {
+        listOf("literally", "Типа", "כאילו").forEach { NeverSuggest(ctx).add(it) }
+        val before = NeverSuggest(ctx).blocked()
+        val bytes = BackupFile.write(AppBackupStore.collect(ctx), null)
+        NeverSuggest(ctx).apply { remove("literally"); add("other") }
+
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(bytes, null, BackupContents.schema)))
+
+        assertEquals(before, NeverSuggest(ctx).blocked())
+        assertEquals(setOf("literally", "типа", "כאילו"), NeverSuggest(ctx).words().toSet())
     }
 
     @Test
@@ -276,6 +291,7 @@ class BackupContentsTest {
         prefs(TranslatePanelController.PREFS).edit().putString(TranslatePanelController.KEY_PAIR, "en>he")
             .putBoolean(TranslatePanelController.KEY_WIFI_ONLY, false).putBoolean(MlKitStart.KEY_EVER, true).commit()
         prefs(EmojiPrefs.FILE).edit().putString(EmojiPrefs.RECENT, "🙂 👍").commit()
+        listOf("literally", "блин").forEach { NeverSuggest(ctx).add(it) }
         // Never in a backup.
         prefs(DebugPrefs.FILE).edit().putString("token", "ghp_secret_token").commit()
         prefs(AppLanguages.FILE).edit().putString("app:com.chat.app", "he").commit()
@@ -296,6 +312,8 @@ class BackupContentsTest {
         prefs(TypingPrefs.FILE).edit().clear().putString(TypingPrefs.KEY_ONE_HANDED, "left")
             .putBoolean(TypingPrefs.KEY_INCOGNITO, false).putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 99L).commit()
         prefs(TranslatePanelController.PREFS).edit().clear().putBoolean(MlKitStart.KEY_EVER, false).commit()
+        prefs(NeverSuggest.FILE).edit().clear().commit()
+        NeverSuggest(ctx).add("other")
         prefs(DebugPrefs.FILE).edit().putString("token", "ghp_other").commit()
         prefs(AppLanguages.FILE).edit().clear().putString("app:org.other", "ru").commit()
         File(ctx.filesDir, "clipboard/history").writeText("other copy")
@@ -351,7 +369,7 @@ class BackupContentsTest {
     private companion object {
         val INCLUDED_FILES = setOf(
             StylePrefs.FILE, SoundPrefs.FILE, LlmKeyboardService.TOOL_PREFS, TypingPrefs.FILE,
-            StylePanelController.PREFS, TranslatePanelController.PREFS, EmojiPrefs.FILE,
+            StylePanelController.PREFS, TranslatePanelController.PREFS, EmojiPrefs.FILE, NeverSuggest.FILE,
         )
     }
 }

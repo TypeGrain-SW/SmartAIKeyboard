@@ -35,6 +35,7 @@ import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiCatalog
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
@@ -442,6 +443,8 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(it) }
         session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
         session.rejectedHere = learner::rejectedHere
+        // Before the first dictionary loads, so it never offers one of them (#45).
+        applyNeverSuggest()
         requestCorrector()
         suggestionWorker.execute {
             val groups = try {
@@ -463,9 +466,28 @@ class LlmKeyboardService : InputMethodService() {
             registerOnSharedPreferenceChangeListener(dictionaryPrefsListener)
             registerOnSharedPreferenceChangeListener(incognitoPrefsListener)
         }
+        getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(neverSuggestListener)
     }
 
     private var destroyed = false
+
+    /**
+     * The user's Never suggest words (#45) to the dictionaries, the learning and the debug log: none of
+     * them is offered, put in, learned or written to a log from now on.
+     */
+    private fun applyNeverSuggest() {
+        val words = NeverSuggest(this).blocked()
+        correctors.block(words)
+        DebugLog.hidden = words
+    }
+
+    /**
+     * The Never suggest page or a restore (same process) changed the list: the keyboard follows at once,
+     * also in a field that stays open. The strip shows the next suggestions it works out.
+     */
+    private val neverSuggestListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (!destroyed) applyNeverSuggest()
+    }
 
     /**
      * The settings screen (same process) changed the history's on/off or keep time: expire by the new
@@ -484,6 +506,7 @@ class LlmKeyboardService : InputMethodService() {
             unregisterOnSharedPreferenceChangeListener(dictionaryPrefsListener)
             unregisterOnSharedPreferenceChangeListener(incognitoPrefsListener)
         }
+        getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
         try {
@@ -2396,7 +2419,8 @@ class LlmKeyboardService : InputMethodService() {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
-                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }
+                    // Never a phrase with one of the user's Never suggest words (#45).
+                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
                     }

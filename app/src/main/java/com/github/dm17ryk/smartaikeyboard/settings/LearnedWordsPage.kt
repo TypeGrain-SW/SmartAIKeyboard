@@ -16,6 +16,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
@@ -44,6 +46,8 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private var lang = langs.firstOrNull { stores.getValue(it).size > 0 } ?: langs.first()
     private var sort = WordSort.NEWEST
     private var query = ""
+    /** The Never suggest list (#45), read again on every redraw: its page may have changed it. */
+    private var never: BlockedWords = BlockedWords.EMPTY
 
     private val langRow = FrameLayout(ctx)
     private val list = ctx.column()
@@ -108,12 +112,13 @@ private class LearnedWordsScreen(private val ctx: Context) {
         })
 
         list.removeAllViews()
+        never = NeverSuggest(ctx).blocked()
         val shown = words.list(query, sort)
         when {
             shown.isEmpty() && query.isNotBlank() -> list.addView(ctx.note("No learned word has \"${query.trim()}\" in it."))
             shown.isEmpty() -> list.addView(ctx.note("No learned words in ${languageName(lang)} yet."))
         }
-        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e) { actions(e) }) }
+        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, e.word in never) { actions(e) }) }
         if (shown.size > MAX_ROWS) list.addView(ctx.note("Showing $MAX_ROWS of ${shown.size}. Search to find the others."))
 
         removedList.removeAllViews()
@@ -130,9 +135,13 @@ private class LearnedWordsScreen(private val ctx: Context) {
         return changed
     }
 
-    /** The actions on one word: keep (or stop keeping), edit, delete. */
+    /** The actions on one word: keep (or stop keeping), edit, delete, never suggest (or suggest again, #45). */
     private fun actions(e: LearnedWord) {
-        val items = arrayOf(if (e.kept) "Stop keeping" else "Keep", "Edit", "Delete")
+        val blocked = e.word in never
+        val items = arrayOf(
+            if (e.kept) "Stop keeping" else "Keep", "Edit", "Delete",
+            ctx.getString(if (blocked) R.string.learned_suggest_again else R.string.learned_never_suggest),
+        )
         MaterialAlertDialogBuilder(ctx)
             .setTitle(e.word)
             .setItems(items) { _, which ->
@@ -142,10 +151,25 @@ private class LearnedWordsScreen(private val ctx: Context) {
                     2 -> if (change { it.remove(e.word, RemovedReason.DELETED, now()) }) {
                         Toast.makeText(ctx, "Deleted. You can restore it under Removed.", Toast.LENGTH_SHORT).show()
                     }
+                    3 -> neverSuggest(e.word, !blocked)
                 }
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /**
+     * Puts the word on the Never suggest list (#45), or takes it off. The word stays a learned word,
+     * so typed exactly it is still kept as typed; the keyboard only stops offering it.
+     */
+    private fun neverSuggest(word: String, block: Boolean) {
+        val list = NeverSuggest(ctx)
+        if (block) {
+            if (list.add(word)) Toast.makeText(ctx, R.string.learned_never_suggest_done, Toast.LENGTH_LONG).show()
+        } else {
+            list.remove(word)
+        }
+        render()
     }
 
     private fun editWord(word: String) = wordDialog("Edit word", word, "Save") { typed ->
@@ -205,14 +229,15 @@ private class LearnedWordsScreen(private val ctx: Context) {
     }
 }
 
-/** A learned word: the word, then where it came from, its uses and when it was added. */
-private fun Context.wordRow(e: LearnedWord, onTap: () -> Unit): View = twoLineRow(
+/** A learned word: the word, then where it came from, its uses, when it was added and whether it is never suggested. */
+private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -> Unit): View = twoLineRow(
     e.word,
     listOfNotNull(
         e.source.label,
         if (e.count == 1) "1 use" else "${e.count} uses",
         e.added.takeIf { it > 0 }?.let { "added ${shortDate(it)}" },
         "kept".takeIf { e.kept },
+        getString(R.string.learned_never_suggested_tag).takeIf { neverSuggested },
     ).joinToString(" · "),
 ).apply {
     val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
