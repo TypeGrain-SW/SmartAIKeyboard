@@ -59,7 +59,7 @@ The keyboard works without the internet. It goes online only in the cases below.
 
 - **What:** the Gemma 4 E4B language model, about 4.8 GB.
 - **From whom:** Hugging Face (`huggingface.co`), a public site that hosts AI models.
-- **What is sent:** an ordinary download request. Like any website, Hugging Face can see your IP address and the time. Nothing about you or your typing is sent.
+- **What is sent:** an ordinary download request. Like any website, Hugging Face can see your IP address and the time. Nothing you type is sent. If you saved your own Hugging Face token for gated models, it is sent with the model list, model details and download requests to Hugging Face.
 - **When:** only when you tap **Download** in Settings > On-device AI. Android shows the download in a notification.
 
 #### Other models from Hugging Face
