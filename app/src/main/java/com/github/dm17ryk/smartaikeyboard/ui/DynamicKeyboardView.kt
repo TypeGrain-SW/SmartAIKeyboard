@@ -760,7 +760,6 @@ class DynamicKeyboardView(
             }
         }
 
-        val longPressDelay = 300L
         var longTriggered = false
         var options: List<String> = emptyList()
         // The key's own options in the order shown, as written (before Shift); empty for a key without any.
@@ -792,7 +791,8 @@ class DynamicKeyboardView(
                     handler.removeCallbacks(hidePopupRunnable)
                     longTriggered = false; options = emptyList()
                     if (style.keyPreview) popup.showSingle(cell, labelForTap())
-                    handler.postDelayed(longPressRunnable, longPressDelay)
+                    // The long-press time as set now (#39): a change in Settings needs no rebuild of the keys.
+                    handler.postDelayed(longPressRunnable, style.longPressMs.toLong())
                 }
                 MotionEvent.ACTION_MOVE -> { if (longTriggered && options.isNotEmpty()) popup.selectByTouch(ev.rawX, ev.rawY) }
                 MotionEvent.ACTION_UP -> {
@@ -1002,6 +1002,8 @@ class DynamicKeyboardView(
                 }
             },
             onMoveCursor = if (style.spaceCursor) { key -> onKey(KeyEvent(special = key)) } else null,
+            // The same long-press time as the letters (#39), read at each press.
+            longPressMs = { style.longPressMs.toLong() },
             cursorLinePx = KeyboardSize.keyRowPx(style, density, rowFit),
             cursorLines = { cursorLines },
             onSpaceLabelOffset = { /* dx -> spaceBar?.offsetLabel(dx) */ },    // <-- float

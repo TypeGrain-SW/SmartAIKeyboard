@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -43,6 +44,8 @@ class SpaceSwipeController(
     private val cursorLinePx: Int,
     /** Read when the hold starts: the field has lines, so a vertical slide moves between them. */
     private val cursorLines: () -> Boolean = { true },
+    /** How long a press is held before it is a hold (#39), in ms; read when each press starts. */
+    private val longPressMs: () -> Long = { KeyboardStyle.DEFAULT_LONG_PRESS_MS.toLong() },
     private val onSpaceLabelOffset: (Float) -> Unit,
     private val onSpaceLabelReset: () -> Unit,
     private val startSwipeThresholdPx: Int = dp(spaceView, 6f),
@@ -62,7 +65,6 @@ class SpaceSwipeController(
     private var finished = false // гарантируем 1 завершение на жест
 
     // Добавлены поля для управления тактильной отдачей
-    private val longPressDelay = 300L
     private var longTriggered = false
     private val longPressRunnable = Runnable {
         longTriggered = true
@@ -92,7 +94,7 @@ class SpaceSwipeController(
                     longTriggered = false
                     // The press vibration comes from the keycap (KeyHaptics).
                     // Запуск таймера для вибрации долгого нажатия
-                    spaceView.postDelayed(longPressRunnable, longPressDelay)
+                    spaceView.postDelayed(longPressRunnable, longPressMs())
                     // ВАЖНО: на DOWN бабл НЕ показываем
                     true
                 }
