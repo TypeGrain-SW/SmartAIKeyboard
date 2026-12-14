@@ -50,7 +50,8 @@ internal fun debugOffText(statsOn: Boolean, wordsOn: Boolean): List<Int> = listO
 
 /** Asks before Debug mode stops and deletes its waiting logs; [onYes] only when the user agrees. */
 internal fun Activity.confirmDebugOff(onYes: () -> Unit) {
-    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsOn(this)).joinToString(" ") { getString(it) }
+    // Words waiting for their consent to be asked again (#437) are not sent: then only the stats go on.
+    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsSent(this)).joinToString(" ") { getString(it) }
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.debug_off_title)
         .setMessage(text)

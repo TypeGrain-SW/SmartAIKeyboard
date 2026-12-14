@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
@@ -108,9 +109,17 @@ class PlayBuildTest {
         // Turned on before its consent named every case (#437): lengths only until agreed again.
         assertEquals(LogLevel.ANON, RelayLogs.level(app))
         assertTrue(RelayLogs.needsWordsConsent(app))
+        // Its words logs wait on the phone (kept, so not deleted), unsent; Turn off Debug mode does not say they go on.
+        assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
+        assertFalse(LogLevel.WORDS in RelayLogs.sentLevels(app))
+        assertFalse(RelayLogs.wordsSent(app))
         RelayLogs.setWords(app, true)
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
         assertEquals(LogLevel.WORDS, RelayLogs.level(app))
         assertFalse(RelayLogs.needsWordsConsent(app))
+        assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
+        assertTrue(LogLevel.WORDS in RelayLogs.sentLevels(app))
+        assertTrue(RelayLogs.wordsSent(app))
         assertFalse(LogLevel.FULL in RelayLogs.keptLevels(app))
         assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
         assertFalse(RelayLogs.needsFullConsent(app))

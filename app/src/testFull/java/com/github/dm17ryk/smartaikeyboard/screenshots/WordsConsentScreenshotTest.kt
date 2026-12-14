@@ -6,7 +6,9 @@ import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
+import com.github.dm17ryk.smartaikeyboard.debug.PendingLogs
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
@@ -28,6 +30,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.Robolectric
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 
 /**
  * "Also send corrected words"' consent (#437): the first time it is turned on, and asked again on Help &
@@ -88,14 +91,36 @@ class WordsConsentScreenshotTest(private val look: Look) {
     }
 
     @Test
-    fun `Turn it off turns the words off`() = help(words = true, consent = 0) { activity ->
-        latestDialog()!!.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
-        idle()
-        assertFalse(RelayPrefs(app).logsWords)
-        assertEquals(0, RelayPrefs(app).logsWordsConsent)
-        assertEquals(LogLevel.ANON, RelayLogs.level(app))
-        assertFalse(wordsSwitch(activity).isChecked)
-    }
+    fun `Turn it off turns the words off and deletes the words logs waiting on the phone, through DebugLog`() =
+        help(words = true, consent = 0) { activity ->
+            // This app's log folder, with a words log from before the upgrade and a stats log.
+            DebugLog.init(app)
+            val pending = File(File(app.filesDir, DebugLog.DIR), "pending").apply { mkdirs() }
+            File(pending, "20261201-100000-000_words.jsonl").writeText("{\"t\":1}\n")
+            File(pending, "20261201-110000-000_anon.jsonl").writeText("{\"t\":2}\n")
+            // Waiting, not deleted, while the question is open.
+            assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
+            assertFalse(LogLevel.WORDS in RelayLogs.sentLevels(app))
+
+            latestDialog()!!.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+            idle()
+            assertFalse(RelayPrefs(app).logsWords)
+            assertEquals(0, RelayPrefs(app).logsWordsConsent)
+            assertEquals(LogLevel.ANON, RelayLogs.level(app))
+            assertFalse(wordsSwitch(activity).isChecked)
+            // DebugLog.refresh deletes on its writer thread; closeAndList waits for it.
+            val left = DebugLog.closeAndList()
+            assertEquals(emptyList<File>(), left.filter { PendingLogs.levelOf(it) == LogLevel.WORDS })
+            assertTrue("the stats' log stays", left.any { it.name == "20261201-110000-000_anon.jsonl" })
+        }
+
+    @Test
+    fun `nothing is asked when the words were agreed to under this version`() =
+        help(words = true, consent = LogChoice.WORDS_CONSENT_VERSION) { activity ->
+            assertNull("no question once agreed", latestDialog())
+            assertTrue(wordsSwitch(activity).isChecked)
+            assertEquals(LogLevel.WORDS, RelayLogs.level(app))
+        }
 
     @Test
     fun `closing the dialog without an answer turns the words off too`() = help(words = true, consent = 0) { activity ->
@@ -106,7 +131,7 @@ class WordsConsentScreenshotTest(private val look: Look) {
     }
 
     @Test
-    fun `nothing is asked once agreed, and the first opt-in stores the version`() = help(words = false, consent = 0) { activity ->
+    fun `with the words off nothing is asked, and turning them on asks first and stores the version`() = help(words = false, consent = 0) { activity ->
         assertNull("nothing to ask with the words off", latestDialog())
         wordsSwitch(activity).performClick()
         idle()

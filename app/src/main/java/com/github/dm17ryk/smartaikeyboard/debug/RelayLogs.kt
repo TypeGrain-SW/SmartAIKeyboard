@@ -82,6 +82,12 @@ object RelayLogs {
     }
 
     /**
+     * Whether the corrected words are recorded and sent now: their switch is on ([wordsOn]) and its
+     * consent is not waiting to be asked again ([needsWordsConsent]). What Turn off Debug mode says goes on.
+     */
+    fun wordsSent(context: Context): Boolean = wordsOn(context) && !needsWordsConsent(context)
+
+    /**
      * Whether Debug mode is on in a build with a relay but its relay consent of this version was never
      * accepted (an install upgraded from before #336): the Debug page asks, and until then its full log
      * stays on the phone.

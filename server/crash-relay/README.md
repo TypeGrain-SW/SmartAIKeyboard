@@ -100,7 +100,7 @@ installs (30 builds of about 64 MB: about 2 GB).
   fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and resulting
   words of a correction, an undo, a learned word taken back or fixed, or a picked suggestion, and up to
   three words considered for a correction, usually including the one chosen; common dictionary words
-  only, and every word of an event as its length when a typed or kept word in it has a capital). The app scrubs a file before it
+  only, and every word of an event as its length when any word in it but the candidates has a capital). The app scrubs a file before it
   sends it; the relay never reads what a file says. No GitHub token.
 - **Stored in R2** (binding `LOGS`, bucket `typegrain-logs`) as `logs/<level>/<installId>/<day>/<file>`,
   so each level has its own prefix, with the app version, the arrival time and the file's SHA-256 as
