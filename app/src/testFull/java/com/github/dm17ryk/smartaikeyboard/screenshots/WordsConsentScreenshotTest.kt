@@ -96,11 +96,13 @@ class WordsConsentScreenshotTest(private val look: Look) {
             // This app's log folder, with a words log from before the upgrade and a stats log.
             DebugLog.init(app)
             val pending = File(File(app.filesDir, DebugLog.DIR), "pending").apply { mkdirs() }
-            File(pending, "20261201-100000-000_words.jsonl").writeText("{\"t\":1}\n")
+            val words = File(pending, "20261201-100000-000_words.jsonl").apply { writeText("{\"t\":1}\n") }
             File(pending, "20261201-110000-000_anon.jsonl").writeText("{\"t\":2}\n")
-            // Waiting, not deleted, while the question is open.
+            // Waiting, not deleted, while the question is open: the delete below comes from the answer.
             assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
             assertFalse(LogLevel.WORDS in RelayLogs.sentLevels(app))
+            idle()
+            assertTrue("the words log waits before the answer", words.exists())
 
             latestDialog()!!.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
             idle()
