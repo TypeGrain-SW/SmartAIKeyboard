@@ -82,7 +82,8 @@ class DynamicKeyboardView(
         CURSOR_UP, CURSOR_DOWN,
     }
     /**
-     * [touch]: where a letter key was hit, relative to its centre in key widths (for the corrector);
+     * [touch]: where a letter key was hit, relative to its centre in key widths (for the corrector), or
+     * where a plain tap hit the space bar, relative to the bar's centre in letter-key widths (#304);
      * [holdMs]: how long it was held, from down to up (debug log); [count]: how many words or sentences
      * [SpecialKey.DELETE_WORD] and [SpecialKey.DELETE_SENTENCE] delete or [SpecialKey.SELECT_WORDS] and
      * [SpecialKey.SELECT_SENTENCES] select; [upAt]: when the finger
@@ -991,7 +992,9 @@ class DynamicKeyboardView(
                     else -> Unit
                 }
             },
-            onSendSpace = { onKey(KeyEvent(special = SpecialKey.SPACE)) },
+            // A plain tap says where it landed, for the merge of accidental spaces (#304).
+            onSendSpace = { touch, holdMs -> onKey(KeyEvent(special = SpecialKey.SPACE, touch = touch, holdMs = holdMs)) },
+            letterWidthPx = ::letterCellPx,
             // Space bar gestures follow the space bar's strength; CLOCK_TICK is a cursor step, with its own switch.
             feedback = { view, kind ->
                 if (vibrates() && style.spaceGestureVibrates(cursorStep = kind == HapticFeedbackConstants.CLOCK_TICK)) {

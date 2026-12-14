@@ -60,6 +60,22 @@ class BigramModel private constructor(
     fun hasPair(contextId: Int, id: Int): Boolean = pairs[key(contextId, id)] > 0
 
     /**
+     * The pairs of two words ([START] left out) that make up at least [minShare] of the count of
+     * all such pairs, each as (first word id, second word id, count) (#414).
+     */
+    fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
+        var total = 0L
+        for (contextId in 0 until startId) total += followerTotal[contextId]
+        val minCount = minShare * total
+        val out = ArrayList<Triple<Int, Int, Int>>()
+        pairs.forEach { key, count ->
+            val first = (key ushr 32).toInt()
+            if (first != startId && count >= minCount) out += Triple(first, key.toInt(), count)
+        }
+        return out
+    }
+
+    /**
      * [logProb] with the pair count lowered by [share] of the context's pairs. The word pair data
      * split hyphenated words ("кто-то" was counted as "кто то"), so the share of [contextId] that
      * was a hyphenated word is no evidence for the two separate words.
