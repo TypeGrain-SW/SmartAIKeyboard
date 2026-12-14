@@ -1801,7 +1801,7 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.LANG_NEXT -> handleLang(+1)
             SpecialKey.LANG_PREV -> handleLang(-1)
             SpecialKey.SPACE -> {
-                if (!doubleSpacePeriod(ic)) sessionEdit(ic) { session.onSpace() }
+                if (!doubleSpacePeriod(ic)) sessionEdit(ic) { dropLostWord(ic); session.onSpace() }
                 stepEnds() // a word ends: its undo step closes here (#367)
             }
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -1834,13 +1834,41 @@ class LlmKeyboardService : InputMethodService() {
                 val out = ev.text ?: return
                 lastSpaceAt = 0L
                 if (mode == Mode.ALPHA && !languageNoted && isWordPart(out)) { languageNoted = true; rememberLanguage() }
-                sessionEdit(ic) { if (isWordPart(out)) session.onLetter(out, ev.touch) else session.onSeparator(out) }
+                sessionEdit(ic) {
+                    dropLostWord(ic)
+                    if (isWordPart(out)) session.onLetter(out, ev.touch) else session.onSeparator(out)
+                }
             }
         }
         // With no word being typed the strip is not refreshed by the session: an emoticon just finished
         // (":)"), or one just deleted or typed on, is seen here (#288).
         if (edits && session.currentWord.isEmpty()) showSuggestions("")
         if (ev.special != SpecialKey.SHIFT) keyTiming.measure(KeyTiming.Phase.DRAW) { updateAutoCaps() }
+    }
+
+    /**
+     * Before a key types on the word being typed, or ends it: the word must still be right before the
+     * cursor, as the key reads it (#392). The app may have taken it since the keyboard last heard from
+     * the editor: its Send button sent the message and emptied the field, and its report of that
+     * ([onUpdateSelection]) is still on its way. The key's edit would put the whole word back, as
+     * setComposingText or commitText of it goes in at the cursor once the editor has no composing text.
+     * So the word is left as it is and the key starts afresh, as that report would have it; a tap
+     * elsewhere still on its way is found the same, and the key types where the cursor went.
+     *
+     * Only where the key reads the text before the cursor anyway (with correction on, the session reads
+     * it for every letter, Space and punctuation): the read is made before the edit instead of after
+     * it, and serves the key's readers after it too ([CursorText.composingFound]), so no read is added (#345).
+     */
+    private fun dropLostWord(ic: InputConnection) {
+        val word = session.currentWord
+        if (word.isEmpty() || !session.correctionEnabled) return
+        val before = ic.getTextBeforeCursor(word.length, 0) ?: return
+        if (before.endsWith(word)) {
+            cursorText.composingFound(word.length)
+            return
+        }
+        DebugLog.event("word_lost", "len" to word.length)
+        session.reset()
     }
 
     private fun rerender() {
