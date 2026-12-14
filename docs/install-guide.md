@@ -26,7 +26,7 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 4. Back in Typegrain, tap **Switch keyboard** and pick **Typegrain**. In other apps, switch keyboards with the keyboard icon in the navigation bar.
 5. Type in the **Try typing here** field to try it.
 
-**What Typegrain does with your typing:** typing, autocorrect and learning run on the phone. There is no account. What you type is not sent anywhere, and nothing is learned in password fields. The app goes online only for what you start yourself, such as a translation pack, the on-device AI model or a report. Details: [Privacy](../README.md#privacy) and the draft [Privacy Policy](legal/privacy-policy.md).
+**What Typegrain does with your typing:** typing, autocorrect and learning run on the phone. There is no account. What you type is not sent anywhere unless you turn on Debug mode or Also send corrected words, and nothing is learned in password fields. The app goes online only for what you start or turn on yourself, such as a translation pack, the on-device AI model or a report, plus a daily update check in builds from GitHub. Details: [Privacy](../README.md#privacy) and the draft [Privacy Policy](legal/privacy-policy.md).
 
 ## 3. The first run: crash reports
 
