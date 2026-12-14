@@ -77,16 +77,18 @@ class Corrector(
         val oovMargin: Double = 0.0,
         /**
          * Score lead over keeping an unknown typed word that any candidate (a correction, a split, ...)
-         * needs to replace it on its own, however bold the setting (#384: "виспер" became "виппер" at
-         * a lead of 0.12, and a split under the typed word replaced it). The word one slip away of
-         * #197 needs only to beat its cap ([unknownWordCap]), which is no estimate of the typed word.
-         * In the corrector eval 0.5 changes 1.0 (en), 0.7 (ru) and 1.1 (he) fewer valid rare words
-         * in 100 and fixes 0.5, 0.6 and 1.1 fewer typos, most of them a correction that led keeping
-         * the word by less than 0.5; in the typing simulator (with #293) only he "thumbs" fixed fewer
-         * (0.5 points) and no profile broke more words. 1.0 changed
-         * about 1.5 times as few rare words as 0.5 for twice the typos left; 0.0 was the old rule.
+         * needs to replace it on its own, however bold the setting: the user's boldness lowers the
+         * leads measured from the typed word, never this floor (#384: on Strong a split scoring under
+         * the typed word replaced it). The word one slip away of #197 needs only to beat its cap
+         * ([unknownWordCap]), which is no estimate of the typed word.
+         * 0: the largest lead that fixes as many typos as before in every language (corrector eval,
+         * #384), so the user's setting still decides how bold to be. 0.1 fixes 0.1 (ru) and 0.3 (he)
+         * points fewer typos, 0.3 fixes 0.2, 0.4 and 0.8 fewer for 0.6, 0.3 and 0.8 points less harm,
+         * and the lead "виспер" -> "виппер" needs (0.12 on the phone, 0.32 here) costs as much. A lead
+         * for splits only (0.3) changed 0.25 (en) points fewer rare words but put back 1 or 2 in 205
+         * missed spaces fewer.
          */
-        val unknownWordLead: Double = 0.5,
+        val unknownWordLead: Double = 0.0,
         /**
          * Typing cost added to a split with a slip in one half ([slipSplits], #293) for being two
          * errors, a missed space and a slip, rather than one: the cost of a whole near-key slip. In
