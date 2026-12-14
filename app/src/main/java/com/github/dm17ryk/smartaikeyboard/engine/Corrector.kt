@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -593,7 +594,7 @@ class Corrector(
             }
             else -> null
         }
-        val ranked = best.values.sortedByDescending { it.score }.let { byScore ->
+        val ranked = byWordBefore(best.values, context, lower).sortedByDescending { it.score }.let { byScore ->
             if (lead == null) byScore else listOf(lead) + byScore.filter { it.text != lead.text }
         }
         val typedScore = maxOf(outOfDictionaryScore(lower) + unseenContext, typedAsForm)
@@ -696,6 +697,72 @@ class Corrector(
         val hyphenatedLogProb = lexicon.logProb(hyphenated) ?: return true
         return hyphenatedLogProb - typedLogProb >= config.hyphenRealWordMargin - boldness / 2
     }
+
+    /**
+     * [candidates] with the word before ([context]) weighing in on which of them is meant (#416).
+     *
+     * The pair data is cut at a minimum count, so after a preposition most nouns were never seen,
+     * and each of their forms scored by how common it is: after "без" a noun typed without its last
+     * letter became its more common instrumental ("-ом"), not the genitive plural ("-ов") the
+     * preposition asks for; after an adjective in the instrumental plural a two-slip typo became an
+     * everyday noun as close as the agreeing one. Each candidate now scores as
+     * [BigramModel.formLogProb] has it: the endings seen after the word before ([Endings]) share
+     * out what the pair data left to the words it never saw there.
+     *
+     * The endings only choose among the best word and the words as close as it to what was typed
+     * ([SAME_DISTANCE]): the forms of a word whose ending was never typed, or two words as many
+     * slips away. Moving every candidate by its ending changed rare words typed right in the evals
+     * (#416: ru 10.2% -> 11.8% with context), and a word with a lost last letter outscored the word
+     * itself (#206). A glued pair split apart ([Kind.SPLIT]) takes no part: no ending speaks for
+     * it, and it was only moved to keep the best score in place. Left out, more typos are fixed
+     * with the word before (ru 92.9% -> 93.0%, glued pairs with a slip en 62.4% -> 62.6%).
+     *
+     * What stays as before is the best score: the word that leads after the endings takes exactly
+     * the score the best word had, the others there keep their distance from it, and every other
+     * candidate keeps its own. So the bar a correction must clear against keeping what was typed
+     * (an unknown word's own score, or [Config.realWordMargin] over a dictionary word) is cleared
+     * or not as before. What can change is which word holds that score and how far the next one
+     * trails it, and [pickAutoCorrection] judges the new order: the lead over the runner-up
+     * ([Config.autoMargin]), the cost the lead allows, and whether the word now on top is one
+     * edit or one slip away ([isOneEdit], [oneSlipWord]). That is how "для партнеро" becomes
+     * "партнеров": without the endings its two forms are a close call and the typo stays.
+     *
+     * Tried and dropped in the review of #426 (evals with the word before): deciding whether to
+     * correct on the scores without the endings, and only then which form to put in, lost that
+     * case and wrongly changed more real words (en 3.6% -> 4.1%); never lifting the winner above
+     * its own score cut rare-word harm (ru 10.3% -> 9.4%) but fixed fewer typos (he 80.1% ->
+     * 79.4%, fewer in the simulator too); leaving out words of one or two letters, whose ending is
+     * the whole word, wrongly changed more real words (en 3.6% -> 3.9%); leaving out the sentence
+     * start broke more glued pairs typed with a slip (ru wrong 12.0% -> 12.2%).
+     */
+    private fun byWordBefore(candidates: Collection<Suggestion>, context: Int?, typed: String): Collection<Suggestion> {
+        val model = bigrams ?: return candidates
+        if (context == null) return candidates
+        val words = candidates.filter { it.kind != Kind.SPLIT }
+        if (words.size < 2) return candidates
+        val top = words.maxBy { it.score }
+        val distance = distanceOf(top, typed)
+        val close = words.filter { abs(distanceOf(it, typed) - distance) <= SAME_DISTANCE }
+        if (close.size < 2) return candidates
+        val moved = close.map { s ->
+            val shift = lexicon.rank(s.text)?.let { model.formLogProb(context, it) - model.logProb(context, it) }
+                ?: model.endingLogRatio(context, s.text)
+            s.copy(score = s.score + shift)
+        }
+        val winner = moved.maxBy { it.score }
+        val level = top.score - winner.score
+        val closeTexts = close.mapTo(HashSet()) { it.text }
+        // The winner takes the best score exactly, not as a sum that may drift from it.
+        return moved.map { if (it === winner) it.copy(score = top.score) else it.copy(score = it.score + level) } +
+            candidates.filter { it.text !in closeTexts }
+    }
+
+    /**
+     * Typing cost of [s] for what was [typed] counting each letter past its end as a press that never
+     * registered ([Config.missCost]): a completion's cost covers only the letters typed.
+     */
+    private fun distanceOf(s: Suggestion, typed: String): Double =
+        if (s.kind != Kind.COMPLETION) s.cost else s.cost + config.missCost * maxOf(0, s.text.length - typed.length)
 
     /** Log-probability of the rarest dictionary word: a word the dictionary lacks is rarer still. */
     private val floorLogProb: Double = if (lexicon.size == 0) UNKNOWN_WORD_SCORE else lexicon.logProb(lexicon.size - 1)
@@ -1701,6 +1768,12 @@ class Corrector(
         private const val OFFERED_AT = 1
         /** Bottom-row letters sit about 1.45 key widths above the space bar. */
         private const val NEAR_SPACE = 2.0
+        /**
+         * Most two candidates' typing costs ([distanceOf]) may differ for them to count as equally close
+         * to what was typed, so that the word before decides between them ([byWordBefore], #416): well
+         * under a slip to a neighbouring key (1.0), about what one touch's place changes.
+         */
+        private const val SAME_DISTANCE = 0.3
         /** Best dictionary candidates whose missing forms are looked for ([missingForms]). */
         private const val FORM_SOURCES = 8
         /** Longest ending swapped for the typed one ("ами" for "а"). */
