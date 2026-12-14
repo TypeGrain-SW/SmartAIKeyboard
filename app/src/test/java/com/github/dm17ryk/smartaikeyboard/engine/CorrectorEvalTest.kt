@@ -93,7 +93,8 @@ class CorrectorEvalTest {
             val rnd = Random(SEED)
             val exact = Tally()
             val slipped = Tally()
-            // The pairs with a word of one or two letters, counted again on their own (#384).
+            // The pairs with a word of two letters, counted again on their own (#384); the loop below
+            // skips one-letter words, which [oneLetterPairs] counts.
             val shortExact = Tally()
             val shortSlipped = Tally()
             fun count(tally: Tally, typed: String, expected: String, previous: String) {
@@ -127,7 +128,7 @@ class CorrectorEvalTest {
             println("GLUED %s %d pairs: exact fixed %s wrong %s kept %s; one slip fixed %s wrong %s kept %s".format(
                 lang, exact.total, exact.pct(exact.fixed), exact.pct(exact.wrong), exact.pct(exact.missed),
                 slipped.pct(slipped.fixed), slipped.pct(slipped.wrong), slipped.pct(slipped.missed)))
-            println("GLUED %s %d with a word of one or two letters: exact fixed %d wrong %d; one slip fixed %d wrong %d".format(
+            println("GLUED %s %d with a word of two letters: exact fixed %d wrong %d; one slip fixed %d wrong %d".format(
                 lang, shortExact.total, shortExact.fixed, shortExact.wrong, shortSlipped.fixed, shortSlipped.wrong))
             val slipFixedPct = 100.0 * slipped.fixed / slipped.total
             assertTrue("$lang: glued pairs with a slip fixed $slipFixedPct%", slipFixedPct >= MIN_GLUED_SLIP_FIXED_PCT)

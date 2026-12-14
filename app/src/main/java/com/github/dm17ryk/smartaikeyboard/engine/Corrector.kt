@@ -231,8 +231,8 @@ class Corrector(
         /** Below one occurrence per million tokens, check a split half against the letter model (#397). */
         val minSplitLogProb: Double = ln(1e-6),
         /**
-         * Score lead over keeping an unknown typed word that a split with a word of two letters
-         * ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs, on top of [unknownWordLead], when the word
+         * Score lead over keeping an unknown typed word that a split whose shorter word has exactly
+         * two letters ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs, on top of [unknownWordLead], when the word
          * pair data does not have the two words together ([splitPick], #384). A long word the dictionary lacks
          * often ends in letters that make a short word of their own (a case ending), so that split
          * is more often a whole word than a missed space. A recorded pair ("of the", "не знал") needs
