@@ -233,6 +233,7 @@ class LlmKeyboardService : InputMethodService() {
         editedSinceRead = true
         selectionFresh = false
         editedSinceReport = true
+        pickedCursor = -1
         cursorWord = null // the text around the cursor changes: the word found there is out of date (#385)
     }
 
@@ -241,6 +242,14 @@ class LlmKeyboardService : InputMethodService() {
      * most likely the result of it, not the user moving the cursor (#385).
      */
     private var editedSinceReport = false
+
+    /**
+     * Where a pick at the cursor ([pickAtCursor]) put the cursor, with nothing sent since and no report
+     * yet; -1 for none. A report of another place is the user's, [editedSinceReport] or not: a pick that
+     * leaves the cursor where it was ("bronw|" to "brown|") gets no report, as editors report only a
+     * change, so the next one is the user's own move (#385).
+     */
+    private var pickedCursor = -1
 
     /** The word the user put the cursor in or next to, with nothing typed since (#385); see [CursorWord]. */
     private var cursorWord: CursorWord? = null
@@ -566,6 +575,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
         editedSinceReport = true
+        pickedCursor = -1
         cursorWord = null
         keyEdited(rawDelete = keyEventCode == KeyEvent.KEYCODE_DEL)
         if (keyEventCode == KeyEvent.KEYCODE_DEL) checkBeforeDelete()
@@ -1082,6 +1092,7 @@ class LlmKeyboardService : InputMethodService() {
         justSwapped = false
         cursorWord = null
         editedSinceReport = false
+        pickedCursor = -1
         session.reset()
         // Another field: corrections rejected in the one before may be made again (#410). A restart is the same field.
         if (!restarting) learner.newField()
@@ -1497,6 +1508,7 @@ class LlmKeyboardService : InputMethodService() {
         if (stepEnds) readOwed = true
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
+        pickedCursor = -1
     }
 
     /** The cursor at the start of a field the history last saw with text: the app may have cleared it (its own Send button). */
@@ -1505,9 +1517,10 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor. */
     private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
-        // No edit of the keyboard's own since the last report: the user put the cursor here (a tap, a
-        // cursor handle), or the app did (#385).
-        val userMoved = !editedSinceReport && !awaitingCursor
+        // No edit of the keyboard's own since the last report, or not where a pick at the cursor put it: the
+        // user put the cursor here (a tap, a cursor handle), or the app did (#385).
+        val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
+        val userMoved = (!editedSinceReport || pickedElsewhere) && !awaitingCursor
         selStart = newSelStart
         selEnd = newSelEnd
         selectionFresh = true
@@ -2504,6 +2517,7 @@ class LlmKeyboardService : InputMethodService() {
         logEvent("cursor_pick", listOf("typed" to found.word, "picked" to item.text, "len" to found.word.length, "at" to found.at, "n" to id))
         lastSpaceAt = 0L
         session.onCursorMoved() // nothing typed before the cursor is undone or merged after this
+        val cursorAfter = selStart - found.before + item.text.length
         ic.beginBatchEdit()
         try {
             ic.deleteSurroundingText(found.before, found.after)
@@ -2511,6 +2525,8 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             ic.endBatchEdit()
         }
+        // The report this brings, if any, is of the cursor after the pick; any other is the user's.
+        pickedCursor = cursorAfter
         // Off in private fields and incognito: the learner then journals nothing (applyLearning). The pick
         // takes the replaced word's place in the journal, which follows the text's order; what it teaches
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction

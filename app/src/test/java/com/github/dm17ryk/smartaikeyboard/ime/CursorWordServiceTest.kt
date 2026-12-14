@@ -115,6 +115,19 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `a tap after a pick that left the cursor where it was shows the tapped word's candidates`() {
+        start()
+        appSets("bronw dogg")
+        tapAt(5) // "bronw|"
+        pick("brown") // as long as the word: the cursor stays at 5, and the editor reports nothing
+        assertEquals("brown dogg", text())
+        assertEquals(5, field.selectionStart)
+        tapAt(8) // "do|gg": the next report is the user's tap, not the pick's
+        assertTrue("the tapped word's candidates: ${shown()}", "dog" in shown())
+        assertTrue("the strip is in view", stripInView())
+    }
+
+    @Test
     fun `a pick for a typed word takes that word's place in the journal`() {
         start()
         type("the quick bronw")
