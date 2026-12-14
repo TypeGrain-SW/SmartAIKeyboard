@@ -159,7 +159,8 @@ object DumpScrubber {
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
-        "learn_undo" to mapOf(LANG),
+        // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
+        "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),

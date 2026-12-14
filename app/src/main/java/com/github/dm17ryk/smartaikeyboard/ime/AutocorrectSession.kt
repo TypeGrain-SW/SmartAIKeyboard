@@ -109,6 +109,12 @@ class AutocorrectSession(
     var onUndone: (restored: String, learned: String?) -> Unit = { _, _ -> }
 
     /**
+     * Whether the user rejected the correction of typed to corrected in this field (FinalEditLearner.rejectedHere,
+     * #410): Space then keeps the typed word, though the strip may still offer the correction.
+     */
+    var rejectedHere: (typed: String, corrected: String) -> Boolean = { _, _ -> false }
+
+    /**
      * What Backspace right after an edit puts back. [swap]: the edit was an emoticon and its emoji
      * swapped (#288), not a correction: its undo is logged with these fields and nothing is learned.
      * [whole]: what the toolbar's Undo takes back instead, when a late check (#285) changed a word
@@ -819,6 +825,8 @@ class AutocorrectSession(
      */
     private fun autoCorrection(result: Corrector.Result, typed: String, identifier: Boolean): String? {
         val auto = result.autoCorrection ?: return null
+        // The user rejected this very correction in this field: Space keeps the word (#410).
+        if (rejectedHere(typed, auto)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
     }
@@ -1048,6 +1056,8 @@ class AutocorrectSession(
             )
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
             val merged = c.tryMerge(parts.map { it.typed } + typed, context) ?: continue
+            // The user undid this very merge in this field (#410): the words stay apart.
+            if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
             trace("merge", listOf("parts" to (parts.map { it.typed } + typed), "context" to context, "merged" to merged, "n" to id))
             target.setComposing("")
@@ -1080,6 +1090,8 @@ class AutocorrectSession(
         if (first.isEmpty()) return false
         val word = c.hyphenWord(listOf(first, typed)) ?: return false
         val original = first + head.last() + typed
+        // The user undid this very join in this field (#410): the dash stays.
+        if (rejectedHere(original, word)) return false
         val id = takeWordId()
         trace("dash_join", listOf("typed" to original, "joined" to word, "n" to id))
         target.setComposing("")
