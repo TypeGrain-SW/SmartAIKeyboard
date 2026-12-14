@@ -315,6 +315,40 @@ class CorrectorTest {
     }
 
     @Test
+    fun `equally close forms move apart by the word before, and only they (#416)`() {
+        // Made-up words: "bez" is followed by words in "on", "sa" by words in "om". The pair data
+        // has neither form of "kalo-" after them, so without the endings the more common "kalom"
+        // would win after both.
+        val lexicon = Lexicon.build(mapOf(
+            "bez" to 1000L, "sa" to 1000L,
+            "alpon" to 200L, "beton" to 200L, "gamon" to 200L, "alpom" to 200L, "betom" to 200L, "gamom" to 200L,
+            "kalom" to 300L, "kalon" to 100L, "kaloon" to 200L,
+        ))
+        val pairs = BigramModel.load(listOf(
+            "bez alpon\t60", "bez beton\t50", "bez gamon\t40", "bez alpom\t2",
+            "sa alpom\t60", "sa betom\t50", "sa gamom\t40", "sa beton\t2",
+        ).joinToString("\n").reader().buffered(), lexicon)
+        val corrector = Corrector(lexicon, TestData.geometry("en"), bigrams = pairs)
+        val alone = corrector.correct("kalo")
+        assertEquals(alone.suggestions.toString(), "kalom", alone.autoCorrection)
+        fun score(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
+        // "kalom" and "kalon" both miss their last letter: the word before moves them apart, one
+        // up and the other down.
+        val afterBez = corrector.correct("kalo", "bez")
+        assertEquals(afterBez.suggestions.toString(), "kalon", afterBez.autoCorrection)
+        assertEquals("kalom", corrector.correct("kalo", "sa").autoCorrection)
+        // The word that leads after the endings takes exactly the score the best word had before
+        // they were weighed (kalom's score, in this context): the bar against keeping what was
+        // typed sees the same best score.
+        val unseen = pairs.unseenLogWeight(pairs.contextId("bez")!!)
+        assertEquals(score(alone, "kalom") + unseen, score(afterBez, "kalon"), 1e-9)
+        // "kaloon" misses two letters: farther from what was typed, it is not judged by its ending,
+        // which the word before favours too. Moved with the others, it would lead the suggestions.
+        assertEquals(score(alone, "kaloon") + unseen, score(afterBez, "kaloon"), 1e-9)
+        assertEquals(afterBez.suggestions.toString(), "kalon", afterBez.suggestions.first().text)
+    }
+
+    @Test
     fun `the word before does not decide between words at different distances (#416)`() {
         // A word with a lost last letter does not outscore the word itself however its ending fits
         // the word before (#206): only equally close candidates are judged by their endings.

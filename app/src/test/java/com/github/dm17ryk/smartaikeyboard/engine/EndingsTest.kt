@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.ln
 
 /**
  * The endings seen after a word decide between forms the pair data never saw there (#416). Made-up
@@ -56,10 +57,52 @@ class EndingsTest {
     }
 
     @Test
-    fun `an ending moves a word at most ten times either way`() {
-        val bound = kotlin.math.ln(10.0) + 1e-9
-        for (context in listOf("zu", "mit", "kalami", "velami")) for (word in listOf("quxum", "quxix")) {
-            assertTrue("$context $word", kotlin.math.abs(bigrams.endingLogRatio(ctx(context), word)) <= bound)
-        }
+    fun `an ending seen rarely after a word is weighed against all pairs, not ruled out`() {
+        // After "zu" two pairs in 152 end in "ix", against 212 in 364 of all pairs: on its own pairs
+        // alone, about 44 times rarer than after any word (ln = -3.8). Smoothed towards all pairs it
+        // is about 7 times rarer (-2.0), inside the cap of 10 times.
+        val ratio = bigrams.endingLogRatio(ctx("zu"), "quxix")
+        assertTrue("$ratio", ratio < -1.5)
+        assertTrue("$ratio", ratio > -ln(10.0) + 0.2)
+    }
+
+    // ------------------------------------------------------------ a word with pairs enough of its own
+
+    // "teqab", "roqab" and "suqab" share their last three letters. "roqab" and "suqab", each with
+    // fewer pairs than it takes to be judged on their own, are followed by words in "um"; "teqab",
+    // with over 200 pairs, by words in "ix". "mivel" is followed by 300 words in "ix", never "um".
+    // Of all pairs, 300 end in "um" and 510 in "ix".
+    private val ownLexicon = Lexicon.build(mapOf(
+        "teqab" to 1000L, "roqab" to 1000L, "suqab" to 1000L, "mivel" to 1000L,
+        "alpum" to 200L, "betum" to 200L, "gamum" to 200L,
+        "alpix" to 200L, "betix" to 200L, "gamix" to 200L,
+    ))
+
+    private val ownBigrams = BigramModel.load(listOf(
+        "teqab alpix\t70", "teqab betix\t70", "teqab gamix\t70",
+        "roqab alpum\t50", "roqab betum\t50", "roqab gamum\t50",
+        "suqab alpum\t50", "suqab betum\t50", "suqab gamum\t50",
+        "mivel alpix\t100", "mivel betix\t100", "mivel gamix\t100",
+    ).joinToString("\n").reader().buffered(), ownLexicon)
+
+    private fun ownCtx(word: String) = ownBigrams.contextId(word)!!
+
+    @Test
+    fun `a word with enough pairs is judged by its own endings, not only its class's`() {
+        // The class "qab" (300 pairs in "um", 210 in "ix") is followed by words in "um" more often
+        // than all pairs are: so is "roqab", judged by its class alone.
+        assertTrue(ownBigrams.endingLogRatio(ownCtx("roqab"), "quxum") > 0.0)
+        assertTrue(ownBigrams.endingLogRatio(ownCtx("roqab"), "quxix") < 0.0)
+        // "teqab" has over 200 pairs of its own, all in "ix": they decide for it.
+        assertTrue(ownBigrams.endingLogRatio(ownCtx("teqab"), "quxix") > 0.0)
+        assertTrue(ownBigrams.endingLogRatio(ownCtx("teqab"), "quxum") < 0.0)
+    }
+
+    @Test
+    fun `an ending never seen after a word with many pairs is at most ten times rarer`() {
+        // On the data alone "um" after "mivel" would be hundreds of times rarer: the cap holds it
+        // at ten, so a form is never ruled out.
+        assertEquals(-ln(10.0), ownBigrams.endingLogRatio(ownCtx("mivel"), "quxum"), 1e-9)
+        assertTrue(ownBigrams.endingLogRatio(ownCtx("mivel"), "quxix") > 0.0)
     }
 }

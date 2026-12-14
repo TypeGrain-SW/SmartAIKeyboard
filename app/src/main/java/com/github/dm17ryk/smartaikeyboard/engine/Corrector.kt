@@ -709,29 +709,52 @@ class Corrector(
      * [BigramModel.formLogProb] has it: the endings seen after the word before ([Endings]) share
      * out what the pair data left to the words it never saw there.
      *
-     * The endings only choose among the best candidate and those as close as it to what was typed
+     * The endings only choose among the best word and the words as close as it to what was typed
      * ([SAME_DISTANCE]): the forms of a word whose ending was never typed, or two words as many
-     * slips away. The best of them keeps the best score and the others move by as much as their
-     * endings fit the word before better or worse, so whether the typed word is a typo at all, and
-     * which of two words a slip apart is meant, are judged as before. Moving every candidate by its
-     * ending changed rare words typed right in the evals (#416: ru 10.2% -> 11.8% with context), and
-     * a word with a lost last letter outscored the word itself (#206).
+     * slips away. Moving every candidate by its ending changed rare words typed right in the evals
+     * (#416: ru 10.2% -> 11.8% with context), and a word with a lost last letter outscored the word
+     * itself (#206). A glued pair split apart ([Kind.SPLIT]) takes no part: no ending speaks for
+     * it, and it was only moved to keep the best score in place. Left out, more typos are fixed
+     * with the word before (ru 92.9% -> 93.0%, glued pairs with a slip en 62.4% -> 62.6%).
+     *
+     * What stays as before is the best score: the word that leads after the endings takes exactly
+     * the score the best word had, the others there keep their distance from it, and every other
+     * candidate keeps its own. So the bar a correction must clear against keeping what was typed
+     * (an unknown word's own score, or [Config.realWordMargin] over a dictionary word) is cleared
+     * or not as before. What can change is which word holds that score and how far the next one
+     * trails it, and [pickAutoCorrection] judges the new order: the lead over the runner-up
+     * ([Config.autoMargin]), the cost the lead allows, and whether the word now on top is one
+     * edit or one slip away ([isOneEdit], [oneSlipWord]). That is how "для партнеро" becomes
+     * "партнеров": without the endings its two forms are a close call and the typo stays.
+     *
+     * Tried and dropped in the review of #426 (evals with the word before): deciding whether to
+     * correct on the scores without the endings, and only then which form to put in, lost that
+     * case and wrongly changed more real words (en 3.6% -> 4.1%); never lifting the winner above
+     * its own score cut rare-word harm (ru 10.3% -> 9.4%) but fixed fewer typos (he 80.1% ->
+     * 79.4%, fewer in the simulator too); leaving out words of one or two letters, whose ending is
+     * the whole word, wrongly changed more real words (en 3.6% -> 3.9%); leaving out the sentence
+     * start broke more glued pairs typed with a slip (ru wrong 12.0% -> 12.2%).
      */
     private fun byWordBefore(candidates: Collection<Suggestion>, context: Int?, typed: String): Collection<Suggestion> {
-        val model = bigrams
-        if (context == null || model == null || candidates.size < 2) return candidates
-        val top = candidates.maxBy { it.score }
+        val model = bigrams ?: return candidates
+        if (context == null) return candidates
+        val words = candidates.filter { it.kind != Kind.SPLIT }
+        if (words.size < 2) return candidates
+        val top = words.maxBy { it.score }
         val distance = distanceOf(top, typed)
-        val (close, others) = candidates.partition { abs(distanceOf(it, typed) - distance) <= SAME_DISTANCE }
+        val close = words.filter { abs(distanceOf(it, typed) - distance) <= SAME_DISTANCE }
         if (close.size < 2) return candidates
         val moved = close.map { s ->
-            val shift = if (s.kind == Kind.SPLIT) 0.0
-            else lexicon.rank(s.text)?.let { model.formLogProb(context, it) - model.logProb(context, it) }
+            val shift = lexicon.rank(s.text)?.let { model.formLogProb(context, it) - model.logProb(context, it) }
                 ?: model.endingLogRatio(context, s.text)
             s.copy(score = s.score + shift)
         }
-        val level = top.score - moved.maxOf { it.score }
-        return moved.map { it.copy(score = it.score + level) } + others
+        val winner = moved.maxBy { it.score }
+        val level = top.score - winner.score
+        val closeTexts = close.mapTo(HashSet()) { it.text }
+        // The winner takes the best score exactly, not as a sum that may drift from it.
+        return moved.map { if (it === winner) it.copy(score = top.score) else it.copy(score = it.score + level) } +
+            candidates.filter { it.text !in closeTexts }
     }
 
     /**
