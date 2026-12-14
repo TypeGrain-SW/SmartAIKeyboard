@@ -293,17 +293,14 @@ class KeyboardThemeTest {
     }
 
     @Test
-    fun `legends on round keys stay readable on every rim color and finish (#435)`() {
-        // The legend sits on the face inside the rim; a see-through face would show the metal under it.
+    fun `legends on round keys sit on an opaque face, so no rim color or finish shows under them (#435)`() {
+        // The legend is drawn on the face inside the rim, never on the metal. The face is opaque, so
+        // the rim's color and finish cannot change what the legend is read against.
         for (t in ThemeSides.EVERY_SIDE) for (p in listOf(t.letter, t.function, t.accent)) {
             val face = p.rimmedFace(0f)
-            for (c in RimColor.entries) for (f in RimFinish.entries) {
-                for (under in RimPainter.shades(c.metal ?: t.metal, f)) {
-                    val seen = BackdropKeys.over(face, (face ushr 24) / 255f, under)
-                    val ratio = contrast(p.legend, seen)
-                    assertTrue("${t.id} $c $f: legend contrast $ratio", ratio >= MIN_CONTRAST)
-                }
-            }
+            assertEquals("${t.id}: the round key's face is opaque", 0xFF, face ushr 24)
+            val ratio = contrast(p.legend, face)
+            assertTrue("${t.id}: legend contrast $ratio on the face", ratio >= MIN_CONTRAST)
         }
     }
 

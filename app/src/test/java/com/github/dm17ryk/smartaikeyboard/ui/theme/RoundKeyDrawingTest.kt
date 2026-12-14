@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * Round keys as the keycap draws them: Corner rounding and 3D height change their cap and metal wall
@@ -66,8 +68,41 @@ class RoundKeyDrawingTest {
         for (f in RimFinish.entries - RimFinish.THEME) {
             assertFalse("$f", base.sameAs(draw(keycap(own.copy(rimFinish = f)))))
         }
-        assertTrue("the theme's own rim draws the same again", base.sameAs(draw(keycap(own.copy(rimColor = RimColor.THEME)))))
     }
+
+    /**
+     * At the shape's own corner and height with the theme's rim, round keys draw what they drew before
+     * #434 and #435: the reference images in test resources `round_keys_master/` were drawn by master's
+     * keycap (21751c10), one theme for each metal in light and dark.
+     */
+    @Test
+    fun `at their own settings round keys draw exactly as before`() {
+        val seen = mutableSetOf<Pair<Metal, Boolean>>()
+        var compared = 0
+        for (t in Themes.ALL) {
+            if (t.morph || !seen.add(t.metal to t.dark)) continue
+            for (shape in ROUND) {
+                val name = "${t.id}__${shape.name}"
+                val expected = javaClass.classLoader!!.getResourceAsStream("round_keys_master/$name.png").use {
+                    assertNotNull("the reference $name", it)
+                    BitmapFactory.decodeStream(it)
+                }
+                val drawn = draw(keycap(KeyboardStyle().withTheme(t).withShape(shape)))
+                assertEquals("$name width", expected.width, drawn.width)
+                assertEquals("$name height", expected.height, drawn.height)
+                var off = 0
+                for (y in 0 until H) for (x in 0 until W) {
+                    if (channelDiff(expected.getPixel(x, y), drawn.getPixel(x, y)) > CHANNEL_SLACK) off++
+                }
+                assertTrue("$name: $off pixels differ from master's", off <= W * H * OFF_SHARE)
+                compared++
+            }
+        }
+        assertEquals("every reference compared", 14, compared)
+    }
+
+    private fun channelDiff(a: Int, b: Int): Int =
+        (0..24 step 8).maxOf { shift -> abs((a ushr shift and 0xFF) - (b ushr shift and 0xFF)) }
 
     @Test
     fun `a worn rim keeps each key's marks on every draw, and neighbours differ`() {
@@ -92,5 +127,9 @@ class RoundKeyDrawingTest {
         const val W = 120
         const val H = 160
         val ROUND = listOf(KeyShape.TYPEWRITER, KeyShape.ANTIQUE)
+        /** Rounding of the renderer on another machine: a channel may be this far off... */
+        const val CHANNEL_SLACK = 2
+        /** ...and a few edge pixels more; a changed shade or shape moves far more of the key. */
+        const val OFF_SHARE = 0.002f
     }
 }

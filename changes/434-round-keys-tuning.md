@@ -14,4 +14,5 @@ Test:
 
 Watch for:
 - Legends that slide off the face on a tall wall.
+- Round keys that suddenly stand taller after the update: if Realistic mechanical keycaps was already on, it now gives round keys their taller stem too.
 - A round key that no longer looks the same at the shape's own values.

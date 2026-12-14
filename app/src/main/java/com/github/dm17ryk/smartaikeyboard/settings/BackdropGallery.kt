@@ -73,7 +73,8 @@ internal class BackdropGallery(private val host: SettingsHost) {
     fun onStyle(s: KeyboardStyle) {
         val d = drawn
         val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical ||
-            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme
+            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme ||
+            s.rimColor != d.rimColor || s.rimFinish != d.rimFinish
         val photoChanged = d == null || s.photoZoomPct != d.photoZoomPct || s.photoXPct != d.photoXPct ||
             s.photoYPct != d.photoYPct || s.photoDimPct != d.photoDimPct || s.photoBlurPct != d.photoBlurPct ||
             s.photoTint != d.photoTint || controlsFor != BackdropPhoto.version(ctx)

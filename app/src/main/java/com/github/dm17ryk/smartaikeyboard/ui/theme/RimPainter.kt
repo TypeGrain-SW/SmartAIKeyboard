@@ -32,7 +32,7 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
      */
     var seed: Int = 0
         set(value) {
-            if (field != value) { field = value; patina = null }
+            if (field != value) { field = value; wallTexture.drop(); capTexture.drop() }
         }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -55,10 +55,12 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
     /** Where the cap's top was when the rim's shaders were built: they follow the press by [rimMatrix]. */
     private var rimTop = 0f
     private val rimMatrix = Matrix()
-    private val textureMatrix = Matrix()
+    /** How far the rim's shaders are moved now; NaN until they have a matrix. */
+    private var rimDy = Float.NaN
 
-    private var brushed: Shader? = null
-    private var patina: Shader? = null
+    /** Brushed streaks or patina: one shader for the wall and one for the cap, each with its own matrix. */
+    private val wallTexture = Texture()
+    private val capTexture = Texture()
 
     /** Sizes changed (new bounds): the shaders are built again on the next draw. */
     fun reset() {
@@ -87,7 +89,7 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
         paint.shader = wallShader
         canvas.drawRoundRect(wall, r, r, paint)
         wallBand?.let { overlay.shader = it; canvas.drawRoundRect(wall, r, r, overlay) }
-        drawTexture(canvas, wall, r)
+        wallTexture.draw(canvas, wall, r)
     }
 
     /** The rim: the metal catching the light on its upper-left edge, [half] being half the cap's height. */
@@ -98,21 +100,26 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
             rimH = cap.height()
             rimTop = cap.top
             buildRim(cap, half)
+            rimDy = Float.NaN
         }
-        rimMatrix.setTranslate(0f, cap.top - rimTop)
-        val base = rimShader!!
-        base.setLocalMatrix(rimMatrix)
-        paint.shader = base
+        // The shaders follow the press; their matrix is set only when the cap has moved since.
+        val dy = cap.top - rimTop
+        if (dy != rimDy) {
+            rimDy = dy
+            rimMatrix.setTranslate(0f, dy)
+            rimShader?.setLocalMatrix(rimMatrix)
+            rimBand?.setLocalMatrix(rimMatrix)
+            edgeShader?.setLocalMatrix(rimMatrix)
+        }
+        paint.shader = rimShader
         canvas.drawRoundRect(cap, r, r, paint)
         rimBand?.let {
-            it.setLocalMatrix(rimMatrix)
             overlay.shader = it
             canvas.drawRoundRect(cap, r, r, overlay)
         }
-        drawTexture(canvas, cap, r)
+        capTexture.draw(canvas, cap, r)
         edgeShader?.let {
             // A thin line along the outer edge: a mirror's bright rim, or old metal rubbed bright.
-            it.setLocalMatrix(rimMatrix)
             edge.shader = it
             edge.strokeWidth = density
             edgeRect.set(cap)
@@ -145,29 +152,49 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
         }
     }
 
-    /** Brushed streaks (matte) or patina spots (worn) over [area]; nothing for the other finishes. */
-    private fun drawTexture(canvas: Canvas, area: RectF, r: Float) {
-        when (finish) {
-            RimFinish.MATTE -> {
-                val s = brushed ?: BitmapShader(BRUSHED, Shader.TileMode.CLAMP, Shader.TileMode.REPEAT).also { brushed = it }
-                textureMatrix.setScale(1f, BRUSH_ROW_DP * density)
-                textureMatrix.postTranslate(0f, area.top)
-                s.setLocalMatrix(textureMatrix)
-                texture.shader = s
-                texture.color = BRUSH_COLOR
-                canvas.drawRoundRect(area, r, r, texture)
-            }
-            RimFinish.WORN -> {
-                val s = patina ?: BitmapShader(patinaOf(seed), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { patina = it }
-                textureMatrix.setScale(area.width() / PATINA_PX, area.height() / PATINA_PX)
-                textureMatrix.postTranslate(area.left, area.top)
-                s.setLocalMatrix(textureMatrix)
-                texture.shader = s
-                texture.color = patinaColor(metal)
-                canvas.drawRoundRect(area, r, r, texture)
-            }
-            else -> Unit
+    /**
+     * Brushed streaks (matte) or patina spots (worn) over one area, the wall or the cap; nothing for the
+     * other finishes. Each area has its own shader, so the two never share a matrix within a frame, and
+     * the matrix is set again only when the area has moved or changed size.
+     */
+    private inner class Texture {
+        private var shader: Shader? = null
+        private val matrix = Matrix()
+        private var left = Float.NaN
+        private var top = Float.NaN
+        private var width = Float.NaN
+        private var height = Float.NaN
+
+        /** Forgets the shader (another key's patina): made again on the next draw. */
+        fun drop() {
+            shader = null
         }
+
+        fun draw(canvas: Canvas, area: RectF, r: Float) {
+            if (finish != RimFinish.MATTE && finish != RimFinish.WORN) return
+            val s = shader ?: newShader().also { shader = it; left = Float.NaN }
+            if (area.left != left || area.top != top || area.width() != width || area.height() != height) {
+                left = area.left
+                top = area.top
+                width = area.width()
+                height = area.height()
+                if (finish == RimFinish.MATTE) {
+                    matrix.setScale(1f, BRUSH_ROW_DP * density)
+                    matrix.postTranslate(0f, top)
+                } else {
+                    matrix.setScale(width / PATINA_PX, height / PATINA_PX)
+                    matrix.postTranslate(left, top)
+                }
+                s.setLocalMatrix(matrix)
+            }
+            texture.shader = s
+            texture.color = if (finish == RimFinish.MATTE) BRUSH_COLOR else patinaColor(metal)
+            canvas.drawRoundRect(area, r, r, texture)
+        }
+
+        private fun newShader(): Shader =
+            if (finish == RimFinish.MATTE) BitmapShader(BRUSHED, Shader.TileMode.CLAMP, Shader.TileMode.REPEAT)
+            else BitmapShader(patinaOf(seed), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 
     /** True when a cached size no longer fits: more than half a pixel off, or never set (NaN). */

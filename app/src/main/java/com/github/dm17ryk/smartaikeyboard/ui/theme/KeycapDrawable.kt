@@ -53,9 +53,9 @@ class KeycapDrawable(
      * Corner share of the shorter side; the user may set it (see [KeyboardStyle.cornerRatio]). On a
      * rimmed key, fully round (0.5) is a round cap and less is a rounded square in the same rim (#434).
      */
-    private val cornerRatio: Float = shape.cornerRatio,
+    private var cornerRatio: Float = shape.cornerRatio,
     /** Height of the side under the top surface, or a rimmed key's metal wall; the user may set it (see [KeyboardStyle.depthDp]). */
-    private val depthDp: Float = shape.depthDp,
+    private var depthDp: Float = shape.depthDp,
     /** How the rim and wall of a [KeyShape.rimmed] keycap are finished (#435, see [KeyboardStyle.rimFinish]). */
     private val finish: RimFinish = RimFinish.THEME,
 ) : Drawable() {
@@ -71,8 +71,25 @@ class KeycapDrawable(
         get() = rimPainter?.seed ?: 0
         set(value) {
             val painter = rimPainter ?: return
-            if (painter.seed != value) { painter.seed = value; invalidateSelf() }
+            if (painter.seed == value) return
+            painter.seed = value
+            // Only a worn rim draws the seed; the other finishes look the same for every key.
+            if (finish == RimFinish.WORN) invalidateSelf()
         }
+
+    /**
+     * Takes a new corner setting and 3D height (a slider moved, #434) and redraws in place, so a preview
+     * follows the slider without new drawables.
+     */
+    fun setShapeSize(cornerRatio: Float, depthDp: Float) {
+        if (this.cornerRatio == cornerRatio && this.depthDp == depthDp) return
+        this.cornerRatio = cornerRatio
+        this.depthDp = depthDp
+        surfaceLeft = Float.NaN
+        rimPainter?.reset()
+        reportFace()
+        invalidateSelf()
+    }
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -235,10 +252,10 @@ class KeycapDrawable(
 
     /**
      * The metal wall of a rimmed key: the 3D height (#434), or, as realistic mechanical keycaps, a taller
-     * stem like a real typewriter key's, kept to a share of the key's height.
+     * stem like a real typewriter key's; either way kept to a share of the key's height.
      */
     private val rimWall: Float
-        get() = if (mechanical) min(max(depthDp, MIN_WALL_DP) * density * WALL_SCALE, bounds.height() * MAX_WALL_SHARE) else depth
+        get() = min(if (mechanical) max(depthDp, MIN_WALL_DP) * density * WALL_SCALE else depth, bounds.height() * MAX_WALL_SHARE)
 
     /** Lays out [cap] (the outside of the rim), [face] (the top inside the rim) and [foot] for the current press. */
     private fun typewriterGeometry() {

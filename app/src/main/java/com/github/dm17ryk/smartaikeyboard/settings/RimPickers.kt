@@ -36,6 +36,9 @@ internal class RimPickers(private val host: SettingsHost) {
     /** The look the cards were drawn in. */
     private var drawn: KeyboardStyle? = null
 
+    /** The keys drawn in the cards: a slider only reshapes them, without new cards (#434). */
+    private val keys = mutableListOf<KeycapDrawable>()
+
     init {
         onStyle(host.style)
     }
@@ -44,10 +47,16 @@ internal class RimPickers(private val host: SettingsHost) {
         view.visibility = if (s.shape.rimmed) View.VISIBLE else View.GONE
         if (!s.shape.rimmed) return
         val d = drawn
-        if (d != null && s.theme == d.theme && s.shape == d.shape && s.mechanical == d.mechanical && s.cornerRatio == d.cornerRatio &&
-            s.depthDp == d.depthDp && s.rimColor == d.rimColor && s.rimFinish == d.rimFinish
-        ) return
+        if (d != null && s.theme == d.theme && s.shape == d.shape && s.mechanical == d.mechanical &&
+            s.rimColor == d.rimColor && s.rimFinish == d.rimFinish
+        ) {
+            // Corner rounding or 3D height moved: every tick of the slider reshapes the same keys.
+            if (s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp) keys.forEach { it.setShapeSize(s.cornerRatio, s.depthDp) }
+            drawn = s
+            return
+        }
         drawn = s
+        keys.clear()
         fill(colors.getChildAt(0) as LinearLayout, RimColor.entries.map { c ->
             Choice(ctx.getString(c.label), c.metal ?: s.theme.metal, s.rimFinish, c == s.rimColor) {
                 host.update(host.style.copy(rimColor = c))
@@ -85,7 +94,7 @@ internal class RimPickers(private val host: SettingsHost) {
             background = KeycapDrawable(
                 t.letter, s.shape, t.dark, density, KeyboardStyle.releaseMs(s.springPct), t.morph, s.mechanical, c.metal,
                 cornerRatio = s.cornerRatio, depthDp = s.depthDp, finish = c.finish,
-            ).also { it.wearSeed = index }
+            ).also { it.wearSeed = index; keys += it }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val deck = LinearLayout(ctx).apply {
