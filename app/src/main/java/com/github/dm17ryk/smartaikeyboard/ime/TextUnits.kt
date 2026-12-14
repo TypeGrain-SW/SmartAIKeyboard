@@ -42,12 +42,39 @@ object TextUnits {
      * false), the character there may have been cut in two (a lone low surrogate, marks without their
      * letter), so it stays.
      */
-    fun safeBack(before: String, count: Int, whole: Boolean): Int =
-        if (whole || count < before.length || before.isEmpty()) count else before.length - clusterEnd(before, 0)
+    fun safeBack(before: String, count: Int, whole: Boolean): Int {
+        if (whole || count < before.length || before.isEmpty()) return count
+        // A flag is a pair of regional indicators, paired from the cursor's side: the cut may leave half of one.
+        val s = if (Character.isLowSurrogate(before[0])) 1 else 0
+        if (s < before.length && isRegional(before.codePointAt(s))) {
+            var e = s
+            while (e < before.length && isRegional(before.codePointAt(e))) e += 2
+            val odd = (e - s) / 2 % 2 == 1
+            return before.length - when {
+                odd -> s + 2
+                s == 1 -> 1
+                else -> s + 4
+            }
+        }
+        return before.length - clusterEnd(before, 0)
+    }
 
     /** [count] characters after the cursor made safe to delete, as [safeBack]: the last character a short read ends on stays. */
-    fun safeForward(after: String, count: Int, whole: Boolean): Int =
-        if (whole || count < after.length || after.isEmpty()) count else clusterStart(after, after.length)
+    fun safeForward(after: String, count: Int, whole: Boolean): Int {
+        if (whole || count < after.length || after.isEmpty()) return count
+        val s = if (Character.isHighSurrogate(after[after.length - 1])) after.length - 1 else after.length
+        if (s > 0 && isRegional(after.codePointBefore(s))) {
+            var r = s
+            while (r > 0 && isRegional(after.codePointBefore(r))) r -= 2
+            val odd = (s - r) / 2 % 2 == 1
+            return when {
+                odd -> s - 2
+                s < after.length -> s
+                else -> s - 4
+            }
+        }
+        return clusterStart(after, after.length)
+    }
 
     /** How many characters [words] steps of [wordBack] delete from the end of [before]. */
     fun wordsBack(before: String, words: Int): Int = repeated(before, words, ::wordBack)
@@ -207,7 +234,10 @@ object TextUnits {
      * its base with the marks on it, and what a zero-width joiner joins to it (the people of a family emoji).
      */
     private fun clusterStart(text: String, end: Int): Int {
-        var i = end - Character.charCount(text.codePointBefore(end))
+        val last = text.codePointBefore(end)
+        var i = end - Character.charCount(last)
+        // The two regional indicators of a flag, paired from [end], which is where a character ends.
+        if (isRegional(last) && i > 0 && isRegional(text.codePointBefore(i))) i -= 2
         while (i > 0) {
             val prev = text.codePointBefore(i)
             if (!attaches(text.codePointAt(i)) && prev != ZWJ) break
@@ -223,6 +253,7 @@ object TextUnits {
             val cp = text.codePointAt(i)
             i += Character.charCount(cp)
             if (cp == ZWJ && i < text.length) i += Character.charCount(text.codePointAt(i))
+            if (isRegional(cp) && i == start + 2 && i < text.length && isRegional(text.codePointAt(i))) i += 2
         } while (i < text.length && attaches(text.codePointAt(i)))
         return i
     }
@@ -246,6 +277,9 @@ object TextUnits {
     }
 
     private const val ZWJ = 0x200D
+
+    /** Whether [cp] is a regional indicator: two of them make a country's flag. */
+    private fun isRegional(cp: Int) = cp in 0x1F1E6..0x1F1FF
     private const val ZWNJ = 0x200C
     private val SKIN_TONES = 0x1F3FB..0x1F3FF
     private val EMOJI_TAGS = 0xE0020..0xE007F

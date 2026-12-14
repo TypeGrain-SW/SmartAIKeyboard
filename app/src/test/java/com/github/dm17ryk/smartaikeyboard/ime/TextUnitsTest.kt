@@ -193,4 +193,32 @@ class TextUnitsTest {
         assertEquals(2, TextUnits.safeBack("\uDE00ab", 3, whole = false))
         assertEquals(2, TextUnits.safeBack("\u200D\uD83D\uDC67ab", 5, whole = false))
     }
+
+    @Test
+    fun `a short read that ends or starts in flags deletes whole flags only`() {
+        val us = "\uD83C\uDDFA\uD83C\uDDF8" // two regional indicators: one flag, 4 units
+        val u = "\uD83C\uDDFA" // half of it
+        // After the cursor: 20 whole flags read; the last one stays, the 19 before it go.
+        val flags = us.repeat(20)
+        assertEquals(76, TextUnits.safeForward(flags, 80, whole = false))
+        // The read ends after half a flag: only the half stays.
+        assertEquals(80, TextUnits.safeForward(flags + u, 82, whole = false))
+        // The read ends in the middle of the half's surrogate pair.
+        assertEquals(80, TextUnits.safeForward(flags + "\uD83C", 81, whole = false))
+        // Before the cursor: the read starts on the second half of a flag, which stays alone.
+        val half = "\uD83C\uDDF8"
+        assertEquals(80, TextUnits.safeBack(half + flags, 82, whole = false))
+        // The read starts on a whole flag: that flag stays, as the character at a cut does.
+        assertEquals(76, TextUnits.safeBack(flags, 80, whole = false))
+        // The read starts in a cut surrogate pair: only that piece stays.
+        assertEquals(80, TextUnits.safeBack("\uDDF8" + flags, 81, whole = false))
+        assertEquals(80, TextUnits.safeBack("\uDDFA" + half + flags, 83, whole = false))
+    }
+
+    @Test
+    fun `a flag is one character for word and sentence steps`() {
+        val us = "\uD83C\uDDFA\uD83C\uDDF8"
+        assertEquals(4, TextUnits.wordBack("a $us$us".substring(0, 6)))
+        assertEquals(8, TextUnits.wordForward("$us$us a"))
+    }
 }
