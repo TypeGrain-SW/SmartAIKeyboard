@@ -521,13 +521,18 @@ class Corrector(
             val base = lexicon.rank(w)?.let(::lp) ?: logProbOf(w) ?: return@forEach
             offer(Suggestion(w, base - config.alpha * weightedCost(w, typing) + personalBonus(w), weightedCost(w, typing), Kind.CORRECTION))
         }
+        var slipSplitList = emptyList<Suggestion>()
         if (!known) {
             splits(lower, context).forEach(::offer)
             // Two errors are looked for only where one does not explain the word (#293).
             if (search.corrections.values.none { it <= config.oneSlipCost }) {
-                slipSplits(lower, typing, context).forEach(::offer)
+                slipSplitList = slipSplits(lower, typing, context)
+                slipSplitList.forEach(::offer)
             }
         }
+        // The candidates with two errors that are offered as such: they never cut the lead another
+        // reading needs after another script ([pickAutoCorrection]).
+        val slipSplitTexts = slipSplitList.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
 
         // An unknown word after this context is as (un)likely as any word never seen after it.
         val unseenContext = context?.let { config.unseenContextWeight * bigrams!!.unseenLogWeight(it) } ?: 0.0
@@ -594,14 +599,15 @@ class Corrector(
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
                 val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness,
-                    truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead)
+                    truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
+                    noRival = slipSplitTexts)
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenContext), typedAsForm)
                     pickAutoCorrection(lower, ranked, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
-                        farKeyDiscount, typedFloor = capped)
+                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
             }
@@ -922,6 +928,10 @@ class Corrector(
      * [typedFloor]: the least score that replaces the typed word whatever [typedScore] is, for an
      * unknown word its own score plus [Config.unknownWordLead] (#384); the user's boldness moves
      * [typedScore] and the leads measured from it, never this floor.
+     * [noRival]: candidates that may win but never cut another one's [Config.otherScriptLead] (the
+     * glued words with a slip of [slipSplits], #293: after a Russian word, "devastated but" cut the
+     * lead "devastated buy" needed). In a close call ([Config.autoMargin]) they still count: there
+     * the reading with the slip is often the one meant.
      */
     private fun pickAutoCorrection(
         typed: String,
@@ -932,6 +942,7 @@ class Corrector(
         afterOtherScript: Boolean = false,
         farKeyDiscount: (Suggestion) -> Double = { 0.0 },
         typedFloor: Double = Double.NEGATIVE_INFINITY,
+        noRival: Set<String> = emptySet(),
     ): Pick {
         val eligible = ranked.filter {
             it.kind == Kind.CORRECTION || it.kind == Kind.SPLIT ||
@@ -952,7 +963,11 @@ class Corrector(
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) return Pick(null, Kept.COST)
-        if (!habit && afterOtherScript && lead < config.otherScriptLead) return Pick(null, Kept.OTHER_SCRIPT)
+        val scriptNext = if (top.text in noRival) next else pool.firstOrNull {
+            it !== top && spellingKey(it.text) != topKey && it.text !in noRival
+        }
+        val scriptLead = top.score - maxOf(scriptNext?.score ?: Double.NEGATIVE_INFINITY, typedScore)
+        if (!habit && afterOtherScript && scriptLead < config.otherScriptLead) return Pick(null, Kept.OTHER_SCRIPT)
         if (top.score < maxOf(typedScore + config.oovMargin, typedFloor)) return Pick(null, Kept.TYPED)
         if (!habit && typed.length <= 2 && top.cost > 1.2) return Pick(null, Kept.SHORT)
         // Another spelling of the top word ("всё" for "все") or the top word with a lost last letter
@@ -961,7 +976,7 @@ class Corrector(
         // one ([fewerSlipsReading], #247).
         val bySlips = decidesBySlips(top, typedScore)
         val runnerUp = pool.firstOrNull {
-            !isSameWord(it, top, pool) && !(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
+            !isSameWord(it, top, pool) &&!(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
         if (runnerUp != null && top.score - runnerUp.score < config.autoMargin) return Pick(null, Kept.MARGIN)
         if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text)

@@ -63,6 +63,14 @@ class SplitCorrectionTest {
         assertAuto(he, null, "אנימטור") // not "אני מטורף" or "אני מכור"
     }
 
+    @Test
+    fun `a split with a slip does not cut the lead a correction needs after another script (#293)`() {
+        // "devastated but" and "pick voice" came close enough behind to keep the words as typed.
+        val noContext = TestData.corrector("en", withContext = false)
+        assertAuto(noContext, "devastated buy", "devastatedbuy", "про")
+        assertAuto(noContext, "puck voice", "puckvoice", "про")
+    }
+
     @Ignore(
         "Open question (#384): \"виппер\" leads keeping \"виспер\" by 0.32 here (0.12 on the phone). " +
             "Every lead that keeps it costs fixed typos in the corrector eval ([Corrector.Config.unknownWordLead]).",
