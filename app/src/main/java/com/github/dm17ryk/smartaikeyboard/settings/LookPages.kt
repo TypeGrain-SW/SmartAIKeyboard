@@ -88,13 +88,12 @@ fun keysPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val style = host.style
     val shapeGrid = ctx.column()
-    // Typewriter and Antique caps have a look of their own and carry the letter only: these two
-    // switches do nothing on them, so they are greyed out with a note while such a shape is chosen.
+    // Typewriter and Antique caps take every control the other shapes do (#434). A fully round cap has
+    // no free corner, though: there the corner symbols switch is greyed out with a note.
     val mechanicalSwitch = ctx.switch("Realistic mechanical keycaps", style.mechanical) { host.update(host.style.copy(mechanical = it)) }
-    val mechanicalNote = ctx.note("Round keys have their own look; this applies to the other shapes.")
     val hintsSwitch = ctx.switch("Symbols in the corner of keys", style.showHints) { host.update(host.style.copy(showHints = it)) }
-    val hintsNote = ctx.note("Round keys show the letter only; the symbol is still on a long press.")
-    // Fine-tuning of the chosen shape (#138); a new shape starts from its own values again.
+    val hintsNote = ctx.note(ctx.getString(R.string.round_keys_hints_note))
+    // Fine-tuning of the chosen shape (#138, round keys too since #434); a new shape starts from its own values again.
     val cornerSlider = ctx.slider("Corner rounding", KeyboardStyle.CORNER_RANGE, style.cornerSliderPct, "%") {
         host.update(host.style.copy(cornerPct = it))
     }
@@ -104,7 +103,8 @@ fun keysPage(host: SettingsHost): PageContent {
     val resetShape = ctx.button("Reset to the shape's own") {
         host.update(host.style.copy(cornerPct = KeyboardStyle.OWN, depthPct = KeyboardStyle.OWN))
     }
-    val shapeNote = ctx.note("Round typewriter keys keep their own corners and height.")
+    // The metal of round keys (#435): shown only while such a shape is chosen.
+    val rims = RimPickers(host)
     val fonts = FontGallery(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
@@ -125,16 +125,10 @@ fun keysPage(host: SettingsHost): PageContent {
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
         depthSlider.setSlider(s.depthSliderPct)
-        val on = s.shapeAdjustable
-        for (v in listOf(cornerSlider, depthSlider, resetShape)) v.visibility = if (on) View.VISIBLE else View.GONE
-        shapeNote.visibility = if (on) View.GONE else View.VISIBLE
     }
     fun showRoundCaps(s: KeyboardStyle) {
-        val round = s.shape.rimmed
-        mechanicalSwitch.isEnabled = !round
-        hintsSwitch.isEnabled = !round
-        mechanicalNote.visibility = if (round) View.VISIBLE else View.GONE
-        hintsNote.visibility = if (round) View.VISIBLE else View.GONE
+        hintsSwitch.isEnabled = s.cornerHints
+        hintsNote.visibility = if (s.cornerHints) View.GONE else View.VISIBLE
     }
     val root = ctx.column {
         addView(ctx.section("Key shape"))
@@ -142,11 +136,10 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(cornerSlider)
         addView(depthSlider)
         addView(resetShape)
-        addView(shapeNote)
+        addView(rims.view)
 
         addView(ctx.section("Realism"))
         addView(mechanicalSwitch)
-        addView(mechanicalNote)
         addView(ctx.switch("Entrance animation", style.entrance) { host.update(host.style.copy(entrance = it)) })
         addView(ctx.note("When the keyboard opens, the keycaps snap onto their switches, with the key sound. A touch ends it at once."))
         addView(ctx.subheading("Keyboard case"))
@@ -186,10 +179,12 @@ fun keysPage(host: SettingsHost): PageContent {
     var drawn = style
     return PageContent(root) { s ->
         // The cards are drawn in the theme, shape and keycap style: redraw only when those change.
-        val changed = s.theme != drawn.theme || s.shape != drawn.shape || s.accentKeys != drawn.accentKeys || s.mechanical != drawn.mechanical
+        val changed = s.theme != drawn.theme || s.shape != drawn.shape || s.accentKeys != drawn.accentKeys ||
+            s.mechanical != drawn.mechanical || s.rimColor != drawn.rimColor || s.rimFinish != drawn.rimFinish
         if (changed) renderShapes(s)
         showRoundCaps(s)
         showShapeSliders(s)
+        rims.onStyle(s)
         showSize(s)
         fonts.onStyle(s)
         drawn = s
@@ -205,7 +200,8 @@ private fun Context.shapeCard(shape: KeyShape, style: KeyboardStyle, host: Setti
         gravity = Gravity.CENTER
         setTextColor(p.legend)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        background = KeycapDrawable(p, shape, t.dark, density, KeyboardStyle.releaseMs(style.springPct), t.morph, style.mechanical, t.metal)
+        background = KeycapDrawable(p, shape, t.dark, density, KeyboardStyle.releaseMs(style.springPct), t.morph, style.mechanical,
+            style.metal, finish = style.rimFinish)
         isClickable = false
     }
     val keys = LinearLayout(this).apply {

@@ -220,11 +220,91 @@ class KeyboardThemeTest {
     }
 
     @Test
-    fun `typewriter keys keep their own round look whatever the sliders say`() {
-        val style = KeyboardStyle(shape = KeyShape.TYPEWRITER, cornerPct = 0, depthPct = 100)
-        assertFalse(style.shapeAdjustable)
-        assertEquals(KeyShape.TYPEWRITER.cornerRatio, style.cornerRatio, 1e-6f)
-        assertEquals(KeyShape.TYPEWRITER.depthDp, style.depthDp, 1e-6f)
+    fun `round keys take the corner and 3D height sliders, and reset to their own look (#434)`() {
+        for (shape in listOf(KeyShape.TYPEWRITER, KeyShape.ANTIQUE)) {
+            val own = KeyboardStyle(shape = shape)
+            assertEquals(shape.cornerRatio, own.cornerRatio, 1e-6f)
+            assertEquals(shape.depthDp, own.depthDp, 1e-6f)
+            assertEquals("$shape is fully round by its own", 100, own.cornerSliderPct)
+            assertFalse("a fully round cap has no corner for a symbol", own.cornerHints)
+            assertFalse(own.hintOnTop)
+
+            val tuned = own.copy(cornerPct = 30, depthPct = 90)
+            assertEquals(0.15f, tuned.cornerRatio, 1e-6f)
+            assertEquals(9f, tuned.depthDp, 1e-6f)
+            assertTrue("a rounded square has corners for the symbols", tuned.cornerHints)
+            assertFalse(tuned.hintOnTop)
+            assertEquals(tuned, KeyboardStyle.fromMap(tuned.toMap()))
+            // "Reset to the shape's own" and choosing the shape again bring back its look.
+            assertEquals(own, tuned.copy(cornerPct = KeyboardStyle.OWN, depthPct = KeyboardStyle.OWN))
+            assertEquals(own, tuned.withShape(shape))
+        }
+        assertTrue(KeyboardStyle(shape = KeyShape.PILL).cornerHints)
+    }
+
+    @Test
+    fun `the rim is the theme's own by default, also for settings saved before the choice (#435)`() {
+        assertEquals(RimColor.THEME, KeyboardStyle().rimColor)
+        assertEquals(RimFinish.THEME, KeyboardStyle().rimFinish)
+        val walnut = Themes.byId("walnut_brass")
+        val vintage = KeyboardStyle().withTheme(walnut)
+        assertEquals(walnut.metal, vintage.metal)
+        // What an older version saved: no rim keys at all.
+        val old = KeyboardStyle.fromMap(vintage.toMap() - KeyboardStyle.RIM_COLOR - KeyboardStyle.RIM_FINISH)
+        assertEquals(vintage, old)
+        assertEquals(walnut.metal, old.metal)
+        val broken = KeyboardStyle.fromMap(mapOf(KeyboardStyle.RIM_COLOR to "UNOBTAINIUM", KeyboardStyle.RIM_FINISH to "rusty"))
+        assertEquals(RimColor.THEME, broken.rimColor)
+        assertEquals(RimFinish.THEME, broken.rimFinish)
+    }
+
+    @Test
+    fun `every rim color and finish is stored and loaded, and a chosen metal replaces the theme's (#435)`() {
+        val vintage = KeyboardStyle().withTheme(Themes.byId("walnut_brass"))
+        for (c in RimColor.entries) for (f in RimFinish.entries) {
+            val style = vintage.copy(rimColor = c, rimFinish = f)
+            assertEquals("$c $f", style, KeyboardStyle.fromMap(style.toMap()))
+            assertEquals(c.metal ?: vintage.theme.metal, style.metal)
+        }
+        assertEquals(Metal.GOLD, vintage.copy(rimColor = RimColor.GOLD).metal)
+        assertEquals(Metal.CHROME, vintage.copy(rimColor = RimColor.SILVER).metal)
+        // Another round shape keeps the chosen rim; a theme with its own keys brings its own rim back.
+        val gold = vintage.copy(rimColor = RimColor.GOLD, rimFinish = RimFinish.WORN)
+        assertEquals(RimColor.GOLD, gold.withShape(KeyShape.TYPEWRITER).rimColor)
+        assertEquals(RimFinish.WORN, gold.withShape(KeyShape.TYPEWRITER).rimFinish)
+        val reskinned = gold.withTheme(Themes.byId("walnut_brass"))
+        assertEquals(RimColor.THEME, reskinned.rimColor)
+        assertEquals(RimFinish.THEME, reskinned.rimFinish)
+        assertTrue("the picker offers at least the asked metals", RimColor.entries.size >= 8)
+    }
+
+    @Test
+    fun `the theme's own finish draws the metal as it always was, the others change it (#435)`() {
+        for (m in Metal.entries) {
+            assertEquals(listOf(m.light, m.mid, m.dark), RimPainter.shades(m, RimFinish.THEME).toList())
+            for (f in RimFinish.entries - RimFinish.THEME) {
+                assertTrue("$m $f", RimPainter.shades(m, f).toList() != listOf(m.light, m.mid, m.dark))
+            }
+            // Worn metal is duller and darker than polished.
+            val worn = RimPainter.shades(m, RimFinish.WORN)
+            assertTrue("$m worn shadow", luminance(worn[2]) <= luminance(m.dark))
+            assertTrue("$m worn highlight", luminance(worn[0]) <= luminance(m.light))
+        }
+    }
+
+    @Test
+    fun `legends on round keys stay readable on every rim color and finish (#435)`() {
+        // The legend sits on the face inside the rim; a see-through face would show the metal under it.
+        for (t in ThemeSides.EVERY_SIDE) for (p in listOf(t.letter, t.function, t.accent)) {
+            val face = p.rimmedFace(0f)
+            for (c in RimColor.entries) for (f in RimFinish.entries) {
+                for (under in RimPainter.shades(c.metal ?: t.metal, f)) {
+                    val seen = BackdropKeys.over(face, (face ushr 24) / 255f, under)
+                    val ratio = contrast(p.legend, seen)
+                    assertTrue("${t.id} $c $f: legend contrast $ratio", ratio >= MIN_CONTRAST)
+                }
+            }
+        }
     }
 
     @Test

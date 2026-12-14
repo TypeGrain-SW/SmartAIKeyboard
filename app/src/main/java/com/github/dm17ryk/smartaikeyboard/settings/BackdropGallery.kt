@@ -154,7 +154,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
                 setTextColor(p.legend)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                 background = KeycapDrawable(p, s.shape, t.dark, density, KeyboardStyle.releaseMs(s.springPct),
-                    t.morph, s.mechanical, t.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp)
+                    t.morph, s.mechanical, s.rimColor.metal ?: t.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp, finish = s.rimFinish)
                 isClickable = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(0, ctx.dp(40), weight).apply { setMargins(ctx.dp(3), 0, ctx.dp(3), 0) })

@@ -1,0 +1,96 @@
+package com.github.dm17ryk.smartaikeyboard.ui.theme
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Round keys as the keycap draws them: Corner rounding and 3D height change their cap and metal wall
+ * (#434), and the rim's metal and finish change their pixels, a worn rim the same way on every draw (#435).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class RoundKeyDrawingTest {
+
+    private val density = 3f
+
+    private fun keycap(style: KeyboardStyle, w: Int = W, h: Int = H) = KeycapDrawable(
+        style.theme.letter, style.shape, style.theme.dark, density, 100L, style.theme.morph, style.mechanical, style.metal,
+        cornerRatio = style.cornerRatio, depthDp = style.depthDp, finish = style.rimFinish,
+    ).apply { setBounds(0, 0, w, h) }
+
+    private fun rim(style: KeyboardStyle) = keycap(style).restingRim()!!
+
+    @Test
+    fun `at their own rounding round keys are as round as ever, and the slider squares them off`() {
+        for (shape in ROUND) {
+            val own = rim(KeyboardStyle(shape = shape))
+            // The cap is as tall as the key is wide here (W less the margins): round, radius half of it.
+            assertEquals("$shape round", (W - 2 * density) / 2f, own.first, 0.01f)
+            assertEquals("$shape square", 0f, rim(KeyboardStyle(shape = shape, cornerPct = 0)).first, 0.01f)
+            val tuned = rim(KeyboardStyle(shape = shape, cornerPct = 30)).first
+            assertEquals("$shape at 30% of round", own.first * 0.3f, tuned, 0.01f)
+            assertEquals("$shape at 100% is its own", own.first, rim(KeyboardStyle(shape = shape, cornerPct = 100)).first, 0.01f)
+        }
+    }
+
+    @Test
+    fun `3D height sets the metal wall of round keys`() {
+        for (shape in ROUND) {
+            assertEquals("$shape own", shape.depthDp * density, rim(KeyboardStyle(shape = shape)).second, 0.01f)
+            assertEquals("$shape none", 0f, rim(KeyboardStyle(shape = shape, depthPct = 0)).second, 0.01f)
+            assertEquals("$shape highest", KeyboardStyle.MAX_DEPTH_DP * density, rim(KeyboardStyle(shape = shape, depthPct = 100)).second, 0.01f)
+            // Realistic mechanical keycaps stand on a taller stem.
+            val mechanical = rim(KeyboardStyle(shape = shape, mechanical = true)).second
+            assertTrue("$shape mechanical $mechanical", mechanical > shape.depthDp * density)
+        }
+        assertNull("other shapes have no rim", keycap(KeyboardStyle(shape = KeyShape.SA)).restingRim())
+    }
+
+    @Test
+    fun `the rim's metal and finish change the drawn key`() {
+        val own = KeyboardStyle().withTheme(Themes.byId("walnut_brass"))
+        val base = draw(keycap(own))
+        for (c in RimColor.entries - RimColor.THEME) {
+            if (c.metal == own.theme.metal) continue
+            assertFalse("$c", base.sameAs(draw(keycap(own.copy(rimColor = c)))))
+        }
+        for (f in RimFinish.entries - RimFinish.THEME) {
+            assertFalse("$f", base.sameAs(draw(keycap(own.copy(rimFinish = f)))))
+        }
+        assertTrue("the theme's own rim draws the same again", base.sameAs(draw(keycap(own.copy(rimColor = RimColor.THEME)))))
+    }
+
+    @Test
+    fun `a worn rim keeps each key's marks on every draw, and neighbours differ`() {
+        val worn = KeyboardStyle(shape = KeyShape.TYPEWRITER, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN)
+        fun key(seed: Int) = keycap(worn).apply { wearSeed = seed }
+        val q = key('q'.code)
+        val first = draw(q)
+        assertTrue("redrawn the same", first.sameAs(draw(q)))
+        assertTrue("a new keycap for the same key", first.sameAs(draw(key('q'.code))))
+        assertFalse("another key", first.sameAs(draw(key('w'.code))))
+        assertNotNull(RimPainter.patinaOf(-7)) // any seed, negative too, picks a pattern
+        assertTrue(RimPainter.patinaOf('q'.code).sameAs(RimPainter.patinaPattern(Math.floorMod('q'.code, RimPainter.PATINA_KINDS))))
+    }
+
+    private fun draw(d: KeycapDrawable): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        d.draw(Canvas(bmp))
+        return bmp
+    }
+
+    private companion object {
+        const val W = 120
+        const val H = 160
+        val ROUND = listOf(KeyShape.TYPEWRITER, KeyShape.ANTIQUE)
+    }
+}

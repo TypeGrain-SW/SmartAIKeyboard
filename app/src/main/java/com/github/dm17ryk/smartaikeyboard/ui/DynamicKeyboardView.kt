@@ -132,12 +132,15 @@ class DynamicKeyboardView(
         isSpaceBar: Boolean = false,
         sound: KeySound = KeySound.LETTER,
         function: Boolean = false,
+        /** Which key it is: a worn rim's marks follow it (#435), the same on every redraw. */
+        seed: Int = sound.ordinal,
         onLegend: ((Int) -> Unit)? = null,
     ) = KeycapDrawable(
         palette, style.shape, style.theme.dark, context.resources.displayMetrics.density,
-        KeyboardStyle.releaseMs(style.springPct), style.theme.morph, style.mechanical, style.theme.metal,
-        cornerRatio = style.cornerRatio, depthDp = style.depthDp,
+        KeyboardStyle.releaseMs(style.springPct), style.theme.morph, style.mechanical, style.metal,
+        cornerRatio = style.cornerRatio, depthDp = style.depthDp, finish = style.rimFinish,
     ).also { cap ->
+        cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
@@ -693,7 +696,7 @@ class DynamicKeyboardView(
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
 
-        val cap = keycap(palette, lit = false)
+        val cap = keycap(palette, lit = false, seed = k.label.hashCode())
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
@@ -706,8 +709,9 @@ class DynamicKeyboardView(
             includeFontPadding = false
             glow(this, palette, legend)
         }
-        // A round typewriter cap has no free corner: like the real ones, it carries the letter only.
-        val corners = !style.shape.rimmed
+        // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
+        // Rounded less (#434), it has corners like the other shapes.
+        val corners = style.cornerHints
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
                 setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintPx(HINT_LEGEND_SP))
@@ -1181,6 +1185,8 @@ class DynamicKeyboardView(
     private fun ImageView.setKeyIcon(res: Int) {
         val scale = legendScale
         if (scale == 1f) setImageResource(res) else setImageDrawable(ScaledIcon.of(context, res, scale))
+        // The icon tells the key: a worn rim's marks follow it (#435).
+        (background as? KeycapDrawable)?.wearSeed = res
     }
 
     /** The Enter key's icon for the editor's action: search, send, go, next, done or a plain return. */
@@ -1203,7 +1209,7 @@ class DynamicKeyboardView(
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
-        background = keycap(style.theme.function, sound = KeySound.FUNCTION, function = true) { setTextColor(it) }
+        background = keycap(style.theme.function, sound = KeySound.FUNCTION, function = true, seed = label.hashCode()) { setTextColor(it) }
         isSoundEffectsEnabled = false // the keycap sounds (#20)
     }
 

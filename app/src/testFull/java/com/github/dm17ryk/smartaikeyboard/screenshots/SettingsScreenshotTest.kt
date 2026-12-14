@@ -37,7 +37,10 @@ import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 import com.github.dm17ryk.smartaikeyboard.update.ReleaseAsset
@@ -83,6 +86,8 @@ enum class SettingsScreen(
     val logsSent: Boolean = false,
     /** Debug mode is on (#85): home shows Done and Send logs under its try field. */
     val debugMode: Boolean = false,
+    /** The keyboard's look, saved before the page opens (instead of [mode]'s). */
+    val style: KeyboardStyle? = null,
 ) {
     HOME("home", null),
     /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
@@ -158,6 +163,14 @@ enum class SettingsScreen(
      * height slider with Responsive keys under it (#25).
      */
     KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    /**
+     * Keys & look with Antique chosen, tuned to 30% rounding on a taller wall (#434), with the live keyboard:
+     * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
+     */
+    KEYS_ROUND(
+        "keys_round", SettingsPage.KEYS, at = "REALISM",
+        style = KeyboardStyle(shape = KeyShape.ANTIQUE, cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN),
+    ),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -189,6 +202,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         FirstRunHelp.step(app).markShown()
         if (case.screen.crash) CrashCatcher.store(app).save(CRASH)
         case.screen.mode?.let { StylePrefs.save(app, KeyboardStyle(themeMode = it)) }
+        case.screen.style?.let { StylePrefs.save(app, it) }
         CatalogScreens.prepare(app, case.screen.catalog)
         if (case.screen.ownModel) addOwnModel(app)
         if (case.screen.updateOffer) UpdatePrefs(app).offer = UPDATE
@@ -398,6 +412,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val longPress = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_LONG_PRESS, Device.PHONE, it) }
             // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
             val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
+            val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
             // Typing (#120): the phone, light, dark and Hebrew, whose note is translated.
@@ -415,7 +431,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND,
             )
             // Backup and restore (#58): the phone, light, dark and Hebrew.
             val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
@@ -423,7 +439,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + logsSent + homeDebug
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + round + logsSent + homeDebug
         }
     }
 }

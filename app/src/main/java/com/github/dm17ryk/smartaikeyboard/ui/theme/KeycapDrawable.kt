@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
 import kotlin.math.abs
@@ -46,13 +47,32 @@ class KeycapDrawable(
      * a long keystroke and a small bounce when the switch springs back.
      */
     private val mechanical: Boolean = false,
-    /** Rim and wall of a [KeyShape.rimmed] keycap. */
+    /** Rim and wall of a [KeyShape.rimmed] keycap (see [KeyboardStyle.metal]). */
     private val metal: Metal = Metal.CHROME,
-    /** Corner share of the shorter side; the user may set it (see [KeyboardStyle.cornerRatio]). */
+    /**
+     * Corner share of the shorter side; the user may set it (see [KeyboardStyle.cornerRatio]). On a
+     * rimmed key, fully round (0.5) is a round cap and less is a rounded square in the same rim (#434).
+     */
     private val cornerRatio: Float = shape.cornerRatio,
-    /** Height of the side under the top surface; the user may set it (see [KeyboardStyle.depthDp]). */
+    /** Height of the side under the top surface, or a rimmed key's metal wall; the user may set it (see [KeyboardStyle.depthDp]). */
     private val depthDp: Float = shape.depthDp,
+    /** How the rim and wall of a [KeyShape.rimmed] keycap are finished (#435, see [KeyboardStyle.rimFinish]). */
+    private val finish: RimFinish = RimFinish.THEME,
 ) : Drawable() {
+
+    /** Paints a rimmed key's metal; made only for those keys. */
+    private val rimPainter: RimPainter? = if (shape.rimmed) RimPainter(metal, finish, density) else null
+
+    /**
+     * Which key this is (its label or key code): a worn rim (#435) takes its patina from it, so a key keeps
+     * its own marks on every redraw while its neighbours look different.
+     */
+    var wearSeed: Int
+        get() = rimPainter?.seed ?: 0
+        set(value) {
+            val painter = rimPainter ?: return
+            if (painter.seed != value) { painter.seed = value; invalidateSelf() }
+        }
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -191,7 +211,7 @@ class KeycapDrawable(
         if (keepToCurve) {
             // Rounded corners: keep to the rectangle whose corners touch the curve (the point at 45 degrees),
             // so a corner hint stays on the key. On a pill or round key the rectangle's own corner is outside it.
-            val r = if (shape.rimmed) face.height() / 2f else radius(face)
+            val r = if (shape.rimmed) face.height() / 2f * roundness() else radius(face)
             val k = r * (1f - SQRT_HALF)
             out.inset(k, k)
         }
@@ -201,31 +221,37 @@ class KeycapDrawable(
     private val cap = RectF()
     /** Where the metal wall of a rimmed key meets the plate. */
     private var foot = 0f
-    private val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var wallShader: Shader? = null
-    private var wallLeft = Float.NaN
-    private var wallW = 0f
-    private var rimShader: Shader? = null
-    private var rimLeft = Float.NaN
-    private var rimW = 0f
-    private var rimH = 0f
-    /** Where the cap's top was when [rimShader] was built: the shader follows the press by a matrix. */
-    private var rimTop = 0f
-    private val rimMatrix = Matrix()
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var haloRgb = -1
+
+    /**
+     * How round a rimmed key's cap is, 0 (square) to 1 (round, or a pill on a wide key): the corner
+     * setting over fully round (#434). Exactly 1 at the shapes' own 0.5, so they draw as they always did.
+     */
+    private fun roundness() = (cornerRatio / FULL_ROUND).coerceIn(0f, 1f)
+
+    /** The corner radius of a rimmed key's cap, wall and shadow. */
+    private fun capRadius() = cap.height() / 2f * roundness()
+
+    /**
+     * The metal wall of a rimmed key: the 3D height (#434), or, as realistic mechanical keycaps, a taller
+     * stem like a real typewriter key's, kept to a share of the key's height.
+     */
+    private val rimWall: Float
+        get() = if (mechanical) min(max(depthDp, MIN_WALL_DP) * density * WALL_SCALE, bounds.height() * MAX_WALL_SHARE) else depth
 
     /** Lays out [cap] (the outside of the rim), [face] (the top inside the rim) and [foot] for the current press. */
     private fun typewriterGeometry() {
         val b = bounds
         val m = TYPE_MARGIN_DP * density
         val width = b.width() - 2 * m
+        val wall = rimWall
         // Round on keys taller than wide; wide keys keep the full height and become pills.
-        val d = min(width, b.height() - 2 * m - depth - SHADOW_DP * density).coerceAtLeast(density)
-        val top = b.exactCenterY() - (d + depth) / 2f
-        val sink = depth * TYPE_TRAVEL * press.coerceAtLeast(-0.3f)
+        val d = min(width, b.height() - 2 * m - wall - SHADOW_DP * density).coerceAtLeast(density)
+        val top = b.exactCenterY() - (d + wall) / 2f
+        val sink = wall * TYPE_TRAVEL * press.coerceAtLeast(-0.3f)
         cap.set(b.exactCenterX() - width / 2f, top + sink, b.exactCenterX() + width / 2f, top + sink + d)
-        foot = top + d + depth
+        foot = top + d + wall
         // At most 30% of the cap, so a very small key (e.g. while the keyboard collapses) keeps a face.
         val rim = min(max(RIM_MIN_DP * density, d * RIM_SHARE), d * 0.3f)
         face.set(cap)
@@ -238,44 +264,24 @@ class KeycapDrawable(
      */
     private fun drawTypewriter(canvas: Canvas) {
         typewriterGeometry()
+        val painter = rimPainter ?: return
         val p = press.coerceIn(0f, 1f)
-        val r = cap.height() / 2f
-        drawHalo(canvas, r)
+        // The glow keeps to the key's size; only the metal takes the corner setting (#434).
+        val half = cap.height() / 2f
+        val r = capRadius()
+        drawHalo(canvas, half)
 
         fill.shader = null
         fill.color = ColorUtils.setAlphaComponent(0xFF000000.toInt(), ((if (darkTheme) 0x88 else 0x44) * (1f - p * 0.4f)).toInt())
         // The shadow and the wall start at the cap's top, so they are at least as tall as the cap and
-        // their bottom corners are the same half circle as the cap's (a shorter rect would get its radii scaled down).
+        // their bottom corners are the same curve as the cap's (a shorter rect would get its radii scaled down).
         rect.set(cap.left + density, cap.top, cap.right - density, foot + SHADOW_DP * density)
         canvas.drawRoundRect(rect, r, r, fill)
 
-        // The wall: a cylinder lit from the upper left, so the shine runs down its left third.
+        // The wall, then the rim, in the chosen metal and finish (#435).
         rect.set(cap.left, cap.top, cap.right, foot)
-        if (moved(cap.left, wallLeft) || moved(cap.width(), wallW)) {
-            wallLeft = cap.left
-            wallW = cap.width()
-            // Three stops at most: gradients with more stops crashed the Android emulator's renderer
-            // when the keyboard started (cold) with these keys.
-            wallShader = LinearGradient(cap.left, 0f, cap.right, 0f,
-                intArrayOf(metal.dark, metal.light, metal.dark), floatArrayOf(0f, 0.34f, 1f), Shader.TileMode.CLAMP)
-        }
-        metalPaint.shader = wallShader
-        canvas.drawRoundRect(rect, r, r, metalPaint)
-
-        // The rim: polished metal catching the light on its upper-left edge.
-        val rim = rimShader.takeUnless { moved(cap.left, rimLeft) || moved(cap.width(), rimW) || moved(cap.height(), rimH) }
-            ?: LinearGradient(cap.left, cap.top, cap.left + r, cap.bottom,
-                intArrayOf(metal.light, metal.mid, metal.dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP).also {
-                rimShader = it
-                rimLeft = cap.left
-                rimW = cap.width()
-                rimH = cap.height()
-                rimTop = cap.top
-            }
-        rimMatrix.setTranslate(0f, cap.top - rimTop)
-        rim.setLocalMatrix(rimMatrix)
-        metalPaint.shader = rim
-        canvas.drawRoundRect(cap, r, r, metalPaint)
+        painter.drawWall(canvas, rect, r)
+        painter.drawRim(canvas, cap, r, half)
 
         val fr = radius(face)
         fill.color = palette.rimmedFace(PRESS_DARKEN * p)
@@ -284,7 +290,7 @@ class KeycapDrawable(
         if (shape.surface == Surface.GLASS && !palette.glass) drawGlass(canvas)
         drawReflections(canvas, fr)
         lip.strokeWidth = density
-        lip.color = ColorUtils.setAlphaComponent(metal.dark, 0x99)
+        lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
         canvas.drawRoundRect(face, fr, fr, lip)
         drawLight(canvas, fr)
         drawLed(canvas)
@@ -593,8 +599,7 @@ class KeycapDrawable(
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         surfaceLeft = Float.NaN
-        wallLeft = Float.NaN
-        rimLeft = Float.NaN
+        rimPainter?.reset()
         reportFace()
     }
 
@@ -625,6 +630,21 @@ class KeycapDrawable(
         val offset = faceOffset() ?: 0f
         press = saved
         return offset
+    }
+
+    /**
+     * A rimmed key at rest as it is drawn: the corner radius of its cap and the height of its metal wall
+     * under the cap, in px (#434). Null for the other shapes or without bounds.
+     */
+    @VisibleForTesting
+    internal fun restingRim(): Pair<Float, Float>? {
+        if (!shape.rimmed || morph || bounds.isEmpty) return null
+        val saved = press
+        press = 0f
+        typewriterGeometry()
+        val rim = capRadius() to foot - cap.bottom
+        press = saved
+        return rim
     }
 
     override fun isStateful() = true
@@ -689,6 +709,8 @@ class KeycapDrawable(
         /** Share of the wall height a rimmed key travels down when pressed. */
         const val TYPE_TRAVEL = 0.7f
         const val RIM_MIN_DP = 1.5f
+        /** A corner share that is fully round (see [roundness]). */
+        const val FULL_ROUND = 0.5f
         /** Rim width as a share of the cap height. */
         const val RIM_SHARE = 0.085f
         /** How far the light around a rimmed key reaches, in cap radii from its center. */
