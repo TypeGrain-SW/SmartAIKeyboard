@@ -412,6 +412,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         session.onCommitted = { learner.onCommitted(it) }
         session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
+        session.rejectedHere = learner::rejectedHere
         requestCorrector()
         suggestionWorker.execute {
             val groups = try {
@@ -1059,6 +1060,8 @@ class LlmKeyboardService : InputMethodService() {
         emojiJustInserted = false
         justSwapped = false
         session.reset()
+        // Another field: corrections rejected in the one before may be made again (#410). A restart is the same field.
+        if (!restarting) learner.newField()
         lateCheckDue = false // the words it was for belong to the field before
         slideStart = null
         languageNoted = false
@@ -1181,6 +1184,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
+        learner.newField()
         fieldText = null
         // The field is gone, and its history with it (#367).
         historyAllowed = false
