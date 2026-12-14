@@ -200,7 +200,8 @@ object DumpScrubber {
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(
         "ChangeLog", "ClipStore", "CorrectorRepository", "CrashCatcher", "CrashRelay", "DebugLog",
-        "DebugSync", "KeySounds", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore", "TypegrainLlm",
+        "DebugSync", "KeySounds", "LateTasks", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore",
+        "TypegrainLlm",
     )
 
     /** The classes a key is reported as, besides the names of the keyboard's own keys. */
@@ -514,6 +515,8 @@ object DumpScrubber {
             "cannot read what was learned for $lang",
             "cannot replace the saved model of $lang",
             "cannot save what was learned",
+            // LateTasks
+            "a task was dropped: its worker has stopped",
             // LlmKeyboardService
             "emoji list not loaded",
             "cannot read the phrase list of $lang",

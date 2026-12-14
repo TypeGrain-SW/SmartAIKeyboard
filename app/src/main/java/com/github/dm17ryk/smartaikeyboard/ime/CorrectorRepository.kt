@@ -34,8 +34,11 @@ class CorrectorRepository(
     private val changeStamp: () -> Long,
 ) {
 
+    /** Loads and saves, in order. Saves queued before [shutdown] are still written. */
     private val worker: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "corrector-loader") }
     private val main = Handler(Looper.getMainLooper())
+    /** Set by [shutdown]: loads still queued return at once, and nothing more is reported. */
+    @Volatile private var closed = false
     private val clock: () -> Long = System::currentTimeMillis
 
     @Volatile private var loadedLang: String? = null
@@ -61,14 +64,16 @@ class CorrectorRepository(
 
     /**
      * Queues a write of the saved files. It is dropped if the settings change the files before it
-     * runs (a word removed, everything forgotten), so it cannot bring deleted data back.
+     * runs (a word removed, everything forgotten), so it cannot bring deleted data back. One queued
+     * after [shutdown] is dropped with a warning (#400): it can no longer be written.
      */
     private fun queueWrite(always: () -> Unit = {}, write: () -> Unit) {
         val queuedAt = dictionaryStamp ?: changeStamp()
-        worker.execute {
+        val queued = worker.executeOrDrop {
             always() // runs even when the write is dropped
             UserWords.writeIfUnchanged(queuedAt, changeStamp, write)
         }
+        if (!queued) always()
     }
 
     /** The corrector for [lang] if it is ready, otherwise null (the keyboard then types plainly). */
@@ -123,18 +128,19 @@ class CorrectorRepository(
         if (requestedLang == lang) return
         requestedLang = lang
         val requestedAt = System.nanoTime()
-        worker.execute {
-            if (requestedLang != lang) return@execute // a newer request superseded this one
+        worker.executeOrDrop {
+            // A newer request superseded this one, or the keyboard is gone: only its saves still run.
+            if (closed || requestedLang != lang) return@executeOrDrop
             val gen = generation
             val result = runCatching { load(lang, letterRows, shiftKey, gen) }
                 .onFailure { Log.e(TAG, "cannot load corrector for $lang", it) }
                 .getOrNull()
             // The settings changed the files while they were read: the request after the change loads again.
-            if (requestedLang != lang || generation != gen) return@execute
+            if (closed || requestedLang != lang || generation != gen) return@executeOrDrop
             corrector = result
             loadedLang = lang
             val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
-            main.post { onLoaded(lang, result, ms) }
+            main.post { if (!closed) onLoaded(lang, result, ms) }
         }
     }
 
@@ -278,7 +284,14 @@ class CorrectorRepository(
         }
     }
 
-    fun shutdown() = worker.shutdownNow()
+    /**
+     * Stops the worker once the saves queued so far are written (#400); dictionary loads still queued
+     * return at once. Never waits: it is called on the main thread. Saves queued after it are dropped.
+     */
+    fun shutdown() {
+        closed = true
+        worker.shutdown()
+    }
 
     private companion object {
         const val TAG = "CorrectorRepository"

@@ -456,18 +456,25 @@ class LlmKeyboardService : InputMethodService() {
         }
         MainThreadWatch.update(false)
         watchClipboard(false)
-        mainHandler.removeCallbacks(snapshotRunnable)
-        mainHandler.removeCallbacks(clipExpiry)
-        mainHandler.removeCallbacks(clipPanelExpiry)
-        mainHandler.removeCallbacks(clipStoreExpiry)
-        mainHandler.removeCallbacks(keysCheck)
-        suggestionWorker.shutdownNow()
-        correctors.shutdown()
-        stylePanel?.destroy()
-        quickFix?.destroy()
-        translatePanel?.destroy()
-        artPanel?.destroy()
-        super.onDestroy()
+        try {
+            // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
+            // from its last text and queue the saves, so the workers and panels must still be alive.
+            super.onDestroy()
+        } finally {
+            // After the field ended: it may have posted some of these.
+            mainHandler.removeCallbacks(snapshotRunnable)
+            mainHandler.removeCallbacks(clipExpiry)
+            mainHandler.removeCallbacks(clipPanelExpiry)
+            mainHandler.removeCallbacks(clipStoreExpiry)
+            mainHandler.removeCallbacks(keysCheck)
+            suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
+            suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
+            correctors.shutdown() // the saves queued so far are still written
+            stylePanel?.destroy()
+            quickFix?.destroy()
+            translatePanel?.destroy()
+            artPanel?.destroy()
+        }
     }
 
     /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
@@ -720,9 +727,11 @@ class LlmKeyboardService : InputMethodService() {
     /** [clipKey] when it is the copy's history key ([ClipHistory.eventKey], Android 8 and later), else null. */
     private var clipEventKey: String? = null
     /**
-     * The copy whose card the user deleted or cleared: the chip no longer offers it. From Android 8 its
-     * key is also saved with the history ([ClipStore.dismiss]), so this holds after the keyboard
-     * restarts; before Android 8 the key holds the copy's first characters and stays in memory only.
+     * The copy whose card the user deleted or cleared, or that was pasted from the chip or its card
+     * (#405): the chip no longer offers it. From Android 8, with the history on, its key is also saved
+     * with the history ([ClipStore.dismiss]), so this holds after the keyboard restarts. Before Android 8
+     * the key holds the copy's first characters, and with the history off nothing is saved at all: it
+     * then stays in memory only.
      */
     private var clipDismissedKey: String? = null
     /**
@@ -787,9 +796,11 @@ class LlmKeyboardService : InputMethodService() {
         // After a restart only the saved key is left (Android 8 and later).
         val dismissedKey = clipDismissedKey ?: if (eventKey != null && historyOn) ClipStore.dismissed(this) else null
         // The chip agrees with the clipboard panel: it goes when the history lets the copy go, or when
-        // the user deletes or clears its card.
+        // the user deletes or clears its card, and it never offers a copy too long to have one (#405).
+        // A pasted copy goes too.
         val window = ClipChip.window(historyOn, typingPrefs.clipboardKeep.ms)
-        val offered = ClipChip.isFresh(copiedAt, now, window) && ClipChip.offered(key, dismissedKey, copied)
+        val offered = ClipChip.isFresh(copiedAt, now, window) && ClipChip.offered(key, dismissedKey, copied) &&
+            ClipChip.fits(historyOn, text?.length ?: 0)
         val label = if (offered) ClipChip.label(text, sensitive) else null
         clipText = text.takeIf { label != null }
         clipKey = key.takeIf { label != null }
@@ -798,11 +809,24 @@ class LlmKeyboardService : InputMethodService() {
         if (label != null) mainHandler.postDelayed(clipExpiry, window - (now - copiedAt))
     }
 
-    /** Hides the chip when it offers [text], whose card the user just deleted or cleared. */
+    /**
+     * Hides the chip when it offers [text]: the user just deleted or cleared its card, or pasted it
+     * from its card ([pasteFromHistory]).
+     */
     private fun dismissClipChip(text: String) {
         if (clipText?.toString() != text) return
+        hideClipChip()
+    }
+
+    /**
+     * Hides the chip's copy until a new copy is made ([ClipChip.offered]), even of the same text; see
+     * [clipDismissedKey]. A copy the history skips (sensitive, incognito, or with the history off) has
+     * no card, so this is how it leaves the chip before its time is up (#405).
+     */
+    private fun hideClipChip() {
         clipDismissedKey = clipKey
-        clipEventKey?.let { ClipStore.dismiss(this, it) } // never the pre-Android 8 key: it holds text
+        // Never the pre-Android 8 key: it holds text. With the history off nothing is saved (#22).
+        if (typingPrefs.clipboardHistory) clipEventKey?.let { ClipStore.dismiss(this, it) }
         clipText = null
         clipKey = null
         clipEventKey = null
@@ -810,12 +834,14 @@ class LlmKeyboardService : InputMethodService() {
         toolbar?.showClip(null, null)
     }
 
+    /** A tap on the chip: its copy goes into the field, and the chip goes away, as in other keyboards (#405). */
     private fun pasteClip() {
         refreshClipChip() // the copy may have changed or expired since the chip was drawn
         val text = clipText ?: return
         val ic = connection ?: return
         session.reset()
         ic.commitText(text, 1)
+        hideClipChip()
         lastSpaceAt = 0L
         DebugLog.event("clip_paste", "chars" to text.length)
         updateAutoCaps()
@@ -1888,7 +1914,7 @@ class LlmKeyboardService : InputMethodService() {
         // Where letter keys sit, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
         // So the main thread never reads the files.
-        suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
+        suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
@@ -1963,8 +1989,8 @@ class LlmKeyboardService : InputMethodService() {
             return
         }
         val lang = currentLangCode()
-        suggestionWorker.execute {
-            if (suggestionGeneration.get() != generation) return@execute
+        suggestionWorker.executeOrDrop {
+            if (suggestionGeneration.get() != generation) return@executeOrDrop
             val found = emojiSearchFor(lang).find(code, emojiPrefs.recent)
             mainHandler.post {
                 if (suggestionGeneration.get() == generation) renderEmojiCode(code, found)
@@ -2182,8 +2208,8 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
-                suggestionWorker.execute {
-                    if (suggestionGeneration.get() != generation) return@execute
+                suggestionWorker.executeOrDrop {
+                    if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
                     val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }
@@ -2790,12 +2816,16 @@ class LlmKeyboardService : InputMethodService() {
         mainHandler.postDelayed(clipPanelExpiry, (nextExpiry - now).coerceAtLeast(MIN_EXPIRY_DELAY_MS))
     }
 
-    /** A tap on a card: its text goes into the field; the panel stays open for more. */
+    /**
+     * A tap on a card: its text goes into the field; the panel stays open for more. When it is the
+     * chip's copy the chip goes, as after a paste from the chip (#405); the card stays.
+     */
     private fun pasteFromHistory(item: ClipItem) {
         val ic = connection ?: return
         ic.finishComposingText()
         session.reset()
         ic.commitText(item.text, 1)
+        dismissClipChip(item.text)
         lastSpaceAt = 0L
         DebugLog.event("clip_history_paste", "chars" to item.text.length, "pinned" to item.pinned)
         updateAutoCaps()

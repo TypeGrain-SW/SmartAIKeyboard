@@ -105,7 +105,15 @@ class ClipChipTest {
     }
 
     @Test
-    fun `a deleted or cleared copy leaves the chip until it is copied again`() {
+    fun `with the history on a copy too long for it is not offered`() {
+        assertTrue(ClipChip.fits(historyOn = true, length = ClipHistory.MAX_CHARS))
+        assertFalse(ClipChip.fits(historyOn = true, length = ClipHistory.MAX_CHARS + 1))
+        // With the history off there is no panel to disagree with.
+        assertTrue(ClipChip.fits(historyOn = false, length = ClipHistory.MAX_CHARS + 1))
+    }
+
+    @Test
+    fun `a deleted, cleared or pasted copy leaves the chip until it is copied again`() {
         assertFalse(ClipChip.offered("k1", dismissedKey = "k1", copied = false))
         assertTrue(ClipChip.offered("k2", dismissedKey = "k1", copied = false))
         assertTrue(ClipChip.offered("k1", dismissedKey = "k1", copied = true))
