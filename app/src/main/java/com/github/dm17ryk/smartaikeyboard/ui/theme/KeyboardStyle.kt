@@ -104,17 +104,31 @@ data class KeyboardStyle(
     val lighting: LightingStyle = LightingStyle(),
     /** Light, dark, AMOLED, or the phone's own dark mode (#46); what it does to [theme] is in [ThemeModes]. */
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** The metal of round keys' rims and walls (#435); [RimColor.THEME] keeps the theme's own. */
+    val rimColor: RimColor = RimColor.THEME,
+    /** How that metal is finished (#435); [RimFinish.THEME] keeps the polish round keys always had. */
+    val rimFinish: RimFinish = RimFinish.THEME,
 ) {
-    /** Whether the corner and depth settings apply: typewriter keys (rimmed) keep their own round look. */
-    val shapeAdjustable: Boolean get() = !shape.rimmed
-
-    /** The corner as a share of the shorter key side (0.5 is fully round), after the user's setting. */
+    /**
+     * The corner as a share of the shorter key side (0.5 is fully round), after the user's setting. Round
+     * keys (Typewriter, Antique) take it too (#434): less than fully round makes their cap a rounded square.
+     */
     val cornerRatio: Float
-        get() = if (cornerPct == OWN || !shapeAdjustable) shape.cornerRatio else cornerPct * FULL_ROUND / 100f
+        get() = if (cornerPct == OWN) shape.cornerRatio else cornerPct * FULL_ROUND / 100f
 
-    /** The height of the key's side in dp, after the user's setting. */
+    /** The height of the key's side in dp, after the user's setting; a round key's metal wall (#434). */
     val depthDp: Float
-        get() = if (depthPct == OWN || !shapeAdjustable) shape.depthDp else depthPct * MAX_DEPTH_DP / 100f
+        get() = if (depthPct == OWN) shape.depthDp else depthPct * MAX_DEPTH_DP / 100f
+
+    /** The metal drawn for round keys: the chosen one, or the [theme]'s own. */
+    val metal: Metal get() = rimColor.metal ?: theme.metal
+
+    /**
+     * Whether letters may carry a symbol in a corner of the key. A fully round key (Typewriter, Antique at
+     * their own rounding) has no free corner and carries the letter only, like the real ones; rounded less
+     * (#434), it has corners like the other shapes.
+     */
+    val cornerHints: Boolean get() = !shape.rimmed || cornerRatio < KeyShape.ROUND_ENOUGH
 
     /** The slider positions for [cornerRatio] and [depthDp], also when they follow the shape. */
     val cornerSliderPct: Int get() = (cornerRatio / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE)
@@ -141,12 +155,15 @@ data class KeyboardStyle(
 
     /**
      * This style with [theme]; a theme with a [KeyboardTheme.skin] also brings its key shape, font and
-     * case (a case replaces the background).
+     * case (a case replaces the background), and its own rim metal and finish (#435).
      */
     fun withTheme(theme: KeyboardTheme): KeyboardStyle {
         val skin = theme.skin ?: return copy(theme = theme)
         val bg = if (skin.case != KeyboardCase.NONE) Backdrop.NONE else backdrop
-        return withShape(skin.shape).copy(theme = theme, font = skin.font, legendWeight = skin.font.defaultWeight, case = skin.case, backdrop = bg)
+        return withShape(skin.shape).copy(
+            theme = theme, font = skin.font, legendWeight = skin.font.defaultWeight, case = skin.case, backdrop = bg,
+            rimColor = RimColor.THEME, rimFinish = RimFinish.THEME,
+        )
     }
 
     /**
@@ -230,6 +247,8 @@ data class KeyboardStyle(
         WIDTH to widthPct.toString(),
         ENTRANCE to entrance.toString(),
         THEME_MODE to themeMode.name,
+        RIM_COLOR to rimColor.name,
+        RIM_FINISH to rimFinish.name,
     ) + lighting.toMap()
 
     /** Vibration strength for a key press: the space bar may have its own. */
@@ -288,6 +307,8 @@ data class KeyboardStyle(
         const val WIDTH = "width_pct"
         const val ENTRANCE = "entrance_animation"
         const val THEME_MODE = "theme_mode"
+        const val RIM_COLOR = "rim_color"
+        const val RIM_FINISH = "rim_finish"
 
         /** [cornerPct] and [depthPct]: follow the key shape. */
         const val OWN = -1
@@ -389,6 +410,9 @@ data class KeyboardStyle(
                 lighting = LightingStyle.fromMap(m),
                 // Saved before modes existed: the mode that draws the saved theme as it was (#46).
                 themeMode = m[THEME_MODE]?.let(ThemeMode::byName) ?: ThemeModes.keepingLook(m[THEME]),
+                // Saved before #435: the theme's own rim, as round keys always had.
+                rimColor = RimColor.byName(m[RIM_COLOR]),
+                rimFinish = RimFinish.byName(m[RIM_FINISH]),
             )
         }
 

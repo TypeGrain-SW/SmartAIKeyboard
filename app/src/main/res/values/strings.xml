@@ -386,4 +386,21 @@
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
+    <!-- Round keys (Typewriter, Antique) on Keys & look: the corner symbols note (#434) and the rim's metal and finish (#435); values-ru and values-iw have them too -->
+    <string name="round_keys_hints_note">Fully round keys show the letter only. Lower Corner rounding to give them corners for the symbols; the symbol is still on a long press.</string>
+    <string name="rim_color_heading">Rim color</string>
+    <string name="rim_finish_heading">Rim finish</string>
+    <string name="rim_note">The metal around round keys and under them. Theme keeps the theme\'s own.</string>
+    <string name="rim_theme">Theme</string>
+    <string name="rim_gold">Gold</string>
+    <string name="rim_silver">Silver</string>
+    <string name="rim_copper">Copper</string>
+    <string name="rim_brass">Brass</string>
+    <string name="rim_rose_gold">Rose gold</string>
+    <string name="rim_black_chrome">Black chrome</string>
+    <string name="rim_bronze">Bronze</string>
+    <string name="rim_pewter">Pewter</string>
+    <string name="rim_glossy">Glossy</string>
+    <string name="rim_matte">Matte</string>
+    <string name="rim_worn">Worn</string>
 </resources>
