@@ -15,7 +15,8 @@ data class Touch(val dx: Float, val dy: Float)
  * - how often they use each word and each pair of words, so corrections and suggestions prefer them;
  * - their own typos ("тв" -> "ты") and the letters they tend to confuse;
  * - where their finger really lands on each key;
- * - how bold auto-correction should be for them ([boldness]).
+ * - how bold auto-correction should be for them ([boldness]);
+ * - which words they keep over the keyboard's correction, field after field (#410).
  *
  * Written by the typing session (main thread), read by [Corrector] on the suggestion thread, saved
  * as plain text lines. Counts are halved when a table grows too big, so old habits fade.
@@ -30,6 +31,8 @@ class PersonalModel(val lang: String) {
     private val confusions = ConcurrentHashMap<String, Double>()
     /** Per letter: [count, sum dx, sum dy] of touches on that key when it was the intended one. */
     private val touches = ConcurrentHashMap<Char, DoubleArray>()
+    /** Typed word -> in how many fields the user kept it over the keyboard's correction of it (#410). */
+    private val keptOverCorrection = ConcurrentHashMap<String, Double>()
 
     /** Above 0: correct more readily than the defaults; below 0: more cautiously. */
     @Volatile var boldness: Double = 0.0
@@ -56,6 +59,9 @@ class PersonalModel(val lang: String) {
         val c = pairs[pairKey(previous, word)] ?: return 0.0
         return min(MAX_PAIR_BONUS, PAIR_WEIGHT * ln(1 + c))
     }
+
+    /** In how many fields the user kept [typed] over the keyboard's correction of it (#410). */
+    fun keptOverCorrectionCount(typed: String): Double = keptOverCorrection[typed] ?: 0.0
 
     fun fixCount(typed: String, intended: String): Double = fixes[pairKey(typed, intended)] ?: 0.0
 
@@ -101,6 +107,8 @@ class PersonalModel(val lang: String) {
         changing {
             fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
+            // The user fixes the word after all: keeping it over corrections was not meant.
+            keptOverCorrection.remove(typed)
             if (typed.length == intended.length) {
                 val diffs = typed.indices.filter { typed[it] != intended[it] }
                 if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { confusions.merge("${typed[it]}${intended[it]}", 1.0, Double::plus) }
@@ -128,6 +136,22 @@ class PersonalModel(val lang: String) {
         boldness = (boldness - BOLDNESS_DOWN).coerceAtLeast(MIN_BOLDNESS)
         if (typed != null && corrected != null) forgetFix(typed, corrected)
     }
+
+    /**
+     * The user kept [typed] over the keyboard's correction of it, in one more field (#410). Returns in
+     * how many fields they did.
+     */
+    fun learnKeptOverCorrection(typed: String): Double {
+        if (typed.isEmpty()) return 0.0
+        changing {
+            keptOverCorrection.merge(typed, 1.0, Double::plus)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) halve(keptOverCorrection)
+        }
+        return keptOverCorrectionCount(typed)
+    }
+
+    /** [typed] joined the user's words: its count of fields kept over a correction is done with. */
+    fun forgetKeptOverCorrection(typed: String) = changing { keptOverCorrection.remove(typed) }
 
     private fun forgetFix(typed: String, intended: String) {
         fixes.remove(pairKey(typed, intended))
@@ -159,6 +183,7 @@ class PersonalModel(val lang: String) {
         words.forEach { (w, c) -> out.append("w\t").append(w).append('\t').append(c.toString()).append('\n') }
         pairs.forEach { (k, c) -> out.append("p\t").append(k).append('\t').append(c.toString()).append('\n') }
         fixes.forEach { (k, c) -> out.append("f\t").append(k).append('\t').append(c.toString()).append('\n') }
+        keptOverCorrection.forEach { (w, c) -> out.append("r\t").append(w).append('\t').append(c.toString()).append('\n') }
         confusions.forEach { (k, c) -> out.append("c\t").append(k).append('\t').append(c.toString()).append('\n') }
         touches.forEach { (ch, a) ->
             out.append("t\t").append(ch).append('\t').append(a[0].toString()).append('\t')
@@ -192,6 +217,7 @@ class PersonalModel(val lang: String) {
         private const val MAX_WORDS = 20_000
         private const val MAX_PAIRS = 30_000
         private const val MAX_FIXES = 5_000
+        private const val MAX_KEPT_OVER_CORRECTION = 5_000
         private const val MIN_KEPT_COUNT = 0.5
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
@@ -211,6 +237,7 @@ class PersonalModel(val lang: String) {
                         m.fixes[pairKey(f[1], f[2])] = it
                         m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }
+                    "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
                     "t" -> if (f.size == 5 && f[1].length == 1) {
                         val n = f[2].toDoubleOrNull()
