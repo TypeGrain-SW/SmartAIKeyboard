@@ -70,12 +70,27 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     fun onCommitted(w: CommittedWord) {
         if (!enabled) return
         val model = corrector()?.personal ?: return
-        repeat(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
+        val replaced = List(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
         journal += Entry(w, model)
         if (w.picked && w.typed.lowercase() != w.committed.lowercase() && !w.committed.contains(' ')) {
             model.learnFix(w.typed.lowercase(), w.committed.lowercase())
         }
+        if (w.picked) replaced.singleOrNull()?.let { pickedOver(it, w) }
         if (journal.size > MAX_JOURNAL) journal.removeAt(0)
+    }
+
+    /**
+     * The user undid an auto-correction, picked the restored word up and tapped [picked] in the strip
+     * in its place ([CommittedWord.replaces], #410). Unless [picked] is the correction itself, the
+     * correction was rejected, as an undo kept rejects it ([onUndone]): when [picked] is the word as
+     * typed, and when it is a third word (whose fix [onCommitted] learns).
+     */
+    private fun pickedOver(undone: Entry, picked: CommittedWord) {
+        val u = undone.word
+        if (!u.corrected || picked.committed.lowercase() == u.committed.lowercase()) return
+        undone.model.learnRejectedCorrection(u.typed.lowercase(), u.committed.lowercase())
+        // The same event as an undo kept: the learner dropped the word the undo took back.
+        trace("learn_undo", listOf("restored" to u.typed, "learned" to picked.committed.takeIf { picked.pickLearned }))
     }
 
     /**

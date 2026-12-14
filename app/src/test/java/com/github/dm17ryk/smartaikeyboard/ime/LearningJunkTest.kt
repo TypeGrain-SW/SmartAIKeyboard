@@ -254,6 +254,43 @@ class LearningJunkTest {
         assertNull(store.get("куздра"))
     }
 
+    // ------------------------------------------------------------------ a correction taken back by a pick (#410)
+
+    /** The correction undone, the restored word picked up, and the typed word tapped in the strip. */
+    private fun pickBack(): Boolean {
+        session.onBackspace { editor.deleteBefore(1) } // undoes the correction
+        session.onBackspace { editor.deleteBefore(1) } // picks the restored word up
+        type("т")
+        return pickTyped()
+    }
+
+    @Test
+    fun `the typed word picked back over a correction rejects it at once, as an undo kept does (#410)`() {
+        repeat(2) { // the user fixed this typo by hand twice: a habit the keyboard now corrects on its own
+            commit("не")
+            commit("коччит")
+            learner.finish("Не косячит")
+        }
+        val events = ArrayList<String>()
+        learner.trace = { e, _ -> events += e }
+        val model = ru.personal!!
+        val bolder = model.boldness
+        type("не коччит ")
+        assertEquals("не косячит ", editor.toString())
+        assertFalse(pickBack()) // not a word of the user's yet: one message does not confirm it (#89)
+        assertEquals("не коччит ", editor.toString())
+        assertTrue(model.fixesOf("коччит").isEmpty()) // the habit is forgotten
+        assertTrue(model.boldness < bolder) // and the keyboard is gentler
+        assertEquals(listOf("learn_undo"), events.filter { it.startsWith("learn_") })
+        send()
+        // The next message confirms the word: picked back again, it joins the user's words.
+        type("не коччит ")
+        assertTrue(pickBack())
+        send()
+        type("не коччит ")
+        assertEquals("не коччит ", editor.toString())
+    }
+
     // ------------------------------------------------------------------ words that are not words
 
     @Test

@@ -77,6 +77,62 @@ class PersonalLearningTest {
         assertTrue(model.boldness < 0)
     }
 
+    /** What the keyboard journals when the user picks [picked] for [typed] after picking up the text an undo restored. */
+    private fun pickOverUndone(typed: String, picked: String, learned: Boolean = false) =
+        learner.onCommitted(CommittedWord(typed, picked, corrected = false, touches = null, picked = true, replaces = 1, pickLearned = learned))
+
+    @Test
+    fun `picking the typed word back over an undone correction rejects it, as an undo kept does (#410)`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        model.learnFix("привкт", "привет") // a habit of the fix
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(model.boldness < 0)
+        assertTrue(model.fixesOf("привкт").isEmpty()) // the habit is forgotten
+        assertEquals(listOf("learn_undo"), events.map { it.first })
+        assertEquals("привкт", events.single().second["restored"])
+        assertNull(events.single().second["learned"])
+        assertEquals(1, learner.pending) // the pick took the correction's place
+    }
+
+    @Test
+    fun `the learn_undo of a pick back names the word the pick added`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        commit("кот", "кит", corrected = true)
+        pickOverUndone("кот", "кот", learned = true)
+        assertEquals("кот", events.single { it.first == "learn_undo" }.second["learned"])
+    }
+
+    @Test
+    fun `picking a third word over an undone correction learns the fix and rejects the correction (#410)`() {
+        model.learnFix("тв", "та") // a habit of the fix the keyboard made
+        commit("тв", "та", corrected = true)
+        pickOverUndone("тв", "ты")
+        assertEquals(setOf("ты"), model.fixesOf("тв"))
+        assertTrue(model.boldness < 0)
+    }
+
+    @Test
+    fun `an accepted correction is not taken for a rejected one (#410)`() {
+        model.learnFix("привкт", "привет")
+        val events = ArrayList<String>()
+        learner.trace = { e, _ -> events += e }
+        // Kept, with the next word typed or picked after it.
+        commit("привкт", "привет", corrected = true)
+        commit("клод")
+        learner.onCommitted(CommittedWord("ты", "ты", corrected = false, touches = null, picked = true))
+        // Undone, then the correction itself picked in the strip.
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "Привет")
+        learner.finish("привет клод ты Привет")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(setOf("привет"), model.fixesOf("привкт"))
+        assertFalse("learn_undo" in events)
+        assertFalse("learn_revert" in events)
+    }
+
     @Test
     fun `a word learned by an undo is forgotten when the user replaces it`() {
         commit("клавиаткрв", "клавиатуры", corrected = true)
