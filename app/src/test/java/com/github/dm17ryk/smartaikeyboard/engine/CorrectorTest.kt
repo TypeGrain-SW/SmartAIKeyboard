@@ -285,6 +285,46 @@ class CorrectorTest {
         assertEquals("flowers", en.correct("flowerd").autoCorrection)
     }
 
+    // ------------------------------------------------------------ the word before picks the form (#416)
+
+    @Test
+    fun `a preposition picks the case of a noun typed without its last letter (#416)`() {
+        // "адвокато" and "партнеро": the last letter never typed, so the forms in "ом" (instrumental)
+        // and in "ов" (genitive plural) explain the keys equally well. The pair data has neither
+        // after these prepositions, so how common each form is decided: "адвокатом" after "без".
+        // The endings seen after the preposition decide now: "без" and "для" ask for the genitive.
+        assertEquals("адвокатов", ru.correct("адвокато", "без").autoCorrection)
+        assertEquals("партнеров", ru.correct("партнеро", "для").autoCorrection)
+        // "с" asks for the instrumental.
+        assertEquals("адвокатом", ru.correct("адвокато", "с").autoCorrection)
+        assertEquals("партнером", ru.correct("партнеро", "с").autoCorrection)
+    }
+
+    @Test
+    fun `an adjective picks the agreeing noun among words as many slips away (#416)`() {
+        // "корваии": "кровати" (two letters swapped, т for и) and "коровами" (о left out, и for м)
+        // are both two slips away and cost the same. "кровати" is far more common and wins with no
+        // word before, but only "коровами" agrees with "длинными" (instrumental plural).
+        val alone = ru.correct("корваии")
+        val r = ru.correct("корваии", "длинными")
+        assertEquals(alone.suggestions.toString(), "кровати", alone.autoCorrection)
+        val meant = r.suggestions.first { it.text == "коровами" }
+        val other = r.suggestions.first { it.text == "кровати" }
+        assertEquals(r.suggestions.toString(), meant.cost, other.cost, 0.05)
+        assertEquals(r.suggestions.toString(), "коровами", r.autoCorrection)
+    }
+
+    @Test
+    fun `the word before does not decide between words at different distances (#416)`() {
+        // A word with a lost last letter does not outscore the word itself however its ending fits
+        // the word before (#206): only equally close candidates are judged by their endings.
+        val r = ru.correct("нлрм", "все")
+        assertEquals(r.suggestions.toString(), "норм", r.autoCorrection)
+        // Whether to correct at all is judged as before: a word typed right stays.
+        assertNull(ru.correct("адвокатов", "без").autoCorrection)
+        assertNull(ru.correct("адвокатом", "без").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
     @Test
