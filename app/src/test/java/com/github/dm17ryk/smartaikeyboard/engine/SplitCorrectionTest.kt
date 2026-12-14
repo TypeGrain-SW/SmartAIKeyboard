@@ -6,8 +6,8 @@ import org.junit.Ignore
 import org.junit.Test
 
 /**
- * A missed space with a slip in one of the two words (#293), and an unknown word replaced only by
- * a candidate that leads keeping it clearly (#384).
+ * A missed space with a slip in one of the two words (#293, and in a frequent pair #414), and an
+ * unknown word replaced only by a candidate that leads keeping it clearly (#384).
  */
 class SplitCorrectionTest {
 
@@ -69,6 +69,57 @@ class SplitCorrectionTest {
         val noContext = TestData.corrector("en", withContext = false)
         assertAuto(noContext, "devastated buy", "devastatedbuy", "про")
         assertAuto(noContext, "puck voice", "puckvoice", "про")
+    }
+
+    @Test
+    fun `a frequent pair glued with a slip in a word of two letters is put right (#414)`() {
+        // ь next to т: "тоесть" is in the misspellings table (#404), which already reaches this one.
+        assertAuto(ru, "То есть", "Ьоесть", BigramModel.START)
+        // The same from the pair data alone, with no table: p for o, ח for ל.
+        assertAuto(en, "to the", "tpthe")
+        assertAuto(en, "to the", "tpthe", BigramModel.START)
+        assertAuto(he, "לא יודע", "חאיודע", BigramModel.START)
+    }
+
+    @Test
+    fun `a far key in a frequent glued pair is offered first, not put in (#414)`() {
+        // а for я is no neighbour key: "хотя бы" was not even offered, "охота бы" was.
+        val r = ru.correct("хотабы", BigramModel.START)
+        assertEquals(r.toString(), "хотя бы", r.suggestions.first().text)
+        assertNull(r.toString(), r.autoCorrection)
+    }
+
+    @Ignore(
+        "Open (#414): the far key and the split together cost 4.1, more than any correction of a " +
+            "6-letter word may cost (Config.autoMaxCost 3.0), and \"хотя бы\" leads keeping the typed " +
+            "word by 2.7 at the start of a sentence and 0.4 with no word before, far from the 7.5 a " +
+            "far key needs on its own (Config.farSubLead). It is offered first instead.",
+    )
+    @Test
+    fun `a far key in a frequent glued pair is put right (#414)`() {
+        assertAuto(ru, "хотя бы", "хотабы", BigramModel.START)
+    }
+
+    @Ignore(
+        "Open (#414): two missed spaces and a lost letter. At the start of a sentence \"в общем без\" " +
+            "would score about -31.0 (log P -20.2, cost 3.6) and \"вообще без\" (a lost letter and one " +
+            "missed space) scores -21.9: in the pair data \"в общем\" is followed by a comma, so " +
+            "log P(без | общем) is -8.9. \"вобще\" is also a known misspelling of \"вообще\".",
+    )
+    @Test
+    fun `two missed spaces in a frequent pair and a word are put back (#414)`() {
+        assertAuto(ru, "в общем без", "вобщебез", BigramModel.START)
+    }
+
+    @Test
+    fun `words near a frequent pair stay as typed (#414)`() {
+        // A rare word with a far key from "по тебе" and "на той": offered at most, never put in.
+        assertAuto(ru, null, "потехе", BigramModel.START)
+        assertAuto(ru, null, "фатой", BigramModel.START)
+        // Dictionary words one slip from a glued frequent pair ("то есть", "to the").
+        assertAuto(ru, null, "поесть", BigramModel.START)
+        assertAuto(ru, null, "тесть", BigramModel.START)
+        assertAuto(en, null, "tithe")
     }
 
     @Ignore(

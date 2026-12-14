@@ -534,13 +534,17 @@ class Corrector(
             splits(lower, context).forEach(::offer)
             // Two errors are looked for only where one does not explain the word (#293).
             if (search.corrections.values.none { it <= config.oneSlipCost }) {
-                slipSplitList = slipSplits(lower, typing, context)
+                slipSplitList = slipSplits(lower, typing, context) + phraseSlips(lower, typing, context)
                 slipSplitList.forEach(::offer)
             }
         }
         // The candidates with two errors that are offered as such: they never cut the lead another
         // reading needs after another script ([pickAutoCorrection]).
         val slipSplitTexts = slipSplitList.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
+        // Those with a far key in a frequent pair ([phraseSlips], #414) are only offered.
+        val farSlipSplitTexts = slipSplitList.filter {
+            best[it.text] === it && it.cost > config.splitCost + config.slipSplitCost + config.oneSlipCost
+        }.mapTo(HashSet()) { it.text }
 
         // An unknown word after this context is as (un)likely as any word never seen after it.
         val unseenAfter = context?.let { bigrams!!.unseenLogWeight(it) } ?: 0.0 // that share, logged
@@ -618,7 +622,8 @@ class Corrector(
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
-                val usual = pickAutoCorrection(lower, ranked, search.maxCost, typedScore - boldness,
+                val pickable = if (farSlipSplitTexts.isEmpty()) ranked else ranked.filter { it.text !in farSlipSplitTexts }
+                val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                     noRival = slipSplitTexts)
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
@@ -626,7 +631,7 @@ class Corrector(
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
-                    pickAutoCorrection(lower, ranked, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
+                    pickAutoCorrection(lower, pickable, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
@@ -1256,7 +1261,8 @@ class Corrector(
      * correction ([weightedCost], the touches included), at most [Config.oneSlipCost], and the
      * missed space [Config.splitCost] and [Config.slipSplitCost] on top. A prefix attached to the
      * next word ([wordPrefixes]) is never a word of its own. [compute] looks for these only when
-     * no dictionary word is one slip from the whole word.
+     * no dictionary word is one slip from the whole word. A frequent pair may have a shorter half
+     * or a far key ([phraseSlips], #414).
      */
     private fun slipSplits(typed: String, typing: Typing, context: Int?): List<Suggestion> {
         if (typed.length < MIN_SLIP_SPLIT) return emptyList()
@@ -1276,6 +1282,59 @@ class Corrector(
             if (left.length >= MIN_SLIPPED_HALF && lexicon.contains(right)) {
                 for (id in oneEditWords(left)) lexicon.word(id).takeIf { it.length >= MIN_SLIPPED_HALF }?.let { consider(it, right) }
             }
+        }
+        return out
+    }
+
+    /**
+     * The frequent word pairs of the pair data ([BigramModel.frequentPairs], at least
+     * [MIN_PHRASE_SHARE] of all pairs) written without the space ("тоесть", "хотябы"), as a trie
+     * ([words]) and with the two words each stands for ([halves]); built when first needed (#414).
+     * Both words have [MIN_EXACT_HALF] letters or more, neither is an attached prefix
+     * ([wordPrefixes]), and the letters together are no dictionary word ("потом" stays a word).
+     * Null without pair data.
+     */
+    private class GluedPairs(val words: Lexicon, val halves: Map<String, Pair<String, String>>)
+
+    private val gluedPairs: GluedPairs? by lazy {
+        val model = bigrams ?: return@lazy null
+        val counts = HashMap<String, Long>()
+        val halves = HashMap<String, Pair<String, String>>()
+        for ((a, b, count) in model.frequentPairs(MIN_PHRASE_SHARE)) {
+            val left = lexicon.word(a)
+            val right = lexicon.word(b)
+            if (minOf(left.length, right.length) < MIN_EXACT_HALF || left in wordPrefixes || right in wordPrefixes) continue
+            val glued = left + right
+            if (lexicon.contains(glued)) continue
+            // Letters that two pairs spell alike stand for the more frequent one.
+            if (count > (counts[glued] ?: 0L)) {
+                counts[glued] = count.toLong()
+                halves[glued] = left to right
+            }
+        }
+        GluedPairs(Lexicon.build(counts), halves)
+    }
+
+    /**
+     * Glued words with one slip that [slipSplits] does not look for (#414), when the two words are
+     * a frequent pair ([gluedPairs]): the slip may fall in a word of two letters ("ьоесть" -> "то
+     * есть", ь next to т) or be a key far from the right one ("хотабы" -> "хотя бы", а for я), up to
+     * [Config.farSubCost]. The pair data stands in for the length the slipped half lacks. Costed and
+     * scored as [slipSplits] does. A far key costs more than one slip ([Config.oneSlipCost]); those
+     * are offered, never put in on their own ([compute]): the split cost and the far key together
+     * cost more than [Config.autoMaxCost] allows, so as the best candidate one would only keep the
+     * typed word in place of a correction that could replace it.
+     */
+    private fun phraseSlips(typed: String, typing: Typing, context: Int?): List<Suggestion> {
+        val glued = gluedPairs ?: return emptyList()
+        if (typed.length < MIN_SLIP_SPLIT) return emptyList()
+        val out = ArrayList<Suggestion>()
+        for (id in oneEditWords(typed, glued.words)) {
+            val text = glued.words.word(id)
+            val (left, right) = glued.halves.getValue(text)
+            val cost = weightedCost(text, typing)
+            if (cost > config.farSubCost) continue
+            splitLogProb(context, left, right)?.let { lp -> out += split(left, right, lp, config.splitCost + config.slipSplitCost + cost) }
         }
         return out
     }
@@ -1317,16 +1376,17 @@ class Corrector(
     }
 
     /**
-     * Ids of the dictionary words one edit from [s] ([isOneEdit]: a letter in place of another, one
-     * left out, one extra, two neighbours swapped), [s] itself left out. The trie is walked along
+     * Ids of the words of [dict] (the dictionary unless another is given) one edit from [s]
+     * ([isOneEdit]: a letter in place of another, one left out, one extra, two neighbours swapped),
+     * [s] itself left out. The trie is walked along
      * [s], leaving it at most once, so the walk visits about as many nodes as [s] has letters times
      * the letters of the alphabet.
      */
-    private fun oneEditWords(s: String): Set<Int> {
+    private fun oneEditWords(s: String, dict: Lexicon = lexicon): Set<Int> {
         val out = HashSet<Int>()
         fun childOf(node: Int, ch: Char): Int {
-            var c = lexicon.firstChild[node]
-            while (c >= 0 && lexicon.nodeChar[c] != ch) c = lexicon.nextSibling[c]
+            var c = dict.firstChild[node]
+            while (c >= 0 && dict.nodeChar[c] != ch) c = dict.nextSibling[c]
             return c
         }
         // The rest of [s] from [pos] on, as typed.
@@ -1336,7 +1396,7 @@ class Corrector(
                 n = childOf(n, s[k])
                 if (n < 0) return
             }
-            if (lexicon.wordAt[n] >= 0) out += lexicon.wordAt[n]
+            if (dict.wordAt[n] >= 0) out += dict.wordAt[n]
         }
         // Up to [pos] as typed; the edit is still to come.
         fun walk(node: Int, pos: Int) {
@@ -1345,17 +1405,17 @@ class Corrector(
                 val a = childOf(node, s[pos + 1])
                 if (a >= 0) childOf(a, s[pos]).takeIf { it >= 0 }?.let { exact(it, pos + 2) }
             }
-            var child = lexicon.firstChild[node]
+            var child = dict.firstChild[node]
             while (child >= 0) {
                 exact(child, pos) // a letter left out
                 if (pos < s.length) {
-                    if (lexicon.nodeChar[child] == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
+                    if (dict.nodeChar[child] == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
                 }
-                child = lexicon.nextSibling[child]
+                child = dict.nextSibling[child]
             }
         }
         walk(Lexicon.ROOT, 0)
-        lexicon.rank(s)?.let(out::remove)
+        dict.rank(s)?.let(out::remove)
         return out
     }
 
@@ -1661,6 +1721,14 @@ class Corrector(
          * read as a word of one letter ("разгильдяи" -> "разгильдяй и") is a slip of its own.
          */
         private const val MIN_EXACT_HALF = 2
+        /**
+         * Least share of all word pairs in the pair data that a pair needs to be read glued with a
+         * slip ([phraseSlips], #414): ten in a million, about 12000 pairs in English and Russian
+         * ("то есть", "хотя бы", "to the") and 17700 in Hebrew (each seen 6 times or more). In the
+         * evals and the typing simulator (#414) this moves no figure but the glued pairs with a slip
+         * of the corrector eval: 5.8 (en), 5.4 (ru) and 3.8 (he) points more of them are put right.
+         */
+        private const val MIN_PHRASE_SHARE = 1e-5
 
         /**
          * The words of [lexicon] that start at least [minWords] other words of it, each of them the
