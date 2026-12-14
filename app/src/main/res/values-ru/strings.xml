@@ -229,6 +229,11 @@
     <string name="logs_send_turned_off">%1$s: логи тем временем выключили</string>
     <string name="logs_send_limit">%1$s: дневной лимит сервиса исчерпан, остальные уйдут позже</string>
 
+    <!-- Под полем «Try typing here» на главной странице, только в режиме отладки (#85) -->
+    <string name="try_done">Готово</string>
+    <string name="try_send_logs">Отправить логи</string>
+    <string name="try_buttons_note">Режим отладки: «Готово» считает текст отправленным сообщением: клавиатура записывает его в лог и учится на нём, а поле очищается. «Отправить логи» отправляет логи сразу, как на странице Debug.</string>
+
     <!-- Обновления релизных сборок (#335) -->
     <string name="updates_title">Обновления</string>
     <string name="updates_available">Вышел Typegrain %1$s</string>

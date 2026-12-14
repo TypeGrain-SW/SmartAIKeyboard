@@ -230,6 +230,11 @@
     <string name="logs_send_turned_off">%1$s: היומנים כובו בינתיים</string>
     <string name="logs_send_limit">%1$s: המכסה היומית של השירות הסתיימה, השאר יישלחו מאוחר יותר</string>
 
+    <!-- מתחת לשדה Try typing here בדף הבית, רק במצב ניפוי באגים (#85) -->
+    <string name="try_done">סיום</string>
+    <string name="try_send_logs">שליחת יומנים</string>
+    <string name="try_buttons_note">מצב ניפוי באגים: ״סיום״ מתייחס לטקסט כאל הודעה שנשלחה: המקלדת רושמת אותו ביומן ולומדת ממנו, והשדה מתרוקן. ״שליחת יומנים״ שולחת את היומנים מיד, כמו בדף Debug.</string>
+
     <!-- עדכונים לגרסאות רשמיות (#335) -->
     <string name="updates_title">עדכונים</string>
     <string name="updates_available">‏Typegrain %1$s יצאה</string>

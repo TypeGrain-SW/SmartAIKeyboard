@@ -81,8 +81,12 @@ enum class SettingsScreen(
     @StringRes val atRes: Int = 0,
     /** Send logs now sent three logs earlier (#368): its line under the button says so. */
     val logsSent: Boolean = false,
+    /** Debug mode is on (#85): home shows Done and Send logs under its try field. */
+    val debugMode: Boolean = false,
 ) {
     HOME("home", null),
+    /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
+    HOME_DEBUG("home_debug", null, debugMode = true),
     CRASH_CARD("crash_card", null, crash = true),
     HELP("help", SettingsPage.HELP),
     ABOUT("about", SettingsPage.ABOUT),
@@ -190,6 +194,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.updateOffer) UpdatePrefs(app).offer = UPDATE
         if (case.screen.modelService) fakeModelService(app as Application)
         if (case.screen.logsSent) DebugPrefs(app).logStatus = "12:00 " + LogSendStatus.of(app.resources, LogRun(3, 0, null), 3)
+        if (case.screen.debugMode) DebugPrefs(app).enabled = true
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -399,8 +404,10 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val typing = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING, Device.PHONE, it) }
             // The send's result under Send logs now (#368): the phone, light, dark and Hebrew, whose count is translated.
             val logsSent = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.DEBUG_LOGS_SENT, Device.PHONE, it) }
+            // Home in Debug mode, Done and Send logs under the try field (#85): the phone, light, dark and Hebrew.
+            val homeDebug = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.HOME_DEBUG, Device.PHONE, it) }
             val own = setOf(
-                SettingsScreen.DEBUG_LOGS_SENT,
+                SettingsScreen.DEBUG_LOGS_SENT, SettingsScreen.HOME_DEBUG,
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
                 SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE,
                 SettingsScreen.HOME, SettingsScreen.HELP_US, SettingsScreen.SPOTLIGHT,
@@ -416,7 +423,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + logsSent
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + logsSent + homeDebug
         }
     }
 }

@@ -71,6 +71,13 @@ internal fun Context.note(text: String) = TextView(this).apply {
     setPadding(0, dp(2), 0, dp(8))
 }
 
+/** A small line under a button saying what it did, starting with [text] (the last result kept). */
+internal fun Context.statusLine(text: String) = TextView(this).apply {
+    this.text = text
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+    setPadding(0, dp(6), 0, 0)
+}
+
 internal fun Context.row(vararg views: View) = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     views.forEach { addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }) }
