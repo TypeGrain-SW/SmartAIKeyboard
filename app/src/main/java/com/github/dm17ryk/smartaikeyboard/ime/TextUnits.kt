@@ -8,11 +8,13 @@ import java.text.BreakIterator
  *
  * Everything works on the logical text, the order it is stored and typed in: "before the cursor" is
  * the same for right-to-left scripts (Hebrew, Arabic), whatever side the screen shows it on.
+ * - Nothing splits a character from its combining marks (accents, vowel signs, niqqud) or an emoji from
+ *   the ones it is joined to with a zero-width joiner.
  * - A word: the spaces next to the cursor, then the word; a run of punctuation counts as a word of its
  *   own. Scripts written without spaces (Chinese, Japanese, Thai, ...) are split by [BreakIterator],
  *   one character at the least, never the whole run, and never with the word of another script next to it.
  * - A sentence ends at `.` `!` `?` `…` `؟` `۔` (and a few more) followed by a space, at `。` `！` `？`
- *   even with no space after them, and at a line break. Abbreviations with a dot inside (`e.g.`,
+ *   even with no space after them (with the closing quotes after them: `「一。」二。`), and at a line break. Abbreviations with a dot inside (`e.g.`,
  *   `т.е.`, `U.S.`) do not end one; others (`Mr.`) do: exact abbreviation handling is not needed to
  *   delete fast, only that nothing breaks on them.
  */
@@ -22,9 +24,15 @@ object TextUnits {
         var i = before.length
         while (i > 0 && before[i - 1].isWhitespace()) i--
         if (i == 0) return before.length
-        if (unspaced(before.codePointBefore(i))) return before.length - unspacedWordStart(before, i)
-        val wordy = isWordChar(before[i - 1])
-        while (i > 0 && !before[i - 1].isWhitespace() && isWordChar(before[i - 1]) == wordy && !unspaced(before.codePointBefore(i))) i--
+        val last = clusterStart(before, i)
+        if (unspaced(before.codePointAt(last))) return before.length - unspacedWordStart(before, i)
+        val wordy = isWordChar(before.codePointAt(last))
+        i = last
+        while (i > 0) {
+            val start = clusterStart(before, i)
+            if (!inWordRun(before.codePointAt(start), wordy)) break
+            i = start
+        }
         return before.length - i
     }
 
@@ -37,10 +45,14 @@ object TextUnits {
         while (i < after.length && after[i].isWhitespace()) i++
         if (i == after.length) return after.length
         if (unspaced(after.codePointAt(i))) return unspacedWordEnd(after, i)
-        val wordy = isWordChar(after[i])
-        while (i < after.length && !after[i].isWhitespace() && isWordChar(after[i]) == wordy && !unspaced(after.codePointAt(i))) i++
+        val wordy = isWordChar(after.codePointAt(i))
+        while (i < after.length && inWordRun(after.codePointAt(i), wordy)) i = clusterEnd(after, i)
         return i
     }
+
+    /** Whether a character whose base is [base] goes on a run of word characters ([wordy]) or of punctuation. */
+    private fun inWordRun(base: Int, wordy: Boolean) =
+        !Character.isWhitespace(base) && !Character.isSpaceChar(base) && isWordChar(base) == wordy && !unspaced(base)
 
     /**
      * How many characters to delete for one sentence before the cursor in [before]: the spaces and end
@@ -52,8 +64,8 @@ object TextUnits {
         var i = before.length
         while (i > 0 && before[i - 1].isWhitespace()) i--
         // The sentence's own end marks and closing quotes, when the cursor is right after them.
-        while (i > 0 && (before[i - 1] in ENDS || before[i - 1] in CLOSERS)) i--
-        while (i > 0 && !sentenceStartsAt(before, i)) i--
+        while (i > 0 && (before[i - 1] in ENDS || isCloser(before[i - 1]))) i--
+        while (i > 0 && !sentenceStartsAt(before, i)) i = clusterStart(before, i)
         return before.length - i
     }
 
@@ -71,9 +83,9 @@ object TextUnits {
         while (i < after.length) {
             val c = after[i]
             if (c in LINE_BREAKS) return i
-            i++
+            i = clusterEnd(after, i)
             if (c !in ENDS) continue
-            while (i < after.length && (after[i] in ENDS || after[i] in CLOSERS)) i++
+            while (i < after.length && (after[i] in ENDS || isCloser(after[i]))) i++
             if (i == after.length) return i
             val spaced = after[i].isWhitespace()
             if (c in UNSPACED_ENDS || spaced && !abbreviation(after, lastEndBefore(after, i))) {
@@ -84,25 +96,28 @@ object TextUnits {
         return i
     }
 
-    /** Whether a sentence starts at [i] of [text]: right after a line break, an unspaced end mark, or an end mark and spaces. */
+    /**
+     * Whether a sentence starts at [i] of [text]: right after a line break, an unspaced end mark (with
+     * the closing quotes after it, space or not), or an end mark, its closing quotes and spaces.
+     */
     private fun sentenceStartsAt(text: String, i: Int): Boolean {
         val c = text[i - 1]
         if (c in LINE_BREAKS || c in UNSPACED_ENDS) return true
+        if (isCloser(c)) return text[lastEndBefore(text, i).coerceAtLeast(1) - 1] in UNSPACED_ENDS
         if (!c.isWhitespace()) return false
         var j = i - 1
         while (j > 0 && text[j - 1].isWhitespace()) {
             if (text[j - 1] in LINE_BREAKS) return true
             j--
         }
-        var k = j
-        while (k > 0 && text[k - 1] in CLOSERS) k--
+        val k = lastEndBefore(text, j)
         return k > 0 && text[k - 1] in ENDS && !abbreviation(text, k)
     }
 
     /** Where the last end mark before [i] ends (past it), skipping the closing quotes after it. */
     private fun lastEndBefore(text: String, i: Int): Int {
         var k = i
-        while (k > 0 && text[k - 1] in CLOSERS) k--
+        while (k > 0 && isCloser(text[k - 1])) k--
         return k
     }
 
@@ -135,11 +150,15 @@ object TextUnits {
      */
     private fun unspacedWordStart(text: String, end: Int): Int {
         var runStart = end
-        while (runStart > 0 && unspaced(text.codePointBefore(runStart))) runStart -= Character.charCount(text.codePointBefore(runStart))
+        while (runStart > 0) {
+            val s = clusterStart(text, runStart)
+            if (!unspaced(text.codePointAt(s))) break
+            runStart = s
+        }
         val words = BreakIterator.getWordInstance()
         words.setText(text.substring(0, end))
         val start = words.preceding(end)
-        val oneBack = end - Character.charCount(text.codePointBefore(end))
+        val oneBack = clusterStart(text, end)
         if (start == BreakIterator.DONE || start >= end) return oneBack
         if (start <= runStart && text.codePointCount(runStart, end) > MAX_UNSPACED_WORD) return oneBack
         return maxOf(start, runStart).coerceAtMost(oneBack)
@@ -148,11 +167,11 @@ object TextUnits {
     /** Where the word of an unspaced script that starts at [start] of [text] ends: never past its run; see [unspacedWordStart]. */
     private fun unspacedWordEnd(text: String, start: Int): Int {
         var runEnd = start
-        while (runEnd < text.length && unspaced(text.codePointAt(runEnd))) runEnd += Character.charCount(text.codePointAt(runEnd))
+        while (runEnd < text.length && unspaced(text.codePointAt(runEnd))) runEnd = clusterEnd(text, runEnd)
         val words = BreakIterator.getWordInstance()
         words.setText(text)
         val end = words.following(start)
-        val oneOn = start + Character.charCount(text.codePointAt(start))
+        val oneOn = clusterEnd(text, start)
         if (end == BreakIterator.DONE || end <= start) return oneOn
         if (end >= runEnd && text.codePointCount(start, runEnd) > MAX_UNSPACED_WORD) return oneOn
         return minOf(end, runEnd).coerceAtLeast(oneOn)
@@ -165,7 +184,51 @@ object TextUnits {
         false
     }
 
-    private fun isWordChar(c: Char) = c.isLetterOrDigit() || c in WORD_MARKS
+    /**
+     * Where the character that ends at [end] of [text] starts, as the eye sees one (a grapheme cluster):
+     * its base with the marks on it, and what a zero-width joiner joins to it (the people of a family emoji).
+     */
+    private fun clusterStart(text: String, end: Int): Int {
+        var i = end - Character.charCount(text.codePointBefore(end))
+        while (i > 0) {
+            val prev = text.codePointBefore(i)
+            if (!attaches(text.codePointAt(i)) && prev != ZWJ) break
+            i -= Character.charCount(prev)
+        }
+        return i
+    }
+
+    /** Where the character that starts at [start] of [text] ends; see [clusterStart]. */
+    private fun clusterEnd(text: String, start: Int): Int {
+        var i = start + Character.charCount(text.codePointAt(start))
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (!attaches(cp)) break
+            i += Character.charCount(cp)
+            if (cp == ZWJ && i < text.length) i += Character.charCount(text.codePointAt(i))
+        }
+        return i
+    }
+
+    /** Whether [cp] belongs to the character before it: a combining mark, a joiner, a skin tone or an emoji tag. */
+    private fun attaches(cp: Int): Boolean = when (Character.getType(cp)) {
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> true
+        else -> cp == ZWJ || cp == ZWNJ || cp in SKIN_TONES || cp in EMOJI_TAGS
+    }
+
+    private fun isWordChar(cp: Int) = Character.isLetterOrDigit(cp) || cp < 0x10000 && cp.toChar() in WORD_MARKS
+
+    /** Closing quotes and brackets: the ones listed, and any Unicode closing (Pe) or final quote (Pf) mark. */
+    private fun isCloser(c: Char): Boolean {
+        if (c in CLOSERS) return true
+        val type = Character.getType(c)
+        return type == Character.END_PUNCTUATION.toInt() || type == Character.FINAL_QUOTE_PUNCTUATION.toInt()
+    }
+
+    private const val ZWJ = 0x200D
+    private const val ZWNJ = 0x200C
+    private val SKIN_TONES = 0x1F3FB..0x1F3FF
+    private val EMOJI_TAGS = 0xE0020..0xE007F
 
     /** Characters that belong to a word: apostrophes, hyphens and Hebrew geresh/gershayim. */
     private val WORD_MARKS = setOf('\'', '\u2019', '-', '\u05F3', '\u05F4')

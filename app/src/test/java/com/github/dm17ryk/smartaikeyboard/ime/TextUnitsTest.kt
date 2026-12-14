@@ -117,4 +117,51 @@ class TextUnitsTest {
         assertEquals(1, TextUnits.wordBack("plim学"))
         assertEquals(4, TextUnits.wordForward("plim学"))
     }
+
+    @Test
+    fun `a word keeps the combining marks on its letters, both ways`() {
+        // Latin a with a combining acute.
+        assertEquals(" next", "a\u0301bc next".drop(TextUnits.wordForward("a\u0301bc next")))
+        assertEquals(4, TextUnits.wordBack("next a\u0301bc"))
+        assertEquals(5, TextUnits.wordBack("cafe\u0301"))
+        // Devanagari virama and vowel sign: नमस्ते.
+        val namaste = "\u0928\u092E\u0938\u094D\u0924\u0947"
+        assertEquals(6, TextUnits.wordForward("$namaste \u0926\u0941\u0928\u093F\u092F\u093E"))
+        assertEquals(6, TextUnits.wordBack("\u0926\u0941\u0928\u093F\u092F\u093E $namaste"))
+        // Hebrew with niqqud: שָׁלוֹם.
+        val shalom = "\u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD"
+        assertEquals(7, TextUnits.wordForward("$shalom \u05E2\u05D5\u05DC\u05DD"))
+        assertEquals(7, TextUnits.wordBack("\u05E2\u05D5\u05DC\u05DD $shalom"))
+    }
+
+    @Test
+    fun `an emoji joined with zero-width joiners or a skin tone is never split`() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        assertEquals(family.length, TextUnits.wordForward(family + "plim"))
+        assertEquals(family.length, TextUnits.wordBack("plim$family"))
+        val thumb = "\uD83D\uDC4D\uD83C\uDFFD"
+        assertEquals(thumb.length, TextUnits.wordForward(thumb + "ok"))
+        assertEquals(thumb.length, TextUnits.wordBack("ok$thumb"))
+    }
+
+    @Test
+    fun `a sentence keeps its marks too`() {
+        assertEquals("Cafe\u0301. ", leftAfterSentences("Cafe\u0301. Ni\u0303o plim"))
+        assertEquals("Ni\u0303o plim", leftAfterSentenceForward("Cafe\u0301. Ni\u0303o plim"))
+    }
+
+    @Test
+    fun `closing quotes after a chinese end mark go with their sentence, space or not`() {
+        assertEquals("\u300C\u4E00\u3002\u300D", leftAfterSentences("\u300C\u4E00\u3002\u300D\u4E8C\u3002"))
+        assertEquals("", leftAfterSentences("\u300C\u4E00\u3002\u300D\u4E8C\u3002", 2))
+        assertEquals("\u300C\u306F\u3044\uFF01\u300D", leftAfterSentences("\u300C\u306F\u3044\uFF01\u300D\u6B21\u3067\u3059"))
+        assertEquals("\u4E8C\u3002", leftAfterSentenceForward("\u300C\u4E00\u3002\u300D\u4E8C\u3002"))
+    }
+
+    @Test
+    fun `latin closing quotes after an end mark go with their sentence`() {
+        assertEquals("He said \"Hi.\" ", leftAfterSentences("He said \"Hi.\" Then"))
+        assertEquals("Then", leftAfterSentenceForward("He said \"Hi.\" Then"))
+        assertEquals("She said \u201CNo!\u201D ", leftAfterSentences("She said \u201CNo!\u201D Then she left"))
+    }
 }
