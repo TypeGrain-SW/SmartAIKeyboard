@@ -159,12 +159,17 @@ object DumpScrubber {
         ),
         // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
         "name_lowered" to mapOf("n" to N, LANG),
+        // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.
+        "word_lost" to mapOf("len" to N),
+        // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
+        "address_kept" to mapOf("n" to N, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285).
         "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
-        "learn_undo" to mapOf(LANG),
+        // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
+        "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
@@ -206,7 +211,8 @@ object DumpScrubber {
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(
         "ChangeLog", "ClipStore", "CorrectorRepository", "CrashCatcher", "CrashRelay", "DebugLog",
-        "DebugSync", "KeySounds", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore", "TypegrainLlm",
+        "DebugSync", "KeySounds", "LateTasks", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore",
+        "TypegrainLlm",
     )
 
     /** The classes a key is reported as, besides the names of the keyboard's own keys. */
@@ -219,7 +225,9 @@ object DumpScrubber {
         DynamicKeyboardView.SpecialKey.SHIFT -> "shift"
         DynamicKeyboardView.SpecialKey.ENTER -> "enter"
         DynamicKeyboardView.SpecialKey.DELETE, DynamicKeyboardView.SpecialKey.DELETE_WORD,
-        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS -> "delete"
+        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS,
+        DynamicKeyboardView.SpecialKey.SELECT_SENTENCES, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE,
+        DynamicKeyboardView.SpecialKey.DELETE_WORD_FORWARD, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE_FORWARD -> "delete"
         else -> key.name
     }
 
@@ -520,6 +528,8 @@ object DumpScrubber {
             "cannot read what was learned for $lang",
             "cannot replace the saved model of $lang",
             "cannot save what was learned",
+            // LateTasks
+            "a task was dropped: its worker has stopped",
             // LlmKeyboardService
             "emoji list not loaded",
             "cannot read the phrase list of $lang",

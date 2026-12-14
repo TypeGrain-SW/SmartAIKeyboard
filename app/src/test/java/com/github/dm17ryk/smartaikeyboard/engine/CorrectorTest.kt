@@ -144,7 +144,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -550,6 +550,38 @@ class CorrectorTest {
     fun `glued words are split`() {
         assertEquals("привет как", ru.correct("приветкак").autoCorrection)
         assertEquals("hello world", en.correct("helloworld").autoCorrection)
+        assertEquals("сюда бы", ru.correct("сюдабы").autoCorrection)
+        assertEquals("of the", en.correct("ofthe").autoCorrection)
+        assertEquals("תודה רבה", he.correct("תודהרבה").autoCorrection)
+        // Below one per million, but distinctive enough to identify by its letters (#397).
+        assertEquals("дочка пианистка", ru.correct("дочкапианистка").autoCorrection)
+    }
+
+    @Test
+    fun `a common word cannot carry a very rare split half (#397)`() {
+        // Taps away from the neighbouring keys for "שהיא" and "זהיר" put the split first.
+        val touches = listOf(Touch(0f, 0.35f), null, Touch(0.35f, 0f), Touch(0.35f, 0f))
+        for (corrector in listOf(he, TestData.corrector("he", withContext = false))) {
+            val result = corrector.correct("זהחא", touches = touches)
+            assertNull("זהחא: ${result.suggestions}", result.autoCorrection)
+            assertEquals(Corrector.Kept.RARE_SPLIT, result.kept)
+            assertTrue(result.suggestions.any { it.text == "זה חא" && it.kind == Corrector.Kind.SPLIT })
+        }
+    }
+
+    @Test
+    fun `either rare half needs support for the pair (#397)`() {
+        val lexicon = Lexicon.build(mapOf("hello" to 2_000_000L, "world" to 1L))
+        val geometry = TestData.geometry("en")
+        val pairs = BigramModel.load("hello world\t2".reader().buffered(), lexicon)
+        val corrector = Corrector(lexicon, geometry, bigrams = pairs)
+        assertEquals("hello world", corrector.correct("helloworld").autoCorrection)
+        assertEquals(Corrector.Kept.RARE_SPLIT, corrector.correct("worldhello").kept)
+        // A letter hit instead of Space goes through the same check.
+        assertEquals(Corrector.Kept.RARE_SPLIT, corrector.correct("worldbhello").kept)
+        assertEquals("hello world", corrector.correct("hellobworld").autoCorrection)
+        corrector.personal = PersonalModel("en").apply { repeat(2) { learnFix("worldhello", "world hello") } }
+        assertEquals("world hello", corrector.correct("worldhello").autoCorrection)
     }
 
     @Test
@@ -566,7 +598,9 @@ class CorrectorTest {
             val r = c.correct(typed, BigramModel.START)
             assertEquals(false, r.typedIsKnown)
             assertNull("$typed: ${r.suggestions}", r.autoCorrection)
-            assertEquals(typed, Corrector.Kept.PREFIXED, r.kept)
+            // Read in context (#293), a split after a word it never follows may already score
+            // too low to replace the word (#384); either way it stays.
+            assertTrue("$typed: ${r.kept}", r.kept == Corrector.Kept.PREFIXED || r.kept == Corrector.Kept.TYPED)
             assertTrue("$typed: ${r.suggestions}", r.suggestions.any { it.text == split })
         }
         // Glued words that are a common pair still split, the first one a prefix word or not, and so

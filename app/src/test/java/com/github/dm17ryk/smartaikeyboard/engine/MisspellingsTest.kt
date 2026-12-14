@@ -143,6 +143,35 @@ class MisspellingsTest {
         }
     }
 
+    /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
+    @Test
+    fun `a misspelling with a slip on top becomes its right form`() {
+        // "Аобщем": "вобщем" with а (next to в) for в, at the start of a sentence, as on the phone.
+        val start = ru.correct("Аобщем", BigramModel.START)
+        assertEquals("В общем", start.autoCorrection)
+        assertEquals("В общем", start.suggestions.first().text)
+        assertEquals("в общем", ru.correct("аобщем", BigramModel.START).autoCorrection)
+        // "recueve": "recieve" with u (next to i) for i.
+        assertEquals("receive", en.correct("recueve").autoCorrection)
+    }
+
+    @Test
+    fun `a misspelling with a slip on top is never offered itself`() {
+        for ((c, input) in listOf(ru to "аобщем", en to "recueve")) {
+            val offered = c.correct(input).suggestions.map { it.text.lowercase() }
+            assertFalse("$input offers $offered", offered.any { it == "вобщем" || it == "recieve" })
+        }
+    }
+
+    /** A dictionary word one slip from a misspelling ("slot": "alot") is a word of its own (#404). */
+    @Test
+    fun `a dictionary word one slip from a misspelling stays as typed`() {
+        assertNull(en.correct("slot").autoCorrection)
+        assertNull(en.correct("slot", BigramModel.START).autoCorrection)
+        assertNull(ru.correct("тесно").autoCorrection)
+        assertNull(ru.correct("тесно", BigramModel.START).autoCorrection)
+    }
+
     @Test
     fun `halves of a misspelling split by a space make its right word`() {
         assertEquals("действительно", ru.tryMerge("дес", "твительно"))

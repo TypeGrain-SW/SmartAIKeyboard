@@ -10,6 +10,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `key` | KEY | a key press: see [keyUse] |
  * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`capitalized`, #370: no letter changed, no slip). With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
  * | `name_lowered` | IGNORED | a name's capitals taken back because a letter came right after its period ("I.e" -> "i.e", #370): case only, no letter slip |
+ * | `address_kept` | TAKE_BACK | a word corrected at a period or colon put back as typed because the text went on as an address or a link ("name." + "x@", "http:" + "/", #411): the claim of its number is taken back |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |
@@ -31,6 +32,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `tool_*` | RESET | a toolbar tool used (style, translate, clipboard...; `tool_fix_errors` and `tool_punctuation` run a fix at once, #289): it may change the text |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
+ * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
@@ -76,12 +78,12 @@ internal object SlipEvents {
     val EVENTS: Map<String, Use> = buildMap {
         put("key", Use.KEY)
         listOf("word", "contraction", "merge", "pick").forEach { put(it, Use.CLAIM) }
-        listOf("undo", "pick_up", "learn_undo", "learn_revert").forEach { put(it, Use.TAKE_BACK) }
+        listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         put("learn_fix", Use.CHANGE)
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest", "cursor_word",
@@ -123,7 +125,10 @@ internal object SlipEvents {
         "DELETE" to KeyUse.DELETE,
         "LANG" to KeyUse.RESET, "LANG_PREV" to KeyUse.RESET, "LANG_NEXT" to KeyUse.RESET,
         "CURSOR_LEFT" to KeyUse.RESET, "CURSOR_RIGHT" to KeyUse.RESET, "DELETE_WORD" to KeyUse.RESET,
+        "CURSOR_UP" to KeyUse.RESET, "CURSOR_DOWN" to KeyUse.RESET,
         "DELETE_FORWARD" to KeyUse.RESET, "SELECT_WORDS" to KeyUse.RESET, "EMOJI" to KeyUse.RESET,
+        "SELECT_SENTENCES" to KeyUse.RESET, "DELETE_SENTENCE" to KeyUse.RESET,
+        "DELETE_WORD_FORWARD" to KeyUse.RESET, "DELETE_SENTENCE_FORWARD" to KeyUse.RESET,
     )
 
     /**

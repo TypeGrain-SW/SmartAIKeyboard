@@ -532,6 +532,8 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
                 // Undone text picked up: the word committed next replaces the undone one in the journal.
                 "pick_up" -> { w.takeBack(ev.str("word"), i); if (ev["undone"] == true) w.dropUndone(); w.reset() }
                 "learn_undo" -> w.dropUndone()
+                // A correction put back as typed inside an address (#411): the claim of that number is gone.
+                "address_kept" -> w.learnRevertWordFree(null, ev.wordId())
                 "text" -> { w.reset(); w.textRead(i) }
                 "merge" -> w.merged(ev, i)
                 else -> when (val use = SlipEvents.use(name)) {
