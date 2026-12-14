@@ -24,6 +24,15 @@ class KeyLogFieldsTest {
     }
 
     @Test
+    fun `a letter on the way to a Never suggest word is a star, without its row (#45)`() {
+        val letter = KeyEvent(text = "d", touch = Touch(0.5f, -0.25f), holdMs = 80)
+        assertEquals(
+            listOf("k" to LlmKeyboardService.HIDDEN_KEY, "mode" to "ALPHA", "dx" to 0.5, "dy" to -0.25, "hold" to 80L),
+            LlmKeyboardService.keyLogFields(letter, "ALPHA", row = "middle", hidden = true),
+        )
+    }
+
+    @Test
     fun `a space without a touch logs the key alone`() {
         assertEquals(
             listOf("k" to "SPACE", "mode" to "ALPHA"),

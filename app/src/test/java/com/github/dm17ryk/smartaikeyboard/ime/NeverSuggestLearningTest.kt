@@ -46,6 +46,13 @@ class NeverSuggestLearningTest {
 
     @Test
     fun `a typo fixed by hand into a blocked word teaches no fix`() {
+        // Without the list the same edit teaches the fix: so the zero below is the list's doing.
+        val plain = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        val plainLearner = FinalEditLearner { plain }
+        plainLearner.onCommitted(CommittedWord("dmn", "dmn", corrected = false, touches = null))
+        plainLearner.finish("damn")
+        assertTrue("the baseline learns the fix", plain.personal!!.fixCount("dmn", "damn") > 0.0)
+
         learner.onCommitted(CommittedWord("dmn", "dmn", corrected = false, touches = null))
         learner.finish("damn")
         assertEquals(0.0, model.fixCount("dmn", "damn"), 0.0)

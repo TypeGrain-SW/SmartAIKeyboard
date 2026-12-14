@@ -10,6 +10,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.backup.BackupFile
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
@@ -55,6 +57,39 @@ class NeverSuggestSettingsTest {
     }
 
     @Test
+    fun `a word is saved without the punctuation around it, and punctuation alone is refused`() {
+        val list = NeverSuggest(app)
+        assertTrue(list.add("damn!"))
+        assertEquals(listOf("damn"), list.words())
+        assertTrue("damn" in list.blocked())
+        assertEquals(NeverSuggest.Refusal.ALREADY, list.refusal("«Damn»"))
+        assertEquals(NeverSuggest.Refusal.NO_LETTERS, list.refusal("!!!"))
+        assertFalse(list.add("!!!"))
+        assertEquals(NeverSuggest.Refusal.TOO_LONG, list.refusal("x".repeat(BlockedWords.MAX_WORD_LENGTH + 1)))
+        assertEquals(NeverSuggest.Refusal.NOT_ONE_WORD, list.refusal("two words"))
+    }
+
+    @Test
+    fun `the list stops at its cap, so a backup can always hold it`() {
+        val prefs = app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE)
+        // Full by count.
+        val many = (1..NeverSuggest.MAX_WORDS).map { "w$it" }
+        prefs.edit().putString(NeverSuggest.KEY_WORDS, NeverSuggest.format(many)).commit()
+        assertEquals(NeverSuggest.Refusal.FULL, NeverSuggest(app).refusal("another"))
+        assertFalse(NeverSuggest(app).add("another"))
+        assertEquals(NeverSuggest.MAX_WORDS, NeverSuggest(app).blocked().size)
+
+        // Full by length: the longest words fill the text before the count.
+        val longest = BlockedWords.MAX_WORD_LENGTH
+        val fits = (1..NeverSuggest.MAX_CHARS / (longest + 1)).map { "x".repeat(longest - 5) + it.toString().padStart(5, '0') }
+        val saved = NeverSuggest.format(fits)
+        assertTrue("fewer words than the count cap", fits.size < NeverSuggest.MAX_WORDS)
+        prefs.edit().putString(NeverSuggest.KEY_WORDS, saved).commit()
+        assertEquals(NeverSuggest.Refusal.FULL, NeverSuggest(app).refusal("y".repeat(longest)))
+        assertTrue("the saved text stays under the backup's limit", saved.length <= BackupFile.Limits().stringChars)
+    }
+
+    @Test
     fun `an empty list leaves no key, a hand-edited file is cleaned when read`() {
         val prefs = app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE)
         NeverSuggest(app).add("x1")
@@ -84,7 +119,19 @@ class NeverSuggestSettingsTest {
             assertTrue(dialog.isShowing)
             assertEquals(activity.getString(R.string.never_suggest_not_one_word), field.error?.toString())
 
-            field.setText("Literally")
+            // Punctuation alone, or too long: each says its own reason.
+            field.setText("?!")
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            assertTrue(dialog.isShowing)
+            assertEquals(activity.getString(R.string.never_suggest_no_letters), field.error?.toString())
+            field.setText("x".repeat(BlockedWords.MAX_WORD_LENGTH + 1))
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            assertTrue(dialog.isShowing)
+            assertEquals(activity.getString(R.string.never_suggest_too_long, BlockedWords.MAX_WORD_LENGTH), field.error?.toString())
+
+            field.setText("Literally!")
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
             idle()
             assertFalse(dialog.isShowing)

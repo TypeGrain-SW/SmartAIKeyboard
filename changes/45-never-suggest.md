@@ -3,7 +3,7 @@ issue: 45
 events: settings_never_suggest
 ---
 Settings > Dictionary & learning > Never suggest keeps a list of words the keyboard never shows in the suggestions, never autocorrects or completes to, and never learns.
-A word typed in full stays as typed. Matching is per word and in any case ("Блин" = "блин"); the list goes into the backup file, and Forget everything learned leaves it.
+A word typed in full stays as typed. Matching is per word and in any case ("Блин" = "блин", "ёлки" = "елки"); punctuation around a word is dropped ("damn!" is saved as "damn"). The list holds up to 2000 words, goes into the backup file, and Forget everything learned leaves it.
 In Learned words, tap a word > Never suggest puts it on the list (Suggest again takes it off).
 
 Test:
@@ -17,4 +17,4 @@ Test:
 Watch for:
 - A blocked word still in the suggestions after a phrase or a two-word suggestion.
 - A blocked word typed in full being changed to something else.
-- A blocked word in a Debug log (it should show as stars).
+- A blocked word in a Debug log (it should show as stars), also while it is typed: its keys are logged as "*".

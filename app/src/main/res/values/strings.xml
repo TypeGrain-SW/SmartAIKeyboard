@@ -404,6 +404,9 @@
     <string name="never_suggest_cancel">Cancel</string>
     <string name="never_suggest_not_one_word">Type one word, without spaces.</string>
     <string name="never_suggest_already">“%1$s” is already on the list.</string>
+    <string name="never_suggest_no_letters">Type a word with at least one letter or digit.</string>
+    <string name="never_suggest_too_long">A word can be at most %1$d characters long.</string>
+    <string name="never_suggest_full">The list is full. Remove a word to add another.</string>
     <string name="never_suggest_words_section">Words</string>
     <string name="never_suggest_empty">No words yet.</string>
     <string name="never_suggest_remove">Remove</string>

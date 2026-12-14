@@ -70,12 +70,84 @@ class BlockedWordsTest {
     }
 
     @Test
+    fun `mask looks inside compounds, hits does not`() {
+        listOf("damn-it" to "****-it", "damn_it" to "****_it", "damn'd" to "****'d", "damn’d" to "****’d", "кто-блин" to "кто-****")
+            .forEach { (text, masked) -> assertEquals(text, masked, list.mask(text)) }
+        assertEquals("Hebrew's maqaf joins a compound too", "****־*****", list.mask("damn־כאילו"))
+        assertFalse("one word for the strip: a compound is not the word", list.hits("damn-it"))
+    }
+
+    @Test
+    fun `mask with prefixes hides the start of a word of the list too`() {
+        assertEquals("*** dog ****", list.mask("dam dog damn", prefixes = true))
+        assertEquals("dam dog ****", list.mask("dam dog damn"))
+        assertEquals("a dog", list.mask("a dog", prefixes = true))
+    }
+
+    @Test
+    fun `startsWord sees the word being typed on its way to one of the list`() {
+        listOf("d", "Da", "DAM", "damn", "бли", "כא").forEach { assertTrue(it, list.startsWord(it)) }
+        listOf("", "x", "damns", "dmn", "!").forEach { assertFalse(it, list.startsWord(it)) }
+        assertFalse(BlockedWords.EMPTY.startsWord("d"))
+    }
+
+    @Test
+    fun `beginsWithWord sees a completion of a word of the list`() {
+        listOf("damn", "Damned", "DAMNATION", "блинчик").forEach { assertTrue(it, list.beginsWithWord(it)) }
+        listOf("", "dam", "dame", "adamn").forEach { assertFalse(it, list.beginsWithWord(it)) }
+        assertFalse(BlockedWords.EMPTY.beginsWithWord("damned"))
+    }
+
+    @Test
+    fun `the punctuation around a word is not part of it`() {
+        assertEquals("damn", BlockedWords.key("damn!"))
+        assertEquals("damn", BlockedWords.key("«Damn»"))
+        assertEquals("кто-то", BlockedWords.key("(кто-то)"))
+        val saved = BlockedWords.of(listOf("damn!"))
+        assertTrue("saved with its punctuation, it still matches the word", "damn" in saved)
+        assertTrue(saved.hits("damn"))
+    }
+
+    @Test
+    fun `yo and ye are one letter, as the dictionary compares them`() {
+        val yo = BlockedWords.of(listOf("ёлки"))
+        assertTrue("елки" in yo)
+        assertTrue("Ёлки" in yo)
+        assertTrue(BlockedWords.of(listOf("елки")).hits("ёлки"))
+    }
+
+    @Test
+    fun `the typographic apostrophe is the plain one`() {
+        val dont = BlockedWords.of(listOf("don’t"))
+        assertTrue("don't" in dont)
+        assertTrue(BlockedWords.of(listOf("don't")).hits("don’t"))
+    }
+
+    @Test
+    fun `a Hebrew word with a geresh or gershayim is one word`() {
+        val tsahal = BlockedWords.of(listOf("צה״ל"))
+        assertTrue(tsahal.hits("צה״ל"))
+        assertTrue(tsahal.hits("ו צה״ל"))
+        assertFalse("not the letters before the gershayim", BlockedWords.of(listOf("צה")).hits("צה״ל"))
+        assertFalse(BlockedWords.of(listOf("ג")).hits("ג׳ירפה"))
+    }
+
+    @Test
     fun `only one word can be on the list`() {
-        listOf("word", "Слово", "מילה", "e-mail", "don't", "42").forEach { assertTrue(it, BlockedWords.isValid(it)) }
+        listOf("word", "Слово", "מילה", "e-mail", "don't", "42", "damn!", "צה״ל").forEach { assertTrue(it, BlockedWords.isValid(it)) }
         listOf("", "   ", "two words", "!!!", "a\tb", "x".repeat(BlockedWords.MAX_WORD_LENGTH + 1)).forEach {
             assertFalse(it, BlockedWords.isValid(it))
         }
         assertEquals("invalid words are left out", 1, BlockedWords.of(listOf("ok", "two words", "")).size)
+    }
+
+    @Test
+    fun `a word that cannot go on the list says why`() {
+        assertEquals(BlockedWords.Problem.NO_LETTERS, BlockedWords.problem("!!!"))
+        assertEquals(BlockedWords.Problem.NO_LETTERS, BlockedWords.problem("  "))
+        assertEquals(BlockedWords.Problem.NOT_ONE_WORD, BlockedWords.problem("two words"))
+        assertEquals(BlockedWords.Problem.TOO_LONG, BlockedWords.problem("x".repeat(BlockedWords.MAX_WORD_LENGTH + 1)))
+        assertEquals(null, BlockedWords.problem("x".repeat(BlockedWords.MAX_WORD_LENGTH)))
     }
 
     @Test

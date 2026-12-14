@@ -37,10 +37,34 @@ class DebugLogNeverSuggestTest {
         val json = JSONObject(line)
         assertEquals("****", json.getString("typed"))
         assertEquals("ну ****, ***** ok", json.getString("text"))
-        assertEquals("dam", json.getJSONArray("suggestions").getString(1))
+        assertEquals("a line about the word hides what was typed on the way to it", "***", json.getJSONArray("suggestions").getString(1))
         assertEquals(2, json.getJSONObject("counts").getInt("****"))
         assertEquals("****!", json.getString("other"))
         assertEquals(4, json.getInt("len"))
+    }
+
+    @Test
+    fun `a compound is looked at part by part`() {
+        DebugLog.hidden = BlockedWords.of(listOf("damn"))
+        val json = JSONObject(DebugLog.line("commit", listOf("text" to "damn-it", "other" to "oh damn_it", "quote" to "damn’s")))
+        assertEquals("****-it", json.getString("text"))
+        assertEquals("oh ****_it", json.getString("other"))
+        assertEquals("****’s", json.getString("quote"))
+    }
+
+    @Test
+    fun `a line about the word hides the completions offered for it`() {
+        DebugLog.hidden = BlockedWords.of(listOf("damn"))
+        val json = JSONObject(DebugLog.line("word", listOf("typed" to "damn", "candidates" to listOf(listOf("damned", 1.0), listOf("dame", 2.0)))))
+        assertEquals("******", json.getJSONArray("candidates").getJSONArray(0).getString(0))
+        assertEquals("a word of its own stays", "dame", json.getJSONArray("candidates").getJSONArray(1).getString(0))
+    }
+
+    @Test
+    fun `a line that names no word of the list keeps its starts`() {
+        DebugLog.hidden = BlockedWords.of(listOf("damn"))
+        val json = JSONObject(DebugLog.line("mode", listOf("lang" to "da", "mode" to "ALPHA")))
+        assertEquals("da", json.getString("lang"))
     }
 
     @Test

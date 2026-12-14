@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
@@ -483,10 +484,13 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The Never suggest page or a restore (same process) changed the list: the keyboard follows at once,
-     * also in a field that stays open. The strip shows the next suggestions it works out.
+     * also in a field that stays open, where the strip is worked out again so a word just blocked
+     * does not stay on it.
      */
     private val neverSuggestListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        if (!destroyed) applyNeverSuggest()
+        if (destroyed) return@OnSharedPreferenceChangeListener
+        applyNeverSuggest()
+        if (currentInputConnection != null) showSuggestions(session.currentWord)
     }
 
     /**
@@ -1917,7 +1921,10 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row).toTypedArray())
+            // A letter on the way to a Never suggest word is not logged (#45): key by key it would spell it.
+            val hidden = DebugLog.hidden
+            val blockedLetter = !hidden.isEmpty && DebugLog.enabled && ev.text?.let { hidden.startsWord(session.currentWord + it) } == true
+            DebugLog.event("key", *keyLogFields(ev, mode.name, row, blockedLetter).toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -2465,12 +2472,20 @@ class LlmKeyboardService : InputMethodService() {
         // Remember only lists really written: not while logging is off or paused (private fields).
         if (!DebugLog.enabled || DebugLog.paused || shown == loggedStrip) return
         loggedStrip = shown
+        // The word on its way to a Never suggest word (#45) as stars, and with it every suggestion that
+        // would tell what it is: a start of a word of the list, a word that begins with one ("damned"),
+        // or a completion of what was typed ("damage" for "dam").
+        val hidden = DebugLog.hidden
+        val typingBlocked = !hidden.isEmpty && hidden.startsWord(word)
+        val typed = if (typingBlocked) BlockedWords.key(word) else ""
+        fun tells(text: String) = hidden.startsWord(text) || hidden.beginsWithWord(text) || BlockedWords.key(text).startsWith(typed)
+        fun logged(text: String?): String? = if (typingBlocked && !text.isNullOrEmpty() && tells(text)) "*".repeat(text.length) else text
         DebugLog.event(
             "suggest",
-            "word" to word,
-            "shown" to shown,
-            "auto" to auto,
-            "phrase" to phrase,
+            "word" to logged(word),
+            "shown" to shown.map(::logged),
+            "auto" to logged(auto),
+            "phrase" to logged(phrase),
             "fragment" to session.continuesText,
             "lang" to currentLangCode(),
         )
@@ -3597,14 +3612,19 @@ class LlmKeyboardService : InputMethodService() {
          * and for a press that says where it landed, `dx`/`dy` (key widths from the key's centre; for a
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
+         * [hidden]: the letter is on the way to a Never suggest word (#45): `k` is a star, and no row.
          */
-        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?): List<Pair<String, Any?>> {
+        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
+            if (hidden) return listOf("k" to HIDDEN_KEY, "mode" to mode) + landed
             return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
         }
+
+        /** The debug log's `k` for a letter on the way to a Never suggest word (#45). */
+        const val HIDDEN_KEY = "*"
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)

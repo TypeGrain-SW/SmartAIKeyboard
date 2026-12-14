@@ -25,12 +25,29 @@ class NeverSuggest(context: Context) {
     /** The list as the keyboard matches it. */
     fun blocked(): BlockedWords = BlockedWords.of(parse(prefs.getString(KEY_WORDS, null)))
 
-    /** Adds [word]; false when it is no word ([BlockedWords.isValid]) or already on the list. */
-    fun add(word: String): Boolean {
+    /** Why [add] would not add [word]; null when it would. */
+    fun refusal(word: String): Refusal? = refusal(word, parse(prefs.getString(KEY_WORDS, null)))
+
+    private fun refusal(word: String, now: Set<String>): Refusal? {
+        when (BlockedWords.problem(word)) {
+            BlockedWords.Problem.NOT_ONE_WORD -> return Refusal.NOT_ONE_WORD
+            BlockedWords.Problem.NO_LETTERS -> return Refusal.NO_LETTERS
+            BlockedWords.Problem.TOO_LONG -> return Refusal.TOO_LONG
+            null -> Unit
+        }
         val key = BlockedWords.key(word)
+        return when {
+            key in now -> Refusal.ALREADY
+            now.size >= MAX_WORDS || format(now + key).length > MAX_CHARS -> Refusal.FULL
+            else -> null
+        }
+    }
+
+    /** Adds [word] in its compared form ([BlockedWords.key]); false when it is refused ([refusal]). */
+    fun add(word: String): Boolean {
         val now = parse(prefs.getString(KEY_WORDS, null))
-        if (!BlockedWords.isValid(key) || key in now) return false
-        save(now + key)
+        if (refusal(word, now) != null) return false
+        save(now + BlockedWords.key(word))
         return true
     }
 
@@ -49,8 +66,18 @@ class NeverSuggest(context: Context) {
         if (words.isEmpty()) prefs.edit().remove(KEY_WORDS).apply() else prefs.edit().putString(KEY_WORDS, format(words)).apply()
     }
 
+    /** Why a word is not added. */
+    enum class Refusal { NOT_ONE_WORD, NO_LETTERS, TOO_LONG, ALREADY, FULL }
+
     companion object {
         const val FILE = "never_suggest"
+        /** At most this many words: far more than anyone types by hand. */
+        const val MAX_WORDS = 2000
+        /**
+         * At most this many characters saved: a backup file keeps a text of at most 64K characters
+         * (BackupFile.Limits.stringChars), and a longer list would be lost on restore.
+         */
+        const val MAX_CHARS = 60_000
         /** The words, one per line ([format]). */
         const val KEY_WORDS = "words"
 
@@ -59,7 +86,7 @@ class NeverSuggest(context: Context) {
          * one at most once. A line that is no word (a restored file changed by hand) is left out.
          */
         fun parse(text: String?): Set<String> =
-            text.orEmpty().lineSequence().map(BlockedWords::key).filterTo(LinkedHashSet(), BlockedWords::isValid)
+            text.orEmpty().lineSequence().map(BlockedWords::key).filterTo(LinkedHashSet()) { BlockedWords.problem(it) == null }
 
         fun format(words: Collection<String>): String = words.joinToString("\n")
     }

@@ -154,13 +154,12 @@ class CorrectorRepository(
             // The settings changed the files while they were read: the request after the change loads again.
             if (closed || requestedLang != lang || generation != gen) return@executeOrDrop
             corrector = result
+            // Read after the corrector is published: a list [block] changed meanwhile reaches it either
+            // here or there, never neither (both fields are volatile).
+            result?.let { if (it.blocked != blocked) it.blocked = blocked }
             loadedLang = lang
             val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
-            main.post {
-                // A list changed (on the main thread) while this one loaded reaches it here.
-                if (result != null && result.blocked != blocked) result.blocked = blocked
-                if (!closed) onLoaded(lang, result, ms)
-            }
+            main.post { if (!closed) onLoaded(lang, result, ms) }
         }
     }
 

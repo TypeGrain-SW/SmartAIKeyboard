@@ -317,6 +317,9 @@
     <string name="never_suggest_cancel">Отмена</string>
     <string name="never_suggest_not_one_word">Наберите одно слово, без пробелов.</string>
     <string name="never_suggest_already">«%1$s» уже в списке.</string>
+    <string name="never_suggest_no_letters">Наберите слово, в котором есть хотя бы одна буква или цифра.</string>
+    <string name="never_suggest_too_long">Слово может быть не длиннее %1$d символов.</string>
+    <string name="never_suggest_full">Список заполнен. Уберите слово, чтобы добавить другое.</string>
     <string name="never_suggest_words_section">Слова</string>
     <string name="never_suggest_empty">Слов пока нет.</string>
     <string name="never_suggest_remove">Убрать</string>

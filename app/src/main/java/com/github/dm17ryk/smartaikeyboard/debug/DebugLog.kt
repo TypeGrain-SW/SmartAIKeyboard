@@ -252,13 +252,28 @@ object DebugLog {
     /** The last events logged, oldest first; empty while Debug mode is off. Kept in memory only. */
     fun recentEvents(): List<String> = if (debugMode) recent.snapshot() else emptyList()
 
-    /** One event as its JSON line, the [hidden] words in it as stars (#45). Internal for its test. */
+    /**
+     * One event as its JSON line, the [hidden] words in it as stars (#45). An event that holds one of
+     * them also has the starts of them as stars ("dam" among the candidates for "damn"): what was typed
+     * on the way to the word. Internal for its test.
+     */
     internal fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
         val words = hidden
+        val prefixes = !words.isEmpty && fields.any { (_, v) -> mentions(v, words) }
         put("t", System.currentTimeMillis())
         put("e", type)
-        fields.forEach { (k, v) -> put(k, toJson(v, words)) }
+        fields.forEach { (k, v) -> put(k, toJson(v, words, prefixes)) }
     }.toString()
+
+    /** Whether a text in [v] holds one of the [hidden] words, also as a part of a compound ("damn-it"). */
+    private fun mentions(v: Any?, hidden: BlockedWords): Boolean = when (v) {
+        null, is Number, is Boolean -> false
+        is Map<*, *> -> v.any { (k, x) -> masks(k.toString(), hidden) || mentions(x, hidden) }
+        is Iterable<*> -> v.any { mentions(it, hidden) }
+        else -> masks(v.toString(), hidden)
+    }
+
+    private fun masks(text: String, hidden: BlockedWords): Boolean = hidden.mask(text) != text
 
     /** A new file starts with a "log_start" event naming the phone and the app version (at [at]'s level). */
     private fun append(raw: String, at: LogLevel) {
@@ -287,15 +302,14 @@ object DebugLog {
         logs?.finishAll().orEmpty()
     }.get()
 
-    /** [v] as JSON, every text in it with the [hidden] words as stars. */
-    private fun toJson(v: Any?, hidden: BlockedWords): Any = when (v) {
+    /** [v] as JSON, every text in it with the [hidden] words (and with [prefixes], their starts) as stars. */
+    private fun toJson(v: Any?, hidden: BlockedWords, prefixes: Boolean): Any = when (v) {
         null -> JSONObject.NULL
-        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(hidden.mask(k.toString()), toJson(x, hidden)) } }
-        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it, hidden)) } }
+        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(hidden.mask(k.toString(), prefixes), toJson(x, hidden, prefixes)) } }
+        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it, hidden, prefixes)) } }
         is Double -> if (v.isFinite()) Math.round(v * 100) / 100.0 else v.toString()
         is Number, is Boolean -> v
-        is String -> hidden.mask(v)
-        else -> hidden.mask(v.toString())
+        else -> hidden.mask(v.toString(), prefixes)
     }
 
     private val STAMP: ThreadLocal<SimpleDateFormat> =

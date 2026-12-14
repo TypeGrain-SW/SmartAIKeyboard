@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.text.Normalizer
 import java.util.Locale
+import java.util.NavigableSet
+import java.util.TreeSet
 
 /**
  * The user's "Never suggest" words (#45), one list for every language. The keyboard never offers one
@@ -10,11 +12,12 @@ import java.util.Locale
  * still knows it.
  *
  * A word matches whole and in any case ([key]): "Damn", "DAMN" and "damn" are one word, and so are
- * "Блин" and "блин". The case is folded the same way whatever the phone's language (no Turkish dotless
- * i), letters with accents compare as one however they were composed, and Greek's final sigma counts
- * as sigma. Hebrew has no case: its words match as written. Immutable: a change makes a new list.
+ * "Блин" and "блин", "ещё" and "еще". The case is folded the same way whatever the phone's language (no
+ * Turkish dotless i), letters with accents compare as one however they were composed, Greek's final
+ * sigma counts as sigma and the typographic apostrophe as the plain one. Hebrew has no case: its words
+ * match as written. Immutable: a change makes a new list.
  */
-class BlockedWords private constructor(private val keys: Set<String>) {
+class BlockedWords private constructor(private val keys: NavigableSet<String>) {
 
     val isEmpty: Boolean get() = keys.isEmpty()
 
@@ -27,44 +30,81 @@ class BlockedWords private constructor(private val keys: Set<String>) {
      * Whether [text] holds a word of the list: the text itself, one of its words split at spaces ("в
      * общем" holds "общем"), with or without the punctuation around it ("damn!"), or a word inside one
      * glued by punctuation ("ok,damn"). A word with a hyphen or an apostrophe is one word: "кто-то" is
-     * not "то".
+     * not "то". Run on every suggestion of every key press: one word (the usual suggestion) is one look-up.
      */
-    fun hits(text: String): Boolean = keys.isNotEmpty() && ranges(text).any()
+    fun hits(text: String): Boolean {
+        if (keys.isEmpty()) return false
+        if (text.all(::isWordChar)) return key(text) in keys
+        return ranges(text, parts = false).any()
+    }
+
+    /**
+     * Whether [text], the word being typed, is the start of a word of the list ("dam" for "damn"), or
+     * the whole word: the debug log hides such a word while it is typed, key by key (#45).
+     */
+    fun startsWord(text: String): Boolean {
+        if (keys.isEmpty()) return false
+        val k = key(text)
+        if (k.isEmpty()) return false
+        return keys.ceiling(k)?.startsWith(k) == true
+    }
+
+    /**
+     * Whether [text] begins with a word of the list ("damned" with "damn"), or is one: a completion
+     * offered for the word, which the debug log hides along with it (#45).
+     */
+    fun beginsWithWord(text: String): Boolean {
+        if (keys.isEmpty()) return false
+        val k = key(text)
+        return (1..k.length).any { k.substring(0, it) in keys }
+    }
 
     /**
      * [text] with every word of the list in it ([hits]) written as stars, one per character, for the
-     * debug log (#45): what was typed keeps its shape and length, never the word.
+     * debug log (#45): what was typed keeps its shape and length, never the word. Here a compound is
+     * looked at part by part too: "damn-it" and "damn_it" are written "****-it" and "****_it". With
+     * [prefixes], also every part that starts a word of the list ("dam" for "damn") or begins with one
+     * ("damned"): for a log line about one of them, which may hold what was typed on the way to it and
+     * the completions offered for it.
      */
-    fun mask(text: String): String {
+    fun mask(text: String, prefixes: Boolean = false): String {
         if (keys.isEmpty()) return text
-        val found = ranges(text).toList()
+        val found = ranges(text, parts = true).toList() +
+            if (prefixes) PART.findAll(text).filter { startsWord(it.value) || beginsWithWord(it.value) }.map { it.range }.toList() else emptyList()
         if (found.isEmpty()) return text
         val out = StringBuilder(text)
         found.forEach { r -> for (i in r) out.setCharAt(i, MASK) }
         return out.toString()
     }
 
-    /** Where the words of the list are in [text]. */
-    private fun ranges(text: String): Sequence<IntRange> = sequence {
+    /** Where the words of the list are in [text]; with [parts], also each part of a compound. */
+    private fun ranges(text: String, parts: Boolean): Sequence<IntRange> = sequence {
         if (key(text) in keys) {
-            yield(text.indices)
+            // The text is the word, maybe with punctuation around it ("damn!"): only the word.
+            yield(text.indexOfFirst(::isWordChar)..text.indexOfLast(::isWordChar))
             return@sequence
         }
         for (chunk in CHUNK.findAll(text)) {
             val whole = chunk.range
-            if (key(chunk.value) in keys) {
-                yield(whole)
-                continue
-            }
-            val start = chunk.value.indexOfFirst(Char::isLetterOrDigit)
+            val start = chunk.value.indexOfFirst(::isWordChar)
             if (start < 0) continue
-            val end = chunk.value.indexOfLast(Char::isLetterOrDigit)
-            if (key(chunk.value.substring(start, end + 1)) in keys) {
+            val end = chunk.value.indexOfLast(::isWordChar)
+            // The chunk without the punctuation around it ("damn!"): [key] drops it too.
+            if (key(chunk.value) in keys) {
                 yield(whole.first + start..whole.first + end)
                 continue
             }
             for (word in WORD.findAll(chunk.value)) {
-                if (key(word.value) in keys) yield(whole.first + word.range.first..whole.first + word.range.last)
+                if (key(word.value) in keys) {
+                    yield(whole.first + word.range.first..whole.first + word.range.last)
+                } else if (parts) {
+                    for (part in PART.findAll(word.value)) {
+                        if (key(part.value) in keys) {
+                            val at = whole.first + word.range.first
+                            yield(at + part.range.first..at + part.range.last)
+                        }
+                    }
+                }
             }
         }
     }
@@ -75,37 +115,68 @@ class BlockedWords private constructor(private val keys: Set<String>) {
 
     override fun toString(): String = "BlockedWords(${keys.size} words)" // never the words: they may be logged
 
+    /** Why a word cannot go on the list ([problem]). */
+    enum class Problem {
+        /** Spaces or control characters in it: more than one word. */
+        NOT_ONE_WORD,
+        /** No letter or digit: only punctuation, or nothing. */
+        NO_LETTERS,
+        /** Longer than [MAX_WORD_LENGTH]. */
+        TOO_LONG,
+    }
+
     companion object {
-        val EMPTY = BlockedWords(emptySet())
+        val EMPTY = BlockedWords(TreeSet())
 
         /** Longer "words" are not words, as for the learned words. */
         const val MAX_WORD_LENGTH = LearnedWords.MAX_WORD_LENGTH
 
         private const val MASK = '*'
         private val CHUNK = Regex("""\S+""")
-        /** A word inside a chunk: letters, marks and digits, joined by hyphens or apostrophes. */
-        private val WORD = Regex("""[\p{L}\p{M}\p{N}]+(?:['’\-־][\p{L}\p{M}\p{N}]+)*""")
+        /**
+         * A word inside a chunk: letters, marks and digits, joined by hyphens, apostrophes or Hebrew's
+         * geresh and gershayim ("צה״ל", "ג׳ירפה").
+         */
+        private val WORD = Regex("""[\p{L}\p{M}\p{N}]+(?:['’\-־׳״][\p{L}\p{M}\p{N}]+)*""")
+        /** A part of a compound, for [mask]: split also at hyphens, apostrophes and underscores. */
+        private val PART = Regex("""[\p{L}\p{M}\p{N}]+""")
+        /** What [key] drops at either end of a word: anything but a letter, a mark or a digit. */
+        private val EDGES = Regex("""^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$""")
 
         fun of(words: Iterable<String>): BlockedWords {
-            val keys = words.map(::key).filterTo(HashSet(), ::isValidKey)
+            val keys = words.map(::key).filterTo(TreeSet()) { problemWithKey(it) == null }
             return if (keys.isEmpty()) EMPTY else BlockedWords(keys)
         }
 
         /**
-         * The form a word is compared in: composed (NFC), trimmed, lower case by the language-free
-         * rules (Locale.ROOT), Greek's final sigma as sigma.
+         * The form a word is compared in: composed (NFC), without the punctuation and spaces around it,
+         * lower case by the language-free rules (Locale.ROOT), "ё" as "е" (as the dictionary compares
+         * them), Greek's final sigma as sigma, the typographic apostrophe as the plain one.
          */
-        fun key(word: String): String =
-            Normalizer.normalize(word.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT).replace('ς', 'σ')
+        fun key(word: String): String {
+            val composed = if (Normalizer.isNormalized(word, Normalizer.Form.NFC)) word else Normalizer.normalize(word, Normalizer.Form.NFC)
+            val bare = if (composed.isNotEmpty() && isWordChar(composed.first()) && isWordChar(composed.last())) composed
+            else composed.replace(EDGES, "")
+            return bare.lowercase(Locale.ROOT).replace('ё', 'е').replace('ς', 'σ').replace('’', '\'')
+        }
 
-        /**
-         * Whether [word] can be on the list: one word, at most [MAX_WORD_LENGTH] characters, with a
-         * letter or a digit, no spaces or control characters.
-         */
-        fun isValid(word: String): Boolean = isValidKey(key(word))
+        /** Whether [word] can be on the list: one word, at most [MAX_WORD_LENGTH] characters, with a letter or a digit. */
+        fun isValid(word: String): Boolean = problem(word) == null
 
-        private fun isValidKey(key: String): Boolean =
-            key.isNotEmpty() && key.length <= MAX_WORD_LENGTH && key.any(Char::isLetterOrDigit) &&
-                key.none { it.isWhitespace() || it.isISOControl() }
+        /** What keeps [word] off the list; null when it can go on it (in its [key] form). */
+        fun problem(word: String): Problem? = problemWithKey(key(word))
+
+        private fun problemWithKey(key: String): Problem? = when {
+            key.none(Char::isLetterOrDigit) -> Problem.NO_LETTERS
+            key.any { it.isWhitespace() || it.isISOControl() } -> Problem.NOT_ONE_WORD
+            key.length > MAX_WORD_LENGTH -> Problem.TOO_LONG
+            else -> null
+        }
+
+        /** A letter, a mark (an accent written apart) or a digit. */
+        private fun isWordChar(c: Char): Boolean = when (Character.getType(c).toByte()) {
+            Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+            else -> c.isLetterOrDigit()
+        }
     }
 }

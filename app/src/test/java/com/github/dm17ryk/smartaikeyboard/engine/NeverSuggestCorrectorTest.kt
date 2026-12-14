@@ -36,6 +36,17 @@ class NeverSuggestCorrectorTest {
 
     @Test
     fun `in Russian and Hebrew, in any case`() {
+        // Without the list, the word is offered: so its absence below is the list's doing.
+        val ruPlain = TestData.corrector("ru")
+        listOf("привкт", "Привкт").forEach { typed ->
+            val r = ruPlain.correct(typed)
+            assertEquals(typed, "привет", r.autoCorrection?.lowercase())
+            assertTrue(r.suggestions.toString(), "привет" in r.texts())
+        }
+        val hePlain = TestData.corrector("he").correct("שלומ")
+        assertEquals("שלום", hePlain.autoCorrection)
+        assertTrue(hePlain.suggestions.toString(), "שלום" in hePlain.texts())
+
         val ru = TestData.corrector("ru").apply { blocked = blocked("ПРИВЕТ") }
         listOf("привкт", "Привкт").forEach { typed ->
             val r = ru.correct(typed)
@@ -46,6 +57,14 @@ class NeverSuggestCorrectorTest {
         val r = he.correct("שלומ")
         assertNotEquals("שלום", r.autoCorrection)
         assertFalse(r.suggestions.toString(), "שלום" in r.texts())
+    }
+
+    @Test
+    fun `a word saved with yo is not offered for the word with ye`() {
+        val ru = TestData.corrector("ru")
+        assertEquals("the baseline offers it", "привет", ru.correct("привкт").autoCorrection?.lowercase())
+        ru.blocked = blocked("привёт") // not a real spelling: it only has to fold to the same key
+        assertFalse(ru.correct("привкт").texts().contains("привет"))
     }
 
     @Test

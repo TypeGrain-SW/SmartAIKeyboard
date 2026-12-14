@@ -165,7 +165,10 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private fun neverSuggest(word: String, block: Boolean) {
         val list = NeverSuggest(ctx)
         if (block) {
-            if (list.add(word)) Toast.makeText(ctx, R.string.learned_never_suggest_done, Toast.LENGTH_LONG).show()
+            val refusal = list.refusal(word)
+            val message = if (refusal == null && list.add(word)) ctx.getString(R.string.learned_never_suggest_done)
+            else ctx.refusalText(refusal ?: NeverSuggest.Refusal.FULL, word)
+            Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
         } else {
             list.remove(word)
         }

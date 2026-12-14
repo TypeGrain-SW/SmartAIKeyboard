@@ -318,6 +318,9 @@
     <string name="never_suggest_cancel">ביטול</string>
     <string name="never_suggest_not_one_word">הקלידו מילה אחת, בלי רווחים.</string>
     <string name="never_suggest_already">„%1$s” כבר ברשימה.</string>
+    <string name="never_suggest_no_letters">הקלידו מילה שיש בה לפחות אות או ספרה אחת.</string>
+    <string name="never_suggest_too_long">מילה יכולה להיות באורך של %1$d תווים לכל היותר.</string>
+    <string name="never_suggest_full">הרשימה מלאה. הסירו מילה כדי להוסיף אחרת.</string>
     <string name="never_suggest_words_section">מילים</string>
     <string name="never_suggest_empty">אין עדיין מילים.</string>
     <string name="never_suggest_remove">הסרה</string>
