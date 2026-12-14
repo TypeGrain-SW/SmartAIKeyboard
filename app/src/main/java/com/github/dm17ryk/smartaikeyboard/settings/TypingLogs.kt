@@ -16,7 +16,8 @@ internal fun Activity.withLogAccess(text: Int): String = getString(text) + "\n\n
  * "Typing logs" (#336), only in a build with a crash relay: "Anonymous typing stats" (no words) and,
  * on top of it, "Also send corrected words" (common dictionary words of corrections only). Both off
  * by default; each asks first, with what it sends and who sees it, and the words are suggested once
- * the stats are on. Turning either off deletes the logs not sent yet. Debug mode sends the full log
+ * the stats are on. Turning either off deletes the logs not sent yet. Words turned on under an older
+ * consent are asked for again once, when the page shows ([askWordsAgain], #437). Debug mode sends the full log
  * instead, with its own consent (not in the Play build, #180: there the note about it never shows).
  */
 internal fun Activity.typingLogsSettings(): View = column {
@@ -83,4 +84,23 @@ internal fun Activity.typingLogsSettings(): View = column {
     addView(installId)
     addView(note(getString(R.string.logs_access)))
     showSwitches()
+    // An install that turned the words on before their consent named every case (#437) is asked once,
+    // when the page shows; only Keep it on keeps them, anything else turns the switch off.
+    post { if (!ctx.isFinishing && !ctx.isDestroyed && RelayLogs.needsWordsConsent(ctx)) askWordsAgain(::showSwitches) }
+}
+
+/**
+ * The words' consent asked again (#437), with what changed first. Keep it on stores the new version, so
+ * the words go again, those waiting since too; Turn it off, or the dialog closed, turns the switch off
+ * and deletes its logs not sent yet. [done] runs after either.
+ */
+private fun Activity.askWordsAgain(done: () -> Unit) {
+    val decline = { RelayLogs.setWords(this, false); done() }
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.logs_words_reask_title)
+        .setMessage(getString(R.string.logs_words_reask_intro) + "\n\n" + withLogAccess(R.string.logs_words_consent_text))
+        .setPositiveButton(R.string.logs_words_keep) { _, _ -> RelayLogs.setWords(this, true); done() }
+        .setNegativeButton(R.string.logs_words_turn_off) { _, _ -> decline() }
+        .setOnCancelListener { decline() }
+        .show()
 }

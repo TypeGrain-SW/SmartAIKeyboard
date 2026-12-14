@@ -37,13 +37,20 @@ object RelayLogs {
     /** Whether "Anonymous typing stats" is on (in a build with a relay). */
     fun statsOn(context: Context): Boolean = available && RelayPrefs(context).logsAutoSend
 
-    /** Whether "Also send corrected words" is on, with the stats. */
+    /**
+     * Whether "Also send corrected words" is on, with the stats: its switch shows on, also while its
+     * consent is asked again ([needsWordsConsent]).
+     */
     fun wordsOn(context: Context): Boolean = statsOn(context) && RelayPrefs(context).logsWords
 
-    /** What is recorded on the phone now ([LogChoice.level]); null: nothing. */
+    /**
+     * What is recorded on the phone now ([LogChoice.level]); null: nothing. The corrected words only
+     * once their consent of this version was accepted ([LogChoice.wordsRecorded]): until then, lengths only.
+     */
     fun level(context: Context): LogLevel? {
         val relay = RelayPrefs(context)
-        return LogChoice.level(DebugPrefs(context).enabled, relay.logsAutoSend, relay.logsWords, available)
+        val words = LogChoice.wordsRecorded(relay.logsWords, relay.logsWordsConsent)
+        return LogChoice.level(DebugPrefs(context).enabled, relay.logsAutoSend, words, available)
     }
 
     /** The levels whose waiting files may stay and be sent now ([LogChoice.kept]). */
@@ -54,11 +61,24 @@ object RelayLogs {
 
     /**
      * The levels whose waiting files may be sent now ([LogChoice.sent]): Debug mode's full log only
-     * after its relay consent of this version.
+     * after its relay consent of this version, the corrected words only after theirs.
      */
     fun sentLevels(context: Context): Set<LogLevel> {
         val relay = RelayPrefs(context)
-        return LogChoice.sent(DebugPrefs(context).enabled, relay.logsAutoSend, relay.logsWords, available, relay.logsFullConsent)
+        return LogChoice.sent(
+            DebugPrefs(context).enabled, relay.logsAutoSend, relay.logsWords, available,
+            fullConsent = relay.logsFullConsent, wordsConsent = relay.logsWordsConsent,
+        )
+    }
+
+    /**
+     * Whether "Also send corrected words" is on but its consent of this version was never accepted (an
+     * install that turned it on before #437): Help & feedback, where the switch is, asks once. Until
+     * then no words are recorded or sent, and its words logs wait on the phone.
+     */
+    fun needsWordsConsent(context: Context): Boolean {
+        val relay = RelayPrefs(context)
+        return LogChoice.wordsConsentPending(relay.logsAutoSend, relay.logsWords, available, relay.logsWordsConsent)
     }
 
     /**
@@ -80,6 +100,9 @@ object RelayLogs {
         override var words: Boolean
             get() = prefs.logsWords
             set(v) { prefs.logsWords = v }
+        override var wordsConsent: Int
+            get() = prefs.logsWordsConsent
+            set(v) { prefs.logsWordsConsent = v }
         override var nextUploadAt: Long
             get() = prefs.logsNextUploadAt
             set(v) { prefs.logsNextUploadAt = v }
@@ -91,16 +114,23 @@ object RelayLogs {
      * mode's full log is not touched: it stays and goes while Debug mode is on.
      */
     fun setStats(context: Context, on: Boolean): String? {
-        val app = context.applicationContext
-        val switch = RelayLogSwitch(store(app), InstallId.of(app)) { DebugLog.refresh(app) }
-        return if (on) switch.turnOn(System.currentTimeMillis()).also { DebugLog.refresh(app) } else { switch.turnOff(); null }
+        val switch = switch(context)
+        return if (on) switch.turnOn(System.currentTimeMillis()).also { DebugLog.refresh(context.applicationContext) } else { switch.turnOff(); null }
     }
 
-    /** Turns "Also send corrected words" on or off; off deletes its logs not sent yet (they may hold words). */
+    /**
+     * Turns "Also send corrected words" on, once its consent was agreed to (the first time, or asked
+     * again, #437), storing that consent's version; or off, also when that consent is declined: its
+     * logs not sent yet are deleted (they may hold words).
+     */
     fun setWords(context: Context, on: Boolean) {
+        val switch = switch(context)
+        if (on) switch.turnWordsOn() else switch.turnWordsOff()
+    }
+
+    private fun switch(context: Context): RelayLogSwitch {
         val app = context.applicationContext
-        RelayPrefs(app).logsWords = on
-        DebugLog.refresh(app)
+        return RelayLogSwitch(store(app), InstallId.of(app)) { DebugLog.refresh(app) }
     }
 
     /**
