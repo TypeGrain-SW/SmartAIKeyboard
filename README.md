@@ -34,7 +34,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - **Swipe the space bar** left or right to change the language. **Hold the space bar and slide** to move the cursor, sideways or up and down between lines.
 - **Slide left on Delete** to select whole words, or up for whole sentences; they go on release. Holding Delete speeds up from letters to words to sentences. **Shift + Delete** deletes forward.
 - **Undo** and **Redo** at the end of the toolbar, in every app.
-- The comma and period keys beside the space bar can each be turned off. Long press can put the option you pick most first.
+- The comma and period keys beside the space bar can each be turned off. Long press can put the option you pick most first, and **Long-press time** sets how long to hold a key (150 to 800 ms).
 - The keyboard opens in the language you last used in each app.
 - Number, phone and date fields open a digit pad.
 - Password, e-mail and web address fields are never corrected, and neither are e-mail addresses and links typed anywhere.
