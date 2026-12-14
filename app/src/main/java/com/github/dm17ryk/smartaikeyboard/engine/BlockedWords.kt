@@ -23,6 +23,12 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
 
     val size: Int get() = keys.size
 
+    /**
+     * The length of the longest word of the list: a longer text starts none, and only its first so many
+     * characters can be one, so a long token (a pasted link) costs no more than a short one, key by key.
+     */
+    private val maxKeyLen: Int = keys.maxOfOrNull { it.length } ?: 0
+
     /** Whether the one word [word] is on the list. */
     operator fun contains(word: String): Boolean = keys.isNotEmpty() && key(word) in keys
 
@@ -45,7 +51,7 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
     fun startsWord(text: String): Boolean {
         if (keys.isEmpty()) return false
         val k = key(text)
-        if (k.isEmpty()) return false
+        if (k.isEmpty() || k.length > maxKeyLen) return false
         return keys.ceiling(k)?.startsWith(k) == true
     }
 
@@ -55,9 +61,11 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
      */
     fun beginsWithWord(text: String): Boolean {
         if (keys.isEmpty()) return false
-        val k = key(text)
-        return (1..k.length).any { k.substring(0, it) in keys }
+        return beginsWithKey(key(text))
     }
+
+    /** Whether the key [k] is a word of the list or begins with one: only its first [maxKeyLen] characters are looked at. */
+    private fun beginsWithKey(k: String): Boolean = (1..minOf(k.length, maxKeyLen)).any { k.substring(0, it) in keys }
 
     /**
      * [text] with every word of the list in it ([hits]) written as stars, one per character, for the
@@ -81,9 +89,9 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
     private fun tells(part: String): Boolean {
         val k = key(part)
         if (k.length < MIN_START) return false
-        val next = keys.ceiling(k)
-        if (next != null && next.startsWith(k)) return true
-        return (1..k.length).any { k.substring(0, it) in keys }
+        // A part longer than every word of the list starts none of them.
+        if (k.length <= maxKeyLen && keys.ceiling(k)?.startsWith(k) == true) return true
+        return beginsWithKey(k)
     }
 
     /** Where the words of the list are in [text]; with [parts], also each part of a compound. */

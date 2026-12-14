@@ -91,8 +91,10 @@ class LlmKeyboardService : InputMethodService() {
     private lateinit var correctors: CorrectorRepository
     private lateinit var session: AutocorrectSession
     private lateinit var learner: FinalEditLearner
-    /** The field's text as last read (see [takeFieldSnapshot]); null when unknown. */
-    private var fieldText: String? = null
+    /** The learner's window of the field as last read (see [takeFieldSnapshot]); null when unknown. */
+    private var fieldWindow: FieldWindow? = null
+    /** The field's text as last read ([fieldWindow]); null when unknown. */
+    private val fieldText: String? get() = fieldWindow?.text
     /** The field [fieldText] was read in (#427); null when none is open. */
     private var fieldKey: FieldKey? = null
     private val snapshotRunnable = Runnable { takeFieldSnapshot() }
@@ -1161,7 +1163,7 @@ class LlmKeyboardService : InputMethodService() {
         if (sameField) return
         learner.finish(fieldText)
         learner.newField()
-        fieldText = null
+        fieldWindow = null
     }
 
     /**
@@ -1178,7 +1180,7 @@ class LlmKeyboardService : InputMethodService() {
         // words before the cursor as context, and those may have been typed privately.
         DebugLog.paused = !session.learningEnabled || fieldHadIncognito
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
-        if (!session.learningEnabled) fieldText = null
+        if (!session.learningEnabled) fieldWindow = null
         emojiPrefs.keepRecent = rememberAllowed(info)
     }
 
@@ -1226,10 +1228,13 @@ class LlmKeyboardService : InputMethodService() {
      */
     private var fieldHadIncognito = false
 
-    /** Debug mode: the whole text of the field, to see how everything came out in the end. */
+    /**
+     * Debug mode: the whole text of the field, to see how everything came out in the end; with Never
+     * suggest words, without a word the window cut in two ([FieldWindow.forLog], #45).
+     */
     private fun logFieldText(why: String) {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
-        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldText)
+        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog(DebugLog.hidden))
     }
 
     /**
@@ -1253,15 +1258,15 @@ class LlmKeyboardService : InputMethodService() {
         if (!learns || before == null) return
         // The field read whole, a selection in it included; else the text on each side of the selection,
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
-        val text = state?.let(::learnerWindow) ?: (before.takeLast(FIELD_TEXT_CHARS).toString() + after?.take(FIELD_TEXT_CHARS / 4)?.toString().orEmpty())
-        val empty = state?.text?.isBlank() ?: (text.isBlank() && selStart == selEnd)
+        val window = state?.let(::learnerWindow) ?: FieldWindow.of(before, after, FIELD_TEXT_CHARS)
+        val empty = state?.text?.isBlank() ?: (window.text.isBlank() && selStart == selEnd)
         if (empty && learner.pending > 0) {
             // Sent (or cleared): learn from the last text seen; with none, drop the journal so it
             // does not carry over into the next message.
             logFieldText("sent")
             learner.finish(fieldText?.takeIf { it.isNotBlank() })
         }
-        fieldText = text
+        fieldWindow = window
     }
 
     override fun onFinishInput() {
@@ -1269,7 +1274,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
-        fieldText = null
+        fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
         historyAllowed = false
@@ -1434,12 +1439,12 @@ class LlmKeyboardService : InputMethodService() {
     private fun learnerFollows(state: FieldState?) {
         if (state == null || !session.learningEnabled || fieldHadIncognito) return
         if (state.text.isBlank()) learner.finish(null)
-        fieldText = learnerWindow(state)
+        fieldWindow = learnerWindow(state)
     }
 
     /** The learner's window of the field read whole: the text before the selection's end, the selection with it, and a little after. */
-    private fun learnerWindow(state: FieldState): String =
-        state.text.substring(0, state.selEnd).takeLast(FIELD_TEXT_CHARS) + state.text.substring(state.selEnd).take(FIELD_TEXT_CHARS / 4)
+    private fun learnerWindow(state: FieldState): FieldWindow =
+        FieldWindow.of(state.text.substring(0, state.selEnd), state.text.substring(state.selEnd), FIELD_TEXT_CHARS)
 
     /**
      * Takes back the autocorrection just made, as Delete right after it; Redo puts it back. The text the

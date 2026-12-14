@@ -17,4 +17,4 @@ Test:
 Watch for:
 - A blocked word still in the suggestions after a phrase or a two-word suggestion.
 - A blocked word typed in full being changed to something else.
-- A blocked word in a Debug log (it should show as stars), also while it is typed: while the list has words, every letter key is logged as "*", and starts of a blocked word ("dam") are stars too.
+- A blocked word in a Debug log (it should show as stars), also while it is typed: while the list has words, every letter key is logged as "*", and starts of a blocked word ("dam") are stars too, as are the words offered, picked or put in for it.

@@ -86,6 +86,17 @@ class BlockedWordsTest {
     }
 
     @Test
+    fun `a very long token is looked at as a short one is`() {
+        val tail = "x".repeat(20_000)
+        assertTrue("it begins with a word of the list", list.beginsWithWord("damn$tail"))
+        assertFalse(list.beginsWithWord("dam$tail"))
+        assertFalse("longer than any word of the list: no start of one", list.startsWord("dam$tail"))
+        assertEquals("*".repeat(4 + tail.length), list.mask("damn$tail", prefixes = true))
+        assertEquals("dam$tail", list.mask("dam$tail", prefixes = true))
+        assertEquals("ok ${"*".repeat(4 + tail.length)}", list.mask("ok damn$tail", prefixes = true))
+    }
+
+    @Test
     fun `startsWord sees the word being typed on its way to one of the list`() {
         listOf("d", "Da", "DAM", "damn", "бли", "כא").forEach { assertTrue(it, list.startsWord(it)) }
         listOf("", "x", "damns", "dmn", "!").forEach { assertFalse(it, list.startsWord(it)) }
