@@ -74,6 +74,8 @@ class NeverSuggestKeyLogTest {
         assertEquals("every letter is a star: $keys", "the $BLOCKED thing ".count { it != ' ' }, keys.count { it == LlmKeyboardService.HIDDEN_KEY })
         assertEquals("the keys are still logged, one per press", "the $BLOCKED thing ".length, keys.size)
         assertTrue("Space is logged as before: $keys", keys.contains("SPACE"))
+        val classes = events.filter { it.getString("e") == "key" && it.optString("k") == LlmKeyboardService.HIDDEN_KEY }.map { it.optString("kc") }
+        assertTrue("each star says it is a letter, for the anonymous stats: $classes", classes.isNotEmpty() && classes.all { it == "letter" })
         assertTrue("the other words are still told: $events", typed(events).containsAll(listOf("the", "thing")))
         assertEquals("the word itself was typed", "the $BLOCKED thing ", field.text.toString())
     }

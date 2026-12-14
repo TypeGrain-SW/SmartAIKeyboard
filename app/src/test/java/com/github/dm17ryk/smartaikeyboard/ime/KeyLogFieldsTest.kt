@@ -39,8 +39,12 @@ class KeyLogFieldsTest {
     fun `a hidden key is a star, without its row (#45)`() {
         val letter = KeyEvent(text = "d", touch = Touch(0.5f, -0.25f), holdMs = 80)
         assertEquals(
-            listOf("k" to LlmKeyboardService.HIDDEN_KEY, "mode" to "ALPHA", "dx" to 0.5, "dy" to -0.25, "hold" to 80L),
+            listOf("k" to LlmKeyboardService.HIDDEN_KEY, "kc" to "letter", "mode" to "ALPHA", "dx" to 0.5, "dy" to -0.25, "hold" to 80L),
             LlmKeyboardService.keyLogFields(letter, "ALPHA", row = "middle", hidden = true),
+        )
+        assertEquals(
+            listOf("k" to LlmKeyboardService.HIDDEN_KEY, "kc" to "digit", "mode" to "NUM"),
+            LlmKeyboardService.keyLogFields(KeyEvent(text = "7"), "NUM", row = null, hidden = true),
         )
     }
 

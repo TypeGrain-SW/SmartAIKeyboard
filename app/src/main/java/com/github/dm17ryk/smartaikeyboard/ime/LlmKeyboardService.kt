@@ -579,8 +579,10 @@ class LlmKeyboardService : InputMethodService() {
         val ms = SystemClock.uptimeMillis() - start
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
+        val hide = hidesKey(ev)
         val fields = SlowKeyReport.fields(
-            k = if (hidesKey(ev)) HIDDEN_KEY else ev.text ?: ev.special?.name,
+            k = if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
+            keyClass = if (hide) hiddenKeyClass(ev) else null,
             ms = ms,
             waitMs = ev.upAt?.let { start - it },
             timing = keyTiming.takeIf { timed },
@@ -3617,7 +3619,7 @@ class LlmKeyboardService : InputMethodService() {
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
-            if (hidden) return listOf("k" to HIDDEN_KEY, "mode" to mode) + landed
+            if (hidden) return listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
             return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
         }
 
@@ -3632,6 +3634,13 @@ class LlmKeyboardService : InputMethodService() {
          */
         fun hidesKey(ev: DynamicKeyboardView.KeyEvent, hidden: BlockedWords = DebugLog.hidden): Boolean =
             !hidden.isEmpty && ev.text?.any(Char::isLetterOrDigit) == true
+
+        /**
+         * The class of a key [hidesKey] hides, logged beside its star ([DumpScrubber.KEY_CLASS_FIELD]):
+         * "letter" or "digit", so the anonymous stats still count it as what it is.
+         */
+        fun hiddenKeyClass(ev: DynamicKeyboardView.KeyEvent): String =
+            if (ev.text?.any(Char::isLetter) == true) "letter" else "digit"
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)
