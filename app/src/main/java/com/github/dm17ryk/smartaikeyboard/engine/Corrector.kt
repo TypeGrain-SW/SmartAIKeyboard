@@ -99,6 +99,14 @@ class Corrector(
          */
         val slipSplitCost: Double = 1.0,
         /**
+         * Typing cost added to a known misspelling typed with a slip on top ([misspellingSlips], #404)
+         * for being two errors, the misspelling and the slip, rather than one: the cost of a whole
+         * near-key slip, as for [slipSplitCost]. "аобщем" -> "в общем" still leads "а общем" by 2.6.
+         * Without it, "reay" became "really" ("realy" with the l left out) where "ready" was meant,
+         * and the context eval (no context) fixed one English typo in 2301 fewer than without #404.
+         */
+        val misspellingSlipCost: Double = 1.0,
+        /**
          * The furthest an unknown word may be from its replacement and still be replaced on its own;
          * further corrections are only offered ("коччит" is not silently turned into "кричит").
          */
@@ -544,6 +552,17 @@ class Corrector(
             for (form in missingForms(lower, typing, best.values.toList())) {
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
                 else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
+            }
+            // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
+            // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
+            // for its right form ("в общем").
+            for ((wrong, s) in misspellingSlips(lower, typing, context, config.oneSlipCost)) {
+                val offered = s.copy(score = s.score + personalBonus(s.text))
+                offer(offered)
+                // Its cost is the misspelling's: so is what the cap on a far key took off it.
+                if (best[s.text] === offered && s.kind != Kind.SPLIT) {
+                    farKeyDiscounts[s.text] = maxOf(0.0, weightedCost(wrong, byDistance) - weightedCost(wrong, typing))
+                }
             }
         }
 
@@ -1259,6 +1278,42 @@ class Corrector(
             }
         }
         return out
+    }
+
+    /**
+     * The right forms of the known misspellings ([misspellings]) that [typed] reaches at the usual
+     * typing cost ([weightedCost], at most [maxCost]), each with the misspelling it stands for (#404):
+     * "аобщем" is "вобщем" with а for в, so "в общем". The misspellings are left out of the
+     * dictionary ([Lexicon.load]) and the trie search never finds them; their right form is what is
+     * offered, never the misspelling. It is scored like any candidate of its kind, in [context]
+     * ([phraseLogProb]), at the cost of typing the misspelling and [Config.misspellingSlipCost] on
+     * top. [typed] itself is no misspelling (the table puts that right on its own), nor one the
+     * user kept as a word.
+     */
+    private fun misspellingSlips(typed: String, typing: Typing, context: Int?, maxCost: Double): List<Pair<String, Suggestion>> {
+        val out = ArrayList<Pair<String, Suggestion>>()
+        for (wrong in misspellings.words) {
+            if (wrong == typed || wrong in userWords) continue
+            val slip = weightedCost(wrong, typing)
+            if (slip > maxCost) continue
+            val right = misspellings.fixOf(wrong) ?: continue
+            val logProb = phraseLogProb(context, right.split(' ')) ?: continue
+            val kind = if (' ' in right) Kind.SPLIT else Kind.CORRECTION
+            val cost = slip + config.misspellingSlipCost
+            out += wrong to Suggestion(right, logProb - config.alpha * cost, cost, kind)
+        }
+        return out
+    }
+
+    /** log P of [words] in a row after [context], each read after the one before it; null when one is no word. */
+    private fun phraseLogProb(context: Int?, words: List<String>): Double? {
+        var ctx = context
+        var sum = 0.0
+        for (w in words) {
+            sum += logProbInContext(ctx, w) ?: return null
+            ctx = bigrams?.contextId(w)
+        }
+        return sum
     }
 
     /**

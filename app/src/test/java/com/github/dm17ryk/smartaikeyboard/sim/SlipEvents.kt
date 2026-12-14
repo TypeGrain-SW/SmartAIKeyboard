@@ -10,6 +10,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `key` | KEY | a key press: see [keyUse] |
  * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`capitalized`, #370: no letter changed, no slip). With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
  * | `name_lowered` | IGNORED | a name's capitals taken back because a letter came right after its period ("I.e" -> "i.e", #370): case only, no letter slip |
+ * | `address_kept` | TAKE_BACK | a word corrected at a period or colon put back as typed because the text went on as an address or a link ("name." + "x@", "http:" + "/", #411): the claim of its number is taken back |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |
@@ -75,7 +76,7 @@ internal object SlipEvents {
     val EVENTS: Map<String, Use> = buildMap {
         put("key", Use.KEY)
         listOf("word", "contraction", "merge", "pick").forEach { put(it, Use.CLAIM) }
-        listOf("undo", "pick_up", "learn_undo", "learn_revert").forEach { put(it, Use.TAKE_BACK) }
+        listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         put("learn_fix", Use.CHANGE)
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",

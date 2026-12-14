@@ -497,10 +497,11 @@ class ProperNounsTest {
 
     @Test
     fun `the strip's middle word for a word in an identifier is what Space commits`() {
-        // LlmKeyboardService.renderSuggestions shows session.correctionOnSpace in the middle slot.
+        // LlmKeyboardService.renderSuggestions shows session.correctionOnSpace in the middle slot. A word
+        // inside an address is never corrected at all (#411): "visit.londno" stays.
         val c = TestData.corrector("en", withNames = true)
         for ((text, expected) in listOf(
-            "user_paris" to null, "visit.paris" to null, "user_pariss" to "paris", "visit.londno" to "london",
+            "user_paris" to null, "visit.paris" to null, "user_pariss" to "paris", "visit.londno" to null,
             "in paris" to "Paris", "in parsi" to "Paris",
         )) {
             val editor = Editor()

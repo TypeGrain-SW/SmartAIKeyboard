@@ -2207,20 +2207,7 @@ class LlmKeyboardService : InputMethodService() {
         text.isNotEmpty() && text.all { it == '-' || AutocorrectSession.isWordChar(it) }
 
     /** Password, e-mail, URL, number and "no suggestions" fields are typed exactly as pressed. */
-    private fun allowsCorrection(info: EditorInfo): Boolean {
-        val type = info.inputType
-        if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
-        if (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return false
-        return when (type and InputType.TYPE_MASK_VARIATION) {
-            InputType.TYPE_TEXT_VARIATION_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_URI -> false
-            else -> true
-        }
-    }
+    private fun allowsCorrection(info: EditorInfo): Boolean = FieldPrivacy.allowsCorrection(info.inputType)
 
     /** Suggestions are computed off the main thread; only the newest request is shown. */
     private fun showSuggestions(word: String) {
