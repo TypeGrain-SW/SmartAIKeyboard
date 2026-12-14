@@ -72,14 +72,126 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val model = corrector()?.personal ?: return
         val replaced = List(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }
         journal += Entry(w, model)
-        if (w.picked && w.typed.lowercase() != w.committed.lowercase() && !w.committed.contains(' ')) {
-            model.learnFix(w.typed.lowercase(), w.committed.lowercase())
-        }
+        learnPick(w, model)
         if (w.picked && replaced.singleOrNull()?.let { pickedOver(it, w) } == true) {
             // Learned by its count of kept fields: forgotten again if the user fixes it after all ([fix]).
             journal[journal.lastIndex] = Entry(w.copy(undoLearned = true), model)
         }
         if (journal.size > MAX_JOURNAL) journal.removeAt(0)
+    }
+
+    /**
+     * The user picked [w] for a word already in the text, [w.typed][CommittedWord.typed], the cursor put
+     * in it (#385). The pick is learned as a pick is, and it takes the place of that word's entry, where
+     * it is in the journal: the journal stays in the text's order, so [finish] lines it up with the text
+     * and never takes the pick for a fix by hand. The entry (of a hyphenated word, the entries of its
+     * parts, [entriesOf]) must be of the same word and sit at the word's place ([fitsAt]) by
+     * [textBefore], the text before the word ([fieldStart]: all of it, from the start of the field). A word this message did not type (an older draft, pasted text) has no
+     * such entry, and where the place cannot be told every entry stays as it is: the pick is then
+     * learned but not journaled. What the pick taught is saved at once ([onModelChanged]): with no
+     * entry, no finished message saves it.
+     *
+     * What is learned is [fix], (what the corrector checks, the picked word in the same form): of a
+     * contraction only the part before the apostrophe ([CursorWord.learnedPick]), as the corrector looks
+     * fixes up by what it checks; null learns nothing. The journal keeps the whole word, [w].
+     *
+     * [head]: for a contraction, the pick in the form typing journals it, its part before the apostrophe
+     * ("cna" -> "can" for "cna't" -> "can't"; typing journals only that part, never the ending). With no
+     * entry of the whole word, the head's entry at the word's place is replaced by [head].
+     */
+    fun onReplaced(
+        w: CommittedWord, textBefore: CharSequence, fieldStart: Boolean, fix: Pair<String, String>?, head: CommittedWord? = null,
+    ) {
+        if (!enabled) return
+        val model = corrector()?.personal ?: return
+        if (fix != null && learnChosen(fix.first, fix.second, model)) onModelChanged(model)
+        // Not from the field's start, the text's first word may be cut off. In the journal's form, as the
+        // journal's words are compared with it ([agreement]).
+        val before = journaledTokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
+        for (pick in listOfNotNull(w, head)) {
+            val word = tokens(pick.typed)
+            for (at in journal.indices) {
+                val count = entriesOf(word, at) ?: continue
+                if (!fitsAt(at, before, fieldStart)) continue
+                replaceEntries(at, count, pick, model)
+                return
+            }
+        }
+    }
+
+    /**
+     * How many entries from [at] on make up [word], the tokens of a word in the text: one for a word
+     * typing journals whole, several for a hyphenated one, whose parts typing journals one by one
+     * ("кто-тл" is "кто" and "тл"). Null when the entries there are not the word.
+     */
+    private fun entriesOf(word: List<String>, at: Int): Int? {
+        var n = 0
+        for (j in at..journal.lastIndex) {
+            val parts = tokens(journal[j].word.committed)
+            if (parts.isEmpty() || n + parts.size > word.size || parts != word.subList(n, n + parts.size)) return null
+            n += parts.size
+            if (n == word.size) return j - at + 1
+        }
+        return null
+    }
+
+    /**
+     * The [count] entries from [at] are the word [pick] was picked for: each part of a hyphenated word
+     * becomes the pick's part at its place, so the parts line up with the text as picked ones, never as
+     * fixes by hand; where the parts do not pair up one by one, the pick takes all their places.
+     */
+    private fun replaceEntries(at: Int, count: Int, pick: CommittedWord, model: PersonalModel) {
+        val typed = WORD.findAll(pick.typed).map { it.value }.toList()
+        val picked = WORD.findAll(pick.committed).map { it.value }.toList()
+        if (count > 1 && typed.size == count && picked.size == count) {
+            for (i in 0 until count) journal[at + i] = Entry(pick.copy(typed = typed[i], committed = picked[i]), model)
+            return
+        }
+        repeat(count - 1) { journal.removeAt(at + 1) }
+        journal[at] = Entry(pick, model)
+    }
+
+    /**
+     * The entry [at] is at the place of the word the cursor is in, by [before], the text's words before
+     * the word: the journal's words before the entry agree with them ([agreement]) better than at any
+     * other place in the journal, so a word typed earlier, with more typed words between it and the
+     * cursor, fits better at a later place, and so does a word pasted after the typed ones. With no
+     * typed word before it (the journal's first entry, after a draft or at the field's start), neither
+     * it nor the entry after it may be among the words before: those are typed words the cursor is past.
+     */
+    private fun fitsAt(at: Int, before: List<String>, fieldStart: Boolean): Boolean {
+        val fit = agreement(at, before, fieldStart)
+        if (fit < 0 || (0..journal.size).any { it != at && agreement(it, before, fieldStart) >= fit }) return false
+        if (fit > 0) return true
+        val words = before.toHashSet()
+        return (at..minOf(at + 1, journal.lastIndex)).none { j -> journaledTokens(journal[j].word.committed).any { it in words } }
+    }
+
+    /**
+     * How well the journal's words before its entry [at] fit [before], the text's words before the
+     * word in the journal's form ([journaledTokens]): -1 when they differ (or the text starts,
+     * [fieldStart], where the journal has more words), otherwise how many of the last ones agree.
+     */
+    private fun agreement(at: Int, before: List<String>, fieldStart: Boolean): Int {
+        var n = 0
+        for (j in at - 1 downTo 0) {
+            for (token in journaledTokens(journal[j].word.committed).asReversed()) {
+                if (n == before.size) return if (fieldStart) -1 else n
+                if (before[before.lastIndex - n] != token) return -1
+                n++
+            }
+        }
+        return n
+    }
+
+    /** A word picked from the suggestions over another one: a fix the user chose. True when it was learned. */
+    private fun learnPick(w: CommittedWord, model: PersonalModel): Boolean = w.picked && learnChosen(w.typed, w.committed, model)
+
+    /** [picked] chosen from the suggestions for [typed]: a fix the user chose. True when it was learned. */
+    private fun learnChosen(typed: String, picked: String, model: PersonalModel): Boolean {
+        if (typed.isEmpty() || typed.lowercase() == picked.lowercase() || picked.contains(' ')) return false
+        model.learnFix(typed.lowercase(), picked.lowercase())
+        return true
     }
 
     /**
@@ -367,8 +479,21 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private val COMPOUND = Regex(
             "[\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+(?:[-'’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)+",
         )
+        /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
+        private val JOURNALED = Regex(
+            "([\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)(?:['’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)*",
+        )
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
+
+        /**
+         * The words of [text] as typing journals them, where [onReplaced] lines the text up with the
+         * journal: of a word with an apostrophe only its part before the first one ("can't" -> "can",
+         * the split [CursorWord] makes), since the letters typed right after an apostrophe are glued to
+         * the word and never journaled. Used for both the text and the journal's entries, so the two
+         * stay in one form; a hyphen splits words as typing does ("кто-то" -> "кто", "то").
+         */
+        internal fun journaledTokens(text: String): List<String> = JOURNALED.findAll(text).map { it.groupValues[1].lowercase() }.toList()
 
         /** [text] has an upper-case or title-case letter. */
         internal fun hasCapital(text: String): Boolean = text.any { it.isUpperCase() || it.isTitleCase() }

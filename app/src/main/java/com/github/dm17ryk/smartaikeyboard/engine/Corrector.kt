@@ -543,7 +543,8 @@ class Corrector(
         val slipSplitTexts = slipSplitList.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
 
         // An unknown word after this context is as (un)likely as any word never seen after it.
-        val unseenContext = context?.let { config.unseenContextWeight * bigrams!!.unseenLogWeight(it) } ?: 0.0
+        val unseenAfter = context?.let { bigrams!!.unseenLogWeight(it) } ?: 0.0 // that share, logged
+        val unseenContext = config.unseenContextWeight * unseenAfter
         // A form the dictionary lacks of a word it has, with the ending that was typed (#284): the
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
@@ -624,7 +625,7 @@ class Corrector(
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 slip?.let {
-                    val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenContext), typedAsForm)
+                    val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
                     pickAutoCorrection(lower, ranked, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts)
                         .takeIf { p -> p.text == it.text }
@@ -731,6 +732,20 @@ class Corrector(
         val model = charModel ?: return floorLogProb
         return floorLogProb + minOf(0.0, model.logProb(typed) - model.logProb(neighbour.text))
     }
+
+    /**
+     * What the word before takes off [unknownWordCap] for the unknown word [typed] one slip away
+     * from [neighbour]; [unseenAfter] is the log share of words never seen after the word before.
+     * Usually [Config.unseenContextWeight] of it, as for any unknown word. When the slip is one of
+     * two identical letters typed once ([isDoubledLetterTypedOnce], #403: "корекция" for
+     * "коррекция"), all of it: the cap stands for the rarest dictionary word, which the context
+     * scores as it scores [neighbour] when the two were never seen together, so a word before no
+     * longer keeps the typo the word alone has corrected. In the context eval (#403) this moves no
+     * figure; all of it for every slip fixed 0.1 points more non-word typos in context but changed
+     * 0.5 (ru) to 1.0 (en) points more rare words.
+     */
+    private fun unseenCap(typed: String, neighbour: String, unseenAfter: Double): Double =
+        if (isDoubledLetterTypedOnce(typed, neighbour)) unseenAfter else config.unseenContextWeight * unseenAfter
 
     /**
      * The dictionary word one neighbouring key away from the typed rare dictionary word [typed] (rank
@@ -1691,6 +1706,17 @@ class Corrector(
                 typed.regionMatches(i, word, i + 1, typed.length - i)
             }
             else -> false
+        }
+
+        /**
+         * Whether [typed] is [word] with one of two identical letters in a row left out ("корекция"
+         * for "коррекция", "ocurred" for "occurred", #403), in any script.
+         */
+        internal fun isDoubledLetterTypedOnce(typed: String, word: String): Boolean {
+            if (word.length != typed.length + 1) return false
+            // Within a run of one letter, the first difference falls right after the run.
+            val i = typed.indices.firstOrNull { typed[it] != word[it] } ?: typed.length
+            return i > 0 && word[i - 1] == word[i] && typed.regionMatches(i, word, i + 1, typed.length - i)
         }
 
         /**

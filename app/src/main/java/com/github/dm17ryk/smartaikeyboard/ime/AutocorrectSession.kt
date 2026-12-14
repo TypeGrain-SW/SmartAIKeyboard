@@ -197,9 +197,18 @@ class AutocorrectSession(
      * the next key: a letter, digit or identifier character right after the period, or a slash right
      * after the colon, makes the text an abbreviation, an address or a link ("i.e.", "youtube.com",
      * "nmae.x@host", "htpp://"), and the word goes back to what was typed ([restoreBeforeMark], #370,
-     * #411). [mark]: the period or colon. [id]: its `word` event's `n`.
+     * #411). So do words just joined at a period ("не т" -> "нет.", "at e" -> "ate."): "не т.е." and
+     * "at e.g." are an abbreviation after a word (#377). [typed]: the text put back. [mark]: the period
+     * or colon. [id]: its `word` or `merge` event's `n`. [journal]: what the learner's journal then
+     * holds in place of the correction's entry: the word as typed, or each word of the text put back.
      */
-    private class CorrectedAtMark(val typed: String, val committed: String, val mark: String, val id: Int)
+    private class CorrectedAtMark(
+        val typed: String,
+        val committed: String,
+        val mark: String,
+        val id: Int,
+        val journal: List<CommittedWord> = listOf(CommittedWord(typed, typed, corrected = false, touches = null, replaces = 1, id = id)),
+    )
     private var correctedAtMark: CorrectedAtMark? = null
 
     /**
@@ -788,7 +797,7 @@ class AutocorrectSession(
         val c = if (correctable) corrector() else null
         if (!correctable) previousWords = emptyList()
 
-        if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing)) return
+        if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
         val started = System.nanoTime()
@@ -922,7 +931,7 @@ class AutocorrectSession(
         target.commit(at.typed + at.mark)
         val casing = at.typed.equals(at.committed, ignoreCase = true)
         trace(if (casing) "name_lowered" else "address_kept", listOf("n" to at.id))
-        onCommitted(CommittedWord(at.typed, at.typed, corrected = false, touches = null, replaces = 1, id = at.id))
+        at.journal.forEach(onCommitted)
     }
 
     /**
@@ -1095,7 +1104,7 @@ class AutocorrectSession(
      * Joins the word being finished with the previous one or two words when the spaces between them
      * were accidents ("пр ивет", "при в ет", "бол шое" with the space hit instead of "ь").
      */
-    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String): Boolean {
+    private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String): Boolean {
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
             // The word being typed is still in the editor as composing text, right before the cursor, as
@@ -1123,6 +1132,12 @@ class AutocorrectSession(
             undo = Undo(merged + trailing, parts.joinToString(" ") { it.asTyped } + " " + asTyped, learnWord = null)
             onCommitted(CommittedWord(parts.joinToString(" ") { it.typed } + " " + typed, merged, corrected = true, touches = null, replaces = n, id = id))
             previousWords = emptyList()
+            // "не т." + "е": the words were an abbreviation after a word, put back if a letter follows (#377).
+            if (next == PERIOD && trailing.isEmpty()) {
+                val words = parts.map { CommittedWord(it.typed, it.committed, corrected = it.committed != it.typed, touches = null, id = id) } +
+                    CommittedWord(typed, asTyped, corrected = false, touches = null, id = id)
+                correctedAtMark = CorrectedAtMark(expected, merged, PERIOD, id, journal = listOf(words[0].copy(replaces = 1)) + words.drop(1))
+            }
             return true
         }
         return false
