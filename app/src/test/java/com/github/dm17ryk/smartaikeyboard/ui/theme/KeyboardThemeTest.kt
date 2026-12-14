@@ -137,6 +137,28 @@ class KeyboardThemeTest {
     }
 
     @Test
+    fun `the long-press time is 300 ms by default, also for settings saved before it (#39)`() {
+        assertEquals(300, KeyboardStyle().longPressMs)
+        assertEquals(300, KeyboardStyle.fromMap(emptyMap()).longPressMs)
+        assertEquals(300, KeyboardStyle.fromMap(mapOf(KeyboardStyle.LONG_PRESS to "soon")).longPressMs)
+        assertEquals(150..800, KeyboardStyle.LONG_PRESS_RANGE)
+        assertEquals(50, KeyboardStyle.LONG_PRESS_STEP)
+    }
+
+    @Test
+    fun `the long-press time is saved, and a stored one off the slider goes to its nearest step (#39)`() {
+        val style = KeyboardStyle(longPressMs = 550)
+        assertEquals(style, KeyboardStyle.fromMap(style.toMap()))
+        fun loaded(raw: String) = KeyboardStyle.fromMap(mapOf(KeyboardStyle.LONG_PRESS to raw)).longPressMs
+        assertEquals(150, loaded("20"))
+        assertEquals(800, loaded("5000"))
+        assertEquals(300, loaded("310"))
+        assertEquals(350, loaded("330"))
+        // Every value the slider can stop at survives as it is.
+        for (ms in KeyboardStyle.LONG_PRESS_RANGE step KeyboardStyle.LONG_PRESS_STEP) assertEquals(ms, loaded("$ms"))
+    }
+
+    @Test
     fun `space bar strength is clamped`() {
         assertEquals(KeyboardStyle.HAPTIC_RANGE.last, KeyboardStyle.fromMap(mapOf(KeyboardStyle.SPACE_HAPTIC_PCT to "250")).spaceHapticPct)
     }

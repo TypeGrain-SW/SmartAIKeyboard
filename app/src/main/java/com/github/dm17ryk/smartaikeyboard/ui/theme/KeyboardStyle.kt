@@ -39,6 +39,12 @@ data class KeyboardStyle(
     val deleteTicks: Boolean = true,
     /** Holding Delete speeds up from letters to words to sentences (#407); off, it repeats letters only. */
     val fasterDelete: Boolean = true,
+    /**
+     * How long a key is held before it counts as a long press (#39), in ms: a letter's other characters
+     * pop up, and a held space bar starts moving the cursor. One of [LONG_PRESS_RANGE] in steps of
+     * [LONG_PRESS_STEP]; the default keeps the 300 ms the keyboard always had.
+     */
+    val longPressMs: Int = DEFAULT_LONG_PRESS_MS,
     val uppercaseLegends: Boolean = false,
     val showHints: Boolean = true,
     val keyPreview: Boolean = true,
@@ -194,6 +200,7 @@ data class KeyboardStyle(
         CURSOR_TICKS to cursorTicks.toString(),
         DELETE_TICKS to deleteTicks.toString(),
         FASTER_DELETE to fasterDelete.toString(),
+        LONG_PRESS to longPressMs.toString(),
         UPPERCASE to uppercaseLegends.toString(),
         HINTS to showHints.toString(),
         PREVIEW to keyPreview.toString(),
@@ -251,6 +258,7 @@ data class KeyboardStyle(
         const val CURSOR_TICKS = "cursor_ticks"
         const val DELETE_TICKS = "delete_ticks"
         const val FASTER_DELETE = "faster_delete"
+        const val LONG_PRESS = "long_press_ms"
         const val UPPERCASE = "uppercase_legends"
         const val HINTS = "show_hints"
         const val PREVIEW = "key_preview"
@@ -309,6 +317,18 @@ data class KeyboardStyle(
         val PHOTO_BLUR_RANGE = 0..100
         const val DEFAULT_TINT = 0xFF303030.toInt()
 
+        /** The long-press time (#39): 150 to 800 ms in steps of 50, 300 ms as before the setting. */
+        val LONG_PRESS_RANGE = 150..800
+        const val LONG_PRESS_STEP = 50
+        const val DEFAULT_LONG_PRESS_MS = 300
+
+        /** [ms] as a long-press time the slider offers: clamped to [LONG_PRESS_RANGE], to the nearest step. */
+        fun longPressStep(ms: Int): Int {
+            val from = LONG_PRESS_RANGE.first
+            val steps = ((ms.coerceIn(LONG_PRESS_RANGE) - from) / LONG_PRESS_STEP.toFloat()).roundToInt()
+            return from + steps * LONG_PRESS_STEP
+        }
+
         /** Missing or broken values fall back to the defaults. */
         fun fromMap(m: Map<String, String?>): KeyboardStyle {
             val d = KeyboardStyle()
@@ -336,6 +356,7 @@ data class KeyboardStyle(
                 cursorTicks = bool(CURSOR_TICKS, d.cursorTicks),
                 deleteTicks = bool(DELETE_TICKS, d.deleteTicks),
                 fasterDelete = bool(FASTER_DELETE, d.fasterDelete),
+                longPressMs = m[LONG_PRESS]?.toIntOrNull()?.let(::longPressStep) ?: d.longPressMs,
                 uppercaseLegends = bool(UPPERCASE, d.uppercaseLegends),
                 showHints = bool(HINTS, d.showHints),
                 keyPreview = bool(PREVIEW, d.keyPreview),
