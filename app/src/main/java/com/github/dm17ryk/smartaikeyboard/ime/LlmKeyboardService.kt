@@ -456,18 +456,25 @@ class LlmKeyboardService : InputMethodService() {
         }
         MainThreadWatch.update(false)
         watchClipboard(false)
-        mainHandler.removeCallbacks(snapshotRunnable)
-        mainHandler.removeCallbacks(clipExpiry)
-        mainHandler.removeCallbacks(clipPanelExpiry)
-        mainHandler.removeCallbacks(clipStoreExpiry)
-        mainHandler.removeCallbacks(keysCheck)
-        suggestionWorker.shutdownNow()
-        correctors.shutdown()
-        stylePanel?.destroy()
-        quickFix?.destroy()
-        translatePanel?.destroy()
-        artPanel?.destroy()
-        super.onDestroy()
+        try {
+            // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
+            // from its last text and queue the saves, so the workers and panels must still be alive.
+            super.onDestroy()
+        } finally {
+            // After the field ended: it may have posted some of these.
+            mainHandler.removeCallbacks(snapshotRunnable)
+            mainHandler.removeCallbacks(clipExpiry)
+            mainHandler.removeCallbacks(clipPanelExpiry)
+            mainHandler.removeCallbacks(clipStoreExpiry)
+            mainHandler.removeCallbacks(keysCheck)
+            suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
+            suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
+            correctors.shutdown() // the saves queued so far are still written
+            stylePanel?.destroy()
+            quickFix?.destroy()
+            translatePanel?.destroy()
+            artPanel?.destroy()
+        }
     }
 
     /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
@@ -1928,7 +1935,7 @@ class LlmKeyboardService : InputMethodService() {
         // Where letter keys sit, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
         // So the main thread never reads the files.
-        suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
+        suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
@@ -2003,8 +2010,8 @@ class LlmKeyboardService : InputMethodService() {
             return
         }
         val lang = currentLangCode()
-        suggestionWorker.execute {
-            if (suggestionGeneration.get() != generation) return@execute
+        suggestionWorker.executeOrDrop {
+            if (suggestionGeneration.get() != generation) return@executeOrDrop
             val found = emojiSearchFor(lang).find(code, emojiPrefs.recent)
             mainHandler.post {
                 if (suggestionGeneration.get() == generation) renderEmojiCode(code, found)
@@ -2222,8 +2229,8 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
-                suggestionWorker.execute {
-                    if (suggestionGeneration.get() != generation) return@execute
+                suggestionWorker.executeOrDrop {
+                    if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
                     val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }
