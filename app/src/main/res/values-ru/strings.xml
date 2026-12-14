@@ -331,4 +331,21 @@
     <string name="learned_suggest_again">Снова предлагать</string>
     <string name="learned_never_suggest_done">Оно больше не будет предлагаться. Чтобы его снова предлагали, уберите его в «Не предлагать».</string>
     <string name="learned_never_suggested_tag">не предлагается</string>
+    <!-- Круглые клавиши (#434, #435) -->
+    <string name="round_keys_hints_note">На совсем круглых клавишах только буква. Уменьшите скругление углов, и для символов появятся углы; символ по-прежнему доступен долгим нажатием.</string>
+    <string name="rim_color_heading">Цвет ободка</string>
+    <string name="rim_finish_heading">Отделка</string>
+    <string name="rim_note">Металл вокруг круглых клавиш и под ними. «Как в теме» оставляет металл темы.</string>
+    <string name="rim_theme">Как в теме</string>
+    <string name="rim_gold">Золото</string>
+    <string name="rim_silver">Серебро</string>
+    <string name="rim_copper">Медь</string>
+    <string name="rim_brass">Латунь</string>
+    <string name="rim_rose_gold">Розовое золото</string>
+    <string name="rim_black_chrome">Чёрный хром</string>
+    <string name="rim_bronze">Бронза</string>
+    <string name="rim_pewter">Олово</string>
+    <string name="rim_glossy">Глянцевый</string>
+    <string name="rim_matte">Матовый</string>
+    <string name="rim_worn">Старый</string>
 </resources>

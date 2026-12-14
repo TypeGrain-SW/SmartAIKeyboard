@@ -22,6 +22,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -85,6 +87,14 @@ class BackupContentsTest {
 
         assertEquals(before, NeverSuggest(ctx).blocked())
         assertEquals(setOf("literally", "типа", "כאילו"), NeverSuggest(ctx).words().toSet())
+    }
+
+    @Test
+    fun `the round keys' corner, height, rim color and rim finish are in the backup (#434, #435)`() {
+        val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
+        for (k in listOf(KeyboardStyle.CORNER, KeyboardStyle.DEPTH, KeyboardStyle.RIM_COLOR, KeyboardStyle.RIM_FINISH)) {
+            assertTrue(k, k in keys)
+        }
     }
 
     @Test
@@ -277,7 +287,8 @@ class BackupContentsTest {
 
     /** Settings in every kind of file, words, what was learned, and private data that must not travel. */
     private fun fillPhone() {
-        StylePrefs.save(ctx, KeyboardStyle(shape = KeyShape.entries.first { it != KeyboardStyle().shape }, heightPct = 130, hapticPct = 15))
+        StylePrefs.save(ctx, KeyboardStyle(shape = KeyShape.entries.first { it != KeyboardStyle().shape }, heightPct = 130, hapticPct = 15,
+            cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN))
         prefs(SoundPrefs.FILE).edit().putString(SoundPrefs.KEY_PROFILE, "TYPEWRITER").putInt(SoundPrefs.KEY_VOLUME, 30)
             .putBoolean(SoundPrefs.KEY_MUTE_SILENT, false).commit()
         prefs(LlmKeyboardService.TOOL_PREFS).edit().putString(LlmKeyboardService.KEY_PINNED, "STYLE,TRANSLATE")

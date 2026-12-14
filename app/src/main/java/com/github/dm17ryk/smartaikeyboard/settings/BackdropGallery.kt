@@ -73,7 +73,8 @@ internal class BackdropGallery(private val host: SettingsHost) {
     fun onStyle(s: KeyboardStyle) {
         val d = drawn
         val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical ||
-            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme
+            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme ||
+            s.rimColor != d.rimColor || s.rimFinish != d.rimFinish
         val photoChanged = d == null || s.photoZoomPct != d.photoZoomPct || s.photoXPct != d.photoXPct ||
             s.photoYPct != d.photoYPct || s.photoDimPct != d.photoDimPct || s.photoBlurPct != d.photoBlurPct ||
             s.photoTint != d.photoTint || controlsFor != BackdropPhoto.version(ctx)
@@ -154,7 +155,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
                 setTextColor(p.legend)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                 background = KeycapDrawable(p, s.shape, t.dark, density, KeyboardStyle.releaseMs(s.springPct),
-                    t.morph, s.mechanical, t.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp)
+                    t.morph, s.mechanical, s.rimColor.metal ?: t.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp, finish = s.rimFinish)
                 isClickable = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(0, ctx.dp(40), weight).apply { setMargins(ctx.dp(3), 0, ctx.dp(3), 0) })
