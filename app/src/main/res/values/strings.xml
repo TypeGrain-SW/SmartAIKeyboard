@@ -312,6 +312,11 @@
     <string name="logs_send_limit">%1$s: the relay\'s limit for today is reached, the rest go later</string>
     <string name="logs_send_failed" translatable="false">%1$s: %2$s</string>
 
+    <!-- Under the home page's "Try typing here" field, in Debug mode only (#85); values-ru and values-iw have them too -->
+    <string name="try_done">Done</string>
+    <string name="try_send_logs">Send logs</string>
+    <string name="try_buttons_note">Debug mode: Done takes the text as a sent message: the keyboard logs it and learns from it, and the field empties. Send logs sends the logs now, as on the Debug page.</string>
+
     <!-- Updates for release builds, on About and in a notification (#335); values-ru and values-iw have them too -->
     <string name="updates_title">Updates</string>
     <string name="updates_available">Typegrain %1$s is out</string>
