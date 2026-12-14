@@ -139,16 +139,21 @@ class LearningJunkTest {
     private val session = AutocorrectSession(editor) { ru }.also { s ->
         s.onCommitted = { learner.onCommitted(it) }
         s.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
+        s.rejectedHere = learner::rejectedHere
     }
 
     private fun type(s: String) {
         for (ch in s) if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
     }
 
-    /** One message: the field is cleared, the text sent. */
-    private fun send() {
+    /**
+     * One message in a field of its own: the text sent, the field closed. [readable] false: the
+     * keyboard could not read the field's text, so the learner drops its journal unlearned.
+     */
+    private fun send(readable: Boolean = true) {
         session.reset()
-        learner.finish(editor.toString())
+        learner.finish(editor.toString().takeIf { readable })
+        learner.newField()
         editor.text.setLength(0)
     }
 
@@ -259,9 +264,16 @@ class LearningJunkTest {
     /** The correction undone, the restored word picked up, and the typed word tapped in the strip. */
     private fun pickBack(): Boolean {
         session.onBackspace { editor.deleteBefore(1) } // undoes the correction
-        session.onBackspace { editor.deleteBefore(1) } // picks the restored word up
-        type("т")
+        val last = editor.toString().last()
+        session.onBackspace { editor.deleteBefore(1) } // picks the restored word up, less its last letter
+        type(last.toString()) // typed again
         return pickTyped()
+    }
+
+    /** The correction undone, and the word it restored kept with a space. */
+    private fun undoKept() {
+        session.onBackspace { editor.deleteBefore(1) }
+        type(" ")
     }
 
     @Test
@@ -282,13 +294,65 @@ class LearningJunkTest {
         assertTrue(model.fixesOf("коччит").isEmpty()) // the habit is forgotten
         assertTrue(model.boldness < bolder) // and the keyboard is gentler
         assertEquals(listOf("learn_undo"), events.filter { it.startsWith("learn_") })
+        type("не коччит ") // the same field: the correction is not made again
+        assertEquals("не коччит не коччит ", editor.toString())
         send()
-        // The next message confirms the word: picked back again, it joins the user's words.
+        // Another field: corrected again; the earlier message confirms the word, so picked back it joins the user's words.
         type("не коччит ")
+        assertEquals("не косячит ", editor.toString())
         assertTrue(pickBack())
         send()
         type("не коччит ")
         assertEquals("не коччит ", editor.toString())
+    }
+
+    @Test
+    fun `an undone correction is not made again in the same field, but is in the next one (#410)`() {
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        undoKept()
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв клавиаткрв ", editor.toString())
+        send(readable = false)
+        type("клавиаткрв ") // only one field rejected it
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `a word kept over the correction in three fields is learned and no longer corrected (#410)`() {
+        // Fields whose text cannot be read: only the count of fields can learn the word (#89 needs a use read).
+        type("клавиаткрв ")
+        undoKept()
+        send(readable = false)
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        assertFalse(pickBack())
+        type("клавиаткрв ") // a second rejection in the same field is not a second field
+        send(readable = false)
+        assertEquals(2.0, ru.personal!!.keptOverCorrectionCount("клавиаткрв"), 0.0)
+        assertFalse(ru.isKnown("клавиаткрв"))
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        undoKept() // the third field
+        assertTrue(ru.isKnown("клавиаткрв"))
+        assertEquals(WordSource.UNDO, store.get("клавиаткрв")!!.source)
+        assertEquals(0.0, ru.personal!!.keptOverCorrectionCount("клавиаткрв"), 0.0)
+        send(readable = false)
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a correction accepted in every field never counts as rejected (#410)`() {
+        repeat(3) {
+            type("клавиаткрв ")
+            assertEquals("клавиатура ", editor.toString())
+            send()
+        }
+        assertEquals(0.0, ru.personal!!.keptOverCorrectionCount("клавиаткрв"), 0.0)
+        assertFalse(ru.isKnown("клавиаткрв"))
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
     }
 
     // ------------------------------------------------------------------ words that are not words

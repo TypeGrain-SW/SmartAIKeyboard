@@ -134,6 +134,79 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `a rejected correction is blocked until the field closes, an accepted one never (#410)`() {
+        commit("привкт", "Привет", corrected = true)
+        learner.onUndone("привкт")
+        commit("тв", "та", corrected = true)
+        pickOverUndone("тв", "ты") // a third word
+        commit("клод", "кот", corrected = true)
+        pickOverUndone("клод", "кот") // the correction itself
+        assertTrue(learner.rejectedHere("Привкт", "привет"))
+        assertTrue(learner.rejectedHere("тв", "та"))
+        assertFalse(learner.rejectedHere("клод", "кот"))
+        assertFalse(learner.rejectedHere("тв", "ты"))
+        learner.finish("привкт ты кот") // a message sent: still the same field
+        assertTrue(learner.rejectedHere("привкт", "привет"))
+        learner.newField()
+        assertFalse(learner.rejectedHere("привкт", "привет"))
+        assertFalse(learner.rejectedHere("тв", "та"))
+    }
+
+    @Test
+    fun `nothing is blocked or counted while learning is off (#410)`() {
+        commit("привкт", "привет", corrected = true)
+        learner.enabled = false
+        learner.onUndone("привкт")
+        assertFalse(learner.rejectedHere("привкт", "привет"))
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
+    }
+
+    @Test
+    fun `the typed word kept over its correction counts once a field, and joins the user's words in the third (#410)`() {
+        val saved = ArrayList<PersonalModel>()
+        learner.onModelChanged = { saved += it }
+        repeat(FinalEditLearner.KEPT_FIELDS_TO_LEARN.toInt() - 1) {
+            commit("привкт", "привет", corrected = true)
+            learner.onUndone("привкт")
+            commit("привкт", "привет", corrected = true)
+            pickOverUndone("привкт", "привкт") // again in the same field
+            learner.finish(null)
+            learner.newField()
+        }
+        assertEquals(2.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        assertFalse(ru.isKnown("привкт"))
+        assertTrue(saved.isNotEmpty()) // saved at once, whatever happens to the message
+        val events = ArrayList<Map<String, Any?>>()
+        learner.trace = { e, fields -> if (e == "learn_undo") events += fields.toMap() }
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(ru.isKnown("привкт"))
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        assertEquals(3.0, events.single()["kept"])
+        assertEquals(true, events.single()["added"])
+    }
+
+    @Test
+    fun `a third word picked over a correction is not counted as keeping the typed word (#410)`() {
+        repeat(4) {
+            commit("тв", "та", corrected = true)
+            pickOverUndone("тв", "ты")
+            learner.newField()
+        }
+        assertEquals(0.0, model.keptOverCorrectionCount("тв"), 0.0)
+        assertFalse("тв" in ru.learnedWords())
+    }
+
+    @Test
+    fun `fixing the typed word by hand starts its count of kept fields again (#410)`() {
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт")
+        assertEquals(1.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        learner.finish("привет") // the restored word edited after all
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
+    }
+
+    @Test
     fun `a word learned by an undo is forgotten when the user replaces it`() {
         commit("клавиаткрв", "клавиатуры", corrected = true)
         ru.addUserWord("клавиаткрв") // what the session does once the restored word is kept
@@ -418,6 +491,7 @@ class PersonalLearningTest {
         model.learnWord("клод", "ты")
         model.learnFix("тв", "ты")
         model.learnRejectedCorrection()
+        model.learnKeptOverCorrection("привкт")
         repeat(20) { model.learnTouch('т', Touch(0.2f, -0.1f)) }
         val text = StringBuilder().also { model.save(it) }.toString()
         val loaded = PersonalModel.load("ru", text.reader().buffered())
@@ -425,6 +499,7 @@ class PersonalLearningTest {
         assertTrue(loaded.pairBonus("клод", "ты") > 0)
         assertEquals(setOf("ты"), loaded.fixesOf("тв"))
         assertEquals(model.boldness, loaded.boldness, 0.0)
+        assertEquals(1.0, loaded.keptOverCorrectionCount("привкт"), 0.0)
         assertEquals(0.2, loaded.touchOffset('т')!!.first, 0.001)
         assertNotEquals(1.0, loaded.confusionFactor('ы', 'в'))
     }

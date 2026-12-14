@@ -49,7 +49,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
 
     /** False in private fields: nothing is journaled or learned. */
     var enabled: Boolean = true
-        set(value) { field = value; if (!value) journal.clear() }
+        set(value) { field = value; if (!value) { journal.clear(); newField() } }
 
     /** Receives what was learned (debug mode): an event name and its fields. */
     var trace: (event: String, fields: List<Pair<String, Any?>>) -> Unit = { _, _ -> }
@@ -88,9 +88,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     private fun pickedOver(undone: Entry, picked: CommittedWord) {
         val u = undone.word
         if (!u.corrected || picked.committed.lowercase() == u.committed.lowercase()) return
-        undone.model.learnRejectedCorrection(u.typed.lowercase(), u.committed.lowercase())
+        val typed = u.typed.lowercase()
+        // Only the word as typed counts as the user's word; a third word means the typed one was a typo too.
+        val kept = picked.committed.lowercase() == typed
         // The same event as an undo kept: the learner dropped the word the undo took back.
-        trace("learn_undo", listOf("restored" to u.typed, "learned" to picked.committed.takeIf { picked.pickLearned }))
+        rejected(undone, kept, picked.pickLearned, WordSource.PICKED, listOf("restored" to u.typed, "learned" to picked.committed.takeIf { picked.pickLearned }))
     }
 
     /**
@@ -100,13 +102,63 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     fun onUndone(restored: String, learned: String? = null) {
         if (!enabled) return
         val last = journal.removeLastOrNull() ?: return
-        last.model.learnRejectedCorrection(last.word.typed.lowercase(), last.word.committed.lowercase())
         restored.split(' ').filter { it.isNotEmpty() }.forEach { token ->
             val undoLearned = learned != null && token.lowercase() == learned.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
             journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
         }
-        trace("learn_undo", listOf("restored" to restored, "learned" to learned))
+        // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
+        val kept = restored.lowercase() == last.word.typed.lowercase()
+        rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
+    }
+
+    /**
+     * Corrections the user rejected in this field, typed -> corrected in lower case: not made again
+     * until the field closes ([newField], #410). Learned only while learning is on, like everything else.
+     */
+    private val rejectedHere = HashSet<Pair<String, String>>()
+
+    /** Typed words already counted as kept over a correction in this field: (language, word). */
+    private val keptHere = HashSet<Pair<String, String>>()
+
+    /** The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. */
+    fun rejectedHere(typed: String, corrected: String): Boolean = (typed.lowercase() to corrected.lowercase()) in rejectedHere
+
+    /** Another field: the corrections rejected in the last one may be made again. */
+    fun newField() {
+        rejectedHere.clear()
+        keptHere.clear()
+    }
+
+    /**
+     * The correction in [undone] was rejected (undone and kept, or another word picked over it): the
+     * keyboard becomes gentler, forgets a habit of that fix, and does not make it again in this field.
+     * [kept]: the user kept the word as typed, counted once a field; in the [KEPT_FIELDS_TO_LEARN]th field
+     * the word joins the user's words ([source]), so it is no longer corrected at all. Traced as
+     * `learn_undo` with [fields].
+     */
+    private fun rejected(undone: Entry, kept: Boolean, learnedNow: Boolean, source: WordSource, fields: List<Pair<String, Any?>>) {
+        val model = undone.model
+        val typed = undone.word.typed.lowercase()
+        val corrected = undone.word.committed.lowercase()
+        model.learnRejectedCorrection(typed, corrected)
+        rejectedHere += typed to corrected
+        var count: Double? = null
+        var added = false
+        if (kept && learnedNow) {
+            // The undo or the pick has just added it (confirmed by an earlier message, #89): nothing left to count.
+            if (model.keptOverCorrectionCount(typed) > 0) { model.forgetKeptOverCorrection(typed); onModelChanged(model) }
+        } else if (kept && keptHere.add(model.lang to typed)) {
+            val n = model.learnKeptOverCorrection(typed)
+            count = n
+            val c = dictionaryOf(undone)
+            if (n >= KEPT_FIELDS_TO_LEARN && c != null && LearnRule.looksLikeWord(typed)) {
+                added = c.addUserWord(typed, source)
+                if (added) model.forgetKeptOverCorrection(typed)
+            }
+            onModelChanged(model)
+        }
+        trace("learn_undo", fields + listOf("kept" to count, "added" to added.takeIf { count != null }))
     }
 
     /**
@@ -290,6 +342,12 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private const val CONTEXT_WINDOW = 64
         /** An unknown word kept as typed this many times becomes one of the user's words. */
         const val AUTO_LEARN_COUNT = 3.0
+        /**
+         * A word the user keeps over the keyboard's correction in this many fields joins their words, so
+         * it is no longer corrected (#410): an earlier message's use usually confirms it sooner ([LearnRule]),
+         * this also counts when the field's text could not be read.
+         */
+        const val KEPT_FIELDS_TO_LEARN = 3.0
 
         /**
          * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits
