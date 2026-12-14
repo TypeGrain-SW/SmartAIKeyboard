@@ -1056,6 +1056,8 @@ class AutocorrectSession(
             )
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
             val merged = c.tryMerge(parts.map { it.typed } + typed, context) ?: continue
+            // The user undid this very merge in this field (#410): the words stay apart.
+            if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
             trace("merge", listOf("parts" to (parts.map { it.typed } + typed), "context" to context, "merged" to merged, "n" to id))
             target.setComposing("")
@@ -1088,6 +1090,8 @@ class AutocorrectSession(
         if (first.isEmpty()) return false
         val word = c.hyphenWord(listOf(first, typed)) ?: return false
         val original = first + head.last() + typed
+        // The user undid this very join in this field (#410): the dash stays.
+        if (rejectedHere(original, word)) return false
         val id = takeWordId()
         trace("dash_join", listOf("typed" to original, "joined" to word, "n" to id))
         target.setComposing("")

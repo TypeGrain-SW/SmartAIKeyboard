@@ -75,7 +75,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (w.picked && w.typed.lowercase() != w.committed.lowercase() && !w.committed.contains(' ')) {
             model.learnFix(w.typed.lowercase(), w.committed.lowercase())
         }
-        if (w.picked) replaced.singleOrNull()?.let { pickedOver(it, w) }
+        if (w.picked && replaced.singleOrNull()?.let { pickedOver(it, w) } == true) {
+            // Learned by its count of kept fields: forgotten again if the user fixes it after all ([fix]).
+            journal[journal.lastIndex] = Entry(w.copy(undoLearned = true), model)
+        }
         if (journal.size > MAX_JOURNAL) journal.removeAt(0)
     }
 
@@ -83,16 +86,17 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * The user undid an auto-correction, picked the restored word up and tapped [picked] in the strip
      * in its place ([CommittedWord.replaces], #410). Unless [picked] is the correction itself, the
      * correction was rejected, as an undo kept rejects it ([onUndone]): when [picked] is the word as
-     * typed, and when it is a third word (whose fix [onCommitted] learns).
+     * typed, and when it is a third word (whose fix [onCommitted] learns). Returns whether this added
+     * the typed word to the user's words ([rejected]).
      */
-    private fun pickedOver(undone: Entry, picked: CommittedWord) {
+    private fun pickedOver(undone: Entry, picked: CommittedWord): Boolean {
         val u = undone.word
-        if (!u.corrected || picked.committed.lowercase() == u.committed.lowercase()) return
+        if (!u.corrected || picked.committed.lowercase() == u.committed.lowercase()) return false
         val typed = u.typed.lowercase()
         // Only the word as typed counts as the user's word; a third word means the typed one was a typo too.
         val kept = picked.committed.lowercase() == typed
         // The same event as an undo kept: the learner dropped the word the undo took back.
-        rejected(undone, kept, picked.pickLearned, WordSource.PICKED, listOf("restored" to u.typed, "learned" to picked.committed.takeIf { picked.pickLearned }))
+        return rejected(undone, kept, picked.pickLearned, WordSource.PICKED, listOf("restored" to u.typed, "learned" to picked.committed.takeIf { picked.pickLearned }))
     }
 
     /**
@@ -102,14 +106,16 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     fun onUndone(restored: String, learned: String? = null) {
         if (!enabled) return
         val last = journal.removeLastOrNull() ?: return
+        // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
+        val kept = restored.lowercase() == last.word.typed.lowercase()
+        val addedNow = rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
+        // Learned by the undo or by its count of kept fields: forgotten again if the user fixes it after all ([fix]).
+        val learnedWord = learned ?: last.word.typed.takeIf { addedNow }
         restored.split(' ').filter { it.isNotEmpty() }.forEach { token ->
-            val undoLearned = learned != null && token.lowercase() == learned.lowercase()
+            val undoLearned = learnedWord != null && token.lowercase() == learnedWord.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
             journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
         }
-        // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
-        val kept = restored.lowercase() == last.word.typed.lowercase()
-        rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
     }
 
     /**
@@ -134,10 +140,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * The correction in [undone] was rejected (undone and kept, or another word picked over it): the
      * keyboard becomes gentler, forgets a habit of that fix, and does not make it again in this field.
      * [kept]: the user kept the word as typed, counted once a field; in the [KEPT_FIELDS_TO_LEARN]th field
-     * the word joins the user's words ([source]), so it is no longer corrected at all. Traced as
-     * `learn_undo` with [fields].
+     * the word joins the user's words ([source]), so it is no longer corrected at all. Only a word
+     * counts: a merge or a dash join put back is several words. Traced as `learn_undo` with [fields].
+     * Returns whether the word joined the user's words; it is learned in use, as an undo learns it.
      */
-    private fun rejected(undone: Entry, kept: Boolean, learnedNow: Boolean, source: WordSource, fields: List<Pair<String, Any?>>) {
+    private fun rejected(undone: Entry, kept: Boolean, learnedNow: Boolean, source: WordSource, fields: List<Pair<String, Any?>>): Boolean {
         val model = undone.model
         val typed = undone.word.typed.lowercase()
         val corrected = undone.word.committed.lowercase()
@@ -145,20 +152,22 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         rejectedHere += typed to corrected
         var count: Double? = null
         var added = false
-        if (kept && learnedNow) {
+        val keptWord = kept && LearnRule.looksLikeWord(typed)
+        if (keptWord && learnedNow) {
             // The undo or the pick has just added it (confirmed by an earlier message, #89): nothing left to count.
             if (model.keptOverCorrectionCount(typed) > 0) { model.forgetKeptOverCorrection(typed); onModelChanged(model) }
-        } else if (kept && keptHere.add(model.lang to typed)) {
+        } else if (keptWord && keptHere.add(model.lang to typed)) {
             val n = model.learnKeptOverCorrection(typed)
             count = n
             val c = dictionaryOf(undone)
-            if (n >= KEPT_FIELDS_TO_LEARN && c != null && LearnRule.looksLikeWord(typed)) {
-                added = c.addUserWord(typed, source)
+            if (n >= KEPT_FIELDS_TO_LEARN && c != null) {
+                added = c.addUserWord(typed, source, inUse = true)
                 if (added) model.forgetKeptOverCorrection(typed)
             }
             onModelChanged(model)
         }
         trace("learn_undo", fields + listOf("kept" to count, "added" to added.takeIf { count != null }))
+        return added
     }
 
     /**

@@ -186,6 +186,45 @@ class PersonalLearningTest {
         assertEquals(true, events.single()["added"])
     }
 
+    /** Two fields whose text could not be read, each with the correction of "привкт" undone and kept. */
+    private fun keptInTwoUnreadFields() = repeat(2) {
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт")
+        learner.finish(null)
+        learner.newField()
+    }
+
+    @Test
+    fun `a word an undo learned by its count of kept fields is forgotten when the user fixes it after all (#410)`() {
+        keptInTwoUnreadFields()
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт", learned = null) // the session did not add it: no earlier message confirmed it
+        assertTrue(ru.isKnown("привкт")) // the third field added it
+        learner.finish("привет") // the restored typo fixed by hand
+        assertFalse(ru.isKnown("привкт"))
+    }
+
+    @Test
+    fun `a word a pick back learned by its count of kept fields is forgotten when the user fixes it after all (#410)`() {
+        keptInTwoUnreadFields()
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(ru.isKnown("привкт"))
+        learner.finish("привет")
+        assertFalse(ru.isKnown("привкт"))
+    }
+
+    @Test
+    fun `a merge or a dash join put back is not counted as a kept word (#410)`() {
+        repeat(3) {
+            commit("пр ивет", "привет", corrected = true)
+            learner.onUndone("пр ивет")
+            assertTrue(learner.rejectedHere("пр ивет", "привет"))
+            learner.newField()
+        }
+        assertEquals(0.0, model.keptOverCorrectionCount("пр ивет"), 0.0)
+    }
+
     @Test
     fun `a third word picked over a correction is not counted as keeping the typed word (#410)`() {
         repeat(4) {

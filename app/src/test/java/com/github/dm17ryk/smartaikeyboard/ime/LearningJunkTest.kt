@@ -343,6 +343,40 @@ class LearningJunkTest {
     }
 
     @Test
+    fun `an undone merge of words split by a space is not made again in the same field (#410)`() {
+        type("пр ивет ")
+        assertEquals("привет ", editor.toString())
+        undoKept()
+        assertEquals("пр ивет ", editor.toString())
+        type("пр ивет ")
+        assertEquals("пр ивет пр ивет ", editor.toString())
+        send()
+        type("пр ивет ") // another field
+        assertEquals("привет ", editor.toString())
+    }
+
+    @Test
+    fun `an undone join of words across a wrong dash is not made again in the same field (#410)`() {
+        /** Types [s], a dash as punctuation. */
+        fun typeDashed(s: String) {
+            for (ch in s) when (ch) {
+                ' ' -> session.onSpace()
+                '–' -> session.onSeparator("–")
+                else -> session.onLetter(ch.toString())
+            }
+        }
+        typeDashed("он кто–то ")
+        assertEquals("он кто-то ", editor.toString())
+        undoKept()
+        assertEquals("он кто–то ", editor.toString())
+        typeDashed("кто–то ")
+        assertEquals("он кто–то кто–то ", editor.toString())
+        send()
+        typeDashed("он кто–то ") // another field
+        assertEquals("он кто-то ", editor.toString())
+    }
+
+    @Test
     fun `a correction accepted in every field never counts as rejected (#410)`() {
         repeat(3) {
             type("клавиаткрв ")
