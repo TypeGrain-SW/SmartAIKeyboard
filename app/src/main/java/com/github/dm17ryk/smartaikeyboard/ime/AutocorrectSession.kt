@@ -144,9 +144,16 @@ class AutocorrectSession(
      * A finished word followed by exactly one space: what was typed (in one alphabet, as checked) and
      * what ended up in the editor. [asTyped]: the very letters typed, in the alphabets they were typed
      * in, which an undo of its correction puts back (#381). [late]: it was finished while the corrector
-     * loaded, and waits to be checked ([checkLate], #285).
+     * loaded, and waits to be checked ([checkLate], #285). [spaceTouch]: where the space press after it
+     * landed on the space bar, null when not known; kept for the merge (#304), which does not use it yet.
      */
-    private data class Previous(val typed: String, val committed: String, val late: Late? = null, val asTyped: String = typed)
+    private data class Previous(
+        val typed: String,
+        val committed: String,
+        val late: Late? = null,
+        val asTyped: String = typed,
+        val spaceTouch: Touch? = null,
+    )
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
@@ -411,11 +418,21 @@ class AutocorrectSession(
     fun learnTypedPick(): Boolean =
         learningEnabled && correctionEnabled && word.isNotEmpty() && !attached && learnConfirmed(currentWord, WordSource.PICKED)
 
-    fun onSpace() {
+    /**
+     * Where the space presses after the previous words landed ([onSpace]), oldest first; null for one
+     * not known. Only kept for now (#304): nothing reads them but the tests.
+     */
+    internal fun previousSpaceTouches(): List<Touch?> = previousWords.map { it.spaceTouch }
+
+    /**
+     * Space. [touch]: where a plain tap landed on the space bar, from its centre, in letter-key widths
+     * (#304); null for a press without one (a hold, a hardware key, the tests).
+     */
+    fun onSpace(touch: Touch? = null) {
         keepRestored()
         spaceDue = false
         colonTook = 0
-        finishWord(" ")
+        finishWord(" ", spaceTouch = touch)
     }
 
     /**
@@ -735,8 +752,9 @@ class AutocorrectSession(
      * Finishes the word being typed and commits it with [trailing]. [apostrophe]: the word ends at
      * this apostrophe, so its correction waits for what follows ([head]). [next]: the space or
      * punctuation that ends the word, which may make it part of an emoticon still being typed.
+     * [spaceTouch]: where the space that ends it landed ([onSpace]), kept with the word ([Previous]).
      */
-    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing) {
+    private fun finishWord(trailing: String, apostrophe: String? = null, next: String = trailing, spaceTouch: Touch? = null) {
         val dashed = wordBeforeDash
         wordBeforeDash = null
         lastFinished = null
@@ -827,7 +845,7 @@ class AutocorrectSession(
         undo = if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null
         // A word of an address is never merged with the words before it either.
         val mergeable = trailing == " " && correctable && !address
-        previousWords = if (mergeable) (previousWords + Previous(typed, out, late, asTyped)).takeLast(MAX_MERGED - 1) else emptyList()
+        previousWords = if (mergeable) (previousWords + Previous(typed, out, late, asTyped, spaceTouch)).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
@@ -992,7 +1010,7 @@ class AutocorrectSession(
             if (run.drop(i + 1).all { it.late != null }) {
                 onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id))
             }
-            checked += Previous(p.typed, out, asTyped = p.asTyped)
+            checked += p.copy(committed = out, late = null)
         }
         previousWords = checked
         val from = checked.indices.firstOrNull { checked[it].committed != run[it].committed } ?: return null

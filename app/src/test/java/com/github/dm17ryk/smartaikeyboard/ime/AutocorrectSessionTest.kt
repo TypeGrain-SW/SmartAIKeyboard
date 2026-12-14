@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -689,6 +690,45 @@ class AutocorrectSessionTest {
         val session = AutocorrectSession(english) { en }
         for (ch in "No o e ") if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
         assertEquals("No one ", english.toString())
+    }
+
+    @Test
+    fun `the space bar's touch point is kept with the word it ends (#304)`() {
+        val first = Touch(0.4f, -0.6f)
+        val second = Touch(-1.1f, 0.2f)
+        fun word(w: String) = w.forEach { session.onLetter(it.toString()) }
+        word("мама")
+        session.onSpace(first)
+        word("мыла")
+        session.onSpace(second)
+        assertEquals("мама мыла ", editor.toString())
+        assertEquals(listOf(first, second), session.previousSpaceTouches())
+        word("раму")
+        session.onSpace() // a space without a touch
+        assertEquals(listOf(second, null), session.previousSpaceTouches())
+    }
+
+    @Test
+    fun `a space with a touch commits exactly what one without does (#304)`() {
+        val texts = mapOf(
+            "ru" to listOf("при в ет как дела ", "мне на до идти ", "првиет друг ", "бол шое спасибо "),
+            "en" to listOf("a e ", "No o e ", "you r house ", "teh cat sat "),
+            "he" to listOf("א מה שלום ", "של ום לך "),
+        )
+        val touches = listOf(Touch(0f, 0f), Touch(0.3f, -0.7f), Touch(-2f, 0.4f))
+        for ((lang, lines) in texts) {
+            val corrector = TestData.corrector(lang)
+            for (line in lines) {
+                fun typeWith(touch: (Int) -> Touch?): String {
+                    val out = FakeEditor()
+                    val s = AutocorrectSession(out) { corrector }
+                    var spaces = 0
+                    for (ch in line) if (ch == ' ') s.onSpace(touch(spaces++)) else s.onLetter(ch.toString())
+                    return out.toString()
+                }
+                assertEquals("$lang: $line", typeWith { null }, typeWith { touches[it % touches.size] })
+            }
+        }
     }
 
     @Test
