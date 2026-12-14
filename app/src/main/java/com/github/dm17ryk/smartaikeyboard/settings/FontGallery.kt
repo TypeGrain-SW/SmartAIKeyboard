@@ -97,7 +97,7 @@ internal class FontGallery(private val host: SettingsHost) {
     private fun draw(s: KeyboardStyle, marks: Boolean) {
         val d = drawn
         if (d == null || s.theme != d.theme || s.shape != d.shape || s.mechanical != d.mechanical ||
-            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp) {
+            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.metal != d.metal || s.rimFinish != d.rimFinish) {
             render(s)
         } else if (marks || s.font != d.font || s.legendWeight != d.legendWeight) {
             drawn = s
@@ -135,7 +135,7 @@ internal class FontGallery(private val host: SettingsHost) {
                 setTextColor(t.letter.legend)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
                 background = KeycapDrawable(t.letter, s.shape, t.dark, density, KeyboardStyle.releaseMs(s.springPct),
-                    t.morph, s.mechanical, t.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp)
+                    t.morph, s.mechanical, s.metal, cornerRatio = s.cornerRatio, depthDp = s.depthDp, finish = s.rimFinish)
                 isClickable = false
             }
         }

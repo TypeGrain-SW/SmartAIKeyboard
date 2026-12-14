@@ -302,4 +302,21 @@
     <string name="backup_error_newer">הגיבוי הזה נוצר בגרסה חדשה יותר של Typegrain. עדכנו את האפליקציה ואז שחזרו אותו. שום דבר לא השתנה.</string>
     <string name="backup_error_not_written">לא ניתן היה לכתוב את השחזור, ולכן הכול הוחזר למצבו הקודם.</string>
     <string name="backup_error_read">לא ניתן לקרוא את הקובץ. שום דבר לא השתנה.</string>
+    <!-- מקשים עגולים (#434, #435) -->
+    <string name="round_keys_hints_note">על מקשים עגולים לגמרי מופיעה רק האות. הקטינו את עיגול הפינות כדי שיהיו להם פינות לסמלים; הסמל עדיין זמין בלחיצה ארוכה.</string>
+    <string name="rim_color_heading">צבע המסגרת</string>
+    <string name="rim_finish_heading">גימור המסגרת</string>
+    <string name="rim_note">המתכת שמסביב למקשים העגולים ומתחתיהם. \"לפי ערכת הנושא\" שומר על המתכת של ערכת הנושא.</string>
+    <string name="rim_theme">לפי ערכת הנושא</string>
+    <string name="rim_gold">זהב</string>
+    <string name="rim_silver">כסף</string>
+    <string name="rim_copper">נחושת</string>
+    <string name="rim_brass">פליז</string>
+    <string name="rim_rose_gold">זהב ורוד</string>
+    <string name="rim_black_chrome">כרום שחור</string>
+    <string name="rim_bronze">ארד</string>
+    <string name="rim_pewter">בדיל</string>
+    <string name="rim_glossy">מבריק</string>
+    <string name="rim_matte">מט</string>
+    <string name="rim_worn">ישן</string>
 </resources>
