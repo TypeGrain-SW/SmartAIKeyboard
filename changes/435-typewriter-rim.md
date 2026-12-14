@@ -2,11 +2,9 @@ title: Rim color and rim finish for round keys
 issue: 435
 events: settings_keys
 ---
-Round keys (Typewriter and Antique) get a rim color and a rim finish on the Keys & look page.
-Colors: Theme, Gold, Silver, Copper, Brass, Rose gold, Black chrome, Bronze and Pewter.
-Finishes: Theme, Glossy (a mirror band), Matte (brushed) and Worn (tarnish and patina, different on each key).
+Round keys (Typewriter and Antique) get a rim color (Gold, Silver, Copper, Brass, Rose gold, Black chrome, Bronze, Pewter) and a rim finish (Glossy, Matte, Worn) on the Keys & look page.
 Theme keeps the theme's own metal, so nothing changes until you pick one. The pickers show only for round shapes.
-The legends sit on the key's solid face inside the rim (with a background's glass keys too), so the rim's color and finish do not change how they read.
+The legends sit on the key's solid face inside the rim (with a background's glass keys too), so the rim does not change how they read.
 
 Test:
 - Pick Antique, then Gold and Glossy, then Copper and Worn.

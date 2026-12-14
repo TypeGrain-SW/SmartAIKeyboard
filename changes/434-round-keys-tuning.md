@@ -2,8 +2,7 @@ title: Round keys take the corner and 3D height sliders
 issue: 434
 events: settings_keys
 ---
-Typewriter and Antique keys now follow Corner rounding and 3D height like the other shapes.
-Full rounding is today's round key; lower values make a rounded square, and 3D height sets the metal wall under the cap.
+Typewriter and Antique keys now follow Corner rounding and 3D height: lower rounding makes a rounded square, and 3D height sets the metal wall.
 Realistic mechanical keycaps and corner hints work on round keys too: hints show once the corners are rounded less than 80%.
 At the shape's own values the keys look exactly as before, and "Reset to the shape's own" brings them back.
 
