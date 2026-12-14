@@ -40,7 +40,7 @@ fun vibrationPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Tick while moving the cursor", style.cursorTicks) { host.update(host.style.copy(cursorTicks = it)) })
         addView(ctx.note("Hold the space bar and slide to feel a light tick for each character or line the cursor moves."))
         addView(ctx.switch("Tick while deleting", style.deleteTicks) { host.update(host.style.copy(deleteTicks = it)) })
-        addView(ctx.note("Hold Delete, or slide left on it to select words to delete. With Shift on, Delete deletes forward."))
+        addView(ctx.note("Hold Delete, or slide left on it to select words to delete, or up for sentences. With Shift on, Delete deletes forward."))
     }
     return PageContent(root)
 }
@@ -54,6 +54,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addCapitalizeNames(ctx)
         addView(ctx.switch("Double space types a period", style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
         addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
+        addFasterDelete(host)
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
         addLongPressByUse(ctx)
         addSpaceKeys(host)
@@ -64,6 +65,13 @@ fun typingPage(host: SettingsHost): PageContent {
         addToolbar(ctx)
     }
     return PageContent(root)
+}
+
+/** A held Delete speeds up from letters to words to sentences (#407); the keyboard reads it at each press. */
+private fun LinearLayout.addFasterDelete(host: SettingsHost) {
+    val ctx = host.activity
+    addView(ctx.switch(ctx.getString(R.string.faster_delete), host.style.fasterDelete) { host.update(host.style.copy(fasterDelete = it)) })
+    addView(ctx.note(ctx.getString(R.string.faster_delete_note)))
 }
 
 /** Proper nouns get their capital letter (#370); the keyboard reads it each time it shows. */
