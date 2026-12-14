@@ -20,7 +20,7 @@
 
 Typegrain is a keyboard for every language, like any other keyboard on your phone. English, Russian and Hebrew are the first languages with their own keys and dictionaries, and more are on the way.
 
-Typing, autocorrect and learning all run **on the phone**. There is no account, and no cloud service of ours unless you send a crash report. What you type stays on the phone.
+Typing, autocorrect and learning all run **on the phone**. There is no account, and no cloud service of ours unless you send a crash report or feedback, or turn on the opt-in typing logs. What you type stays on the phone.
 The app is free, and its source code is public under the [PolyForm Noncommercial License](LICENSE): free for personal and other noncommercial use, while commercial use needs a [license from the author](COMMERCIAL.md). It is headed for Google Play.
 
 **[Install guide](docs/install-guide.md)** · **[Wiki](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki)** · **[First steps](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/First-steps)** · **[Report a problem](#report-a-problem)** · **[Roadmap](https://github.com/TypeGrain-SW/SmartAIKeyboard/milestones)**
@@ -28,25 +28,29 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 ## Highlights
 
 **Typing**
-- Autocorrect with four levels: Off, Gentle, Normal and Strong. It looks at the words around the typo, puts back hyphens ("ктото" becomes "кто-то") and writes known abbreviations in their usual form (usa becomes USA).
-- Press **Delete** right after a correction to get back what you typed. The keyboard then keeps your word.
-- Suggestions above the keys, including whole phrases and an emoji for the word you type.
-- **Swipe the space bar** left or right to change the language. **Hold the space bar and slide** to move the cursor.
-- **Slide left on Delete** to select whole words and delete them on release. **Shift + Delete** deletes forward.
+- Autocorrect with four levels: Off, Gentle, Normal and Strong. It looks at the words around the typo, puts back hyphens ("ктото" becomes "кто-то") and missed spaces, writes known abbreviations in their usual form (usa becomes USA) and gives names their capital letter (paris becomes Paris).
+- Press **Delete** right after a correction to get back what you typed. That correction is not made again in the same field.
+- Suggestions above the keys, including whole phrases, an emoji for the word you type, and suggestions for any word you tap into. Emoticons and emoji offer each other: `:)` gives 🙂.
+- **Swipe the space bar** left or right to change the language. **Hold the space bar and slide** to move the cursor, sideways or up and down between lines.
+- **Slide left on Delete** to select whole words, or up for whole sentences; they go on release. Holding Delete speeds up from letters to words to sentences. **Shift + Delete** deletes forward.
+- **Undo** and **Redo** at the end of the toolbar, in every app.
+- The comma and period keys beside the space bar can each be turned off. Long press can put the option you pick most first.
 - The keyboard opens in the language you last used in each app.
 - Number, phone and date fields open a digit pad.
-- Password, e-mail and web address fields are never corrected.
+- Password, e-mail and web address fields are never corrected, and neither are e-mail addresses and links typed anywhere.
 
 **Learning on the phone**
-- Learns your words, the typos you make and where your finger lands on each key.
+- Learns your words, the typos you make and where your finger lands on each key. A new word is learned only once it comes up again, never junk.
 - The **Learned words** page shows every learned word and where it came from. Edit, keep, delete or restore a word, or add your own.
 - Nothing is learned in password or private fields.
 - An **Incognito** switch, in the tools panel or Settings > Typing: while it is on, nothing you type is learned or remembered in any field, and new copies stay out of the clipboard history.
+- **Backup and restore** saves your settings and words to a file you keep, with an optional password, and brings them back on a new phone.
 
 **Tools above the keys**
-- A toolbar with your pinned tools and a grid button for all of them: Fix & style, Translate, Clipboard, Edit text, Next language, Emoji, Settings, One-handed, Incognito, Picture to art and Draw me.
+- A toolbar with your pinned tools and a grid button for all of them: Fix & style, Translate, Fix errors, Punctuation, Clipboard, Edit text, Next language, Emoji, Settings, One-handed, Incognito, Picture to art and Draw me. Drag the dots at its left end to resize the keyboard.
 - **Translate:** pick From and To, or let Detect find the language. Translation runs on the phone with Google ML Kit language packs, or with the optional on-device AI model for other languages. For fun, To also offers Morse code, Braille, runes, upside-down text, ASCII-art banners and more.
-- **Fix & style:** fix spelling and punctuation, or rewrite the text in another tone (Formal, Casual, Literary, Gen Z and more) or a playful slang. It runs on the optional on-device AI model.
+- **Fix & style:** fix spelling and punctuation, rewrite the text in another tone (Formal, Casual, Literary, Gen Z and more) or a playful slang or verse, or give your own instruction. **Fix errors** and **Punctuation** also work in one tap from the toolbar.
+- **On-device AI:** Gemma by default, or a model you pick from a catalogue of Hugging Face models or add as a GGUF file. It is optional and runs on the phone.
 - **Picture to art:** turns a photo into Braille, classic or block text art.
 - **Draw me:** type "draw me a cat" and get a picture made of text.
 - **Clipboard history:** copied texts as cards. Tap to paste, pin the ones you want to keep. The last copied text also waits on the toolbar for a one-tap paste.
@@ -55,9 +59,9 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - **One-handed mode:** narrower keys at the left or right edge.
 
 **Look and feel**
-- More than 80 themes in 14 collections, plus Material You, which follows your wallpaper colors.
+- More than 80 themes in 14 collections, each with a light and a dark side, in System, Light, Dark or AMOLED mode, plus Material You, which follows your wallpaper colors.
 - A background behind the keys: wood, metal, leather, moods, or your own photo.
-- Mechanical keycaps in 17 shapes, keyboard cases, 25 fonts for the letters, and sliders for key height, width, rounding and spacing.
+- Mechanical keycaps in 17 shapes, keyboard cases, 25 fonts for the letters, and sliders for keyboard height, key width, rounding and spacing. Letters grow with a taller keyboard, and **Large keys** gives big keys with big letters in one tap.
 - Backlight, 14 lighting effects, reflections between keys and a color for the pressed key.
 - Key sounds (Clicky, Thock, Typewriter and more) and vibration you can tune. The space bar can have its own vibration strength.
 
@@ -72,6 +76,8 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 1. **Get the APK.** Download it from the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page, or use the link you were given. Open the file on the phone. If Android asks, allow your browser or file app to install unknown apps. The Google Play release is [planned](https://github.com/TypeGrain-SW/SmartAIKeyboard/milestones).
 2. **Turn it on.** Open **Typegrain** from the app list and tap **Enable keyboard**. In the list that opens, switch on **Typegrain**. Android warns that a keyboard can collect what you type: it says this for every keyboard. See [Privacy](#privacy).
 3. **Choose it.** Back in Typegrain, tap **Switch keyboard** and pick **Typegrain**. In other apps, use the keyboard icon in the navigation bar to switch.
+
+**Updates.** The APK from Releases looks for a new version there once a day, with no account, and offers it in **Settings > About**: one tap downloads it, checks its SHA-256 checksum and installs it. The Google Play build has no Debug mode and no self-update; Google Play updates it.
 
 The menu names differ a little between phones. More help: [Install and enable](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Install-and-enable).
 
@@ -94,7 +100,7 @@ The wiki page [First steps](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki
 - What the keyboard learns stays in the app's private storage. **Settings > Dictionary & learning > Forget everything learned** erases it.
 - Nothing is learned in password or private fields.
 - The clipboard history stays on the phone. Copies marked as sensitive, such as passwords from a password manager, are never kept. Turning the history off erases it.
-- Your learned words, clipboard history, background photo, crash reports and debug data are left out of Android's backup and phone-to-phone transfer. Your settings and recent emoji are backed up. (A backup made by an older build may still hold learned words until the next backup replaces it.)
+- Your learned words, clipboard history, background photo, crash reports and debug data are left out of Android's backup and phone-to-phone transfer. Your settings and recent emoji are backed up. (A backup made by an older build may still hold learned words until the next backup replaces it.) **Settings > Backup and restore** saves your settings and words to a file only when you tap **Save to a file**, where you choose; Typegrain uploads nothing.
 - The app uses the internet only for what you start yourself, listed below.
 
 **When the app uses the internet:**
@@ -103,11 +109,12 @@ The wiki page [First steps](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki
   - Once it runs, ML Kit "may contact Google servers from time to time in order to receive things like bug fixes, updated models and hardware accelerator compatibility information", and sends Google "metrics about the performance and utilization of the APIs" (same page).
   - Google's [data disclosure page](https://developers.google.com/ml-kit/android-data-disclosure) lists what that covers for Translate and Language ID: the configured source and target languages and the identified languages; device information (manufacturer, model, OS version and build, ML hardware accelerators); and event types such as model downloads. Translate also uses Firebase remote config and Firebase installations for remote configuration diagnostics. Google says the data is encrypted in transit and not passed to third parties.
   - Google's pages do not say whether these metrics can be turned off once ML Kit runs. To keep Translate from starting ML Kit at all, do not open the panel.
-- **On-device AI model.** Downloaded from Hugging Face (about 5 GB) only when you tap **Download** in Settings > On-device AI. Fix & style, Draw me and AI translations then run on the phone.
+- **On-device AI models.** Downloaded from Hugging Face (about 5 GB for the default) only when you tap **Download** in Settings > On-device AI > Models. The Models page also fetches Hugging Face's list of public models, with nothing personal in the request. Fix & style, Draw me and AI translations then run on the phone.
 - **Fonts.** A font marked with a cloud in **Keys & look** is downloaded through Google Play services when you tap it. After that it is kept on the phone.
 - **Help & feedback** and **Report on GitHub** open GitHub in your browser. A bug report is filled in with the build, the phone model and the Android version, never with what you typed. You post it from your own GitHub account.
 - **Crash relay.** In builds that have one, **Report** on the crash card sends the crash to the developer's crash relay, once you agree to what it holds, and **Send crash reports automatically** (off by default) sends new crashes at the next start. It sends the phone, the app version, the code frames and a small dump, never what you typed, in any mode (in Debug mode the dump also holds debug events, with every word taken out first). The relay opens a public GitHub issue without the dump; the dump stays private in the relay's own storage, never in a repository, where it is processed automatically and deleted, at the latest 30 days after it arrives. The relay stores no IP address and deletes its records of reports after 90 days.
-- **Debug mode** is for testers and is off by default. Turning it on is consent to send its full typing log once a day on Wi-Fi through the developer's crash relay: keys, where each key was touched and for how long, corrections and field text, never from password fields. Without Debug mode, **Help & feedback > Typing logs** has two opt-in switches, off by default: anonymous typing stats (no words or text) and, on top, corrected common words. Logs are checked automatically by Typegrain's engine-debugging script; the developer does not read them, and an AI agent looks only at the entries around a mistake the script found. They are deleted after 30 days. A tester's GitHub token is only for installing test builds: the check runs whenever a token is saved, even with Debug mode off; delete the token to stop it.
+- **Updates.** A release build asks this project's GitHub Releases page once a day for a new version, with no account and nothing about you. It downloads one only when you tap **Download and install**. The Google Play build has no updater.
+- **Debug mode** is for testers, is off by default, and is not in the Google Play build. Turning it on is consent to send its full typing log once a day on Wi-Fi through the developer's crash relay: keys, where each key was touched and for how long, corrections and field text, never from password fields. Without Debug mode, **Help & feedback > Typing logs** has two opt-in switches, off by default: anonymous typing stats (no words or text) and, on top, corrected common words. Logs are checked automatically by Typegrain's engine-debugging script; the developer does not read them, and an AI agent looks only at the entries around a mistake the script found. They are deleted after 30 days. A tester's GitHub token is only for installing test builds: the check runs whenever a token is saved, even with Debug mode off; delete the token to stop it.
 
 More detail: the wiki page [Privacy](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Privacy) and the draft [Privacy Policy](docs/legal/privacy-policy.md).
 
