@@ -52,5 +52,24 @@ enum class FieldPrivacy {
         }
 
         fun of(info: EditorInfo?): FieldPrivacy = if (info == null) NORMAL else of(info.inputType, info.imeOptions)
+
+        /**
+         * Whether words typed in a field of [inputType] may be corrected: password, e-mail, URL, number
+         * and "no suggestions" fields are typed exactly as pressed. Addresses typed in an ordinary text
+         * field (a web page's search box) are told by their shape instead ([AutocorrectSession], #411).
+         */
+        fun allowsCorrection(inputType: Int): Boolean {
+            if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+            if (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return false
+            return when (inputType and InputType.TYPE_MASK_VARIATION) {
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI -> false
+                else -> true
+            }
+        }
     }
 }
