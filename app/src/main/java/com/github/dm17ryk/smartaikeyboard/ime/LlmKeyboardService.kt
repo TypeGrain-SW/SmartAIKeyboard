@@ -490,7 +490,8 @@ class LlmKeyboardService : InputMethodService() {
     private val neverSuggestListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (destroyed) return@OnSharedPreferenceChangeListener
         applyNeverSuggest()
-        if (currentInputConnection != null) showSuggestions(session.currentWord)
+        // Only for a field the keyboard is shown on: a connection alone may be left from a field gone.
+        if ((windowShown || isInputViewShown) && currentInputConnection != null) showSuggestions(session.currentWord)
     }
 
     /**
@@ -579,7 +580,7 @@ class LlmKeyboardService : InputMethodService() {
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
         val fields = SlowKeyReport.fields(
-            k = ev.text ?: ev.special?.name,
+            k = if (hidesKey(ev)) HIDDEN_KEY else ev.text ?: ev.special?.name,
             ms = ms,
             waitMs = ev.upAt?.let { start - it },
             timing = keyTiming.takeIf { timed },
@@ -1921,10 +1922,7 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            // A letter on the way to a Never suggest word is not logged (#45): key by key it would spell it.
-            val hidden = DebugLog.hidden
-            val blockedLetter = !hidden.isEmpty && DebugLog.enabled && ev.text?.let { hidden.startsWord(session.currentWord + it) } == true
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row, blockedLetter).toTypedArray())
+            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev)).toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -3612,7 +3610,7 @@ class LlmKeyboardService : InputMethodService() {
          * and for a press that says where it landed, `dx`/`dy` (key widths from the key's centre; for a
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
-         * [hidden]: the letter is on the way to a Never suggest word (#45): `k` is a star, and no row.
+         * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
          */
         fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
             val touch = ev.touch
@@ -3623,8 +3621,17 @@ class LlmKeyboardService : InputMethodService() {
             return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
         }
 
-        /** The debug log's `k` for a letter on the way to a Never suggest word (#45). */
+        /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */
         const val HIDDEN_KEY = "*"
+
+        /**
+         * Whether the debug log writes [ev]'s key as [HIDDEN_KEY] (#45): every key that types a letter
+         * or a digit, while the user has Never suggest words. Key by key, letters would spell one of them
+         * whatever the word around them (after a cursor move, in a compound); the word events tell what
+         * was typed, with those words as stars. Offsets and times stay; with no list, keys are logged as before.
+         */
+        fun hidesKey(ev: DynamicKeyboardView.KeyEvent, hidden: BlockedWords = DebugLog.hidden): Boolean =
+            !hidden.isEmpty && ev.text?.any(Char::isLetterOrDigit) == true
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)

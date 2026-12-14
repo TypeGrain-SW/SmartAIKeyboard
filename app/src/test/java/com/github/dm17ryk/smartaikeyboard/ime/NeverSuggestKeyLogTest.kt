@@ -6,6 +6,8 @@ import android.text.InputType
 import android.text.Selection
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.Distribution
@@ -20,6 +22,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -31,13 +34,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
- * A Never suggest word (#45) typed key by key never reaches the debug log: not its letters one per
- * `key` event, not the start of it in the strip's `suggest` event, not the word in any other event,
- * nor inside a completion offered for it ("damned").
- * The crash reports take the same recent events, so this is what they would hold too.
+ * A Never suggest word (#45) typed key by key never reaches the debug log, whatever the path: not its
+ * letters one per `key` or `slow_key` event (every letter is a star while the list has words), not a
+ * start of it of two letters or more nor a completion of it ("damned") in any event, also in a
+ * compound, after a cursor move and in a pick. The crash reports take the same recent events.
+ *
+ * Runs in the debug unit tests (`:app:testDebugUnitTest`), where Debug mode exists; the Play build has
+ * no debug log, and skips it.
  */
 @RunWith(RobolectricTestRunner::class)
 class NeverSuggestKeyLogTest {
@@ -46,6 +53,8 @@ class NeverSuggestKeyLogTest {
     private lateinit var field: EditText
     private var reportedStart = 0
     private var reportedEnd = 0
+    /** While true, every edit sent to the field takes [SLOW_MS]: each key is a slow key. */
+    private var slowEdits = false
 
     @After
     fun tearDown() {
@@ -58,26 +67,61 @@ class NeverSuggestKeyLogTest {
 
     @Test
     fun `a blocked word typed key by key is in no event, nor any start of it`() {
-        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
-        start()
-        NeverSuggest(service).add(BLOCKED)
-        idle()
-        assertTrue("the keyboard follows the list at once", BLOCKED in DebugLog.hidden)
-
+        startBlocking()
         val events = eventsDuring { type("the $BLOCKED thing ") }
-        assertTrue("events were logged", events.isNotEmpty())
-        // The values of every field (the field names are the app's own).
-        val texts = events.flatMap { e -> e.keys().asSequence().toList().flatMap { strings(e.get(it)) } }
-        val starts = (1..BLOCKED.length).map { BLOCKED.substring(0, it) }
-        texts.forEach { text ->
-            val lower = text.lowercase()
-            assertFalse("the word leaked: $text in $events", BLOCKED in lower)
-            assertFalse("a start of the word leaked: $text in $events", lower in starts)
-        }
-        val keys = events.filter { it.getString("e") == "key" }.map { it.optString("k") }
-        assertEquals("one star per letter of the word", BLOCKED.length, keys.count { it == LlmKeyboardService.HIDDEN_KEY })
-        assertTrue("the other letters are logged as before: $keys", keys.containsAll(listOf("t", "h", "e", "i", "n", "g")))
+        assertNoLeak(events)
+        val keys = keys(events, "key")
+        assertEquals("every letter is a star: $keys", "the $BLOCKED thing ".count { it != ' ' }, keys.count { it == LlmKeyboardService.HIDDEN_KEY })
+        assertEquals("the keys are still logged, one per press", "the $BLOCKED thing ".length, keys.size)
+        assertTrue("Space is logged as before: $keys", keys.contains("SPACE"))
+        assertTrue("the other words are still told: $events", typed(events).containsAll(listOf("the", "thing")))
         assertEquals("the word itself was typed", "the $BLOCKED thing ", field.text.toString())
+    }
+
+    @Test
+    fun `a blocked word in a compound is in no event`() {
+        startBlocking()
+        val events = eventsDuring { type("ok-$BLOCKED ") }
+        assertNoLeak(events)
+        assertEquals("ok-$BLOCKED ", field.text.toString())
+    }
+
+    @Test
+    fun `a blocked word finished after a cursor move is in no event`() {
+        startBlocking()
+        val events = eventsDuring {
+            type("the ${BLOCKED.dropLast(1)}")
+            moveCursor(0)
+            moveCursor(field.text.length)
+            type("${BLOCKED.last()} ")
+        }
+        assertTrue("the word was taken up again: $events", events.any { it.getString("e") == "pick_up" })
+        assertNoLeak(events)
+        assertEquals("the $BLOCKED ", field.text.toString())
+    }
+
+    @Test
+    fun `a slow key is a star too`() {
+        startBlocking()
+        slowEdits = true
+        val events = eventsDuring { type(BLOCKED) }
+        slowEdits = false
+        val slow = keys(events, "slow_key")
+        assertTrue("the keys were slow: $events", slow.isNotEmpty())
+        assertTrue("every slow letter is a star: $slow", slow.all { it == LlmKeyboardService.HIDDEN_KEY })
+        assertNoLeak(events)
+    }
+
+    @Test
+    fun `a pick for a start of a blocked word is in no event`() {
+        startBlocking()
+        val events = eventsDuring {
+            type(BLOCKED.dropLast(1))
+            call("onSuggestionPicked", SuggestionStripView.Item("dame"))
+            pause()
+        }
+        assertTrue("the pick was logged: $events", events.any { it.getString("e") == "pick" })
+        assertNoLeak(events)
     }
 
     @Test
@@ -85,12 +129,44 @@ class NeverSuggestKeyLogTest {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
         start()
         val events = eventsDuring { type("$BLOCKED ") }
-        val keys = events.filter { it.getString("e") == "key" }.map { it.optString("k") }
+        val keys = keys(events, "key")
         assertTrue(keys.toString(), keys.containsAll(BLOCKED.map(Char::toString)))
         assertFalse(keys.contains(LlmKeyboardService.HIDDEN_KEY))
+        assertTrue(typed(events).contains(BLOCKED))
     }
 
+    // ------------------------------------------------------------------ checks
+
+    /** No text in [events] holds the blocked word, and no word in them is a start of it of 2 letters or more. */
+    private fun assertNoLeak(events: List<JSONObject>) {
+        assertTrue("events were logged", events.isNotEmpty())
+        val starts = (2..BLOCKED.length).map { BLOCKED.substring(0, it) }.toSet()
+        // The values of every field (the field names are the app's own).
+        val texts = events.flatMap { e -> e.keys().asSequence().toList().flatMap { strings(e.get(it)) } }
+        texts.forEach { text ->
+            val lower = text.lowercase()
+            assertFalse("the word leaked: $text in $events", BLOCKED in lower)
+            val leaked = WORD_PART.findAll(lower).map { it.value }.filter { it in starts }.toList()
+            assertTrue("a start of the word leaked: $text in $events", leaked.isEmpty())
+        }
+        val keys = events.filter { it.getString("e") in setOf("key", "slow_key") }.map { it.optString("k") }
+        assertFalse("a letter key leaked: $keys", keys.any { it.length == 1 && it[0].isLetter() })
+    }
+
+    private fun keys(events: List<JSONObject>, type: String) = events.filter { it.getString("e") == type }.map { it.optString("k") }
+
+    private fun typed(events: List<JSONObject>) = events.filter { it.getString("e") == "word" }.map { it.optString("typed") }
+
     // ------------------------------------------------------------------ the keyboard and the field
+
+    /** The keyboard on an empty field, Debug mode on, [BLOCKED] on the Never suggest list. */
+    private fun startBlocking() {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start()
+        NeverSuggest(service).add(BLOCKED)
+        idle()
+        assertTrue("the keyboard follows the list at once", BLOCKED in DebugLog.hidden)
+    }
 
     private fun start() {
         applyScreen(Device.PHONE, Look.LIGHT)
@@ -109,7 +185,7 @@ class NeverSuggestKeyLogTest {
             initialSelStart = 0
             initialSelEnd = 0
         }
-        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
+        serviceField("mStartedInputConnection", connection(field))
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
@@ -118,12 +194,34 @@ class NeverSuggestKeyLogTest {
         DebugLog.setEnabled(service, true)
     }
 
+    /** [field]'s own connection; with [slowEdits], each edit through it takes [SLOW_MS]. */
+    private fun connection(field: EditText): InputConnection = object : InputConnectionWrapper(field.onCreateInputConnection(EditorInfo()), true) {
+        override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            slowDown()
+            return super.setComposingText(text, newCursorPosition)
+        }
+
+        override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            slowDown()
+            return super.commitText(text, newCursorPosition)
+        }
+    }
+
+    private fun slowDown() {
+        if (slowEdits) ShadowSystemClock.advanceBy(Duration.ofMillis(SLOW_MS))
+    }
+
     private fun type(text: String) = text.forEach { c ->
         call("timedKey", if (c == ' ') DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = c.toString()))
         report()
-        idle()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PAUSE_MS))
-        idle()
+        pause()
+    }
+
+    /** The user puts the cursor at [at], as a tap in the field does. */
+    private fun moveCursor(at: Int) {
+        field.setSelection(at)
+        report()
+        pause()
     }
 
     /** The editor's report of the selection, when it changed since the last one. */
@@ -138,6 +236,12 @@ class NeverSuggestKeyLogTest {
         )
         reportedStart = start
         reportedEnd = end
+    }
+
+    private fun pause() {
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PAUSE_MS))
+        idle()
     }
 
     // ------------------------------------------------------------------ helpers
@@ -175,5 +279,8 @@ class NeverSuggestKeyLogTest {
         /** A word the English dictionary knows, so typing it in full keeps it as typed. */
         const val BLOCKED = "damn"
         const val PAUSE_MS = 400L
+        /** Longer than the keyboard's slow key (LlmKeyboardService.SLOW_KEY_MS). */
+        const val SLOW_MS = 200L
+        val WORD_PART = Regex("""[\p{L}\p{M}\p{N}]+""")
     }
 }

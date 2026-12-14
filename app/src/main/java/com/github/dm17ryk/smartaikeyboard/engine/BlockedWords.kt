@@ -63,18 +63,27 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
      * [text] with every word of the list in it ([hits]) written as stars, one per character, for the
      * debug log (#45): what was typed keeps its shape and length, never the word. Here a compound is
      * looked at part by part too: "damn-it" and "damn_it" are written "****-it" and "****_it". With
-     * [prefixes], also every part that starts a word of the list ("dam" for "damn") or begins with one
-     * ("damned"): for a log line about one of them, which may hold what was typed on the way to it and
-     * the completions offered for it.
+     * [prefixes], also every part that starts a word of the list with two letters or more ("da", "dam"
+     * for "damn") or begins with one ("damned"): what may have been typed on the way to one, and the
+     * completions offered for it. One letter alone is left: it would hide half of every text.
      */
     fun mask(text: String, prefixes: Boolean = false): String {
         if (keys.isEmpty()) return text
         val found = ranges(text, parts = true).toList() +
-            if (prefixes) PART.findAll(text).filter { startsWord(it.value) || beginsWithWord(it.value) }.map { it.range }.toList() else emptyList()
+            if (prefixes) PART.findAll(text).filter { tells(it.value) }.map { it.range }.toList() else emptyList()
         if (found.isEmpty()) return text
         val out = StringBuilder(text)
         found.forEach { r -> for (i in r) out.setCharAt(i, MASK) }
         return out.toString()
+    }
+
+    /** Whether the one part [part] starts a word of the list with two letters or more, or begins with one. */
+    private fun tells(part: String): Boolean {
+        val k = key(part)
+        if (k.length < MIN_START) return false
+        val next = keys.ceiling(k)
+        if (next != null && next.startsWith(k)) return true
+        return (1..k.length).any { k.substring(0, it) in keys }
     }
 
     /** Where the words of the list are in [text]; with [parts], also each part of a compound. */
@@ -132,6 +141,8 @@ class BlockedWords private constructor(private val keys: NavigableSet<String>) {
         const val MAX_WORD_LENGTH = LearnedWords.MAX_WORD_LENGTH
 
         private const val MASK = '*'
+        /** The shortest start of a word of the list [mask] hides. */
+        private const val MIN_START = 2
         private val CHUNK = Regex("""\S+""")
         /**
          * A word inside a chunk: letters, marks and digits, joined by hyphens, apostrophes or Hebrew's

@@ -1,9 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.KeyEvent
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The debug log's `key` event ([LlmKeyboardService.keyLogFields]): where a press landed, offsets only. */
@@ -24,7 +27,16 @@ class KeyLogFieldsTest {
     }
 
     @Test
-    fun `a letter on the way to a Never suggest word is a star, without its row (#45)`() {
+    fun `while the user has Never suggest words every letter and digit key is hidden, nothing else (#45)`() {
+        val list = BlockedWords.of(listOf("damn"))
+        listOf("d", "x", "Я", "ש", "7").forEach { assertTrue(it, LlmKeyboardService.hidesKey(KeyEvent(text = it), list)) }
+        listOf(",", "-", "'").forEach { assertFalse(it, LlmKeyboardService.hidesKey(KeyEvent(text = it), list)) }
+        assertFalse(LlmKeyboardService.hidesKey(KeyEvent(special = SpecialKey.SPACE), list))
+        assertFalse("no list, no change", LlmKeyboardService.hidesKey(KeyEvent(text = "d"), BlockedWords.EMPTY))
+    }
+
+    @Test
+    fun `a hidden key is a star, without its row (#45)`() {
         val letter = KeyEvent(text = "d", touch = Touch(0.5f, -0.25f), holdMs = 80)
         assertEquals(
             listOf("k" to LlmKeyboardService.HIDDEN_KEY, "mode" to "ALPHA", "dx" to 0.5, "dy" to -0.25, "hold" to 80L),

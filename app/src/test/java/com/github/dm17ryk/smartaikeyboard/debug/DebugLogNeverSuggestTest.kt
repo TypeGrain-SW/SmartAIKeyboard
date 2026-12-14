@@ -61,10 +61,20 @@ class DebugLogNeverSuggestTest {
     }
 
     @Test
-    fun `a line that names no word of the list keeps its starts`() {
+    fun `every line hides the starts and completions, even one that never names the word`() {
         DebugLog.hidden = BlockedWords.of(listOf("damn"))
-        val json = JSONObject(DebugLog.line("mode", listOf("lang" to "da", "mode" to "ALPHA")))
-        assertEquals("da", json.getString("lang"))
+        val json = JSONObject(
+            DebugLog.line(
+                "pick_up",
+                listOf("word" to "dam", "typed" to "Da", "picked" to "dame", "more" to "ok-dam", "one" to "d", "lang" to "en"),
+            ),
+        )
+        assertEquals("***", json.getString("word"))
+        assertEquals("**", json.getString("typed"))
+        assertEquals("a word of its own stays", "dame", json.getString("picked"))
+        assertEquals("ok-***", json.getString("more"))
+        assertEquals("one letter stays", "d", json.getString("one"))
+        assertEquals("en", json.getString("lang"))
     }
 
     @Test

@@ -82,6 +82,7 @@ class BlockedWordsTest {
         assertEquals("*** dog ****", list.mask("dam dog damn", prefixes = true))
         assertEquals("dam dog ****", list.mask("dam dog damn"))
         assertEquals("a dog", list.mask("a dog", prefixes = true))
+        assertEquals("one letter is left", "d ** ******", list.mask("d da damned", prefixes = true))
     }
 
     @Test
