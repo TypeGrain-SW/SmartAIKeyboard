@@ -232,7 +232,33 @@ class LlmKeyboardService : InputMethodService() {
         }
         editedSinceRead = true
         selectionFresh = false
+        editedSinceReport = true
+        pickedCursor = -1
+        cursorWord = null // the text around the cursor changes: the word found there is out of date (#385)
     }
+
+    /**
+     * The keyboard sent an edit, or a key event, since the last selection report: the next report is
+     * most likely the result of it, not the user moving the cursor (#385).
+     */
+    private var editedSinceReport = false
+
+    /**
+     * Where a pick at the cursor ([pickAtCursor]) put the cursor, with nothing sent since and no report
+     * yet; -1 for none. A report of another place is the user's, [editedSinceReport] or not: a pick that
+     * leaves the cursor where it was ("bronw|" to "brown|") gets no report, as editors report only a
+     * change, so the next one is the user's own move (#385).
+     */
+    private var pickedCursor = -1
+
+    /** The word the user put the cursor in or next to, with nothing typed since (#385); see [CursorWord]. */
+    private var cursorWord: CursorWord? = null
+
+    /** The strip shows candidates for [cursorWord]. */
+    private var cursorWordShown = false
+
+    /** The word [cursorWord] the last `cursor_word` event was logged for, so a redraw is not logged again. */
+    private var loggedCursorWord: CursorWord? = null
 
     /**
      * A key sent an edit (#367); a key reads the editor little (#345), so the field is read here only
@@ -337,6 +363,7 @@ class LlmKeyboardService : InputMethodService() {
         snapshotPending = true
         snapshotSoon = delayMs == 0L
     }
+
     /** The text around the cursor, read once per key (#345); see [CursorText]. */
     private val cursorText = CursorText { historyAllowed && expected.state?.let { it.selStart != it.selEnd } == true }
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
@@ -547,6 +574,9 @@ class LlmKeyboardService : InputMethodService() {
      * the undo history (#367) is told here: the field changed, in a way known only for some keys.
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
+        editedSinceReport = true
+        pickedCursor = -1
+        cursorWord = null
         keyEdited(rawDelete = keyEventCode == KeyEvent.KEYCODE_DEL)
         if (keyEventCode == KeyEvent.KEYCODE_DEL) checkBeforeDelete()
         keyEventSent(expected, keyEventCode)
@@ -577,6 +607,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onWindowHidden() {
         windowShown = false // the next show opens the keyboard again, with its entrance
+        cursorWord = null
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         logFieldText("hidden")
@@ -1059,6 +1090,9 @@ class LlmKeyboardService : InputMethodService() {
         cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
+        cursorWord = null
+        editedSinceReport = false
+        pickedCursor = -1
         session.reset()
         // Another field: corrections rejected in the one before may be made again (#410). A restart is the same field.
         if (!restarting) learner.newField()
@@ -1472,6 +1506,9 @@ class LlmKeyboardService : InputMethodService() {
             handlingReport = false
         }
         if (stepEnds) readOwed = true
+        // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
+        editedSinceReport = false
+        pickedCursor = -1
     }
 
     /** The cursor at the start of a field the history last saw with text: the app may have cleared it (its own Send button). */
@@ -1480,6 +1517,10 @@ class LlmKeyboardService : InputMethodService() {
 
     /** [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor. */
     private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
+        // No edit of the keyboard's own since the last report, or not where a pick at the cursor put it: the
+        // user put the cursor here (a tap, a cursor handle), or the app did (#385).
+        val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
+        val userMoved = (!editedSinceReport || pickedElsewhere) && !awaitingCursor
         selStart = newSelStart
         selEnd = newSelEnd
         selectionFresh = true
@@ -1499,6 +1540,8 @@ class LlmKeyboardService : InputMethodService() {
         val composing = session.currentWord.isNotEmpty()
         if (composing && (candidatesEnd < 0 || newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             session.reset()
+            // Tapped into another word while typing: that word gets its candidates (#385).
+            if (noteCursorWord(userMoved, newSelStart, newSelEnd)) showSuggestions(session.currentWord)
             return
         }
         // Where our own last edit left the cursor; any other position means the user moved it.
@@ -1516,7 +1559,59 @@ class LlmKeyboardService : InputMethodService() {
         // The cursor may have left the word the emoji chip was offered for.
         if (!composing) toolbar?.showEmoji(emojiAfterSpace())
         // Or the emoticon or emoji offered for a swap (#288): the offer follows the text before the cursor.
-        if (!composing && swapOffer != null) showSuggestions("")
+        // And the word the cursor was put in or next to gets its candidates (#385).
+        val cursorWordChanged = !composing && noteCursorWord(userMoved, newSelStart, newSelEnd)
+        if (!composing && (swapOffer != null || cursorWordChanged)) showSuggestions("")
+    }
+
+    /**
+     * Notes the word the cursor is in or next to ([CursorWord]) after the user moved it to [start] -
+     * [end]; none after the keyboard's own edit, with a selection, or while a word is typed. Reads the
+     * text around the cursor only then, never while typing (#345). True when the strip must follow.
+     */
+    private fun noteCursorWord(userMoved: Boolean, start: Int, end: Int): Boolean {
+        val found = if (userMoved && start == end) findCursorWord() else null
+        if (found == cursorWord) return found == null && cursorWordShown // the same word keeps its request
+        cursorWord = found
+        return true
+    }
+
+    /**
+     * The word around the cursor, read from the editor ([CursorWord.find]); null where typed words get
+     * no suggestions either (password, e-mail, number, "no suggestions" fields), while a word is typed,
+     * and while a panel covers the keys.
+     */
+    private fun findCursorWord(live: Boolean = false): CursorWord? {
+        if (!session.correctionEnabled || session.currentWord.isNotEmpty()) return null
+        if (emojiOpen || clipOpen || styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen || artOpen) return null
+        val ic = connection ?: return null
+        val (before, after) = (if (live) liveAroundCursor(ic) else aroundCursor(ic)) ?: return null
+        return CursorWord.find(before, before.length < CursorWord.READ_BEFORE, after, after.length < CursorWord.READ_AFTER, session.script)
+    }
+
+    /** The text before and after the cursor, as a selection report's one read gives it (#345). */
+    private fun aroundCursor(ic: InputConnection): Pair<CharSequence, CharSequence>? {
+        val before = ic.getTextBeforeCursor(CursorWord.READ_BEFORE, 0) ?: return null
+        val after = ic.getTextAfterCursor(CursorWord.READ_AFTER, 0) ?: return null
+        return before to after
+    }
+
+    /**
+     * The text before and after the cursor as it is now, asked of the editor, or null when text is
+     * selected: the user may have selected text since the last selection report, and the text on both
+     * sides of a selection would look like the word it was ([pickAtCursor]). On Android 12 and later one
+     * read gives the text and the selection together.
+     */
+    private fun liveAroundCursor(ic: InputConnection): Pair<CharSequence, CharSequence>? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val around = ic.getSurroundingText(CursorWord.READ_BEFORE, CursorWord.READ_AFTER, 0) ?: return null
+            val text = around.text
+            val start = around.selectionStart
+            if (start < 0 || start != around.selectionEnd || start > text.length) return null
+            return text.subSequence(0, start) to text.subSequence(start, text.length)
+        }
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
+        return aroundCursor(ic)
     }
 
     /** Set after a key that changed the text while the session waits on the cursor (see [onUpdateSelection]). */
@@ -1791,6 +1886,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
+        // Any key but Shift ends the candidates for the word the cursor was put in (#385).
+        if (ev.special != SpecialKey.SHIFT) cursorWord = null
         if (edits) {
             emojiJustInserted = false
             justSwapped = false
@@ -1842,7 +1939,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         // With no word being typed the strip is not refreshed by the session: an emoticon just finished
         // (":)"), or one just deleted or typed on, is seen here (#288).
-        if (edits && session.currentWord.isEmpty()) showSuggestions("")
+        // Nor are the candidates for the word the cursor was put in, which any key ends (#385).
+        if ((edits || cursorWordShown) && session.currentWord.isEmpty()) showSuggestions("")
         if (ev.special != SpecialKey.SHIFT) keyTiming.measure(KeyTiming.Phase.DRAW) { updateAutoCaps() }
     }
 
@@ -2245,6 +2343,8 @@ class LlmKeyboardService : InputMethodService() {
     private fun requestSuggestions(word: String) {
         val generation = suggestionGeneration.incrementAndGet()
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
+        val cursorWordWasShown = cursorWordShown
+        cursorWordShown = false
         val s = strip ?: return
         val offer = swapOfferFor(word)
         noteSwapOffer(offer)
@@ -2252,7 +2352,11 @@ class LlmKeyboardService : InputMethodService() {
         // or emoji to swap (#288), also over the emoji and clipboard panels it was put in from.
         val panelOpen = styleOpen || styleSearching || translateOpen || translateTyping || toolsOpen || editOpen ||
             (offer == null && (emojiOpen || clipOpen))
-        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null)))
+        // Or once candidates come for the word the cursor was put in (#385): see [renderCursorWord].
+        val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
+        // Candidates already shown for it stay in view while they are worked out again.
+        val keepCursorWord = atCursor != null && cursorWordWasShown
+        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord)))
         val corrector = if (session.correctionEnabled) currentCorrector() else null
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
@@ -2265,6 +2369,7 @@ class LlmKeyboardService : InputMethodService() {
                 s.showStatus(getString(R.string.dictionary_loading))
                 loggedStrip = null
             }
+            atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
             corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
             else -> {
                 // Read the editor on the main thread.
@@ -2335,11 +2440,110 @@ class LlmKeyboardService : InputMethodService() {
         )
     }
 
+    // ------------------------------------------------------------------ the word at the cursor (#385)
+
+    /** Candidates for [found], the word the cursor was put in: checked off the main thread, as a typed word is. */
+    private fun showCursorWord(found: CursorWord, corrector: Corrector, generation: Int) {
+        suggestionWorker.execute {
+            if (suggestionGeneration.get() != generation) return@execute
+            val result = corrector.correct(found.checked, found.context)
+            mainHandler.post {
+                if (suggestionGeneration.get() == generation && cursorWord === found) renderCursorWord(found, result)
+            }
+        }
+    }
+
+    /**
+     * The strip shows [found]'s candidates ([CursorWord.offer]) laid out as for a typed word, and the
+     * toolbar shows the strip; with nothing better than the word, the toolbar stays as it is.
+     */
+    private fun renderCursorWord(found: CursorWord, result: Corrector.Result) {
+        val s = strip ?: return
+        val offer = found.offer(result, session.autoCorrectEnabled)
+        if (offer == null) {
+            s.show(emptyList())
+            toolbar?.setTyping(false)
+            loggedStrip = null
+            return
+        }
+        val items = offer.texts.mapIndexed { i, text ->
+            when {
+                text == null -> SuggestionStripView.Item("", "")
+                // The word itself next to a correction keeps it, quoted as a typed word is.
+                text == found.word && offer.corrected -> SuggestionStripView.Item(text, label = "«$text»", atCursor = true)
+                else -> SuggestionStripView.Item(text, highlighted = i == 1 && offer.corrected, atCursor = true)
+            }
+        }
+        s.showEmoji(null)
+        toolbar?.showEmoji(null)
+        s.show(items)
+        toolbar?.setTyping(true)
+        suggestionsWord = ""
+        cursorWordShown = true
+        loggedStrip = null
+        if (found != loggedCursorWord) {
+            loggedCursorWord = found
+            // The words as the `suggest` event has them; DumpScrubber keeps only where the cursor was and lengths (#336).
+            logEvent("cursor_word", listOf(
+                "word" to found.word, "context" to found.context, "shown" to offer.texts.map { it.orEmpty() }, "corrected" to offer.corrected,
+                "at" to found.at, "len" to found.word.length,
+            ))
+        }
+    }
+
+    /**
+     * A candidate for the word the cursor was put in was tapped: it takes the place of the whole word,
+     * the cursor right after it, in one batch (one Undo step, #367), and it is learned as a picked
+     * suggestion is; the word it replaced is not. The word itself keeps it as it is. Nothing changes
+     * when the text around the cursor is no longer what the candidates were for.
+     */
+    private fun pickAtCursor(item: SuggestionStripView.Item) {
+        val found = cursorWord ?: return
+        val ic = connection ?: return
+        cursorWord = null
+        // Read live: text selected since the last selection report means no word at the cursor now.
+        val now = findCursorWord(live = true)
+        if (now?.word != found.word || now.before != found.before) {
+            showSuggestions(session.currentWord)
+            return
+        }
+        if (item.text == found.word) {
+            logEvent("cursor_pick", listOf("typed" to found.word, "picked" to item.text, "len" to found.word.length, "at" to found.at))
+            showSuggestions(session.currentWord)
+            return
+        }
+        // "n": the word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
+        val id = session.takeWordId()
+        logEvent("cursor_pick", listOf("typed" to found.word, "picked" to item.text, "len" to found.word.length, "at" to found.at, "n" to id))
+        lastSpaceAt = 0L
+        session.onCursorMoved() // nothing typed before the cursor is undone or merged after this
+        val cursorAfter = selStart - found.before + item.text.length
+        ic.beginBatchEdit()
+        try {
+            ic.deleteSurroundingText(found.before, found.after)
+            ic.commitText(item.text, 1)
+        } finally {
+            ic.endBatchEdit()
+        }
+        // The report this brings, if any, is of the cursor after the pick; any other is the user's.
+        pickedCursor = cursorAfter
+        // Off in private fields and incognito: the learner then journals nothing (applyLearning). The pick
+        // takes the replaced word's place in the journal, which follows the text's order; what it teaches
+        // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
+        // typed in this message is journaled as that part alone, so its entry is found by it.
+        learner.onReplaced(
+            CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id), now.textBefore, now.fieldStart,
+            fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
+        )
+        showSuggestions(session.currentWord)
+    }
+
     private fun onSuggestionPicked(item: SuggestionStripView.Item) {
         if (item.text.isEmpty()) return
         val typed = session.currentWord
         // A tap on suggestions computed for an older word would replace letters typed since.
         if (suggestionsWord != typed) return
+        if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
         if (item.emoji) {
             // The emoji takes the code's place, colon included; it counts as used, like a tap in the panel.

@@ -10,6 +10,8 @@ import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SurroundingText
+import androidx.annotation.RequiresApi
 
 /**
  * The editor connection with every edit reported to [onEdit] before it is sent: after one, the
@@ -68,6 +70,9 @@ class EditTrackingConnection(
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
         if (flags != 0) read { super.getTextAfterCursor(n, flags) } else cursorText.after(n, { read { super.getTextAfterCursor(it, 0) } }, ::around)
     override fun getSelectedText(flags: Int): CharSequence? = read { super.getSelectedText(flags) }
+    @RequiresApi(Build.VERSION_CODES.S)
+    override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
+        read { super.getSurroundingText(beforeLength, afterLength, flags) }
     override fun getCursorCapsMode(reqModes: Int): Int =
         cursorText.capsMode(reqModes, { read { super.getTextBeforeCursor(it, 0) } }, { read { super.getCursorCapsMode(reqModes) } }, ::around)
 
