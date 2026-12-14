@@ -66,7 +66,11 @@ class RoundKeyDrawingTest {
             assertFalse("$c", base.sameAs(draw(keycap(own.copy(rimColor = c)))))
         }
         for (f in RimFinish.entries - RimFinish.THEME) {
-            assertFalse("$f", base.sameAs(draw(keycap(own.copy(rimFinish = f)))))
+            val finished = own.copy(rimFinish = f)
+            assertFalse("$f", base.sameAs(draw(keycap(finished))))
+            // Theme (the default color) with a finish is the theme's own metal named outright, with that finish.
+            val named = RimColor.entries.single { it.metal == own.theme.metal }
+            assertTrue("$f: Theme is $named", draw(keycap(finished)).sameAs(draw(keycap(finished.copy(rimColor = named)))))
         }
     }
 
@@ -101,8 +105,16 @@ class RoundKeyDrawingTest {
         assertEquals("every reference compared", 14, compared)
     }
 
-    private fun channelDiff(a: Int, b: Int): Int =
-        (0..24 step 8).maxOf { shift -> abs((a ushr shift and 0xFF) - (b ushr shift and 0xFF)) }
+    /**
+     * The largest difference of two pixels' premultiplied channels (alpha, and each colour times alpha):
+     * [Bitmap.getPixel] gives colour un-premultiplied, which blows the rounding of faint edge pixels up.
+     */
+    private fun channelDiff(a: Int, b: Int): Int {
+        val aa = a ushr 24
+        val ba = b ushr 24
+        fun premul(c: Int, alpha: Int, shift: Int) = ((c ushr shift and 0xFF) * alpha + 127) / 255
+        return maxOf(abs(aa - ba), (0..16 step 8).maxOf { shift -> abs(premul(a, aa, shift) - premul(b, ba, shift)) })
+    }
 
     @Test
     fun `a worn rim keeps each key's marks on every draw, and neighbours differ`() {

@@ -295,8 +295,13 @@ class KeyboardThemeTest {
     @Test
     fun `legends on round keys sit on an opaque face, so no rim color or finish shows under them (#435)`() {
         // The legend is drawn on the face inside the rim, never on the metal. The face is opaque, so
-        // the rim's color and finish cannot change what the legend is read against.
-        for (t in ThemeSides.EVERY_SIDE) for (p in listOf(t.letter, t.function, t.accent)) {
+        // the rim's color and finish cannot change what the legend is read against. That holds for the
+        // see-through glass keys of a background (#163) too: on a round key their face is the solid glass color.
+        val glass = Backdrop.BUILT_IN.map(BackdropKeys::forBackdrop) +
+            listOf(0, 50, 85).map { BackdropKeys.forPhoto(0xFF808080.toInt(), it) }
+        assertTrue("the backgrounds' keys are glass", glass.all { it.letter.glass })
+        assertTrue("and see-through", glass.any { (it.letter.top ushr 24) < 0xFF })
+        for (t in ThemeSides.EVERY_SIDE + glass) for (p in listOf(t.letter, t.function, t.accent)) {
             val face = p.rimmedFace(0f)
             assertEquals("${t.id}: the round key's face is opaque", 0xFF, face ushr 24)
             val ratio = contrast(p.legend, face)
