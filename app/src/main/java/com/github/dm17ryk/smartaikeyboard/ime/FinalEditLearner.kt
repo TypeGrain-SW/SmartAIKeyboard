@@ -84,9 +84,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * The user picked [w] for a word already in the text, [w.typed][CommittedWord.typed], the cursor put
      * in it (#385). The pick is learned as a pick is, and it takes the place of that word's entry, where
      * it is in the journal: the journal stays in the text's order, so [finish] lines it up with the text
-     * and never takes the pick for a fix by hand. The entry must be of the same word and sit at the
-     * word's place ([fitsAt]) by [textBefore], the text before the word ([fieldStart]: all of it, from
-     * the start of the field). A word this message did not type (an older draft, pasted text) has no
+     * and never takes the pick for a fix by hand. The entry (of a hyphenated word, the entries of its
+     * parts, [entriesOf]) must be of the same word and sit at the word's place ([fitsAt]) by
+     * [textBefore], the text before the word ([fieldStart]: all of it, from the start of the field). A word this message did not type (an older draft, pasted text) has no
      * such entry, and where the place cannot be told every entry stays as it is: the pick is then
      * learned but not journaled. What the pick taught is saved at once ([onModelChanged]): with no
      * entry, no finished message saves it.
@@ -110,12 +110,45 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         val before = journaledTokens(textBefore.toString()).let { if (fieldStart) it else it.drop(1) }
         for (pick in listOfNotNull(w, head)) {
             val word = tokens(pick.typed)
-            val at = journal.indices.firstOrNull { tokens(journal[it].word.committed) == word && fitsAt(it, before, fieldStart) }
-            if (at != null) {
-                journal[at] = Entry(pick, model)
+            for (at in journal.indices) {
+                val count = entriesOf(word, at) ?: continue
+                if (!fitsAt(at, before, fieldStart)) continue
+                replaceEntries(at, count, pick, model)
                 return
             }
         }
+    }
+
+    /**
+     * How many entries from [at] on make up [word], the tokens of a word in the text: one for a word
+     * typing journals whole, several for a hyphenated one, whose parts typing journals one by one
+     * ("кто-тл" is "кто" and "тл"). Null when the entries there are not the word.
+     */
+    private fun entriesOf(word: List<String>, at: Int): Int? {
+        var n = 0
+        for (j in at..journal.lastIndex) {
+            val parts = tokens(journal[j].word.committed)
+            if (parts.isEmpty() || n + parts.size > word.size || parts != word.subList(n, n + parts.size)) return null
+            n += parts.size
+            if (n == word.size) return j - at + 1
+        }
+        return null
+    }
+
+    /**
+     * The [count] entries from [at] are the word [pick] was picked for: each part of a hyphenated word
+     * becomes the pick's part at its place, so the parts line up with the text as picked ones, never as
+     * fixes by hand; where the parts do not pair up one by one, the pick takes all their places.
+     */
+    private fun replaceEntries(at: Int, count: Int, pick: CommittedWord, model: PersonalModel) {
+        val typed = WORD.findAll(pick.typed).map { it.value }.toList()
+        val picked = WORD.findAll(pick.committed).map { it.value }.toList()
+        if (count > 1 && typed.size == count && picked.size == count) {
+            for (i in 0 until count) journal[at + i] = Entry(pick.copy(typed = typed[i], committed = picked[i]), model)
+            return
+        }
+        repeat(count - 1) { journal.removeAt(at + 1) }
+        journal[at] = Entry(pick, model)
     }
 
     /**

@@ -222,6 +222,54 @@ class CursorPickLearningTest {
     }
 
     @Test
+    fun `a hyphenated word typed in parts is replaced part by part and is not a fix by hand`() {
+        // Typing "а кто-тл там" journals "а", "кто", "тл", "там": the hyphen finishes "кто" as a word of
+        // its own. A stale "тл" entry would be taken for a typo the user fixed by hand to "то".
+        val events = ArrayList<String>()
+        learner.trace = { event, _ -> events += event }
+        listOf("а", "кто", "тл", "там").forEach(::commit)
+        val found = CursorWord.find("а кто-тл", beforeWhole = true, " там", afterWhole = true, script = Character.UnicodeScript.CYRILLIC)!!
+        assertEquals("the whole hyphenated word", "кто-тл", found.word)
+        pickFound(found, "кто-то")
+        assertEquals("the parts took the parts' places", 4, learner.pending)
+        learner.finish("а кто-то там")
+        assertEquals("not taken for a typo fixed by hand", emptyList<String>(), events)
+        assertEquals("an explicit pick does not make auto-correction bolder", 0.0, model.boldness, 0.0)
+        assertEquals(0.0, model.fixCount("тл", "то"), 0.0)
+        assertEquals(0.0, model.wordCount("тл"), 0.0)
+        assertEquals(1.0, model.wordCount("то"), 0.0)
+    }
+
+    @Test
+    fun `a hyphenated word at the field's start typed in parts is replaced`() {
+        commit("кто")
+        commit("тл")
+        pickAtCursor("кто-тл", "кто-то", textBefore = "")
+        assertEquals(2, learner.pending)
+        learner.finish("кто-то")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(0.0, model.fixCount("тл", "то"), 0.0)
+    }
+
+    @Test
+    fun `a contraction whose head is hyphenated is replaced part by part`() {
+        // Typing "his mother-in-lwa's law firm" journals "his", "mother", "in", "lwa", "law", "firm": the
+        // hyphens split the head, and the ending after the apostrophe is not journaled. A stale "lwa"
+        // entry would be taken for a typo retyped as the "law" right after.
+        val events = ArrayList<String>()
+        learner.trace = { event, _ -> events += event }
+        listOf("his", "mother", "in", "lwa", "law", "firm").forEach(::commit)
+        pickFound(cursorWord("his mother-in-lwa", "'s law firm"), "mother-in-law's")
+        assertEquals(6, learner.pending)
+        learner.finish("his mother-in-law's law firm")
+        assertEquals("not taken for a typo fixed by hand", emptyList<String>(), events)
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals("nothing learned for the part alone", 0.0, model.fixCount("lwa", "law"), 0.0)
+        assertEquals("the picked part counted as a kept word", 2.0, model.wordCount("law"), 0.0)
+        assertEquals(0.0, model.wordCount("lwa"), 0.0)
+    }
+
+    @Test
     fun `the words before the cursor are compared in the journal's form`() {
         assertEquals(listOf("i", "can", "say", "it", "o", "кто", "то"), FinalEditLearner.journaledTokens("I can't say it’s o'clock, кто-то"))
     }
