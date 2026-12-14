@@ -456,18 +456,25 @@ class LlmKeyboardService : InputMethodService() {
         }
         MainThreadWatch.update(false)
         watchClipboard(false)
-        mainHandler.removeCallbacks(snapshotRunnable)
-        mainHandler.removeCallbacks(clipExpiry)
-        mainHandler.removeCallbacks(clipPanelExpiry)
-        mainHandler.removeCallbacks(clipStoreExpiry)
-        mainHandler.removeCallbacks(keysCheck)
-        suggestionWorker.shutdownNow()
-        correctors.shutdown()
-        stylePanel?.destroy()
-        quickFix?.destroy()
-        translatePanel?.destroy()
-        artPanel?.destroy()
-        super.onDestroy()
+        try {
+            // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
+            // from its last text and queue the saves, so the workers and panels must still be alive.
+            super.onDestroy()
+        } finally {
+            // After the field ended: it may have posted some of these.
+            mainHandler.removeCallbacks(snapshotRunnable)
+            mainHandler.removeCallbacks(clipExpiry)
+            mainHandler.removeCallbacks(clipPanelExpiry)
+            mainHandler.removeCallbacks(clipStoreExpiry)
+            mainHandler.removeCallbacks(keysCheck)
+            suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
+            suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
+            correctors.shutdown() // the saves queued so far are still written
+            stylePanel?.destroy()
+            quickFix?.destroy()
+            translatePanel?.destroy()
+            artPanel?.destroy()
+        }
     }
 
     /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
@@ -640,6 +647,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         // The pressed-key color may follow the app being typed in (#48); its icon is read only then.
         dyn.appColor = if (saved.lighting.usesAppColor) appIconColors.of(info?.packageName) else null
+        // Holding Space and sliding up or down moves between lines only where there are lines (#402).
+        dyn.cursorLines = hasLines(info)
         lastSpaceAt = 0L
         ensureKeysArea()
         updateAutoCaps()
@@ -888,8 +897,15 @@ class LlmKeyboardService : InputMethodService() {
         return true
     }
 
-    /** Moves the cursor one character; the word being typed is kept as it is. */
+    /** The field has lines for Up and Down to move between (#402). */
+    private fun hasLines(info: EditorInfo?): Boolean =
+        info != null && RewriteEdit.isMultiLine(info.inputType, isFullscreenMode)
+
+    /** Moves one character or line, keeping the word as typed. Arrow keys don't edit the undo history. */
     private fun moveCursor(ic: InputConnection, keyCode: Int) {
+        // A single-line editor can send focus to another field on Up/Down. Leave its word alone too.
+        val vertical = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        if (vertical && !hasLines(currentInputEditorInfo)) return
         ic.finishComposingText()
         session.reset()
         selectionFresh = false // the key events go around [connection]
@@ -1742,6 +1758,8 @@ class LlmKeyboardService : InputMethodService() {
             }
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
             SpecialKey.CURSOR_RIGHT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
+            SpecialKey.CURSOR_UP -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_UP)
+            SpecialKey.CURSOR_DOWN -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_DOWN)
             SpecialKey.DELETE_WORD -> deleteWords(ic, ev.count)
             SpecialKey.SELECT_WORDS -> selectWords(ic, ev.count)
             SpecialKey.DELETE -> deleteBack(ic)
@@ -1896,7 +1914,7 @@ class LlmKeyboardService : InputMethodService() {
         // Where letter keys sit, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
         // So the main thread never reads the files.
-        suggestionWorker.execute { emojiHintsFor(code); phrasesFor(code) }
+        suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
@@ -1971,8 +1989,8 @@ class LlmKeyboardService : InputMethodService() {
             return
         }
         val lang = currentLangCode()
-        suggestionWorker.execute {
-            if (suggestionGeneration.get() != generation) return@execute
+        suggestionWorker.executeOrDrop {
+            if (suggestionGeneration.get() != generation) return@executeOrDrop
             val found = emojiSearchFor(lang).find(code, emojiPrefs.recent)
             mainHandler.post {
                 if (suggestionGeneration.get() == generation) renderEmojiCode(code, found)
@@ -2190,8 +2208,8 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
-                suggestionWorker.execute {
-                    if (suggestionGeneration.get() != generation) return@execute
+                suggestionWorker.executeOrDrop {
+                    if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
                     val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }
@@ -2930,8 +2948,8 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.DELETE_WORD -> repeat(ev.count) { panel.deleteWord() }
             SpecialKey.ENTER -> panel.doneTyping()
             // The line's cursor is always at its end: nothing to delete forward or to select.
-            SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.EMOJI,
-            SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
+            SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.CURSOR_UP, SpecialKey.CURSOR_DOWN,
+            SpecialKey.EMOJI, SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
             else -> return false
         }
         if (styleSearching) updateAutoCaps()
@@ -3080,8 +3098,8 @@ class LlmKeyboardService : InputMethodService() {
             SpecialKey.DELETE_WORD -> repeat(ev.count) { panel.deleteWord() }
             SpecialKey.ENTER -> panel.doneTyping()
             // The panel's text is typed at its end: nothing to delete forward or to select.
-            SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.EMOJI,
-            SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
+            SpecialKey.CURSOR_LEFT, SpecialKey.CURSOR_RIGHT, SpecialKey.CURSOR_UP, SpecialKey.CURSOR_DOWN,
+            SpecialKey.EMOJI, SpecialKey.DELETE_FORWARD, SpecialKey.SELECT_WORDS -> Unit
             else -> return false
         }
         updateAutoCaps()

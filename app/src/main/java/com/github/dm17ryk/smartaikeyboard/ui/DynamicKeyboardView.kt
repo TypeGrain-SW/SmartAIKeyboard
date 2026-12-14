@@ -65,6 +65,8 @@ class DynamicKeyboardView(
          * the ones the release deletes; 0 puts the cursor back where the slide started.
          */
         SELECT_WORDS,
+        /** Sliding vertically after holding Space (#402). */
+        CURSOR_UP, CURSOR_DOWN,
     }
     /**
      * [touch]: where a letter key was hit, relative to its centre in key widths (for the corrector);
@@ -181,6 +183,12 @@ class DynamicKeyboardView(
      * of it. Takes effect on the next build.
      */
     var rowFit: Float = 1f
+
+    /**
+     * The field has lines to move between (#402): after holding Space, a vertical slide moves the
+     * cursor up or down. Read when the hold starts, so it needs no rebuild.
+     */
+    var cursorLines: Boolean = true
 
     /** The width of one letter's cell in a full row of keys. */
     private fun letterCellPx(): Int =
@@ -962,10 +970,9 @@ class DynamicKeyboardView(
                     view.performHapticFeedback(kind)
                 }
             },
-            onMoveCursor = if (style.spaceCursor) { steps ->
-                val key = if (steps < 0) SpecialKey.CURSOR_LEFT else SpecialKey.CURSOR_RIGHT
-                repeat(kotlin.math.abs(steps)) { onKey(KeyEvent(special = key)) }
-            } else null,
+            onMoveCursor = if (style.spaceCursor) { key -> onKey(KeyEvent(special = key)) } else null,
+            cursorLinePx = KeyboardSize.keyRowPx(style, density, rowFit),
+            cursorLines = { cursorLines },
             onSpaceLabelOffset = { /* dx -> spaceBar?.offsetLabel(dx) */ },    // <-- float
             onSpaceLabelReset  = { /* spaceBar?.resetOffset() */ }
         )
