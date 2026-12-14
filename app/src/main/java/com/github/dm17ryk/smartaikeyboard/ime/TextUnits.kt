@@ -36,6 +36,19 @@ object TextUnits {
         return before.length - i
     }
 
+    /**
+     * [count] characters before the cursor, as [TextUnits] found them in [before], made safe to delete:
+     * when they reach back to the start of a read that stopped short of the field's start ([whole]
+     * false), the character there may have been cut in two (a lone low surrogate, marks without their
+     * letter), so it stays.
+     */
+    fun safeBack(before: String, count: Int, whole: Boolean): Int =
+        if (whole || count < before.length || before.isEmpty()) count else before.length - clusterEnd(before, 0)
+
+    /** [count] characters after the cursor made safe to delete, as [safeBack]: the last character a short read ends on stays. */
+    fun safeForward(after: String, count: Int, whole: Boolean): Int =
+        if (whole || count < after.length || after.isEmpty()) count else clusterStart(after, after.length)
+
     /** How many characters [words] steps of [wordBack] delete from the end of [before]. */
     fun wordsBack(before: String, words: Int): Int = repeated(before, words, ::wordBack)
 
@@ -64,7 +77,7 @@ object TextUnits {
         var i = before.length
         while (i > 0 && before[i - 1].isWhitespace()) i--
         // The sentence's own end marks and closing quotes, when the cursor is right after them.
-        while (i > 0 && (before[i - 1] in ENDS || isCloser(before[i - 1]))) i--
+        while (i > 0 && baseBefore(before, i).let { it in ENDS || isCloser(it) }) i = clusterStart(before, i)
         while (i > 0 && !sentenceStartsAt(before, i)) i = clusterStart(before, i)
         return before.length - i
     }
@@ -85,7 +98,7 @@ object TextUnits {
             if (c in LINE_BREAKS) return i
             i = clusterEnd(after, i)
             if (c !in ENDS) continue
-            while (i < after.length && (after[i] in ENDS || isCloser(after[i]))) i++
+            while (i < after.length && (after[i] in ENDS || isCloser(after[i]))) i = clusterEnd(after, i)
             if (i == after.length) return i
             val spaced = after[i].isWhitespace()
             if (c in UNSPACED_ENDS || spaced && !abbreviation(after, lastEndBefore(after, i))) {
@@ -101,23 +114,26 @@ object TextUnits {
      * the closing quotes after it, space or not), or an end mark, its closing quotes and spaces.
      */
     private fun sentenceStartsAt(text: String, i: Int): Boolean {
-        val c = text[i - 1]
+        val c = baseBefore(text, i)
         if (c in LINE_BREAKS || c in UNSPACED_ENDS) return true
-        if (isCloser(c)) return text[lastEndBefore(text, i).coerceAtLeast(1) - 1] in UNSPACED_ENDS
+        if (isCloser(c)) {
+            val k = lastEndBefore(text, i)
+            return k > 0 && baseBefore(text, k) in UNSPACED_ENDS
+        }
         if (!c.isWhitespace()) return false
-        var j = i - 1
+        var j = clusterStart(text, i)
         while (j > 0 && text[j - 1].isWhitespace()) {
             if (text[j - 1] in LINE_BREAKS) return true
             j--
         }
         val k = lastEndBefore(text, j)
-        return k > 0 && text[k - 1] in ENDS && !abbreviation(text, k)
+        return k > 0 && baseBefore(text, k) in ENDS && !abbreviation(text, k)
     }
 
     /** Where the last end mark before [i] ends (past it), skipping the closing quotes after it. */
     private fun lastEndBefore(text: String, i: Int): Int {
         var k = i
-        while (k > 0 && isCloser(text[k - 1])) k--
+        while (k > 0 && isCloser(baseBefore(text, k))) k = clusterStart(text, k)
         return k
     }
 
@@ -126,10 +142,12 @@ object TextUnits {
      * has a dot followed by a letter inside it (`e.g.`, `т.е.`, `U.S.`). `Wait...` is not one.
      */
     private fun abbreviation(text: String, k: Int): Boolean {
-        if (k <= 0 || text[k - 1] != '.') return false
-        var s = k - 1
+        if (k <= 0) return false
+        val dot = clusterStart(text, k)
+        if (text[dot] != '.') return false
+        var s = dot
         while (s > 0 && !text[s - 1].isWhitespace()) s--
-        for (p in s until k - 2) if (text[p] == '.' && text[p + 1].isLetter()) return true
+        for (p in s until dot - 1) if (text[p] == '.' && text[p + 1].isLetter()) return true
         return false
     }
 
@@ -200,15 +218,17 @@ object TextUnits {
 
     /** Where the character that starts at [start] of [text] ends; see [clusterStart]. */
     private fun clusterEnd(text: String, start: Int): Int {
-        var i = start + Character.charCount(text.codePointAt(start))
-        while (i < text.length) {
+        var i = start
+        do {
             val cp = text.codePointAt(i)
-            if (!attaches(cp)) break
             i += Character.charCount(cp)
             if (cp == ZWJ && i < text.length) i += Character.charCount(text.codePointAt(i))
-        }
+        } while (i < text.length && attaches(text.codePointAt(i)))
         return i
     }
+
+    /** The base of the character that ends at [i] of [text]: the double exclamation of its emoji form, whatever marks or selectors follow it. */
+    private fun baseBefore(text: String, i: Int): Char = text[clusterStart(text, i)]
 
     /** Whether [cp] belongs to the character before it: a combining mark, a joiner, a skin tone or an emoji tag. */
     private fun attaches(cp: Int): Boolean = when (Character.getType(cp)) {

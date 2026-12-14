@@ -164,4 +164,33 @@ class TextUnitsTest {
         assertEquals("Then", leftAfterSentenceForward("He said \"Hi.\" Then"))
         assertEquals("She said \u201CNo!\u201D ", leftAfterSentences("She said \u201CNo!\u201D Then she left"))
     }
+
+    @Test
+    fun `an end mark in emoji form still ends its sentence, both ways`() {
+        for (end in listOf("\u203C\uFE0F", "\u2049\uFE0F", "!\uFE0F")) {
+            val text = "First$end Second"
+            assertEquals(text, "First$end ", leftAfterSentences(text))
+            assertEquals(text, "Second", leftAfterSentenceForward(text))
+            // The cursor right after it: the sentence it ends goes.
+            assertEquals(text, "One. ", leftAfterSentences("One. Two$end"))
+        }
+        assertEquals("Hi!\uFE0F ", leftAfterSentences("Hi!\uFE0F there"))
+        assertEquals("there", leftAfterSentenceForward("Hi!\uFE0F there"))
+    }
+
+    @Test
+    fun `a count that reaches the edge of a short read keeps the character it may cut`() {
+        // A read that is the whole text: nothing is held back.
+        assertEquals(3, TextUnits.safeForward("abc", 3, whole = true))
+        assertEquals(3, TextUnits.safeBack("abc", 3, whole = true))
+        // Short of the edge: nothing to hold back either.
+        assertEquals(2, TextUnits.safeForward("abc", 2, whole = false))
+        // The read ends on "a" whose accent may follow, or on half an emoji.
+        assertEquals(2, TextUnits.safeForward("aaa", 3, whole = false))
+        assertEquals(1, TextUnits.safeForward("!\uD83D", 2, whole = false))
+        // The read starts on an accent or half an emoji: that piece stays with what came before it.
+        assertEquals(2, TextUnits.safeBack("\u0301ab", 3, whole = false))
+        assertEquals(2, TextUnits.safeBack("\uDE00ab", 3, whole = false))
+        assertEquals(2, TextUnits.safeBack("\u200D\uD83D\uDC67ab", 5, whole = false))
+    }
 }

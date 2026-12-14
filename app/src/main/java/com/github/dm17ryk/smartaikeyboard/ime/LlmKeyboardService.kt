@@ -920,8 +920,10 @@ class LlmKeyboardService : InputMethodService() {
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
-        val before = ic.getTextBeforeCursor(if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK, 0)?.toString().orEmpty()
-        val count = if (sentence) TextUnits.sentenceBack(before) else wordDeleteLength(before)
+        val limit = if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK + CLUSTER_PAD
+        val before = ic.getTextBeforeCursor(limit, 0)?.toString().orEmpty()
+        val found = if (sentence) TextUnits.sentenceBack(before) else wordDeleteLength(before)
+        val count = TextUnits.safeBack(before, found, whole = before.length < limit)
         if (count > 0) ic.deleteSurroundingText(count, 0)
     }
 
@@ -935,8 +937,10 @@ class LlmKeyboardService : InputMethodService() {
         knowFieldFirst()
         ic.finishComposingText()
         session.reset()
-        val after = ic.getTextAfterCursor(if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK, 0)?.toString().orEmpty()
-        val count = if (sentence) TextUnits.sentenceForward(after) else TextUnits.wordForward(after)
+        val limit = if (sentence) SLIDE_LOOKBACK else WORD_LOOKBACK + CLUSTER_PAD
+        val after = ic.getTextAfterCursor(limit, 0)?.toString().orEmpty()
+        val found = if (sentence) TextUnits.sentenceForward(after) else TextUnits.wordForward(after)
+        val count = TextUnits.safeForward(after, found, whole = after.length < limit)
         if (count > 0) ic.deleteSurroundingText(0, count)
     }
 
@@ -978,10 +982,14 @@ class LlmKeyboardService : InputMethodService() {
      */
     private var slideStart: SlideStart? = null
 
-    private class SlideStart(val cursor: Int, val before: String) {
+    /** [whole]: [before] reaches back to the field's start, so its first character is not cut in two. */
+    private class SlideStart(val cursor: Int, val before: String, val whole: Boolean) {
         /** How many characters [count] words, or with [sentences] sentences, before [cursor] take. */
-        fun length(count: Int, sentences: Boolean): Int =
-            if (sentences) TextUnits.sentencesBack(before, count) else wordsDeleteLength(before, count)
+        fun length(count: Int, sentences: Boolean): Int = TextUnits.safeBack(
+            before,
+            if (sentences) TextUnits.sentencesBack(before, count) else wordsDeleteLength(before, count),
+            whole,
+        )
     }
 
     /**
@@ -1005,7 +1013,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset()
         val before = ic.getTextBeforeCursor(SLIDE_LOOKBACK, 0)?.toString() ?: return null
         if (before.length > cursor) return null
-        return SlideStart(cursor, before).also { slideStart = it }
+        return SlideStart(cursor, before, whole = before.length < SLIDE_LOOKBACK || before.length == cursor).also { slideStart = it }
     }
 
     /**
@@ -3317,6 +3325,11 @@ class LlmKeyboardService : InputMethodService() {
          * reach (#406); a sentence step of a held Delete (#407) reads as much.
          */
         const val SLIDE_LOOKBACK = 4096
+        /**
+         * How much more than [WORD_LOOKBACK] a word step of Delete reads: room for the rest of a character
+         * cut at the end of the read, so a word of [WORD_LOOKBACK] is still taken whole (#407).
+         */
+        const val CLUSTER_PAD = 16
         /** How much text after the cursor is read for one character (an emoji sequence can be long). */
         const val CHAR_LOOKAHEAD = 32
 
