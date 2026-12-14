@@ -156,6 +156,8 @@ object DumpScrubber {
         "name_lowered" to mapOf("n" to N, LANG),
         // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.
         "word_lost" to mapOf("len" to N),
+        // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
+        "address_kept" to mapOf("n" to N, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285).
         "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
