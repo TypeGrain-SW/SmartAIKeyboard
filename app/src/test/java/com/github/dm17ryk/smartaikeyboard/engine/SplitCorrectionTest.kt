@@ -158,12 +158,15 @@ class SplitCorrectionTest {
 
     /**
      * A made-up dictionary of a long word and a short one, with no word pair data: "kormidanow"
-     * is a word the dictionary lacks, and also "kormidan" with the short word "ow" after it. The
-     * out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above the split.
+     * is a word the dictionary lacks, and also "kormidan" with the short word "ow" ([tail]) after
+     * it. The out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above
+     * the split.
      */
-    private fun shortTail(typedOverSplit: Double, longTail: Boolean = false, pairs: Boolean = false): Pair<Corrector, String> {
-        val tail = if (longTail) "owel" else "ow"
-        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, tail to 2000L, "a" to 1_000_000L))
+    private fun shortTail(typedOverSplit: Double, tail: String = "ow", pairs: Boolean = false): Pair<Corrector, String> {
+        // A word of one letter is common, as most are: as rare as "ow", the word read with an
+        // extra letter ("kormidan") would beat the split.
+        val tailCount = if (tail.length == 1) 100_000L else 2000L
+        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, tail to tailCount, "a" to 1_000_000L))
         val geometry = TestData.geometry("en")
         val model = CharModel.train(lexicon.words())
         val bigrams = if (pairs) BigramModel.load("kormidan $tail\t5".reader().buffered(), lexicon) else null
@@ -199,10 +202,21 @@ class SplitCorrectionTest {
     }
 
     @Test
-    fun `a split by a narrow lead is made when both words are long or the pair is known (#384)`() {
-        val (long, typed) = shortTail(typedOverSplit = -0.3, longTail = true)
+    fun `a split by a narrow lead is made with a word of one letter, long words or a known pair (#384)`() {
+        val (long, typed) = shortTail(typedOverSplit = -0.3, tail = "owel")
         assertEquals("kormidan owel", long.correct(typed).autoCorrection)
+        // A word of one letter is a missed space far more often than a word's ending.
+        val (one, oneTyped) = shortTail(typedOverSplit = -0.3, tail = "e")
+        assertEquals("kormidan e", one.correct(oneTyped).autoCorrection)
         val (paired, short) = shortTail(typedOverSplit = -0.3, pairs = true)
         assertEquals("kormidan ow", paired.correct(short).autoCorrection)
+    }
+
+    @Test
+    fun `a short word is measured in letters (#384)`() {
+        assertEquals(2, Corrector.letterCount("он"))
+        assertEquals(2, Corrector.letterCount("о\u0301н")) // a stress mark is no letter
+        assertEquals(1, Corrector.letterCount("o'")) // nor an apostrophe
+        assertEquals(2, Corrector.letterCount("\uD835\uDC00a")) // a letter outside the BMP is one
     }
 }

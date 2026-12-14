@@ -231,9 +231,9 @@ class Corrector(
         /** Below one occurrence per million tokens, check a split half against the letter model (#397). */
         val minSplitLogProb: Double = ln(1e-6),
         /**
-         * Score lead over keeping an unknown typed word that a split with a word of one or two
-         * letters ([MAX_SHORT_HALF]) needs, on top of [unknownWordLead], when the word pair data
-         * does not have the two words together ([splitPick], #384). A long word the dictionary lacks
+         * Score lead over keeping an unknown typed word that a split with a word of two letters
+         * ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs, on top of [unknownWordLead], when the word
+         * pair data does not have the two words together ([splitPick], #384). A long word the dictionary lacks
          * often ends in letters that make a short word of their own (a case ending), so that split
          * is more often a whole word than a missed space. A recorded pair ("of the", "не знал") needs
          * no more than before. The user's boldness does not lower it.
@@ -242,7 +242,8 @@ class Corrector(
          * 1.0 changes 0.25 and 0.2 points fewer but leaves 2 (en) and 1 (he) glued pairs whole that
          * were put back; 3.0 changes 0.65 (en), 0.45 (ru) and 0.25 (he) fewer and leaves 5 (en)
          * and 2 (he) whole; never splitting such a pair without pair evidence leaves 10 (en, ru)
-         * and 15 (he) of 1000 (500 typed right, 500 with a slip) whole.
+         * and 15 (he) of 1000 (500 typed right, 500 with a slip) whole. (Swept with words of one
+         * letter under the same rule; at 0.5 that changed no figure but one Russian pair, kept now.)
          */
         val shortSplitLead: Double = 0.5,
     )
@@ -280,7 +281,7 @@ class Corrector(
         PREFIXED("prefixed"),
         /** A very rare half of a split with no evidence for the pair ([splitPick], #397). */
         RARE_SPLIT("rareSplit"),
-        /** A split with a word of one or two letters, no pair evidence and no clear lead ([splitPick], #384). */
+        /** A split with a word of two letters, no pair evidence and no clear lead ([splitPick], #384). */
         SHORT_SPLIT("shortSplit"),
     }
 
@@ -912,9 +913,10 @@ class Corrector(
      * one after a word of one letter ("в доме"), too often a word of its own to be read as a
      * prefix. A split the user has made by hand more than once is still made.
      *
-     * A split with a word of one or two letters and no recorded pair must lead keeping the typed
-     * word ([lead], over [Config.unknownWordLead]) by [Config.shortSplitLead] (#384): a long word
-     * the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan ow").
+     * A split with a word of two letters ([letterCount]) and no recorded pair must lead keeping the
+     * typed word ([lead], over [Config.unknownWordLead]) by [Config.shortSplitLead] (#384): a long
+     * word the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan
+     * ow"). A word of one letter is left out ([MIN_SHORT_HALF]).
      */
     private fun splitPick(typed: String, text: String, lead: Double): Pick {
         val space = text.indexOf(' ')
@@ -923,7 +925,8 @@ class Corrector(
         val leftId = lexicon.rank(left)
         val rightId = lexicon.rank(right)
         if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
-        if (minOf(left.length, right.length) <= MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
+        val shortest = minOf(letterCount(left), letterCount(right))
+        if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
         // with a slip in one half ([slipSplits]) is always a missed space.
@@ -1828,8 +1831,18 @@ class Corrector(
          * of the corrector eval: 5.8 (en), 5.4 (ru) and 3.8 (he) points more of them are put right.
          */
         private const val MIN_PHRASE_SHARE = 1e-5
-        /** Most letters of the short word of a split that needs [Config.shortSplitLead] (#384). */
-        private const val MAX_SHORT_HALF = 2
+        /** Most letters ([letterCount]) of the short word of a split that needs [Config.shortSplitLead] (#384). */
+        internal const val MAX_SHORT_HALF = 2
+        /**
+         * Fewest letters of that short word. A word of one letter ("в", "a") is a missed space far
+         * more often than a word's ending: in the corrector eval (#384) a lead of 0.25 or 0.5 for it
+         * left a real glued pair ("в" and a rare adjective, a pair the pair data lacks) of 300 whole
+         * in Russian, and changed no fewer rare words in any language.
+         */
+        private const val MIN_SHORT_HALF = 2
+
+        /** Letters of [word], by code point: combining marks, apostrophes and hyphens do not count. */
+        internal fun letterCount(word: String): Int = word.codePoints().filter(Character::isLetter).count().toInt()
 
         /**
          * The words of [lexicon] that start at least [minWords] other words of it, each of them the
