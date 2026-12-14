@@ -28,7 +28,7 @@
 4. **Contact:** a dedicated project email for the listing and the policy's private contact channel; not a personal address.
 5. **Target audience** (13+ or 18+), **category** (Tools proposed), **developer name**, **account type** (the 12-tester closed test).
 6. **AI-generated content:** add an in-app way to report a bad AI result?
-7. **Feature graphic:** new 1024 x 500 art; the social preview shows the old mark and says "OPEN SOURCE", while the licence is source-available and noncommercial.
+7. **Feature graphic:** new 1024 x 500 art; the social preview shows the old mark (its label now says "SOURCE AVAILABLE" instead of "OPEN SOURCE", #316).
 8. **Translations:** a native read of the RU and HE texts; keep the note that Settings are still in English until they are translated.
 9. **App name:** "Typegrain Keyboard" (EN), "Typegrain — клавиатура" (RU), "Typegrain – מקלדת" (HE), or one name for all.
 10. **Screenshots:** record the chosen screens at full size for sharper images? Add shots of real typing, Translate and the clipboard?
