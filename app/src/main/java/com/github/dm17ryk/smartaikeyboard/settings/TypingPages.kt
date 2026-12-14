@@ -57,6 +57,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addFasterDelete(host)
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
         addLongPressByUse(ctx)
+        addLongPressTime(host)
         addSpaceKeys(host)
         addStartLanguage(ctx)
         addOneHanded(ctx)
@@ -86,6 +87,18 @@ private fun LinearLayout.addLongPressByUse(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     addView(ctx.switch(ctx.getString(R.string.long_press_by_use), prefs.longPressByUse) { prefs.longPressByUse = it })
     addView(ctx.note(ctx.getString(R.string.long_press_by_use_note)))
+}
+
+/**
+ * How long a key is held before it counts as a long press (#39): the letters' pop-up and the space bar's
+ * cursor hold. The keyboard reads it at each press, so the live keyboard below follows at once.
+ */
+private fun LinearLayout.addLongPressTime(host: SettingsHost) {
+    val ctx = host.activity
+    val unit = " " + ctx.getString(R.string.long_press_time_unit)
+    addView(ctx.slider(ctx.getString(R.string.long_press_time), KeyboardStyle.LONG_PRESS_RANGE, host.style.longPressMs, unit,
+        step = KeyboardStyle.LONG_PRESS_STEP) { host.update(host.style.copy(longPressMs = it)) })
+    addView(ctx.note(ctx.getString(R.string.long_press_time_note)))
 }
 
 /** The comma and period keys beside the space bar (#119): each on or off; the live keyboard below shows it. */

@@ -9,6 +9,7 @@ import android.view.View
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,29 +27,41 @@ class SpaceSwipeControllerTest {
     private val spaces = mutableListOf<Pair<Touch?, Long?>>()
     private var ticks = 0
 
+    /** The long-press time the controller reads at each press (#39); null leaves its default. */
+    private var longPressMs: Long? = null
+
     private fun spaceBar(enabled: Boolean = true, lines: Boolean = true): View {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val bar = View(activity)
         activity.setContentView(bar)
-        SpaceSwipeController(
-            spaceView = bar,
-            langBubble = LangSwipeBubble(activity),
-            peekProvider = { null },
-            onSwitchLang = { languages.add(it) },
-            onSendSpace = { touch, holdMs -> keys.add(SpecialKey.SPACE); spaces.add(touch to holdMs) },
-            letterWidthPx = { LETTER_PX },
-            feedback = { _, kind -> if (kind == HapticFeedbackConstants.CLOCK_TICK) ticks++ },
-            onMoveCursor = if (enabled) { key -> keys.add(key) } else null,
-            onSpaceLabelOffset = {},
-            onSpaceLabelReset = {},
-            cursorStepPx = 11,
-            cursorLinePx = 48,
-            cursorLines = { lines },
-            switchThresholdPx = 48,
-            startSwipeThresholdPx = 6,
-        ).attach()
+        val feedback: (View, Int) -> Unit = { _, kind ->
+            if (kind == HapticFeedbackConstants.CLOCK_TICK) ticks++
+            if (kind == HapticFeedbackConstants.LONG_PRESS) holds++
+        }
+        val onMoveCursor: ((SpecialKey) -> Unit)? = if (enabled) { key -> keys.add(key) } else null
+        val onSendSpace: (Touch?, Long?) -> Unit = { touch, holdMs -> keys.add(SpecialKey.SPACE); spaces.add(touch to holdMs) }
+        val ms = longPressMs
+        if (ms == null) {
+            SpaceSwipeController(
+                spaceView = bar, langBubble = LangSwipeBubble(activity), peekProvider = { null },
+                onSwitchLang = { languages.add(it) }, onSendSpace = onSendSpace, letterWidthPx = { LETTER_PX },
+                feedback = feedback, onMoveCursor = onMoveCursor, onSpaceLabelOffset = {}, onSpaceLabelReset = {},
+                cursorStepPx = 11, cursorLinePx = 48, cursorLines = { lines }, switchThresholdPx = 48, startSwipeThresholdPx = 6,
+            ).attach()
+        } else {
+            SpaceSwipeController(
+                spaceView = bar, langBubble = LangSwipeBubble(activity), peekProvider = { null },
+                onSwitchLang = { languages.add(it) }, onSendSpace = onSendSpace, letterWidthPx = { LETTER_PX },
+                feedback = feedback, onMoveCursor = onMoveCursor, onSpaceLabelOffset = {}, onSpaceLabelReset = {},
+                cursorStepPx = 11, cursorLinePx = 48, cursorLines = { lines }, switchThresholdPx = 48, startSwipeThresholdPx = 6,
+                // Read at each press: a change takes effect on the next one.
+                longPressMs = { longPressMs ?: ms },
+            ).attach()
+        }
         return bar
     }
+
+    private var holds = 0
 
     private fun View.touch(action: Int, x: Int = 0, y: Int = 0) {
         val now = SystemClock.uptimeMillis()
@@ -170,6 +183,42 @@ class SpaceSwipeControllerTest {
         bar.touch(MotionEvent.ACTION_CANCEL, 260, 30)
         assertEquals(listOf(SpecialKey.SPACE), keys)
         assertEquals(listOf(null to null), spaces)
+    }
+
+    /** Holds still for [ms], then lets go; true when the press turned into a hold (#39). */
+    private fun View.holdFor(ms: Long): Boolean {
+        val before = holds
+        touch(MotionEvent.ACTION_DOWN)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        touch(MotionEvent.ACTION_UP)
+        return holds > before
+    }
+
+    @Test
+    fun `by default a press becomes a hold at 300 ms, not before (#39)`() {
+        val bar = spaceBar()
+        assertFalse("299 ms is still a tap", bar.holdFor(299))
+        assertTrue("300 ms is a hold", bar.holdFor(300))
+    }
+
+    @Test
+    fun `a press becomes a hold at the long-press time set, not before (#39)`() {
+        longPressMs = 600
+        val bar = spaceBar()
+        assertFalse("past the old 300 ms, still a tap", bar.holdFor(450))
+        assertFalse(bar.holdFor(599))
+        assertTrue(bar.holdFor(600))
+        // The taps typed their spaces with their touch; the hold typed one without.
+        assertEquals(listOf(true, true, false), spaces.map { it.first != null || it.second != null })
+    }
+
+    @Test
+    fun `a changed long-press time applies from the next press, the keys not built again (#39)`() {
+        longPressMs = 600
+        val bar = spaceBar()
+        assertFalse(bar.holdFor(200))
+        longPressMs = 150
+        assertTrue(bar.holdFor(200))
     }
 
     @Test
