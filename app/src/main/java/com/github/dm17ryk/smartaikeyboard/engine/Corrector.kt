@@ -1289,15 +1289,19 @@ class Corrector(
     /**
      * The frequent word pairs of the pair data ([BigramModel.frequentPairs], at least
      * [MIN_PHRASE_SHARE] of all pairs) written without the space ("тоесть", "хотябы"), as a trie
-     * ([words]) and with the two words each stands for ([halves]); built when first needed (#414).
+     * ([words]) and with the two words each stands for ([halves]); built with the corrector (#414).
      * Both words have [MIN_EXACT_HALF] letters or more, neither is an attached prefix
      * ([wordPrefixes]), and the letters together are no dictionary word ("потом" stays a word).
      * Null without pair data.
      */
     private class GluedPairs(val words: Lexicon, val halves: Map<String, Pair<String, String>>)
 
-    private val gluedPairs: GluedPairs? by lazy {
-        val model = bigrams ?: return@lazy null
+    // Built with the corrector, off the typing path, like [prefixWordSet]: built lazily it would stall
+    // the first unknown word, and a Space that waits for that word on the main thread.
+    private val gluedPairs: GluedPairs? = buildGluedPairs()
+
+    private fun buildGluedPairs(): GluedPairs? {
+        val model = bigrams ?: return null
         val counts = HashMap<String, Long>()
         val halves = HashMap<String, Pair<String, String>>()
         for ((a, b, count) in model.frequentPairs(MIN_PHRASE_SHARE)) {
@@ -1312,7 +1316,7 @@ class Corrector(
                 halves[glued] = left to right
             }
         }
-        GluedPairs(Lexicon.build(counts), halves)
+        return GluedPairs(Lexicon.build(counts), halves)
     }
 
     /**
@@ -1326,8 +1330,8 @@ class Corrector(
      * typed word in place of a correction that could replace it.
      */
     private fun phraseSlips(typed: String, typing: Typing, context: Int?): List<Suggestion> {
-        val glued = gluedPairs ?: return emptyList()
         if (typed.length < MIN_SLIP_SPLIT) return emptyList()
+        val glued = gluedPairs ?: return emptyList()
         val out = ArrayList<Suggestion>()
         for (id in oneEditWords(typed, glued.words)) {
             val text = glued.words.word(id)
