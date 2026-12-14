@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Ignore
@@ -153,5 +154,55 @@ class SplitCorrectionTest {
         val ahead = Corrector(lexicon, geometry, config.copy(oovLogPrior = config.oovLogPrior - 0.5), model)
             .apply { strength = 1.5 }
         assertEquals("виппер", ahead.correct(typed).autoCorrection)
+    }
+
+    /**
+     * A made-up dictionary of a long word and a short one, with no word pair data: "kormidanow"
+     * is a word the dictionary lacks, and also "kormidan" with the short word "ow" after it. The
+     * out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above the split.
+     */
+    private fun shortTail(typedOverSplit: Double, longTail: Boolean = false, pairs: Boolean = false): Pair<Corrector, String> {
+        val tail = if (longTail) "owel" else "ow"
+        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, tail to 2000L, "a" to 1_000_000L))
+        val geometry = TestData.geometry("en")
+        val model = CharModel.train(lexicon.words())
+        val bigrams = if (pairs) BigramModel.load("kormidan $tail\t5".reader().buffered(), lexicon) else null
+        val typed = "kormidan$tail"
+        val split = Corrector(lexicon, geometry, Corrector.Config(), model, bigrams = bigrams).correct(typed)
+            .suggestions.first { it.kind == Corrector.Kind.SPLIT }
+        assertEquals("kormidan $tail", split.text)
+        val config = Corrector.Config(oovLogPrior = split.score + typedOverSplit - model.logProb(typed))
+        return Corrector(lexicon, geometry, config, model, bigrams = bigrams) to typed
+    }
+
+    @Test
+    fun `a long unknown word whose tail is a short word stays as typed (#384)`() {
+        // The split scores under the word as typed: never made, however bold the setting.
+        val (below, typed) = shortTail(typedOverSplit = 0.07)
+        for (strength in listOf(0.0, AutocorrectStrength.STRONG.boldness, 40.0)) {
+            below.strength = strength
+            val r = below.correct(typed)
+            assertNull("strength $strength: $r", r.autoCorrection)
+            assertEquals("kormidan ow", r.suggestions.first().text)
+        }
+        // Barely above it: a word of two letters with no pair evidence needs a clear lead.
+        val (barely, _) = shortTail(typedOverSplit = -0.3)
+        for (strength in listOf(0.0, AutocorrectStrength.STRONG.boldness)) {
+            barely.strength = strength
+            val r = barely.correct(typed)
+            assertNull("strength $strength: $r", r.autoCorrection)
+            assertEquals(Corrector.Kept.SHORT_SPLIT, r.kept)
+            assertEquals("kormidan ow", r.suggestions.first().text)
+        }
+        // A clear lead still splits.
+        assertEquals("kormidan ow", shortTail(typedOverSplit = -2.0).first.correct(typed).autoCorrection)
+    }
+
+    @Test
+    fun `a split by a narrow lead is made when both words are long or the pair is known (#384)`() {
+        val (long, typed) = shortTail(typedOverSplit = -0.3, longTail = true)
+        assertEquals("kormidan owel", long.correct(typed).autoCorrection)
+        val (paired, short) = shortTail(typedOverSplit = -0.3, pairs = true)
+        assertEquals("kormidan ow", paired.correct(short).autoCorrection)
     }
 }

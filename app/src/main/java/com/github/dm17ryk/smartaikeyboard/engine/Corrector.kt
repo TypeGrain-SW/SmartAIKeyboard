@@ -230,6 +230,21 @@ class Corrector(
         val prefixWords: Int = 20,
         /** Below one occurrence per million tokens, check a split half against the letter model (#397). */
         val minSplitLogProb: Double = ln(1e-6),
+        /**
+         * Score lead over keeping an unknown typed word that a split with a word of one or two
+         * letters ([MAX_SHORT_HALF]) needs, on top of [unknownWordLead], when the word pair data
+         * does not have the two words together ([splitPick], #384). A long word the dictionary lacks
+         * often ends in letters that make a short word of their own (a case ending), so that split
+         * is more often a whole word than a missed space. A recorded pair ("of the", "не знал") needs
+         * no more than before. The user's boldness does not lower it.
+         * 0.5: the largest lead that puts back as many glued pairs as before in every language
+         * (corrector eval, #384), and 0.2 (en) and 0.05 (ru) points fewer rare words are changed.
+         * 1.0 changes 0.25 and 0.2 points fewer but leaves 2 (en) and 1 (he) glued pairs whole that
+         * were put back; 3.0 changes 0.65 (en), 0.45 (ru) and 0.25 (he) fewer and leaves 5 (en)
+         * and 2 (he) whole; never splitting such a pair without pair evidence leaves 10 (en, ru)
+         * and 15 (he) of 1000 (500 typed right, 500 with a slip) whole.
+         */
+        val shortSplitLead: Double = 0.5,
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -265,6 +280,8 @@ class Corrector(
         PREFIXED("prefixed"),
         /** A very rare half of a split with no evidence for the pair ([splitPick], #397). */
         RARE_SPLIT("rareSplit"),
+        /** A split with a word of one or two letters, no pair evidence and no clear lead ([splitPick], #384). */
+        SHORT_SPLIT("shortSplit"),
     }
 
     data class Result(
@@ -894,14 +911,19 @@ class Corrector(
      * by a verb is hardly ever meant. A common pair ("не знал", "out of") still splits, and so does
      * one after a word of one letter ("в доме"), too often a word of its own to be read as a
      * prefix. A split the user has made by hand more than once is still made.
+     *
+     * A split with a word of one or two letters and no recorded pair must lead keeping the typed
+     * word ([lead], over [Config.unknownWordLead]) by [Config.shortSplitLead] (#384): a long word
+     * the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan ow").
      */
-    private fun splitPick(typed: String, text: String): Pick {
+    private fun splitPick(typed: String, text: String, lead: Double): Pick {
         val space = text.indexOf(' ')
         val left = text.substring(0, space)
         val right = text.substring(space + 1)
         val leftId = lexicon.rank(left)
         val rightId = lexicon.rank(right)
         if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
+        if (minOf(left.length, right.length) <= MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
         // with a slip in one half ([slipSplits]) is always a missed space.
@@ -1085,7 +1107,7 @@ class Corrector(
             !isSameWord(it, top, pool) &&!(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
         if (runnerUp != null && top.score - runnerUp.score < config.autoMargin) return Pick(null, Kept.MARGIN)
-        if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text)
+        if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text, top.score - typedFloor)
         return Pick(top.text)
     }
 
@@ -1806,6 +1828,8 @@ class Corrector(
          * of the corrector eval: 5.8 (en), 5.4 (ru) and 3.8 (he) points more of them are put right.
          */
         private const val MIN_PHRASE_SHARE = 1e-5
+        /** Most letters of the short word of a split that needs [Config.shortSplitLead] (#384). */
+        private const val MAX_SHORT_HALF = 2
 
         /**
          * The words of [lexicon] that start at least [minWords] other words of it, each of them the
