@@ -16,8 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
  *
  * The same allowlist makes the debug logs that leave the phone through the crash relay (#336):
  * "Anonymous typing stats" are events through [event] ([Mode.ANON]); "Also send corrected words" adds,
- * through [Mode.WORDS], the typed and corrected words of a correction or an undo, each only when it
- * is a common word of the language's own dictionary ([CommonWords]).
+ * through [Mode.WORDS], the words of a correction, an undo, a learned word taken back or fixed, and a
+ * picked suggestion ([WORD_FIELDS]), each only when it is a common word of the language's own
+ * dictionary ([CommonWords]).
  *
  * Pure logic, so it is tested on the JVM; it reads JSON with its own small reader, as org.json is
  * not there in JVM tests.

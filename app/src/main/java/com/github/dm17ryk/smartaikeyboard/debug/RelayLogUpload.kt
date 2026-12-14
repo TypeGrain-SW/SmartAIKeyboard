@@ -24,7 +24,10 @@ enum class LogLevel(val wire: String) {
     /** "Anonymous typing stats": no words at all, the events through [DumpScrubber] ([DumpScrubber.Mode.ANON]). */
     ANON("anon"),
 
-    /** "Also send corrected words": [ANON] plus the words of corrections and undos, common dictionary words only. */
+    /**
+     * "Also send corrected words": [ANON] plus the words of corrections, undos, learned words taken back
+     * or fixed, and picked suggestions ([DumpScrubber.WORD_FIELDS]), common dictionary words only.
+     */
     WORDS("words"),
 
     /** Debug mode's whole log, the words and text typed included; never password or private fields, nor incognito. */
