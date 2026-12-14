@@ -20,7 +20,7 @@
 
 Typegrain is a keyboard for every language, like any other keyboard on your phone. English, Russian and Hebrew are the first languages with their own keys and dictionaries, and more are on the way.
 
-Typing, autocorrect and learning all run **on the phone**. There is no account, and no cloud service of ours unless you send a crash report or feedback, or turn on the opt-in typing logs. What you type stays on the phone, unless you turn on Debug mode or **Also send corrected words**.
+Typing, autocorrect and learning all run **on the phone**. There is no account, and no cloud service of ours unless you send a crash report or feedback, or turn on the opt-in typing logs. What you type stays on the phone, unless you send feedback, or turn on Debug mode or **Also send corrected words**.
 The app is free, and its source code is public under the [PolyForm Noncommercial License](LICENSE): free for personal and other noncommercial use, while commercial use needs a [license from the author](COMMERCIAL.md). It is headed for Google Play.
 
 **[Install guide](docs/install-guide.md)** · **[Wiki](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki)** · **[First steps](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/First-steps)** · **[Report a problem](#report-a-problem)** · **[Roadmap](https://github.com/TypeGrain-SW/SmartAIKeyboard/milestones)**
@@ -95,7 +95,7 @@ The wiki page [First steps](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki
 
 ## Privacy
 **In plain words:**
-- Typing, autocorrect and learning work without the internet. What you type is not sent anywhere, unless you turn on Debug mode or **Also send corrected words** (both off by default).
+- Typing, autocorrect and learning work without the internet. What you type is not sent anywhere, unless you send feedback, or turn on Debug mode or **Also send corrected words** (both off by default).
 - There is no account, no ads and no analytics of our own.
 - What the keyboard learns stays in the app's private storage. **Settings > Dictionary & learning > Forget everything learned** erases it.
 - Nothing is learned in password or private fields.
