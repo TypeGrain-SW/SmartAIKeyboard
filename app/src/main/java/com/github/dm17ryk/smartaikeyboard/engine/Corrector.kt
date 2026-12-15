@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import java.text.Normalizer
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
@@ -67,8 +68,9 @@ class Corrector(
          * word of the typed length that needs only slips to neighbouring keys ([isNeighbourSlips])
          * and at least [closeCallSlip] fewer slips; with less, the two make a close call that the
          * reading with fewer slips settles ([closeMargin], #444). "Жемть" -> "Есть" (an extra letter,
-         * 2.2 slips more) led "Жесть" by 2.73 on the phone, and "Сесьоам" -> "Сестра" led "Сестрам"
-         * by 1.09: both times "Жесть" and "Сестрам" were meant; anything above 1.25 fixes both.
+         * 2.2 slips more) led "Жесть" by 2.73 on the phone, and "Сесьоам" -> "Сестра" (2.2 slips
+         * more) led "Сестрам" by 1.09 on the phone and by 1.99 with the touches of NeighbourSlipTest:
+         * both times "Жесть" and "Сестрам" were meant; anything above 1.25 (2.73 / 2.2) fixes both.
          * In the evals (#444) no figure is worse than with 0 (autoMargin alone) at 1.5 or 2; 2 fixes
          * a few more typos (corrector eval ru 87.8% -> 87.9%, context eval he 80.1% -> 80.3%, wrong
          * corrections ru 2.4% -> 2.3%, en 2.2% -> 2.1%; the fitted typist he 72.3% -> 72.6%). At
@@ -1199,8 +1201,12 @@ class Corrector(
      * lead keeping the typed word by [Config.closeCallLead] does not keep the typed word. Keeping it
      * there too (a close call) left fewer typos wrongly corrected, but also left typos fixed before
      * as typed (in Hebrew 3 of 6000 more in context) and changed a rare word more (ru).
+     *
+     * The margin has no cap of its own: [top] is a candidate the search found, so it costs at most
+     * the search's limit ([maxCostFor], 4.6), and [other] leads by at most 4.6 slips.
+     * Internal for the tests of each condition (NeighbourSlipTest).
      */
-    private fun closeMargin(typed: String, top: Suggestion, other: Suggestion): Double {
+    internal fun closeMargin(typed: String, top: Suggestion, other: Suggestion): Double {
         if (top.kind == Kind.SPLIT || top.text.length == typed.length) return config.autoMargin
         if (other.kind != Kind.CORRECTION || !isNeighbourSlips(typed, other.text)) return config.autoMargin
         val fewer = slipsOf(top) - slipsOf(other)
@@ -1211,12 +1217,15 @@ class Corrector(
     /**
      * Whether [word] is [typed] with only letters typed in place of their neighbours (a diagonal
      * one included, [NEIGHBOUR_KEY_DISTANCE]): the same length, nothing dropped, added or swapped
-     * (#444). Another form of the same letter does not count: a Hebrew letter typed at the end in
-     * its middle form ("תוכ") is more often a word not finished ("תוכל") than its final form ("תוך").
+     * (#444). Another form of the same letter ([isOtherFormOfLetter]) is no neighbour, wherever the
+     * layout puts its key: a Hebrew letter typed at the end in its middle form ("תוכ") is more often
+     * a word not finished ("תוכל") than its final form ("תוך").
      */
     private fun isNeighbourSlips(typed: String, word: String): Boolean =
         word.length == typed.length && word != typed && typed.indices.all { i ->
-            word[i] == typed[i] || (geometry.distance(word[i], typed[i]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
+            val (meant, hit) = word[i] to typed[i]
+            meant == hit || !isOtherFormOfLetter(meant, hit) &&
+                (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
         }
 
     /**
@@ -1827,7 +1836,7 @@ class Corrector(
          * ([isNeighbourSlips]): a key beside (1.0) or diagonally above or below (about 1.1); the
          * key after next is 2.0 away.
          */
-        private const val NEIGHBOUR_KEY_DISTANCE = 1.5
+        internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
         private const val TABLE_CHARS = 0x600
@@ -1928,6 +1937,36 @@ class Corrector(
          * Russian "ё" is often written "е" ("всё", "все"). Lower case.
          */
         private fun spellingKey(word: String): String = word.lowercase().replace('ё', 'е')
+
+        /**
+         * Whether [a] and [b] are two forms of one letter, in any script (#444): the same letter
+         * once compatibility forms are taken apart and accents and other marks dropped (Unicode
+         * NFKD: "ё" and "е", "é" and "e", Arabic presentation forms and their letter), or a final
+         * form and its letter, which Unicode does not decompose but names alike ("HEBREW LETTER
+         * FINAL KAF" ך and "HEBREW LETTER KAF" כ, Greek ς and σ). Typing one for the other is a
+         * spelling or a word not finished, not a finger landing on the key beside.
+         *
+         * Letters that differ by a mark count as one letter here even where a language holds them
+         * apart (Russian "й" and "и", German "ä" and "a"): this only takes a word out of the
+         * neighbour-slip rule ([isNeighbourSlips]), back to how it was judged before, so reading
+         * too many pairs as one letter costs nothing that worked before.
+         */
+        internal fun isOtherFormOfLetter(a: Char, b: Char): Boolean {
+            if (a == b) return false
+            val (baseA, baseB) = letterBase(a) to letterBase(b)
+            if (baseA == baseB) return true
+            val (nameA, nameB) = baseA.singleOrNull()?.let(::unfinalName) to baseB.singleOrNull()?.let(::unfinalName)
+            return nameA != null && nameA == nameB
+        }
+
+        /** [c] decomposed (NFKD) without its marks ([CharCategory.NON_SPACING_MARK] and the like). */
+        private fun letterBase(c: Char): String =
+            Normalizer.normalize(c.toString(), Normalizer.Form.NFKD).filter { it.category !in MARKS }
+
+        private val MARKS = setOf(CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK, CharCategory.ENCLOSING_MARK)
+
+        /** The Unicode name of [c] with "FINAL" taken out ("HEBREW LETTER FINAL KAF" -> "HEBREW LETTER KAF"). */
+        private fun unfinalName(c: Char): String? = Character.getName(c.code)?.replace(" FINAL ", " ")
 
         /**
          * Whether [typed] is [word] with one slip: one letter typed in place of another, or one
