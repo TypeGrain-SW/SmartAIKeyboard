@@ -119,6 +119,9 @@ class NeverSuggestKeyLogTest {
         startBlocking()
         val events = eventsDuring {
             type(BLOCKED.dropLast(1))
+            // The suggestions are worked out on a thread of their own, slower on a busy CI runner; a tap
+            // before they are shown for the typed word is ignored (onSuggestionPicked), as on a phone.
+            idleUntil("the suggestions for the typed word") { serviceOwn("suggestionsWord") == BLOCKED.dropLast(1) }
             call("onSuggestionPicked", SuggestionStripView.Item("dame"))
             pause()
         }
