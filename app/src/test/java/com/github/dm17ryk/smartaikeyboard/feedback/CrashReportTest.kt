@@ -139,7 +139,7 @@ class CrashReportTest {
     fun `a freeze keeps only the main thread's frames`() {
         val dump = """
             ----- pid 1234 at 2026-12-10 10:00:00 -----
-            Cmd line: com.github.dm17ryk.smartaikeyboard
+            Cmd line: com.typegrain.keyboard
             Build fingerprint: 'google/x/y:16/AB/1:user/release-keys'
 
             "main" prio=5 tid=1 Blocked
@@ -193,8 +193,8 @@ class CrashReportTest {
 
     @Test
     fun `processes are named by their suffix`() {
-        assertEquals("app", CrashReport.processLabel("com.github.dm17ryk.smartaikeyboard"))
-        assertEquals("llm", CrashReport.processLabel("com.github.dm17ryk.smartaikeyboard:llm"))
+        assertEquals("app", CrashReport.processLabel("com.typegrain.keyboard"))
+        assertEquals("llm", CrashReport.processLabel("com.typegrain.keyboard:llm"))
         assertEquals("app", CrashReport.processLabel(null))
     }
 

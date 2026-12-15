@@ -62,9 +62,11 @@ class FirstRunHelpTest {
 
     @Test
     fun `the chosen keyboard is ours only by its package`() {
-        val pkg = "com.github.dm17ryk.smartaikeyboard"
+        // The installed id (#454) and the Kotlin package of the service differ.
+        val pkg = "com.typegrain.keyboard"
         assertTrue(isOurKeyboard("$pkg/.ime.LlmKeyboardService", pkg))
-        assertTrue(isOurKeyboard("$pkg/$pkg.ime.LlmKeyboardService", pkg))
+        assertTrue(isOurKeyboard("$pkg/com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService", pkg))
+        assertFalse(isOurKeyboard("com.github.dm17ryk.smartaikeyboard/com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService", pkg))
         assertFalse(isOurKeyboard("com.google.android.inputmethod.latin/.LatinIME", pkg))
         assertFalse(isOurKeyboard("$pkg.evil/.Ime", pkg))
         assertFalse(isOurKeyboard(null, pkg))

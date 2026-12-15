@@ -41,14 +41,14 @@ class TombstoneTest {
 
     private fun threadEntry(id: Int, thread: Proto) = Proto().number(1, id.toLong()).message(2, thread)
 
-    private val lib = "/data/app/~~x==/com.github.dm17ryk.smartaikeyboard-y==/lib/arm64/libllama.so"
+    private val lib = "/data/app/~~x==/com.typegrain.keyboard-y==/lib/arm64/libllama.so"
 
     private fun tombstone(): ByteArray = Proto()
         .number(1, 1) // arch
         .text(2, "google/x/y:16/AB/1:user/release-keys")
         .number(5, 4321) // pid
         .number(6, 4330) // tid of the crashing thread
-        .text(9, "com.github.dm17ryk.smartaikeyboard:llm") // command line: left out
+        .text(9, "com.typegrain.keyboard:llm") // command line: left out
         .message(10, Proto().number(1, 11).text(2, "SIGSEGV").number(3, 1).text(4, "SEGV_MAPERR").number(8, 1).number(9, 0x10))
         .text(14, "abort: typed words would be here") // abort message: left out
         .message(16, threadEntry(4321, thread(4321, "main", frame(0x1000, "main_loop", 8, "/system/lib64/libc.so"))))

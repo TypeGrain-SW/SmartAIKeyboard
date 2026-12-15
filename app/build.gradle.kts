@@ -7,7 +7,9 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// Release signing comes from the environment (CI secrets); without it the release APK is unsigned.
+// Release signing comes from the environment (CI secrets); without it the release APK is unsigned. The
+// release and play builds share one key, ours, also given to Play App Signing (#454,
+// tools/make_signing_key.ps1), so a GitHub release and a Play install update each other.
 val releaseKeystore: String? = System.getenv("SIGNING_KEYSTORE_FILE")
 // Dev builds from CI (.github/workflows/dev-build.yml) are signed with the same debug key as the builds
 // already on testers' phones, so they install as updates; without it Gradle uses this machine's debug key.
@@ -63,7 +65,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.github.dm17ryk.smartaikeyboard"
+        // The installed id (#454): Play fixes it at the first upload. The namespace and the Kotlin
+        // packages keep the old name; only what Android installs the app as changed.
+        applicationId = "com.typegrain.keyboard"
         minSdk = 24
         targetSdk = 36
         // CI passes -PversionName=1.2.3 -PversionCode=10203 from the release tag.
