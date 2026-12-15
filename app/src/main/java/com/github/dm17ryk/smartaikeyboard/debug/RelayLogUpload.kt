@@ -24,7 +24,10 @@ enum class LogLevel(val wire: String) {
     /** "Anonymous typing stats": no words at all, the events through [DumpScrubber] ([DumpScrubber.Mode.ANON]). */
     ANON("anon"),
 
-    /** "Also send corrected words": [ANON] plus the words of corrections and undos, common dictionary words only. */
+    /**
+     * "Also send corrected words": [ANON] plus the words of corrections, undos, learned words taken back
+     * or fixed, and picked suggestions ([DumpScrubber.WORD_FIELDS]), common dictionary words only.
+     */
     WORDS("words"),
 
     /** Debug mode's whole log, the words and text typed included; never password or private fields, nor incognito. */
@@ -299,12 +302,40 @@ object LogChoice {
     fun fullConsented(accepted: Int): Boolean = accepted >= FULL_CONSENT_VERSION
 
     /**
-     * The levels whose waiting files may be sent now: those [kept], but Debug mode's full log only
-     * once [fullConsent], the relay consent accepted, is of this version ([fullConsented]). Until
-     * then its files stay on the phone.
+     * The version of "Also send corrected words"' consent (#437). Version 1 names every case words are
+     * sent in; an install that turned the switch on before it (0: no version stored) or under an older
+     * one is asked again ([wordsConsentPending]). A new consent text that changes what is sent raises it.
      */
-    fun sent(debugMode: Boolean, stats: Boolean, words: Boolean, relay: Boolean, fullConsent: Int): Set<LogLevel> =
-        kept(debugMode, stats, words, relay).let { if (fullConsented(fullConsent)) it else it - LogLevel.FULL }
+    const val WORDS_CONSENT_VERSION = 1
+
+    /** Whether the words consent version [accepted] (0: none) covers sending the corrected words. */
+    fun wordsConsented(accepted: Int): Boolean = accepted >= WORDS_CONSENT_VERSION
+
+    /**
+     * Whether the corrected words are recorded now: their switch ([words]) is on and its consent of this
+     * version accepted ([wordsConsent]). Until then the stats record as if the switch were off: word
+     * lengths only ([LogLevel.ANON]).
+     */
+    fun wordsRecorded(words: Boolean, wordsConsent: Int): Boolean = words && wordsConsented(wordsConsent)
+
+    /**
+     * Whether "Also send corrected words" is on (with the stats, in a build with a relay) but its consent
+     * of this version was never accepted: an install that turned it on before #437. Its page asks once;
+     * until the user agrees no words are recorded or sent, and its words logs wait on the phone.
+     */
+    fun wordsConsentPending(stats: Boolean, words: Boolean, relay: Boolean, wordsConsent: Int): Boolean =
+        relay && stats && words && !wordsConsented(wordsConsent)
+
+    /**
+     * The levels whose waiting files may be sent now: those [kept], but Debug mode's full log only
+     * once [fullConsent], the relay consent accepted, is of this version ([fullConsented]), and the
+     * corrected words only once [wordsConsent] is ([wordsConsented]). Until then their files stay on
+     * the phone: the words' go once the user agrees again, or are deleted when the switch turns off.
+     */
+    fun sent(debugMode: Boolean, stats: Boolean, words: Boolean, relay: Boolean, fullConsent: Int, wordsConsent: Int): Set<LogLevel> =
+        kept(debugMode, stats, words, relay)
+            .let { if (fullConsented(fullConsent)) it else it - LogLevel.FULL }
+            .let { if (wordsConsented(wordsConsent)) it else it - LogLevel.WORDS }
 }
 
 /** Where "Anonymous typing stats" keeps its choices and its next upload time. */
@@ -313,16 +344,19 @@ interface LogUploadStore {
     var autoSend: Boolean
     /** "Also send corrected words", on top of [autoSend]. */
     var words: Boolean
+    /** The version of the words' consent accepted ([LogChoice.WORDS_CONSENT_VERSION]); 0 when none. */
+    var wordsConsent: Int
     var nextUploadAt: Long
 }
 
 /**
  * "Anonymous typing stats" (#336): on makes the install id the logs go under (the switch's
  * explanation names it) and waits a day, so the first upload holds a day of typing; off turns "Also
- * send corrected words" off with it and then calls [dropOff], which deletes the files of the levels
- * no longer on ([LogChoice.kept]): its own and the corrected words', never Debug mode's full log.
+ * send corrected words" off with it. After a change it calls [refresh], which reads the level again
+ * and deletes the files of the levels no longer on ([LogChoice.kept]): the stats turned off delete
+ * their own and the corrected words', never Debug mode's full log.
  */
-class RelayLogSwitch(private val store: LogUploadStore, private val installId: InstallId, private val dropOff: () -> Unit) {
+class RelayLogSwitch(private val store: LogUploadStore, private val installId: InstallId, private val refresh: () -> Unit) {
 
     /** Turns it on at [now]; returns the install id the logs go under. */
     fun turnOn(now: Long): String {
@@ -334,7 +368,27 @@ class RelayLogSwitch(private val store: LogUploadStore, private val installId: I
 
     fun turnOff() {
         store.autoSend = false
+        turnWordsOff()
+    }
+
+    /**
+     * The user agreed to "Also send corrected words"' consent: a first opt-in, or the same switch asked
+     * again (#437). Its version is stored with it, so its words are recorded and its logs waiting
+     * since are sent.
+     */
+    fun turnWordsOn() {
+        store.wordsConsent = LogChoice.WORDS_CONSENT_VERSION
+        store.words = true
+        refresh()
+    }
+
+    /**
+     * "Also send corrected words" turned off, or its consent declined when asked again (#437): its
+     * logs not sent yet are deleted, and turned on again it asks again.
+     */
+    fun turnWordsOff() {
         store.words = false
-        dropOff()
+        store.wordsConsent = 0
+        refresh()
     }
 }
