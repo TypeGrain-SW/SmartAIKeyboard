@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The typing logs' step's words box (#455): with an id, Android keeps its tick across a rotation -->
+    <item name="logs_step_words" type="id" />
+</resources>

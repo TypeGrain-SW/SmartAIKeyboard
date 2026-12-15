@@ -3,12 +3,13 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 
 /**
  * The "Help make Typegrain better" step (#260): shown once, by itself, on a fresh install, the first
  * time Settings is on screen with Typegrain turned on and chosen as the keyboard. It asks nicely for
- * crash reports and shows how to send feedback, and offers the typing logs once ([LogsOffer], #455);
- * it never turns anything on by itself.
+ * crash reports and shows how to send feedback; it never turns anything on by itself. The typing logs'
+ * step ([LogsOffer], #455) follows it.
  *
  * - A fresh install starts [State.PENDING]; an update from a build without this step starts
  *   [State.DONE], so people who already use the keyboard are not interrupted.
@@ -47,16 +48,21 @@ class HelpStep(private val store: Store) {
 }
 
 /**
- * The typing logs' card (#455), last on the first-run step: it offers "Anonymous typing stats" and, on
- * top of them, "Also send corrected words", with Turn on and Not now. It turns nothing on by itself:
- * Turn on asks the same consents as Settings' switches (askStatsConsent, askWordsConsent).
+ * The typing logs' step (#455), a first-run step of its own, right after [HelpStep]: one short screen
+ * ([SettingsPage.LOGS_STEP]) that offers "Anonymous typing stats" and, on top of them, "Also send
+ * corrected words". Its only ways out are Turn on, which asks the same consents as Settings' switches
+ * (askStatsConsent, askWordsConsent), and Not now; Back is Not now. It turns nothing on by itself.
  *
- * - It waits ([State.PENDING]) exactly when the step does at the first look ([noteStart]): a fresh
- *   install, or one updated before its step was shown. Everyone else starts [State.DONE].
- * - It is shown once: answering it (the stats agreed to, or Not now) or leaving the step makes it
- *   [State.DONE] ([markDone]), and it never shows again. The step opened later from Help & feedback
- *   has no card; the switches stay in Settings.
- * - Only in a build that can send logs, and only while the stats are off ([shouldShow]).
+ * - It waits ([State.PENDING]) exactly when the help step does at the first look ([noteStart]): a
+ *   fresh install, or one updated before its help step was shown. Everyone else starts [State.DONE].
+ * - It opens only by itself, as first-run steps do ([shouldOpen]): when the help step opened by
+ *   itself is left, or else the next time the home list is on screen with the keyboard turned on and
+ *   chosen (the help step was left with Home, or opened from Help & feedback). Never from a link or
+ *   from Help & feedback.
+ * - Opening it makes it [State.DONE] ([markShown]), like the help step: it is shown once. Left with
+ *   Home, or with the app swiped away, it is not offered again; the switches stay in Settings. A screen
+ *   Android restores (a rotation, the process stopped in the background) is the same showing.
+ * - Only in a build that can send logs, and only while the stats are off.
  */
 class LogsOffer(private val store: Store) {
 
@@ -67,18 +73,22 @@ class LogsOffer(private val store: Store) {
         var logsOffer: State?
     }
 
-    /** At every app start, after the step's own: the first look follows [step]'s state; later ones change nothing. */
+    /** At every app start, after the help step's own: the first look follows [step]'s state; later ones change nothing. */
     fun noteStart(step: HelpStep.State?) {
         if (store.logsOffer != null) return
         store.logsOffer = if (step == HelpStep.State.PENDING) State.PENDING else State.DONE
     }
 
-    /** Whether the step shows the card now: still waiting, the build can send logs ([logsAvailable]) and the stats are off. */
-    fun shouldShow(logsAvailable: Boolean, statsOn: Boolean): Boolean =
-        store.logsOffer == State.PENDING && logsAvailable && !statsOn
+    /**
+     * Whether to open the step by itself now: still waiting, after the help step ([helpStepDone]), with
+     * the keyboard turned on and chosen ([keyboardReady]), in a build that can send logs
+     * ([logsAvailable]) and with the stats off ([statsOn]).
+     */
+    fun shouldOpen(helpStepDone: Boolean, keyboardReady: Boolean, logsAvailable: Boolean, statsOn: Boolean): Boolean =
+        store.logsOffer == State.PENDING && helpStepDone && keyboardReady && logsAvailable && !statsOn
 
-    /** Answered, or the step was left: the card never shows again. */
-    fun markDone() {
+    /** The step was opened: it never opens again. */
+    fun markShown() {
         store.logsOffer = State.DONE
     }
 }
@@ -88,25 +98,19 @@ enum class HelpSection {
     /** Why crash reports help, what is sent and never sent, and Turn it on. Only with a crash relay. */
     CRASH_REPORTS,
 
-    /** Report a bug, request a feature, share an idea, ask a question (the Help & feedback links, #172). */
-    FEEDBACK,
+    // TODO(#103): TYPING_STATS, "many phones -> only numbers -> a better keyboard for every language",
+    //  with its own Turn it on (a Highlight to its switch), once the anonymous typing statistics exist.
 
-    /** The typing logs' card ([LogsOffer], #455): last, at the end of the first-run setup. */
-    TYPING_LOGS;
+    /** Report a bug, request a feature, share an idea, ask a question (the Help & feedback links, #172). */
+    FEEDBACK;
 
     companion object {
         /**
          * The sections of the step. Without a crash relay in the build ([relayAvailable] false) there
-         * is no switch to turn on, so the step shows only the feedback part. The typing logs' card
-         * shows only while it is offered ([logsOffered], [LogsOffer.shouldShow]).
+         * is no switch to turn on, so the step shows only the feedback part.
          */
-        fun of(relayAvailable: Boolean, logsOffered: Boolean = false): List<HelpSection> = entries.filter {
-            when (it) {
-                CRASH_REPORTS -> relayAvailable
-                FEEDBACK -> true
-                TYPING_LOGS -> relayAvailable && logsOffered
-            }
-        }
+        fun of(relayAvailable: Boolean): List<HelpSection> =
+            entries.filter { it != CRASH_REPORTS || relayAvailable }
     }
 }
 
@@ -115,9 +119,9 @@ internal fun isOurKeyboard(defaultIme: String?, packageName: String): Boolean =
     defaultIme != null && defaultIme.substringBefore('/') == packageName
 
 /**
- * The step's state, and the typing logs' card's (#455), in SharedPreferences. Not private data: kept
- * in backups like the settings. The card's state only says whether it was answered; what was turned on
- * is in the relay's own prefs (RelayPrefs), written by the consents.
+ * The step's state, and the typing logs' step's (#455), in SharedPreferences. Not private data: kept
+ * in backups like the settings. The logs step's state only says whether it was shown; what was turned
+ * on is in the relay's own prefs (RelayPrefs), written by the consents.
  */
 class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -142,10 +146,17 @@ class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store {
 object FirstRunHelp {
     fun step(context: Context) = HelpStep(FirstRunPrefs(context))
 
-    /** The typing logs' card at the end of the step (#455). */
+    /** The typing logs' step after it (#455). */
     fun logsOffer(context: Context) = LogsOffer(FirstRunPrefs(context))
 
-    /** At every app start ([com.github.dm17ryk.smartaikeyboard.TypegrainApp]): the first one decides, for the step and its card. */
+    /**
+     * Tests only: whether Typegrain counts as turned on and chosen; null asks the system. Robolectric
+     * cannot turn an input method on, so the first-run steps' own opening is tested through this.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var keyboardReadyForTests: Boolean? = null
+
+    /** At every app start ([com.github.dm17ryk.smartaikeyboard.TypegrainApp]): the first one decides, for both steps. */
     fun noteStart(context: Context) {
         val prefs = FirstRunPrefs(context)
         val step = HelpStep(prefs)
@@ -164,7 +175,24 @@ object FirstRunHelp {
         val step = step(context)
         // Read the cheap preference first: the system calls run only while the step is still pending.
         if (!step.shouldOpen(keyboardEnabled = true, keyboardChosen = true)) return false
+        keyboardReadyForTests?.let { return step.shouldOpen(it, it) }
         return step.shouldOpen(keyboardEnabled(context), keyboardChosen(context))
+    }
+
+    /**
+     * Opens the typing logs' step by itself now (#455)? Waiting, after the help step, with the keyboard
+     * turned on and chosen, in a build that can send logs and with the stats off.
+     */
+    fun shouldOpenLogs(context: Context): Boolean {
+        val prefs = FirstRunPrefs(context)
+        val offer = LogsOffer(prefs)
+        val helpStepDone = prefs.state == HelpStep.State.DONE
+        val logs = RelayLogs.available
+        val stats = RelayLogs.statsOn(context)
+        // The cheap preferences first: the system calls run only while the step still waits.
+        if (!offer.shouldOpen(helpStepDone, keyboardReady = true, logsAvailable = logs, statsOn = stats)) return false
+        val ready = keyboardReadyForTests ?: (keyboardEnabled(context) && keyboardChosen(context))
+        return offer.shouldOpen(helpStepDone, ready, logs, stats)
     }
 
     private fun keyboardEnabled(context: Context): Boolean = try {

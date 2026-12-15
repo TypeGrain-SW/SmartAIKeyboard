@@ -7,9 +7,7 @@
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
     <string name="help_us_row_desc">דוחות קריסה ומשוב: מה הם עושים ואיך שולחים אותם</string>
-    <string name="help_us_intro">Typegrain משתפרת בעזרתכם. שתי הדרכים שלמטה הן לבחירתכם, ושום דבר לא מופעל עד שתחליטו.</string>
-    <string name="help_us_intro_logs">Typegrain משתפרת בעזרתכם. כל הדרכים שלמטה הן לבחירתכם, ושום דבר לא מופעל עד שתחליטו.</string>
-    <string name="help_us_skip">דילוג</string>
+    <string name="help_us_intro">Typegrain משתפרת בעזרתכם. שתי הדרכים שלמטה הן לבחירתכם, ושום דבר לא מופעל עד שתחליטו.</string>    <string name="help_us_skip">דילוג</string>
     <string name="help_us_done">סיום</string>
     <string name="help_us_crash_section">דוחות קריסה</string>
     <string name="help_us_step_stops">המקלדת נעצרת</string>
@@ -194,7 +192,7 @@
     <string name="logs_cancel">ביטול</string>
     <string name="logs_install_id">היומנים נשלחים תחת מזהה ההתקנה האקראי %1$s.</string>
     <string name="logs_access">היומנים נבדקים אוטומטית על ידי סקריפט ניפוי המנוע של Typegrain. המפתח אינו קורא אותם. רק כשהסקריפט מוצא טעות בהקלדה או בתיקון, סוכן בינה מלאכותית מסתכל ברשומות היומן שסביב הטעות כדי למצוא את הסיבה שלה. היומנים לעולם אינם משותפים, נמכרים או משמשים לפרסום, והם נמחקים אחרי 30 יום.</string>
-    <!-- כרטיס יומני ההקלדה בסוף שלב ההפעלה הראשונה (#455) -->
+    <!-- שלב יומני ההקלדה בהפעלה הראשונה, מיד אחרי שלב העזרה (#455) -->
     <string name="first_logs_intro">עזרו למקלדת ללמוד מהקלדה אמיתית. יומני ההקלדה מראים איפה היא טועה, כדי שהתיקונים שלה ישתפרו לכולם. הם נשלחים למפתח פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, תחת מזהה התקנה אקראי, לעולם לא תחת השם או מספר הטלפון שלכם.</string>
     <string name="first_logs_not_now">לא עכשיו</string>
     <string name="first_logs_turn_on_note">כפתור ההפעלה מראה את כל מה שכל יומן שולח ומבקש קודם את הסכמתכם. שום דבר לא נשלח עד שתסכימו.</string>

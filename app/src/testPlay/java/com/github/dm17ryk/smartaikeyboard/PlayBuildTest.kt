@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
 import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
@@ -167,14 +168,38 @@ class PlayBuildTest {
     }
 
     @Test
-    fun `the first-run step offers the typing logs (#455), with their consents, and nothing about Debug mode`() {
-        FirstRunPrefs(app).logsOffer = LogsOffer.State.PENDING
-        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.HELP_US.name)
-        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+    fun `first run goes on to the typing logs' step (#455), with their consents, and nothing about Debug mode`() {
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.PENDING
+            logsOffer = LogsOffer.State.PENDING
+        }
+        FirstRunHelp.keyboardReadyForTests = true
+        try {
+            firstRunLogsStep()
+        } finally {
+            FirstRunHelp.keyboardReadyForTests = null
+        }
+        val relay = RelayPrefs(app)
+        assertTrue(relay.logsAutoSend)
+        assertTrue(relay.logsWords)
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
+        assertEquals(LogLevel.WORDS, RelayLogs.level(app))
+        assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
+        assertEquals(LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
+    }
+
+    /** The help step opens by itself, Skip leads to the logs step: Turn on with the words ticked, both consents agreed. */
+    private fun firstRunLogsStep() {
+        Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
             val activity = controller.setup().get()
             idle()
-            val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
-            assertTrue("no card: $texts", app.getString(R.string.first_logs_intro) in texts)
+            activity.onWindowFocusChanged(true)
+            idle()
+            val skip = app.getString(R.string.help_us_skip)
+            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == skip }.performClick()
+            idle()
+            val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
+            assertTrue("no logs step: $texts", app.getString(R.string.first_logs_intro) in texts)
             assertTrue(app.getString(R.string.logs_stats_switch) in texts)
             assertTrue(app.getString(R.string.logs_words_switch) in texts)
             assertFalse(texts.any { "Debug" in it })
@@ -191,13 +216,6 @@ class PlayBuildTest {
             idle()
         }
         idle()
-        val relay = RelayPrefs(app)
-        assertTrue(relay.logsAutoSend)
-        assertTrue(relay.logsWords)
-        assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
-        assertEquals(LogLevel.WORDS, RelayLogs.level(app))
-        assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
-        assertEquals(LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
     }
 
     /** The texts of the Settings page [page] opens (null: the home page). */

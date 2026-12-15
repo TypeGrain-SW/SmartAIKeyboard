@@ -75,20 +75,10 @@ class FirstRunHelpTest {
     fun `a build without the crash relay shows only the feedback part`() {
         assertEquals(listOf(HelpSection.FEEDBACK), HelpSection.of(relayAvailable = false))
         assertEquals(listOf(HelpSection.CRASH_REPORTS, HelpSection.FEEDBACK), HelpSection.of(relayAvailable = true))
-        // Without a relay the logs cannot be sent: no card, even when offered.
-        assertEquals(listOf(HelpSection.FEEDBACK), HelpSection.of(relayAvailable = false, logsOffered = true))
-    }
-
-    @Test
-    fun `the typing logs' card comes last, at the end of the first-run setup`() {
-        assertEquals(
-            listOf(HelpSection.CRASH_REPORTS, HelpSection.FEEDBACK, HelpSection.TYPING_LOGS),
-            HelpSection.of(relayAvailable = true, logsOffered = true),
-        )
     }
 }
 
-/** The typing logs' card at the end of the first-run step (#455): offered once, never again after an answer. */
+/** The typing logs' first-run step (#455): right after the help step, opened only by itself, and once. */
 class LogsOfferTest {
     private class MemoryStore : HelpStep.Store, LogsOffer.Store {
         override var state: HelpStep.State? = null
@@ -100,64 +90,64 @@ class LogsOfferTest {
     private val step = HelpStep(store)
     private val offer = LogsOffer(store)
 
-    /** An app start, as FirstRunHelp.noteStart does it: the step first, then its card. */
+    /** An app start, as FirstRunHelp.noteStart does it: the help step first, then the logs step. */
     private fun start(lastUpdateTime: Long = installed) {
         step.noteStart(firstInstallTime = installed, lastUpdateTime = lastUpdateTime)
         offer.noteStart(store.state)
     }
 
+    private fun opens(keyboardReady: Boolean = true, logsAvailable: Boolean = true, statsOn: Boolean = false) =
+        offer.shouldOpen(helpStepDone = store.state == HelpStep.State.DONE, keyboardReady, logsAvailable, statsOn)
+
     @Test
-    fun `a fresh install offers the card, in a build that can send logs, while the stats are off`() {
+    fun `a fresh install opens the step after the help step, with the keyboard ready, a relay, and the stats off`() {
         start()
         assertEquals(LogsOffer.State.PENDING, store.logsOffer)
-        assertTrue(offer.shouldShow(logsAvailable = true, statsOn = false))
-        assertFalse("no relay: nothing to offer", offer.shouldShow(logsAvailable = false, statsOn = false))
-        assertFalse("already on in Settings", offer.shouldShow(logsAvailable = true, statsOn = true))
+        assertFalse("before the help step", opens())
+        step.markShown()
+        assertTrue(opens())
+        assertFalse("keyboard not turned on and chosen", opens(keyboardReady = false))
+        assertFalse("no relay: nothing to offer", opens(logsAvailable = false))
+        assertFalse("already on in Settings", opens(statsOn = true))
     }
 
     @Test
-    fun `it is shown once - an answer or leaving the step ends it, also across later starts and updates`() {
+    fun `it is shown once - opening it ends it, however it is left, across later starts and updates`() {
         start()
-        offer.markDone()
-        assertFalse(offer.shouldShow(logsAvailable = true, statsOn = false))
+        step.markShown()
+        offer.markShown()
+        assertFalse(opens())
         start()
         start(lastUpdateTime = installed + 86_400_000L)
         assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse(offer.shouldShow(logsAvailable = true, statsOn = false))
+        assertFalse(opens())
     }
 
     @Test
-    fun `Not now never asks again, with the stats still off`() {
-        start()
-        offer.markDone() // Not now
-        assertFalse(offer.shouldShow(logsAvailable = true, statsOn = false))
-        start()
-        assertFalse(offer.shouldShow(logsAvailable = true, statsOn = false))
-    }
-
-    @Test
-    fun `people who already use the keyboard are not offered the card by an update`() {
+    fun `people who already use the keyboard are not offered the step by an update`() {
         start(lastUpdateTime = installed + 60_000L)
         assertEquals(LogsOffer.State.DONE, store.logsOffer)
-        assertFalse(offer.shouldShow(logsAvailable = true, statsOn = false))
+        assertFalse(opens())
     }
 
     @Test
-    fun `an update of an install whose step still waits offers the card with the step`() {
-        // The step's state from a build without the card; the card's first look follows it.
+    fun `an update of an install whose help step still waits offers the logs step after it`() {
+        // The help step's state from a build without the logs step; the logs step's first look follows it.
         step.noteStart(firstInstallTime = installed, lastUpdateTime = installed)
         offer.noteStart(store.state)
         assertEquals(LogsOffer.State.PENDING, store.logsOffer)
-        // An install whose step was already shown starts with the card done.
+        // An install whose help step was already shown starts with the logs step done.
         val shown = MemoryStore().apply { state = HelpStep.State.DONE }
         LogsOffer(shown).noteStart(shown.state)
         assertEquals(LogsOffer.State.DONE, shown.logsOffer)
     }
 
     @Test
-    fun `opening the step does not answer the card`() {
+    fun `the help step left unanswered still leads to the logs step once`() {
         start()
-        step.markShown()
-        assertTrue(offer.shouldShow(logsAvailable = true, statsOn = false))
+        step.markShown() // opened, then left with Home: the logs step was never shown
+        assertTrue(opens())
+        offer.markShown()
+        assertFalse(opens())
     }
 }
