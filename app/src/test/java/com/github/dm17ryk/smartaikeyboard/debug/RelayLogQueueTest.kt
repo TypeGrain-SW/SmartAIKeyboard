@@ -149,7 +149,9 @@ class RelayLogQueueTest {
         val queue = RelayLogQueue { _: LogLevel -> LogSender { sent += it.name; LogUploadResult.Sent } }
         // An upgraded install starts without the versioned consent: Debug mode's full log stays on the phone.
         var consent = 0
-        fun run() = queue.send(pending.finishAll()) { it in LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = consent) }
+        fun run() = queue.send(pending.finishAll()) {
+            it in LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = consent, wordsConsent = 0)
+        }
         run()
         assertEquals(emptyList<String>(), sent)
         assertEquals(2, pending.logFiles().size)
@@ -161,6 +163,69 @@ class RelayLogQueueTest {
         assertEquals(listOf("20261212-100000-000_full.jsonl"), sent)
         // The logs from before the consent stay for Share logs, and go when Debug mode is turned off.
         assertEquals(listOf("20261201-100000-000_held.jsonl", "20261212-090000-000_full_held.jsonl"), pending.logFiles().map { it.name })
+    }
+
+    /** The stats on and "Also send corrected words" on, from before #437 (no consent version stored). */
+    private class UpgradedWords {
+        var words = true
+        var consent = 0
+        val store = object : LogUploadStore {
+            override var autoSend = true
+            override var words: Boolean
+                get() = this@UpgradedWords.words
+                set(v) { this@UpgradedWords.words = v }
+            override var wordsConsent: Int
+                get() = consent
+                set(v) { consent = v }
+            override var nextUploadAt = 0L
+        }
+
+        fun sent() = LogChoice.sent(debugMode = false, stats = true, words = words, relay = true, fullConsent = 0, wordsConsent = consent)
+        fun kept() = LogChoice.kept(debugMode = false, stats = true, words = words, relay = true)
+    }
+
+    @Test
+    fun `words logs from before the words consent wait on the phone and go once the user agrees again`() {
+        val pending = PendingLogs(tmp.newFolder("pending"))
+        fun write(name: String) = File(pending.dir, name).writeText("{\"t\":1}\n")
+        write("20261201-100000-000_words.jsonl")
+        write("20261214-090000-000_anon.jsonl")
+        val upgraded = UpgradedWords()
+        val sent = mutableListOf<String>()
+        val queue = RelayLogQueue { _: LogLevel -> LogSender { sent += it.name; LogUploadResult.Sent } }
+        // Not asked yet: only the word-free stats go, the words log waits.
+        queue.send(pending.finishAll()) { it in upgraded.sent() }
+        assertEquals(listOf("20261214-090000-000_anon.jsonl"), sent)
+        assertEquals(listOf("20261201-100000-000_words.jsonl"), pending.logFiles().map { it.name })
+        // Keep it on: the version is stored, and the words log goes.
+        RelayLogSwitch(upgraded.store, InstallId(object : IdSlot {
+            override fun get() = "install-1"
+            override fun set(value: String) {}
+        })) { pending.deleteLevels(LogLevel.entries.toSet() - upgraded.kept()) }.turnWordsOn()
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, upgraded.consent)
+        queue.send(pending.finishAll()) { it in upgraded.sent() }
+        assertEquals(listOf("20261214-090000-000_anon.jsonl", "20261201-100000-000_words.jsonl"), sent)
+        assertEquals(emptyList<File>(), pending.logFiles())
+    }
+
+    @Test
+    fun `declining the words consent deletes the words logs not sent yet, the stats' stay`() {
+        val pending = PendingLogs(tmp.newFolder("pending"))
+        fun write(name: String) = File(pending.dir, name).writeText("{\"t\":1}\n")
+        write("20261201-100000-000_words.jsonl")
+        write("20261214-090000-000_anon.jsonl")
+        val upgraded = UpgradedWords()
+        // What DebugLog.refresh does: the levels no longer kept are deleted.
+        RelayLogSwitch(upgraded.store, InstallId(object : IdSlot {
+            override fun get() = "install-1"
+            override fun set(value: String) {}
+        })) { pending.deleteLevels(LogLevel.entries.toSet() - upgraded.kept()) }.turnWordsOff()
+        assertFalse(upgraded.words)
+        assertEquals(0, upgraded.consent)
+        assertEquals(listOf("20261214-090000-000_anon.jsonl"), pending.logFiles().map { it.name })
+        val sent = mutableListOf<String>()
+        RelayLogQueue { _: LogLevel -> LogSender { sent += it.name; LogUploadResult.Sent } }.send(pending.finishAll()) { it in upgraded.sent() }
+        assertEquals(listOf("20261214-090000-000_anon.jsonl"), sent)
     }
 
     /** A relay answering [answers] in turn (an IOException is thrown), recording each address asked. */
