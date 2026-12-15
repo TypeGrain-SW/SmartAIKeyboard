@@ -67,6 +67,9 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
 | Keyboard: open tool row (#289) | phone | right to left |
+| Keyboard: open tool row with five narrower pins, Clipboard last (#463) | split screen; phone | light, dark; large font, largest font |
+| Keyboard: clipboard panel with three cards, one pinned, and the ABC key (#462) | phone | light, dark, right to left, largest font |
+| Keyboard: emoji panel, its bar with the ABC key (#462) | phone | right to left, largest font |
 | Keyboard (Hebrew): the strip offering the text forms of 🙂 | phone | right to left |
 | Keyboard: both sides of every gallery theme, Light mode above Dark mode (#311), `keyboard/theme_sides/phone_<theme id>` | phone | light |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |

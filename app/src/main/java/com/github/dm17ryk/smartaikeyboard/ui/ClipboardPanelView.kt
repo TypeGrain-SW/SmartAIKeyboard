@@ -58,7 +58,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }
-    private val abc = barButton("ABC", "Back to letters") { onAbc() }
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val clear = barButton("Clear", "Remove all but the pinned") { onClear() }
 
     init {
@@ -67,7 +67,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(note, LayoutParams(0, MATCH, 1f))
             addView(clear, LayoutParams(WRAP, MATCH))
         }
@@ -93,7 +93,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         hintColor = theme.hint
         accent = theme.accent.top
         cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
-        abc.setTextColor(textColor)
+        abc.applyTheme(theme)
         clear.setTextColor(textColor)
         note.setTextColor(hintColor)
         rebuild()

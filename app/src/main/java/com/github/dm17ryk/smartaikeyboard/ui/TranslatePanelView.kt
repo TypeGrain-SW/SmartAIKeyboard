@@ -157,7 +157,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    private val abc = barButton("ABC", "Back to letters") { onAbc() }.apply { typeface = Typeface.DEFAULT_BOLD }
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val stop = barButton("Stop", "Stop translating") { onStop() }
     private val type = barButton("Type", "Type a new text to translate") { onType() }
     private val copy = barButton("Copy", "Copy the translation") { onCopy() }
@@ -183,7 +183,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
             for (b in listOf(stop, type, copy, use)) addView(b, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(BAR_DP)))
@@ -325,7 +325,8 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         divider.setBackgroundColor(hintColor)
         divider.alpha = DIVIDER_ALPHA
         swap.setColorFilter(textColor)
-        for (b in listOf(abc, stop, type, copy, menuDone, menuSearchClear, download)) b.setTextColor(textColor)
+        abc.applyTheme(theme)
+        for (b in listOf(stop, type, copy, menuDone, menuSearchClear, download)) b.setTextColor(textColor)
         val colors = PanelColors.of(theme)
         from.applyColors(colors)
         to.applyColors(colors)

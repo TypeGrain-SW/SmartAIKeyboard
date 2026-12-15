@@ -67,7 +67,7 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    private val abc = barButton("ABC", "Back to letters") { onAbc() }.apply { typeface = Typeface.DEFAULT_BOLD }
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val picture = barButton("Picture", "Pick another picture") { onPicture() }
     private val copy = barButton("Copy", "Copy the art") { onCopy() }
     private val insert = barButton("Insert", "Put the art in at the cursor") { onInsert() }
@@ -93,7 +93,7 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
             for (b in listOf(picture, copy, insert)) addView(b, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(BAR_DP)))
@@ -184,7 +184,8 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         colors = PanelColors.of(theme)
         preview.setTextColor(if (previewIsHint) colors.hint else colors.text)
         status.setTextColor(if (statusWarns) colors.accent else colors.hint)
-        for (b in listOf(abc, picture, copy)) b.setTextColor(colors.text)
+        abc.applyTheme(theme)
+        for (b in listOf(picture, copy)) b.setTextColor(colors.text)
         // Insert is the one filled button: it is what the panel is for.
         insert.setTextColor(colors.accentText)
         val fill = colors.accent // GradientDrawable has a colors of its own

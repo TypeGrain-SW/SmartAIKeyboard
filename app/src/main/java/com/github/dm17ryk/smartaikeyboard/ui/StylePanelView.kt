@@ -115,7 +115,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
     /** The answer, the status line and the bar: under an open menu. */
     private val content = LinearLayout(context).apply { orientation = VERTICAL }
 
-    private val abc = barButton("ABC", "Back to letters") { onAbc() }.apply { typeface = Typeface.DEFAULT_BOLD }
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val action = barButton("Fix", "Fix") { onAction() }.apply { typeface = Typeface.DEFAULT_BOLD }
     private val undo = barButton("Undo", "Undo the last insert") { onUndo() }
     private val add = barButton("Add", "Add the answer after the text") { onAdd() }
@@ -133,7 +133,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(View(context), LayoutParams(0, MATCH, 1f))
             for (b in listOf(undo, add, insert, action)) addView(b, LayoutParams(WRAP, MATCH))
         }
@@ -267,7 +267,8 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         accentText = theme.accent.legend
         answer.setTextColor(if (answerIsHint) hintColor else textColor)
         status.setTextColor(hintColor)
-        for (b in listOf(abc, undo, add, insert)) b.setTextColor(textColor)
+        abc.applyTheme(theme)
+        for (b in listOf(undo, add, insert)) b.setTextColor(textColor)
         // The main action is the one filled button, so it is clear what to press.
         action.setTextColor(accentText)
         action.background = InsetDrawable(
