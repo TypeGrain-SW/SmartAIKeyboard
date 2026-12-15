@@ -146,7 +146,6 @@
     <string name="help_us_turn_on_note">Shows you the switch in Settings. Nothing is sent until you tap the switch and agree.</string>
     <string name="help_us_already_on">Crash reports are on. Thank you!</string>
     <string name="help_us_feedback_section">Tell us what you think</string>
-    <string name="help_us_feedback_note">Report a bug, ask for a feature, share an idea or ask a question. These open GitHub and need a GitHub account.</string>
 
     <!-- Help & feedback's links (#172), shared with the first-run step (#260) -->
     <string name="feedback_bug">Report a bug</string>
@@ -160,6 +159,8 @@
 
     <!-- The feedback form (#278), in builds with the crash relay: no GitHub account needed; values-ru and values-iw have it too -->
     <string name="feedback_rows_note_form">Report a bug, ask for a feature, share an idea or ask a question. No GitHub account needed: your message goes privately to the developer.</string>
+    <!-- The same note in builds without the crash relay (FeedbackTarget.GITHUB, #432): only there do the rows open GitHub -->
+    <string name="feedback_rows_note_github">Report a bug, ask for a feature, share an idea or ask a question. These open GitHub and need a GitHub account.</string>
     <string name="feedback_bug_desc_form">Something works wrong: tell the developer, privately</string>
     <string name="feedback_idea_desc_form">An idea for Typegrain, sent privately</string>
     <string name="feedback_question_desc_form">Ask the developer, privately</string>
