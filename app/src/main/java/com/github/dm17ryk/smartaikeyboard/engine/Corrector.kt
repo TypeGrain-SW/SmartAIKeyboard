@@ -225,11 +225,12 @@ class Corrector(
         val oneSlipLead: Double = 2.0,
         /**
          * Score lead another candidate needs over the correction, both read in the context of the word
-         * before with their endings ([formAskedFor], #322), to keep the typed word. At [autoMargin]
-         * the context eval fixed 0.6 fewer Hebrew typos in 100 and the typing simulator fewer in ru
-         * and he; at 2 it moves no simulator figure and Hebrew puts in 0.2 fewer wrong words in 100.
+         * before with their endings ([formAskedFor], #322), to keep the typed word. Below 2.5 the
+         * context eval loses typos it fixed: at 2, "ninety fouyr" kept for "for" ("four"), two in
+         * Hebrew; at 1.5, ten in en, ru and he. At 2.5 it loses none, and "זאת לפעםם" is no longer
+         * put in as the wrong "לפעמים". "потемтит" after "Надо" turns round by more than 3.
          */
-        val formLead: Double = 2.0,
+        val formLead: Double = 2.5,
         /**
          * How many times (log) more common a dictionary word one key away must be than a typed rare
          * dictionary word before it may replace it ([commonNeighbour], #244): 50 times.
@@ -740,7 +741,7 @@ class Corrector(
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
             ?.let { formAskedFor(it, best.values, context, lower) }
-            ?.let { asked -> ranked.firstOrNull { it.text == asked.text } }
+            ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         val pick = if (askedFor == null) byName else Pick(null, Kept.FORM)
         val auto = pick.text
         val strip = when {
@@ -860,12 +861,13 @@ class Corrector(
     /**
      * The candidate whose form the word before ([context]) asks for in place of [pick], the
      * correction of [typed] (#322); null when there is none. [candidates] are scored as before
-     * [byWordBefore]. It is a word that scores lower than [pick], whose ending is more likely than
-     * the pick's after the word before ([BigramModel.endingLogRatio]), and that leads the pick by
-     * [Config.formLead] once both are read in that context ([formInContext]), as [byWordBefore]
-     * reads words as close to what was typed: the endings turn the order round clearly. A word that
-     * already scored higher was passed over by other rules ([pickAutoCorrection]) and is left to
-     * them, and so is a close call: there a whole slip fewer decides ("Карма", not "Карта", #247).
+     * [byWordBefore]. It is a word that reads what was typed ([readsTyped]), scores lower than
+     * [pick], gains more than the pick from its ending after the word before ([endingShift], the
+     * same quantity [byWordBefore] weighs: next to nothing for a pair the data has, whose count
+     * already speaks), and leads the pick by [Config.formLead] once both are read in that context
+     * ([formInContext]): the endings turn the order round clearly. A word that already scored
+     * higher was passed over by other rules ([pickAutoCorrection]) and is left to them, and so is
+     * a close call: there a whole slip fewer decides ("Карма", not "Карта", #247).
      *
      * "потемтит" after "Надо" (debug log 2026-12-12): the learned "потестим" (two near keys) led
      * "поместить" (one more key and a lost "ь") by 2.2 and replaced the typo. After "надо" a word
@@ -881,11 +883,11 @@ class Corrector(
         if (context == null || (habits?.fixCount(typed, pick) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
         val words = candidates.filter { it.kind != Kind.SPLIT }
         val chosen = words.firstOrNull { it.text == pick } ?: return null
-        val chosenEnding = model.endingLogRatio(context, pick)
+        val chosenShift = endingShift(model, context, pick)
         val chosenInContext = formInContext(model, context, chosen)
         return words.asSequence()
-            .filter { it.kind == Kind.CORRECTION && it.score < chosen.score && !isSameWord(it, chosen, words) }
-            .filter { model.endingLogRatio(context, it.text) > chosenEnding }
+            .filter { it.score < chosen.score && readsTyped(it, typed) && !isSameWord(it, chosen, words) }
+            .filter { endingShift(model, context, it.text) > chosenShift }
             .map { it to formInContext(model, context, it) }
             .filter { (_, inContext) -> inContext - chosenInContext >= config.formLead }
             .maxByOrNull { (_, inContext) -> inContext }?.first
@@ -898,9 +900,19 @@ class Corrector(
      * with no pair there.
      */
     private fun formInContext(model: BigramModel, context: Int, s: Suggestion): Double {
+        // All of the unseen share, not [Config.unseenContextWeight] of it as for an unknown typed
+        // word: that one may be no word at all, a learned word is a real one the pairs never saw.
         val unseen = if (s.text in userWords && !lexicon.contains(s.text)) model.unseenLogWeight(context) else 0.0
         return s.score + unseen + endingShift(model, context, s.text)
     }
+
+    /**
+     * Whether [s] reads what was [typed] as a whole word: a correction, or a word whose last letter
+     * was lost ([Kind.COMPLETION] one letter longer, as [pickAutoCorrection] takes one): "делат"
+     * after "надо" may be "делать". A longer completion is a word still being typed.
+     */
+    private fun readsTyped(s: Suggestion, typed: String): Boolean =
+        s.kind == Kind.CORRECTION || (s.kind == Kind.COMPLETION && s.text.length == typed.length + 1)
 
     /**
      * Typing cost of [s] for what was [typed] counting each letter past its end as a press that never

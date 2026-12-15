@@ -383,6 +383,72 @@ class CorrectorTest {
         assertEquals("потестим", c.correct("потемтит", "мы", touches).autoCorrection)
     }
 
+    @Test
+    fun `dictionary words are weighed by their endings alone, in any language (#322)`() {
+        // Made-up words on the English keys: "bez" is followed by words in "on", "sa" by words in
+        // "om", and other words by other endings. "kakom" is one near key from "kalom" and two from
+        // the more common "kalon"; the pair data has neither after "bez" or "sa".
+        val lexicon = Lexicon.build(mapOf(
+            "bez" to 1000L, "sa" to 1000L, "mi" to 1000L,
+            "alpon" to 200L, "beton" to 200L, "gamon" to 200L, "alpom" to 200L, "betom" to 200L, "gamom" to 200L,
+            "alpa" to 200L, "beta" to 200L, "gama" to 200L, "delta" to 200L, "zeta" to 200L,
+            "kalom" to 100L, "kalon" to 600L,
+        ))
+        val pairs = BigramModel.load(listOf(
+            "bez alpon\t60", "bez beton\t50", "bez gamon\t40",
+            "sa alpom\t60", "sa betom\t50", "sa gamom\t40",
+            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300",
+        ).joinToString("\n").reader().buffered(), lexicon)
+        fun corrector(lead: Double) = Corrector(lexicon, TestData.geometry("en"), Corrector.Config(formLead = lead), bigrams = pairs)
+        val c = corrector(Corrector.Config().formLead)
+        assertEquals("kalom", c.correct("kakom").autoCorrection)
+        // "sa" asks for "kalom"'s ending: it stays the correction.
+        assertEquals("kalom", c.correct("kakom", "sa").autoCorrection)
+        // "bez" asks for "kalon"'s: the typo stays, and "kalon" leads the strip.
+        val r = c.correct("kakom", "bez")
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("kalon", r.suggestions.first().text)
+        // Dictionary words are read by their scores and endings only: with no pair, each gains its
+        // ending's ratio, and no share for unseen words (that is for learned words).
+        val ctx = pairs.contextId("bez")!!
+        fun inContext(w: String) = r.suggestions.first { it.text == w }.score + pairs.endingLogRatio(ctx, w)
+        val lead = inContext("kalon") - inContext("kalom")
+        assertEquals(Corrector.Kept.FORM, corrector(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+
+        // "kalom" learned instead, as common as in the dictionary: it scores the same after every
+        // word, so it is first read as a word the pairs never saw after "bez" (their unseen share).
+        val withoutKalom = Lexicon.build((0 until lexicon.size).map(lexicon::word).filter { it != "kalom" }
+            .associateWith { if (it == "kalon") 600L else if (it.length <= 3) 1000L else 200L })
+        val learnedPairs = BigramModel.load(listOf(
+            "bez alpon\t60", "bez beton\t50", "bez gamon\t40",
+            "sa alpom\t60", "sa betom\t50", "sa gamom\t40",
+            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300",
+        ).joinToString("\n").reader().buffered(), withoutKalom)
+        fun learner(lead: Double) = Corrector(withoutKalom, TestData.geometry("en"),
+            Corrector.Config(formLead = lead, userWordLogProb = lexicon.logProb("kalom")!!), bigrams = learnedPairs)
+            .apply { addUserWord("kalom") }
+        val learned = learner(Corrector.Config().formLead).correct("kakom", "bez")
+        val learnedCtx = learnedPairs.contextId("bez")!!
+        fun learnedInContext(w: String) = learned.suggestions.first { it.text == w }.score + learnedPairs.endingLogRatio(learnedCtx, w)
+        val learnedLead = learnedInContext("kalon") - (learnedInContext("kalom") + learnedPairs.unseenLogWeight(learnedCtx))
+        assertEquals(Corrector.Kept.FORM, learner(learnedLead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", learner(learnedLead + 0.01).correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `the word before keeps a Hebrew typo from a form it does not take (#322)`() {
+        // "לפעםם" after "זאת" (a typo of "לפעם" in the context eval): "לפעמים" was put in. The
+        // endings after "זאת" favour "לפעם", which now leads the strip; the typo stays.
+        val off = TestData.corrector("he", Corrector.Config(formLead = Double.POSITIVE_INFINITY))
+        assertEquals("לפעמים", off.correct("לפעםם", "זאת").autoCorrection)
+        val r = he.correct("לפעםם", "זאת")
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("לפעם", r.suggestions.first().text)
+    }
+
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
     @Test
