@@ -228,6 +228,12 @@
     <string name="comma_key_switch">Comma key</string>
     <string name="period_key_switch">Period key</string>
     <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
+    <!-- The spaces the keyboard adds by itself (#40), on Typing; values-ru and values-iw have them too -->
+    <string name="auto_space_section">Automatic space</string>
+    <string name="auto_space_comma">After a comma, ! and ?</string>
+    <string name="auto_space_period">After a period</string>
+    <string name="auto_space_pick">After a picked suggestion</string>
+    <string name="auto_space_note">After punctuation the space comes with your next letter, so 3.5 and 1,000 stay whole; a semicolon goes with the comma. With the period on, a web address typed in a message gets a space too. With the last switch off, a picked word goes in alone, ready for a comma or a period. Password, e-mail and link fields never get one.</string>
     <!-- Resizing the keyboard (#25): the height slider and Responsive keys on Keys & look, and the
          toolbar's grabber; values-ru and values-iw have them too -->
     <string name="resize_height_slider">Keyboard height</string>
@@ -255,6 +261,15 @@
     <!-- After the number on the slider's caption: "Long-press time: 300 ms" -->
     <string name="long_press_time_unit">ms</string>
     <string name="long_press_time_note">How long to hold a key before its other characters pop up, and before a held space bar moves the cursor. Shorter opens them sooner; longer keeps them from opening by mistake. Usual: 300 ms.</string>
+
+    <!-- The 123 page's currency key (#41), on the Typing page; values-ru and values-iw have it too -->
+    <string name="currency_key_section">Currency key</string>
+    <string name="currency_key_automatic">Automatic</string>
+    <string name="currency_key_fixed">One sign</string>
+    <!-- %1$s: each keyboard language with its sign, such as "English $ · Русский ₽ · עברית ₪" -->
+    <string name="currency_key_automatic_note">The language you type in picks the sign: its currency in your phone\'s region for that language, or else where it is most spoken. Now: %1$s.</string>
+    <string name="currency_key_fixed_note">The key shows the sign picked below, in every language.</string>
+    <string name="currency_key_note">The currency key is on the 123 page, between # and _. Hold it for the other currency signs.</string>
 
     <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
     <string name="capitalize_names">Capitalize names</string>

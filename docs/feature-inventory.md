@@ -243,11 +243,11 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 1 | Autocorrect on/off + strength (Off/Moderate/Aggressive) | yes (3 levels) | on/off | have (Off/Gentle/Normal/Strong) | - | H |
 | 2 | Undo autocorrect on backspace | implicit | toggle | have | - | H |
 | 3 | Suggestion strip | toggle + size 4 steps | yes + compact mode | have (no toggle/size) | S | M |
-| 4 | Space after picked suggestion toggle | yes | auto space | partial | S | M |
+| 4 | Space after picked suggestion toggle | yes | auto space | have (#40, Typing > Automatic space) | - | M |
 | 5 | Quick prediction insert (space inserts middle prediction) | no | yes | missing | S | L |
 | 6 | Auto-capitalization | yes | yes | have | - | H |
 | 7 | Double-space period | yes | yes | have | - | H |
-| 8 | Auto space after punctuation / after comma / after period | per-key toggles | auto space | missing | S | M |
+| 8 | Auto space after punctuation / after comma / after period | per-key toggles | auto space | have (#40, Typing > Automatic space; period off by default) | - | M |
 | 9 | Learn new words + learned-words manager (add/remove/blocklist) | yes | clear data only | partial (saved words + remove, no add/blocklist) | S | H |
 | 10 | Text shortcuts / text expansion | yes | no | missing | M | M |
 | 11 | Remember emails, "my email/phone" in fields | yes | no | missing | M | M |
@@ -273,7 +273,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 31 | Long-press duration setting | 300 ms slider | 450 ms slider | missing (fixed 300) | S | M |
 | 32 | Long-press accents in usage order | yes | all accents toggle | missing | S | L |
 | 33 | Key preview popup toggle | yes | yes | have | - | M |
-| 34 | Currency key choice | yes | no | missing | S | L |
+| 34 | Currency key choice | yes | no | have (#41, Typing: Automatic by language, or one sign; every sign on its long press) | - | L |
 | 35 | Taller symbols keyboard / extra symbol row | yes | no | missing | S | L |
 | 36 | Comma / period key toggles | yes | no | have (#119, Typing; both stay on ?123) | - | L |
 | 37 | Emoji key next to space / emoji-vs-language key | yes | yes (+on enter) | have (next to 123, not the space bar) | - | M |
@@ -341,8 +341,8 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 13. Vibration strength/space-bar/cursor-tick settings (65) - S/M
 14. Long-press letter shortcuts A/C/X/V/Z/Y (21) - S/M
 15. Slide-from-backspace quick delete + Shift+Del forward (23) - S/M
-16. Auto-space after punctuation toggles (8) - S/M
-17. Space-after-suggestion toggle (4) and suggestion-bar on/off (3) - S/M
+16. ~~Auto-space after punctuation toggles (8)~~ - done in #40
+17. ~~Space-after-suggestion toggle (4)~~ (done in #40) and suggestion-bar on/off (3) - S/M
 18. Space below keyboard padding (44) - S/M
 19. Restore defaults (77) - S/M
 20. Light/Dark/System/AMOLED mode switch (51) - S/M
@@ -358,4 +358,4 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 30. Gesture (swipe) typing (24) - L/H
 
 Quick S-wins also worth batching: character counter (74), styled text (70), blank keys (58), kaomoji (15),
-currency key (34), RGB speed slider (59). (Comma/period toggles (36) are done: #119.)
+RGB speed slider (59). (Comma/period toggles (36) are done: #119; the currency key (34): #41.)

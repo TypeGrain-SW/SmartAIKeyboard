@@ -70,6 +70,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
@@ -704,7 +705,11 @@ class LlmKeyboardService : InputMethodService() {
         }
         // The settings screen may have changed one-handed mode too (read first: || stops early).
         val handChanged = oneHand.reload()
-        if (saved != dyn.style || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged) {
+        // And the Currency key (#41): a 123 page left open shows the sign it was built with until rebuilt.
+        val currencyChanged = newMode == Mode.NUM && builtCurrencySign != currencySign()
+        if (saved != dyn.style || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
+            currencyChanged
+        ) {
             applyStyle(saved)
             dyn.enterAction = action
             padKind = pad
@@ -939,7 +944,21 @@ class LlmKeyboardService : InputMethodService() {
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         // Plain text fields that ask for nothing still start sentences with a capital, as on paper.
         if (modes == 0 && allowsCorrection(info)) modes = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        dyn.setAutoShift(modes != 0 && ic.getCursorCapsMode(modes) != 0)
+        if (modes == 0) { dyn.setAutoShift(false); return }
+        val caps = if (session.spaceDueAfterPeriod) capsAfterDueSpace(ic, modes) else ic.getCursorCapsMode(modes)
+        dyn.setAutoShift(caps != 0)
+    }
+
+    /**
+     * The caps mode with the space a period still waits for counted as typed (#40, see
+     * AutocorrectSession.spaceDueAfterPeriod): the letter that brings it starts a new sentence. When the
+     * text cannot tell (none read, or the window read ends in what may be an abbreviation), the editor's
+     * own caps mode decides, as with no space due.
+     */
+    private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
+        val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes)
+            ?: ic.getCursorCapsMode(modes)
     }
 
     /** When the last plain space was typed, for the double-space period. */
@@ -1785,6 +1804,12 @@ class LlmKeyboardService : InputMethodService() {
         return view
     }
 
+    /** The sign the 123 page's currency key was last built with (#41); null before the page was built. */
+    private var builtCurrencySign: String? = null
+
+    /** The currency key's sign now (#41): the one kept in Typing, or the one the current language picks. */
+    private fun currencySign(): String = CurrencyKey.sign(this, typingPrefs.currencyKey, currentLangCode())
+
     private fun renderCurrentLayout(container: LinearLayout) {
         fitRowsToWindow()
         // The widest the keys may be follows the rows just fitted and the style (#264).
@@ -1808,7 +1833,11 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.buildInto(container, spec)
             }
             Mode.NUM -> {
-                val spec = KeyboardLoader.load(this, R.xml.digits)
+                // The currency key shows the sign of the Currency key setting (#41), read at each build:
+                // the one kept, or the one the current language picks.
+                val sign = currencySign()
+                builtCurrencySign = sign
+                val spec = CurrencyKey.applyTo(KeyboardLoader.load(this, R.xml.digits), sign)
 
                 // В NUM: нижний левый — "ABC", слева в последней строке — "{&=" (включить SYM)
                 dyn.bottomModeLabel = "ABC"
@@ -2105,6 +2134,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun applyTypingPrefs() {
         val strength = typingPrefs.autocorrect
         session.autoCorrectEnabled = strength != AutocorrectStrength.OFF
+        session.autoSpace = typingPrefs.autoSpace
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
         correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
