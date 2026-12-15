@@ -8,6 +8,8 @@ import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.Assert.assertEquals
@@ -34,6 +36,12 @@ enum class KeyboardScreen(
     val legendPct: Int = 100,
     /** The sign kept on the currency key (#41), as set in Typing; null is Automatic, by the language. */
     val currencyKey: String? = null,
+    /** The picture behind the keys (#163), with its see-through glass keys. */
+    val backdrop: Backdrop = Backdrop.NONE,
+    /** The key shape picked in Keys & look; null keeps the default. */
+    val shape: KeyShape? = null,
+    /** Realistic mechanical keycaps, as set in Keys & look. */
+    val mechanical: Boolean = false,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -48,6 +56,15 @@ enum class KeyboardScreen(
     TOOL_ROW("tool_row"),
     /** One tool's panel in place of the keys: the editing panel. */
     EDIT_PANEL("edit_panel", keys = false),
+    /** The clipboard panel (#22) with three cards, one pinned, and its bar: ABC as a key (#462), the note, Clear. */
+    CLIPBOARD("clipboard", keys = false),
+    /**
+     * The same on a picture theme (#462): ABC in the function keys' palette. The harness draws no picture
+     * behind the keys, so nothing shows through the glass here; AbcButtonTest checks it is see-through.
+     */
+    CLIPBOARD_PICTURE("clipboard_picture", keys = false, backdrop = Backdrop.SUNSET),
+    /** The same with SA keycaps drawn as realistic mechanical ones: ABC takes the keys' shape (#462). */
+    CLIPBOARD_SHAPE("clipboard_shape", keys = false, shape = KeyShape.SA, mechanical = true),
     /** The strip offering the text forms of 🙂 on the Hebrew keys: ":)" reads left to right (#288). */
     EMOTICON_OFFER_HE("emoticon_offer_he", language = "he"),
     /** The Fix & style panel with "Your own" chosen (#328): the field and the recent instructions. */
@@ -119,7 +136,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
-        )
+        ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
+            .let { s -> screen.shape?.let { s.withShape(it) } ?: s }
+            .let { if (screen.mechanical) it.copy(mechanical = true) else it }
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         // Closed after the image, also when it or a check fails: the service's threads stop.
@@ -140,6 +159,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             KeyboardScreen.TOOLS -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
+            KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
             KeyboardScreen.EMOTICON_OFFER_HE ->
                 keyboard.showSwapOffer(Emoticons.offerFor("🙂", fieldStart = true, emojiJustPut = true)!!)
             KeyboardScreen.STYLE_OWN -> keyboard.openStyleOwn(
@@ -192,6 +212,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     companion object {
         /** The width of [KeyboardScreen.PICTURE_ART_WIDE]: a stop of the slider's coarse part. */
         private const val WIDE_ART = 128
+
+        /** The clipboard panel's cards, newest first: fixed texts, so the images stay the same. */
+        private val CLIPS = listOf("Meet at the north entrance at 7", "https://example.com/tickets/4821", "Thanks, see you tomorrow!")
+        private val CLIPS_HE = listOf("נפגשים בכניסה הצפונית ב-7", "https://example.com/tickets/4821", "תודה, נתראה מחר!")
 
         /** The screens drawn in one-handed mode (#30), the keys on the right. */
         private val ONE_HANDED_SCREENS = setOf(KeyboardScreen.ONE_HANDED, KeyboardScreen.LARGE_ONE_HANDED)
@@ -252,7 +276,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.DIGITS_HE, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.DIGITS_EURO, Device.PHONE, Look.LIGHT),
             )
-            val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
+            val own = setOf(
+                KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
+                KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
+            ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
                 large.map { it.screen } + currency.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
@@ -265,12 +292,24 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.RTL),
+                // The narrower pinned tools with Clipboard among them (#463): a short screen, and the fonts
+                // (the row's icons keep their size; the rest of the keyboard grows).
+                KeyboardCase(KeyboardScreen.TOOL_ROW, Device.SPLIT, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOL_ROW, Device.SPLIT, Look.DARK),
+                KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.LARGE_FONT),
+                KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.LARGEST_FONT),
             )
+            // ABC as one key on one line (#462): the clipboard panel light, dark, right to left and in the
+            // largest font, on a picture theme's glass, and the emoji panel's bar right to left and in the largest font.
+            val abc = listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.CLIPBOARD, Device.PHONE, it) } +
+                KeyboardCase(KeyboardScreen.CLIPBOARD_PICTURE, Device.PHONE, Look.LIGHT) +
+                KeyboardCase(KeyboardScreen.CLIPBOARD_SHAPE, Device.PHONE, Look.LIGHT) +
+                listOf(Look.RTL, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.EMOJI, Device.PHONE, it) }
             // The strip's emoticon offer, where it could turn around: Hebrew, right to left.
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large + currency
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + currency
         }
     }
 }

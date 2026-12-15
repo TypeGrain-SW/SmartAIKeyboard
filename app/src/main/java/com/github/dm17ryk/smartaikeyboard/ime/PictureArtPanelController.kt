@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
 import com.github.dm17ryk.smartaikeyboard.ui.PictureArtPanelView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -149,7 +150,8 @@ class PictureArtPanelController(private val context: Context, private val host: 
 
     fun destroy() = model.close()
 
-    fun applyTheme(theme: KeyboardTheme) = view.applyTheme(theme)
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) =
+        view.applyTheme(theme, keys)
 
     /** A fresh start for [app] with [look]; the keyboard takes the height the look asks for. */
     private fun start(app: String?, remember: Boolean, look: ArtChoices.Look) {

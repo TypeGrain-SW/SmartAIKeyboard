@@ -347,19 +347,22 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Buttons are [BUTTON_DP] wide when there is room, and the bar's end group (the grid while the tools
-     * are grouped, Hide, Undo, Redo) [COMPACT_DP] (#388, #395). On a narrow screen with every pin in use they share what is left after [MIN_FLEX_DP] for the
-     * chip or the suggestions, so those and Hide always fit: the wide buttons narrow first ([fitWidths]).
+     * Buttons are [BUTTON_DP] wide when there is room, the pinned tools [PIN_DP] (#463), and the bar's end
+     * group (the grid while the tools are grouped, Hide, Undo, Redo) [COMPACT_DP] (#388, #395). On a narrow
+     * screen they share what is left after [MIN_FLEX_DP] for the chip or the suggestions, so those and Hide
+     * always fit: the wide buttons narrow first ([fitWidths]). The last pinned tools that would get narrower
+     * than [MIN_PIN_DP] leave the bar ([pinsThatFit]); the tools panel (More) has every tool.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        val inBar = (0 until childCount).map { getChildAt(it) }
+        val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
+        val needsRoom = inBar.any { it.visibility != GONE && it !== fill && (it.layoutParams as LayoutParams).weight > 0f }
+        val room = buttonRoom(MeasureSpec.getSize(widthMeasureSpec), needsRoom)
+        showPinsThatFit(inBar, room, unbounded)
+        val shown = inBar.filter { it.visibility != GONE }
         // The grabber keeps its own narrow width (#25): only the buttons share what is left.
         val buttons = shown.filter { it !== grabber && (it.layoutParams as LayoutParams).weight == 0f }
-        val needsRoom = shown.any { it !== fill && (it.layoutParams as LayoutParams).weight > 0f }
         if (buttons.isNotEmpty()) {
-            val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - dp(GRABBER_DP) -
-                if (needsRoom) dp(MIN_FLEX_DP) else 0
-            val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
             val preferred = buttons.map { dp(widthDp(it)) }
             val widths = if (unbounded) preferred else fitWidths(preferred, room)
             // Set in place, without a new layout request: the measure below reads it right away.
@@ -369,12 +372,65 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * A button's width when there is room: [COMPACT_DP] for the bar's end group (#388, #395), else
-     * [BUTTON_DP]. The grid is in that group while the tools are grouped; not grouped, it leads the pinned
-     * tools at the bar's start and is as wide as they are.
+     * Shows the pinned tools of [inBar] that fit [room] px next to the other buttons, in their order, and
+     * hides the rest (#463). Hidden ones are measured again each time, so they come back with the room.
      */
-    private fun widthDp(b: View) =
-        if (b === hide || b === undo || b === redo || (b === grid && state.grouped)) COMPACT_DP else BUTTON_DP
+    private fun showPinsThatFit(inBar: List<View>, room: Int, unbounded: Boolean) {
+        val pins = inBar.filter { v -> pinButtons.values.any { it === v } }
+        if (pins.isEmpty()) return
+        val others = inBar.filter { v ->
+            v.visibility != GONE && v !== grabber && (v.layoutParams as LayoutParams).weight == 0f && pins.none { it === v }
+        }
+        val fitting = if (unbounded) pins.size else pinsFitting(others, pins.size, room)
+        pins.forEachIndexed { i, p ->
+            val visibility = if (i < fitting) VISIBLE else GONE
+            if (p.visibility != visibility) p.visibility = visibility
+        }
+    }
+
+    /**
+     * The pinned tools the bar leaves out at its width for lack of room (#463): the last ones on the tool
+     * row, or on the bar itself when the tools are not grouped. They are only in the tools panel (More).
+     * Empty while the bar has no width yet.
+     */
+    fun pinsLeftOut(): List<Tool> {
+        if (width == 0) return emptyList()
+        // Where the pins show: the tool row when the tools are grouped, else the bar while no word is typed.
+        val items = (if (state.grouped) state.copy(expanded = true, typing = false) else state.copy(typing = false))
+            .items(pinned, aiVisible)
+        val pins = items.filterIsInstance<BarItem.Pin>().map { it.tool }
+        val others = items.mapNotNull { item ->
+            when (item) {
+                BarItem.Grid -> grid
+                BarItem.Close -> close
+                BarItem.More -> more
+                BarItem.Hide -> hide
+                BarItem.Emoji -> emoji.takeIf { it.visibility != GONE }
+                else -> null
+            }
+        } + listOf(undo, redo)
+        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Suggestions }
+        return pins.drop(pinsFitting(others, pins.size, buttonRoom(width, needsRoom)))
+    }
+
+    /** The room the buttons share on a bar [barWidth] px wide, less [MIN_FLEX_DP] when a chip or the suggestions need some. */
+    private fun buttonRoom(barWidth: Int, needsRoom: Boolean): Int =
+        barWidth - paddingLeft - paddingRight - dp(GRABBER_DP) - if (needsRoom) dp(MIN_FLEX_DP) else 0
+
+    /** How many of [count] pins fit [room] px next to [others] ([pinsThatFit]). */
+    private fun pinsFitting(others: List<View>, count: Int, room: Int): Int =
+        pinsThatFit(others.map { dp(widthDp(it)) }, dp(PIN_DP), count, room, dp(MIN_PIN_DP))
+
+    /**
+     * A button's width when there is room: [COMPACT_DP] for the bar's end group (#388, #395), [PIN_DP] for
+     * a pinned tool (#463), else [BUTTON_DP]. The grid is in the end group while the tools are grouped; not
+     * grouped, it leads the pinned tools at the bar's start and is as wide as they are.
+     */
+    private fun widthDp(b: View) = when {
+        b === hide || b === undo || b === redo || (b === grid && state.grouped) -> COMPACT_DP
+        b === grid || pinButtons.values.any { it === b } -> PIN_DP
+        else -> BUTTON_DP
+    }
 
     private fun addButton(b: View) = addView(b, LayoutParams(dp(widthDp(b)), LayoutParams.MATCH_PARENT))
 
@@ -420,7 +476,18 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     internal companion object {
+        /** X and More on the tool row. */
         const val BUTTON_DP = 52
+        /**
+         * A pinned tool (#463): narrower than [BUTTON_DP], so five fit on a phone's tool row next to X,
+         * More, Hide, Undo and Redo; its 24dp icon keeps 8dp on each side.
+         */
+        const val PIN_DP = 40
+        /**
+         * The narrowest a pinned tool gets before it leaves the bar for the tools panel (#463). Each button is
+         * hit over its whole slot: the buttons touch, with no gap between them, and are as tall as the bar.
+         */
+        const val MIN_PIN_DP = 36
         /**
          * The bar's end group (#388, #395): the grid while the tools are grouped, Hide, Undo and Redo.
          * Narrower than [BUTTON_DP], so their icons sit close together and the suggestions or the chip get
@@ -460,6 +527,16 @@ internal fun fitWidths(preferred: List<Int>, room: Int): List<Int> {
     }
     return preferred.map { minOf(it, cap).coerceAtLeast(1) }
 }
+
+/**
+ * How many of [count] pinned tools, each [pin] px wide when there is room, the bar shows in [room] px next
+ * to buttons [others] px wide (#463): the most that [fitWidths] leaves at least [minPin] px each. The
+ * others give up their room first, down to the pins' width; the pins left out are in the tools panel.
+ */
+internal fun pinsThatFit(others: List<Int>, pin: Int, count: Int, room: Int, minPin: Int): Int =
+    (count downTo 1).firstOrNull { k ->
+        fitWidths(others + List(k) { pin }, room).takeLast(k).all { it >= minPin }
+    } ?: 0
 
 /**
  * Before Android 14 (#187): the clipboard chip's node and events carry its description but never its

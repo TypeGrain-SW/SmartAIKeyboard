@@ -349,7 +349,11 @@ object LayoutChecks {
         return outside(root, children) + children.flatMap { clipped(it) }
     }
 
-    /** Text wider or taller than its view: a label cut off. Text cut short on purpose (an ellipsis) is fine. */
+    /**
+     * Text wider or taller than its view: a label cut off. Text cut short on purpose (an ellipsis) is
+     * fine across, but its lines must still fit the view's height: a line cut through its letters is
+     * not an ellipsis (#462).
+     */
     fun texts(root: View): List<String> = descendants(root)
         .filterIsInstance<TextView>()
         .filter { it.visibility == View.VISIBLE && it.isShown && it.width > 0 && it !is EditText && !it.text.isNullOrEmpty() }
@@ -361,8 +365,7 @@ object LayoutChecks {
             // Without the space a line breaks at: it is not drawn.
             val widest = (0 until layout.lineCount).maxOf { layout.getLineMax(it) }
             when {
-                ellipsized -> null
-                widest > width + SLACK_PX -> "text cut at the side: ${describe(tv)} needs ${widest.toInt()}px, has $width"
+                !ellipsized && widest > width + SLACK_PX -> "text cut at the side: ${describe(tv)} needs ${widest.toInt()}px, has $width"
                 layout.height > height + SLACK_PX && tv.maxLines >= layout.lineCount ->
                     "text cut at the bottom: ${describe(tv)} needs ${layout.height}px, has $height"
                 else -> null

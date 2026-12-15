@@ -29,12 +29,38 @@ class ToolsTest {
     }
 
     @Test
-    fun `the default row is Fix & style, Translate, Fix errors and Punctuation (#289)`() {
-        assertEquals(listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION), Tools.DEFAULT_PINNED)
-        // Clipboard and Next language left the row; both stay in the tools panel.
-        assertFalse(Tool.CLIPBOARD in Tools.DEFAULT_PINNED)
+    fun `the default row is Fix & style, Translate, Fix errors, Punctuation and Clipboard (#289, #463)`() {
+        assertEquals(
+            listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION, Tool.CLIPBOARD),
+            Tools.DEFAULT_PINNED,
+        )
+        // Clipboard is back next to the four (#463), at the end; Next language stays in the tools panel.
         assertFalse(Tool.LANGUAGE in Tools.DEFAULT_PINNED)
-        assertTrue(Tool.CLIPBOARD in Tool.entries && Tool.LANGUAGE in Tool.entries)
+        assertEquals(Tools.MAX_PINNED, Tools.DEFAULT_PINNED.size)
+    }
+
+    @Test
+    fun `nothing saved gives the new default with Clipboard (#463)`() {
+        assertTrue(Tool.CLIPBOARD in Tools.parse(null))
+        // An install still on the old default row gets it too: the old row moves to "nothing saved".
+        assertTrue(Tool.CLIPBOARD in Tools.parse(Tools.migrate(Tools.format(Tools.OLD_DEFAULT_PINNED))))
+    }
+
+    @Test
+    fun `a saved row keeps its tools, without Clipboard added (#463)`() {
+        // The four of #289, saved because the user changed the row: still the user's choice.
+        val four = "STYLE,TRANSLATE,FIX_ERRORS,PUNCTUATION"
+        assertEquals(four, Tools.migrate(four))
+        assertEquals(listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION), Tools.parse(four))
+        assertEquals(listOf(Tool.SETTINGS), Tools.parse("SETTINGS"))
+        assertEquals(emptyList<Tool>(), Tools.parse(""))
+    }
+
+    @Test
+    fun `a full row of four has room for a fifth tool (#463)`() {
+        val four = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION)
+        assertEquals(four + Tool.EDIT, Tools.toggle(four, Tool.EDIT))
+        assertEquals(Tools.DEFAULT_PINNED, Tools.toggle(Tools.DEFAULT_PINNED, Tool.EDIT))
     }
 
     @Test

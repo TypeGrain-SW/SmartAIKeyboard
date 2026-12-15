@@ -3,7 +3,6 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
@@ -22,6 +21,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.EditAction
 import com.github.dm17ryk.smartaikeyboard.ime.EditKeys
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -52,22 +52,8 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    private val abc = TextView(context).apply {
-        text = "ABC"
-        contentDescription = "Back to letters"
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        isFocusable = false
-        setOnClickListener { feedback(it); onAbc() }
-    }
+    private val note = BarNote(context)
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
 
     private val handler = Handler(Looper.getMainLooper())
     /** The button being held, and how many times it has repeated. */
@@ -96,7 +82,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(note, LayoutParams(0, MATCH, 1f))
         }
         addView(bar, LayoutParams(MATCH, dp(BAR_DP)))
@@ -113,7 +99,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         }
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
@@ -121,7 +107,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         accentText = theme.accent.legend
         tileColor = (textColor and 0x00FFFFFF) or 0x1A000000
         pressedColor = (textColor and 0x00FFFFFF) or 0x40000000
-        abc.setTextColor(textColor)
+        abc.applyTheme(theme, keys)
         note.setTextColor(hintColor)
         for ((action, tile) in tiles) style(action, tile)
     }
@@ -218,6 +204,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         const val SELECTING = "Select is on: the arrows select text."
         private const val BAR_DP = 44
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
         /** The buttons, row by row: the arrows on the left, the commands on the right. */
         private val ROWS = listOf(

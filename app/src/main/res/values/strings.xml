@@ -52,6 +52,20 @@
     <string name="menu_close">Close</string>
     <string name="menu_close_desc">Close the list</string>
 
+    <!-- ABC on the panels shown in place of the keys (#462); values-ru and values-iw have them too.
+         The label is "ABC" in every language for now. -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">Back to letters</string>
+
+    <!-- The tools panel's note and pins (#463); values-ru and values-iw have them too. %1$s: a tool's name -->
+    <string name="tools_how_to">Tap a tool to use it. Touch and hold to pin it to the bar or take it off.</string>
+    <string name="tools_bar_full">The bar is full: take a tool off first (touch and hold it).</string>
+    <string name="tools_on_bar">%1$s is on the bar.</string>
+    <string name="tools_off_bar">%1$s is off the bar.</string>
+    <string name="tools_pinned_left_out">%1$s is pinned; this window is too narrow to show it on the bar, so it is here, in All tools.</string>
+    <!-- A pinned tool's tile, read out, when the bar has no room for it: %1$s is the tool's description -->
+    <string name="tools_tile_left_out">%1$s, pinned; the window is too narrow to show it on the bar</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289); values-ru and values-iw have them too -->
     <string name="tool_fix_errors">Fix errors</string>
     <string name="tool_fix_errors_desc">Fix errors in the text</string>
