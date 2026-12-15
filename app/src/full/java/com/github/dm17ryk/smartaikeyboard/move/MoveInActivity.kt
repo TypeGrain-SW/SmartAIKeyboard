@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.move
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -9,6 +11,7 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Where the new app takes the bridge's backup (#456): no screen of its own. Started by the bridge for
@@ -54,18 +57,24 @@ class MoveInActivity : ComponentActivity() {
         }
         val app = applicationContext
         working = true
+        main.postDelayed(watchdog, WATCHDOG_MS)
         work.execute {
             val refusal = AppMove.refusal(app)
             val taken = if (refusal == null) runCatching { AppMove.takeOver(app, uri) } else null
             runOnUiThread {
+                main.removeCallbacks(watchdog)
                 working = false
                 when {
                     refusal == TakeOverRefusal.ALREADY_MOVED -> answer(AppMove.RESULT_ALREADY_MOVED, R.string.move_in_already)
                     refusal == TakeOverRefusal.IN_USE -> answer(AppMove.RESULT_IN_USE, R.string.move_in_has_words)
-                    taken?.isSuccess == true -> {
+                    taken?.isSuccess == true -> if (answered.compareAndSet(false, true)) {
                         setResult(RESULT_OK)
                         AppMove.arrived(this)
                         finish()
+                    } else {
+                        // Taken after the watchdog answered: the words are here, so this app still opens.
+                        Log.w(TAG, "hand-off taken after the bridge was answered")
+                        AppMove.arrived(app)
                     }
                     else -> {
                         Log.w(TAG, "hand-off not taken", taken?.exceptionOrNull())
@@ -76,8 +85,29 @@ class MoveInActivity : ComponentActivity() {
         }
     }
 
-    /** Ends with [result] for the bridge and [message] for the user; nothing was changed. */
+    override fun onDestroy() {
+        main.removeCallbacks(watchdog)
+        super.onDestroy()
+    }
+
+    /** The screen answered the bridge already: it answers once only (main thread). */
+    private val answered = AtomicBoolean(false)
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * A restore stuck for [WATCHDOG_MS] (a backup that never ends, a lock) must not hold Back and the
+     * bridge's screen for good: it answers RESULT_CANCELED, and a later answer from the restore is not sent.
+     */
+    private val watchdog = Runnable {
+        Log.w(TAG, "restore did not answer in time")
+        working = false
+        answer(RESULT_CANCELED, R.string.move_in_failed)
+    }
+
+    /** Ends with [result] for the bridge and [message] for the user, the first time only. */
     private fun answer(result: Int, @StringRes message: Int) {
+        if (!answered.compareAndSet(false, true)) return
         Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
         setResult(result)
         finish()
@@ -85,6 +115,10 @@ class MoveInActivity : ComponentActivity() {
 
     internal companion object {
         private const val TAG = "MoveIn"
+
+        /** How long the restore may take before the bridge is answered RESULT_CANCELED. */
+        @VisibleForTesting
+        internal const val WATCHDOG_MS = 60_000L
 
         /** The restore's thread, one at a time. */
         @VisibleForTesting

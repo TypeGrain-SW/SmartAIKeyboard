@@ -42,6 +42,10 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
    - `gh secret list --env bridge --repo TypeGrain-SW/SmartAIKeyboard` shows the four `ANDROID_*`, and `--env release` shows the four `SIGNING_*`.
    - `gh variable list --repo TypeGrain-SW/SmartAIKeyboard` shows `MOVE_FROM_CERTS` and `MOVE_TO_CERTS`.
    - `gh api repos/TypeGrain-SW/SmartAIKeyboard/rulesets/29614917 --jq .enforcement` prints `active`.
+   - **master is protected.** The environment `bridge` trusts every master run, so the old key is only as safe as master. Anyone who can push to master directly could sign with it.
+     - `gh api repos/TypeGrain-SW/SmartAIKeyboard/rules/branches/master --jq '[.[].type]'` must list `"pull_request"` (a ruleset requires a pull request). With classic branch protection instead, `gh api repos/TypeGrain-SW/SmartAIKeyboard/branches/master/protection --jq .required_pull_request_reviews` must not be `null`.
+     - That rule's bypass list (`gh api repos/TypeGrain-SW/SmartAIKeyboard/rulesets/<its id> --jq .bypass_actors`) must hold no role, team or app that write users have: admins at most.
+   - Optional, stronger: Settings > Environments > bridge > **Required reviewers** (yourself), so every Bridge release run waits for your approval before it can read the old key.
 6. **The crash relay.** `cd server/crash-relay` and `npx wrangler deploy`. The new relay serves each app id's own newest dev build (`/v1/dev/latest-<id>`); the old one has only `/v1/dev/latest`, the old id's.
 7. **Merge**, if not merged yet. The automatic dev build now builds the new id.
    - It goes to the relay as `dev/latest-com.typegrain.keyboard.json`. Old-id phones still read `dev/latest.json`, which keeps naming the last old-id build, so nothing changes for them yet.

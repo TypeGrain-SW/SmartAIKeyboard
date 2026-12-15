@@ -133,15 +133,20 @@ jobs:
           DEV_STORE_PASSWORD: ${{ secrets.DEV_STORE_PASSWORD || 'android' }}
           DEV_KEY_ALIAS: ${{ secrets.DEV_KEY_ALIAS || 'androiddebugkey' }}
           DEV_KEY_PASSWORD: ${{ secrets.DEV_KEY_PASSWORD || 'android' }}
+          # Values from earlier steps go through the environment, never pasted into the script.
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          DEV_CERTS: ${{ steps.certs.outputs.dev }}
+          LEGACY_APP_ID: ${{ inputs.bridge && 'true' || 'false' }}
         # The crash relay's address (#248) comes from tools/crash-relay-url.txt, shared with the release.
         run: >
           ./gradlew --console=plain :app:assembleDebug
-          -PversionCode=${{ steps.version.outputs.code }}
-          -PversionName=${{ steps.version.outputs.name }}
+          -PversionCode="$VERSION_CODE"
+          -PversionName="$VERSION_NAME"
           -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
-          -PmoveFromCerts="${{ steps.certs.outputs.dev }}"
-          -PmoveToCerts="${{ steps.certs.outputs.dev }}"
-          ${{ inputs.bridge && '-PlegacyAppId' || '' }}
+          -PmoveFromCerts="$DEV_CERTS"
+          -PmoveToCerts="$DEV_CERTS"
+          -PlegacyAppId="$LEGACY_APP_ID"
 
       - name: Publish
         if: steps.fresh.outputs.go == 'true'

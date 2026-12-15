@@ -48,6 +48,7 @@ import org.robolectric.shadow.api.Shadow
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -98,6 +99,32 @@ class AppMoveTest {
         val texts = homeTexts()
         assertTrue(texts.toString(), app.getString(R.string.move_title) in texts)
         assertTrue(app.getString(R.string.move_button) in texts)
+    }
+
+    @Test
+    fun `Move now waits while the new app may still read the last backup`() {
+        AppMove.roleForTests = MoveRole.BRIDGE
+        val prefs = MovePrefs(app)
+        prefs.status = MoveStatus(MoveStatus.Kind.HANDING_OVER)
+        prefs.handOverAt = System.currentTimeMillis()
+        assertTrue(AppMove.handOverPending(app))
+        assertFalse("no new start under the new app's feet", AppMove.start(app))
+        assertFalse(moveButtonEnabled())
+
+        // The wait ran out: the hand-over is settled when Settings comes back, and Move now is free again.
+        prefs.handOverAt = System.currentTimeMillis() - MoveHandOver.ANSWER_WAIT_MS
+        assertFalse(AppMove.handOverPending(app))
+        assertTrue(moveButtonEnabled())
+        assertEquals(MoveStatus.Kind.NOT_TAKEN, prefs.status?.kind)
+    }
+
+    private fun moveButtonEnabled(): Boolean {
+        FirstRunHelp.step(app).markShown()
+        return Robolectric.buildActivity(SettingsActivity::class.java, Intent(app, SettingsActivity::class.java)).use { controller ->
+            val activity = controller.setup().get()
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .single { it.text.toString() == app.getString(R.string.move_button) }.isEnabled
+        }
     }
 
     private fun homeTexts(): List<String> {
@@ -206,21 +233,47 @@ class AppMoveTest {
         // Hold the restore's thread, so the screen is caught while it restores.
         val hold = CountDownLatch(1)
         MoveInActivity.work.execute { hold.await(10, TimeUnit.SECONDS) }
-        val intent = Intent(app, MoveInActivity::class.java).setDataAndType(oldAddress, "application/zip")
-        val controller = Robolectric.buildActivity(MoveInActivity::class.java, intent)
-        shadowOf(controller.get()).setCallingPackage(old)
-        val activity = controller.setup().get()
-        assertTrue(activity.working)
+        try {
+            val activity = startMoveIn(caller = old)
+            assertTrue(activity.working)
 
-        // Back by button or gesture: both go through the dispatcher.
-        activity.onBackPressedDispatcher.onBackPressed()
-        assertFalse("Back does not leave while restoring", activity.isFinishing)
+            // Back by button or gesture: both go through the dispatcher.
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertFalse("Back does not leave while restoring", activity.isFinishing)
 
-        hold.countDown()
-        awaitMain { activity.isFinishing }
-        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
-        assertEquals(old, MovePrefs(app).movedFrom)
-        assertFalse("Back is free again once it answered", activity.working)
+            hold.countDown()
+            awaitMain { activity.isFinishing }
+            assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+            assertEquals(old, MovePrefs(app).movedFrom)
+            assertFalse("Back is free again once it answered", activity.working)
+        } finally {
+            hold.countDown()
+        }
+    }
+
+    @Test
+    fun `a restore that does not answer in time is answered RESULT_CANCELED once`() {
+        handOff(backupWithWords())
+        val hold = CountDownLatch(1)
+        MoveInActivity.work.execute { hold.await(10, TimeUnit.SECONDS) }
+        try {
+            val activity = startMoveIn(caller = old)
+            assertTrue(activity.working)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MoveInActivity.WATCHDOG_MS / 2))
+            assertFalse("still waiting halfway", activity.isFinishing)
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MoveInActivity.WATCHDOG_MS / 2))
+            assertTrue("the watchdog ends the screen", activity.isFinishing)
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+            assertFalse(activity.working)
+
+            // The restore then finishes: its answer is not sent again over the watchdog's.
+            hold.countDown()
+            awaitMain { MovePrefs(app).movedFrom != null }
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        } finally {
+            hold.countDown()
+        }
     }
 
     @Test
@@ -457,12 +510,17 @@ class AppMoveTest {
 
     /** The new app's MoveInActivity started for a result by [caller], run until it ends. */
     private fun moveIn(caller: String): Activity {
+        val activity = startMoveIn(caller)
+        awaitMain { activity.isFinishing }
+        return activity
+    }
+
+    /** The new app's MoveInActivity started for a result by [caller], just created. */
+    private fun startMoveIn(caller: String): MoveInActivity {
         val intent = Intent(app, MoveInActivity::class.java).setDataAndType(oldAddress, "application/zip")
         val controller = Robolectric.buildActivity(MoveInActivity::class.java, intent)
         shadowOf(controller.get()).setCallingPackage(caller)
-        val activity = controller.setup().get()
-        awaitMain { activity.isFinishing }
-        return activity
+        return controller.setup().get()
     }
 
     /** Runs the main looper until [done], for work that hops to a worker thread and back. */

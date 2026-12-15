@@ -121,10 +121,13 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           MOVE_TO_CERTS: ${{ vars.MOVE_TO_CERTS }}
+          # Values from earlier steps go through the environment, never pasted into the script.
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: >
           ./gradlew --console=plain :app:assembleRelease -PlegacyAppId
-          -PversionName=${{ steps.version.outputs.name }}
-          -PversionCode=${{ steps.version.outputs.code }}
+          -PversionName="$VERSION_NAME"
+          -PversionCode="$VERSION_CODE"
           -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           -PmoveToCerts="$MOVE_TO_CERTS"
 

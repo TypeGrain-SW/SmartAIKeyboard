@@ -196,10 +196,21 @@ object AppMove {
 
     // ------------------------------------------------------------------ the bridge
 
-    /** Move now: downloads, checks and installs the new app, unless it is in already. False when work already runs. */
+    /**
+     * Move now: downloads, checks and installs the new app, unless it is in already. False when work
+     * already runs, or while the new app may still be reading the last backup ([handOverPending]): a new
+     * start would delete that backup under it.
+     */
     fun start(context: Context): Boolean {
         val app = context.applicationContext
+        if (handOverPending(app)) return false
         return UpdateWork.start(UpdateWork.Kind.MOVE) { fetchAndInstall(app) }
+    }
+
+    /** A hand-over is out and may still be answered: its wait ([MoveHandOver.ANSWER_WAIT_MS]) has not run out. */
+    fun handOverPending(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+        val prefs = MovePrefs(context)
+        return prefs.status?.kind == MoveStatus.Kind.HANDING_OVER && !MoveHandOver.unanswered(prefs.handOverAt, now)
     }
 
     private fun fetchAndInstall(app: Context) {

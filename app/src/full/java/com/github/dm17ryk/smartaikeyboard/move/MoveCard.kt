@@ -50,7 +50,8 @@ internal fun moveCard(activity: Activity): PageContent {
         val text = AppMove.statusText(activity)
         status.text = text.orEmpty()
         status.isVisible = text != null
-        button.isEnabled = UpdateWork.running == null
+        // Not while the new app may still be reading the last backup: a new start deletes it.
+        button.isEnabled = UpdateWork.running == null && !AppMove.handOverPending(activity)
     }
     val watcher = {
         refresh()

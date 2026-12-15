@@ -93,6 +93,10 @@ jobs:
               echo "::error::Variable MOVE_FROM_CERTS not set: the old app's certificate SHA-256 (docs/play-listing/console-checklist.md). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1
             fi
           fi
+          # One line only: a newline would add lines of its own to $GITHUB_OUTPUT.
+          if [[ "$FROM" == *$'\n'* || "$FROM" == *$'\r'* ]]; then
+            echo "::error::Variable MOVE_FROM_CERTS has a line break: keep it to one line of comma-separated SHA-256 values"; exit 1
+          fi
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
 
       # Without the relay address: some tests check a build without one (FeedbackSenderTest). The Play
@@ -106,31 +110,38 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          # Values from earlier steps go through the environment, never pasted into the script.
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          FROM_CERTS: ${{ steps.certs.outputs.from }}
         # The crash relay's address (#248) comes from tools/crash-relay-url.txt, shared with the dev builds.
         run: >
           ./gradlew --console=plain :app:assembleRelease
-          -PversionName=${{ steps.version.outputs.name }}
-          -PversionCode=${{ steps.version.outputs.code }}
+          -PversionName="$VERSION_NAME"
+          -PversionCode="$VERSION_CODE"
           -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
-          -PmoveFromCerts="${{ steps.certs.outputs.from }}"
+          -PmoveFromCerts="$FROM_CERTS"
 
       # The bridge (bridge-release.yml) installs and hands the words only to an app signed with
       # MOVE_TO_CERTS: a release signed with any other key would never get them, so it fails here.
+      # Not needed once the move is closed (MOVE_WINDOW_CLOSED).
       - name: Check the signer
+        if: vars.MOVE_WINDOW_CLOSED != 'true'
         env:
           MOVE_TO_CERTS: ${{ vars.MOVE_TO_CERTS }}
         run: |
           if [[ -z "$MOVE_TO_CERTS" ]]; then
-            echo "::warning::Variable MOVE_TO_CERTS not set: the release key is not checked against the bridge's pin (#456)"; exit 0
+            echo "::error::Variable MOVE_TO_CERTS not set: the new key's certificate SHA-256, which the bridge pins (tools/make_signing_key.ps1). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1
           fi
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           certs=$("$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk)
           signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | tr -d ': ' | tr 'A-F' 'a-f' | sort -u)
-          pinned=$(tr -d ': ' <<< "$MOVE_TO_CERTS" | tr 'A-F' 'a-f' | tr ',' '\n' | sed '/^$/d' | sort -u)
-          if [[ -z "$signers" || "$signers" != "$pinned" ]]; then
-            echo "::error::The release APK's signers are [${signers//$'\n'/, }], not MOVE_TO_CERTS [${pinned//$'\n'/, }]: the SIGNING_* secrets or the variable are wrong"; exit 1
+          pins=",$(tr -d ': \r\n' <<< "$MOVE_TO_CERTS" | tr 'A-F' 'a-f'),"
+          # Exactly one signer, and it is one of the pins: any of them, so a second pin can be added later.
+          if [[ -z "$signers" || "$signers" == *$'\n'* || "$pins" != *",$signers,"* ]]; then
+            echo "::error::The release APK's signers are [${signers//$'\n'/, }]: not exactly one of MOVE_TO_CERTS. The SIGNING_* secrets or the variable are wrong"; exit 1
           fi
-          echo "The release APK is signed by MOVE_TO_CERTS"
+          echo "The release APK is signed by $signers, pinned in MOVE_TO_CERTS"
 
       # The Google Play build (#180): the bundle to upload to Play, same version and relay, without
       # Debug mode, the updaters and the install permissions (checked on its APK). Kept as a workflow
@@ -141,10 +152,12 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           ./gradlew --console=plain :app:bundlePlay :app:assemblePlay \
-            -PversionName=${{ steps.version.outputs.name }} \
-            -PversionCode=${{ steps.version.outputs.code }} \
+            -PversionName="$VERSION_NAME" \
+            -PversionCode="$VERSION_CODE" \
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play.apk
 
