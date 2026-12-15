@@ -1220,9 +1220,14 @@ class Corrector(
      * edits or more from [typed] ([isOneEdit]) that a far-key word one edit away outscores at its
      * capped cost, the score the strip shows (#453: "ללכט" after "אפשר" became "ללכוד", a slip and a
      * lost letter, while "ללכת", ט for ת, led it by 3.9 and was first in the strip). The typed word
-     * would be replaced anyway, so the pool is then judged as it is: the better word goes in, or the
-     * typed word stays when no word is clear. A pick one edit away stays: in the evals (#453) the
-     * far-key word that outscored it was nearly always wrong.
+     * would be replaced anyway, so the pool is judged again with the far-key words one edit away at
+     * their capped cost: the better word goes in, or the typed word stays when no word is clear.
+     *
+     * This is the only place a far-key word goes in without [Config.farSubLead]: when the pick it
+     * replaces is two edits or more away. With no pick, or a pick one edit away, the lead is needed
+     * as before (in the evals, #453, the far-key word that outscored a pick one edit away was nearly
+     * always wrong). A far-key word two edits or more away is still judged at its cost by distance,
+     * and the new pick is taken only when it is one edit away or keeps the typed word.
      */
     private fun pickAutoCorrection(
         typed: String,
@@ -1246,7 +1251,12 @@ class Corrector(
             it.score > chosen.score && farKeyDiscount(it) > COST_EPSILON && isOneEdit(typed, it.text) &&
                 !isSameWord(it, chosen, eligible)
         }
-        return if (outscored) pickFrom(typed, eligible, maxCost, typedScore, afterOtherScript, typedFloor, noRival) else pick
+        if (!outscored) return pick
+        val oneEditFar = byKeyDistance(typed, eligible, maxCost, typedScore) {
+            if (isOneEdit(typed, it.text)) 0.0 else farKeyDiscount(it)
+        }
+        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival)
+        return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
     /** [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final. */

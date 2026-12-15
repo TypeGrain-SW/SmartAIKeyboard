@@ -514,21 +514,78 @@ class CorrectorTest {
     }
 
     @Test
-    fun `a pick two edits away is not put in under a better far-key word, one edit away stays (#453)`() {
+    fun `a typo stays when a far-key word outscores a pick two edits away but is not clear itself (#453)`() {
         // "уешает" after "том" ("утешает" meant, a lost т): "убегает" (two edits) went in, while
         // "решает" (р for у, far keys) scored higher. "решает" does not lead clearly enough to go in
         // itself, so the typo stays.
-        fun score(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
         val r = ru.correct("уешает", "том")
-        assertTrue(r.suggestions.toString(), score(r, "решает") > score(r, "убегает"))
+        assertTrue(r.suggestions.toString(), scoreOf(r, "решает") > scoreOf(r, "убегает"))
         assertNull(r.suggestions.toString(), r.autoCorrection)
-        // A pick one edit away is the reading the evals bear out, even under a better far-key word:
-        // "wagts" (one slip from "watts") stays "watts", though "wants" (g for n) scores higher.
-        val plain = TestData.corrector("en", withContext = false)
-        val w = plain.correct("wagts")
-        assertTrue(w.suggestions.toString(), score(w, "wants") > score(w, "watts"))
-        assertEquals(w.suggestions.toString(), "watts", w.autoCorrection)
     }
+
+    @Test
+    fun `a pick one edit away stays under a better far-key word (#453)`() {
+        // The reading the evals bear out: "wagts" (one slip from "watts") stays "watts", though
+        // "wants" (g for n, keys far apart) scores higher.
+        val r = TestData.corrector("en", withContext = false).correct("wagts")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "wants") > scoreOf(r, "watts"))
+        assertEquals(r.suggestions.toString(), "watts", r.autoCorrection)
+    }
+
+    /**
+     * A made-up language on the English keys for the bounds of #453, "lamos" typed with the "o"
+     * hit near "i" ([nearI]): "qamos" is one edit away on a far key (q for l); "qamis" is that and
+     * i for o (two edits); "lamist" is i for o and a lost "t" (two edits); "lamis" is i for o alone
+     * (one edit).
+     */
+    private fun farKeyCorrector(words: Map<String, Long>) = Corrector(
+        Lexicon.build(mapOf("the" to 500_000_000L, "and" to 300_000_000L, "you" to 200_000_000L) + words),
+        TestData.geometry("en"),
+        Corrector.Config(maxResults = 10),
+    )
+
+    private val nearI = listOf(null, null, null, Touch(-0.6f, 0f), null)
+
+    private fun farKeyResult(words: Map<String, Long>) = farKeyCorrector(words).correct("lamos", touches = nearI)
+
+    /** [r]'s [word] leads keeping the typed word by less than [Corrector.Config.farSubLead]. */
+    private fun assertBelowFarSubLead(r: Corrector.Result, word: String) =
+        assertTrue(r.suggestions.toString(), scoreOf(r, word) - r.typedScore < Corrector.Config().farSubLead)
+
+    @Test
+    fun `a far-key word one edit away replaces a lower pick two edits away, in any language (#453)`() {
+        val r = farKeyResult(mapOf("qamos" to 10_000L, "lamist" to 10L))
+        assertBelowFarSubLead(r, "qamos")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamos") - scoreOf(r, "lamist") > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "qamos", r.autoCorrection)
+    }
+
+    @Test
+    fun `a far-key word two edits away is still judged by key distance when a pick is replaced (#453)`() {
+        // "qamis" (a far key and a slip) scores above "qamos" (the far key alone), which scores
+        // above "lamist". Judged by key distance, "qamis" is too far to go in (#321), and so it stays
+        // when "qamos" replaces "lamist": the pool judged as it is would have put "qamis" in.
+        val r = farKeyResult(mapOf("qamos" to 10_000L, "lamist" to 10L, "qamis" to 100_000L))
+        assertBelowFarSubLead(r, "qamis")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamis") - scoreOf(r, "qamos") > Corrector.Config().autoMargin)
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamos") > scoreOf(r, "lamist"))
+        assertEquals(r.suggestions.toString(), "qamos", r.autoCorrection)
+    }
+
+    @Test
+    fun `the same far-key word still needs farSubLead with no pick or a pick one edit away (#453)`() {
+        // With no other reading, "qamos" leads keeping "lamos" by less than farSubLead: it is offered only.
+        val alone = farKeyResult(mapOf("qamos" to 10_000L))
+        assertBelowFarSubLead(alone, "qamos")
+        assertNull(alone.suggestions.toString(), alone.autoCorrection)
+        // A pick one edit away ("lamis") goes in, though "qamos" scores higher.
+        val oneEdit = farKeyResult(mapOf("qamos" to 10_000L, "lamis" to 5L))
+        assertBelowFarSubLead(oneEdit, "qamos")
+        assertTrue(oneEdit.suggestions.toString(), scoreOf(oneEdit, "qamos") > scoreOf(oneEdit, "lamis"))
+        assertEquals(oneEdit.suggestions.toString(), "lamis", oneEdit.autoCorrection)
+    }
+
+    private fun scoreOf(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
 
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
