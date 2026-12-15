@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.materialswitch.MaterialSwitch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -370,22 +371,114 @@ class LogsStepTest {
     }
 
     @Test
-    fun `no logs step while the stats are already on, or in a build that cannot send logs`() {
+    fun `stats already on when the help step is left answer the offer, so turning them off later brings no step`() {
         RelayLogs.setStats(app, true)
         launch().get().let { activity ->
             focus(activity)
             tap(activity, R.string.help_us_skip)
             assertTrue(onHome(activity))
+            assertEquals("answered by the stats on", LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
+        }
+        // A week later the stats are turned off: the step does not come up by itself.
+        RelayLogs.setStats(app, false)
+        launch().get().let { activity ->
+            focus(activity)
+            assertTrue(onHome(activity))
+            assertFalse(onLogsStep(activity))
+        }
+    }
+
+    @Test
+    fun `stats turned on with Settings' switch answer the offer, even with no first-run opening in between`() {
+        // The help step opened from Help & feedback: the logs step still waits for the next first-run opening.
+        launch(SettingsPage.HELP_US).get().let { tap(it, R.string.help_us_skip) }
+        assertEquals(LogsOffer.State.PENDING, FirstRunPrefs(app).logsOffer)
+
+        val help = launch(SettingsPage.HELP).get()
+        val stats = descendants(help.window.decorView).filterIsInstance<MaterialSwitch>()
+            .first { it.isShown && it.text.toString() == app.getString(R.string.logs_stats_switch) }
+        stats.performClick()
+        idle()
+        answer(latestDialog()!!, DialogInterface.BUTTON_POSITIVE) // the stats' consent
+        answer(latestDialog()!!, DialogInterface.BUTTON_NEGATIVE) // the words suggested: No thanks
+        assertTrue(RelayPrefs(app).logsAutoSend)
+        assertEquals("answered in Settings", LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
+
+        RelayLogs.setStats(app, false)
+        launch().get().let { activity ->
             focus(activity)
             assertTrue(onHome(activity))
         }
-        RelayLogs.setStats(app, false)
+    }
+
+    @Test
+    fun `no logs step in a build that cannot send logs`() {
         CrashRelay.urlForTests = null
         launch().get().let { activity ->
             focus(activity)
             assertTrue(onHome(activity))
         }
         assertFalse(RelayPrefs(app).logsAutoSend)
+    }
+
+    @Test
+    fun `a rotation while the words' consent is open keeps the stats and asks only the words, never the stats again`() {
+        val controller = toLogsStep()
+        wordsBox(controller.get())!!.isChecked = true
+        tap(controller.get(), R.string.logs_turn_on)
+        answer(latestDialog()!!, DialogInterface.BUTTON_POSITIVE) // the stats' consent
+        assertTrue(RelayPrefs(app).logsAutoSend)
+        latestDialog()?.dismiss() // Android does not bring this dialog back after the rotation
+        controller.recreate()
+        idle()
+
+        val activity = controller.get()
+        assertTrue("the step stays for the words", onLogsStep(activity))
+        assertTrue(wordsBox(activity)!!.isChecked)
+        assertFalse("the stats' part is done", app.getString(R.string.logs_stats_switch) in texts(activity))
+        assertTrue(button(activity, R.string.logs_turn_on).isEnabled)
+
+        tap(activity, R.string.logs_turn_on)
+        val asked = latestDialog()!!
+        assertEquals("only the words are asked", activity.withLogAccess(R.string.logs_words_consent_text), message(asked))
+        answer(asked, DialogInterface.BUTTON_POSITIVE)
+        assertEquals(LogLevel.WORDS, RelayLogs.level(app))
+        assertTrue(onHome(activity))
+        assertEquals(app.getString(R.string.first_logs_on), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `the process stopped after the stats were agreed to brings back only the words' part`() {
+        val controller = toLogsStep()
+        wordsBox(controller.get())!!.isChecked = true
+        tap(controller.get(), R.string.logs_turn_on)
+        answer(latestDialog()!!, DialogInterface.BUTTON_POSITIVE) // the stats' consent
+        latestDialog()!!.dismiss() // the words' consent is open as the process stops; it is not restored
+        val activity = processDeath(controller).get()
+        assertTrue(onLogsStep(activity))
+        assertFalse(app.getString(R.string.logs_stats_switch) in texts(activity))
+        assertTrue(wordsBox(activity)!!.isChecked)
+
+        // Words unticked now: Turn on asks nothing more and closes the step, the stats on.
+        wordsBox(activity)!!.isChecked = false
+        tap(activity, R.string.logs_turn_on)
+        assertNull(latestDialog())
+        assertTrue(onHome(activity))
+        assertEquals(LogLevel.ANON, RelayLogs.level(app))
+        assertEquals(app.getString(R.string.first_logs_on), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `a double tap on Not now closes the step once and leaves Settings open on the home list`() {
+        val activity = toLogsStep().get()
+        val notNow = button(activity, R.string.first_logs_not_now)
+        notNow.performClick()
+        notNow.performClick()
+        idle()
+        assertTrue(onHome(activity))
+        assertFalse("a second Back closed Settings", activity.isFinishing)
+        assertEquals(1, ShadowToast.shownToastCount())
+        assertNothingOn()
     }
 
     @Test

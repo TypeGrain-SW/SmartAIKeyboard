@@ -52,6 +52,8 @@ internal fun Activity.typingLogsSettings(): View = column {
         }
         askStatsConsent(
             agreed = {
+                // Turned on here, the first-run offer of the logs is answered (#455): never offered later.
+                FirstRunHelp.logsOffer(ctx).noteStatsOn()
                 showSwitches()
                 askWords(suggested = true)
             },
@@ -81,7 +83,7 @@ internal fun Activity.typingLogsSettings(): View = column {
 
 /**
  * "Anonymous typing stats"' consent (#336), the same wherever it is asked: Settings' switch and the
- * first-run card (#455). Turn on turns the stats on ([RelayLogs.setStats]), then runs [agreed]; Cancel,
+ * first-run step (#455). Turn on turns the stats on ([RelayLogs.setStats]), then runs [agreed]; Cancel,
  * or the dialog closed, turns nothing on and runs [declined].
  */
 internal fun Activity.askStatsConsent(agreed: () -> Unit, declined: () -> Unit) {

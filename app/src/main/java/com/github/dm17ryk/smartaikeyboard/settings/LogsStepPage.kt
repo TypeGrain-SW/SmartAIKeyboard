@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 
@@ -27,12 +28,20 @@ import com.google.android.material.checkbox.MaterialCheckBox
  * (its id lets the view save it).
  *
  * Opening the step marks it shown: it is never offered again, however it is left.
+ *
+ * The stats already on when the step is built means they were agreed to here before Android rebuilt the
+ * screen (a rotation, or the process stopped, while the words' consent was open; that dialog is not
+ * restored). Then only the words' part is left: the stats' part is hidden, Turn on asks the words'
+ * consent alone (or, unticked, just closes the step), and Not now says the stats are on.
  */
 internal fun logsStepPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     FirstRunHelp.logsOffer(ctx).markShown()
+    val statsAgreed = RelayLogs.statsOn(ctx)
+    var left = false // the step is closing: a second tap must not press Back on the home list too
     fun leave(@androidx.annotation.StringRes note: Int) {
-        if (ctx.isFinishing || ctx.isDestroyed) return
+        if (left || ctx.isFinishing || ctx.isDestroyed) return
+        left = true
         Toast.makeText(ctx, note, Toast.LENGTH_LONG).show()
         ctx.onBackPressedDispatcher.onBackPressed()
     }
@@ -41,17 +50,23 @@ internal fun logsStepPage(host: SettingsHost): PageContent {
         text = ctx.getString(R.string.logs_words_switch)
         isChecked = false
     }
+    // The stats are on: the words' consent if they are ticked, then the step closes.
+    fun askWordsThenLeave() {
+        val done = { leave(R.string.first_logs_on) }
+        if (words.isChecked) ctx.askWordsConsent(suggested = false) { done() } else done()
+    }
     var asking = false // a consent is on screen: a second tap must not stack another
     lateinit var turnOn: MaterialButton
     turnOn = ctx.button(ctx.getString(R.string.logs_turn_on)) {
         if (asking) return@button
         asking = true
         turnOn.isEnabled = false
+        if (RelayLogs.statsOn(ctx)) {
+            askWordsThenLeave()
+            return@button
+        }
         ctx.askStatsConsent(
-            agreed = {
-                val done = { leave(R.string.first_logs_on) }
-                if (words.isChecked) ctx.askWordsConsent(suggested = false) { done() } else done()
-            },
+            agreed = { askWordsThenLeave() },
             declined = {
                 asking = false
                 turnOn.isEnabled = true
@@ -60,17 +75,21 @@ internal fun logsStepPage(host: SettingsHost): PageContent {
     }
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         addView(ctx.stepText(ctx.getString(R.string.first_logs_intro), 15f))
-        addView(ctx.stepText(ctx.getString(R.string.logs_stats_switch), 16f).apply {
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, ctx.dp(8), 0, 0)
-        })
-        addView(ctx.note(ctx.getString(R.string.logs_stats_note)))
+        if (!statsAgreed) {
+            addView(ctx.stepText(ctx.getString(R.string.logs_stats_switch), 16f).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, ctx.dp(8), 0, 0)
+            })
+            addView(ctx.note(ctx.getString(R.string.logs_stats_note)))
+        }
         addView(words, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
         addView(ctx.note(ctx.getString(R.string.logs_words_note)))
         addView(turnOn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(16) })
         addView(MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = ctx.getString(R.string.first_logs_not_now)
-            setOnClickListener { leave(R.string.first_logs_later) }
+            setOnClickListener {
+                leave(if (RelayLogs.statsOn(ctx)) R.string.first_logs_on else R.string.first_logs_later)
+            }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.note(ctx.getString(R.string.first_logs_turn_on_note)))
     }

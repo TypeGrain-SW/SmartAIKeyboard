@@ -62,7 +62,9 @@ class HelpStep(private val store: Store) {
  * - Opening it makes it [State.DONE] ([markShown]), like the help step: it is shown once. Left with
  *   Home, or with the app swiped away, it is not offered again; the switches stay in Settings. A screen
  *   Android restores (a rotation, the process stopped in the background) is the same showing.
- * - Only in a build that can send logs, and only while the stats are off.
+ * - Only in a build that can send logs, and only while the stats are off. Stats turned on another way
+ *   (Settings' switch, or on when the help step is left) answer it ([noteStatsOn]): turned off later,
+ *   they do not bring it up uninvited.
  */
 class LogsOffer(private val store: Store) {
 
@@ -90,6 +92,11 @@ class LogsOffer(private val store: Store) {
     /** The step was opened: it never opens again. */
     fun markShown() {
         store.logsOffer = State.DONE
+    }
+
+    /** The stats are on, turned on without this step: the offer counts as answered and never opens. */
+    fun noteStatsOn() {
+        if (store.logsOffer == State.PENDING) store.logsOffer = State.DONE
     }
 }
 
@@ -181,14 +188,20 @@ object FirstRunHelp {
 
     /**
      * Opens the typing logs' step by itself now (#455)? Waiting, after the help step, with the keyboard
-     * turned on and chosen, in a build that can send logs and with the stats off.
+     * turned on and chosen, in a build that can send logs and with the stats off. Stats already on (turned
+     * on in Settings) answer the offer for good ([LogsOffer.noteStatsOn]), so turning them off later does
+     * not bring the step up uninvited.
      */
     fun shouldOpenLogs(context: Context): Boolean {
         val prefs = FirstRunPrefs(context)
         val offer = LogsOffer(prefs)
+        val stats = RelayLogs.statsOn(context)
+        if (stats) {
+            offer.noteStatsOn()
+            return false
+        }
         val helpStepDone = prefs.state == HelpStep.State.DONE
         val logs = RelayLogs.available
-        val stats = RelayLogs.statsOn(context)
         // The cheap preferences first: the system calls run only while the step still waits.
         if (!offer.shouldOpen(helpStepDone, keyboardReady = true, logsAvailable = logs, statsOn = stats)) return false
         val ready = keyboardReadyForTests ?: (keyboardEnabled(context) && keyboardChosen(context))

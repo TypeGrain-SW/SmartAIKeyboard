@@ -132,13 +132,33 @@ class LogsOfferTest {
 
     @Test
     fun `an update of an install whose help step still waits offers the logs step after it`() {
-        // The help step's state from a build without the logs step; the logs step's first look follows it.
-        step.noteStart(firstInstallTime = installed, lastUpdateTime = installed)
-        offer.noteStart(store.state)
-        assertEquals(LogsOffer.State.PENDING, store.logsOffer)
-        // An install whose help step was already shown starts with the logs step done.
-        val shown = MemoryStore().apply { state = HelpStep.State.DONE }
-        LogsOffer(shown).noteStart(shown.state)
+        // Updated from a build that had the help step but not the logs step, the help step still waiting.
+        store.state = HelpStep.State.PENDING
+        start(lastUpdateTime = installed + 60_000L)
+        assertEquals(HelpStep.State.PENDING, store.state)
+        assertEquals("follows the waiting help step", LogsOffer.State.PENDING, store.logsOffer)
+        step.markShown()
+        assertTrue(opens())
+    }
+
+    @Test
+    fun `an update of an install whose help step was already shown never offers the logs step`() {
+        store.state = HelpStep.State.DONE
+        start(lastUpdateTime = installed + 60_000L)
+        assertEquals(LogsOffer.State.DONE, store.logsOffer)
+        assertFalse(opens())
+    }
+
+    @Test
+    fun `stats turned on without the step answer it for good`() {
+        start()
+        step.markShown()
+        offer.noteStatsOn()
+        assertEquals(LogsOffer.State.DONE, store.logsOffer)
+        assertFalse("the stats turned off again", opens(statsOn = false))
+        // Once shown, the state stays as it was.
+        val shown = MemoryStore().apply { logsOffer = LogsOffer.State.DONE }
+        LogsOffer(shown).noteStatsOn()
         assertEquals(LogsOffer.State.DONE, shown.logsOffer)
     }
 

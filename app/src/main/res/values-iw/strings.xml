@@ -7,7 +7,8 @@
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
     <string name="help_us_row_desc">דוחות קריסה ומשוב: מה הם עושים ואיך שולחים אותם</string>
-    <string name="help_us_intro">Typegrain משתפרת בעזרתכם. שתי הדרכים שלמטה הן לבחירתכם, ושום דבר לא מופעל עד שתחליטו.</string>    <string name="help_us_skip">דילוג</string>
+    <string name="help_us_intro">Typegrain משתפרת בעזרתכם. שתי הדרכים שלמטה הן לבחירתכם, ושום דבר לא מופעל עד שתחליטו.</string>
+    <string name="help_us_skip">דילוג</string>
     <string name="help_us_done">סיום</string>
     <string name="help_us_crash_section">דוחות קריסה</string>
     <string name="help_us_step_stops">המקלדת נעצרת</string>
