@@ -1,9 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.move
 
-import android.app.Activity
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
@@ -17,15 +18,28 @@ import java.util.concurrent.Executors
  * the main thread, then opens this app's Settings with Android's keyboard settings on top. Anything
  * else ends it at once, with nothing changed, and answers the bridge why: RESULT_OK only when taken.
  */
-class MoveInActivity : Activity() {
+class MoveInActivity : ComponentActivity() {
+
+    /**
+     * Holds Back, by button or gesture, while the backup is restored: leaving would answer
+     * RESULT_CANCELED, and the bridge would delete its backup and say "not taken", while the restore
+     * still finishes here. The restore takes seconds; the answer then ends this screen.
+     */
+    private val holdBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = Unit
+    }
 
     /** The backup is being read and restored (main thread only): Back waits for the answer. */
     @VisibleForTesting
-    internal var working = false
-        private set
+    internal var working: Boolean
+        get() = holdBack.isEnabled
+        private set(v) {
+            holdBack.isEnabled = v
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, holdBack)
         // Rebuilt by Android after its process was stopped: the hand-off is not there any more.
         if (savedInstanceState != null) {
             finish()
@@ -60,17 +74,6 @@ class MoveInActivity : Activity() {
                 }
             }
         }
-    }
-
-    /**
-     * Back is ignored while the backup is restored: leaving would answer RESULT_CANCELED, and the bridge
-     * would delete its backup and say "not taken", while the restore still finishes here. The restore
-     * takes seconds; the answer then ends this screen.
-     */
-    @Deprecated("Deprecated in Java")
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (!working) super.onBackPressed()
     }
 
     /** Ends with [result] for the bridge and [message] for the user; nothing was changed. */

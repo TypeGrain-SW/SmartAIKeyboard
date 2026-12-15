@@ -212,14 +212,15 @@ class AppMoveTest {
         val activity = controller.setup().get()
         assertTrue(activity.working)
 
-        @Suppress("DEPRECATION")
-        activity.onBackPressed()
+        // Back by button or gesture: both go through the dispatcher.
+        activity.onBackPressedDispatcher.onBackPressed()
         assertFalse("Back does not leave while restoring", activity.isFinishing)
 
         hold.countDown()
         awaitMain { activity.isFinishing }
         assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
         assertEquals(old, MovePrefs(app).movedFrom)
+        assertFalse("Back is free again once it answered", activity.working)
     }
 
     @Test
