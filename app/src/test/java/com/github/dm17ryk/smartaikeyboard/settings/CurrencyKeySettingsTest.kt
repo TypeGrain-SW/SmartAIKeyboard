@@ -107,9 +107,15 @@ class CurrencyKeySettingsTest {
         assertEquals("IL", CurrencyKey.likelyCountry("he"))
         assertEquals("US", CurrencyKey.likelyCountry("en"))
         assertEquals("JP", CurrencyKey.likelyCountry("ja"))
-        // Every language the keyboard has gets a sign of its own, not the fallback by accident.
-        val signs = KeyboardLanguage.all(app).associate { it.code to CurrencyKey.sign(app, null, it.code) }
-        assertEquals(mapOf("en" to "$", "he" to "₪", "ru" to "₽"), signs)
+        // On this (en-US) phone each language gets its own sign, not the fallback by accident.
+        assertEquals("$", CurrencyKey.sign(app, null, "en"))
+        assertEquals("₽", CurrencyKey.sign(app, null, "ru"))
+        assertEquals("₪", CurrencyKey.sign(app, null, "he"))
+        // Every language the keyboard has, now and later, gets one sign the key can show.
+        for (language in KeyboardLanguage.all(app)) {
+            val sign = CurrencyKey.sign(app, null, language.code)
+            assertEquals("${language.code}: \"$sign\" is one sign", 1, sign.codePointCount(0, sign.length))
+        }
     }
 
     @Test

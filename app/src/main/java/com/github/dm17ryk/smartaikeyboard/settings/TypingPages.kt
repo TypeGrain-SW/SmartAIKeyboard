@@ -5,14 +5,14 @@ import android.text.BidiFormatter
 import android.view.View
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
-import com.google.android.material.button.MaterialButton
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.google.android.material.button.MaterialButton
 
 // Pages about how typing feels and behaves: sound and vibration, typing helpers, autocorrect.
 
@@ -115,7 +115,7 @@ private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
 }
 
 /**
- * The 123 page's currency key (#41): Automatic, the keyboard language picks the sign, or Always one, a
+ * The 123 page's currency key (#41): Automatic, the keyboard language picks the sign, or One sign, a
  * sign picked from [CurrencyKey.CHOICES]. The keyboard reads it each time it builds the 123 page.
  */
 private fun LinearLayout.addCurrencyKey(ctx: Context) {

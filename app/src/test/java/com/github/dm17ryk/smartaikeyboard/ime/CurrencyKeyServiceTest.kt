@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -25,10 +26,7 @@ class CurrencyKeyServiceTest {
     private fun signsOnDigits(language: String): List<String> = KeyboardHarness(Look.LIGHT).use { keyboard ->
         keyboard.start(language)
         keyboard.showDigits()
-        descendants(keyboard.keysContainer).filterIsInstance<TextView>()
-            .map { it.text.toString() }
-            .filter { it in SIGNS }
-            .toList()
+        signs(keyboard)
     }
 
     @Test
@@ -43,6 +41,33 @@ class CurrencyKeyServiceTest {
         TypingPrefs(app).currencyKey = "€"
         for (language in listOf("en", "ru", "he")) assertEquals(language, listOf("€"), signsOnDigits(language))
     }
+
+    @Test
+    fun `a sign picked in Settings while the 123 page is open shows when the field comes back`() {
+        KeyboardHarness(Look.LIGHT).use { keyboard ->
+            keyboard.start("en")
+            keyboard.showDigits()
+            assertEquals(listOf("$"), signs(keyboard))
+
+            // The user picks € in Settings and returns to the same field: the keyboard stays on 123.
+            TypingPrefs(app).currencyKey = "€"
+            keyboard.restartField()
+            idle()
+            assertEquals("after a restart of the field", listOf("€"), signs(keyboard))
+
+            // And back to Automatic, shown again in the same field.
+            TypingPrefs(app).currencyKey = null
+            keyboard.hideAndShow()
+            idle()
+            assertEquals("after the keyboard is shown again", listOf("$"), signs(keyboard))
+        }
+    }
+
+    private fun signs(keyboard: KeyboardHarness): List<String> =
+        descendants(keyboard.keysContainer).filterIsInstance<TextView>()
+            .map { it.text.toString() }
+            .filter { it in SIGNS }
+            .toList()
 
     private companion object {
         val SIGNS = setOf("$", "€", "£", "¥", "₹", "₽", "₪")

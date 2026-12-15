@@ -63,14 +63,21 @@ object CurrencyKey {
         } catch (e: IllegalArgumentException) {
             null
         } ?: return null
-        SIGNS[currency.currencyCode]?.let { return it }
-        val symbol = Normalizer.normalize(currency.getSymbol(locale), Normalizer.Form.NFKC)
-        return symbol.takeIf { isOneSign(it) }
+        return SIGNS[currency.currencyCode] ?: oneSign(currency.getSymbol(locale))
     }
+
+    /**
+     * A locale's [symbol] for a currency as the key can show it: one currency sign, its compatibility
+     * form folded ("￥" is "¥"); null for anything longer ("CHF", "US$") or not a currency sign.
+     */
+    internal fun oneSign(symbol: String): String? =
+        Normalizer.normalize(symbol, Normalizer.Form.NFKC).takeIf { isOneSign(it) }
 
     /**
      * The currency key of a page, [key], showing [sign]: its long press starts with [sign], then every
      * sign the key had, in their order; nothing is repeated and nothing is lost.
+     * The long-press picks counted for Most picked first (#120) are kept by the key's label, so each sign
+     * shown on the key keeps its own counts.
      */
     fun show(key: KeySpec, sign: String): KeySpec {
         val options = (listOf(sign, key.label) + key.options).filter { it.isNotEmpty() }.distinct()
@@ -108,8 +115,8 @@ object CurrencyKey {
         null
     }
 
-    /** One code per language: Java still gives Hebrew, Indonesian and Yiddish their old codes. */
-    private fun canonical(code: String): String = when (val c = code.lowercase(Locale.ROOT)) {
+    /** One code per language: Java before 17, and Android, still give Hebrew, Indonesian and Yiddish their old codes. */
+    internal fun canonical(code: String): String = when (val c = code.lowercase(Locale.ROOT)) {
         "iw" -> "he"
         "in" -> "id"
         "ji" -> "yi"

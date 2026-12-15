@@ -38,22 +38,27 @@ class CurrencyKeyTest {
     }
 
     @Test
-    fun `Hebrew's old code iw is the same language as he`() {
-        assertEquals("₪", auto("he", listOf(Locale.forLanguageTag("iw-IL")), country = { null }))
+    fun `old language codes are the same language as the new ones`() {
+        assertEquals("he", CurrencyKey.canonical("iw"))
+        assertEquals("id", CurrencyKey.canonical("in"))
+        assertEquals("yi", CurrencyKey.canonical("ji"))
+        assertEquals("he", CurrencyKey.canonical("HE"))
+        assertEquals("ru", CurrencyKey.canonical("ru"))
+        // A keyboard language kept under the old code still finds the phone's Israel region.
         assertEquals("₪", auto("iw", listOf(Locale.forLanguageTag("he-IL")), country = { null }))
     }
 
     @Test
     fun `a region whose currency has no sign gives way to the next`() {
-        // Switzerland writes its franc "CHF": the next German region, then Germany itself.
-        assertEquals("€", auto("de", listOf(Locale.forLanguageTag("de-CH"), Locale.forLanguageTag("de-AT"))))
-        assertEquals("€", auto("de", listOf(Locale.forLanguageTag("de-CH"))))
+        // Antarctica has no currency: the next German region, then Germany itself.
+        assertEquals("€", auto("de", listOf(Locale.forLanguageTag("de-AQ"), Locale.forLanguageTag("de-AT"))))
+        assertEquals("€", auto("de", listOf(Locale.forLanguageTag("de-AQ"))))
     }
 
     @Test
     fun `with nothing known the dollar stays`() {
         assertEquals(CurrencyKey.FALLBACK, auto("xx", emptyList(), country = { null }))
-        assertEquals(CurrencyKey.FALLBACK, auto("de", listOf(Locale.forLanguageTag("de-CH")), country = { "CH" }))
+        assertEquals(CurrencyKey.FALLBACK, auto("de", listOf(Locale.forLanguageTag("de-AQ")), country = { "AQ" }))
         assertEquals("$", CurrencyKey.FALLBACK)
     }
 
@@ -75,10 +80,19 @@ class CurrencyKeyTest {
         assertEquals("₪", CurrencyKey.signOf("ru", "IL"))
         assertEquals("¥", CurrencyKey.signOf("ja", "JP"))
         assertEquals("€", CurrencyKey.signOf("en", "IE"))
-        assertEquals("the locale's own sign for a currency not in the table", "$", CurrencyKey.signOf("en", "AU"))
-        assertNull("a franc written CHF", CurrencyKey.signOf("de", "CH"))
         assertNull("Antarctica has no currency", CurrencyKey.signOf("en", "AQ"))
         assertNull("no such country", CurrencyKey.signOf("en", "Q1"))
+    }
+
+    @Test
+    fun `a currency not in the table shows the locale's symbol only when it is one sign`() {
+        assertEquals("$", CurrencyKey.oneSign("$"))
+        assertEquals("₦", CurrencyKey.oneSign("₦"))
+        assertEquals("the full-width yen folds to the yen", "¥", CurrencyKey.oneSign("￥"))
+        assertNull("a franc written CHF", CurrencyKey.oneSign("CHF"))
+        assertNull("a dollar written US$", CurrencyKey.oneSign("US$"))
+        assertNull("a letter is not a sign", CurrencyKey.oneSign("R"))
+        assertNull(CurrencyKey.oneSign(""))
     }
 
     @Test
