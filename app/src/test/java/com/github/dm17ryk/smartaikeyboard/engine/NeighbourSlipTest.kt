@@ -160,6 +160,21 @@ class NeighbourSlipTest {
     }
 
     @Test
+    fun `the final-form table holds every final letter Unicode names in the BMP`() {
+        // The app keeps a table so as never to load Android's character-name table; here, on the
+        // JVM, the names give every letter whose name differs from another letter's only by FINAL.
+        val derived = (0..0xFFFF).mapNotNull { code ->
+            val name = Character.getName(code)?.takeIf { Character.isLetter(code) && " FINAL " in it }
+                ?: return@mapNotNull null
+            val base = runCatching { Character.codePointOf(name.replace(" FINAL ", " ")) }.getOrNull()
+                ?.takeIf { it <= 0xFFFF && Character.isLetter(it) } ?: return@mapNotNull null
+            code.toChar() to base.toChar()
+        }.toMap()
+        assertEquals(derived.entries.joinToString { "${it.key}(U+%04X)->${it.value}".format(it.key.code) },
+            derived, Corrector.FINAL_FORMS)
+    }
+
+    @Test
     fun `a final form next to its letter on the layout is no neighbour slip`() {
         // A layout with ך right beside כ (ע moved to ך's place): "תוך" is then one key away from
         // "תוכ", yet the word not finished ("תוכל") stays the fix.

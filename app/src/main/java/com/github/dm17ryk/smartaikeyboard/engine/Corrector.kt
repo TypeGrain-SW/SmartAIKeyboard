@@ -1271,8 +1271,8 @@ class Corrector(
     private fun isNeighbourSlips(typed: String, word: String): Boolean =
         word.length == typed.length && word != typed && typed.indices.all { i ->
             val (meant, hit) = word[i] to typed[i]
-            meant == hit || !isOtherFormOfLetter(meant, hit) &&
-                (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
+            meant == hit || (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
+                !isOtherFormOfLetter(meant, hit)
         }
 
     /**
@@ -1993,30 +1993,44 @@ class Corrector(
          * once compatibility forms are taken apart and accents and other marks dropped (Unicode
          * NFKD: "ё" and "е", "é" and "e", Arabic presentation forms and their letter), or a final
          * form and its letter, which Unicode does not decompose but names alike ("HEBREW LETTER
-         * FINAL KAF" ך and "HEBREW LETTER KAF" כ, Greek ς and σ). Typing one for the other is a
-         * spelling or a word not finished, not a finger landing on the key beside.
+         * FINAL KAF" ך and "HEBREW LETTER KAF" כ, Greek ς and σ; [FINAL_FORMS]). Typing one for the
+         * other is a spelling or a word not finished, not a finger landing on the key beside.
          *
          * Letters that differ by a mark count as one letter here even where a language holds them
          * apart (Russian "й" and "и", German "ä" and "a"): this only takes a word out of the
          * neighbour-slip rule ([isNeighbourSlips]), back to how it was judged before, so reading
          * too many pairs as one letter costs nothing that worked before.
          */
-        internal fun isOtherFormOfLetter(a: Char, b: Char): Boolean {
-            if (a == b) return false
-            val (baseA, baseB) = letterBase(a) to letterBase(b)
-            if (baseA == baseB) return true
-            val (nameA, nameB) = baseA.singleOrNull()?.let(::unfinalName) to baseB.singleOrNull()?.let(::unfinalName)
-            return nameA != null && nameA == nameB
-        }
+        internal fun isOtherFormOfLetter(a: Char, b: Char): Boolean = a != b && letterBase(a) == letterBase(b)
 
-        /** [c] decomposed (NFKD) without its marks ([CharCategory.NON_SPACING_MARK] and the like). */
+        /**
+         * [c] decomposed (NFKD) without its marks ([CharCategory.NON_SPACING_MARK] and the like),
+         * each final form put back to its letter ([FINAL_FORMS]).
+         */
         private fun letterBase(c: Char): String =
-            Normalizer.normalize(c.toString(), Normalizer.Form.NFKD).filter { it.category !in MARKS }
+            Normalizer.normalize(c.toString(), Normalizer.Form.NFKD)
+                .filter { it.category !in MARKS }
+                .map { FINAL_FORMS[it] ?: it }
+                .joinToString("")
 
         private val MARKS = setOf(CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK, CharCategory.ENCLOSING_MARK)
 
-        /** The Unicode name of [c] with "FINAL" taken out ("HEBREW LETTER FINAL KAF" -> "HEBREW LETTER KAF"). */
-        private fun unfinalName(c: Char): String? = Character.getName(c.code)?.replace(" FINAL ", " ")
+        /**
+         * Every final form of a letter in the Basic Multilingual Plane and its letter: the letters
+         * whose Unicode names differ only by "FINAL" ("HEBREW LETTER FINAL KAF" ך, "HEBREW LETTER
+         * KAF" כ). A table rather than [Character.getName], which on Android loads the whole
+         * character-name table on the first call (#444). NeighbourSlipTest derives the pairs from
+         * the names on the JVM and checks the table holds exactly those.
+         */
+        internal val FINAL_FORMS: Map<Char, Char> = mapOf(
+            'ς' to 'σ', // Greek
+            'ך' to 'כ', 'ם' to 'מ', 'ן' to 'נ', 'ף' to 'פ', 'ץ' to 'צ', // Hebrew
+            'ܤ' to 'ܣ', // Syriac final semkath
+            'ᙾ' to 'ᖟ', // Canadian syllabics
+            'ㆴ' to 'ㄆ', 'ㆵ' to 'ㄊ', 'ㆶ' to 'ㄎ', 'ㆷ' to 'ㄏ',
+            'ㆻ' to 'ㄍ', // Bopomofo final P, T, K, H, G
+            'ךּ' to 'כּ', 'ףּ' to 'פּ', // Hebrew final kaf and pe with dagesh
+        )
 
         /**
          * Whether [typed] is [word] with one slip: one letter typed in place of another, or one
