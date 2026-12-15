@@ -62,6 +62,19 @@ class Corrector(
          * with no lead ru harm rose to 15.9%. "Каома" -> "Карма" led by 4.6.
          */
         val closeCallLead: Double = 4.0,
+        /**
+         * Score lead, per slip of difference, that a word which drops or adds letters needs over a
+         * word of the typed length that needs only slips to neighbouring keys ([isNeighbourSlips])
+         * and at least [closeCallSlip] fewer slips; with less, the two make a close call that the
+         * reading with fewer slips settles ([closeMargin], #444). "Жемть" -> "Есть" (an extra letter,
+         * 2.2 slips more) led "Жесть" by 2.73 on the phone, and "Сесьоам" -> "Сестра" led "Сестрам"
+         * by 1.09: both times "Жесть" and "Сестрам" were meant; anything above 1.25 fixes both.
+         * In the evals (#444) no figure is worse than with 0 (autoMargin alone) at 1.5 or 2; 2 fixes
+         * a few more typos (corrector eval ru 87.8% -> 87.9%, context eval he 80.1% -> 80.3%, wrong
+         * corrections ru 2.4% -> 2.3%, en 2.2% -> 2.1%; the fitted typist he 72.3% -> 72.6%). At
+         * 2.5 Hebrew fixes fewer typos (corrector eval 68.7% -> 68.5%).
+         */
+        val neighbourSlipLead: Double = 2.0,
         val splitCost: Double = 0.6,
         val mergeCost: Double = 1.2,
         val mergeMargin: Double = 1.0,
@@ -1086,7 +1099,7 @@ class Corrector(
         // same word without that letter ("норм"), plus a press that never registered. Within
         // autoMargin of each other, the word that needs no lost press is the reading (#206).
         val first = withoutLostLetter(best, pool)?.takeIf { best.score - it.score < config.autoMargin } ?: best
-        val top = fewerSlipsReading(first, pool, typedScore) ?: first
+        val top = fewerSlipsReading(typed, first, pool, typedScore) ?: first
         // A fix the user has made by hand more than once is trusted however far it is from the input.
         val habit = (habits?.fixCount(typed, top.text) ?: 0.0) >= TRUSTED_FIX_COUNT
         val topKey = spellingKey(top.text)
@@ -1154,10 +1167,11 @@ class Corrector(
      * "Каома" at the start of a message (#247): "Карма" (one near key, cost 0.29 with the touch)
      * and "Карта" (that key and one more, about 2.0) scored within autoMargin, "Карта" being far
      * more common, so the clear one-slip typo stayed. Two words that need about as many slips still
-     * make a close call ("ночь" and "ночи" for "ноч").
+     * make a close call ("ночь" and "ночи" for "ноч"). A word of the typed length with only
+     * neighbour slips counts as close over a wider margin ([closeMargin], #444).
      */
-    private fun fewerSlipsReading(top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
-        val close = pool.filter { top.score - it.score < config.autoMargin }
+    private fun fewerSlipsReading(typed: String, top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
+        val close = pool.filter { top.score - it.score < closeMargin(typed, top, it) }
         val fewest = close.minByOrNull(::slipsOf) ?: return null
         if (isSameWord(fewest, top, pool) || !decidesBySlips(fewest, typedScore)) return null
         return fewest.takeIf {
@@ -1172,6 +1186,38 @@ class Corrector(
      */
     private fun decidesBySlips(s: Suggestion, typedScore: Double): Boolean =
         s.kind != Kind.SPLIT && s.score - typedScore >= config.closeCallLead
+
+    /**
+     * How far [top] must lead [other] for [other] not to be a close reading of [typed] that needing
+     * fewer slips may settle ([fewerSlipsReading]): [Config.autoMargin], or, when [top] drops or
+     * adds letters and [other] has the typed length and needs only slips to neighbouring keys
+     * ([isNeighbourSlips]) and at least [Config.closeCallSlip] fewer slips,
+     * [Config.neighbourSlipLead] for each slip of difference (#444). The frequent "Есть" (an extra
+     * letter) led "Жесть" (м for с) for "Жемть" by 2.7 and replaced it.
+     *
+     * Only the reading with fewer slips gains from it: a runner-up within this margin that does not
+     * lead keeping the typed word by [Config.closeCallLead] does not keep the typed word. Keeping it
+     * there too (a close call) left fewer typos wrongly corrected, but also left typos fixed before
+     * as typed (in Hebrew 3 of 6000 more in context) and changed a rare word more (ru).
+     */
+    private fun closeMargin(typed: String, top: Suggestion, other: Suggestion): Double {
+        if (top.kind == Kind.SPLIT || top.text.length == typed.length) return config.autoMargin
+        if (other.kind != Kind.CORRECTION || !isNeighbourSlips(typed, other.text)) return config.autoMargin
+        val fewer = slipsOf(top) - slipsOf(other)
+        if (fewer < config.closeCallSlip) return config.autoMargin
+        return maxOf(config.autoMargin, config.neighbourSlipLead * fewer)
+    }
+
+    /**
+     * Whether [word] is [typed] with only letters typed in place of their neighbours (a diagonal
+     * one included, [NEIGHBOUR_KEY_DISTANCE]): the same length, nothing dropped, added or swapped
+     * (#444). Another form of the same letter does not count: a Hebrew letter typed at the end in
+     * its middle form ("תוכ") is more often a word not finished ("תוכל") than its final form ("תוך").
+     */
+    private fun isNeighbourSlips(typed: String, word: String): Boolean =
+        word.length == typed.length && word != typed && typed.indices.all { i ->
+            word[i] == typed[i] || (geometry.distance(word[i], typed[i]) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE
+        }
 
     /**
      * Typing cost of [s] counting a lost last letter ([Kind.COMPLETION] in a [pickAutoCorrection]
@@ -1776,6 +1822,12 @@ class Corrector(
         /** Times the user must have made a fix by hand before it is applied however far it reaches. */
         private const val TRUSTED_FIX_COUNT = 2.0
         private const val TRANSPOSE_COST = 1.4
+        /**
+         * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
+         * ([isNeighbourSlips]): a key beside (1.0) or diagonally above or below (about 1.1); the
+         * key after next is 2.0 away.
+         */
+        private const val NEIGHBOUR_KEY_DISTANCE = 1.5
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
         private const val TABLE_CHARS = 0x600
