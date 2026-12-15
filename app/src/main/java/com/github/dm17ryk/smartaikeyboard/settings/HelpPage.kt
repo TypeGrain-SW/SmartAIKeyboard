@@ -88,10 +88,16 @@ internal fun feedbackRows(host: SettingsHost, descriptionLines: Int = NAV_ROW_DE
     )
 }
 
-/** Where a feedback row leads (#278): the in-app form in a build with the crash relay, else GitHub (#172). */
-enum class FeedbackTarget {
-    FORM,
-    GITHUB;
+/**
+ * Where a feedback row leads (#278): the in-app form in a build with the crash relay, else GitHub (#172).
+ * [rowsNote] is the note above the rows on the first-run step, so it always says what the rows do (#432).
+ */
+enum class FeedbackTarget(@StringRes val rowsNote: Int) {
+    /** The private form: no GitHub account needed. */
+    FORM(R.string.feedback_rows_note_form),
+
+    /** GitHub's own form or a new discussion: a GitHub account is needed. */
+    GITHUB(R.string.feedback_rows_note_github);
 
     companion object {
         fun of(relayAvailable: Boolean): FeedbackTarget = if (relayAvailable) FORM else GITHUB

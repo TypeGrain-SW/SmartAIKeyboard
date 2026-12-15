@@ -24,7 +24,8 @@ import com.google.android.material.button.MaterialButton
 /**
  * "Help make Typegrain better" (#260): the first-run step, opened once by itself after the keyboard
  * is turned on and chosen ([FirstRunHelp]), and again from Help & feedback. It asks for crash
- * reports, with pictures of how they work, and shows how to send feedback on GitHub.
+ * reports, with pictures of how they work, and shows how to send feedback: the in-app form with the
+ * crash relay, GitHub without it.
  *
  * It turns nothing on. Turn it on opens the crash card's switch and points it out ([Highlight]); the
  * switch still asks for its consent. In a build without a crash relay only the feedback part shows.
@@ -161,11 +162,12 @@ private fun feedbackPart(host: SettingsHost): View {
 private const val IN_FULL = Int.MAX_VALUE
 
 /**
- * What the feedback rows do: with the crash relay they open the private form, no account needed
- * (#278); without it they open GitHub and need an account.
+ * What the feedback rows do, from the same [FeedbackTarget] the rows follow ([feedbackRows]): with the
+ * crash relay they open the private form, no account needed (#278); without it they open GitHub and
+ * need an account (#432).
  */
 private fun feedbackNote(ctx: Context): String =
-    if (FeedbackRelay.available) ctx.getString(R.string.feedback_rows_note_form) else ctx.getString(R.string.help_us_feedback_note)
+    ctx.getString(FeedbackTarget.of(FeedbackRelay.available).rowsNote)
 
 /** Plain text at reading size. */
 private fun Context.bodyText(text: String) = TextView(this).apply {

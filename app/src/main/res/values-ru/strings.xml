@@ -25,7 +25,6 @@
     <string name="help_us_turn_on_note">Покажет нужный переключатель в настройках. Ничего не отправится, пока вы не нажмёте на него и не согласитесь.</string>
     <string name="help_us_already_on">Отчёты о сбоях включены. Спасибо!</string>
     <string name="help_us_feedback_section">Расскажите, что вы думаете</string>
-    <string name="help_us_feedback_note">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Всё это открывается на GitHub, и для этого нужен аккаунт GitHub.</string>
 
     <string name="feedback_bug">Сообщить об ошибке</string>
     <string name="feedback_bug_desc">Что-то работает не так: форма ошибки, где уже указаны сборка и телефон</string>
@@ -69,6 +68,8 @@
 
     <!-- Форма обратной связи (#278), в сборках с crash relay: аккаунт GitHub не нужен -->
     <string name="feedback_rows_note_form">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Аккаунт GitHub не нужен: сообщение уходит разработчику лично.</string>
+    <!-- То же примечание в сборках без crash relay (#432): только там строки открывают GitHub -->
+    <string name="feedback_rows_note_github">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Всё это открывается на GitHub, и для этого нужен аккаунт GitHub.</string>
     <string name="feedback_bug_desc_form">Что-то работает не так: напишите разработчику лично</string>
     <string name="feedback_idea_desc_form">Идея для Typegrain, лично разработчику</string>
     <string name="feedback_question_desc_form">Спросите разработчика лично</string>
