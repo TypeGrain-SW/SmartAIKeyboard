@@ -11,7 +11,10 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * - [afterPick]: a word, phrase or emoji tapped in the suggestions goes in with a space after it; off,
  *   it goes in alone, ready for a comma or a period.
  *
- * Never in fields where correction is off (passwords, e-mail addresses, links).
+ * The spaces after punctuation ([afterComma], [afterPeriod]) are never added in fields where correction
+ * is off (passwords, e-mail addresses, links): AutocorrectSession checks correctionEnabled. [afterPick]
+ * is not checked against it, since no pick can be made there: the suggestion strip shows nothing in
+ * those fields, the emoji offered after a space included.
  */
 data class AutoSpace(
     val afterComma: Boolean = true,

@@ -946,11 +946,14 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The caps mode with the space a period still waits for counted as typed (#40, see
-     * AutocorrectSession.spaceDueAfterPeriod): the letter that brings it starts a new sentence.
+     * AutocorrectSession.spaceDueAfterPeriod): the letter that brings it starts a new sentence. When the
+     * text cannot tell (none read, or the window read ends in what may be an abbreviation), the editor's
+     * own caps mode decides, as with no space due.
      */
     private fun capsAfterDueSpace(ic: InputConnection, modes: Int): Int {
         val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return ic.getCursorCapsMode(modes)
-        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes) ?: 0
+        return capsModeBefore("$before ", whole = before.length < CursorText.BEFORE_WINDOW, reqModes = modes)
+            ?: ic.getCursorCapsMode(modes)
     }
 
     /** When the last plain space was typed, for the double-space period. */
