@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipChip
 import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -51,14 +52,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         overScrollMode = OVER_SCROLL_NEVER
         addView(list, ViewGroup.LayoutParams(MATCH, WRAP))
     }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    private val abc = barButton("ABC", "Back to letters") { onAbc() }
+    private val note = BarNote(context)
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val clear = barButton("Clear", "Remove all but the pinned") { onClear() }
 
     init {
@@ -67,7 +62,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(note, LayoutParams(0, MATCH, 1f))
             addView(clear, LayoutParams(WRAP, MATCH))
         }
@@ -87,13 +82,13 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         note.text = text
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
         accent = theme.accent.top
         cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
-        abc.setTextColor(textColor)
+        abc.applyTheme(theme, keys)
         clear.setTextColor(textColor)
         note.setTextColor(hintColor)
         rebuild()

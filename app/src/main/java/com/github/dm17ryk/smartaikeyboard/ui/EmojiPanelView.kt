@@ -8,8 +8,10 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.StaticLayout
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -27,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -54,6 +57,9 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private var accentText = 0xFF000000.toInt()
     private var popupColor = 0xFF2A2A2A.toInt()
     private var popupText = 0xFFFFFFFF.toInt()
+
+    /** [fitGlyph]'s measurements: a grid scrolled back and forth binds the same cells again. */
+    private val fits = HashMap<GlyphFit, Float>()
 
     /**
      * How much larger than at 100% the emoji in the grid are, and their cells: the keys' legends' growth
@@ -98,14 +104,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
 
     private val tabRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val tabs = ArrayList<View>()
-    private val abc = TextView(context).apply {
-        text = "ABC"
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        contentDescription = "Back to letters"
-        setOnClickListener { feedback(it); onAbc() }
-    }
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val backspace = ImageView(context).apply {
         setImageResource(R.drawable.ic_key_backspace)
         scaleType = ImageView.ScaleType.CENTER
@@ -128,7 +127,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 addView(tabRow, ViewGroup.LayoutParams(WRAP, MATCH))
@@ -155,12 +154,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
                 contentDescription = g.name
+                // Inside the selected tab's highlight, so a large font's emoji never hides it.
+                fitGlyph(this, dp(TAB_DP - 2 * TAB_INSET_X_DP), dp(BAR_DP - 2 * TAB_INSET_Y_DP))
             }
         }
         tabs.forEachIndexed { i, tab ->
             tab.isFocusable = false
             tab.setOnClickListener { feedback(it); select(i - 1) }
-            tabRow.addView(tab, LayoutParams(dp(44), dp(BAR_DP)))
+            tabRow.addView(tab, LayoutParams(dp(TAB_DP), dp(BAR_DP)))
         }
         select(selected.coerceAtMost(groups.size - 1))
     }
@@ -168,14 +169,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     /** Opens on the recently used emoji, or on the first category when there are none yet. */
     fun open() = select(if (prefs.recent.isNotEmpty() || groups.isEmpty()) RECENT else 0)
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         accent = theme.accent.top
         accentText = theme.accent.legend
         popupColor = theme.popup
         popupText = theme.popupText
-        abc.setTextColor(textColor)
+        abc.applyTheme(theme, keys)
         empty.setTextColor(theme.hint)
         backspace.imageTintList = ColorStateList.valueOf(textColor)
         refreshTabs()
@@ -205,8 +206,10 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         tabs.forEachIndexed { i, tab ->
             val on = i - 1 == selected
             tab.background = if (on) InsetDrawable(
-                GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(accent) }, dp(2), dp(6), dp(2), dp(6),
+                GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(accent) },
+                dp(TAB_INSET_X_DP), dp(TAB_INSET_Y_DP), dp(TAB_INSET_X_DP), dp(TAB_INSET_Y_DP),
             ) else null
+            tab.setPadding(0, 0, 0, 0) // the highlight's insets are not padding: the emoji keeps the whole tab
             if (tab is ImageView) tab.imageTintList = ColorStateList.valueOf(if (on) accentText else textColor)
         }
     }
@@ -287,14 +290,50 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * scale)
             tv.layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, cellHeightPx())
             tv.text = cells[position].text
+            fitGlyph(tv, cellPx(), cellHeightPx())
             tv.setTextColor(textColor) // only text-style symbols take it; color emoji keep their own colors
             return tv
         }
     }
 
+    /**
+     * Makes [v]'s emoji smaller when it would not fit [width] x [height] px (#462): the cells and the tabs
+     * keep their size at a large font, and the largest font's emoji outgrow them. One that fits keeps its size.
+     */
+    private fun fitGlyph(v: TextView, width: Int, height: Int) {
+        val key = GlyphFit(v.text.toString(), v.textSize, width, height)
+        if (fits.size > MAX_FITS) fits.clear()
+        val share = fits.getOrPut(key) { measureShare(v, width, height) }
+        if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share * FIT_MARGIN)
+    }
+
+    /** The share of its size [v]'s emoji may keep in [width] x [height] px ([KeyFit.boxShare]). */
+    private fun measureShare(v: TextView, width: Int, height: Int): Float {
+        // Laid out as the view lays it out: an emoji's own font is taller than the paint's metrics say.
+        val text = v.text
+        val builder = StaticLayout.Builder.obtain(text, 0, text.length, v.paint, Int.MAX_VALUE / 2)
+            .setIncludePad(v.includeFontPadding)
+        // The view makes room for the emoji font's own height (Android 9 and later).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(v.isFallbackLineSpacing)
+        val line = builder.build()
+        return KeyFit.boxShare(width.toFloat(), height.toFloat(), listOf(line.getLineMax(0) to line.height.toFloat()))
+    }
+
+    /** An emoji at a size (the font scale and the panel's scale are in it) in a box: what [fitGlyph] measured. */
+    private data class GlyphFit(val text: String, val sizePx: Float, val width: Int, val height: Int)
+
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     private companion object {
+        /** A category tab's width. */
+        const val TAB_DP = 44
+        /** The selected tab's highlight, this far inside the tab. */
+        const val TAB_INSET_X_DP = 2
+        const val TAB_INSET_Y_DP = 6
+        /** A shrunk emoji is this much smaller again: its size and its height do not change in step to the pixel. */
+        const val FIT_MARGIN = 0.97f
+        /** About every emoji at one size: past it the measurements start again (the font or the scale changed). */
+        const val MAX_FITS = 4096
         const val RECENT = -1
         /** Skin tones per row in the tone popup. */
         const val TONES = 5

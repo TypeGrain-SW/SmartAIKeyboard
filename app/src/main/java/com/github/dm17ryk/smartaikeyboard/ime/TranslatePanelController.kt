@@ -31,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.translate.TranslatePrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Translator
 import com.github.dm17ryk.smartaikeyboard.ui.TranslateInputBar
 import com.github.dm17ryk.smartaikeyboard.ui.TranslatePanelView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import java.util.Locale
 
@@ -184,8 +185,8 @@ class TranslatePanelController(private val context: Context, private val host: H
         llm.keyboardHidden()
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
-        view.applyTheme(theme)
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
+        view.applyTheme(theme, keys)
         inputBar.applyTheme(theme)
     }
 
