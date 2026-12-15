@@ -26,7 +26,6 @@
     <string name="help_us_turn_on_note">מראה לכם את המתג בהגדרות. שום דבר לא נשלח עד שתקישו על המתג ותסכימו.</string>
     <string name="help_us_already_on">דוחות הקריסה מופעלים. תודה!</string>
     <string name="help_us_feedback_section">ספרו לנו מה אתם חושבים</string>
-    <string name="help_us_feedback_note">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. אלה נפתחים ב-GitHub ודורשים חשבון GitHub.</string>
 
     <string name="feedback_bug">דיווח על באג</string>
     <string name="feedback_bug_desc">משהו לא עובד כמו שצריך: טופס הבאג, עם הגרסה והטלפון כבר ממולאים</string>
@@ -70,6 +69,8 @@
 
     <!-- טופס המשוב (#278), בגרסאות עם crash relay: לא צריך חשבון GitHub -->
     <string name="feedback_rows_note_form">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. לא צריך חשבון GitHub: ההודעה מגיעה ישירות ובפרטיות למפתח.</string>
+    <!-- אותה הערה בגרסאות בלי crash relay (#432): רק שם השורות נפתחות ב-GitHub -->
+    <string name="feedback_rows_note_github">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. אלה נפתחים ב-GitHub ודורשים חשבון GitHub.</string>
     <string name="feedback_bug_desc_form">משהו לא עובד כמו שצריך: ספרו למפתח, בפרטיות</string>
     <string name="feedback_idea_desc_form">רעיון ל-Typegrain, נשלח בפרטיות</string>
     <string name="feedback_question_desc_form">שאלו את המפתח, בפרטיות</string>
