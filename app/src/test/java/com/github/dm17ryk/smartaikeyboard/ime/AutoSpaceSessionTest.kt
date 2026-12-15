@@ -24,7 +24,14 @@ class AutoSpaceSessionTest {
             composingStart = if (text.isEmpty()) -1 else this.text.length
             this.text.append(text)
         }
-        override fun commit(text: CharSequence) { clear(); this.text.append(text) }
+        /** Text the caller has selected: the next commit replaces it (the toolbar's Undo, #367). */
+        var selected: IntRange? = null
+        override fun commit(text: CharSequence) {
+            clear()
+            val range = selected
+            selected = null
+            if (range != null) this.text.replace(range.first, range.last + 1, text.toString()) else this.text.append(text)
+        }
         override fun finishComposing() { composingStart = -1 }
         override fun deleteBefore(count: Int) { text.setLength(maxOf(0, text.length - count)) }
         override fun textBefore(count: Int): CharSequence = text.takeLast(count)
@@ -169,6 +176,46 @@ class AutoSpaceSessionTest {
         val asBefore = session(before, en, AutoSpace())
         typeInto(asBefore, "Yes.")
         assertFalse("no space is due by default", asBefore.spaceDueAfterPeriod)
+    }
+
+    @Test
+    fun `a field change while a period space is due drops it`() {
+        val editor = Editor()
+        val s = session(editor, en, AutoSpace(afterPeriod = true))
+        typeInto(s, "Yes.")
+        assertTrue(s.spaceDueAfterPeriod)
+        s.reset() // the field changed or started again (onStartInput)
+        assertFalse(s.spaceDueAfterPeriod)
+        typeInto(s, "n")
+        assertEquals("no space comes after the reset", "Yes.n", editor.toString())
+    }
+
+    @Test
+    fun `backspace right after a period that waits for its space deletes it, and no space comes`() {
+        val editor = Editor()
+        val s = session(editor, en, AutoSpace(afterPeriod = true))
+        typeInto(s, "No.")
+        s.onBackspace { editor.deleteBefore(1) }
+        assertEquals("No", editor.toString())
+        assertFalse(s.spaceDueAfterPeriod)
+        typeInto(s, "w")
+        assertEquals("the letter goes on the word", "Now", editor.toString())
+        typeInto(s, ".n")
+        assertEquals("a new period gets its space again", "Now. n", editor.toString())
+    }
+
+    @Test
+    fun `undo of a correction while a period space is due drops the space`() {
+        val editor = Editor()
+        val s = session(editor, en, AutoSpace(afterPeriod = true))
+        typeInto(s, "teh.")
+        assertEquals("the.", editor.toString())
+        assertTrue(s.spaceDueAfterPeriod)
+        assertEquals("the" to "teh", s.correctionToTakeBack)
+        editor.selected = 0 until 3 // the caller selects what the correction put in
+        assertTrue(s.undoCorrection())
+        assertEquals("teh.", editor.toString())
+        assertFalse("the space is no longer due", s.spaceDueAfterPeriod)
     }
 
     // ------------------------------------------------------------------ after a picked suggestion
