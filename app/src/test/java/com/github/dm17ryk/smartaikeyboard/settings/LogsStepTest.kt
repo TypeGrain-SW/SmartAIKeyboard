@@ -416,6 +416,10 @@ class LogsStepTest {
         CrashRelay.urlForTests = null
         launch().get().let { activity ->
             focus(activity)
+            assertTrue("the help step still opens", onHelpStep(activity))
+            tap(activity, R.string.help_us_skip)
+            assertTrue(onHome(activity))
+            focus(activity)
             assertTrue(onHome(activity))
         }
         assertFalse(RelayPrefs(app).logsAutoSend)
