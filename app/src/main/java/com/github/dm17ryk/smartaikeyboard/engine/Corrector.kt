@@ -1215,6 +1215,14 @@ class Corrector(
      * glued words with a slip of [slipSplits], #293: after a Russian word, "devastated but" cut the
      * lead "devastated buy" needed). In a close call ([Config.autoMargin]) they still count: there
      * the reading with the slip is often the one meant.
+     *
+     * Judging a far-key word at its cost by distance ([byKeyDistance]) does not put in a word two
+     * edits or more from [typed] ([isOneEdit]) that a far-key word one edit away outscores at its
+     * capped cost, the score the strip shows (#453: "ללכט" after "אפשר" became "ללכוד", a slip and a
+     * lost letter, while "ללכת", ט for ת, led it by 3.9 and was first in the strip). The typed word
+     * would be replaced anyway, so the pool is then judged as it is: the better word goes in, or the
+     * typed word stays when no word is clear. A pick one edit away stays: in the evals (#453) the
+     * far-key word that outscored it was nearly always wrong.
      */
     private fun pickAutoCorrection(
         typed: String,
@@ -1230,6 +1238,27 @@ class Corrector(
         val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
+        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival)
+        if (pool === eligible) return pick
+        val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
+        if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
+        val outscored = eligible.any {
+            it.score > chosen.score && farKeyDiscount(it) > COST_EPSILON && isOneEdit(typed, it.text) &&
+                !isSameWord(it, chosen, eligible)
+        }
+        return if (outscored) pickFrom(typed, eligible, maxCost, typedScore, afterOtherScript, typedFloor, noRival) else pick
+    }
+
+    /** [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final. */
+    private fun pickFrom(
+        typed: String,
+        pool: List<Suggestion>,
+        maxCost: Double,
+        typedScore: Double,
+        afterOtherScript: Boolean,
+        typedFloor: Double,
+        noRival: Set<String>,
+    ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
         // same word without that letter ("норм"), plus a press that never registered. Within

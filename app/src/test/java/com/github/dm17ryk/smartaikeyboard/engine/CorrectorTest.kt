@@ -500,6 +500,36 @@ class CorrectorTest {
         assertEquals("לפעם", r.suggestions.first().text)
     }
 
+    @Test
+    fun `a typo is never put in as a word the far-key word outscores (#453)`() {
+        // "ללכט" after "אפשר": "ללכת" (ט for ת, keys far apart, at the capped cost of #321) scored
+        // 3.9 above "ללכוד" (ו for ט and a lost "ד") and led the strip, but it does not lead by
+        // farSubLead: judged at its cost by distance it fell out of the pick, and "ללכוד" went in.
+        val r = he.correct("ללכט", "אפשר")
+        val far = r.suggestions.first { it.text == "ללכת" }
+        val lower = r.suggestions.first { it.text == "ללכוד" }
+        assertTrue(r.suggestions.toString(), far.score - lower.score in Corrector.Config().autoMargin..Corrector.Config().farSubLead)
+        assertEquals(r.suggestions.toString(), "ללכת", r.suggestions.first().text)
+        assertEquals(r.suggestions.toString(), "ללכת", r.autoCorrection)
+    }
+
+    @Test
+    fun `a pick two edits away is not put in under a better far-key word, one edit away stays (#453)`() {
+        // "уешает" after "том" ("утешает" meant, a lost т): "убегает" (two edits) went in, while
+        // "решает" (р for у, far keys) scored higher. "решает" does not lead clearly enough to go in
+        // itself, so the typo stays.
+        fun score(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
+        val r = ru.correct("уешает", "том")
+        assertTrue(r.suggestions.toString(), score(r, "решает") > score(r, "убегает"))
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        // A pick one edit away is the reading the evals bear out, even under a better far-key word:
+        // "wagts" (one slip from "watts") stays "watts", though "wants" (g for n) scores higher.
+        val plain = TestData.corrector("en", withContext = false)
+        val w = plain.correct("wagts")
+        assertTrue(w.suggestions.toString(), score(w, "wants") > score(w, "watts"))
+        assertEquals(w.suggestions.toString(), "watts", w.autoCorrection)
+    }
+
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
     @Test
