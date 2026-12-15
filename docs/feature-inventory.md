@@ -273,7 +273,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 31 | Long-press duration setting | 300 ms slider | 450 ms slider | missing (fixed 300) | S | M |
 | 32 | Long-press accents in usage order | yes | all accents toggle | missing | S | L |
 | 33 | Key preview popup toggle | yes | yes | have | - | M |
-| 34 | Currency key choice | yes | no | missing | S | L |
+| 34 | Currency key choice | yes | no | have (#41, Typing: Automatic by language, or one sign; every sign on its long press) | - | L |
 | 35 | Taller symbols keyboard / extra symbol row | yes | no | missing | S | L |
 | 36 | Comma / period key toggles | yes | no | have (#119, Typing; both stay on ?123) | - | L |
 | 37 | Emoji key next to space / emoji-vs-language key | yes | yes (+on enter) | have (next to 123, not the space bar) | - | M |
@@ -358,4 +358,4 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 30. Gesture (swipe) typing (24) - L/H
 
 Quick S-wins also worth batching: character counter (74), styled text (70), blank keys (58), kaomoji (15),
-currency key (34), RGB speed slider (59). (Comma/period toggles (36) are done: #119.)
+RGB speed slider (59). (Comma/period toggles (36) are done: #119; the currency key (34): #41.)

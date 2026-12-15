@@ -69,6 +69,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
             TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",
+            TypingPrefs.KEY_CURRENCY_KEY to "€",
             TypingPrefs.KEY_GROUP_TOOLS to "false",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",

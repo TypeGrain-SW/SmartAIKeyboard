@@ -17,6 +17,11 @@ data class KeySpec(
      * digit pads, #146): "delete", "space", "enter" or "abc". Null for a key that types [label].
      */
     val special: String? = null,
+    /**
+     * The page's currency key (#41, `currency="true"`): it shows the sign the Currency key setting picks,
+     * and its long press keeps every sign written here ([CurrencyKey.applyTo]).
+     */
+    val currency: Boolean = false,
 ) {
     /** The long-press alternatives in order (empty when there are none). */
     val options: List<String> get() = parseOptions(longPress)
@@ -112,7 +117,8 @@ object KeyboardLoader {
                             val lp = parser.getAttributeValue(null, "lp")
                             val hint = parser.getAttributeValue(null, "hint") != "false"
                             val special = parser.getAttributeValue(null, "special")
-                            currentRow?.add(KeySpec(label = l, longPress = lp, hint = hint, special = special))
+                            val currency = parser.getAttributeValue(null, "currency") == "true"
+                            currentRow?.add(KeySpec(label = l, longPress = lp, hint = hint, special = special, currency = currency))
                         }
                     }
                 }

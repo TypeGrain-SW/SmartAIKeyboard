@@ -93,6 +93,7 @@ object BackupContents {
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
                 TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
+                TypingPrefs.KEY_CURRENCY_KEY to STRING,
                 TypingPrefs.KEY_START_LANGUAGE to STRING,
                 TypingPrefs.KEY_FIXED_LANGUAGE to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,

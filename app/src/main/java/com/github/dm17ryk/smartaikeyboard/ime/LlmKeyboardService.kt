@@ -70,6 +70,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
@@ -1808,7 +1809,10 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.buildInto(container, spec)
             }
             Mode.NUM -> {
-                val spec = KeyboardLoader.load(this, R.xml.digits)
+                // The currency key shows the sign of the Currency key setting (#41), read at each build:
+                // the one kept, or the one the current language picks.
+                val sign = CurrencyKey.sign(this, typingPrefs.currencyKey, currentLangCode())
+                val spec = CurrencyKey.applyTo(KeyboardLoader.load(this, R.xml.digits), sign)
 
                 // В NUM: нижний левый — "ABC", слева в последней строке — "{&=" (включить SYM)
                 dyn.bottomModeLabel = "ABC"

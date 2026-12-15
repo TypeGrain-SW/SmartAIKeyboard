@@ -4,6 +4,8 @@
   currency, dashes, quotes for every language. The corners stay clean (hint="false"); the pages
   are busy enough without them. A value that starts with "@" or "?" is read as a resource
   reference: write "\@" or "\?" instead.
+  The key marked currency="true" is the currency key (#41): it shows the sign the Currency key setting
+  picks, by language or one chosen, and its long press keeps every sign written here.
 -->
 <keyboard name="Numbers" cased="false">
     <row>
@@ -21,7 +23,7 @@
     <row>
         <key l="@" hint="false"/>
         <key l="#" lp="# № ♯" hint="false"/>
-        <key l="$" lp="$ € £ ¥ ₽ ₪ ₹ ₩ ₺ ₴ ₸ ₱ ₿ ¢ ¤" hint="false"/>
+        <key l="$" lp="$ € £ ¥ ₽ ₪ ₹ ₩ ₺ ₴ ₸ ₱ ₿ ¢ ¤" hint="false" currency="true"/>
         <key l="_" lp="_ ‾ ‗" hint="false"/>
         <key l="&amp;" lp="&amp; § ¶" hint="false"/>
         <key l="-" lp="- – — − · ‐" hint="false"/>
