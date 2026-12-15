@@ -185,7 +185,7 @@ class TranslatePanelController(private val context: Context, private val host: H
         llm.keyboardHidden()
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         view.applyTheme(theme, keys)
         inputBar.applyTheme(theme)
     }

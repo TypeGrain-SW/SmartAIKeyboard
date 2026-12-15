@@ -150,7 +150,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
 
     fun destroy() = model.close()
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) =
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) =
         view.applyTheme(theme, keys)
 
     /** A fresh start for [app] with [look]; the keyboard takes the height the look asks for. */

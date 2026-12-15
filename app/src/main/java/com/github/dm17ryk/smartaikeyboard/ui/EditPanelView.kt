@@ -99,7 +99,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         }
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint

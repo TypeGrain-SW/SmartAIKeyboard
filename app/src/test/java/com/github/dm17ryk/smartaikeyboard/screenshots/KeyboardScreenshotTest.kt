@@ -58,7 +58,10 @@ enum class KeyboardScreen(
     EDIT_PANEL("edit_panel", keys = false),
     /** The clipboard panel (#22) with three cards, one pinned, and its bar: ABC as a key (#462), the note, Clear. */
     CLIPBOARD("clipboard", keys = false),
-    /** The same on a picture theme (#462): ABC is glass like the 123 key, over the picture. */
+    /**
+     * The same on a picture theme (#462): ABC in the function keys' palette. The harness draws no picture
+     * behind the keys, so nothing shows through the glass here; AbcButtonTest checks it is see-through.
+     */
     CLIPBOARD_PICTURE("clipboard_picture", keys = false, backdrop = Backdrop.SUNSET),
     /** The same with SA keycaps drawn as realistic mechanical ones: ABC takes the keys' shape (#462). */
     CLIPBOARD_SHAPE("clipboard_shape", keys = false, shape = KeyShape.SA, mechanical = true),

@@ -2825,7 +2825,7 @@ class LlmKeyboardService : InputMethodService() {
             p.applyTheme(dyn.style.theme, dyn.style)
             toolsPanel = p
         }
-        panel.showNote(ToolsPanelView.HOW_TO)
+        panel.showNote(getString(R.string.tools_how_to))
         showInPlaceOfKeys(panel)
         toolsOpen = true
         refreshToolsPanel()
@@ -2872,20 +2872,19 @@ class LlmKeyboardService : InputMethodService() {
     private fun pinTool(tool: Tool) {
         val next = Tools.toggle(pinnedTools, tool)
         if (next == pinnedTools) {
-            toolsPanel?.showNote("The bar is full: take a tool off first (touch and hold it).")
+            toolsPanel?.showNote(getString(R.string.tools_bar_full))
             return
         }
         pinnedTools = next
         toolPrefs.edit().putString(KEY_PINNED, Tools.format(next)).apply()
         toolbar?.setPinned(next)
         val title = tool.title(this)
-        toolsPanel?.showNote(
-            when {
-                tool !in next -> "$title is off the bar."
-                tool in pinsLeftOut() -> "$title is pinned; this window is too narrow to show it on the bar, so it is here, in All tools."
-                else -> "$title is on the bar."
-            }
-        )
+        val note = when {
+            tool !in next -> R.string.tools_off_bar
+            tool in pinsLeftOut() -> R.string.tools_pinned_left_out
+            else -> R.string.tools_on_bar
+        }
+        toolsPanel?.showNote(getString(note, title))
         refreshToolsPanel()
     }
 

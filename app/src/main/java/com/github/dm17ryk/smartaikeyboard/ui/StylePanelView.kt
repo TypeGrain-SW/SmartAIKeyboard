@@ -260,7 +260,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         undo.visibility = if (canUndo) VISIBLE else GONE
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint

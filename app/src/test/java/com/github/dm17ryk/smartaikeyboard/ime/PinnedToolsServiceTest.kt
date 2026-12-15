@@ -10,10 +10,8 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.BarNote
-import com.github.dm17ryk.smartaikeyboard.ui.ToolsPanelView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,8 +56,26 @@ class PinnedToolsServiceTest {
         RuntimeEnvironment.setQualifiers(NARROW)
         val (note, tile) = pinInToolsPanel(Tool.CLIPBOARD)
         assertEquals("Clipboard is pinned; this window is too narrow to show it on the bar, so it is here, in All tools.", note)
-        assertTrue("the tile does not say it is left out: $tile", tile.endsWith(ToolsPanelView.LEFT_OUT))
+        assertEquals(
+            "the tile does not say it is left out",
+            "${Tool.CLIPBOARD.description(app)}, pinned; the window is too narrow to show it on the bar", tile,
+        )
         assertEquals("the pin is saved all the same", "$FOUR,CLIPBOARD", prefs.getString(LlmKeyboardService.KEY_PINNED, null))
+    }
+
+    @Test
+    fun `the pin notes speak the phone's language`() {
+        saveFour()
+        RuntimeEnvironment.setQualifiers("ru-$NARROW")
+        val (note, tile) = pinInToolsPanel(Tool.CLIPBOARD)
+        val title = Tool.CLIPBOARD.title(app)
+        assertEquals(
+            "Инструмент «$title» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».",
+            note,
+        )
+        assertEquals(
+            "${Tool.CLIPBOARD.description(app)}, закреплён; окно слишком узкое, чтобы показать его на панели инструментов", tile,
+        )
     }
 
     @Test

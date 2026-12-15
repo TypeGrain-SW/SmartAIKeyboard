@@ -40,6 +40,14 @@
     <string name="abc_label">ABC</string>
     <string name="abc_desc">חזרה לאותיות</string>
 
+    <!-- The tools panel's note and pins (#463) -->
+    <string name="tools_how_to">הקישו על כלי כדי להשתמש בו. געו בו והחזיקו כדי להצמיד אותו לסרגל הכלים או להסיר אותו ממנו.</string>
+    <string name="tools_bar_full">אין מקום בסרגל הכלים: הסירו ממנו קודם כלי (געו בו והחזיקו).</string>
+    <string name="tools_on_bar">הכלי „%1$s” נמצא עכשיו בסרגל הכלים.</string>
+    <string name="tools_off_bar">הכלי „%1$s” הוסר מסרגל הכלים.</string>
+    <string name="tools_pinned_left_out">הכלי „%1$s” מוצמד, אבל החלון הזה צר מכדי להציג אותו בסרגל הכלים, ולכן הוא כאן, ב„כל הכלים”.</string>
+    <string name="tools_tile_left_out">%1$s, מוצמד; החלון צר מכדי להציג אותו בסרגל הכלים</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
     <string name="tool_fix_errors_desc">תיקון שגיאות בטקסט</string>

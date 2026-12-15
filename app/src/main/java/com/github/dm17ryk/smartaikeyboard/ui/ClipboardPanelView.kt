@@ -82,7 +82,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         note.text = text
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint

@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
@@ -63,7 +64,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
             addView(note, LayoutParams(0, MATCH, 1f))
         }
         addView(bar, LayoutParams(MATCH, dp(BAR_DP)))
-        showNote(HOW_TO)
+        showNote(context.getString(R.string.tools_how_to))
     }
 
     /**
@@ -84,7 +85,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         note.text = text
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
@@ -123,7 +124,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         val hidden = on && tool in leftOut
         contentDescription = when {
             switched -> "${tool.label}, on"
-            hidden -> "${tool.description(context)}$LEFT_OUT"
+            hidden -> context.getString(R.string.tools_tile_left_out, tool.description(context))
             else -> tool.description(context)
         }
         isFocusable = false
@@ -167,9 +168,6 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     companion object {
-        const val HOW_TO = "Tap a tool to use it. Touch and hold to pin it to the bar or take it off."
-        /** Said after a pinned tool's description when the bar has no room for it (#463). */
-        const val LEFT_OUT = ", pinned; the window is too narrow to show it on the bar"
         /** The dashes of a pinned tile's outline when the bar has no room for it. */
         private const val DASH_DP = 4
         private const val BAR_DP = 44

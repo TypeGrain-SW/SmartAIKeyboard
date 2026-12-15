@@ -169,7 +169,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     /** Opens on the recently used emoji, or on the first category when there are none yet. */
     fun open() = select(if (prefs.recent.isNotEmpty() || groups.isEmpty()) RECENT else 0)
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         accent = theme.accent.top

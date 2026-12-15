@@ -24,8 +24,10 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -61,9 +63,28 @@ class AbcButtonTest {
         applyScreen(Device.PHONE, Look.DARK)
         val context = ApplicationProvider.getApplicationContext<Context>()
         for (theme in listOf(Themes.PAPER, Themes.GRAPHITE)) {
-            val abc = abcOf(ClipboardPanelView(context).also { it.applyTheme(theme) })
+            val keys = KeyboardStyle(theme = theme)
+            val abc = abcOf(ClipboardPanelView(context).also { it.applyTheme(theme, keys) })
             assertNotNull("${theme.id}: no keycap behind ABC", abc.background)
-            assertEquals(theme.function.legend, abc.currentTextColor)
+            assertEquals("${theme.id}: ABC's label is not the 123 key's", keys.functionLegend(theme.function), abc.currentTextColor)
+        }
+    }
+
+    @Test
+    fun `ABC's label follows the function legends' strength and backlight, as the 123 key's`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val theme = Themes.GRAPHITE
+        val lighting = listOf(
+            "a faint function legend" to LightingStyle(functionLegendPct = FAINT_LEGEND_PCT),
+            "a dimmed backlight" to LightingStyle(backlightPct = DIM_BACKLIGHT_PCT),
+        )
+        for ((name, light) in lighting) {
+            val keys = KeyboardStyle(theme = theme, lighting = light)
+            val abc = abcOf(ClipboardPanelView(context).also { it.applyTheme(theme, keys) })
+            val asThe123 = keys.functionLegend(theme.function)
+            assertNotEquals("$name leaves the function legend as it was", theme.function.legend, asThe123)
+            assertEquals("with $name ABC's label is not the 123 key's", asThe123, abc.currentTextColor)
         }
     }
 
@@ -71,13 +92,13 @@ class AbcButtonTest {
         applyScreen(Device.PHONE, look)
         val context = ApplicationProvider.getApplicationContext<Context>()
         val panels: List<Pair<String, (KeyboardTheme) -> View>> = listOf(
-            "clipboard" to { t -> ClipboardPanelView(context).also { it.applyTheme(t) } },
-            "emoji" to { t -> EmojiPanelView(context, EmojiPrefs(context)).also { it.applyTheme(t) } },
-            "edit" to { t -> EditPanelView(context).also { it.applyTheme(t) } },
-            "tools" to { t -> ToolsPanelView(context).also { it.applyTheme(t) } },
-            "style" to { t -> StylePanelView(context).also { it.applyTheme(t) } },
-            "translate" to { t -> TranslatePanelView(context).also { it.applyTheme(t) } },
-            "picture art" to { t -> PictureArtPanelView(context).also { it.applyTheme(t) } },
+            "clipboard" to { t -> ClipboardPanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "emoji" to { t -> EmojiPanelView(context, EmojiPrefs(context)).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "edit" to { t -> EditPanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "tools" to { t -> ToolsPanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "style" to { t -> StylePanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "translate" to { t -> TranslatePanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
+            "picture art" to { t -> PictureArtPanelView(context).also { it.applyTheme(t, KeyboardStyle(theme = t)) } },
         )
         for ((name, build) in panels) {
             val panel = build(Themes.GRAPHITE)
@@ -103,7 +124,7 @@ class AbcButtonTest {
         assertTrue("a picture theme's function keys are glass", theme.function.glass)
         val abc = laidOutAbc(theme)
         assertTrue("ABC is not drawn by the keyboard's keycap", (abc.background as InsetDrawable).drawable is KeycapDrawable)
-        assertEquals(theme.function.legend, abc.currentTextColor)
+        assertEquals(KeyboardStyle(theme = theme).functionLegend(theme.function), abc.currentTextColor)
         // Glass lets what is behind it through: the face differs over two backgrounds, at rest and pressed.
         val restOverBlack = faceOf(abc, Color.BLACK)
         assertNotEquals("ABC's face at rest is solid, not the keys' glass", restOverBlack, faceOf(abc, Color.WHITE))
@@ -122,7 +143,7 @@ class AbcButtonTest {
         val theme = ThemeModes.amoled(Themes.GRAPHITE)
         assertNotEquals("AMOLED leaves Graphite's function keys as they were", Themes.GRAPHITE.function.top, theme.function.top)
         val abc = laidOutAbc(theme)
-        assertEquals(theme.function.legend, abc.currentTextColor)
+        assertEquals(KeyboardStyle(theme = theme).functionLegend(theme.function), abc.currentTextColor)
         val rest = faceOf(abc, Color.BLACK)
         assertEquals("ABC's face is not the AMOLED function key's top", theme.function.top or OPAQUE, rest or OPAQUE)
         press(abc, true)
@@ -173,6 +194,7 @@ class AbcButtonTest {
             val asTheKeys = keys.keycap(keys.theme.function, context.resources.displayMetrics.density)
                 .also { it.wearSeed = cap!!.wearSeed }
             assertTrue("the clipboard's ABC is not in the keys' shape", pixelsOf(cap!!).contentEquals(pixelsOf(asTheKeys)))
+            assertEquals("the clipboard's ABC label is not the 123 key's", keys.functionLegend(keys.theme.function), abc.currentTextColor)
         }
     }
 
@@ -184,10 +206,24 @@ class AbcButtonTest {
         return IntArray(CAP_W_PX * CAP_H_PX).also { bitmap.getPixels(it, 0, CAP_W_PX, 0, 0, CAP_W_PX, CAP_H_PX) }
     }
 
-    /** ABC alone in [theme], laid out as in a panel's bar. */
-    private fun laidOutAbc(theme: KeyboardTheme): AbcButton {
+    @Test
+    fun `ABC's label sinks with the face while pressed, as on the keys`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle(theme = Themes.GRAPHITE).withShape(KeyShape.SA).copy(mechanical = true)
+        val abc = laidOutAbc(keys.theme, keys)
+        faceOf(abc, Color.BLACK) // drawn once: the cap gets its bounds
+        assertEquals("ABC's label is off its resting face while up", 0f, abc.labelTravel, TRAVEL_SLACK_PX)
+        press(abc, true)
+        val sunk = abc.labelTravel
+        assertTrue("ABC's label stays up while the key is down (moved $sunk px)", sunk > TRAVEL_SLACK_PX)
+        press(abc, false)
+        assertEquals("ABC's label does not come back up after a press", 0f, abc.labelTravel, TRAVEL_SLACK_PX)
+    }
+
+    /** ABC alone in [theme] with the keycaps of [keys], laid out as in a panel's bar. */
+    private fun laidOutAbc(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)): AbcButton {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val abc = AbcButton(context) {}.also { it.applyTheme(theme) }
+        val abc = AbcButton(context) {}.also { it.applyTheme(theme, keys) }
         val bar = (context.resources.displayMetrics.density * BAR_DP).toInt()
         abc.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(bar, MeasureSpec.EXACTLY))
         abc.layout(0, 0, abc.measuredWidth, bar)
@@ -229,5 +265,10 @@ class AbcButtonTest {
         /** A keycap about ABC's size on a phone. */
         const val CAP_W_PX = 240
         const val CAP_H_PX = 100
+        /** A function legend's strength below 100%, and a backlight below neutral. */
+        const val FAINT_LEGEND_PCT = 40
+        const val DIM_BACKLIGHT_PCT = 20
+        /** Rounding in the face's place, in px. */
+        const val TRAVEL_SLACK_PX = 0.5f
     }
 }

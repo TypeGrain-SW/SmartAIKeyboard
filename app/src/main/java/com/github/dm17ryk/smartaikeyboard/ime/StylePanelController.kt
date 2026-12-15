@@ -229,7 +229,7 @@ class StylePanelController(
         runner.keyboardHidden()
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         view.applyTheme(theme, keys)
         menus.inputBar.applyTheme(theme)
     }

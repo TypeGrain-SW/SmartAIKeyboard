@@ -180,7 +180,7 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         enable(insert, canUse)
     }
 
-    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         colors = PanelColors.of(theme)
         preview.setTextColor(if (previewIsHint) colors.hint else colors.text)

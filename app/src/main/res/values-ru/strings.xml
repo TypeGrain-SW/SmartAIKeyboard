@@ -39,6 +39,14 @@
     <string name="abc_label">ABC</string>
     <string name="abc_desc">Назад к буквам</string>
 
+    <!-- The tools panel's note and pins (#463) -->
+    <string name="tools_how_to">Нажмите на инструмент, чтобы открыть его. Нажмите и удерживайте, чтобы закрепить его на панели инструментов или убрать с неё.</string>
+    <string name="tools_bar_full">На панели инструментов нет места: сначала уберите с неё инструмент (нажмите и удерживайте его).</string>
+    <string name="tools_on_bar">Инструмент «%1$s» теперь на панели инструментов.</string>
+    <string name="tools_off_bar">Инструмент «%1$s» убран с панели инструментов.</string>
+    <string name="tools_pinned_left_out">Инструмент «%1$s» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».</string>
+    <string name="tools_tile_left_out">%1$s, закреплён; окно слишком узкое, чтобы показать его на панели инструментов</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">Исправить ошибки</string>
     <string name="tool_fix_errors_desc">Исправить ошибки в тексте</string>
