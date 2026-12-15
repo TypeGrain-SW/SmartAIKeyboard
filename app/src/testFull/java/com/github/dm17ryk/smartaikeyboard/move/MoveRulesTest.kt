@@ -95,4 +95,14 @@ class MoveRulesTest {
         assertEquals(TakeOverRefusal.ALREADY_MOVED, MoveTakeOver.refusal(alreadyMoved = true, hasOwnWords = true))
         assertEquals(TakeOverRefusal.IN_USE, MoveTakeOver.refusal(alreadyMoved = false, hasOwnWords = true))
     }
+
+    @Test
+    fun `an unanswered hand-over keeps its backup for the wait, and never for good`() {
+        val start = 1_000_000L
+        assertEquals(false, MoveHandOver.unanswered(start, start))
+        assertEquals(false, MoveHandOver.unanswered(start, start + MoveHandOver.ANSWER_WAIT_MS - 1))
+        assertEquals(true, MoveHandOver.unanswered(start, start + MoveHandOver.ANSWER_WAIT_MS))
+        assertEquals("a clock set back", true, MoveHandOver.unanswered(start, start - 1))
+        assertEquals("no start time", true, MoveHandOver.unanswered(0L, start))
+    }
 }

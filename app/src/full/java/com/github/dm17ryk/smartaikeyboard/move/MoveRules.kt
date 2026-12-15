@@ -92,6 +92,22 @@ object MoveTakeOver {
     }
 }
 
+object MoveHandOver {
+    /**
+     * How long the bridge waits for the new app's answer before it calls a hand-over not taken and deletes
+     * its backup. The new app may still be reading it when the bridge's Settings comes back without a
+     * result (its process was stopped and started again): a restore takes seconds, so this leaves room.
+     */
+    const val ANSWER_WAIT_MS = 10 * 60 * 1000L
+
+    /**
+     * Whether a hand-over started at [startedAt] has had its time to answer by [now]. A clock set back
+     * (now before startedAt) or no start time ends the wait too, so a backup is never kept for good.
+     */
+    fun unanswered(startedAt: Long, now: Long): Boolean =
+        startedAt <= 0L || now < startedAt || now - startedAt >= ANSWER_WAIT_MS
+}
+
 object MoveReminder {
     /**
      * Whether the new app asks now to remove the old one: after a move ([moved]), while the old app is

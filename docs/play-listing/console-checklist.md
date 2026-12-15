@@ -21,19 +21,43 @@
 
 Installs of the old id `com.github.dm17ryk.smartaikeyboard` move to `com.typegrain.keyboard` through a bridge: the old id's last build, which installs as an update of the old app and offers **Move now**. Do these steps in this order; each one needs the ones before it.
 
-1. **The environment `release`.** GitHub > the repository > Settings > Environments > New environment `release`.
-   - Deployment branches and tags: **Selected branches and tags**, then add the branch `master` (`bridge-release.yml` runs from it) and the tag pattern `v*` (`release.yml` runs for each version tag). No other ref can read its secrets.
-   - Optional: Required reviewers (yourself), so every signing run waits for your click.
-   - Optional, recommended: a tag ruleset for `v*` (Settings > Rules > Rulesets) that lets only you create, move or delete version tags. `release.yml` also refuses a tag whose commit is not on master.
-   - Move the old key's secrets into it: add `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` as environment secrets with the same values, then delete the repository secrets of the same names. After this change only `bridge-release.yml` reads them.
-2. **The crash relay.** `cd server/crash-relay` and `npx wrangler deploy`. The new relay serves each app id's own newest dev build (`/v1/dev/latest-<id>`); the old one has only `/v1/dev/latest`, the old id's.
-3. **The new key.** `pwsh -File tools/make_signing_key.ps1` (PowerShell 7). Answer yes twice: it sets the four `SIGNING_*` secrets in the environment `release` and the repository variable `MOVE_TO_CERTS` (the new key's certificate SHA-256, public). Back the key up (the row above).
-4. **The old key's certificate.** Download the APK of the newest old release from GitHub Releases and run `keytool -printcert -jarfile Typegrain-<version>.apk`. Copy the `SHA256:` line's value and run `gh variable set MOVE_FROM_CERTS --body <that value> --repo TypeGrain-SW/SmartAIKeyboard`. Public too: anyone can read it from the APK.
-5. **Merge.** The automatic dev build now builds the new id. It goes to the relay as `dev/latest-com.typegrain.keyboard.json` and to the debug repository as its latest release. Old-id phones still read `dev/latest.json`, which keeps naming the last old-id build, so nothing changes for them yet. An old-id phone that updates only through a GitHub token (dev channel off) sees the new-id build as latest, but its installer accepts only its own id, so the install fails. Turn Debug mode on for such a phone before the next step.
-6. **The dev bridge.** Actions > Dev build > Run workflow on master with **bridge** ticked. It stops unless step 5's new-id build is on the relay. The bridge goes to `dev/latest.json`, where old-id dev phones install it, and to the debug repository without becoming its latest. On each phone: **Move now**.
-7. **The first release of the new id.** Tag a master commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. `release.yml` signs it with the new key and pins `MOVE_FROM_CERTS`. It fails while that variable is missing.
-8. **The bridge release.** Actions > Bridge release > Run workflow on master, with a version above every tag so far, step 7's included. It checks the version against every tag and release, signs the old id with the old key, checks the APK's package, version and signer (`aapt2`, `apksigner` against `MOVE_FROM_CERTS`), and publishes it without marking it latest. The old app's updater finds it by its version and its `.apk.sha256`. On each phone: update, then **Move now**.
-9. **Later: close the move.** Once the old installs have moved, `gh variable set MOVE_WINDOW_CLOSED --body true --repo TypeGrain-SW/SmartAIKeyboard`. Releases then build without `MOVE_FROM_CERTS` and take no move.
+Merging the pull request is safe at any point, even before step 1: nothing signs or publishes a release on its own, and old-id phones keep their dev builds (step 8). But **push no `v*` tag and do not run Bridge release until steps 1 to 5 are done**: without the secrets and variables those runs fail, and with the old repository secrets still in place the keys are not yet split.
+
+**Already set up on GitHub (2026-12-15):**
+- Environment **`bridge`**: deployment rule, the branch `master` only. It is for the old key (`ANDROID_*`), and only `bridge-release.yml` names it.
+- Environment **`release`**: deployment rule, the tag pattern `v*` only. It is for the new key (`SIGNING_*`), and only `release.yml` names it.
+- Tag ruleset **"Version tags: admins only"** (id 29614917, active): only repository admins can create, move or delete `refs/tags/v*`.
+
+An environment's secrets reach only a job that names it and runs on a ref its rule allows. A workflow started by a tag runs the tagged commit's own YAML, so an edited workflow on a `v*` tag could name `release`. It could never name `bridge`, which takes master runs only, and only admins can push `v*` tags. `release.yml` also refuses a tag whose commit is not on master. The old and the new key are never in the same environment.
+
+1. **The old key into `bridge`.** For each of `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, run `gh secret set <NAME> --env bridge --repo TypeGrain-SW/SmartAIKeyboard`. It asks for the value (paste the one you have), so the value is never on the command line. Or use Settings > Environments > bridge > Add secret.
+2. **The new key into `release`.** Run `pwsh -File tools/make_signing_key.ps1` (PowerShell 7) and answer yes twice. It sets the four `SIGNING_*` secrets in the environment `release` and the repository variable `MOVE_TO_CERTS` (the new key's certificate SHA-256, public). Back the key up (the row above).
+3. **Delete the repository-level key secrets.** For each `ANDROID_*` and `SIGNING_*` secret that `gh secret list --repo TypeGrain-SW/SmartAIKeyboard` shows, run `gh secret delete <NAME> --repo TypeGrain-SW/SmartAIKeyboard`.
+4. **The old key's certificate.** Download the APK of the newest old release from GitHub Releases and run `keytool -printcert -jarfile Typegrain-<version>.apk`. Copy the `SHA256:` line's value, then run `gh variable set MOVE_FROM_CERTS --body <that value> --repo TypeGrain-SW/SmartAIKeyboard`. It is public too: anyone can read it from the APK. It is exactly one certificate; Bridge release refuses more.
+5. **Verify.** All of these must hold before any tag or bridge run:
+   - `gh api repos/TypeGrain-SW/SmartAIKeyboard/environments/bridge/deployment-branch-policies --jq '.branch_policies[] | [.type, .name]'` prints only `["branch","master"]`.
+   - The same for `environments/release` prints only `["tag","v*"]`.
+   - `gh api repos/TypeGrain-SW/SmartAIKeyboard/environments/bridge --jq .deployment_branch_policy` (and `.../release`) shows `"custom_branch_policies": true`.
+   - `gh secret list --repo TypeGrain-SW/SmartAIKeyboard` shows no `ANDROID_*` and no `SIGNING_*`.
+   - `gh secret list --env bridge --repo TypeGrain-SW/SmartAIKeyboard` shows the four `ANDROID_*`, and `--env release` shows the four `SIGNING_*`.
+   - `gh variable list --repo TypeGrain-SW/SmartAIKeyboard` shows `MOVE_FROM_CERTS` and `MOVE_TO_CERTS`.
+   - `gh api repos/TypeGrain-SW/SmartAIKeyboard/rulesets/29614917 --jq .enforcement` prints `active`.
+6. **The crash relay.** `cd server/crash-relay` and `npx wrangler deploy`. The new relay serves each app id's own newest dev build (`/v1/dev/latest-<id>`); the old one has only `/v1/dev/latest`, the old id's.
+7. **Merge**, if not merged yet. The automatic dev build now builds the new id.
+   - It goes to the relay as `dev/latest-com.typegrain.keyboard.json`. Old-id phones still read `dev/latest.json`, which keeps naming the last old-id build, so nothing changes for them yet.
+   - It goes to the debug repository **without** becoming its latest release, until step 9. Phones that update through a GitHub token read only the latest release, and an old-id phone's installer refuses a new-id APK.
+   - Such a phone (dev channel off) gets no bridge that way either: turn Debug mode on for it before the next step.
+   - A dev build published by hand with `tools/publish_dev.sh` before step 9 needs `DEV_NOT_LATEST=1` in its environment.
+8. **The dev bridge.** Actions > Dev build > Run workflow on master with **bridge** ticked. It stops unless a new-id build from step 7 is on the relay. The bridge goes to `dev/latest.json`, where old-id dev phones install it, and to the debug repository without becoming its latest. On each phone: **Move now**.
+9. **New-id dev builds become latest.** Once the old-id dev phones have moved, run `gh variable set DEV_NEW_ID_LATEST --body true --repo TypeGrain-SW/SmartAIKeyboard`. From the next dev build on, the newest new-id build is the debug repository's latest again, for phones with a token.
+10. **The first release of the new id.** Tag a master commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. `release.yml` signs it with the new key and pins `MOVE_FROM_CERTS`. It fails while that variable is missing, and when the APK's signer is not `MOVE_TO_CERTS`.
+11. **The bridge release.** Actions > Bridge release > Run workflow on master, with a version above every tag so far, step 10's included. A `-beta` suffix does not count: `v1.2.3-beta.1` and `v1.2.3` build the same versionCode. The workflow:
+    - checks the version against every tag and release;
+    - signs the old id with the old key;
+    - checks the APK's package and version (`aapt2`), and that its only signer is `MOVE_FROM_CERTS` (`apksigner`);
+    - publishes it without marking it latest.
+    The old app's updater finds it by its version and its `.apk.sha256`. On each phone: update, then **Move now**.
+12. **Later: close the move.** Once the old installs have moved, run `gh variable set MOVE_WINDOW_CLOSED --body true --repo TypeGrain-SW/SmartAIKeyboard`. Releases may then build without `MOVE_FROM_CERTS`, and take no move.
 
 ## App content (Policy > App content)
 

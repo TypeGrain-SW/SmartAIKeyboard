@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
 import java.util.concurrent.Executors
 
@@ -17,6 +18,11 @@ import java.util.concurrent.Executors
  * else ends it at once, with nothing changed, and answers the bridge why: RESULT_OK only when taken.
  */
 class MoveInActivity : Activity() {
+
+    /** The backup is being read and restored (main thread only): Back waits for the answer. */
+    @VisibleForTesting
+    internal var working = false
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,10 +39,12 @@ class MoveInActivity : Activity() {
             return
         }
         val app = applicationContext
+        working = true
         work.execute {
             val refusal = AppMove.refusal(app)
             val taken = if (refusal == null) runCatching { AppMove.takeOver(app, uri) } else null
             runOnUiThread {
+                working = false
                 when {
                     refusal == TakeOverRefusal.ALREADY_MOVED -> answer(AppMove.RESULT_ALREADY_MOVED, R.string.move_in_already)
                     refusal == TakeOverRefusal.IN_USE -> answer(AppMove.RESULT_IN_USE, R.string.move_in_has_words)
@@ -54,6 +62,17 @@ class MoveInActivity : Activity() {
         }
     }
 
+    /**
+     * Back is ignored while the backup is restored: leaving would answer RESULT_CANCELED, and the bridge
+     * would delete its backup and say "not taken", while the restore still finishes here. The restore
+     * takes seconds; the answer then ends this screen.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (!working) super.onBackPressed()
+    }
+
     /** Ends with [result] for the bridge and [message] for the user; nothing was changed. */
     private fun answer(result: Int, @StringRes message: Int) {
         Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
@@ -61,8 +80,11 @@ class MoveInActivity : Activity() {
         finish()
     }
 
-    private companion object {
-        const val TAG = "MoveIn"
-        val work = Executors.newSingleThreadExecutor { r -> Thread(r, "move-in").apply { isDaemon = true } }
+    internal companion object {
+        private const val TAG = "MoveIn"
+
+        /** The restore's thread, one at a time. */
+        @VisibleForTesting
+        internal val work = Executors.newSingleThreadExecutor { r -> Thread(r, "move-in").apply { isDaemon = true } }
     }
 }

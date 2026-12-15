@@ -149,8 +149,10 @@ jobs:
           GH_TOKEN: ${{ secrets.DEBUG_REPO_TOKEN }}
           CODE: ${{ steps.version.outputs.code }}
           NAME: ${{ steps.version.outputs.name }}
-          # The old id's bridge is never latest: phones with the new id read releases/latest (#456).
-          DEV_NOT_LATEST: ${{ inputs.bridge && '1' || '' }}
+          # Phones that update with a GitHub token read releases/latest, and install only their own app
+          # id (#456). The old id's bridge is never latest; new-id builds become latest only once the
+          # variable DEV_NEW_ID_LATEST is true, after the old-id phones moved (console-checklist.md).
+          DEV_NOT_LATEST: ${{ (inputs.bridge || vars.DEV_NEW_ID_LATEST != 'true') && '1' || '' }}
         run: |
           apk="Typegrain-$NAME.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"

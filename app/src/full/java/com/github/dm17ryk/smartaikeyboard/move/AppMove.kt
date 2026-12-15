@@ -341,6 +341,8 @@ object AppMove {
     /** The keyboard hid, in the bridge: a reminder of the move, at most once a day, until it is done. */
     fun onKeyboardHidden(context: Context) {
         val app = context.applicationContext
+        // A backup left by a hand-over nobody answered goes even if Settings is never opened again.
+        settleHandOver(app)
         val prefs = MovePrefs(app)
         val kind = prefs.status?.kind
         if (kind == MoveStatus.Kind.HANDED_OVER || kind == MoveStatus.Kind.ALREADY_MOVED) return
@@ -406,6 +408,7 @@ object AppMove {
                     // For a result, so that Android tells the new app which app started it (getCallingPackage).
                     activity.startActivityForResult(intent, REQUEST_HAND_OVER)
                     prefs.requested = false
+                    prefs.handOverAt = System.currentTimeMillis()
                     // Not "handed over" yet: only the new app's RESULT_OK says so (onActivityResult).
                     prefs.status = MoveStatus(MoveStatus.Kind.HANDING_OVER)
                     log(app, "handing_over")
@@ -446,14 +449,18 @@ object AppMove {
     }
 
     /**
-     * Settings came back in the bridge: a hand-over that got no answer (the bridge's process was stopped,
-     * or the result lost) did not happen; and no answered hand-over keeps its backup.
+     * Settings came back in the bridge, or the keyboard hid: no answered hand-over keeps its backup. A
+     * hand-over with no answer yet (the bridge's process was stopped and started again while the new app
+     * had its screen) may still be read and answered, so it is called not taken, and its backup deleted,
+     * only once it had [MoveHandOver.ANSWER_WAIT_MS] to answer. An answer that comes later still counts
+     * ([onActivityResult]). Nothing is touched while a hand-over is being prepared (Move now tapped).
      */
-    private fun settleHandOver(context: Context) {
+    @VisibleForTesting
+    internal fun settleHandOver(context: Context, now: Long = System.currentTimeMillis()) {
         val prefs = MovePrefs(context)
+        if (handing.get() || prefs.requested) return // its backup is being made, or about to be
         when (prefs.status?.kind) {
-            MoveStatus.Kind.HANDING_OVER -> if (!handing.get()) {
-                // onActivityResult comes before onResume: none came, so the new app never answered.
+            MoveStatus.Kind.HANDING_OVER -> if (MoveHandOver.unanswered(prefs.handOverAt, now)) {
                 deleteBackup(context)
                 prefs.status = MoveStatus(MoveStatus.Kind.NOT_TAKEN)
                 log(context, "not_taken")

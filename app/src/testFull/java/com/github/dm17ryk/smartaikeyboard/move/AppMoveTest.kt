@@ -48,6 +48,8 @@ import org.robolectric.shadow.api.Shadow
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The move to the new application id on Android's side (#456): the bridge alone shows the move, its
@@ -199,6 +201,28 @@ class AppMoveTest {
     }
 
     @Test
+    fun `Back while the backup is restored waits, and the answer is still RESULT_OK`() {
+        handOff(backupWithWords())
+        // Hold the restore's thread, so the screen is caught while it restores.
+        val hold = CountDownLatch(1)
+        MoveInActivity.work.execute { hold.await(10, TimeUnit.SECONDS) }
+        val intent = Intent(app, MoveInActivity::class.java).setDataAndType(oldAddress, "application/zip")
+        val controller = Robolectric.buildActivity(MoveInActivity::class.java, intent)
+        shadowOf(controller.get()).setCallingPackage(old)
+        val activity = controller.setup().get()
+        assertTrue(activity.working)
+
+        @Suppress("DEPRECATION")
+        activity.onBackPressed()
+        assertFalse("Back does not leave while restoring", activity.isFinishing)
+
+        hold.countDown()
+        awaitMain { activity.isFinishing }
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(old, MovePrefs(app).movedFrom)
+    }
+
+    @Test
     fun `a backup that cannot be read changes nothing and answers RESULT_CANCELED`() {
         handOff(backupWithWords())
         AppMove.backupFile(app).writeText("not a zip")
@@ -272,10 +296,22 @@ class AppMoveTest {
         assertEquals(MoveStatus.Kind.HANDING_OVER, MovePrefs(app).status?.kind)
         assertTrue(AppMove.backupFile(app).isFile)
 
-        // No answer came (the bridge's process was stopped): back on the screen, it did not happen.
+        // No answer yet (the bridge's process was stopped): back on the screen, the new app may still be
+        // reading the backup, so it stays until the answer, or until the wait is over.
         AppMove.onSettingsResumed(activity)
+        assertEquals(MoveStatus.Kind.HANDING_OVER, MovePrefs(app).status?.kind)
+        assertTrue("still there for the new app to read", AppMove.backupFile(app).isFile)
+        val startedAt = MovePrefs(app).handOverAt
+        assertTrue(startedAt > 0L)
+        AppMove.settleHandOver(app, now = startedAt + MoveHandOver.ANSWER_WAIT_MS - 1)
+        assertTrue(AppMove.backupFile(app).isFile)
+        AppMove.settleHandOver(app, now = startedAt + MoveHandOver.ANSWER_WAIT_MS)
         assertEquals(MoveStatus.Kind.NOT_TAKEN, MovePrefs(app).status?.kind)
         assertFalse(AppMove.backupFile(app).exists())
+
+        // An answer after the wait still counts: a late RESULT_OK is never lost.
+        AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, Activity.RESULT_OK)
+        assertEquals(MoveStatus.Kind.HANDED_OVER, MovePrefs(app).status?.kind)
 
         AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, AppMove.RESULT_ALREADY_MOVED)
         assertEquals(app.getString(R.string.move_already_moved), AppMove.statusText(app))

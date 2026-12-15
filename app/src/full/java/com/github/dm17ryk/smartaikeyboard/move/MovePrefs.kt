@@ -59,6 +59,11 @@ class MovePrefs(context: Context) {
         }
         set(v) = prefs.edit().putString(KEY_STATUS, v?.kind?.name).putString(KEY_STATUS_DETAIL, v?.detail).apply()
 
+    /** When the backup last went to the new app's screen (the bridge), 0 when never. */
+    var handOverAt: Long
+        get() = prefs.getLong(KEY_HAND_OVER_AT, 0L)
+        set(v) = prefs.edit().putLong(KEY_HAND_OVER_AT, v).apply()
+
     var lastNoticeAt: Long
         get() = prefs.getLong(KEY_NOTICE_AT, 0L)
         set(v) = prefs.edit().putLong(KEY_NOTICE_AT, v).apply()
@@ -78,6 +83,7 @@ class MovePrefs(context: Context) {
         private const val KEY_STATUS = "status"
         private const val KEY_STATUS_DETAIL = "status_detail"
         private const val KEY_NOTICE_AT = "notice_at"
+        private const val KEY_HAND_OVER_AT = "hand_over_at"
         private const val KEY_MOVED_FROM = "moved_from"
         private const val KEY_MOVED_AT = "moved_at"
     }
