@@ -85,6 +85,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     /** Back from a page to the page it was opened from, or to the home list. */
     private fun goBack() {
+        // Leaving the step (Back, its Skip or Done) leaves the typing logs' card (#455) too: shown
+        // once, it never shows again. Opening the feedback form from the step is not leaving it.
+        if (page == SettingsPage.HELP_US) FirstRunHelp.logsOffer(this).markDone()
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)

@@ -205,8 +205,10 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
     fun settings() {
         applyScreen(case.device, case.look)
         val app = ApplicationProvider.getApplicationContext<Context>()
-        // The first-run step must not take over the page an image is meant to show.
+        // The first-run step must not take over the page an image is meant to show. Its typing logs' card
+        // (#455) has its own images (FirstRunLogsScreenshotTest): here the step is as Help & feedback opens it later.
         FirstRunHelp.step(app).markShown()
+        FirstRunHelp.logsOffer(app).markDone()
         if (case.screen.crash) CrashCatcher.store(app).save(CRASH)
         case.screen.mode?.let { StylePrefs.save(app, KeyboardStyle(themeMode = it)) }
         case.screen.style?.let { StylePrefs.save(app, it) }

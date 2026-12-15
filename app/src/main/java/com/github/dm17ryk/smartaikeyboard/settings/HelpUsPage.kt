@@ -15,6 +15,7 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
@@ -29,6 +30,8 @@ import com.google.android.material.button.MaterialButton
  *
  * It turns nothing on. Turn it on opens the crash card's switch and points it out ([Highlight]); the
  * switch still asks for its consent. In a build without a crash relay only the feedback part shows.
+ * At the end, once, the typing logs' card ([typingLogsOfferPart], #455), whose Turn on asks the logs'
+ * own consents.
  *
  * In a wide window (values-w600dp) the content keeps a readable width, centred. On a tablet
  * (values-sw600dp) the pictures go beside the crash text; on a phone on its side they stay above it,
@@ -41,15 +44,22 @@ fun helpUsPage(host: SettingsHost): PageContent {
     FirstRunHelp.step(ctx).markShown()
     val twoColumns = ctx.resources.getBoolean(R.bool.help_step_two_columns)
     val leave = { ctx.onBackPressedDispatcher.onBackPressed() }
+    val logsOffered = FirstRunHelp.logsOffer(ctx).shouldShow(RelayLogs.available, RelayLogs.statsOn(ctx))
+    val sections = HelpSection.of(CrashRelay.available, logsOffered)
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         addView(ctx.textButton(ctx.getString(R.string.help_us_skip), leave), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             gravity = Gravity.END
         })
-        addView(ctx.bodyText(ctx.getString(R.string.help_us_intro)))
-        HelpSection.of(CrashRelay.available).forEach { section ->
+        // "Both ways below" fits crash reports and feedback; with the typing logs' card there are three.
+        val intro = if (HelpSection.TYPING_LOGS in sections) R.string.help_us_intro_logs else R.string.help_us_intro
+        addView(ctx.bodyText(ctx.getString(intro)))
+        sections.forEach { section ->
             when (section) {
                 HelpSection.CRASH_REPORTS -> addView(crashReportsPart(host, twoColumns))
                 HelpSection.FEEDBACK -> addView(feedbackPart(host))
+                HelpSection.TYPING_LOGS -> addView(typingLogsOfferPart(host), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = ctx.dp(16)
+                })
             }
         }
         addView(ctx.button(ctx.getString(R.string.help_us_done), leave), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
@@ -170,14 +180,14 @@ private fun feedbackNote(ctx: Context): String =
     ctx.getString(FeedbackTarget.of(FeedbackRelay.available).rowsNote)
 
 /** Plain text at reading size. */
-private fun Context.bodyText(text: String) = TextView(this).apply {
+internal fun Context.bodyText(text: String) = TextView(this).apply {
     this.text = text
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     setPadding(0, dp(4), 0, dp(8))
 }
 
-/** A button without a frame, for Skip. */
-private fun Context.textButton(text: String, onClick: () -> Unit) =
+/** A button without a frame, for Skip and Not now. */
+internal fun Context.textButton(text: String, onClick: () -> Unit) =
     MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
         this.text = text
         setOnClickListener { onClick() }
