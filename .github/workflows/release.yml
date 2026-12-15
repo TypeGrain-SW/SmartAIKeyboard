@@ -87,7 +87,8 @@ jobs:
           CLOSED: ${{ vars.MOVE_WINDOW_CLOSED }}
         run: |
           if [[ -z "$FROM" ]]; then
-            if [[ "$CLOSED" == true ]]; then
+            # Any case, as GitHub's own comparison in "Check the signer" below: true, True, TRUE.
+            if [[ "${CLOSED,,}" == true ]]; then
               echo "::notice::The move is closed (MOVE_WINDOW_CLOSED): this release takes no move from the old app"
             else
               echo "::error::Variable MOVE_FROM_CERTS not set: the old app's certificate SHA-256 (docs/play-listing/console-checklist.md). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1

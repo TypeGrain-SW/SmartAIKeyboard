@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.move
 
 import android.app.Activity
+import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
@@ -267,10 +269,15 @@ class AppMoveTest {
             assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
             assertFalse(activity.working)
 
-            // The restore then finishes: its answer is not sent again over the watchdog's.
+            assertEquals(app.getString(R.string.move_in_failed), ShadowToast.getTextOfLatestToast())
+
+            // The restore then finishes: its answer is not sent again over the watchdog's, and no screen
+            // opens from the background; only the "moved" toast says the words arrived.
             hold.countDown()
-            awaitMain { MovePrefs(app).movedFrom != null }
+            awaitMain { ShadowToast.getTextOfLatestToast() == app.getString(R.string.move_done) }
+            assertEquals(old, MovePrefs(app).movedFrom)
             assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+            assertNull("no activity started", shadowOf(app as Application).nextStartedActivity)
         } finally {
             hold.countDown()
         }

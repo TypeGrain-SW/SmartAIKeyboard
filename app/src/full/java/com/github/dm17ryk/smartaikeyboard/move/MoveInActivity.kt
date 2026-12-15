@@ -72,9 +72,10 @@ class MoveInActivity : ComponentActivity() {
                         AppMove.arrived(this)
                         finish()
                     } else {
-                        // Taken after the watchdog answered: the words are here, so this app still opens.
+                        // Taken after the watchdog answered: the words are here, and the user is back in
+                        // the old app. Only a toast says so; no screen opens from the background.
                         Log.w(TAG, "hand-off taken after the bridge was answered")
-                        AppMove.arrived(app)
+                        Toast.makeText(app, R.string.move_done, Toast.LENGTH_LONG).show()
                     }
                     else -> {
                         Log.w(TAG, "hand-off not taken", taken?.exceptionOrNull())
