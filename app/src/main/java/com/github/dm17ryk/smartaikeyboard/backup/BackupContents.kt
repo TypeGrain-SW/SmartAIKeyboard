@@ -148,11 +148,13 @@ object BackupContents {
     /**
      * What the move to the new application id carries on top of a backup (#456). The move stays on one
      * phone, from the old app to the new one, so this phone's own settings, which a backup file leaves
-     * out, go along: the random id of its logs, the consents to send crash reports and typing logs (the
-     * same person gave them, for the same keyboard), Debug mode on or off, the first-run steps' answers (the help
-     * step and the typing logs' step) and Beta versions. Still never: the tokens (GitHub, Hugging Face), the models and their downloads,
-     * crash reports, logs, and the move's own state. The format stays format 1: these are more settings
-     * files, which a restore from a file skips ([schema] does not know them), and only [moveSchema] reads.
+     * out, go along: the random id of its logs, the crash report and typing stats switches (the same
+     * person turned them on, for the same keyboard), Debug mode on or off, the first-run steps' answers
+     * (the help step and the typing logs' step) and Beta versions. Still never: the consents to send
+     * words and Debug mode's full log (the new app asks again: words are sent only after a fresh yes in
+     * it), the tokens (GitHub, Hugging Face), the models and their downloads, crash reports, logs, and
+     * the move's own state. The format stays format 1: these are more settings files, which a restore
+     * from a file skips ([schema] does not know them), and only [moveSchema] reads.
      */
     val moveExtras: Map<String, Include> = mapOf(
         InstallId.FILE to Include(mapOf(InstallId.KEY to STRING)),
@@ -163,8 +165,8 @@ object BackupContents {
                 RelayPrefs.KEY_AUTO_SEND_SINCE to PrefType.LONG,
                 RelayPrefs.KEY_LOGS_AUTO_SEND to BOOLEAN,
                 RelayPrefs.KEY_LOGS_WORDS to BOOLEAN,
-                RelayPrefs.KEY_LOGS_FULL_CONSENT to INT,
-                RelayPrefs.KEY_LOGS_WORDS_CONSENT to INT,
+                // Not the consents to send words (KEY_LOGS_WORDS_CONSENT) or Debug mode's full log
+                // (KEY_LOGS_FULL_CONSENT): the new app asks for them again before it sends any word.
             ),
         ),
         DebugPrefs.FILE to Include(mapOf(DebugPrefs.KEY_ENABLED to BOOLEAN)),
@@ -197,6 +199,19 @@ object BackupContents {
         words = store.wordFiles(WORDS_DIR),
         learned = store.wordFiles(LEARNED_DIR),
     )
+
+    /**
+     * Whether [store] has words of its own that a restore would replace (#456): a saved or removed
+     * word, anything learned from typing, or a Never suggest word. Settings do not count: a fresh
+     * install writes some at its first start.
+     */
+    fun hasOwnWords(store: BackupStore): Boolean =
+        store.wordFiles(WORDS_DIR).values.any { text -> LearnedWords.parse(text).let { it.size + it.removedSize > 0 } } ||
+            store.wordFiles(LEARNED_DIR).values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) } } ||
+            !(store.prefs(NeverSuggest.FILE)[NeverSuggest.KEY_WORDS] as? String).isNullOrBlank()
+
+    /** A word line of a learned model's file (PersonalModel.save). */
+    private const val LEARNED_WORD = "w\t"
 
     /**
      * A checked restore of [data], nothing changed yet: each language's words and learned model read

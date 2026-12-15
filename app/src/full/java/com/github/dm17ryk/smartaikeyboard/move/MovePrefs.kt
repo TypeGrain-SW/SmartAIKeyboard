@@ -18,9 +18,23 @@ data class MoveStatus(val kind: Kind, val detail: String = "") {
         INSTALLING,
         /** Android did not install it; [detail] is its message. */
         INSTALL_FAILED,
+        /**
+         * The new app is installed but not signed with a pinned certificate: someone else's build. On
+         * Android 7 to 8.1 the downloaded file's signer cannot be read before the install, so only the
+         * installed app's is checked; nothing is ever handed to it.
+         */
+        WRONG_SIGNER,
         /** The backup could not be made or handed to the new app; [detail] says why. */
         HAND_OVER_FAILED,
-        /** The backup went to the new app. */
+        /** The new app's screen is open with the backup; its answer is awaited. */
+        HANDING_OVER,
+        /** The new app did not take the backup (it failed, or was left before it answered). */
+        NOT_TAKEN,
+        /** The new app refused: it already took the words and settings of an earlier move. */
+        ALREADY_MOVED,
+        /** The new app refused: it has words of its own, which a move would replace. */
+        NEW_APP_IN_USE,
+        /** The new app took the backup (it answered RESULT_OK). */
         HANDED_OVER,
     }
 }

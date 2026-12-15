@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -265,6 +266,18 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun onResume() {
         super.onResume()
         Distribution.onSettingsResumed(this)
+    }
+
+    /**
+     * The bridge's hand-over (#456) is started with startActivityForResult, so that Android names the
+     * bridge to the new app (getCallingPackage), which the Activity Result API does not offer; its answer
+     * comes here. The registered contracts are dispatched by super first.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Distribution.onActivityResult(this, requestCode, resultCode)
     }
 
     override fun onStop() {

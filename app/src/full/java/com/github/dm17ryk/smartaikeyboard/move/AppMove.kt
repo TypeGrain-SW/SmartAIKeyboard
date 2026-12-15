@@ -109,9 +109,16 @@ object AppMove {
     private const val API = "https://api.github.com/repos/${ReleaseUpdates.REPO}"
     private const val MAX_APK_BYTES = 512L * 1024 * 1024
     private const val MAX_CHECKSUM_BYTES = 4 * 1024
-    private const val REQUEST_HAND_OVER = 456
+    @VisibleForTesting
+    internal const val REQUEST_HAND_OVER = 456
     private const val NOTIFICATION_ID = 456
     private const val CHANNEL = "updates"
+
+    /** [MoveInActivity]'s answer when this app already took an earlier move's backup. */
+    const val RESULT_ALREADY_MOVED = Activity.RESULT_FIRST_USER + 1
+
+    /** [MoveInActivity]'s answer when this app has words of its own, which the backup would replace. */
+    const val RESULT_IN_USE = Activity.RESULT_FIRST_USER + 2
 
     /** In place of this build's role, for tests only (tests run as the new id). */
     @VisibleForTesting
@@ -175,9 +182,15 @@ object AppMove {
         return pm.getPackageArchiveInfo(apk.path, 0)?.packageName to null
     }
 
-    fun installed(context: Context, pkg: String): Boolean = signers(context.packageManager, pkg) != null
+    /** Whether [pkg] is installed: no signing certificates read, so cheap enough for the main thread. */
+    fun installed(context: Context, pkg: String): Boolean = try {
+        context.packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
 
-    /** The new app is installed and signed with a pinned certificate: the backup may go to it. */
+    /** The new app is installed and signed with a pinned certificate: the backup may go to it. Off the main thread. */
     private fun newAppReady(context: Context): Boolean =
         signers(context.packageManager, BuildConfig.NEW_APP_ID)?.let { CertPins.matches(it, toPins) } == true
 
@@ -193,47 +206,59 @@ object AppMove {
         val prefs = MovePrefs(app)
         prefs.requested = true
         prefs.status = null
+        deleteBackup(app) // a fresh start: the hand-over writes a new one
         if (newAppReady(app)) {
             log(app, "ready")
             return // the hand-over follows on the screen (UpdateWork tells the card)
         }
-        if (toPins.isEmpty()) {
-            prefs.status = MoveStatus(MoveStatus.Kind.NO_PINS)
-            log(app, "no_pins")
-            return
-        }
+        if (toPins.isEmpty()) return stop(app, MoveStatus(MoveStatus.Kind.NO_PINS))
+        // Someone else's build under the new id: Android would not install ours over it, and nothing goes to it.
+        if (installed(app, BuildConfig.NEW_APP_ID)) return stop(app, MoveStatus(MoveStatus.Kind.WRONG_SIGNER))
         val apk = File(app.cacheDir, APK_FILE)
         val http = GithubHttp(token = null)
         try {
             val failed = if (BuildConfig.DEBUG) fromRelay(http, apk) else fromRelease(app, http, apk)
             if (failed != null) {
                 apk.delete()
-                prefs.status = failed
-                log(app, failed.kind.name.lowercase())
-                return
+                return stop(app, failed)
             }
             val (pkg, signers) = archive(app.packageManager, apk)
             if (!MoveDownload.acceptable(pkg, signers, BuildConfig.NEW_APP_ID, toPins)) {
                 apk.delete()
-                prefs.status = MoveStatus(MoveStatus.Kind.CHECK_FAILED)
-                log(app, "wrong_app")
-                return
+                return stop(app, MoveStatus(MoveStatus.Kind.CHECK_FAILED), "wrong_app")
             }
-            prefs.status = MoveStatus(MoveStatus.Kind.INSTALLING)
-            log(app, "installing")
-            ApkInstaller.install(app, apk, ApkInstaller.Channel.MOVE, BuildConfig.NEW_APP_ID)
         } catch (e: IOException) {
             Log.w(TAG, "download failed", e)
             apk.delete()
-            prefs.status = MoveStatus(MoveStatus.Kind.DOWNLOAD_FAILED, e.message.orEmpty())
-            log(app, "download_failed")
-        } catch (e: SecurityException) {
-            prefs.status = MoveStatus(MoveStatus.Kind.INSTALL_FAILED, e.message.orEmpty())
-            log(app, "install_failed")
+            return stop(app, MoveStatus(MoveStatus.Kind.DOWNLOAD_FAILED, e.message.orEmpty()))
         } catch (e: org.json.JSONException) {
-            prefs.status = MoveStatus(MoveStatus.Kind.DOWNLOAD_FAILED, e.message.orEmpty())
-            log(app, "download_failed")
+            apk.delete()
+            return stop(app, MoveStatus(MoveStatus.Kind.DOWNLOAD_FAILED, e.message.orEmpty()))
         }
+        prefs.status = MoveStatus(MoveStatus.Kind.INSTALLING)
+        log(app, "installing")
+        try {
+            ApkInstaller.install(app, apk, ApkInstaller.Channel.MOVE, BuildConfig.NEW_APP_ID)
+        } catch (e: IOException) {
+            installFailed(app, apk, e)
+        } catch (e: RuntimeException) {
+            // createSession and commit throw IllegalStateException, SecurityException and the like.
+            installFailed(app, apk, e)
+        }
+    }
+
+    private fun installFailed(app: Context, apk: File, e: Exception) {
+        Log.w(TAG, "install failed", e)
+        apk.delete()
+        stop(app, MoveStatus(MoveStatus.Kind.INSTALL_FAILED, e.message ?: e.javaClass.simpleName))
+    }
+
+    /** The move stopped at [status]: only a fresh Move now tries again, so nothing retries in a loop. */
+    private fun stop(app: Context, status: MoveStatus, result: String = status.kind.name.lowercase()) {
+        val prefs = MovePrefs(app)
+        prefs.requested = false
+        prefs.status = status
+        log(app, result)
     }
 
     /** The new id's newest release into [apk], checked against its `.sha256sum`; null when it is in, else why not. */
@@ -249,15 +274,20 @@ object AppMove {
         else MoveStatus(MoveStatus.Kind.CHECK_FAILED)
     }
 
-    /** A dev bridge: the relay's newest dev build (#338) into [apk], checked against its size and SHA-256. */
+    /**
+     * A dev bridge: the relay's newest dev build of the new id (#338, its own slot) into [apk], checked
+     * against its size and SHA-256.
+     */
     private fun fromRelay(http: GithubHttp, apk: File): MoveStatus? {
-        val latest = DevChannel.latestUrl(CrashRelay.url).ifEmpty { return MoveStatus(MoveStatus.Kind.NOT_FOUND) }
+        val latest = DevChannel.latestUrl(CrashRelay.url, BuildConfig.NEW_APP_ID, BuildConfig.OLD_APP_ID)
+            .ifEmpty { return MoveStatus(MoveStatus.Kind.NOT_FOUND) }
         val (code, text) = http.request("GET", latest)
         val build = when (val answer = DevChannel.answerOf(code, text)) {
             is DevLatest.Found -> answer.build
             is DevLatest.Failed -> return MoveStatus(MoveStatus.Kind.DOWNLOAD_FAILED, answer.reason)
             else -> return MoveStatus(MoveStatus.Kind.NOT_FOUND)
         }
+        if (!DevChannel.isFor(build, BuildConfig.NEW_APP_ID)) return MoveStatus(MoveStatus.Kind.NOT_FOUND)
         val url = DevChannel.apkUrl(latest, build) ?: return MoveStatus(MoveStatus.Kind.NOT_FOUND)
         http.download(url, apk, build.size)
         return if (DevChannel.verify(apk, build) == ApkChecksum.Verdict.OK) null else MoveStatus(MoveStatus.Kind.CHECK_FAILED)
@@ -265,14 +295,16 @@ object AppMove {
 
     /** Android's installer answered for the new app (InstallResultReceiver). */
     internal fun installResult(context: Context, success: Boolean, message: String) {
-        val prefs = MovePrefs(context)
-        if (success) {
-            prefs.status = null // installed: the hand-over follows when Settings is on the screen
-            log(context, "installed")
-        } else {
-            prefs.requested = false
-            prefs.status = MoveStatus(MoveStatus.Kind.INSTALL_FAILED, message)
-            log(context, "install_failed")
+        when {
+            // Installed and signed with a pinned key: the hand-over follows when Settings is on the screen.
+            success && newAppReady(context) -> {
+                MovePrefs(context).status = null
+                log(context, "installed")
+            }
+            // Android 7 to 8.1 cannot read a file's signer before the install (archive): the installed
+            // app is checked instead, and nothing goes to someone else's build.
+            success -> stop(context, MoveStatus(MoveStatus.Kind.WRONG_SIGNER))
+            else -> stop(context, MoveStatus(MoveStatus.Kind.INSTALL_FAILED, message))
         }
         File(context.cacheDir, APK_FILE).delete()
         UpdateWork.changed()
@@ -283,15 +315,22 @@ object AppMove {
         if (UpdateWork.running == UpdateWork.Kind.MOVE) return context.getString(R.string.move_downloading)
         val prefs = MovePrefs(context)
         val status = prefs.status
-        val ready = (status == null || status.kind == MoveStatus.Kind.INSTALLING) && prefs.requested && newAppReady(context)
+        // Installed (a cheap look; its signer was checked when it installed, and is again before the hand-over).
+        val ready = (status == null || status.kind == MoveStatus.Kind.INSTALLING) && prefs.requested &&
+            installed(context, BuildConfig.NEW_APP_ID)
         if (ready) return context.getString(R.string.move_handing_over)
         status ?: return null
         val reason = when (status.kind) {
             MoveStatus.Kind.INSTALLING -> return context.getString(R.string.move_installing)
+            MoveStatus.Kind.HANDING_OVER -> return context.getString(R.string.move_handing_over)
             MoveStatus.Kind.HANDED_OVER -> return context.getString(R.string.move_handed_over)
+            MoveStatus.Kind.ALREADY_MOVED -> return context.getString(R.string.move_already_moved)
+            MoveStatus.Kind.NEW_APP_IN_USE -> return context.getString(R.string.move_new_app_in_use)
             MoveStatus.Kind.NOT_FOUND -> context.getString(R.string.move_failed_not_found)
             MoveStatus.Kind.CHECK_FAILED -> context.getString(R.string.move_failed_check)
             MoveStatus.Kind.NO_PINS -> context.getString(R.string.move_failed_no_pins)
+            MoveStatus.Kind.WRONG_SIGNER -> context.getString(R.string.move_failed_signer)
+            MoveStatus.Kind.NOT_TAKEN -> context.getString(R.string.move_failed_not_taken)
             MoveStatus.Kind.DOWNLOAD_FAILED -> context.getString(R.string.move_failed_download, status.detail)
             MoveStatus.Kind.INSTALL_FAILED -> context.getString(R.string.move_failed_install, status.detail)
             MoveStatus.Kind.HAND_OVER_FAILED -> context.getString(R.string.move_failed_hand_over, status.detail)
@@ -303,7 +342,8 @@ object AppMove {
     fun onKeyboardHidden(context: Context) {
         val app = context.applicationContext
         val prefs = MovePrefs(app)
-        if (prefs.status?.kind == MoveStatus.Kind.HANDED_OVER) return
+        val kind = prefs.status?.kind
+        if (kind == MoveStatus.Kind.HANDED_OVER || kind == MoveStatus.Kind.ALREADY_MOVED) return
         val now = System.currentTimeMillis()
         if (!UpdateThrottle.due(now, prefs.lastNoticeAt)) return
         prefs.lastNoticeAt = now
@@ -334,26 +374,30 @@ object AppMove {
 
     /**
      * The bridge hands its backup to the new app when Move now was tapped and the new app is in, with
-     * a pinned certificate. [activity] is on the screen: the new app's screen opens from it.
+     * a pinned certificate. [activity] is on the screen: the new app's screen opens from it, for a
+     * result ([onActivityResult]). A failure stops the move ([stop]): only a fresh Move now tries again.
      */
     fun handOverIfReady(activity: Activity) {
         if (!isBridge || activity.isFinishing) return
         val app = activity.applicationContext
         val prefs = MovePrefs(app)
-        if (!prefs.requested || UpdateWork.running == UpdateWork.Kind.MOVE || !newAppReady(app)) return
+        if (!prefs.requested || UpdateWork.running == UpdateWork.Kind.MOVE) return
         if (!handing.compareAndSet(false, true)) return
         worker.execute {
-            // Made now, not at Move now: the words typed while the new app installed go along.
-            val made = runCatching { writeBackup(app) }
+            // Off the main thread: the signing lookup, then the backup, made now and not at Move now, so
+            // the words typed while the new app installed go along.
+            val made = if (newAppReady(app)) runCatching { writeBackup(app) } else null
             activity.runOnUiThread {
                 handing.set(false)
+                made ?: return@runOnUiThread // not installed yet: installResult tells the card
                 val uri = made.getOrElse { e ->
-                    Log.w(TAG, "backup failed", e)
-                    prefs.status = MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message.orEmpty())
-                    UpdateWork.changed()
+                    handOverFailed(app, e)
                     return@runOnUiThread
                 }
-                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                if (activity.isFinishing || activity.isDestroyed) {
+                    deleteBackup(app) // the next Settings on the screen makes it again
+                    return@runOnUiThread
+                }
                 val intent = Intent()
                     .setClassName(BuildConfig.NEW_APP_ID, IN_ACTIVITY)
                     .setDataAndType(uri, "application/zip")
@@ -362,18 +406,72 @@ object AppMove {
                     // For a result, so that Android tells the new app which app started it (getCallingPackage).
                     activity.startActivityForResult(intent, REQUEST_HAND_OVER)
                     prefs.requested = false
-                    prefs.status = MoveStatus(MoveStatus.Kind.HANDED_OVER)
-                    log(app, "handed_over")
+                    // Not "handed over" yet: only the new app's RESULT_OK says so (onActivityResult).
+                    prefs.status = MoveStatus(MoveStatus.Kind.HANDING_OVER)
+                    log(app, "handing_over")
                 } catch (e: ActivityNotFoundException) {
-                    prefs.status = MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message.orEmpty())
+                    handOverFailed(app, e) // the new app has no MoveInActivity (a Play install)
+                } catch (e: SecurityException) {
+                    handOverFailed(app, e)
                 }
                 UpdateWork.changed()
             }
         }
     }
 
+    private fun handOverFailed(app: Context, e: Throwable) {
+        Log.w(TAG, "hand-over failed", e)
+        deleteBackup(app)
+        stop(app, MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, e.message ?: e.javaClass.simpleName))
+        UpdateWork.changed()
+    }
+
+    /**
+     * The new app's answer to the hand-over (Settings' onActivityResult): taken only with RESULT_OK.
+     * The backup, the words in plain text, is deleted whatever the answer. False for another request.
+     */
+    fun onActivityResult(context: Context, requestCode: Int, resultCode: Int): Boolean {
+        if (!isBridge || requestCode != REQUEST_HAND_OVER) return false
+        deleteBackup(context)
+        val kind = when (resultCode) {
+            Activity.RESULT_OK -> MoveStatus.Kind.HANDED_OVER
+            RESULT_ALREADY_MOVED -> MoveStatus.Kind.ALREADY_MOVED
+            RESULT_IN_USE -> MoveStatus.Kind.NEW_APP_IN_USE
+            else -> MoveStatus.Kind.NOT_TAKEN
+        }
+        MovePrefs(context).status = MoveStatus(kind)
+        log(context, kind.name.lowercase())
+        UpdateWork.changed()
+        return true
+    }
+
+    /**
+     * Settings came back in the bridge: a hand-over that got no answer (the bridge's process was stopped,
+     * or the result lost) did not happen; and no answered hand-over keeps its backup.
+     */
+    private fun settleHandOver(context: Context) {
+        val prefs = MovePrefs(context)
+        when (prefs.status?.kind) {
+            MoveStatus.Kind.HANDING_OVER -> if (!handing.get()) {
+                // onActivityResult comes before onResume: none came, so the new app never answered.
+                deleteBackup(context)
+                prefs.status = MoveStatus(MoveStatus.Kind.NOT_TAKEN)
+                log(context, "not_taken")
+                UpdateWork.changed()
+            }
+            null, MoveStatus.Kind.INSTALLING -> Unit // a hand-over may still follow
+            else -> deleteBackup(context)
+        }
+    }
+
     /** Where the bridge keeps the move's backup: files/move, private to the app. */
     internal fun backupFile(context: Context): File = File(File(context.filesDir, MOVE_DIR), MOVE_FILE)
+
+    /** The backup holds the words in plain text: it lives only from the hand-over to the new app's answer. */
+    private fun deleteBackup(context: Context) {
+        val file = backupFile(context)
+        if (file.exists() && !file.delete()) Log.w(TAG, "cannot delete the move's backup")
+    }
 
     /** The move's backup, with [BackupContents.moveExtras], in [backupFile]; its content address ([MoveFileProvider]). */
     @VisibleForTesting
@@ -396,6 +494,18 @@ object AppMove {
             ?.let { context.packageManager.resolveContentProvider(authority, 0)?.packageName }
         return MoveSender.check(caller, BuildConfig.OLD_APP_ID, fromPins, owner) { signers(context.packageManager, it) }
     }
+
+    /**
+     * Why this app does not take a move's backup now, or null when it does (off the main thread: it
+     * reads the word files). A backup replaces the words and settings, so it goes only to an app that
+     * never took one and has no words of its own: a second Move now, or one after this app was used,
+     * would wipe the words learned here. Refusing is the safe choice: nothing is lost on either side,
+     * and both apps keep their words; the old app's card and this app's message say what to do.
+     */
+    fun refusal(context: Context): TakeOverRefusal? = MoveTakeOver.refusal(
+        alreadyMoved = MovePrefs(context).movedFrom != null,
+        hasOwnWords = BackupContents.hasOwnWords(AppBackupStore(context)),
+    )
 
     /**
      * Reads the backup at [uri], checks all of it, and restores it with [BackupContents.moveExtras],
@@ -425,6 +535,7 @@ object AppMove {
     /** Settings came to the screen: the bridge's hand-over, or the new app's request to remove the old one. */
     fun onSettingsResumed(activity: Activity) {
         if (isBridge) {
+            settleHandOver(activity.applicationContext)
             handOverIfReady(activity)
             return
         }

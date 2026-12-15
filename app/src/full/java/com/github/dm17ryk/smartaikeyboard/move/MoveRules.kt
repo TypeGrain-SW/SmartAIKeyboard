@@ -74,6 +74,24 @@ object MoveSender {
     }
 }
 
+/** Why the new app does not take a backup from the right sender ([MoveTakeOver.refusal]). */
+enum class TakeOverRefusal {
+    /** It already took an earlier move's backup: a second one would replace what was learned since. */
+    ALREADY_MOVED,
+
+    /** It has words of its own (saved, learned or Never suggest): the backup would replace them. */
+    IN_USE,
+}
+
+object MoveTakeOver {
+    /** The refusal, or null when the backup may replace this app's words and settings. */
+    fun refusal(alreadyMoved: Boolean, hasOwnWords: Boolean): TakeOverRefusal? = when {
+        alreadyMoved -> TakeOverRefusal.ALREADY_MOVED
+        hasOwnWords -> TakeOverRefusal.IN_USE
+        else -> null
+    }
+}
+
 object MoveReminder {
     /**
      * Whether the new app asks now to remove the old one: after a move ([moved]), while the old app is

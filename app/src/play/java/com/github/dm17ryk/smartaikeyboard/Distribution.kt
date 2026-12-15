@@ -40,4 +40,8 @@ object Distribution {
     /** Nothing to hand over or to remove (#456). */
     @Suppress("UNUSED_PARAMETER")
     fun onSettingsResumed(activity: Activity) = Unit
+
+    /** No hand-over to hear back from (#456). */
+    @Suppress("UNUSED_PARAMETER")
+    fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) = Unit
 }

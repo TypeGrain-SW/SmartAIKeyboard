@@ -58,10 +58,15 @@ reserve() {
 
 # Marks dev-N latest only when no higher dev release is published. If a higher one is published while
 # this one is being created, latest is handed back to it: "latest" never moves to a lower number.
+# DEV_NOT_LATEST=1 never marks it (the old id's dev bridge, #456: phones with a token read latest,
+# and those are new-id installs).
 publish() {
   local code=${3:?N} apk=${4:?APK} title=${5:?TITLE} notes=${6-} top latest=true
   top=$(top_release); top=${top:-0}
-  if (( top > code )); then
+  if [[ "${DEV_NOT_LATEST:-}" == 1 ]]; then
+    latest=false
+    echo "dev-$code is not marked latest (DEV_NOT_LATEST)" >&2
+  elif (( top > code )); then
     latest=false
     echo "dev-$top is already published; dev-$code is not marked latest" >&2
   fi

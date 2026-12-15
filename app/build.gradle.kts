@@ -69,8 +69,9 @@ val legacyAppId = (findProperty("legacyAppId") as String?)?.let { it != "false" 
 
 // The signing certificates the move trusts, each its SHA-256 in hex (colons and case do not matter),
 // comma separated: -PmoveFromCerts in the new app (which old app may hand it a backup), -PmoveToCerts
-// in the bridge (which new app it installs and hands the backup to). Public values, not secrets: CI
-// reads them from the keystores. Without them the move refuses to run (AppMove, NO_PINS).
+// in the bridge (which new app it installs and hands the backup to). Public values, not secrets: the
+// release workflows take them from the repository variables MOVE_FROM_CERTS and MOVE_TO_CERTS, the dev
+// builds from the dev keystore. Without them the move refuses to run (AppMove, NO_PINS).
 fun certPins(name: String): String = ((findProperty(name) as String?) ?: "").split(',')
     .map { it.trim().replace(":", "").lowercase() }
     .filter { it.isNotEmpty() }

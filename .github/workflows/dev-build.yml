@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       bridge:
-        description: "The old id's dev bridge (#456): run once, then a normal run, so the bridge finds a new-id build"
+        description: "The old id's dev bridge (#456): only after a normal run has put a new-id build on the relay"
         type: boolean
         default: false
 
@@ -86,6 +86,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         if: steps.fresh.outputs.go == 'true'
 
+      # The bridge downloads the new id's newest build from the relay (AppMove): without one it moves nothing.
+      - name: A new-id build for the bridge
+        if: steps.fresh.outputs.go == 'true' && inputs.bridge
+        run: |
+          crash="$(< tools/crash-relay-url.txt)"
+          url="${crash%/v1/crash}/v1/dev/latest-com.typegrain.keyboard"
+          if ! curl -fsS -o /dev/null "$url"; then
+            echo "::error::No new-id dev build at $url: run this workflow once without bridge first (docs/play-listing/console-checklist.md)"
+            exit 1
+          fi
+
       - name: Version
         id: version
         if: steps.fresh.outputs.go == 'true'
@@ -100,13 +111,14 @@ jobs:
 
       # The move to the new application id (#456): the old id's dev bridge and the new id's dev builds are
       # both signed with the dev key, so each pins that key's certificate SHA-256 (public, not a secret).
-      # The store password and alias are the debug keystore's well-known ones, as Gradle signs with them.
+      # The password and alias are the ones Gradle signs with (app/build.gradle.kts): the secrets when
+      # set, else the debug keystore's well-known ones.
       - name: Dev key's certificate
         id: certs
         if: steps.fresh.outputs.go == 'true'
         env:
-          DEV_STORE_PASSWORD: android
-          DEV_KEY_ALIAS: androiddebugkey
+          DEV_STORE_PASSWORD: ${{ secrets.DEV_STORE_PASSWORD || 'android' }}
+          DEV_KEY_ALIAS: ${{ secrets.DEV_KEY_ALIAS || 'androiddebugkey' }}
         run: |
           if ! listing=$(keytool -list -v -keystore "$RUNNER_TEMP/dev.keystore" -storepass:env DEV_STORE_PASSWORD -alias "$DEV_KEY_ALIAS"); then
             echo "::warning::Cannot read the dev key's certificate: this build moves nothing (#456)"
@@ -118,6 +130,9 @@ jobs:
         if: steps.fresh.outputs.go == 'true'
         env:
           DEV_KEYSTORE_FILE: ${{ runner.temp }}/dev.keystore
+          DEV_STORE_PASSWORD: ${{ secrets.DEV_STORE_PASSWORD || 'android' }}
+          DEV_KEY_ALIAS: ${{ secrets.DEV_KEY_ALIAS || 'androiddebugkey' }}
+          DEV_KEY_PASSWORD: ${{ secrets.DEV_KEY_PASSWORD || 'android' }}
         # The crash relay's address (#248) comes from tools/crash-relay-url.txt, shared with the release.
         run: >
           ./gradlew --console=plain :app:assembleDebug
@@ -134,6 +149,8 @@ jobs:
           GH_TOKEN: ${{ secrets.DEBUG_REPO_TOKEN }}
           CODE: ${{ steps.version.outputs.code }}
           NAME: ${{ steps.version.outputs.name }}
+          # The old id's bridge is never latest: phones with the new id read releases/latest (#456).
+          DEV_NOT_LATEST: ${{ inputs.bridge && '1' || '' }}
         run: |
           apk="Typegrain-$NAME.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
@@ -161,6 +178,12 @@ jobs:
             echo "::notice::Not put on the relay: secret R2_DEV_ACCESS_KEY_ID, R2_DEV_SECRET_ACCESS_KEY or CLOUDFLARE_ACCOUNT_ID not set (server/crash-relay/README.md)"
             exit 0
           fi
+          # The APK's own application id picks its latest file (#456): the old id's, which installs
+          # made before the move read, or the new id's, which they never see.
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          badging=$("$aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk)
+          DEV_PACKAGE=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          export DEV_PACKAGE
           # No pipe here either: bash -e without pipefail.
           out=$(bash tools/dev_r2.sh app/build/outputs/apk/debug/app-debug.apk "$CODE" "$NAME" \
             "master, commit $GITHUB_SHA (CI run $GITHUB_RUN_ID)")

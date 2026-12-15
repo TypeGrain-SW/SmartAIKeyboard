@@ -81,6 +81,25 @@ class BackupContentsTest {
     }
 
     @Test
+    fun `an app has words of its own once it saved, learned or blocked any (#456)`() {
+        val store = AppBackupStore(ctx)
+        // A fresh install: settings of its first start, no word.
+        TypingPrefs(ctx).markDictionaryChanged()
+        assertFalse(BackupContents.hasOwnWords(store))
+
+        UserWords.save(ctx.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
+        assertTrue("a saved word", BackupContents.hasOwnWords(store))
+        wipe()
+
+        File(ctx.filesDir, BackupContents.LEARNED_DIR).apply { mkdirs() }.resolve("en.txt").writeText("personal-model v1\nb\t1.0\nw\thello\t2.0\n")
+        assertTrue("a learned word", BackupContents.hasOwnWords(store))
+        wipe()
+
+        NeverSuggest(ctx).add("literally")
+        assertTrue("a Never suggest word", BackupContents.hasOwnWords(store))
+    }
+
+    @Test
     fun `the Never suggest words go into a backup and come back whole (#45)`() {
         listOf("literally", "Типа", "כאילו").forEach { NeverSuggest(ctx).add(it) }
         val before = NeverSuggest(ctx).blocked()
@@ -118,8 +137,12 @@ class BackupContentsTest {
     @Test
     fun `the move's extras are files a backup leaves out, with no token (#456)`() {
         BackupContents.moveExtras.keys.forEach { assertTrue(it, BackupContents.files.getValue(it) is Leave) }
-        // Every consent goes along, not the time of the next upload.
-        assertEquals(keyConstants(RelayPrefs::class.java) - "logs_next_upload", BackupContents.moveExtras.getValue(RelayPrefs.FILE).keys.keys)
+        // The switches go along; not the time of the next upload, and not the consents to send words or
+        // Debug mode's full log, which the new app asks for again.
+        assertEquals(
+            keyConstants(RelayPrefs::class.java) - setOf("logs_next_upload", RelayPrefs.KEY_LOGS_WORDS_CONSENT, RelayPrefs.KEY_LOGS_FULL_CONSENT),
+            BackupContents.moveExtras.getValue(RelayPrefs.FILE).keys.keys,
+        )
         assertEquals(setOf(DebugPrefs.KEY_ENABLED), BackupContents.moveExtras.getValue(DebugPrefs.FILE).keys.keys)
         // Every first-run step's answer goes along (#260, #455): a friend who moves in is not asked again.
         assertEquals(keyConstants(FirstRunPrefs::class.java), BackupContents.moveExtras.getValue(FirstRunPrefs.FILE).keys.keys)

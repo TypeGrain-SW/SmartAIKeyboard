@@ -35,9 +35,28 @@ class DevChannelTest {
 
     @Test
     fun `the dev channel is on the crash relay's address`() {
-        assertEquals(LATEST, DevChannel.latestUrl("https://crash-relay.example.workers.dev/v1/crash"))
-        assertEquals(LATEST, DevChannel.latestUrl(" https://crash-relay.example.workers.dev/ "))
-        assertEquals("", DevChannel.latestUrl(""))
+        assertEquals(LATEST, DevChannel.latestUrl("https://crash-relay.example.workers.dev/v1/crash", OLD_ID, OLD_ID))
+        assertEquals(LATEST, DevChannel.latestUrl(" https://crash-relay.example.workers.dev/ ", OLD_ID, OLD_ID))
+        assertEquals("", DevChannel.latestUrl("", OLD_ID, OLD_ID))
+    }
+
+    @Test
+    fun `each application id has its own newest build, the old id the one its installs read (#456)`() {
+        assertEquals("$LATEST-$NEW_ID", DevChannel.latestUrl("https://crash-relay.example.workers.dev/v1/crash", NEW_ID, OLD_ID))
+    }
+
+    @Test
+    fun `a build that names another application id is never installed (#456)`() {
+        val other = DevLatest.Found(DevChannel.parse(latestJson().dropLast(1) + ""","package":"$OLD_ID"}""")!!)
+        assertEquals(OLD_ID, other.build.packageName)
+        assertEquals(
+            DevPlan.Stop("The relay's newest dev build is for $OLD_ID, not this app"),
+            DevChannel.plan(other, installed = 1, hasToken = true, packageName = NEW_ID),
+        )
+        // Its own id, or a latest.json that names none (written before #456), installs as before.
+        val own = DevLatest.Found(DevChannel.parse(latestJson().dropLast(1) + ""","package":"$NEW_ID"}""")!!)
+        assertEquals(DevPlan.Install(own.build), DevChannel.plan(own, installed = 1, hasToken = true, packageName = NEW_ID))
+        assertEquals(DevPlan.Install(build), DevChannel.plan(DevLatest.Found(build), installed = 1, hasToken = true, packageName = NEW_ID))
     }
 
     @Test
@@ -232,5 +251,7 @@ class DevChannelTest {
     private companion object {
         const val BASE = "https://crash-relay.example.workers.dev"
         const val LATEST = "$BASE/v1/dev/latest"
+        const val OLD_ID = "com.github.dm17ryk.smartaikeyboard"
+        const val NEW_ID = "com.typegrain.keyboard"
     }
 }

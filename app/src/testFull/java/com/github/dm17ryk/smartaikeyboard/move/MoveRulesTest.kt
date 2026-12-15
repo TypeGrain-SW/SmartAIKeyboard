@@ -87,4 +87,12 @@ class MoveRulesTest {
         assertFalse(MoveDownload.acceptable(new, setOf(theirs), new, pins))
         assertFalse(MoveDownload.acceptable(new, setOf(ours), new, emptySet()))
     }
+
+    @Test
+    fun `the new app takes a backup only once, and never over words of its own`() {
+        assertEquals(null, MoveTakeOver.refusal(alreadyMoved = false, hasOwnWords = false))
+        assertEquals(TakeOverRefusal.ALREADY_MOVED, MoveTakeOver.refusal(alreadyMoved = true, hasOwnWords = false))
+        assertEquals(TakeOverRefusal.ALREADY_MOVED, MoveTakeOver.refusal(alreadyMoved = true, hasOwnWords = true))
+        assertEquals(TakeOverRefusal.IN_USE, MoveTakeOver.refusal(alreadyMoved = false, hasOwnWords = true))
+    }
 }

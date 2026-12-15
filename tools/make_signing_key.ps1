@@ -10,14 +10,22 @@
       1. makes a new keystore with keytool: RSA 4096, valid for 10950 days (30 years), the alias you
          choose, in a folder OUTSIDE this repository. It asks for the password and never shows it;
       2. prints the certificate's SHA-256 fingerprint (public: anyone can read it from an APK);
-      3. if you agree, sets the four secrets release.yml reads with `gh secret set`, each passed on
-         standard input, never on a command line:
+      3. if you agree, sets the four secrets release.yml reads in the environment release (#456), with
+         `gh secret set --env release`, each value written to its standard input without a newline:
+         never on a command line or in the shell's history:
            SIGNING_KEYSTORE_FILE   the keystore file in base64, one line
                                    (release.yml decodes it with `base64 --decode` into release.jks)
            SIGNING_STORE_PASSWORD  the keystore password
            SIGNING_KEY_ALIAS       the alias
            SIGNING_KEY_PASSWORD    the key password (the same as the store's: a PKCS12 keystore has one)
-      4. prints the Play App Signing steps (PEPK export) and the backup reminder.
+         The environment must exist first (docs/play-listing/console-checklist.md, "The move to the
+         new app id");
+      4. if you agree, sets the repository variable MOVE_TO_CERTS to the certificate's SHA-256, which
+         bridge-release.yml pins in the old app's last release (public, not a secret);
+      5. prints the Play App Signing steps (PEPK export) and the backup reminder.
+
+    PowerShell 7 (pwsh) only. The password must be printable ASCII: keytool, Gradle and gh then all
+    read the same bytes.
 
     Run it on your own PC, in a PowerShell window you type in:
       pwsh -File tools/make_signing_key.ps1
@@ -38,6 +46,7 @@
 .PARAMETER Repo
     The repository whose secrets are set. Default: TypeGrain-SW/SmartAIKeyboard
 #>
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$KeystorePath = (Join-Path (Join-Path $HOME 'typegrain-keys') 'typegrain-release.jks'),
@@ -79,6 +88,8 @@ function Read-NewPassword {
         $b = ConvertTo-PlainText $second
         if ($a -ne $b) { Write-Host 'The two passwords differ. Try again.' -ForegroundColor Yellow; continue }
         if ($a.Length -lt $MinPasswordLength) { Write-Host "Too short: use at least $MinPasswordLength characters." -ForegroundColor Yellow; continue }
+        # Printable ASCII only: each tool on the way (keytool, gh, Gradle on the runner) reads the same bytes.
+        if ($a -notmatch '^[\x21-\x7E]+$') { Write-Host 'Use printable ASCII only: letters, digits and punctuation, no spaces or other alphabets.' -ForegroundColor Yellow; continue }
         return $a
     }
 }
@@ -99,11 +110,24 @@ function Get-CertSha256([string]$keytool, [string]$path, [string]$alias) {
     return ($Matches[1] -replace ':', '').ToLowerInvariant()
 }
 
-function Set-RepoSecret([string]$name, [string]$value) {
-    # The value goes on standard input: never on a command line, where other programs could read it.
-    $value | gh secret set $name --repo $Repo
-    if ($LASTEXITCODE -ne 0) { throw "gh secret set $name failed." }
-    Write-Host "  set $name"
+$Environment = 'release'
+
+function Set-EnvSecret([string]$name, [string]$value) {
+    # The value goes on standard input, exactly as is: never on a command line, where other programs
+    # could read it, and without the newline a PowerShell pipe would add (gh would store it too).
+    $start = [Diagnostics.ProcessStartInfo]::new((Get-Command gh).Source)
+    foreach ($arg in @('secret', 'set', $name, '--env', $Environment, '--repo', $Repo)) { $start.ArgumentList.Add($arg) }
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $process.StandardInput.Write($value)
+        $process.StandardInput.Close()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "gh secret set $name failed." }
+    } finally { $process.Dispose() }
+    Write-Host "  set $name (environment $Environment)"
 }
 
 # ---------------------------------------------------------------- the key
@@ -140,23 +164,40 @@ try {
     # ------------------------------------------------------------ the secrets
 
     Write-Host ''
-    $answer = Read-Host "Set the secrets SIGNING_KEYSTORE_FILE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD in $Repo now? [y/N]"
+    $answer = Read-Host "Set the secrets SIGNING_KEYSTORE_FILE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD in the environment $Environment of $Repo now? [y/N]"
     if ($answer -match '^(y|yes)$') {
         if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'gh (GitHub CLI) is not on PATH; set the secrets by hand (see below).' }
+        $null = & gh api "repos/$Repo/environments/$Environment" 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "$Repo has no environment $Environment (or gh cannot see it): make it first, see docs/play-listing/console-checklist.md." }
         $base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($KeystorePath))
-        Set-RepoSecret 'SIGNING_KEYSTORE_FILE' $base64
-        Set-RepoSecret 'SIGNING_STORE_PASSWORD' $password
-        Set-RepoSecret 'SIGNING_KEY_ALIAS' $Alias
+        Set-EnvSecret 'SIGNING_KEYSTORE_FILE' $base64
+        Set-EnvSecret 'SIGNING_STORE_PASSWORD' $password
+        Set-EnvSecret 'SIGNING_KEY_ALIAS' $Alias
         # A PKCS12 keystore has one password, for the store and the key.
-        Set-RepoSecret 'SIGNING_KEY_PASSWORD' $password
+        Set-EnvSecret 'SIGNING_KEY_PASSWORD' $password
         $base64 = $null
     } else {
-        Write-Host 'Not set. To set them later: GitHub > the repository > Settings > Secrets and variables > Actions:'
-        Write-Host '  SIGNING_KEYSTORE_FILE   = the keystore in base64, one line:'
-        Write-Host "                            [Convert]::ToBase64String([IO.File]::ReadAllBytes('$KeystorePath')) | gh secret set SIGNING_KEYSTORE_FILE --repo $Repo"
+        Write-Host "Not set. To set them later: GitHub > the repository > Settings > Environments > $Environment > Add secret,"
+        Write-Host "or run gh secret set NAME --env $Environment --repo $Repo, which asks for the value:"
+        Write-Host '  SIGNING_KEYSTORE_FILE   = the keystore in base64, one line; this copies it to the clipboard:'
+        Write-Host "                            [Convert]::ToBase64String([IO.File]::ReadAllBytes('$KeystorePath')) | Set-Clipboard"
         Write-Host '  SIGNING_STORE_PASSWORD  = the password you typed'
         Write-Host "  SIGNING_KEY_ALIAS       = $Alias"
         Write-Host '  SIGNING_KEY_PASSWORD    = the same password'
+    }
+
+    # ------------------------------------------------------------ the variable
+
+    Write-Host ''
+    $answer = Read-Host "Set the repository variable MOVE_TO_CERTS (the certificate's SHA-256, public) in $Repo now? [y/N]"
+    if ($answer -match '^(y|yes)$') {
+        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'gh (GitHub CLI) is not on PATH; set the variable by hand (see below).' }
+        # A public value: on the command line is fine.
+        & gh variable set MOVE_TO_CERTS --body $sha256 --repo $Repo
+        if ($LASTEXITCODE -ne 0) { throw 'gh variable set MOVE_TO_CERTS failed.' }
+        Write-Host '  set MOVE_TO_CERTS'
+    } else {
+        Write-Host "Not set. Later: gh variable set MOVE_TO_CERTS --body $sha256 --repo $Repo"
     }
 } finally {
     Remove-Item Env:\TG_STORE_PASS -ErrorAction SilentlyContinue

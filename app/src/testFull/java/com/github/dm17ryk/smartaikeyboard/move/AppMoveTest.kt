@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
@@ -61,7 +62,7 @@ class AppMoveTest {
     private val old = BuildConfig.OLD_APP_ID
     private val ours = Signature(byteArrayOf(1, 2, 3, 4))
     private val theirs = Signature(byteArrayOf(9, 8, 7, 6))
-    private val oldAddress = Uri.parse("content://$old${AppMove.AUTHORITY_SUFFIX}/move/typegrain-move.zip")
+    private val oldAddress = Uri.parse("content://$old${AppMove.AUTHORITY_SUFFIX}/typegrain-move.zip")
 
     @Before
     fun setUp() {
@@ -177,16 +178,169 @@ class AppMoveTest {
     }
 
     @Test
-    fun `a refused hand-off changes nothing`() {
-        installOld(ours)
-        NeverSuggest(app).add("mine")
-        val intent = Intent(app, MoveInActivity::class.java).setDataAndType(oldAddress, "application/zip")
-        val activity = Robolectric.buildActivity(MoveInActivity::class.java, intent).setup().get()
-        idleMain()
-        assertTrue(activity.isFinishing)
+    fun `a hand-off from another app changes nothing`() {
+        handOff(backupWithWords())
+        val activity = moveIn(caller = "com.example.other")
         assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
-        assertEquals(setOf("mine"), NeverSuggest(app).words().toSet())
+        assertTrue(NeverSuggest(app).words().isEmpty())
         assertNull(MovePrefs(app).movedFrom)
+    }
+
+    // ------------------------------------------------------------------ the new app takes the hand-off
+
+    @Test
+    fun `the new app takes the old app's hand-off and answers RESULT_OK`() {
+        handOff(backupWithWords())
+        val activity = moveIn(caller = old)
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(setOf("literally", "блин"), NeverSuggest(app).words().toSet())
+        assertEquals("STRONG", prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+        assertEquals(old, MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `a backup that cannot be read changes nothing and answers RESULT_CANCELED`() {
+        handOff(backupWithWords())
+        AppMove.backupFile(app).writeText("not a zip")
+        val activity = moveIn(caller = old)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        assertTrue(NeverSuggest(app).words().isEmpty())
+        assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+        assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `the new app never takes a second move`() {
+        handOff(backupWithWords())
+        MovePrefs(app).markMoved(old, 1L)
+        val activity = moveIn(caller = old)
+        assertEquals(AppMove.RESULT_ALREADY_MOVED, shadowOf(activity).resultCode)
+        assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+    }
+
+    @Test
+    fun `the new app never replaces words of its own`() {
+        handOff(backupWithWords())
+        NeverSuggest(app).add("mine")
+        val activity = moveIn(caller = old)
+        assertEquals(AppMove.RESULT_IN_USE, shadowOf(activity).resultCode)
+        assertEquals(setOf("mine"), NeverSuggest(app).words().toSet())
+        assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+        assertNull(MovePrefs(app).movedFrom)
+    }
+
+    // ------------------------------------------------------------------ the bridge's hand-over
+
+    @Test
+    fun `the hand-over waits for the new app's answer, and the backup is deleted after it`() {
+        val activity = readyBridge()
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+
+        assertEquals(MoveStatus.Kind.HANDING_OVER, MovePrefs(app).status?.kind)
+        assertFalse(MovePrefs(app).requested)
+        assertTrue(AppMove.backupFile(app).isFile)
+        val started = shadowOf(activity).nextStartedActivityForResult
+        assertEquals(AppMove.REQUEST_HAND_OVER, started.requestCode)
+        assertEquals(BuildConfig.NEW_APP_ID, started.intent.component?.packageName)
+        assertTrue(started.intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals(app.getString(R.string.move_handing_over), AppMove.statusText(app))
+
+        assertTrue(AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, Activity.RESULT_OK))
+        assertEquals(MoveStatus.Kind.HANDED_OVER, MovePrefs(app).status?.kind)
+        assertFalse("the words in plain text are gone", AppMove.backupFile(app).exists())
+        assertEquals(app.getString(R.string.move_handed_over), AppMove.statusText(app))
+    }
+
+    @Test
+    fun `a hand-over the new app did not take says so, and Move now makes a new backup`() {
+        val activity = readyBridge()
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+
+        AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, Activity.RESULT_CANCELED)
+        assertEquals(MoveStatus.Kind.NOT_TAKEN, MovePrefs(app).status?.kind)
+        assertFalse(AppMove.backupFile(app).exists())
+        val notTaken = app.getString(R.string.move_failed, app.getString(R.string.move_failed_not_taken))
+        assertEquals(notTaken, AppMove.statusText(app))
+
+        // Move now again (fetchAndInstall finds the new app in): a new backup, a new hand-over.
+        MovePrefs(app).requested = true
+        MovePrefs(app).status = null
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+        assertEquals(MoveStatus.Kind.HANDING_OVER, MovePrefs(app).status?.kind)
+        assertTrue(AppMove.backupFile(app).isFile)
+
+        // No answer came (the bridge's process was stopped): back on the screen, it did not happen.
+        AppMove.onSettingsResumed(activity)
+        assertEquals(MoveStatus.Kind.NOT_TAKEN, MovePrefs(app).status?.kind)
+        assertFalse(AppMove.backupFile(app).exists())
+
+        AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, AppMove.RESULT_ALREADY_MOVED)
+        assertEquals(app.getString(R.string.move_already_moved), AppMove.statusText(app))
+        AppMove.onActivityResult(app, AppMove.REQUEST_HAND_OVER, AppMove.RESULT_IN_USE)
+        assertEquals(app.getString(R.string.move_new_app_in_use), AppMove.statusText(app))
+        assertFalse("another request is not the move's", AppMove.onActivityResult(app, 1, Activity.RESULT_OK))
+    }
+
+    @Test
+    fun `a failed hand-over stops and does not try again by itself`() {
+        val activity = readyBridge()
+        // The backup cannot be written: a file where its folder goes.
+        File(app.filesDir, AppMove.MOVE_DIR).writeText("in the way")
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+
+        assertEquals(MoveStatus.Kind.HAND_OVER_FAILED, MovePrefs(app).status?.kind)
+        assertFalse(MovePrefs(app).requested)
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
+
+        // What the card's watcher does after every change: nothing more happens.
+        AppMove.handOverIfReady(activity)
+        idleMain()
+        Thread.sleep(50)
+        idleMain()
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
+        assertEquals(MoveStatus.Kind.HAND_OVER_FAILED, MovePrefs(app).status?.kind)
+    }
+
+    @Test
+    fun `a hand-over Android refuses shows on the card and leaves no backup`() {
+        val activity = readyBridge(Robolectric.buildActivity(RefusingActivity::class.java).setup().get())
+        AppMove.handOverIfReady(activity)
+        awaitMain { MovePrefs(app).status != null }
+
+        assertEquals(MoveStatus(MoveStatus.Kind.HAND_OVER_FAILED, "not allowed"), MovePrefs(app).status)
+        assertFalse(MovePrefs(app).requested)
+        assertFalse(AppMove.backupFile(app).exists())
+        assertTrue(AppMove.statusText(app)!!.contains("not allowed"))
+    }
+
+    @Test
+    fun `nothing is handed to a new app signed with another key, and the card says why`() {
+        AppMove.roleForTests = MoveRole.BRIDGE
+        installNew(theirs)
+        MovePrefs(app).requested = true
+        // Android 7 to 8.1 cannot read the downloaded file's signer: it installed, then fails this check.
+        AppMove.installResult(app, success = true, message = "")
+        assertEquals(MoveStatus.Kind.WRONG_SIGNER, MovePrefs(app).status?.kind)
+        assertFalse(MovePrefs(app).requested)
+        val reason = app.getString(R.string.move_failed, app.getString(R.string.move_failed_signer))
+        assertEquals(reason, AppMove.statusText(app))
+
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        MovePrefs(app).requested = true
+        AppMove.handOverIfReady(activity)
+        idleMain()
+        Thread.sleep(50)
+        idleMain()
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
+        assertFalse(AppMove.backupFile(app).exists())
+
+        installNew(ours)
+        AppMove.installResult(app, success = true, message = "")
+        assertNull("signed with a pinned key: the hand-over follows", MovePrefs(app).status)
     }
 
     // ------------------------------------------------------------------ the request to remove the old app
@@ -220,6 +374,70 @@ class AppMoveTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Android refuses to start the new app's screen. */
+    class RefusingActivity : Activity() {
+        override fun startActivityForResult(intent: Intent, requestCode: Int) = throw SecurityException("not allowed")
+    }
+
+    /** The bridge with Move now tapped and the new app (this test app) in, signed with a pinned key. */
+    private fun readyBridge(activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()): Activity {
+        AppMove.roleForTests = MoveRole.BRIDGE
+        installNew(ours)
+        MovePrefs(app).requested = true
+        return activity
+    }
+
+    /** This test app, which runs as the new id, signed with [signature]. */
+    private fun installNew(signature: Signature) {
+        val signing = Shadow.newInstanceOf(SigningInfo::class.java)
+        shadowOf(signing).setSignatures(arrayOf(signature))
+        shadowOf(signing).setPastSigningCertificates(arrayOf(signature))
+        val parts = PackageManager.GET_ACTIVITIES or PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS
+        val info = app.packageManager.getPackageInfo(app.packageName, parts).apply {
+            signingInfo = signing
+            @Suppress("DEPRECATION")
+            signatures = arrayOf(signature)
+        }
+        shadowOf(app.packageManager).installPackage(info)
+    }
+
+    /** The bridge's move backup of the words and settings of [fillPhone], then this phone emptied. */
+    private fun backupWithWords(): File {
+        fillPhone()
+        AppMove.writeBackup(app)
+        wipe(backupToo = false)
+        return AppMove.backupFile(app)
+    }
+
+    /** The old app, signed with a pinned key, serving [backup] at its own address. */
+    private fun handOff(backup: File) {
+        assertTrue(backup.isFile)
+        installOld(ours)
+        Robolectric.buildContentProvider(MoveFileProvider::class.java)
+            .create(ProviderInfo().apply { authority = old + AppMove.AUTHORITY_SUFFIX })
+    }
+
+    /** The new app's MoveInActivity started for a result by [caller], run until it ends. */
+    private fun moveIn(caller: String): Activity {
+        val intent = Intent(app, MoveInActivity::class.java).setDataAndType(oldAddress, "application/zip")
+        val controller = Robolectric.buildActivity(MoveInActivity::class.java, intent)
+        shadowOf(controller.get()).setCallingPackage(caller)
+        val activity = controller.setup().get()
+        awaitMain { activity.isFinishing }
+        return activity
+    }
+
+    /** Runs the main looper until [done], for work that hops to a worker thread and back. */
+    private fun awaitMain(done: () -> Boolean) {
+        val until = System.currentTimeMillis() + 10_000
+        while (!done()) {
+            assertTrue("timed out", System.currentTimeMillis() < until)
+            idleMain()
+            Thread.sleep(5)
+        }
+        idleMain()
+    }
 
     /** The old app, signed with [signature], with its move provider. */
     private fun installOld(signature: Signature) {

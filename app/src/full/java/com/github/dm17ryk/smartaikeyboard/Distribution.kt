@@ -56,4 +56,9 @@ object Distribution {
      * the new app, after a move, asks to remove the old one, once per start (#456).
      */
     fun onSettingsResumed(activity: Activity) = AppMove.onSettingsResumed(activity)
+
+    /** Settings got an activity's answer: in the bridge, the new app's to the hand-over (#456). */
+    fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) {
+        AppMove.onActivityResult(activity.applicationContext, requestCode, resultCode)
+    }
 }
