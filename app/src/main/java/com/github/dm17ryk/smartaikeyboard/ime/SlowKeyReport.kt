@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
+
 /**
  * The fields of the debug log's `slow_key` event (#292): numbers and names only, never text.
  *
@@ -31,11 +33,20 @@ object SlowKeyReport {
 
     /**
      * The event's fields: the key [k] took [ms]; [waitMs] before it was handled; [timing] when it was
-     * timed step by step; [device] on the first slow key of a field or a show.
+     * timed step by step; [device] on the first slow key of a field or a show. [keyClass]: the class of
+     * a key hidden as a star (#45, [DumpScrubber.KEY_CLASS_FIELD]), or null.
      */
-    fun fields(k: String?, ms: Long, waitMs: Long?, timing: KeyTiming?, device: DeviceState?): List<Pair<String, Any?>> {
+    fun fields(
+        k: String?,
+        ms: Long,
+        waitMs: Long?,
+        timing: KeyTiming?,
+        device: DeviceState?,
+        keyClass: String? = null,
+    ): List<Pair<String, Any?>> {
         val out = mutableListOf<Pair<String, Any?>>()
         out.add("k" to k)
+        if (keyClass != null) out.add(DumpScrubber.KEY_CLASS_FIELD to keyClass)
         out.add("ms" to ms)
         if (waitMs != null) out.add("wait" to waitMs.coerceAtLeast(0L))
         if (timing != null) {

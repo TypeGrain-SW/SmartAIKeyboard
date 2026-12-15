@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
@@ -61,6 +62,9 @@ class CorrectorRepository(
     @Volatile private var capitalizeNames = true
     /** The stamp of the last change to the saved words seen by this keyboard; null before the first look. */
     @Volatile private var dictionaryStamp: Long? = null
+    /** The user's Never suggest words (#45), for every language. */
+    @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
+        private set
 
     /**
      * Queues a write of the saved files. It is dropped if the settings change the files before it
@@ -91,6 +95,18 @@ class CorrectorRepository(
         c.strength = strength
         c.usePersonal = usePersonal
         c.capitalizeNames = capitalizeNames
+        // Set after the learned words were added: a learned word the user blocked stays a word, typed as it is.
+        c.blocked = blocked
+    }
+
+    /**
+     * The user's Never suggest words changed (#45): the loaded corrector and every model learned so far
+     * (a word typed before a language switch may still be learned into its model) follow at once.
+     */
+    fun block(words: BlockedWords) {
+        blocked = words
+        personalModels.values.forEach { it.blocked = words }
+        corrector?.blocked = words
     }
 
     /**
@@ -138,6 +154,9 @@ class CorrectorRepository(
             // The settings changed the files while they were read: the request after the change loads again.
             if (closed || requestedLang != lang || generation != gen) return@executeOrDrop
             corrector = result
+            // Read after the corrector is published: a list [block] changed meanwhile reaches it either
+            // here or there, never neither (both fields are volatile).
+            result?.let { if (it.blocked != blocked) it.blocked = blocked }
             loadedLang = lang
             val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
             main.post { if (!closed) onLoaded(lang, result, ms) }
@@ -226,6 +245,7 @@ class CorrectorRepository(
      * language's list, when it is loaded.
      */
     fun noteUsed(lang: String, word: String) {
+        if (word in blocked) return
         val learned = learnedWords[lang] ?: return
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }
@@ -255,7 +275,8 @@ class CorrectorRepository(
      */
     private val personalModels = java.util.concurrent.ConcurrentHashMap<String, PersonalModel>()
 
-    private fun loadPersonal(lang: String, gen: Long): PersonalModel = cached(personalModels, lang, gen) { readPersonal(lang) }
+    private fun loadPersonal(lang: String, gen: Long): PersonalModel =
+        cached(personalModels, lang, gen) { readPersonal(lang) }.also { it.blocked = blocked }
 
     private fun readPersonal(lang: String): PersonalModel {
         val file = personalFile(lang)

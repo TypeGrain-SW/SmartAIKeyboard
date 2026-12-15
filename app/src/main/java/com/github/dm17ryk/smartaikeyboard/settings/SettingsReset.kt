@@ -99,6 +99,7 @@ object SettingsReset {
         ArtChoices.FILE to Reset(keepPrefixes = setOf(ArtChoices.WIDTH_PREFIX, ArtChoices.CODE_PREFIX)),
         AppLanguages.FILE to Keep("the language last used in each app"),
         EmojiPrefs.FILE to Keep("recent emoji and the skin tone chosen for each"),
+        NeverSuggest.FILE to Keep("the user's Never suggest words (#45): their own list, not a setting"),
         LongPressPicks.FILE to Keep("how often each long-press option was picked (#120): learned, cleared by Forget everything learned"),
         ModelStore.PREFS to Keep("which models are downloaded and checked"),
         DebugPrefs.FILE to Keep("debug mode and its token, a tester's tools set on the Debug page"),

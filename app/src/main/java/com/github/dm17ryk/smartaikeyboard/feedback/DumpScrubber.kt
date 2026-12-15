@@ -219,6 +219,15 @@ object DumpScrubber {
     /** The classes a key is reported as, besides the names of the keyboard's own keys. */
     private val KEY_CLASSES = setOf("letter", "digit", "space", "delete", "shift", "enter", "symbol")
 
+    /**
+     * The field a key event gives its key's class in when its `k` is hidden (a star, #45): the class
+     * the event's `k` is reported as. A real "*" key has no such field and stays a symbol.
+     */
+    const val KEY_CLASS_FIELD = "kc"
+
+    /** The classes [KEY_CLASS_FIELD] may give: a hidden key types a letter or a digit. */
+    private val HIDDEN_KEY_CLASSES = setOf("letter", "digit")
+
     private val SPECIAL_KEYS = DynamicKeyboardView.SpecialKey.entries.associate { it.name to specialClass(it) }
 
     private fun specialClass(key: DynamicKeyboardView.SpecialKey): String = when (key) {
@@ -269,12 +278,15 @@ object DumpScrubber {
         val flagged = fields["capital"]?.let { (it as? JsonLine.Value.Raw)?.token != "false" } == true
         val capital = wordFields.any { (key, kind) -> fields[key]?.let { capitalIn(kind, it) } == true }
         val words = if (flagged || capital) CommonWords.NONE else common
+        // A hidden key's class, given beside its star (#45).
+        val givenClass = (fields[KEY_CLASS_FIELD] as? JsonLine.Value.Text)?.text?.takeIf { it in HIDDEN_KEY_CLASSES }
         return buildString {
             append('{')
             (fields["t"] as? JsonLine.Value.Raw)?.takeIf { NUMBER.matches(it.token) }?.let { append("\"t\":").append(it.token).append(',') }
             append("\"e\":\"").append(name).append('"')
             fields.forEach { (key, value) ->
                 val kept = wordFields[key]?.let { keepWords(it, value, lang, words) }
+                    ?: givenClass?.takeIf { allowed[key] == Kind.KEY }?.let { "\"$it\"" }
                     ?: allowed[key]?.let { keep(it, value) }
                     ?: return@forEach
                 append(",\"").append(key).append("\":").append(kept)

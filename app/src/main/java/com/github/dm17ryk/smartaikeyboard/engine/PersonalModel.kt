@@ -43,6 +43,12 @@ class PersonalModel(val lang: String) {
     /** Grows with every change to what was learned, so a result computed earlier is reused only while it still holds. */
     val version: Long get() = changes.get()
 
+    /**
+     * The user's Never suggest words (#45): never learned. No count, pair, fix or kept word is kept
+     * for one of them; where the keys are touched is still learned from their letters.
+     */
+    @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
+
     // ---------------------------------------------------------------- reading
 
     fun wordCount(word: String): Double = words[word] ?: 0.0
@@ -92,10 +98,10 @@ class PersonalModel(val lang: String) {
 
     /** The user ended up with [word] after [previous] (null when unknown). */
     fun learnWord(previous: String?, word: String) {
-        if (word.isEmpty()) return
+        if (word.isEmpty() || word in blocked) return
         changing {
             words.merge(word, 1.0, Double::plus)
-            if (previous != null) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
+            if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
             if (words.size > MAX_WORDS) halve(words)
             if (pairs.size > MAX_PAIRS) halve(pairs)
         }
@@ -103,7 +109,7 @@ class PersonalModel(val lang: String) {
 
     /** The user turned [typed] into [intended]: remember the pair and the letters confused in it. */
     fun learnFix(typed: String, intended: String) {
-        if (typed.isEmpty() || intended.isEmpty() || typed == intended) return
+        if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
         changing {
             fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
@@ -143,6 +149,7 @@ class PersonalModel(val lang: String) {
      */
     fun learnKeptOverCorrection(typed: String): Double {
         if (typed.isEmpty()) return 0.0
+        if (typed in blocked) return keptOverCorrectionCount(typed)
         changing {
             keptOverCorrection.merge(typed, 1.0, Double::plus)
             if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) halve(keptOverCorrection)

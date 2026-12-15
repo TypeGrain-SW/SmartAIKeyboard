@@ -2,21 +2,32 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import android.widget.LinearLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-// "Dictionary & learning": the learning switch, the way to the learned words, forget everything.
+// "Dictionary & learning": the learning switch, the way to the learned words and to the Never suggest
+// words (#45), forget everything. Forget everything learned leaves the Never suggest words: the user
+// made that list, the keyboard did not learn it.
 
 fun dictionaryPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val prefs = TypingPrefs(ctx)
     val words = ctx.column()
+    val never = ctx.column()
     fun render() {
         words.removeAllViews()
         words.addView(
             ctx.navRow(SettingsPage.LEARNED_WORDS.glyph, SettingsPage.LEARNED_WORDS.title, learnedSummary(ctx)) {
                 host.open(SettingsPage.LEARNED_WORDS)
+            },
+            navRowParams(ctx),
+        )
+        never.removeAllViews()
+        never.addView(
+            ctx.navRow(SettingsPage.NEVER_SUGGEST.glyph, ctx.getString(R.string.never_suggest_title), neverSuggestSummary(ctx)) {
+                host.open(SettingsPage.NEVER_SUGGEST)
             },
             navRowParams(ctx),
         )
@@ -35,6 +46,11 @@ fun dictionaryPage(host: SettingsHost): PageContent {
         addView(ctx.note("Words the keyboard learned from you. See where each came from, edit or delete it, or add your own."))
         addView(words, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
+        // Next to the saved words (#45): the words the keyboard must never offer.
+        addView(ctx.section(ctx.getString(R.string.never_suggest_title)))
+        addView(ctx.note(ctx.getString(R.string.never_suggest_section_note)))
+        addView(never, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
         addView(ctx.section("Start over"))
         addView(ctx.button("Forget everything learned") { confirmForget(ctx) { render() } })
         addView(ctx.note("Deletes your saved words and everything learned from your typing, in every language, also which long-press options you pick most."))
@@ -48,6 +64,13 @@ private fun learnedSummary(ctx: Context): String {
     val counts = UserWords.languages(ctx.filesDir).map { lang -> lang to UserWords.load(ctx.filesDir, lang) { null }.size }
     if (counts.all { it.second == 0 }) return "No learned words yet. Add your own."
     return counts.filter { it.second > 0 }.joinToString(" · ") { (lang, n) -> "${languageName(lang)} $n" }
+}
+
+/** "3 words, in every language": the Never suggest words (#45), for the link to their page. Never the words. */
+private fun neverSuggestSummary(ctx: Context): String {
+    val n = NeverSuggest(ctx).blocked().size
+    return if (n == 0) ctx.getString(R.string.never_suggest_summary_none)
+    else ctx.resources.getQuantityString(R.plurals.never_suggest_summary, n, n)
 }
 
 private fun confirmForget(ctx: Context, onDone: () -> Unit) {

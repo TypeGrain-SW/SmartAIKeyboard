@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Only the first-run step (#260), the feedback links it shares with Help & feedback, the
      feedback form (#278), the emoticons (#288), the one-tap fixes (#289), the typing logs (#336),
-     the updates (#335), Backup and restore (#58) and resizing (#25) are translated so far;
+     the updates (#335), Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far;
      every other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">Помогите сделать Typegrain лучше</string>
@@ -266,7 +266,7 @@
     <string name="backup_intro">Сохраните в один файл ваши настройки, сохранённые слова и то, чему клавиатура научилась, пока вы печатали. Храните его где удобно и восстановите на этом телефоне или на новом.</string>
     <string name="backup_save_section">Сохранить</string>
     <string name="backup_save">Сохранить в файл</string>
-    <string name="backup_save_note">В файле: вид клавиатуры, звук и вибрация, настройки ввода и автоисправления, панель инструментов, недавние эмодзи, ваши сохранённые слова и то, чему клавиатура научилась.</string>
+    <string name="backup_save_note">В файле: вид клавиатуры, звук и вибрация, настройки ввода и автоисправления, панель инструментов, недавние эмодзи, ваши сохранённые слова, список «Не предлагать» и то, чему клавиатура научилась.</string>
     <string name="backup_restore_section">Восстановить</string>
     <string name="backup_restore">Восстановить из файла</string>
     <string name="backup_restore_note">Восстановление заменяет ваши текущие настройки и слова теми, что в файле. Сначала проверяется весь файл: если хоть что-то в нём не так, ничего не меняется.</string>
@@ -301,6 +301,40 @@
     <string name="backup_error_newer">Эта копия создана более новой версией Typegrain. Обновите приложение и восстановите её. Ничего не изменилось.</string>
     <string name="backup_error_not_written">Восстановление не удалось записать, поэтому всё вернулось как было.</string>
     <string name="backup_error_read">Не удалось прочитать файл. Ничего не изменилось.</string>
+
+    <!-- Словарь и обучение > Не предлагать (#45) -->
+    <string name="never_suggest_title">Не предлагать</string>
+    <string name="never_suggest_desc">Слова, которые клавиатура никогда не предлагает и не вставляет за вас</string>
+    <string name="never_suggest_section_note">Слова, которые клавиатура никогда не предлагает, не вставляет и не запоминает, на любом языке. Набирать их сами вы по-прежнему можете.</string>
+    <string name="never_suggest_summary_none">Слов пока нет. Добавьте те, которые не хотите видеть в подсказках.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">%d слово, на всех языках</item>
+        <item quantity="few">%d слова, на всех языках</item>
+        <item quantity="many">%d слов, на всех языках</item>
+        <item quantity="other">%d слова, на всех языках</item>
+    </plurals>
+    <string name="never_suggest_intro">Клавиатура никогда не предлагает эти слова в подсказках, не вставляет их за вас (исправлением, дополнением, склеив два слова) и не запоминает их, на любом языке. Набирать их можно: слово, набранное целиком, остаётся таким, как вы его набрали.</string>
+    <string name="never_suggest_add">Добавить слово</string>
+    <string name="never_suggest_add_title">Никогда не предлагать слово</string>
+    <string name="never_suggest_word_hint">Слово</string>
+    <string name="never_suggest_add_action">Добавить</string>
+    <string name="never_suggest_cancel">Отмена</string>
+    <string name="never_suggest_not_one_word">Наберите одно слово, без пробелов.</string>
+    <string name="never_suggest_already">«%1$s» уже в списке.</string>
+    <string name="never_suggest_no_letters">Наберите слово, в котором есть хотя бы одна буква или цифра.</string>
+    <string name="never_suggest_too_long">Слово может быть не длиннее %1$d символов.</string>
+    <string name="never_suggest_full">Список заполнен. Уберите слово, чтобы добавить другое.</string>
+    <string name="never_suggest_words_section">Слова</string>
+    <string name="never_suggest_empty">Слов пока нет.</string>
+    <string name="never_suggest_remove">Убрать</string>
+    <string name="never_suggest_remove_desc">Убрать %1$s из списка</string>
+    <string name="never_suggest_removed">Убрано. Клавиатура может снова его предлагать.</string>
+    <string name="never_suggest_kept_note">Список хранится на этом телефоне и попадает в файл резервной копии. «Забыть всё изученное» его не трогает.</string>
+    <!-- Изученные слова: действия со словом и его строка (#45) -->
+    <string name="learned_never_suggest">Не предлагать</string>
+    <string name="learned_suggest_again">Снова предлагать</string>
+    <string name="learned_never_suggest_done">Оно больше не будет предлагаться. Чтобы его снова предлагали, уберите его в «Не предлагать».</string>
+    <string name="learned_never_suggested_tag">не предлагается</string>
     <!-- Круглые клавиши (#434, #435) -->
     <string name="round_keys_hints_note">На совсем круглых клавишах только буква. Уменьшите скругление углов, и для символов появятся углы; символ по-прежнему доступен долгим нажатием.</string>
     <string name="rim_color_heading">Цвет ободка</string>

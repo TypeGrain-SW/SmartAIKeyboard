@@ -35,6 +35,7 @@ import java.nio.file.StandardOpenOption
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
@@ -86,6 +87,8 @@ enum class SettingsScreen(
     val logsSent: Boolean = false,
     /** Debug mode is on (#85): home shows Done and Send logs under its try field. */
     val debugMode: Boolean = false,
+    /** A few Never suggest words (#45) are on the list, in English, Russian and Hebrew. */
+    val neverSuggestWords: Boolean = false,
     /** The keyboard's look, saved before the page opens (instead of [mode]'s). */
     val style: KeyboardStyle? = null,
 ) {
@@ -163,6 +166,10 @@ enum class SettingsScreen(
      * height slider with Responsive keys under it (#25).
      */
     KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
+    DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
+    /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
+    NEVER_SUGGEST("never_suggest", SettingsPage.NEVER_SUGGEST, neverSuggestWords = true),
     /**
      * Keys & look with Antique chosen, tuned to 30% rounding on a taller wall (#434), with the live keyboard:
      * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
@@ -209,6 +216,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.modelService) fakeModelService(app as Application)
         if (case.screen.logsSent) DebugPrefs(app).logStatus = "12:00 " + LogSendStatus.of(app.resources, LogRun(3, 0, null), 3)
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
+        if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -221,6 +229,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         }
         idle()
         CatalogScreens.clear()
+        app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     private fun draw(activity: SettingsActivity) {
@@ -306,6 +315,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         )
 
         private const val SPOTLIGHT_SETTLE_S = 6L
+
+        /** Never suggest words (#45) as a user might add them: filler words in each language. */
+        private val NEVER_SUGGEST_WORDS = listOf("literally", "типа", "כאילו")
 
         /** A newer release as a check finds it (#335): above the test build's 0.1.0-dev. */
         private val UPDATE = UpdateOffer(
@@ -422,7 +434,11 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val logsSent = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.DEBUG_LOGS_SENT, Device.PHONE, it) }
             // Home in Debug mode, Done and Send logs under the try field (#85): the phone, light, dark and Hebrew.
             val homeDebug = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.HOME_DEBUG, Device.PHONE, it) }
+            // Dictionary & learning and Never suggest (#45): the phone, light, dark and Hebrew.
+            val neverSuggest = listOf(SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             val own = setOf(
+                SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST,
                 SettingsScreen.DEBUG_LOGS_SENT, SettingsScreen.HOME_DEBUG,
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
                 SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE,
@@ -439,7 +455,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + round + logsSent + homeDebug
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + round + logsSent + homeDebug + neverSuggest
         }
     }
 }
