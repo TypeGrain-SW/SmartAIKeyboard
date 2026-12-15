@@ -640,6 +640,21 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a word only the wider margin brings in does not undo a close call the usual margin settles (#466)`() {
+        // "בדתל" after "מסתגרת": "בדלת" (ת and ל swapped) scores within autoMargin of "בגלל" and
+        // needs a whole slip fewer, so it goes in. "בשתל" (ש for ד, one slip) is within
+        // sameLengthMargin only; judged in one pass with that margin it joined the close call,
+        // "בדלת" no longer needed a whole slip more than it, and the typo stayed.
+        val r = TestData.corrector("he", Corrector.Config(maxResults = 8)).correct("בדתל", "מסתגרת")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "בגלל") - scoreOf(r, "בשתל") > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "בדלת", r.autoCorrection)
+        assertEquals("בדלת", he.correct("בדתל", "מסתגרת").autoCorrection)
+        // From the corrector eval, with no context: "באוהל" (ל for ח) stayed as typed the same way.
+        val noContext = TestData.corrector("he", withContext = false).correct("באוהח")
+        assertEquals(noContext.suggestions.toString(), "באוהל", noContext.autoCorrection)
+    }
+
+    @Test
     fun `a same-length word with more slips still wins when context leads it clearly (#466)`() {
         // The user often writes "самый мощный": its lead grows past sameLengthSlipLead per slip.
         val corrector = TestData.corrector("ru", Corrector.Config(maxResults = 8))
