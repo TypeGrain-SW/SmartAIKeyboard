@@ -8,6 +8,10 @@ anything of it reached the APK:
   APK's manifest;
 - a class of app/src/full in the manifest (the install result receiver) or in the dex files.
 
+It also fails when the Play APK requests the advertising ID permission (AD_ID), which a Google library
+can add through manifest merging: the Play Console's "Advertising ID" answer is No
+(docs/play-listing/console-checklist.md). If one does, remove it in app/src/play/AndroidManifest.xml.
+
 The class list is read from app/src/full, so a file added there is checked without changing this
 script. With --expect-full it checks the opposite on a debug or release APK: both permissions and
 every one of those classes are there. CI runs it that way too, so a check that finds nothing because
@@ -32,6 +36,8 @@ INSTALL_PERMISSIONS = [
     'android.permission.REQUEST_INSTALL_PACKAGES',
     'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
 ]
+# Play Console's "Advertising ID" answer is No: the Play build must not request it.
+AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
 # The facade both builds have, each its own (src/full and src/play).
 SHARED = {'Distribution.kt'}
 DECLARATION = re.compile(
@@ -126,6 +132,8 @@ def main():
             problems.append('no src/full component in the manifest (the install result receiver)')
     else:
         problems += [f'install permission in the Play build: {p}' for p in INSTALL_PERMISSIONS if p in permissions]
+        if AD_ID_PERMISSION in permissions:
+            problems.append(f'advertising ID permission in the Play build: {AD_ID_PERMISSION}')
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
         # One line per source class: its nested and synthetic classes ($...) say nothing more.
         problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted({d.split('$')[0] for d in in_dex})]
