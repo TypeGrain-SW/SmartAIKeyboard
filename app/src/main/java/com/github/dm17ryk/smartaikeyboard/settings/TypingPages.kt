@@ -62,6 +62,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addLongPressByUse(ctx)
         addLongPressTime(host)
         addSpaceKeys(host)
+        addAutoSpace(ctx)
         addCurrencyKey(ctx)
         addStartLanguage(ctx)
         addOneHanded(ctx)
@@ -112,6 +113,19 @@ private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
     addView(ctx.switch(ctx.getString(R.string.comma_key_switch), host.style.commaKey) { host.update(host.style.copy(commaKey = it)) })
     addView(ctx.switch(ctx.getString(R.string.period_key_switch), host.style.periodKey) { host.update(host.style.copy(periodKey = it)) })
     addView(ctx.note(ctx.getString(R.string.space_keys_note)))
+}
+
+/**
+ * The spaces the keyboard adds by itself (#40): after a comma (with ; ! ?), after a period, after a picked
+ * suggestion. The keyboard reads them each time it shows.
+ */
+private fun LinearLayout.addAutoSpace(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    addView(ctx.section(ctx.getString(R.string.auto_space_section)))
+    addView(ctx.switch(ctx.getString(R.string.auto_space_comma), prefs.spaceAfterComma) { prefs.spaceAfterComma = it })
+    addView(ctx.switch(ctx.getString(R.string.auto_space_period), prefs.spaceAfterPeriod) { prefs.spaceAfterPeriod = it })
+    addView(ctx.switch(ctx.getString(R.string.auto_space_pick), prefs.spaceAfterPick) { prefs.spaceAfterPick = it })
+    addView(ctx.note(ctx.getString(R.string.auto_space_note)))
 }
 
 /**
