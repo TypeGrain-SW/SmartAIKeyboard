@@ -100,7 +100,7 @@ class ToolbarUndoRedoTest {
 
     @Test
     @Config(qualifiers = "w360dp-h740dp")
-    fun `on a 360dp phone every pinned tool still fits next to undo and redo`() {
+    fun `on a 360dp phone the tool row keeps every pinned tool next to undo and redo`() {
         for (grouped in listOf(true, false)) {
             toolbar.setGrouped(grouped)
             if (grouped) children().single { it.contentDescription == "Show tools" }.performClick()
@@ -108,7 +108,11 @@ class ToolbarUndoRedoTest {
             toolbar.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY))
             toolbar.layout(0, 0, width, 100)
             val shown = children().filter { it.visibility != View.GONE }
-            val pins = Tools.DEFAULT_PINNED.map { tool -> shown.single { it.contentDescription == tool.description(context) } }
+            // The tool row has room for all five (#463); the bar of tools not grouped, which also keeps room
+            // for the clipboard chip, leaves the last ones to the tools panel when they would get too narrow.
+            val pins = Tools.DEFAULT_PINNED.mapNotNull { tool -> shown.singleOrNull { it.contentDescription == tool.description(context) } }
+            if (grouped) assertEquals(Tools.DEFAULT_PINNED.size, pins.size)
+            assertTrue("grouped=$grouped: no pinned tool shown", pins.isNotEmpty())
             for (v in shown) assertTrue("grouped=$grouped: ${v.contentDescription} runs off the bar", v.right <= width && v.left >= 0)
             val minPx = 32 * context.resources.displayMetrics.density
             for (p in pins) assertTrue("grouped=$grouped: ${p.contentDescription} is only ${p.width}px wide", p.width >= minPx)

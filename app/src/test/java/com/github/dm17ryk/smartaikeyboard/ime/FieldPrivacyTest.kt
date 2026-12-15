@@ -106,7 +106,7 @@ class FieldPrivacyTest {
         assertEquals(
             listOf(
                 BarItem.Close, BarItem.Pin(Tool.STYLE), BarItem.Pin(Tool.TRANSLATE), BarItem.Pin(Tool.FIX_ERRORS),
-                BarItem.Pin(Tool.PUNCTUATION), BarItem.More, BarItem.Fill, BarItem.Hide,
+                BarItem.Pin(Tool.PUNCTUATION), BarItem.Pin(Tool.CLIPBOARD), BarItem.More, BarItem.Fill, BarItem.Hide,
             ),
             row,
         )
@@ -115,7 +115,7 @@ class FieldPrivacyTest {
     @Test
     fun `the tool row in a password field keeps only the tools that do not read it`() {
         assertEquals(
-            listOf(BarItem.Close, BarItem.More, BarItem.Fill, BarItem.Hide),
+            listOf(BarItem.Close, BarItem.Pin(Tool.CLIPBOARD), BarItem.More, BarItem.Fill, BarItem.Hide),
             ToolbarState().tapGrid().items(Tools.DEFAULT_PINNED, aiVisible = password.aiTools),
         )
         val pins = listOf(Tool.STYLE, Tool.CLIPBOARD, Tool.DRAW_ME, Tool.PICTURE_ART)
