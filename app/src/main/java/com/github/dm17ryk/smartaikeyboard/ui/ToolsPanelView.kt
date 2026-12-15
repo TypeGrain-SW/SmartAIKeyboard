@@ -41,13 +41,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private var switchedOn = emptySet<Tool>()
 
     private val grid = ToolsGridView(context).apply { setPadding(dp(6), dp(4), dp(6), dp(4)) }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
+    private val note = BarNote(context)
     private val abc = AbcButton(context) { feedback(it); onAbc() }
 
     init {

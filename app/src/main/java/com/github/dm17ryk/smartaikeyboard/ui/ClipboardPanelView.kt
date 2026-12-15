@@ -51,13 +51,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         overScrollMode = OVER_SCROLL_NEVER
         addView(list, ViewGroup.LayoutParams(MATCH, WRAP))
     }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
+    private val note = BarNote(context)
     private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val clear = barButton("Clear", "Remove all but the pinned") { onClear() }
 

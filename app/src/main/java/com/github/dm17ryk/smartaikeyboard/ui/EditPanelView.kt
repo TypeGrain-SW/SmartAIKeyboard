@@ -51,13 +51,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
+    private val note = BarNote(context)
     private val abc = AbcButton(context) { feedback(it); onAbc() }
 
     private val handler = Handler(Looper.getMainLooper())
