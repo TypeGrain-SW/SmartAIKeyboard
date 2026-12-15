@@ -1128,14 +1128,14 @@ class LlmKeyboardService : InputMethodService() {
         inputRoot?.setBackgroundColor(style.theme.deck)
         strip?.applyTheme(style.theme)
         toolbar?.applyTheme(style.theme)
-        emojiPanel?.applyTheme(style.theme)
-        stylePanel?.applyTheme(style.theme)
-        translatePanel?.applyTheme(style.theme)
-        toolsPanel?.applyTheme(style.theme)
+        emojiPanel?.applyTheme(style.theme, style)
+        stylePanel?.applyTheme(style.theme, style)
+        translatePanel?.applyTheme(style.theme, style)
+        toolsPanel?.applyTheme(style.theme, style)
         oneHand.applyTheme(style.theme)
-        clipPanel?.applyTheme(style.theme)
-        editPanel?.applyTheme(style.theme)
-        artPanel?.applyTheme(style.theme)
+        clipPanel?.applyTheme(style.theme, style)
+        editPanel?.applyTheme(style.theme, style)
+        artPanel?.applyTheme(style.theme, style)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -2673,7 +2673,7 @@ class LlmKeyboardService : InputMethodService() {
             p.onBackspace = { handleKeyEvent(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
             p.onAbc = { closeEmoji() }
             p.feedback = { v -> tapFeedback(v) }
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             emojiGroups?.let { p.setGroups(it) }
             emojiPanel = p
         }
@@ -2822,7 +2822,7 @@ class LlmKeyboardService : InputMethodService() {
             p.onPin = { tool -> pinTool(tool) }
             p.onAbc = { closeTools() }
             p.feedback = { v -> tapFeedback(v) }
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             toolsPanel = p
         }
         panel.showNote(ToolsPanelView.HOW_TO)
@@ -3027,7 +3027,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun showArtPanel(tool: Tool): PictureArtPanelController {
         leavePanels()
         val panel = artPanel ?: PictureArtPanelController(this, ArtHost()).also { p ->
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             artPanel = p
         }
         showInPlaceOfKeys(panel.view)
@@ -3134,7 +3134,7 @@ class LlmKeyboardService : InputMethodService() {
             }
             p.onAbc = { closeClipboard() }
             p.feedback = { v -> tapFeedback(v) }
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             clipPanel = p
         }
         panel.showNote(clipPanelNote())
@@ -3210,7 +3210,7 @@ class LlmKeyboardService : InputMethodService() {
             p.onAction = { action -> editAction(action) }
             p.onAbc = { closeEdit() }
             p.feedback = { v -> tapFeedback(v) }
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             editPanel = p
         }
         editSelecting = false
@@ -3282,7 +3282,7 @@ class LlmKeyboardService : InputMethodService() {
         if (inputRoot == null || info == null || !FieldPrivacy.of(info).aiTools) return
         leavePanels()
         val panel = stylePanel ?: StylePanelController(this, StyleHost()).also { p ->
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             stylePanel = p
         }
         showInPlaceOfKeys(panel.view)
@@ -3416,7 +3416,7 @@ class LlmKeyboardService : InputMethodService() {
         if (inputRoot == null || info == null || !FieldPrivacy.of(info).aiTools) return
         leavePanels()
         val panel = translatePanel ?: TranslatePanelController(this, TranslateHost()).also { p ->
-            p.applyTheme(dyn.style.theme)
+            p.applyTheme(dyn.style.theme, dyn.style)
             translatePanel = p
         }
         showInPlaceOfKeys(panel.view)

@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -179,12 +180,12 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         enable(insert, canUse)
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         colors = PanelColors.of(theme)
         preview.setTextColor(if (previewIsHint) colors.hint else colors.text)
         status.setTextColor(if (statusWarns) colors.accent else colors.hint)
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         for (b in listOf(picture, copy)) b.setTextColor(colors.text)
         // Insert is the one filled button: it is what the panel is for.
         insert.setTextColor(colors.accentText)

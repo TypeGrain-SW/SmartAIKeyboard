@@ -21,6 +21,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.EditAction
 import com.github.dm17ryk.smartaikeyboard.ime.EditKeys
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -98,7 +99,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         }
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
@@ -106,7 +107,7 @@ class EditPanelView(context: Context) : LinearLayout(context) {
         accentText = theme.accent.legend
         tileColor = (textColor and 0x00FFFFFF) or 0x1A000000
         pressedColor = (textColor and 0x00FFFFFF) or 0x40000000
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         note.setTextColor(hintColor)
         for ((action, tile) in tiles) style(action, tile)
     }

@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -259,7 +260,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         undo.visibility = if (canUndo) VISIBLE else GONE
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
@@ -267,7 +268,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         accentText = theme.accent.legend
         answer.setTextColor(if (answerIsHint) hintColor else textColor)
         status.setTextColor(hintColor)
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         for (b in listOf(undo, add, insert)) b.setTextColor(textColor)
         // The main action is the one filled button, so it is clear what to press.
         action.setTextColor(accentText)

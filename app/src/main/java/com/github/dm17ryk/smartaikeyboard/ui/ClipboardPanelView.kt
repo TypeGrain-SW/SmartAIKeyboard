@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipChip
 import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -81,13 +82,13 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         note.text = text
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
         accent = theme.accent.top
         cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         clear.setTextColor(textColor)
         note.setTextColor(hintColor)
         rebuild()

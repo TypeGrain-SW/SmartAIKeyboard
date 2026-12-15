@@ -70,6 +70,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: open tool row with five narrower pins, Clipboard last (#463) | split screen; phone | light, dark; large font, largest font |
 | Keyboard: clipboard panel with three cards, one pinned, and the ABC key (#462) | phone | light, dark, right to left, largest font |
 | Keyboard: the same clipboard panel on a picture theme (Sunset): ABC is the function keys' glass (#462) | phone | light |
+| Keyboard: the same clipboard panel with mechanical SA keycaps: ABC takes the keys' shape (#462) | phone | light |
 | Keyboard: emoji panel, its bar with the ABC key (#462) | phone | right to left, largest font |
 | Keyboard (Hebrew): the strip offering the text forms of 🙂 | phone | right to left |
 | Keyboard: both sides of every gallery theme, Light mode above Dark mode (#311), `keyboard/theme_sides/phone_<theme id>` | phone | light |

@@ -29,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -168,14 +169,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     /** Opens on the recently used emoji, or on the first category when there are none yet. */
     fun open() = select(if (prefs.recent.isNotEmpty() || groups.isEmpty()) RECENT else 0)
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         accent = theme.accent.top
         accentText = theme.accent.legend
         popupColor = theme.popup
         popupText = theme.popupText
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         empty.setTextColor(theme.hint)
         backspace.imageTintList = ColorStateList.valueOf(textColor)
         refreshTabs()

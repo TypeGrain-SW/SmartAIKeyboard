@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -228,8 +229,8 @@ class StylePanelController(
         runner.keyboardHidden()
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
-        view.applyTheme(theme)
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
+        view.applyTheme(theme, keys)
         menus.inputBar.applyTheme(theme)
     }
 

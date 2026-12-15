@@ -13,17 +13,23 @@ import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropKeys
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -123,6 +129,61 @@ class AbcButtonTest {
         assertTrue("a press does not darken ABC", luminance(faceOf(abc, Color.BLACK)) < luminance(rest))
     }
 
+    @Test
+    fun `ABC takes the key shape the keys are drawn with, not the default one`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val density = context.resources.displayMetrics.density
+        val plain = KeyboardStyle(theme = Themes.GRAPHITE)
+        val picked = listOf(
+            "typewriter" to plain.withShape(KeyShape.TYPEWRITER),
+            "mechanical SA" to plain.withShape(KeyShape.SA).copy(mechanical = true),
+        )
+        for ((name, keys) in picked) {
+            val panel = ClipboardPanelView(context).also { it.applyTheme(keys.theme, keys) }
+            val abc = abcOf(panel) as AbcButton
+            val cap = abc.cap
+            assertNotNull("$name: no keycap behind ABC", cap)
+            val drawn = pixelsOf(cap!!)
+            val asTheKeys = keys.keycap(keys.theme.function, density).also { it.wearSeed = cap.wearSeed }
+            assertTrue("$name: ABC is not drawn as the keys' keycap", drawn.contentEquals(pixelsOf(asTheKeys)))
+            val asDefault = plain.keycap(plain.theme.function, density).also { it.wearSeed = cap.wearSeed }
+            assertFalse("$name: ABC is drawn in the default shape", drawn.contentEquals(pixelsOf(asDefault)))
+        }
+        val rimmed = (abcOf(ClipboardPanelView(context).also { it.applyTheme(Themes.GRAPHITE, picked[0].second) }) as AbcButton).cap!!
+        rimmed.setBounds(0, 0, CAP_W_PX, CAP_H_PX)
+        assertNotNull("a typewriter ABC has no rim", rimmed.restingRim())
+    }
+
+    @Test
+    fun `the keyboard gives its panels' ABC the key shape picked in the settings`() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        StylePrefs.save(context, KeyboardStyle().withShape(KeyShape.SA).copy(mechanical = true))
+        KeyboardHarness(Look.LIGHT).use { keyboard ->
+            keyboard.start("en")
+            keyboard.openClipboard(listOf("a clip"))
+            // The style the keys are drawn with (the saved one, in the theme the system's mode picks).
+            val keys = (LlmKeyboardService::class.java.getDeclaredField("dyn").apply { isAccessible = true }
+                .get(keyboard.service) as DynamicKeyboardView).style
+            assertTrue("the keys are not in the saved shape", keys.shape == KeyShape.SA && keys.mechanical)
+            val abc = abcOf(keyboard.keysContainer) as AbcButton
+            val cap = abc.cap
+            assertNotNull("no keycap behind the clipboard's ABC", cap)
+            val asTheKeys = keys.keycap(keys.theme.function, context.resources.displayMetrics.density)
+                .also { it.wearSeed = cap!!.wearSeed }
+            assertTrue("the clipboard's ABC is not in the keys' shape", pixelsOf(cap!!).contentEquals(pixelsOf(asTheKeys)))
+        }
+    }
+
+    /** [cap] drawn at rest in a [CAP_W_PX] x [CAP_H_PX] box. */
+    private fun pixelsOf(cap: KeycapDrawable): IntArray {
+        cap.setBounds(0, 0, CAP_W_PX, CAP_H_PX)
+        val bitmap = Bitmap.createBitmap(CAP_W_PX, CAP_H_PX, Bitmap.Config.ARGB_8888)
+        cap.draw(Canvas(bitmap))
+        return IntArray(CAP_W_PX * CAP_H_PX).also { bitmap.getPixels(it, 0, CAP_W_PX, 0, 0, CAP_W_PX, CAP_H_PX) }
+    }
+
     /** ABC alone in [theme], laid out as in a panel's bar. */
     private fun laidOutAbc(theme: KeyboardTheme): AbcButton {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -165,5 +226,8 @@ class AbcButtonTest {
         /** Longer than a keycap's press and release animations. */
         const val PRESS_SETTLE_MS = 500L
         const val OPAQUE = 0xFF000000.toInt()
+        /** A keycap about ABC's size on a phone. */
+        const val CAP_W_PX = 240
+        const val CAP_H_PX = 100
     }
 }

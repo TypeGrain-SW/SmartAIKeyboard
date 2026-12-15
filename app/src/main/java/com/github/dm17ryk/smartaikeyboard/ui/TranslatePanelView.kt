@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -312,7 +313,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         enable(use, canUse && !running)
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
@@ -325,7 +326,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         divider.setBackgroundColor(hintColor)
         divider.alpha = DIVIDER_ALPHA
         swap.setColorFilter(textColor)
-        abc.applyTheme(theme)
+        abc.applyTheme(theme, keys)
         for (b in listOf(stop, type, copy, menuDone, menuSearchClear, download)) b.setTextColor(textColor)
         val colors = PanelColors.of(theme)
         from.applyColors(colors)
