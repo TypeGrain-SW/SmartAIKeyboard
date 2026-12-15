@@ -383,24 +383,41 @@ class CorrectorTest {
         assertEquals("потестим", c.correct("потемтит", "мы", touches).autoCorrection)
     }
 
-    @Test
-    fun `dictionary words are weighed by their endings alone, in any language (#322)`() {
-        // Made-up words on the English keys: "bez" is followed by words in "on", "sa" by words in
-        // "om", and other words by other endings. "kakom" is one near key from "kalom" and two from
-        // the more common "kalon"; the pair data has neither after "bez" or "sa".
+    /**
+     * A made-up language on the English keys (#322): "bez" is followed by words in "on", "sa" by
+     * words in "om", "mi" by words of other endings ("li" among them). [words] (with their counts)
+     * and [pairs] ("first second<TAB>count") are added to it.
+     */
+    private class MadeUp(words: Map<String, Long>, pairs: List<String> = emptyList()) {
         val lexicon = Lexicon.build(mapOf(
             "bez" to 1000L, "sa" to 1000L, "mi" to 1000L,
             "alpon" to 200L, "beton" to 200L, "gamon" to 200L, "alpom" to 200L, "betom" to 200L, "gamom" to 200L,
-            "alpa" to 200L, "beta" to 200L, "gama" to 200L, "delta" to 200L, "zeta" to 200L,
-            "kalom" to 100L, "kalon" to 600L,
-        ))
-        val pairs = BigramModel.load(listOf(
+            "alpa" to 200L, "beta" to 200L, "gama" to 200L, "delta" to 200L, "zeta" to 200L, "beli" to 200L, "gali" to 200L,
+        ) + words)
+        val bigrams = BigramModel.load((listOf(
             "bez alpon\t60", "bez beton\t50", "bez gamon\t40",
             "sa alpom\t60", "sa betom\t50", "sa gamom\t40",
-            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300",
-        ).joinToString("\n").reader().buffered(), lexicon)
-        fun corrector(lead: Double) = Corrector(lexicon, TestData.geometry("en"), Corrector.Config(formLead = lead), bigrams = pairs)
-        val c = corrector(Corrector.Config().formLead)
+            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300", "mi beli\t300", "mi gali\t300",
+        ) + pairs).joinToString("\n").reader().buffered(), lexicon)
+
+        fun corrector(lead: Double = Corrector.Config().formLead, userWordLogProb: Double = Corrector.Config().userWordLogProb) =
+            Corrector(lexicon, TestData.geometry("en"), Corrector.Config(formLead = lead, userWordLogProb = userWordLogProb), bigrams = bigrams)
+
+        /** The score of [word] in [r] read after [previous] with its ending's weight ([BigramModel.formLogProb]). */
+        fun inContext(r: Corrector.Result, word: String, previous: String): Double {
+            val ctx = bigrams.contextId(previous)!!
+            val id = lexicon.rank(word)
+            val shift = if (id == null) bigrams.endingLogRatio(ctx, word) else bigrams.formLogProb(ctx, id) - bigrams.logProb(ctx, id)
+            return r.suggestions.first { it.text == word }.score + shift
+        }
+    }
+
+    @Test
+    fun `dictionary words are weighed by their endings alone, in any language (#322)`() {
+        // "kakom" is one near key from "kalom" and two from the more common "kalon"; the pair data
+        // has neither after "bez" or "sa".
+        val data = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L))
+        val c = data.corrector()
         assertEquals("kalom", c.correct("kakom").autoCorrection)
         // "sa" asks for "kalom"'s ending: it stays the correction.
         assertEquals("kalom", c.correct("kakom", "sa").autoCorrection)
@@ -411,30 +428,64 @@ class CorrectorTest {
         assertEquals("kalon", r.suggestions.first().text)
         // Dictionary words are read by their scores and endings only: with no pair, each gains its
         // ending's ratio, and no share for unseen words (that is for learned words).
-        val ctx = pairs.contextId("bez")!!
-        fun inContext(w: String) = r.suggestions.first { it.text == w }.score + pairs.endingLogRatio(ctx, w)
-        val lead = inContext("kalon") - inContext("kalom")
-        assertEquals(Corrector.Kept.FORM, corrector(lead - 0.01).correct("kakom", "bez").kept)
-        assertEquals("kalom", corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+        val ctx = data.bigrams.contextId("bez")!!
+        val lead = r.suggestions.first { it.text == "kalon" }.score + data.bigrams.endingLogRatio(ctx, "kalon") -
+            (r.suggestions.first { it.text == "kalom" }.score + data.bigrams.endingLogRatio(ctx, "kalom"))
+        assertEquals(Corrector.Kept.FORM, data.corrector(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", data.corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+        // A word the user never wants suggested asks for nothing (#45): the strip could not show it.
+        c.blocked = BlockedWords.of(listOf("kalon"))
+        assertEquals("kalom", c.correct("kakom", "bez").autoCorrection)
+    }
 
-        // "kalom" learned instead, as common as in the dictionary: it scores the same after every
-        // word, so it is first read as a word the pairs never saw after "bez" (their unseen share).
-        val withoutKalom = Lexicon.build((0 until lexicon.size).map(lexicon::word).filter { it != "kalom" }
-            .associateWith { if (it == "kalon") 600L else if (it.length <= 3) 1000L else 200L })
-        val learnedPairs = BigramModel.load(listOf(
-            "bez alpon\t60", "bez beton\t50", "bez gamon\t40",
-            "sa alpom\t60", "sa betom\t50", "sa gamom\t40",
-            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300",
-        ).joinToString("\n").reader().buffered(), withoutKalom)
-        fun learner(lead: Double) = Corrector(withoutKalom, TestData.geometry("en"),
-            Corrector.Config(formLead = lead, userWordLogProb = lexicon.logProb("kalom")!!), bigrams = learnedPairs)
+    @Test
+    fun `a learned word is read after the word before as a word the pairs never saw there (#322)`() {
+        // "kalom" learned, as common as a dictionary word of 100 would be: it scores the same after
+        // every word, so it is first read with the share of words never seen after "bez".
+        val withKalom = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L))
+        val data = MadeUp(mapOf("kalon" to 600L))
+        fun learner(lead: Double) = data.corrector(lead, userWordLogProb = withKalom.lexicon.logProb("kalom")!!)
             .apply { addUserWord("kalom") }
-        val learned = learner(Corrector.Config().formLead).correct("kakom", "bez")
-        val learnedCtx = learnedPairs.contextId("bez")!!
-        fun learnedInContext(w: String) = learned.suggestions.first { it.text == w }.score + learnedPairs.endingLogRatio(learnedCtx, w)
-        val learnedLead = learnedInContext("kalon") - (learnedInContext("kalom") + learnedPairs.unseenLogWeight(learnedCtx))
-        assertEquals(Corrector.Kept.FORM, learner(learnedLead - 0.01).correct("kakom", "bez").kept)
-        assertEquals("kalom", learner(learnedLead + 0.01).correct("kakom", "bez").autoCorrection)
+        val r = learner(Corrector.Config().formLead).correct("kakom", "bez")
+        val unseen = data.bigrams.unseenLogWeight(data.bigrams.contextId("bez")!!)
+        val lead = data.inContext(r, "kalon", "bez") - (data.inContext(r, "kalom", "bez") + unseen)
+        assertEquals(Corrector.Kept.FORM, learner(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", learner(lead + 0.01).correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `a pair the data has speaks by its count, not again by its ending (#322)`() {
+        // "bez kalom" was seen once: "kalom" scores by that count after "bez", and its ending, rare
+        // there, takes next to nothing more off it ([BigramModel.formLogProb]). Read by the ending's
+        // ratio alone, it would lose the ending's weight twice.
+        val data = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L), pairs = listOf("bez kalom\t1"))
+        val r = data.corrector().correct("kakom", "bez")
+        val lead = data.inContext(r, "kalon", "bez") - data.inContext(r, "kalom", "bez")
+        val ctx = data.bigrams.contextId("bez")!!
+        val byRatio = r.suggestions.first { it.text == "kalon" }.score + data.bigrams.endingLogRatio(ctx, "kalon") -
+            (r.suggestions.first { it.text == "kalom" }.score + data.bigrams.endingLogRatio(ctx, "kalom"))
+        assertTrue("lead $lead, by the ratio $byRatio", byRatio - lead > 1.0)
+        assertEquals(Corrector.Kept.FORM, data.corrector(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", data.corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `a word with a lost last letter may be the form asked for, only where it may be read (#322)`() {
+        // "kalo": "kali" is one near key away (o for i), "kalon" lost its last letter. "kali" is
+        // ten times as common and replaces it; after "bez", which asks for words in "on", "kalon"
+        // leads the strip and the typo stays.
+        val data = MadeUp(mapOf("kali" to 10000L, "kalon" to 1000L))
+        val c = data.corrector()
+        assertEquals("kali", c.correct("kalo").autoCorrection)
+        val r = c.correct("kalo", "bez")
+        assertEquals(Corrector.Kind.COMPLETION, r.suggestions.first { it.text == "kalon" }.kind)
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("kalon", r.suggestions.first().text)
+        // A dictionary word typed ("kalo", rare) is no word with a lost letter: its correction by
+        // context ("kali") is not held back by "kalon".
+        val known = MadeUp(mapOf("kali" to 10000L, "kalon" to 1000L, "kalo" to 1L)).corrector()
+        assertEquals("kali", known.correct("kalo", "bez").autoCorrection)
     }
 
     @Test

@@ -740,7 +740,8 @@ class Corrector(
         else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness)
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
-            ?.let { formAskedFor(it, best.values, context, lower) }
+            ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
+            // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         val pick = if (askedFor == null) byName else Pick(null, Kept.FORM)
         val auto = pick.text
@@ -876,17 +877,27 @@ class Corrector(
      * a learned word scores the same after any word. Nothing here knows a language or a word list:
      * whatever the pair data shows after "to" or "צריך" counts the same way. The endings are too
      * coarse to put the other word in ([byWordBefore] tells why), so the typed word stays and that
-     * word leads the strip. A fix the user has made by hand is trusted.
+     * word leads the strip. A fix the user has made by hand is trusted, and a word the user never
+     * wants suggested ([blocked], #45) asks for nothing: the strip could not show it.
+     * [truncated] is as for [pickAutoCorrection]: whether a lost last letter may be read at all.
      */
-    private fun formAskedFor(pick: String, candidates: Collection<Suggestion>, context: Int?, typed: String): Suggestion? {
+    private fun formAskedFor(
+        pick: String,
+        candidates: Collection<Suggestion>,
+        context: Int?,
+        typed: String,
+        truncated: Boolean,
+    ): Suggestion? {
         val model = bigrams ?: return null
         if (context == null || (habits?.fixCount(typed, pick) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
         val words = candidates.filter { it.kind != Kind.SPLIT }
         val chosen = words.firstOrNull { it.text == pick } ?: return null
         val chosenShift = endingShift(model, context, pick)
         val chosenInContext = formInContext(model, context, chosen)
+        val never = blocked
         return words.asSequence()
-            .filter { it.score < chosen.score && readsTyped(it, typed) && !isSameWord(it, chosen, words) }
+            .filter { it.score < chosen.score && readsTyped(it, typed, truncated) && !isSameWord(it, chosen, words) }
+            .filter { never.isEmpty || !never.hits(it.text) }
             .filter { endingShift(model, context, it.text) > chosenShift }
             .map { it to formInContext(model, context, it) }
             .filter { (_, inContext) -> inContext - chosenInContext >= config.formLead }
@@ -907,12 +918,14 @@ class Corrector(
     }
 
     /**
-     * Whether [s] reads what was [typed] as a whole word: a correction, or a word whose last letter
-     * was lost ([Kind.COMPLETION] one letter longer, as [pickAutoCorrection] takes one): "делат"
-     * after "надо" may be "делать". A longer completion is a word still being typed.
+     * Whether [s] may stand for what was [typed] as one whole word ([pickAutoCorrection]): a
+     * correction, or with [truncated] (an unknown typed word) a word whose last letter was lost: a
+     * [Kind.COMPLETION] one letter longer than a typed word of [MIN_TRUNCATED] letters or more
+     * ("делат" may be "делать"). A longer completion is a word still being typed.
      */
-    private fun readsTyped(s: Suggestion, typed: String): Boolean =
-        s.kind == Kind.CORRECTION || (s.kind == Kind.COMPLETION && s.text.length == typed.length + 1)
+    private fun readsTyped(s: Suggestion, typed: String, truncated: Boolean): Boolean =
+        s.kind == Kind.CORRECTION ||
+            (truncated && typed.length >= MIN_TRUNCATED && s.kind == Kind.COMPLETION && s.text.length == typed.length + 1)
 
     /**
      * Typing cost of [s] for what was [typed] counting each letter past its end as a press that never
@@ -1214,10 +1227,7 @@ class Corrector(
         typedFloor: Double = Double.NEGATIVE_INFINITY,
         noRival: Set<String> = emptySet(),
     ): Pick {
-        val eligible = ranked.filter {
-            it.kind == Kind.CORRECTION || it.kind == Kind.SPLIT ||
-                (truncated && typed.length >= MIN_TRUNCATED && it.kind == Kind.COMPLETION && it.text.length == typed.length + 1)
-        }
+        val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
