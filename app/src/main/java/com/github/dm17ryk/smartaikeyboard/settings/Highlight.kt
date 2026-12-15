@@ -34,7 +34,7 @@ data class Landing(val page: SettingsPage?, val highlight: Highlight?) {
         fun of(pageName: String?, highlightKey: String?, relayAvailable: Boolean): Landing {
             val known = Highlight.byKey(highlightKey)
             if (known != null) return Landing(known.page, known.takeIf { it.available(relayAvailable) })
-            return Landing(SettingsPage.byName(pageName), null)
+            return Landing(SettingsPage.byName(pageName)?.takeIf { it.linkable }, null)
         }
     }
 }
