@@ -25,7 +25,7 @@ class ReleaseUpdatesOfferTest {
 
     private fun offer(tag: String, prerelease: Boolean) = UpdateOffer(
         version = Version.parse(tag)!!, tag = tag, notes = "notes", prerelease = prerelease,
-        apk = ReleaseAsset(1, "Typegrain-$tag.apk", 10), checksum = ReleaseAsset(2, "Typegrain-$tag.apk.sha256", 90),
+        apk = ReleaseAsset(1, "Typegrain-$tag.apk", 10), checksum = ReleaseAsset(2, "Typegrain-$tag.apk.sha256sum", 90),
     )
 
     @Before

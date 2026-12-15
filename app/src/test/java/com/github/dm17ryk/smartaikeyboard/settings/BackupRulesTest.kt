@@ -61,6 +61,9 @@ class BackupRulesTest {
         // The user's Never suggest words (#45): their own word list, kept on the phone like the saved
         // words; it goes only into the backup file the user makes.
         "sharedpref:${NeverSuggest.FILE}.xml",
+        // The move to the new application id (#456): its backup, which holds the words, and its state.
+        "file:${SettingsReset.APP_MOVE_DIR}",
+        "sharedpref:${SettingsReset.APP_MOVE_FILE}.xml",
     )
 
     @Test

@@ -60,14 +60,32 @@ val releaseUpdates = ((findProperty("releaseUpdates") as String?) ?: "true").let
     value.toBooleanStrictOrNull() ?: throw GradleException("releaseUpdates must be true or false, got: $value")
 }
 
+// The move to the new application id (#454, #456). The old id's last release, the bridge, is this
+// code built with -PlegacyAppId: it installs as an update of the old app and moves the words and
+// settings to the new one (AppMove, src/full). Never a Play build: such a build has no play variant.
+val oldAppId = "com.github.dm17ryk.smartaikeyboard"
+val newAppId = "com.typegrain.keyboard"
+val legacyAppId = (findProperty("legacyAppId") as String?)?.let { it != "false" } ?: false
+
+// The signing certificates the move trusts, each its SHA-256 in hex (colons and case do not matter),
+// comma separated: -PmoveFromCerts in the new app (which old app may hand it a backup), -PmoveToCerts
+// in the bridge (which new app it installs and hands the backup to). Public values, not secrets: CI
+// reads them from the keystores. Without them the move refuses to run (AppMove, NO_PINS).
+fun certPins(name: String): String = ((findProperty(name) as String?) ?: "").split(',')
+    .map { it.trim().replace(":", "").lowercase() }
+    .filter { it.isNotEmpty() }
+    .onEach { if (!Regex("[0-9a-f]{64}").matches(it)) throw GradleException("$name: '$it' is not a SHA-256 in hex") }
+    .joinToString(",")
+
 android {
     namespace = "com.github.dm17ryk.smartaikeyboard"
     compileSdk = 36
 
     defaultConfig {
         // The installed id (#454): Play fixes it at the first upload. The namespace and the Kotlin
-        // packages keep the old name; only what Android installs the app as changed.
-        applicationId = "com.typegrain.keyboard"
+        // packages keep the old name; only what Android installs the app as changed. -PlegacyAppId
+        // builds the bridge under the old id (#456).
+        applicationId = if (legacyAppId) oldAppId else newAppId
         minSdk = 24
         targetSdk = 36
         // CI passes -PversionName=1.2.3 -PversionCode=10203 from the release tag.
@@ -87,6 +105,13 @@ android {
         // Updates from this repository's Releases (#335): on in release builds only (below). Development
         // builds update through Debug mode instead.
         buildConfigField("boolean", "RELEASE_UPDATES", "false")
+        // The move from the old id to the new one (#456): both ids, and the certificates each side trusts.
+        buildConfigField("String", "OLD_APP_ID", "\"$oldAppId\"")
+        buildConfigField("String", "NEW_APP_ID", "\"$newAppId\"")
+        buildConfigField("String", "MOVE_FROM_CERTS", "\"${certPins("moveFromCerts")}\"")
+        buildConfigField("String", "MOVE_TO_CERTS", "\"${certPins("moveToCerts")}\"")
+        // The other side of the move, which the full builds' manifest asks to see (<queries>).
+        manifestPlaceholders["movePeerId"] = if (legacyAppId) newAppId else oldAppId
     }
 
     signingConfigs {
@@ -357,6 +382,8 @@ androidComponents {
     // testPlayUnitTest runs src/test and src/testPlay against the Play build's code.
     beforeVariants(selector().withBuildType("play")) { variant ->
         (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+        // The bridge (-PlegacyAppId, #456) is never a Play build: its play tasks do not exist.
+        if (legacyAppId) variant.enable = false
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(collectChangeNotes, CollectChangeNotes::output)

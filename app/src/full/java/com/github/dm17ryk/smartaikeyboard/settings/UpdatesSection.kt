@@ -73,6 +73,7 @@ internal class UpdatesSection(private val activity: Activity) {
     private fun runningText(): String? = when (UpdateWork.running) {
         UpdateWork.Kind.CHECK -> activity.getString(R.string.updates_checking)
         UpdateWork.Kind.DOWNLOAD -> activity.getString(R.string.updates_downloading)
+        UpdateWork.Kind.MOVE -> activity.getString(R.string.move_downloading)
         null -> null
     }
 

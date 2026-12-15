@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard
 
+import android.app.Activity
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.settings.PageContent
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
@@ -31,4 +32,12 @@ object Distribution {
     /** No Updates on About: Play updates the app. */
     @Suppress("UNUSED_PARAMETER")
     fun updatesSection(host: SettingsHost): PageContent? = null
+
+    /** No move card: Play installs only the new application id, and nothing is moved to it (#456). */
+    @Suppress("UNUSED_PARAMETER")
+    fun moveCard(host: SettingsHost): PageContent? = null
+
+    /** Nothing to hand over or to remove (#456). */
+    @Suppress("UNUSED_PARAMETER")
+    fun onSettingsResumed(activity: Activity) = Unit
 }

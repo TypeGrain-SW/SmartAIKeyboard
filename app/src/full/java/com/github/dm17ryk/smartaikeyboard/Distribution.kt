@@ -1,7 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard
 
+import android.app.Activity
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugSync
+import com.github.dm17ryk.smartaikeyboard.move.AppMove
+import com.github.dm17ryk.smartaikeyboard.move.moveCard as bridgeMoveCard
 import com.github.dm17ryk.smartaikeyboard.settings.PageContent
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
@@ -12,16 +15,24 @@ import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
 
 /**
  * What a build for testers and GitHub has on top of the shared code (#180): Debug mode with its page
- * and token guide, the dev self-update (#338) and the release updater (#335). The dev (debug) and
- * GitHub release (release) builds compile this file, from src/full; the Play build (play) compiles
- * src/play's stand-in, which has none of them. The shared code reaches them only through here.
+ * and token guide, the dev self-update (#338), the release updater (#335) and the move to the new
+ * application id (#456). The dev (debug) and GitHub release (release) builds compile this file, from
+ * src/full; the Play build (play) compiles src/play's stand-in, which has none of them. The shared
+ * code reaches them only through here.
  */
 object Distribution {
     /** Debug mode is in this build (its page, its full log, its install id on crash reports). */
     const val DEBUG_MODE = true
 
-    /** The keyboard hid: the dev builds' check (Debug mode or a token), and the release builds' daily check. */
+    /**
+     * The keyboard hid: the dev builds' check (Debug mode or a token), and the release builds' daily
+     * check. The bridge (#456) updates neither way: it reminds of the move instead.
+     */
     fun onKeyboardHidden(context: Context) {
+        if (AppMove.isBridge) {
+            AppMove.onKeyboardHidden(context)
+            return
+        }
         DebugSync.onKeyboardHidden(context)
         ReleaseUpdates.onKeyboardHidden(context) // release builds: at most once a day (#335)
     }
@@ -36,4 +47,13 @@ object Distribution {
         val section = UpdatesSection(host.activity)
         return PageContent(section.view, onStart = section::refresh)
     }
+
+    /** The home page's "Move now" card, in the bridge only (#456); null in every other build. */
+    fun moveCard(host: SettingsHost): PageContent? = if (AppMove.isBridge) bridgeMoveCard(host.activity) else null
+
+    /**
+     * Settings came to the screen: the bridge hands its backup to the new app once that is installed;
+     * the new app, after a move, asks to remove the old one, once per start (#456).
+     */
+    fun onSettingsResumed(activity: Activity) = AppMove.onSettingsResumed(activity)
 }

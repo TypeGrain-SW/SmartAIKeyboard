@@ -62,7 +62,7 @@ class DebugPrefs(context: Context) {
     companion object {
         /** Shared-preferences file name; holds the token, so it is excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "debug"
-        private const val KEY_ENABLED = "enabled"
+        const val KEY_ENABLED = "enabled"
 
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_STATUS = "status"

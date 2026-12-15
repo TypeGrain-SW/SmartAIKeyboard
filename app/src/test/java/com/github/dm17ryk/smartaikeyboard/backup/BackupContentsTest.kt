@@ -11,6 +11,8 @@ import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.debug.InstallId
+import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
@@ -27,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -109,6 +112,40 @@ class BackupContentsTest {
         listOf("ghp_secret_token", "com.chat.app", "copied secret", "make it shorter").forEach {
             assertTrue("$it leaked", it !in text)
         }
+    }
+
+    @Test
+    fun `the move's extras are files a backup leaves out, with no token (#456)`() {
+        BackupContents.moveExtras.keys.forEach { assertTrue(it, BackupContents.files.getValue(it) is Leave) }
+        // Every consent goes along, not the time of the next upload.
+        assertEquals(keyConstants(RelayPrefs::class.java) - "logs_next_upload", BackupContents.moveExtras.getValue(RelayPrefs.FILE).keys.keys)
+        assertEquals(setOf(DebugPrefs.KEY_ENABLED), BackupContents.moveExtras.getValue(DebugPrefs.FILE).keys.keys)
+        listOf(ModelStore.PREFS, SettingsReset.APP_MOVE_FILE).forEach { assertFalse(it, it in BackupContents.moveExtras) }
+    }
+
+    @Test
+    fun `a file restore skips the move's extras, the move restores them (#456)`() {
+        fillPhone()
+        prefs(DebugPrefs.FILE).edit().putBoolean(DebugPrefs.KEY_ENABLED, true).commit()
+        prefs(RelayPrefs.FILE).edit().putBoolean(RelayPrefs.KEY_CONSENT, true).putLong("logs_next_upload", 5L).commit()
+        val id = InstallId.of(ctx).getOrCreate()
+        val file = BackupFile.write(AppBackupStore.collect(ctx), null)
+        val move = BackupFile.write(AppBackupStore.collect(ctx, move = true), null)
+        // A backup file does not carry them, and a move's backup read as a file restores none of them.
+        assertTrue(BackupFile.read(file, null, BackupContents.moveSchema).settings.keys.none { it in BackupContents.moveExtras })
+        wipe()
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(move, null, BackupContents.schema)))
+        assertEquals(null, InstallId.of(ctx).current())
+        assertEquals(false, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
+
+        wipe()
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(move, null, BackupContents.moveSchema), move = true))
+        assertEquals(id, InstallId.of(ctx).current())
+        assertEquals(true, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
+        assertEquals(true, prefs(RelayPrefs.FILE).getBoolean(RelayPrefs.KEY_CONSENT, false))
+        assertFalse(prefs(RelayPrefs.FILE).contains("logs_next_upload"))
+        assertEquals(null, prefs(DebugPrefs.FILE).getString("token", null))
+        assertEquals(setOf("literally", "блин"), NeverSuggest(ctx).words().toSet())
     }
 
     @Test

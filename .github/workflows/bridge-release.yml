@@ -1,0 +1,122 @@
+name: Bridge release
+
+# The old application id's last release (#456): this code built with -PlegacyAppId and signed with the
+# old key (the ANDROID_* secrets), so the old app's updater installs it as an update. It offers Move now:
+# it downloads the newest release of the new id (release.yml), installs it and hands it the words and
+# settings. Run by hand, once, with a version above every release of the old id. The release it creates
+# carries <apk>.sha256, the checksum name the old app's updater looks for; the new id's releases carry
+# .sha256sum instead. Its tag is made by this workflow's token, so release.yml does not run for it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version above every old release, as vMAJOR.MINOR.PATCH (e.g. v0.9.0)'
+        required: true
+      prerelease:
+        description: 'Publish as a beta (only phones taking betas see it)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  bridge:
+    name: Old-id APK that moves to the new one
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: each change note is dated by the commit that merged it (#223).
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Version $TAG is not vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+          if (( minor > 99 || patch > 99 )); then
+            echo "::error::minor and patch must be below 100 (they are packed into versionCode)"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Both keys: the old one signs the bridge; the new one's certificate SHA-256 (public, not a secret)
+      # is pinned in it, so it installs and hands the backup only to the real new app.
+      - name: Keys
+        id: keys
+        env:
+          OLD_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OLD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OLD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OLD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NEW_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_FILE }}
+          NEW_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          NEW_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          missing=""
+          for name in OLD_KEYSTORE_BASE64 OLD_STORE_PASSWORD OLD_KEY_ALIAS OLD_KEY_PASSWORD NEW_KEYSTORE_BASE64 NEW_STORE_PASSWORD NEW_KEY_ALIAS; do
+            [[ -n "${!name}" ]] || missing+=" $name"
+          done
+          if [[ -n "$missing" ]]; then
+            echo "::error::Not set:$missing (OLD_* are the ANDROID_* secrets, NEW_* the SIGNING_* ones)"; exit 1
+          fi
+          umask 077 # readable by this user only; the last step deletes both
+          echo "$OLD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/old.jks"
+          echo "$NEW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/new.jks"
+          if ! listing=$(keytool -list -v -keystore "$RUNNER_TEMP/new.jks" -storepass:env NEW_STORE_PASSWORD -alias "$NEW_KEY_ALIAS"); then
+            echo "::error::Cannot read the new keystore (SIGNING_* secrets)"; exit 1
+          fi
+          rm -f "$RUNNER_TEMP/new.jks" # only its certificate is needed
+          to=$(sed -n 's/^[[:space:]]*SHA256: //p' <<< "$listing" | head -n 1)
+          if [[ -z "$to" ]]; then echo "::error::No SHA256 in the new key's certificate"; exit 1; fi
+          echo "to=$to" >> "$GITHUB_OUTPUT"
+
+      # The tests run as the new id, as everywhere; the bridge is only built.
+      - name: Unit tests
+        run: ./gradlew --console=plain :app:testDebugUnitTest
+
+      - name: Bridge APK
+        env:
+          SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/old.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew --console=plain :app:assembleRelease -PlegacyAppId
+          -PversionName=${{ steps.version.outputs.name }}
+          -PversionCode=${{ steps.version.outputs.code }}
+          -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
+          -PmoveToCerts="${{ steps.keys.outputs.to }}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+          PRERELEASE: ${{ inputs.prerelease && 'true' || '' }}
+        run: |
+          apk="Typegrain-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          notes="**The last version under Typegrain's old name.** Install it over the old app as usual (Updates in About finds it), then tap **Move now** at the top of Settings: it installs the new Typegrain and moves your words, Never suggest words and settings to it, then asks you to remove this old one."
+          gh release create "$TAG" "$apk" "$apk.sha256" --target "$GITHUB_SHA" \
+            --notes "$notes" --title "Typegrain $TAG (move to the new app)" \
+            ${PRERELEASE:+--prerelease}
+
+      - name: Remove the keystores
+        if: always()
+        run: rm -f "$RUNNER_TEMP/old.jks" "$RUNNER_TEMP/new.jks"

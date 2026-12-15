@@ -63,6 +63,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # The move from the old application id (#456): the new app takes the old app's words and settings
+      # only from the old app signed with the old key. That certificate's SHA-256 (public, not a secret)
+      # is the variable MOVE_FROM_CERTS, or is read here from the old keystore in the ANDROID_* secrets.
+      - name: Old app's certificate
+        id: certs
+        env:
+          PINNED: ${{ vars.MOVE_FROM_CERTS }}
+          OLD_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OLD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OLD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          from="$PINNED"
+          if [[ -z "$from" && -n "$OLD_KEYSTORE_BASE64" ]]; then
+            umask 077 # deleted right after, and by the last step if this one fails
+            echo "$OLD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/old.jks"
+            if ! listing=$(keytool -list -v -keystore "$RUNNER_TEMP/old.jks" -storepass:env OLD_STORE_PASSWORD -alias "$OLD_KEY_ALIAS"); then
+              rm -f "$RUNNER_TEMP/old.jks"
+              echo "::error::Cannot read the old keystore (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS)"; exit 1
+            fi
+            rm -f "$RUNNER_TEMP/old.jks"
+            from=$(sed -n 's/^[[:space:]]*SHA256: //p' <<< "$listing" | head -n 1)
+          fi
+          if [[ -z "$from" ]]; then
+            echo "::warning::No certificate of the old app (variable MOVE_FROM_CERTS or secret ANDROID_KEYSTORE_BASE64): this release takes no move from it (#456)"
+          fi
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+
       # Without the relay address: some tests check a build without one (FeedbackSenderTest). The Play
       # build's own tests (#180) run here too, before anything is built with the address.
       - name: Unit tests
@@ -80,6 +107,7 @@ jobs:
           -PversionName=${{ steps.version.outputs.name }}
           -PversionCode=${{ steps.version.outputs.code }}
           -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
+          -PmoveFromCerts="${{ steps.certs.outputs.from }}"
 
       # The Google Play build (#180): the bundle to upload to Play, same version and relay, without
       # Debug mode, the updaters and the install permissions (checked on its APK). Kept as a workflow
@@ -111,7 +139,9 @@ jobs:
         run: |
           apk="Typegrain-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          sha256sum "$apk" > "$apk.sha256"
+          # .sha256sum, not the old id's .sha256 (#456): the old app's updater finds only the bridge
+          # (bridge-release.yml), and this app's updater only releases of this id (ReleaseChoice).
+          sha256sum "$apk" > "$apk.sha256sum"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
@@ -125,10 +155,10 @@ jobs:
         # --notes goes above the notes GitHub generates from the merged pull requests.
         run: |
           install="**How to install:** download $APK below, open it on the phone, then follow the install guide: [English]($GUIDE.md) · [Русский]($GUIDE.ru.md) · [עברית]($GUIDE.he.md). A newer APK installs over the old one: no need to uninstall."
-          gh release create "$TAG" "$APK" "$APK.sha256" \
+          gh release create "$TAG" "$APK" "$APK.sha256sum" \
             --verify-tag --generate-notes --notes "$install" --title "Typegrain $TAG" \
             ${PRERELEASE:+--prerelease}
 
-      - name: Remove the keystore
+      - name: Remove the keystores
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/old.jks"

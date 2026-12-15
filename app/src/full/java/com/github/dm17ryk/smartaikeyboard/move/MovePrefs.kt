@@ -1,0 +1,70 @@
+package com.github.dm17ryk.smartaikeyboard.move
+
+import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
+
+/** Where the bridge's move stands, for its card (#456). */
+data class MoveStatus(val kind: Kind, val detail: String = "") {
+    enum class Kind {
+        /** No new app found to install (no release, or the relay has no dev build). */
+        NOT_FOUND,
+        /** The download failed; [detail] says why. */
+        DOWNLOAD_FAILED,
+        /** The download did not match its checksum, or is not the new app signed with a pinned key. */
+        CHECK_FAILED,
+        /** This build pins no certificate of the new app: it cannot move. */
+        NO_PINS,
+        /** The new app went to Android's installer. */
+        INSTALLING,
+        /** Android did not install it; [detail] is its message. */
+        INSTALL_FAILED,
+        /** The backup could not be made or handed to the new app; [detail] says why. */
+        HAND_OVER_FAILED,
+        /** The backup went to the new app. */
+        HANDED_OVER,
+    }
+}
+
+/**
+ * The move's state (#456). In the bridge: whether Move now was tapped (the backup goes to the new app
+ * once that is installed), its [status], and when the keyboard last reminded of it. In the new app:
+ * which app handed it a backup, and when; the old app is then asked to be removed.
+ */
+class MovePrefs(context: Context) {
+    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    var requested: Boolean
+        get() = prefs.getBoolean(KEY_REQUESTED, false)
+        set(v) = prefs.edit().putBoolean(KEY_REQUESTED, v).apply()
+
+    var status: MoveStatus?
+        get() {
+            val name = prefs.getString(KEY_STATUS, null) ?: return null
+            val kind = MoveStatus.Kind.entries.firstOrNull { it.name == name } ?: return null
+            return MoveStatus(kind, prefs.getString(KEY_STATUS_DETAIL, "").orEmpty())
+        }
+        set(v) = prefs.edit().putString(KEY_STATUS, v?.kind?.name).putString(KEY_STATUS_DETAIL, v?.detail).apply()
+
+    var lastNoticeAt: Long
+        get() = prefs.getLong(KEY_NOTICE_AT, 0L)
+        set(v) = prefs.edit().putLong(KEY_NOTICE_AT, v).apply()
+
+    /** The package that handed this app its words and settings, or null when none did. */
+    val movedFrom: String? get() = prefs.getString(KEY_MOVED_FROM, null)
+
+    /** Written at once: the new app opens its screens right after. */
+    fun markMoved(from: String, at: Long) {
+        prefs.edit().putString(KEY_MOVED_FROM, from).putLong(KEY_MOVED_AT, at).commit()
+    }
+
+    companion object {
+        /** Named in SettingsReset, which every build has (the Play build has no move, #180). */
+        const val FILE = SettingsReset.APP_MOVE_FILE
+        private const val KEY_REQUESTED = "requested"
+        private const val KEY_STATUS = "status"
+        private const val KEY_STATUS_DETAIL = "status_detail"
+        private const val KEY_NOTICE_AT = "notice_at"
+        private const val KEY_MOVED_FROM = "moved_from"
+        private const val KEY_MOVED_AT = "moved_at"
+    }
+}

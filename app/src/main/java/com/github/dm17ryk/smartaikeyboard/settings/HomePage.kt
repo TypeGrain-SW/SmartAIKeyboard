@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.view.isVisible
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -23,7 +24,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
     val ctx = host.activity
     val card = crashCard(host)
+    // The bridge's "Move now" (#456), first: the old application id's last version has nothing more to offer.
+    val move = Distribution.moveCard(host)
     val root = ctx.column {
+        move?.let { addView(it.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.row(
             ctx.button("Enable keyboard") { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
@@ -44,7 +48,10 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         addView(ctx.button("Restore default settings") { confirmRestore(host) })
         addView(ctx.note("Every setting goes back to how it came. Your languages and your words stay."))
     }
-    return PageContent(root, onStart = { card.refreshCrashCard() })
+    return PageContent(root, onStart = {
+        card.refreshCrashCard()
+        move?.onStart?.invoke()
+    })
 }
 
 /**

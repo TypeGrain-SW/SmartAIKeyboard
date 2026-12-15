@@ -81,7 +81,7 @@ class FirstRunPrefs(context: Context) : HelpStep.Store {
     companion object {
         /** Shared-preferences file (classified in [SettingsReset]: kept). */
         const val FILE = "first_run"
-        private const val KEY_HELP_STEP = "help_step"
+        const val KEY_HELP_STEP = "help_step"
     }
 }
 

@@ -65,14 +65,14 @@ class RelayPrefs(context: Context) {
     companion object {
         /** Shared-preferences file; excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "crash_relay"
-        private const val KEY_CONSENT = "consent"
-        private const val KEY_AUTO_SEND = "auto_send"
-        private const val KEY_AUTO_SEND_SINCE = "auto_send_since"
-        private const val KEY_LOGS_AUTO_SEND = "logs_auto_send"
+        const val KEY_CONSENT = "consent"
+        const val KEY_AUTO_SEND = "auto_send"
+        const val KEY_AUTO_SEND_SINCE = "auto_send_since"
+        const val KEY_LOGS_AUTO_SEND = "logs_auto_send"
         private const val KEY_LOGS_NEXT_UPLOAD = "logs_next_upload"
-        private const val KEY_LOGS_WORDS = "logs_words"
-        private const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
-        private const val KEY_LOGS_WORDS_CONSENT = "logs_words_consent"
+        const val KEY_LOGS_WORDS = "logs_words"
+        const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
+        const val KEY_LOGS_WORDS_CONSENT = "logs_words_consent"
     }
 }
 

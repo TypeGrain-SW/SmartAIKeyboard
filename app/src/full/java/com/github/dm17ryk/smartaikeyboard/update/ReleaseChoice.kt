@@ -14,7 +14,7 @@ data class Release(
     val assets: List<ReleaseAsset>,
 )
 
-/** A newer version this build can install: the release, its APK and the APK's `.sha256` file. */
+/** A newer version this build can install: the release, its APK and the APK's `.sha256sum` file. */
 data class UpdateOffer(
     val version: Version,
     val tag: String,
@@ -32,13 +32,16 @@ data class UpdateOffer(
  *   other releases, such as the model engine's native libraries (`native-llm-N`), and drafts.
  * - A pre-release (GitHub's mark, or a version suffix) counts only when the installed build is a
  *   pre-release too, or Beta versions is on ([offersPrereleases]).
- * - A release counts only with an APK and that APK's checksum next to it (`<apk>.sha256`), as
- *   release.yml publishes them: an APK is never installed unchecked.
+ * - A release counts only with an APK and that APK's checksum next to it (`<apk>.sha256sum`), as
+ *   release.yml publishes them: an APK is never installed unchecked. Releases under the old
+ *   application id had `<apk>.sha256` instead (#456): the builds of the new id never take them, and
+ *   the old id's builds, which look for `.sha256`, never take a new id's release; their last
+ *   release, the bridge, keeps `.sha256` and moves them over ([moveTarget]).
  * - Of those, the newest above the installed version is offered.
  */
 object ReleaseChoice {
     private const val APK = ".apk"
-    private const val CHECKSUM = ".sha256"
+    const val CHECKSUM = ".sha256sum"
 
     fun offersPrereleases(installed: Version, betas: Boolean): Boolean = installed.isPrerelease || betas
 
@@ -60,6 +63,19 @@ object ReleaseChoice {
      */
     fun stillOffered(offer: UpdateOffer?, installed: Version, betas: Boolean): UpdateOffer? =
         offer?.takeIf { it.version > installed && (offersPrereleases(installed, betas) || !it.prerelease) }
+
+    /**
+     * The new application id's release the bridge installs (#456): the newest with an APK and its
+     * `.sha256sum`, whatever its version (it is another app, not an update of the bridge), a
+     * pre-release only when [prereleases].
+     */
+    fun moveTarget(releases: List<Release>, prereleases: Boolean): UpdateOffer? =
+        releases.asSequence()
+            .filter { !it.draft }
+            .mapNotNull { release -> Version.parse(release.tag)?.let { release to it } }
+            .filter { (release, version) -> prereleases || !(release.prerelease || version.isPrerelease) }
+            .mapNotNull { (release, version) -> offer(release, version) }
+            .maxByOrNull { it.version }
 
     /** [release] with its APK and that APK's checksum, or null when either is missing. */
     private fun offer(release: Release, version: Version): UpdateOffer? {

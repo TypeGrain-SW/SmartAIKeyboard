@@ -14,7 +14,7 @@ class ReleaseFeedTest {
           {"tag_name": "v0.1.0-beta.2", "prerelease": true, "draft": false, "body": "## What's Changed\n* a fix",
            "assets": [
              {"id": 11, "name": "Typegrain-0.1.0-beta.2.apk", "size": 52000000, "browser_download_url": "https://github.com/x"},
-             {"id": 12, "name": "Typegrain-0.1.0-beta.2.apk.sha256", "size": 93}
+             {"id": 12, "name": "Typegrain-0.1.0-beta.2.apk.sha256sum", "size": 93}
            ]},
           {"tag_name": "native-llm-3", "prerelease": false, "draft": false, "body": null, "assets": []},
           {"tag_name": "v0.0.9", "draft": true}
@@ -30,7 +30,7 @@ class ReleaseFeedTest {
         assertEquals(false, beta.draft)
         assertEquals("## What's Changed\n* a fix", beta.notes)
         assertEquals(
-            listOf(ReleaseAsset(11, "Typegrain-0.1.0-beta.2.apk", 52_000_000), ReleaseAsset(12, "Typegrain-0.1.0-beta.2.apk.sha256", 93)),
+            listOf(ReleaseAsset(11, "Typegrain-0.1.0-beta.2.apk", 52_000_000), ReleaseAsset(12, "Typegrain-0.1.0-beta.2.apk.sha256sum", 93)),
             beta.assets,
         )
         assertEquals("", releases[1].notes)

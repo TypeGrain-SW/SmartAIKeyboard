@@ -30,7 +30,7 @@ class InstallId(private val slot: IdSlot, private val newId: () -> String = { UU
     companion object {
         /** Shared-preferences file; excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "install_id"
-        private const val KEY = "id"
+        const val KEY = "id"
         private val LOCK = Any()
         private val SHAPE = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
