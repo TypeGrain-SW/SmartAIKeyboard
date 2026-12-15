@@ -48,6 +48,15 @@ class RelayPrefs(context: Context) {
         get() = prefs.getInt(KEY_LOGS_FULL_CONSENT, 0)
         set(v) = prefs.edit().putInt(KEY_LOGS_FULL_CONSENT, v).apply()
 
+    /**
+     * The version of "Also send corrected words"' consent the user accepted (#437,
+     * LogChoice.WORDS_CONSENT_VERSION); 0 when none: an install that turned the switch on before it
+     * starts so, records no words and is asked again.
+     */
+    var logsWordsConsent: Int
+        get() = prefs.getInt(KEY_LOGS_WORDS_CONSENT, 0)
+        set(v) = prefs.edit().putInt(KEY_LOGS_WORDS_CONSENT, v).apply()
+
     /** When the next automatic log upload may run (Debug mode's or the switch's), ms since the epoch. */
     var logsNextUploadAt: Long
         get() = prefs.getLong(KEY_LOGS_NEXT_UPLOAD, 0L)
@@ -63,6 +72,7 @@ class RelayPrefs(context: Context) {
         private const val KEY_LOGS_NEXT_UPLOAD = "logs_next_upload"
         private const val KEY_LOGS_WORDS = "logs_words"
         private const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
+        private const val KEY_LOGS_WORDS_CONSENT = "logs_words_consent"
     }
 }
 

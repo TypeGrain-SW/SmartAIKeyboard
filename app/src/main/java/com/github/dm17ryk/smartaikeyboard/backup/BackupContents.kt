@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -119,6 +120,8 @@ object BackupContents {
             stays = mapOf(MlKitStart.KEY_EVER to "whether ML Kit ever ran on this phone; restored, it would start ML Kit there unasked"),
         ),
         EmojiPrefs.FILE to Include(mapOf(EmojiPrefs.RECENT to STRING, EmojiPrefs.TONES to STRING)),
+        // The user's Never suggest words (#45), one per line: the user's own list, kept out of Android backup.
+        NeverSuggest.FILE to Include(mapOf(NeverSuggest.KEY_WORDS to STRING)),
         StylePanelController.OWN_PREFS to Leave("instructions typed in Fix & style: private text, also kept out of Android backup"),
         ArtChoices.FILE to Leave("picture art's choices per app name the apps used; kept out of Android backup"),
         AppLanguages.FILE to Leave("the language of each app names the apps used; kept out of Android backup"),

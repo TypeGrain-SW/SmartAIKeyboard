@@ -195,7 +195,7 @@ class SentTextRestartTest {
             pause()
         }
         assertTrue("a sent message in a new field: $switched", sentEvents(switched).isEmpty())
-        assertEquals("the new field's text is its own", "", field("fieldText"))
+        assertEquals("the new field's text is its own", "", (field("fieldWindow") as FieldWindow?)?.text)
         sendsOnce(words = "good morning sunshine") { appEmpties(); restart(info); pause() }
         assertEquals("the last field's words learned once", last.associateWith { 1.0 }, delta(before, counts(last)))
     }

@@ -143,6 +143,51 @@ class MisspellingsTest {
         }
     }
 
+    /** "через" offered the misspelling "черезвычайно" as its completion (#445). */
+    @Test
+    fun `a word never offers a misspelling as its completion`() {
+        for (previous in listOf(null, BigramModel.START, "это")) {
+            for (input in listOf("через", "Через", "черезв", "черезвыч")) {
+                val offered = ru.correct(input, previous).suggestions.map { it.text.lowercase() }
+                assertFalse("$input after $previous offers $offered", "черезвычайно" in offered)
+            }
+        }
+        assertEquals("чрезвычайно", ru.correct("черезвычайно").autoCorrection)
+    }
+
+    /**
+     * Misspellings found in the word lists for #445, one of each kind: none is a known word, none is
+     * offered while it is typed, and each becomes its right form.
+     */
+    @Test
+    fun `the misspellings found for 445 are put right`() {
+        val cases = listOf(
+            ru to ("черезвычайно" to "чрезвычайно"),
+            ru to ("обьяснить" to "объяснить"),
+            ru to ("сьесть" to "съесть"),
+            ru to ("серъезно" to "серьезно"),
+            ru to ("удасться" to "удастся"),
+            ru to ("пытаеться" to "пытается"),
+            ru to ("расслабтесь" to "расслабьтесь"),
+            ru to ("предпологаю" to "предполагаю"),
+            ru to ("одинадцать" to "одиннадцать"),
+            en to ("remeber" to "remember"),
+            en to ("eveything" to "everything"),
+            en to ("definetly" to "definitely"),
+            en to ("dissapointed" to "disappointed"),
+            en to ("strenght" to "strength"),
+        )
+        for ((c, case) in cases) {
+            val (wrong, right) = case
+            assertFalse("$wrong is a known word", c.isKnown(wrong))
+            assertEquals(wrong, right, c.correct(wrong).autoCorrection)
+            for (n in 3 until wrong.length) {
+                val offered = c.correct(wrong.take(n)).suggestions.map { it.text.lowercase() }
+                assertFalse("${wrong.take(n)} offers $wrong", wrong in offered)
+            }
+        }
+    }
+
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
     @Test
     fun `a misspelling with a slip on top becomes its right form`() {

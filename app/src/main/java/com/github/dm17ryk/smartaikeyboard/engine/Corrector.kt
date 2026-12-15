@@ -298,6 +298,8 @@ class Corrector(
         RARE_SPLIT("rareSplit"),
         /** A split with a word of two letters, no pair evidence and no clear lead ([splitPick], #384). */
         SHORT_SPLIT("shortSplit"),
+        /** The correction is a word the user never wants suggested ([blocked], #45). */
+        BLOCKED("blocked"),
     }
 
     data class Result(
@@ -342,9 +344,9 @@ class Corrector(
     /** Grows with every change below that can change a result of [correct]. */
     private val changes = AtomicLong()
 
-    /** What was learned about this user (their words, typos, touches); null = defaults only. */
+    /** What was learned about this user (their words, typos, touches); null = defaults only. It learns none of [blocked]. */
     @Volatile var personal: PersonalModel? = null
-        set(value) { field = value; changes.incrementAndGet() }
+        set(value) { field = value; value?.blocked = blocked; changes.incrementAndGet() }
 
     /** False: [personal] keeps learning but is not used for suggestions or corrections. */
     @Volatile var usePersonal: Boolean = true
@@ -358,10 +360,46 @@ class Corrector(
     @Volatile var capitalizeNames: Boolean = true
         set(value) { field = value; changes.incrementAndGet() }
 
+    /**
+     * The user's Never suggest words (#45): never offered, never put in by a correction, a completion
+     * or a merge, never learned ([addUserWord]). A word typed exactly is judged as without the list,
+     * so a dictionary word or a learned word stays as typed. Empty: every result is as without it.
+     */
+    @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
+        set(value) { field = value; personal?.blocked = value; changes.incrementAndGet() }
+
     /** [result] with its proper nouns written as names, unless the user turned that off (#370). */
     private fun named(result: Result): Result =
         if (!capitalizeNames) result
         else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
+
+    /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?): Result {
+        val computed = compute(typed, previous, touches)
+        return withoutBlocked(named(computed), computed)
+    }
+
+    /**
+     * [result] without the user's Never suggest words (#45): a suggestion with one of them is dropped,
+     * and a correction to one is not made (the typed word is kept, [Kept.BLOCKED]). [computed] already
+     * left them out of its suggestions: only those [named] wrote anew (the typed word as a name) are looked at.
+     */
+    private fun withoutBlocked(result: Result, computed: Result): Result {
+        val list = blocked
+        if (list.isEmpty) return result
+        val checked = if (result.suggestions === computed.suggestions) null
+        else computed.suggestions.mapTo(HashSet()) { it.text.lowercase() }
+        val suggestions = if (checked == null) result.suggestions
+        else result.suggestions.filterNot { it.text.lowercase() !in checked && list.hits(it.text) }
+        val auto = result.autoCorrection?.takeUnless(list::hits)
+        if (auto == result.autoCorrection && suggestions.size == result.suggestions.size) return result
+        return result.copy(
+            suggestions = suggestions,
+            autoCorrection = auto,
+            kept = if (auto == null) result.kept ?: Kept.BLOCKED else result.kept,
+            capitalized = result.capitalized && auto != null,
+        )
+    }
 
     /** The model that shapes suggestions now, if any. */
     private val habits: PersonalModel? get() = personal?.takeIf { usePersonal }
@@ -380,7 +418,7 @@ class Corrector(
      * ("Кто", "то" -> "Кто-то"); null when the dictionary has none or prefers the joined spelling.
      */
     fun hyphenWord(parts: List<String>): String? =
-        hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }
+        hyphens.ofParts(parts.map { it.lowercase() })?.let { matchCase(parts.joinToString(""), it) }?.takeUnless(blocked::hits)
 
     /** Told about every word removed with [removeUserWord], to drop it from the saved dictionary. */
     @Volatile var onWordForgotten: (String) -> Unit = {}
@@ -393,7 +431,8 @@ class Corrector(
      */
     fun addUserWord(word: String, source: WordSource = WordSource.UNKNOWN, inUse: Boolean = false): Boolean {
         val w = word.lowercase()
-        if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w)) return false
+        // A Never suggest word is never learned (#45).
+        if (w.isBlank() || w in userWords || w in keptWords || !mayLearn(w) || w in blocked) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
@@ -407,7 +446,7 @@ class Corrector(
     /** The user used [word] once more: counted when it is one of their learned words. */
     fun noteUsed(word: String) {
         val w = word.lowercase()
-        if (w in userWords || w in keptWords) onWordUsed(w)
+        if ((w in userWords || w in keptWords) && w !in blocked) onWordUsed(w)
     }
 
     /** Forget a word added with [addUserWord] that turned out to be a typo. Returns true when it was there. */
@@ -493,11 +532,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return named(compute(typed, previous, touches))
+                    return answer(typed, previous, touches)
                 }
             }
         }
-        val task = FutureTask { named(compute(typed, previous, touches)) }
+        val task = FutureTask { answer(typed, previous, touches) }
         latest = request to task
         task.run()
         return await(task)
@@ -700,8 +739,16 @@ class Corrector(
             common == null || auto != null -> ranked
             else -> listOf(common) + ranked.filter { it !== common }
         }
-        val shown = (if (known) strip else withOneSlipWord(lower, strip)).take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
-        val abbreviation = abbreviationOf(typed, lower)
+        // The user's Never suggest words leave their places to the next words (#45): looked at only as
+        // far as the strip needs, all of them where a one-slip word further down may move up.
+        val list = blocked
+        val unblocked = when {
+            list.isEmpty -> if (known) strip else withOneSlipWord(lower, strip)
+            known -> strip.asSequence().filterNot { list.hits(it.text) }.take(config.maxResults).toList()
+            else -> withOneSlipWord(lower, strip.filterNot { list.hits(it.text) })
+        }
+        val shown = unblocked.take(config.maxResults).map { it.copy(text = matchCase(typed, it.text)) }
+        val abbreviation = abbreviationOf(typed, lower)?.takeUnless { list.hits(it.form) }
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us") or the user turned it back
@@ -1302,7 +1349,10 @@ class Corrector(
      * extra press (the halves just join) or a press meant for a letter right above the space bar.
      * The joined word must also beat joining only some of the tokens ([apart]).
      */
-    fun tryMerge(parts: List<String>, context: String? = null): String? {
+    fun tryMerge(parts: List<String>, context: String? = null): String? =
+        merged(parts, context)?.takeUnless(blocked::hits) // never into a Never suggest word (#45)
+
+    private fun merged(parts: List<String>, context: String?): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
         val lower = parts.map { it.lowercase() }
         val start = context?.let { bigrams?.contextId(it) }

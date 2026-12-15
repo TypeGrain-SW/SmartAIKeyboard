@@ -46,6 +46,11 @@ enum class SettingsPage(
     WHATS_NEW("🆕", "What's new", "Every change, by day, newest first", false, parent = ABOUT),
     TEST_GUIDE("🧪", "Test guide", "What to try in this build, untried first", false, parent = ABOUT),
     LEARNED_WORDS("📝", "Learned words", "See, edit and delete the words the keyboard learned", false, parent = DICTIONARY),
+    /** The words the keyboard never offers, puts in or learns, in any language (#45); opened from Dictionary & learning. */
+    NEVER_SUGGEST(
+        "🚫", "Never suggest", "Words the keyboard never offers or puts in for you", false, parent = DICTIONARY,
+        titleRes = R.string.never_suggest_title, descriptionRes = R.string.never_suggest_desc,
+    ),
     /** The models the keyboard can run (#327): the default, the user's own, which one is used; opened from On-device AI. */
     MODELS("🧩", "Models", "The default model, your own, and which one the panel uses", false, parent = AI),
     /** One catalogue model's page (#327): its files, license and link; opened from Models. */
@@ -159,6 +164,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.OPEN_SOURCE -> openSourcePage(host)
     SettingsPage.ABOUT -> aboutPage(host)
     SettingsPage.LEARNED_WORDS -> learnedWordsPage(host)
+    SettingsPage.NEVER_SUGGEST -> neverSuggestPage(host)
     SettingsPage.MODELS -> modelsPage(host)
     SettingsPage.MODEL -> modelPage(host)
     SettingsPage.DOWNLOADS -> downloadsPage(host)

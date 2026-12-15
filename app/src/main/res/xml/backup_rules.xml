@@ -7,7 +7,8 @@
    So does the user's own background photo: a personal picture stays on the phone, and so do
    feedback messages waiting to be sent, the feedback form's random id (#278) and the own instructions
    typed in Fix & style (#328). The release updater's state (its last check, the version it found and
-   Beta versions) stays on this phone too (#363); only builds with the updater write it.
+   Beta versions) stays on this phone too (#363); only builds with the updater write it. The user's
+   Never suggest words (#45) stay too, like the saved words: only the backup file the user makes has them.
    Settings (theme, look, typing options, recent emoji) are still backed up.
    Keep this list in sync with data_extraction_rules.xml (BackupRulesTest checks both).
 -->
@@ -31,4 +32,5 @@
     <exclude domain="sharedpref" path="feedback_form.xml" />
     <exclude domain="sharedpref" path="own_instructions.xml" />
     <exclude domain="sharedpref" path="release_updates.xml" />
+    <exclude domain="sharedpref" path="never_suggest.xml" />
 </full-backup-content>

@@ -97,9 +97,10 @@ installs (30 builds of about 64 MB: about 2 GB).
   `?level=<anon|words|full>&installId=<id>&appVersion=<version>&day=<yyyy-mm-dd>&file=<name>.jsonl.gz`.
   Every debug log goes this way, at the level the phone wrote it at: `full` is Debug mode's whole log
   (words and text included), `anon` is "Anonymous typing stats" (no words: numbers, yes/no values and
-  fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and corrected
-  word of a correction or an undo, and up to three other words considered for a correction, common
-  dictionary words only). The app scrubs a file before it
+  fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and resulting
+  words of a correction, an undo, a learned word taken back or fixed, or a picked suggestion, and up to
+  three words considered for a correction, usually including the one chosen; common dictionary words
+  only, and every word of an event as its length when any word in it but the candidates has a capital). The app scrubs a file before it
   sends it; the relay never reads what a file says. No GitHub token.
 - **Stored in R2** (binding `LOGS`, bucket `typegrain-logs`) as `logs/<level>/<installId>/<day>/<file>`,
   so each level has its own prefix, with the app version, the arrival time and the file's SHA-256 as

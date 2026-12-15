@@ -25,7 +25,8 @@ export const LOG_LIMITS = Object.freeze({
 /**
  * What a log holds, chosen on the phone; each level has its own prefix, so the reader can tell them
  * apart. anon: "Anonymous typing stats", no words at all (the app's DumpScrubber). words: anon plus
- * the typed and corrected word of a correction or an undo, common dictionary words only. full: Debug
+ * the words of a correction (with up to 3 candidates), an undo, a learned word taken back or fixed, or a
+ * picked suggestion, common dictionary words only. full: Debug
  * mode's whole log, words and text included.
  */
 export const LOG_LEVELS = Object.freeze(['anon', 'words', 'full']);

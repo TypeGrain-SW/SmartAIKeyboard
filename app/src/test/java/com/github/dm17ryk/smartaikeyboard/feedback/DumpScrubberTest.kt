@@ -180,6 +180,28 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `a key hidden as a star is kept as the class given beside it (#45)`() {
+        assertEquals(
+            """{"t":1,"e":"key","k":"letter","mode":"ALPHA","dx":0.1}""",
+            DumpScrubber.event("""{"t":1,"e":"key","k":"*","kc":"letter","mode":"ALPHA","dx":0.1}"""),
+        )
+        assertEquals(
+            """{"t":2,"e":"slow_key","k":"digit","ms":90}""",
+            DumpScrubber.event("""{"t":2,"e":"slow_key","k":"*","kc":"digit","ms":90}"""),
+        )
+        assertEquals(
+            "a real star key, with no class beside it, stays a symbol",
+            """{"t":3,"e":"key","k":"symbol","mode":"SYMBOLS"}""",
+            DumpScrubber.event("""{"t":3,"e":"key","k":"*","mode":"SYMBOLS"}"""),
+        )
+        assertEquals(
+            "a class other than letter or digit is not taken",
+            """{"t":4,"e":"key","k":"symbol"}""",
+            DumpScrubber.event("""{"t":4,"e":"key","k":"*","kc":"hello"}"""),
+        )
+    }
+
+    @Test
     fun `a line that is not one JSON object is dropped`() {
         assertNull(DumpScrubber.event("""{"t":1,"e":"key","k":"a"... (cut)"""))
         assertNull(DumpScrubber.event("not json"))

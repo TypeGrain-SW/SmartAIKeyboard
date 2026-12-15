@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
@@ -35,6 +36,7 @@ import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiCatalog
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
@@ -89,8 +91,10 @@ class LlmKeyboardService : InputMethodService() {
     private lateinit var correctors: CorrectorRepository
     private lateinit var session: AutocorrectSession
     private lateinit var learner: FinalEditLearner
-    /** The field's text as last read (see [takeFieldSnapshot]); null when unknown. */
-    private var fieldText: String? = null
+    /** The learner's window of the field as last read (see [takeFieldSnapshot]); null when unknown. */
+    private var fieldWindow: FieldWindow? = null
+    /** The field's text as last read ([fieldWindow]); null when unknown. */
+    private val fieldText: String? get() = fieldWindow?.text
     /** The field [fieldText] was read in (#427); null when none is open. */
     private var fieldKey: FieldKey? = null
     private val snapshotRunnable = Runnable { takeFieldSnapshot() }
@@ -442,6 +446,8 @@ class LlmKeyboardService : InputMethodService() {
         session.onCommitted = { learner.onCommitted(it) }
         session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
         session.rejectedHere = learner::rejectedHere
+        // Before the first dictionary loads, so it never offers one of them (#45).
+        applyNeverSuggest()
         requestCorrector()
         suggestionWorker.execute {
             val groups = try {
@@ -463,9 +469,32 @@ class LlmKeyboardService : InputMethodService() {
             registerOnSharedPreferenceChangeListener(dictionaryPrefsListener)
             registerOnSharedPreferenceChangeListener(incognitoPrefsListener)
         }
+        getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(neverSuggestListener)
     }
 
     private var destroyed = false
+
+    /**
+     * The user's Never suggest words (#45) to the dictionaries, the learning and the debug log: none of
+     * them is offered, put in, learned or written to a log from now on.
+     */
+    private fun applyNeverSuggest() {
+        val words = NeverSuggest(this).blocked()
+        correctors.block(words)
+        DebugLog.hidden = words
+    }
+
+    /**
+     * The Never suggest page or a restore (same process) changed the list: the keyboard follows at once,
+     * also in a field that stays open, where the strip is worked out again so a word just blocked
+     * does not stay on it.
+     */
+    private val neverSuggestListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (destroyed) return@OnSharedPreferenceChangeListener
+        applyNeverSuggest()
+        // Only for a field the keyboard is shown on: a connection alone may be left from a field gone.
+        if ((windowShown || isInputViewShown) && currentInputConnection != null) showSuggestions(session.currentWord)
+    }
 
     /**
      * The settings screen (same process) changed the history's on/off or keep time: expire by the new
@@ -484,6 +513,7 @@ class LlmKeyboardService : InputMethodService() {
             unregisterOnSharedPreferenceChangeListener(dictionaryPrefsListener)
             unregisterOnSharedPreferenceChangeListener(incognitoPrefsListener)
         }
+        getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
         try {
@@ -551,8 +581,10 @@ class LlmKeyboardService : InputMethodService() {
         val ms = SystemClock.uptimeMillis() - start
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
+        val hide = hidesKey(ev)
         val fields = SlowKeyReport.fields(
-            k = ev.text ?: ev.special?.name,
+            k = if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
+            keyClass = if (hide) hiddenKeyClass(ev) else null,
             ms = ms,
             waitMs = ev.upAt?.let { start - it },
             timing = keyTiming.takeIf { timed },
@@ -1131,7 +1163,7 @@ class LlmKeyboardService : InputMethodService() {
         if (sameField) return
         learner.finish(fieldText)
         learner.newField()
-        fieldText = null
+        fieldWindow = null
     }
 
     /**
@@ -1148,7 +1180,7 @@ class LlmKeyboardService : InputMethodService() {
         // words before the cursor as context, and those may have been typed privately.
         DebugLog.paused = !session.learningEnabled || fieldHadIncognito
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
-        if (!session.learningEnabled) fieldText = null
+        if (!session.learningEnabled) fieldWindow = null
         emojiPrefs.keepRecent = rememberAllowed(info)
     }
 
@@ -1196,10 +1228,13 @@ class LlmKeyboardService : InputMethodService() {
      */
     private var fieldHadIncognito = false
 
-    /** Debug mode: the whole text of the field, to see how everything came out in the end. */
+    /**
+     * Debug mode: the whole text of the field, to see how everything came out in the end; with Never
+     * suggest words, without a word the window cut in two ([FieldWindow.forLog], #45).
+     */
     private fun logFieldText(why: String) {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
-        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldText)
+        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog(DebugLog.hidden))
     }
 
     /**
@@ -1223,15 +1258,15 @@ class LlmKeyboardService : InputMethodService() {
         if (!learns || before == null) return
         // The field read whole, a selection in it included; else the text on each side of the selection,
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
-        val text = state?.let(::learnerWindow) ?: (before.takeLast(FIELD_TEXT_CHARS).toString() + after?.take(FIELD_TEXT_CHARS / 4)?.toString().orEmpty())
-        val empty = state?.text?.isBlank() ?: (text.isBlank() && selStart == selEnd)
+        val window = state?.let(::learnerWindow) ?: FieldWindow.of(before, after, FIELD_TEXT_CHARS)
+        val empty = state?.text?.isBlank() ?: (window.text.isBlank() && selStart == selEnd)
         if (empty && learner.pending > 0) {
             // Sent (or cleared): learn from the last text seen; with none, drop the journal so it
             // does not carry over into the next message.
             logFieldText("sent")
             learner.finish(fieldText?.takeIf { it.isNotBlank() })
         }
-        fieldText = text
+        fieldWindow = window
     }
 
     override fun onFinishInput() {
@@ -1239,7 +1274,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
-        fieldText = null
+        fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
         historyAllowed = false
@@ -1404,12 +1439,12 @@ class LlmKeyboardService : InputMethodService() {
     private fun learnerFollows(state: FieldState?) {
         if (state == null || !session.learningEnabled || fieldHadIncognito) return
         if (state.text.isBlank()) learner.finish(null)
-        fieldText = learnerWindow(state)
+        fieldWindow = learnerWindow(state)
     }
 
     /** The learner's window of the field read whole: the text before the selection's end, the selection with it, and a little after. */
-    private fun learnerWindow(state: FieldState): String =
-        state.text.substring(0, state.selEnd).takeLast(FIELD_TEXT_CHARS) + state.text.substring(state.selEnd).take(FIELD_TEXT_CHARS / 4)
+    private fun learnerWindow(state: FieldState): FieldWindow =
+        FieldWindow.of(state.text.substring(0, state.selEnd), state.text.substring(state.selEnd), FIELD_TEXT_CHARS)
 
     /**
      * Takes back the autocorrection just made, as Delete right after it; Redo puts it back. The text the
@@ -1894,7 +1929,7 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row).toTypedArray())
+            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev)).toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -2396,7 +2431,8 @@ class LlmKeyboardService : InputMethodService() {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
-                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }
+                    // Never a phrase with one of the user's Never suggest words (#45).
+                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
                     }
@@ -2441,12 +2477,20 @@ class LlmKeyboardService : InputMethodService() {
         // Remember only lists really written: not while logging is off or paused (private fields).
         if (!DebugLog.enabled || DebugLog.paused || shown == loggedStrip) return
         loggedStrip = shown
+        // The word on its way to a Never suggest word (#45) as stars, and with it every suggestion that
+        // would tell what it is: a start of a word of the list, a word that begins with one ("damned"),
+        // or a completion of what was typed ("damage" for "dam").
+        val hidden = DebugLog.hidden
+        val typingBlocked = !hidden.isEmpty && hidden.startsWord(word)
+        val typed = if (typingBlocked) BlockedWords.key(word) else ""
+        fun tells(text: String) = hidden.startsWord(text) || hidden.beginsWithWord(text) || BlockedWords.key(text).startsWith(typed)
+        fun logged(text: String?): String? = if (typingBlocked && !text.isNullOrEmpty() && tells(text)) "*".repeat(text.length) else text
         DebugLog.event(
             "suggest",
-            "word" to word,
-            "shown" to shown,
-            "auto" to auto,
-            "phrase" to phrase,
+            "word" to logged(word),
+            "shown" to shown.map(::logged),
+            "auto" to logged(auto),
+            "phrase" to logged(phrase),
             "fragment" to session.continuesText,
             "lang" to currentLangCode(),
         )
@@ -3573,14 +3617,35 @@ class LlmKeyboardService : InputMethodService() {
          * and for a press that says where it landed, `dx`/`dy` (key widths from the key's centre; for a
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
+         * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
          */
-        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?): List<Pair<String, Any?>> {
+        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
+            if (hidden) return listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
             return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
         }
+
+        /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */
+        const val HIDDEN_KEY = "*"
+
+        /**
+         * Whether the debug log writes [ev]'s key as [HIDDEN_KEY] (#45): every key that types a letter
+         * or a digit, while the user has Never suggest words. Key by key, letters would spell one of them
+         * whatever the word around them (after a cursor move, in a compound); the word events tell what
+         * was typed, with those words as stars. Offsets and times stay; with no list, keys are logged as before.
+         */
+        fun hidesKey(ev: DynamicKeyboardView.KeyEvent, hidden: BlockedWords = DebugLog.hidden): Boolean =
+            !hidden.isEmpty && ev.text?.any(Char::isLetterOrDigit) == true
+
+        /**
+         * The class of a key [hidesKey] hides, logged beside its star ([DumpScrubber.KEY_CLASS_FIELD]):
+         * "letter" or "digit", so the anonymous stats still count it as what it is.
+         */
+        fun hiddenKeyClass(ev: DynamicKeyboardView.KeyEvent): String =
+            if (ev.text?.any(Char::isLetter) == true) "letter" else "digit"
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)

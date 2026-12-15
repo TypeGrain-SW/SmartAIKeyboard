@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.FeatureUse
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
@@ -121,6 +122,12 @@ object DebugLog {
     @Volatile var commonWords: DumpScrubber.CommonWords = DumpScrubber.CommonWords.NONE
     /** True in fields whose text must never be recorded. */
     @Volatile var paused: Boolean = false
+    /**
+     * The user's Never suggest words (#45), set by the keyboard: never written to a log. Every text in
+     * an event has them as stars ([BlockedWords.mask]), at every level, also in the events kept for a
+     * crash report.
+     */
+    @Volatile var hidden: BlockedWords = BlockedWords.EMPTY
     /** The fields of the first event in each file: phone model and app version (the upload folder names neither). */
     @Volatile private var startFields: List<Pair<String, Any?>> = emptyList()
     private var current: File? = null // touched only on the writer thread
@@ -245,11 +252,58 @@ object DebugLog {
     /** The last events logged, oldest first; empty while Debug mode is off. Kept in memory only. */
     fun recentEvents(): List<String> = if (debugMode) recent.snapshot() else emptyList()
 
-    private fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
+    /**
+     * One event as its JSON line, the [hidden] words in it as stars (#45), in every event and every text
+     * of it: the words, their starts of two letters or more ("da", "dam", what was typed on the way to
+     * one) and the words that begin with one ("damned", a completion offered for it), also as a part of a
+     * compound ([BlockedWords.mask]). A real word such as "dam" is hidden too: the price of never
+     * missing a path. When a word field of the event ([WORD_FIELDS]: the typed word, the word picked,
+     * the candidates...) has one, every word field of it is stars: "dame" picked for "dam", or the
+     * candidates "damp", "dawn", "darn" next to "****", would tell the word. With no list, the line is
+     * as before. Internal for its test.
+     */
+    internal fun line(type: String, fields: List<Pair<String, Any?>>): String = JSONObject().apply {
+        val words = hidden
+        val starred = !words.isEmpty && fields.any { (k, v) -> k in WORD_FIELDS && tells(v, words) }
         put("t", System.currentTimeMillis())
         put("e", type)
-        fields.forEach { (k, v) -> put(k, toJson(v)) }
+        fields.forEach { (k, v) -> put(k, if (starred && k in WORD_FIELDS) stars(v, words, candidates = k == CANDIDATES) else toJson(v, words)) }
     }.toString()
+
+    /**
+     * The fields of the typing events that hold the word being typed, or a word offered, put in or
+     * picked for it (AutocorrectSession, FinalEditLearner, the suggestion strip): never "context" or
+     * "text", the words around it, which [BlockedWords.mask] looks at on their own.
+     */
+    private val WORD_FIELDS = setOf(
+        "typed", "word", "picked", "committed", "candidates", "shown", "auto", "phrase", "unmixed", "restored",
+        "learnsIfKept", "learned", "corrected", "final", "merged", "parts", "joined",
+    )
+    private const val CANDIDATES = "candidates"
+
+    /** Whether a text in [v] has a [hidden] word, a start of one or a completion ([BlockedWords.mask]). */
+    private fun tells(v: Any?, hidden: BlockedWords): Boolean = when (v) {
+        is Iterable<*> -> v.any { tells(it, hidden) }
+        is CharSequence -> v.toString().let { hidden.mask(it, prefixes = true) != it }
+        else -> false
+    }
+
+    /**
+     * [v] as JSON with every text a star per character, its spaces kept; numbers and flags stay. Of
+     * the [candidates], `[[word, kind, score, cost], ...]`, only each word.
+     */
+    private fun stars(v: Any?, hidden: BlockedWords, candidates: Boolean = false): Any = when (v) {
+        is Iterable<*> -> JSONArray().apply { v.forEach { put(if (candidates) candidateStars(it, hidden) else stars(it, hidden)) } }
+        is CharSequence -> String(CharArray(v.length) { i -> if (v[i].isWhitespace()) v[i] else MASK })
+        else -> toJson(v, hidden)
+    }
+
+    /** One candidate, `[word, kind, score, cost]`, with its word as stars ([stars]). */
+    private fun candidateStars(c: Any?, hidden: BlockedWords): Any =
+        if (c is Iterable<*>) JSONArray().apply { c.forEachIndexed { i, x -> put(if (i == 0) stars(x, hidden) else toJson(x, hidden)) } }
+        else stars(c, hidden)
+
+    private const val MASK = '*'
 
     /** A new file starts with a "log_start" event naming the phone and the app version (at [at]'s level). */
     private fun append(raw: String, at: LogLevel) {
@@ -278,13 +332,14 @@ object DebugLog {
         logs?.finishAll().orEmpty()
     }.get()
 
-    private fun toJson(v: Any?): Any = when (v) {
+    /** [v] as JSON, every text in it with the [hidden] words, their starts and completions as stars ([line]). */
+    private fun toJson(v: Any?, hidden: BlockedWords): Any = when (v) {
         null -> JSONObject.NULL
-        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(k.toString(), toJson(x)) } }
-        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it)) } }
+        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(hidden.mask(k.toString(), prefixes = true), toJson(x, hidden)) } }
+        is Iterable<*> -> JSONArray().apply { v.forEach { put(toJson(it, hidden)) } }
         is Double -> if (v.isFinite()) Math.round(v * 100) / 100.0 else v.toString()
-        is Number, is Boolean, is String -> v
-        else -> v.toString()
+        is Number, is Boolean -> v
+        else -> hidden.mask(v.toString(), prefixes = true)
     }
 
     private val STAMP: ThreadLocal<SimpleDateFormat> =

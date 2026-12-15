@@ -270,11 +270,15 @@
     <string name="logs_stats_consent_title">Send anonymous typing stats?</string>
     <string name="logs_stats_consent_text">Typegrain keeps a log of how you type and sends it to the developer once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id.\n\nNo words or text ever leave the phone, only key timings, touch positions and correction counts. For each key: whether it was a letter, a space or another key, where you touched it and for how long, and which row it is in, never which letter. For each correction or undo: its kind, where in the word, and the word\'s length. Password fields and incognito are never logged.\n\nTurning it off deletes the logs not sent yet.</string>
     <string name="logs_words_switch">Also send corrected words</string>
-    <string name="logs_words_note">Adds the word you typed and what it became, only when the keyboard corrected it or you undid it, with up to three other words it considered for a correction; only common dictionary words. Off unless you turn it on; turning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_note">Adds words in four cases only: the keyboard corrected a word, you undid a correction, you later changed a word back or fixed it yourself, or you picked a suggestion. A correction also adds up to three words the keyboard considered, usually including the one it chose. Only common dictionary words; if any word of that case, apart from those the keyboard only considered, has a capital letter, every word of that case goes as its length only. Off unless you turn it on; turning it off deletes the logs not sent yet.</string>
     <string name="logs_words_consent_title">Also send corrected words?</string>
-    <string name="logs_words_consent_text">This helps the most: from them, the engine-debugging script finds which slips the keyboard fixed and where it got them wrong.\n\nOn top of the anonymous typing stats, the logs then hold the word you typed and what it became, only when the keyboard corrected it or you undid it, and only common dictionary words. For a correction they also hold up to three other common words the keyboard considered for it. Any other word, a word with a capital letter, a number, an address or a name is sent as its length only. Nothing else you type is sent: not the words around it, not the text of the field, not the clipboard, not the app.\n\nTurning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_consent_text">This helps the most: from them, the engine-debugging script finds which slips the keyboard fixed and where it got them wrong.\n\nOn top of the anonymous typing stats, the logs then hold words in these four cases only:\n• the keyboard corrected a word: the word(s) you typed and what they became, with up to three words it considered (usually including the one it chose)\n• you undid a correction: the word it made and the word you got back\n• you later changed a corrected word back, or fixed a word yourself: the word you typed, what the keyboard made of it and what you changed it to\n• you picked a suggestion: the word you typed and the one you picked\n\nOnly common dictionary words are sent. Any other word, a number, an address or a name is sent as its length only. If any word of one of these cases, apart from those the keyboard only considered, has a capital letter, every word of that case is sent as its length only, those too. Nothing else you type is sent: not the words around it, not the text of the field, not the clipboard, not the app.\n\nTurning it off deletes the logs not sent yet.</string>
     <string name="logs_words_yes">Send them too</string>
     <string name="logs_words_no">No, thanks</string>
+    <string name="logs_words_reask_title">Keep sending corrected words?</string>
+    <string name="logs_words_reask_intro">Also send corrected words is on. What it says now names every case in which words are sent, so it asks you once more. Until you agree, no words are sent: the logs hold their lengths only.</string>
+    <string name="logs_words_keep">Keep it on</string>
+    <string name="logs_words_turn_off">Turn it off</string>
     <string name="logs_turn_on">Turn on</string>
     <string name="logs_cancel">Cancel</string>
     <string name="logs_install_id">Logs go under the random install id %1$s.</string>
@@ -351,7 +355,7 @@
     <string name="backup_intro">Save your settings, your saved words and what the keyboard learned from your typing to one file. Keep it where you like, and restore it on this phone or a new one.</string>
     <string name="backup_save_section">Back up</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words and what the keyboard learned from your typing.</string>
+    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words, your Never suggest words and what the keyboard learned from your typing.</string>
     <string name="backup_restore_section">Restore</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_note">Restoring replaces your current settings and words with the ones in the file. The whole file is checked first: if any part of it is wrong, nothing changes.</string>
@@ -386,6 +390,38 @@
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
+
+    <!-- Settings > Dictionary & learning > Never suggest (#45); values-ru and values-iw have them too -->
+    <string name="never_suggest_title">Never suggest</string>
+    <string name="never_suggest_desc">Words the keyboard never offers or puts in for you</string>
+    <string name="never_suggest_section_note">Words the keyboard never offers, puts in or learns, in any language. You can still type them yourself.</string>
+    <string name="never_suggest_summary_none">No words yet. Add the ones you never want offered.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">%d word, in every language</item>
+        <item quantity="other">%d words, in every language</item>
+    </plurals>
+    <string name="never_suggest_intro">The keyboard never offers these words in the suggestions, never puts them in for you (a correction, a completion, two words joined) and never learns them, in any language. You can still type them: a word typed in full stays as you typed it.</string>
+    <string name="never_suggest_add">Add a word</string>
+    <string name="never_suggest_add_title">Never suggest a word</string>
+    <string name="never_suggest_word_hint">Word</string>
+    <string name="never_suggest_add_action">Add</string>
+    <string name="never_suggest_cancel">Cancel</string>
+    <string name="never_suggest_not_one_word">Type one word, without spaces.</string>
+    <string name="never_suggest_already">“%1$s” is already on the list.</string>
+    <string name="never_suggest_no_letters">Type a word with at least one letter or digit.</string>
+    <string name="never_suggest_too_long">A word can be at most %1$d characters long.</string>
+    <string name="never_suggest_full">The list is full. Remove a word to add another.</string>
+    <string name="never_suggest_words_section">Words</string>
+    <string name="never_suggest_empty">No words yet.</string>
+    <string name="never_suggest_remove">Remove</string>
+    <string name="never_suggest_remove_desc">Remove %1$s from the list</string>
+    <string name="never_suggest_removed">Removed. The keyboard may offer it again.</string>
+    <string name="never_suggest_kept_note">The list stays on this phone and goes into your backup file. Forget everything learned leaves it as it is.</string>
+    <!-- Learned words: a word's actions and its row (#45) -->
+    <string name="learned_never_suggest">Never suggest</string>
+    <string name="learned_suggest_again">Suggest again</string>
+    <string name="learned_never_suggest_done">It will never be suggested. Remove it under Never suggest to have it offered again.</string>
+    <string name="learned_never_suggested_tag">never suggested</string>
     <!-- Round keys (Typewriter, Antique) on Keys & look: the corner symbols note (#434) and the rim's metal and finish (#435); values-ru and values-iw have them too -->
     <string name="round_keys_hints_note">Fully round keys show the letter only. Lower Corner rounding to give them corners for the symbols; the symbol is still on a long press.</string>
     <string name="rim_color_heading">Rim color</string>
