@@ -115,7 +115,8 @@ def main():
     args = parser.parse_args()
 
     tool = aapt2()
-    permissions = set(re.findall(r"uses-permission: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
+    # uses-permission-sdk-23 asks for a permission too (on Android 6 and later), so it counts the same.
+    permissions = set(re.findall(r"uses-permission(?:-sdk-23)?: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
     manifest = run(tool, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', args.apk)
     classes = full_classes()
     base = 'com/github/dm17ryk/smartaikeyboard/'
