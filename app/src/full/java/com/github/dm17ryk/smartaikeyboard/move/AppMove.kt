@@ -34,6 +34,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DevLatest
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
+import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import com.github.dm17ryk.smartaikeyboard.update.ApkChecksum
 import com.github.dm17ryk.smartaikeyboard.update.ApkInstaller
 import com.github.dm17ryk.smartaikeyboard.update.GithubHttp
@@ -525,17 +526,34 @@ object AppMove {
         hasOwnWords = BackupContents.hasOwnWords(AppBackupStore(context)),
     )
 
+    /** For tests: runs after the backup is read and checked, just before the restore takes the words' lock. */
+    @VisibleForTesting
+    @Volatile
+    var beforeRestoreForTests: (() -> Unit)? = null
+
     /**
      * Reads the backup at [uri], checks all of it, and restores it with [BackupContents.moveExtras],
-     * all or nothing; then records the move. Throws on any problem, with nothing changed.
+     * all or nothing; then records the move. Returns null when taken, or the refusal when this app got
+     * words of its own, or a move, while the backup was read ([refusal], checked again under the
+     * words' lock, in one step with the restore: a word the keyboard saves meanwhile is never replaced).
+     * Throws on any problem, with nothing changed.
      */
-    fun takeOver(context: Context, uri: Uri) {
+    fun takeOver(context: Context, uri: Uri): TakeOverRefusal? {
         val bytes = context.contentResolver.openInputStream(uri)?.use { BackupFile.readAll(it) }
             ?: throw IOException("cannot open the backup")
         val plan = BackupContents.plan(BackupFile.read(bytes, null, BackupContents.moveSchema), move = true)
-        AppBackupStore.restore(context, plan)
-        MovePrefs(context).markMoved(BuildConfig.OLD_APP_ID, System.currentTimeMillis())
-        log(context, "taken")
+        beforeRestoreForTests?.invoke()
+        // The keyboard writes its learned words under this lock too (UserWords.writeIfUnchanged), so no
+        // word lands between the check and the restore. AppBackupStore.restore takes it again (reentrant).
+        val refused = synchronized(UserWords.LOCK) {
+            refusal(context) ?: run {
+                AppBackupStore.restore(context, plan)
+                MovePrefs(context).markMoved(BuildConfig.OLD_APP_ID, System.currentTimeMillis())
+                null
+            }
+        }
+        log(context, if (refused == null) "taken" else "refused_${refused.name.lowercase()}")
+        return refused
     }
 
     /**

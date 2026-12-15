@@ -80,6 +80,7 @@ class AppMoveTest {
     fun tearDown() {
         AppMove.roleForTests = null
         AppMove.pinsForTests = null
+        AppMove.beforeRestoreForTests = null
         AppMove.resetStartForTests()
         shadowOf(app.packageManager).deletePackage(old)
         wipe()
@@ -310,6 +311,22 @@ class AppMoveTest {
         val activity = moveIn(caller = old)
         assertEquals(AppMove.RESULT_IN_USE, shadowOf(activity).resultCode)
         assertEquals(setOf("mine"), NeverSuggest(app).words().toSet())
+        assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
+        assertNull(MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `a word learned while the backup is read is never replaced`() {
+        handOff(backupWithWords())
+        // The first check has passed; the keyboard learns a word before the restore starts.
+        AppMove.beforeRestoreForTests = {
+            UserWords.save(app.filesDir, "en", LearnedWords.parse("learned-words v1\nw\tmine\tt\t3\t1\t2\t0\n"))
+        }
+        val activity = moveIn(caller = old)
+        assertEquals(AppMove.RESULT_IN_USE, shadowOf(activity).resultCode)
+        val words = UserWords.load(app.filesDir, "en") { null }.toText()
+        assertTrue(words.contains("mine"))
+        assertFalse(words.contains("hello"))
         assertNull(prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
         assertNull(MovePrefs(app).movedFrom)
     }

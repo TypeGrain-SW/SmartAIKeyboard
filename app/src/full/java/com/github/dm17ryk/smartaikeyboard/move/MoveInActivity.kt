@@ -59,8 +59,10 @@ class MoveInActivity : ComponentActivity() {
         working = true
         main.postDelayed(watchdog, WATCHDOG_MS)
         work.execute {
-            val refusal = AppMove.refusal(app)
-            val taken = if (refusal == null) runCatching { AppMove.takeOver(app, uri) } else null
+            // The fast path first; takeOver checks again, in one step with the restore.
+            val early = AppMove.refusal(app)
+            val taken = if (early == null) runCatching { AppMove.takeOver(app, uri) } else null
+            val refusal = early ?: taken?.getOrNull()
             runOnUiThread {
                 main.removeCallbacks(watchdog)
                 working = false
