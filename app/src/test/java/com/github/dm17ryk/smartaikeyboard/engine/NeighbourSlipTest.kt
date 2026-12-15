@@ -137,6 +137,23 @@ class NeighbourSlipTest {
     }
 
     @Test
+    fun `a top word of the typed length has its own wider margin, under the same conditions (#466)`() {
+        val sameLength = Corrector.Config().sameLengthSlipLead
+        fun wide(top: Corrector.Suggestion, other: Corrector.Suggestion) = ru.sameLengthMargin(typed, top, other)
+        val twoSlips = dropped.copy(text = "шесть") // the typed length, 2.2 slips more than "жесть"
+        assertEquals(sameLength * 2.2, wide(twoSlips, near), 1e-9)
+        // A top word that drops or adds letters keeps neighbourSlipLead (closeMargin); a split has none.
+        assertEquals(autoMargin, wide(dropped, near), 1e-9)
+        assertEquals(autoMargin, wide(dropped.copy(text = "же мть", kind = Corrector.Kind.SPLIT), near), 1e-9)
+        // The other word must be a correction of the typed length with neighbour slips only, at
+        // least a whole slip cheaper.
+        assertEquals(autoMargin, wide(twoSlips, near.copy(kind = Corrector.Kind.COMPLETION)), 1e-9)
+        assertEquals(autoMargin, wide(twoSlips, near.copy(text = "жесьть")), 1e-9)
+        assertEquals(autoMargin, wide(twoSlips.copy(cost = 1.25), near.copy(cost = 0.5)), 1e-9)
+        assertEquals(sameLength * 1.0, wide(twoSlips.copy(cost = 1.5), near.copy(cost = 0.5)), 1e-9)
+    }
+
+    @Test
     fun `only a correction of the typed length widens the margin`() {
         // A completion (its last letter never typed) saving 1.8 slips with it counted.
         val completion = near.copy(kind = Corrector.Kind.COMPLETION)
