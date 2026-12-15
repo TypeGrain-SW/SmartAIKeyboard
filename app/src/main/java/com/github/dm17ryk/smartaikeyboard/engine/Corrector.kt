@@ -77,6 +77,18 @@ class Corrector(
          * 2.5 Hebrew fixes fewer typos (corrector eval 68.7% -> 68.5%).
          */
         val neighbourSlipLead: Double = 2.0,
+        /**
+         * Score lead, per slip of difference, that a word of the typed length needs over another
+         * word of the typed length that needs only slips to neighbouring keys and at least
+         * [closeCallSlip] fewer slips; with less, the two make a close call that the reading with
+         * fewer slips settles ([sameLengthMargin], #466). "модныц" after "самый": "мощный" (two
+         * slips) led "модный" (one, 1.2 slips fewer) by 5.46 on the phone and replaced it, so
+         * anything above 4.55 fixes it; [neighbourSlipLead] (2) does not.
+         * In the corrector and context evals (#466) 4 and 5 lose no typo fixed before and fix a
+         * few more in each language. Against 4, 5 also leaves one wrong correction as typed (en,
+         * after "про") and leaves one Hebrew typo in context as typed, as before, that 4 fixes.
+         */
+        val sameLengthSlipLead: Double = 5.0,
         val splitCost: Double = 0.6,
         val mergeCost: Double = 1.2,
         val mergeMargin: Double = 1.0,
@@ -1344,9 +1356,26 @@ class Corrector(
      * more common, so the clear one-slip typo stayed. Two words that need about as many slips still
      * make a close call ("ночь" and "ночи" for "ноч"). A word of the typed length with only
      * neighbour slips counts as close over a wider margin ([closeMargin], #444).
+     *
+     * When [top] has the typed length too and this settles nothing, the words within
+     * [sameLengthMargin] are judged the same way (#466). Only then: a third word that only the
+     * wider margin brings in must not undo a close call the usual margin settles ("בדתל" after
+     * "מסתגרת" stays "בדלת", a swap, though "בשתל", one slip, joins "בגלל" and "בדלת" there).
      */
     private fun fewerSlipsReading(typed: String, top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
-        val close = pool.filter { top.score - it.score < closeMargin(typed, top, it) }
+        val reading = fewerSlipsAmong(top, pool, typedScore) { closeMargin(typed, top, it) }
+        if (reading != null || top.kind == Kind.SPLIT || top.text.length != typed.length) return reading
+        return fewerSlipsAmong(top, pool, typedScore) { sameLengthMargin(typed, top, it) }
+    }
+
+    /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
+    private fun fewerSlipsAmong(
+        top: Suggestion,
+        pool: List<Suggestion>,
+        typedScore: Double,
+        margin: (Suggestion) -> Double,
+    ): Suggestion? {
+        val close = pool.filter { top.score - it.score < margin(it) }
         val fewest = close.minByOrNull(::slipsOf) ?: return null
         if (isSameWord(fewest, top, pool) || !decidesBySlips(fewest, typedScore)) return null
         return fewest.takeIf {
@@ -1381,10 +1410,33 @@ class Corrector(
      */
     internal fun closeMargin(typed: String, top: Suggestion, other: Suggestion): Double {
         if (top.kind == Kind.SPLIT || top.text.length == typed.length) return config.autoMargin
+        return neighbourSlipMargin(typed, top, other, config.neighbourSlipLead)
+    }
+
+    /**
+     * How far [top], a word of the typed length, must lead [other] for [other] not to be a close
+     * reading of [typed] when [closeMargin] settles nothing ([fewerSlipsReading]): when [other]
+     * needs only slips to neighbouring keys and at least [Config.closeCallSlip] fewer slips,
+     * [Config.sameLengthSlipLead] for each slip of difference; [Config.autoMargin] otherwise, and
+     * for a [top] that is a split or drops or adds letters (#466). "мощный" (д for щ and ц for й)
+     * led "модный" (ц for й) for "модныц" after "самый" by 5.5 and replaced it.
+     * Internal for the tests of each condition (NeighbourSlipTest).
+     */
+    internal fun sameLengthMargin(typed: String, top: Suggestion, other: Suggestion): Double {
+        if (top.kind == Kind.SPLIT || top.text.length != typed.length) return config.autoMargin
+        return neighbourSlipMargin(typed, top, other, config.sameLengthSlipLead)
+    }
+
+    /**
+     * [perSlip] for each slip [other] needs fewer than [top], when [other] is a correction of the
+     * typed length with only neighbour slips ([isNeighbourSlips]) and at least
+     * [Config.closeCallSlip] fewer slips; never less than [Config.autoMargin].
+     */
+    private fun neighbourSlipMargin(typed: String, top: Suggestion, other: Suggestion, perSlip: Double): Double {
         if (other.kind != Kind.CORRECTION || !isNeighbourSlips(typed, other.text)) return config.autoMargin
         val fewer = slipsOf(top) - slipsOf(other)
         if (fewer < config.closeCallSlip) return config.autoMargin
-        return maxOf(config.autoMargin, config.neighbourSlipLead * fewer)
+        return maxOf(config.autoMargin, perSlip * fewer)
     }
 
     /**

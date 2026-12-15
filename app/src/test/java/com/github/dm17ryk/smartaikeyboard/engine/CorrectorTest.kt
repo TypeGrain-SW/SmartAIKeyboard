@@ -587,6 +587,86 @@ class CorrectorTest {
 
     private fun scoreOf(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
 
+    // ------------------------------------------------------------ fewer slips, the same length (#466)
+
+    private fun costOf(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.cost
+
+    /**
+     * Asserts that in [r] the word with more slips, [more], is the top word and leads [fewer] (same
+     * length, neighbour slips only, a whole slip fewer) by more than [Corrector.Config.autoMargin],
+     * no close call, but by less than [Corrector.Config.sameLengthSlipLead] per slip. Returns the lead.
+     */
+    private fun assertLeadsBelowSameLengthLead(r: Corrector.Result, more: String, fewer: String): Double {
+        val slips = costOf(r, more) - costOf(r, fewer)
+        val lead = scoreOf(r, more) - scoreOf(r, fewer)
+        assertEquals(r.suggestions.toString(), more, r.suggestions.first().text)
+        assertTrue("$slips ${r.suggestions}", slips >= Corrector.Config().closeCallSlip)
+        assertTrue("$lead ${r.suggestions}", lead > Corrector.Config().autoMargin)
+        assertTrue("$lead ${r.suggestions}", lead < Corrector.Config().sameLengthSlipLead * slips)
+        return lead / slips
+    }
+
+    @Test
+    fun `a word with one neighbour slip beats a same-length word with two that context favours (#466)`() {
+        // "модныц" after "самый": "мощный" (д for щ and ц for й, both neighbours) led "модный" (ц
+        // for й alone) by 5.5 on the phone and went in; "модный" was meant. With the touch on ц
+        // towards й, as on the phone, and without touches.
+        val ru8 = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        for (touches in listOf(null, listOf(null, null, null, null, null, Touch(-0.6f, 0f)))) {
+            val r = ru8.correct("модныц", "самый", touches)
+            // More than the lead per slip #447 asks of a word that drops or adds a letter.
+            val perSlip = assertLeadsBelowSameLengthLead(r, "мощный", "модный")
+            assertTrue("$perSlip ${r.suggestions}", perSlip > Corrector.Config().neighbourSlipLead)
+            assertEquals(r.suggestions.toString(), "модный", r.autoCorrection)
+        }
+        // The phone's own figures (its debug log): "модный" is within the margin of "мощный".
+        val phoneTop = Corrector.Suggestion("мощный", -10.80, 1.52, Corrector.Kind.CORRECTION)
+        val phoneMeant = Corrector.Suggestion("модный", -16.26, 0.32, Corrector.Kind.CORRECTION)
+        assertTrue(phoneTop.score - phoneMeant.score < ru.sameLengthMargin("модныц", phoneTop, phoneMeant))
+    }
+
+    @Test
+    fun `the same in English and Hebrew (#466)`() {
+        // "the alarm swnt": "went" (s for w and w for e) is the common phrase, "sent" (w for e) was meant.
+        val en8 = TestData.corrector("en", Corrector.Config(maxResults = 8))
+        val alarm = en8.correct("swnt", "alarm")
+        assertLeadsBelowSameLengthLead(alarm, "went", "sent")
+        assertEquals(alarm.suggestions.toString(), "sent", alarm.autoCorrection)
+        // "עשוי לקנוץ": "לשנות" (ש for ק and ת for ץ) is the common phrase, "לקנות" (ת for ץ) was meant.
+        val he8 = TestData.corrector("he", Corrector.Config(maxResults = 8))
+        val buy = he8.correct("לקנוץ", "עשוי")
+        assertLeadsBelowSameLengthLead(buy, "לשנות", "לקנות")
+        assertEquals(buy.suggestions.toString(), "לקנות", buy.autoCorrection)
+    }
+
+    @Test
+    fun `a word only the wider margin brings in does not undo a close call the usual margin settles (#466)`() {
+        // "בדתל" after "מסתגרת": "בדלת" (ת and ל swapped) scores within autoMargin of "בגלל" and
+        // needs a whole slip fewer, so it goes in. "בשתל" (ש for ד, one slip) is within
+        // sameLengthMargin only; judged in one pass with that margin it joined the close call,
+        // "בדלת" no longer needed a whole slip more than it, and the typo stayed.
+        val r = TestData.corrector("he", Corrector.Config(maxResults = 8)).correct("בדתל", "מסתגרת")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "בגלל") - scoreOf(r, "בשתל") > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "בדלת", r.autoCorrection)
+        assertEquals("בדלת", he.correct("בדתל", "מסתגרת").autoCorrection)
+        // From the corrector eval, with no context: "באוהל" (ל for ח) stayed as typed the same way.
+        val noContext = TestData.corrector("he", withContext = false).correct("באוהח")
+        assertEquals(noContext.suggestions.toString(), "באוהל", noContext.autoCorrection)
+    }
+
+    @Test
+    fun `a same-length word with more slips still wins when context leads it clearly (#466)`() {
+        // The user often writes "самый мощный": its lead grows past sameLengthSlipLead per slip.
+        val corrector = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        corrector.personal = PersonalModel("ru").apply { repeat(50) { learnWord("самый", "мощный") } }
+        val r = corrector.correct("модныц", "самый")
+        val slips = costOf(r, "мощный") - costOf(r, "модный")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "мощный") - scoreOf(r, "модный") > Corrector.Config().sameLengthSlipLead * slips)
+        assertEquals(r.suggestions.toString(), "мощный", r.autoCorrection)
+        // With no word before, "модный" leads by itself.
+        assertEquals("модный", ru.correct("модныц").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
     @Test

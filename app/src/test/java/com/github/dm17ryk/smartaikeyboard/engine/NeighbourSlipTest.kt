@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import kotlin.math.exp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,11 +138,73 @@ class NeighbourSlipTest {
     }
 
     @Test
+    fun `a top word of the typed length has its own wider margin, under the same conditions (#466)`() {
+        val sameLength = Corrector.Config().sameLengthSlipLead
+        fun wide(top: Corrector.Suggestion, other: Corrector.Suggestion) = ru.sameLengthMargin(typed, top, other)
+        val twoSlips = dropped.copy(text = "шесть") // the typed length, 2.2 slips more than "жесть"
+        assertEquals(sameLength * 2.2, wide(twoSlips, near), 1e-9)
+        // A top word that drops or adds letters keeps neighbourSlipLead (closeMargin); a split has none.
+        assertEquals(autoMargin, wide(dropped, near), 1e-9)
+        assertEquals(autoMargin, wide(dropped.copy(text = "же мть", kind = Corrector.Kind.SPLIT), near), 1e-9)
+        // The other word must be a correction of the typed length with neighbour slips only, at
+        // least a whole slip cheaper.
+        assertEquals(autoMargin, wide(twoSlips, near.copy(kind = Corrector.Kind.COMPLETION)), 1e-9)
+        assertEquals(autoMargin, wide(twoSlips, near.copy(text = "жесьть")), 1e-9)
+        assertEquals(autoMargin, wide(twoSlips.copy(cost = 1.25), near.copy(cost = 0.5)), 1e-9)
+        assertEquals(sameLength * 1.0, wide(twoSlips.copy(cost = 1.5), near.copy(cost = 0.5)), 1e-9)
+    }
+
+    @Test
     fun `only a correction of the typed length widens the margin`() {
         // A completion (its last letter never typed) saving 1.8 slips with it counted.
         val completion = near.copy(kind = Corrector.Kind.COMPLETION)
         assertEquals(autoMargin, margin(dropped.copy(cost = 3.56), completion), 1e-9)
         assertEquals(autoMargin, margin(dropped, near.copy(text = "жесьть")), 1e-9) // not the typed length
+    }
+
+    // ------------------------------------------------------------ the boundary of sameLengthMargin (#466)
+
+    /**
+     * A made-up language on the English keys: "bost" is "boat" with s for a (one slip) and "voat"
+     * with b for v as well (two). [past] is how far the lead of "voat" over "boat" goes past
+     * [Corrector.Config.sameLengthSlipLead] per slip; its frequency is set to make it so.
+     */
+    private fun boundary(past: Double): Corrector.Result {
+        fun corrector(voat: Long) = Corrector(
+            Lexicon.build(mapOf("the" to 500_000_000L, "and" to 300_000_000L, "you" to 200_000_000L,
+                "boat" to 1_000_000L, "voat" to voat)),
+            TestData.geometry("en"),
+            Corrector.Config(maxResults = 8),
+        )
+        // With the two words equally common, the lead is what the costs make it; the frequency
+        // ratio adds its log to it (no context: score = log P - alpha * cost).
+        val even = corrector(1_000_000L).correct("bost")
+        val slips = even.suggestions.first { it.text == "voat" }.cost - even.suggestions.first { it.text == "boat" }.cost
+        val evenLead = score(even, "voat") - score(even, "boat")
+        val wanted = Corrector.Config().sameLengthSlipLead * slips + past
+        return corrector(Math.round(1_000_000.0 * exp(wanted - evenLead))).correct("bost")
+    }
+
+    private fun leadPerSlip(r: Corrector.Result): Double =
+        (score(r, "voat") - score(r, "boat")) /
+            (r.suggestions.first { it.text == "voat" }.cost - r.suggestions.first { it.text == "boat" }.cost)
+
+    @Test
+    fun `a same-length top word leading by just under sameLengthSlipLead per slip gives way (#466)`() {
+        assertEquals(5.0, Corrector.Config().sameLengthSlipLead, 0.0) // the phone's "модныц" needs over 4.55
+        val r = boundary(past = -0.05)
+        assertEquals(r.toString(), "voat", r.suggestions.first().text)
+        assertTrue(r.toString(), leadPerSlip(r) < Corrector.Config().sameLengthSlipLead)
+        assertTrue(r.toString(), leadPerSlip(r) > Corrector.Config().sameLengthSlipLead - 0.1)
+        assertEquals(r.toString(), "boat", r.autoCorrection)
+    }
+
+    @Test
+    fun `a same-length top word leading by just over sameLengthSlipLead per slip stays (#466)`() {
+        val r = boundary(past = 0.05)
+        assertTrue(r.toString(), leadPerSlip(r) > Corrector.Config().sameLengthSlipLead)
+        assertTrue(r.toString(), leadPerSlip(r) < Corrector.Config().sameLengthSlipLead + 0.1)
+        assertEquals(r.toString(), "voat", r.autoCorrection)
     }
 
     // ------------------------------------------------------------ two forms of one letter
