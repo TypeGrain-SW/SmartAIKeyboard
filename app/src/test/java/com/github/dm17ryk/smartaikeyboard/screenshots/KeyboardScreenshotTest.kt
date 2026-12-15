@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.Assert.assertEquals
@@ -34,6 +35,8 @@ enum class KeyboardScreen(
     val legendPct: Int = 100,
     /** The sign kept on the currency key (#41), as set in Typing; null is Automatic, by the language. */
     val currencyKey: String? = null,
+    /** The picture behind the keys (#163), with its see-through glass keys. */
+    val backdrop: Backdrop = Backdrop.NONE,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -50,6 +53,8 @@ enum class KeyboardScreen(
     EDIT_PANEL("edit_panel", keys = false),
     /** The clipboard panel (#22) with three cards, one pinned, and its bar: ABC as a key (#462), the note, Clear. */
     CLIPBOARD("clipboard", keys = false),
+    /** The same on a picture theme (#462): ABC is glass like the 123 key, over the picture. */
+    CLIPBOARD_PICTURE("clipboard_picture", keys = false, backdrop = Backdrop.SUNSET),
     /** The strip offering the text forms of 🙂 on the Hebrew keys: ":)" reads left to right (#288). */
     EMOTICON_OFFER_HE("emoticon_offer_he", language = "he"),
     /** The Fix & style panel with "Your own" chosen (#328): the field and the recent instructions. */
@@ -121,7 +126,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
-        )
+        ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         // Closed after the image, also when it or a check fails: the service's threads stop.
@@ -142,7 +147,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             KeyboardScreen.TOOLS -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
-            KeyboardScreen.CLIPBOARD -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
+            KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
             KeyboardScreen.EMOTICON_OFFER_HE ->
                 keyboard.showSwapOffer(Emoticons.offerFor("🙂", fieldStart = true, emojiJustPut = true)!!)
             KeyboardScreen.STYLE_OWN -> keyboard.openStyleOwn(
@@ -259,7 +264,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.DIGITS_HE, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.DIGITS_EURO, Device.PHONE, Look.LIGHT),
             )
-            val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN, KeyboardScreen.CLIPBOARD) +
+            val own = setOf(
+                KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
+                KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE,
+            ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
                 large.map { it.screen } + currency.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
@@ -280,8 +288,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.LARGEST_FONT),
             )
             // ABC as one key on one line (#462): the clipboard panel light, dark, right to left and in the
-            // largest font, and the emoji panel's bar right to left and in the largest font.
+            // largest font, on a picture theme's glass, and the emoji panel's bar right to left and in the largest font.
             val abc = listOf(Look.LIGHT, Look.DARK, Look.RTL, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.CLIPBOARD, Device.PHONE, it) } +
+                KeyboardCase(KeyboardScreen.CLIPBOARD_PICTURE, Device.PHONE, Look.LIGHT) +
                 listOf(Look.RTL, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.EMOJI, Device.PHONE, it) }
             // The strip's emoticon offer, where it could turn around: Hebrew, right to left.
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)

@@ -2842,7 +2842,7 @@ class LlmKeyboardService : InputMethodService() {
     /** The tiles: every tool this field allows, with the pinned ones and the switches that are on marked. */
     private fun refreshToolsPanel() {
         val tools = Tool.entries.filter { !it.ai || aiAllowed }
-        toolsPanel?.setTools(tools, pinnedTools, switchedOnTools())
+        toolsPanel?.setTools(tools, pinnedTools, switchedOnTools(), pinsLeftOut().toSet())
     }
 
     /**
@@ -2865,21 +2865,32 @@ class LlmKeyboardService : InputMethodService() {
         toolbar?.setPinned(saved)
     }
 
+    /**
+     * Pins [tool] to the bar or takes it off, and says so under the tiles. A tool pinned where this window
+     * is too narrow to show it (#463) is said to stay in the tools panel, not to be on the bar.
+     */
     private fun pinTool(tool: Tool) {
         val next = Tools.toggle(pinnedTools, tool)
-        toolsPanel?.showNote(
-            when {
-                next == pinnedTools -> "The bar is full: take a tool off first (touch and hold it)."
-                tool in next -> "${tool.title(this)} is on the bar."
-                else -> "${tool.title(this)} is off the bar."
-            }
-        )
-        if (next == pinnedTools) return
+        if (next == pinnedTools) {
+            toolsPanel?.showNote("The bar is full: take a tool off first (touch and hold it).")
+            return
+        }
         pinnedTools = next
         toolPrefs.edit().putString(KEY_PINNED, Tools.format(next)).apply()
         toolbar?.setPinned(next)
+        val title = tool.title(this)
+        toolsPanel?.showNote(
+            when {
+                tool !in next -> "$title is off the bar."
+                tool in pinsLeftOut() -> "$title is pinned; this window is too narrow to show it on the bar, so it is here, in All tools."
+                else -> "$title is on the bar."
+            }
+        )
         refreshToolsPanel()
     }
+
+    /** The pinned tools the bar has no room for at this window's width (#463): they are in the tools panel. */
+    private fun pinsLeftOut(): List<Tool> = toolbar?.pinsLeftOut().orEmpty()
 
     /**
      * A tool from the bar or the tools panel. A second tap on an open panel's button closes it. The

@@ -10,8 +10,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Handler
-import android.text.StaticLayout
 import android.os.Looper
+import android.text.StaticLayout
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -56,6 +56,9 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private var accentText = 0xFF000000.toInt()
     private var popupColor = 0xFF2A2A2A.toInt()
     private var popupText = 0xFFFFFFFF.toInt()
+
+    /** [fitGlyph]'s measurements: a grid scrolled back and forth binds the same cells again. */
+    private val fits = HashMap<GlyphFit, Float>()
 
     /**
      * How much larger than at 100% the emoji in the grid are, and their cells: the keys' legends' growth
@@ -297,6 +300,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
      * keep their size at a large font, and the largest font's emoji outgrow them. One that fits keeps its size.
      */
     private fun fitGlyph(v: TextView, width: Int, height: Int) {
+        val key = GlyphFit(v.text.toString(), v.textSize, width, height)
+        if (fits.size > MAX_FITS) fits.clear()
+        val share = fits.getOrPut(key) { measureShare(v, width, height) }
+        if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share * FIT_MARGIN)
+    }
+
+    /** The share of its size [v]'s emoji may keep in [width] x [height] px ([KeyFit.boxShare]). */
+    private fun measureShare(v: TextView, width: Int, height: Int): Float {
         // Laid out as the view lays it out: an emoji's own font is taller than the paint's metrics say.
         val text = v.text
         val builder = StaticLayout.Builder.obtain(text, 0, text.length, v.paint, Int.MAX_VALUE / 2)
@@ -304,9 +315,11 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         // The view makes room for the emoji font's own height (Android 9 and later).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(v.isFallbackLineSpacing)
         val line = builder.build()
-        val share = KeyFit.boxShare(width.toFloat(), height.toFloat(), listOf(line.getLineMax(0) to line.height.toFloat()))
-        if (share < 1f) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * share * FIT_MARGIN)
+        return KeyFit.boxShare(width.toFloat(), height.toFloat(), listOf(line.getLineMax(0) to line.height.toFloat()))
     }
+
+    /** An emoji at a size (the font scale and the panel's scale are in it) in a box: what [fitGlyph] measured. */
+    private data class GlyphFit(val text: String, val sizePx: Float, val width: Int, val height: Int)
 
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
@@ -318,6 +331,8 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         const val TAB_INSET_Y_DP = 6
         /** A shrunk emoji is this much smaller again: its size and its height do not change in step to the pixel. */
         const val FIT_MARGIN = 0.97f
+        /** About every emoji at one size: past it the measurements start again (the font or the scale changed). */
+        const val MAX_FITS = 4096
         const val RECENT = -1
         /** Skin tones per row in the tone popup. */
         const val TONES = 5

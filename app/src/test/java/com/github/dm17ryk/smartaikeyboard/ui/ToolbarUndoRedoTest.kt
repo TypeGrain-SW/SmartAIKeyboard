@@ -100,22 +100,29 @@ class ToolbarUndoRedoTest {
 
     @Test
     @Config(qualifiers = "w360dp-h740dp")
-    fun `on a 360dp phone the tool row keeps every pinned tool next to undo and redo`() {
-        for (grouped in listOf(true, false)) {
+    fun `on a 360dp phone undo and redo leave four pinned tools on the tool row, four on the bar not grouped, three beside the emoji chip`() {
+        // Each pin keeps at least ToolbarView.MIN_PIN_DP (#463); the last ones that would get narrower are in
+        // the tools panel. The bar of tools not grouped also keeps room for the clipboard chip.
+        val cases = listOf(
+            Triple(true, false, 4), // the tool row: X, four pins, More, Hide, Undo, Redo
+            Triple(false, false, 4), // not grouped: the grid, four pins, the chip, Hide, Undo, Redo
+            Triple(false, true, 3), // not grouped with the emoji chip too
+        )
+        for ((grouped, emojiChip, expected) in cases) {
+            val case = "grouped=$grouped, emoji chip=$emojiChip"
             toolbar.setGrouped(grouped)
+            toolbar.showEmoji(if (emojiChip) "🙂" else null)
             if (grouped) children().single { it.contentDescription == "Show tools" }.performClick()
             val width = (360 * context.resources.displayMetrics.density).toInt()
             toolbar.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY))
             toolbar.layout(0, 0, width, 100)
             val shown = children().filter { it.visibility != View.GONE }
-            // The tool row has room for all five (#463); the bar of tools not grouped, which also keeps room
-            // for the clipboard chip, leaves the last ones to the tools panel when they would get too narrow.
             val pins = Tools.DEFAULT_PINNED.mapNotNull { tool -> shown.singleOrNull { it.contentDescription == tool.description(context) } }
-            if (grouped) assertEquals(Tools.DEFAULT_PINNED.size, pins.size)
-            assertTrue("grouped=$grouped: no pinned tool shown", pins.isNotEmpty())
-            for (v in shown) assertTrue("grouped=$grouped: ${v.contentDescription} runs off the bar", v.right <= width && v.left >= 0)
-            val minPx = 32 * context.resources.displayMetrics.density
-            for (p in pins) assertTrue("grouped=$grouped: ${p.contentDescription} is only ${p.width}px wide", p.width >= minPx)
+            assertEquals("$case: pinned tools shown", Tools.DEFAULT_PINNED.take(expected), pins.map { p -> Tools.DEFAULT_PINNED.single { it.description(context) == p.contentDescription } })
+            assertEquals("$case: the bar's count of those it leaves out", Tools.DEFAULT_PINNED.drop(expected), toolbar.pinsLeftOut())
+            for (v in shown) assertTrue("$case: ${v.contentDescription} runs off the bar", v.right <= width && v.left >= 0)
+            val minPx = ToolbarView.MIN_PIN_DP * context.resources.displayMetrics.density
+            for (p in pins) assertTrue("$case: ${p.contentDescription} is only ${p.width}px wide", p.width >= minPx)
             toolbar.collapse()
         }
     }

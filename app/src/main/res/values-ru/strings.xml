@@ -35,6 +35,10 @@
     <string name="feedback_question">Задать вопрос</string>
     <string name="feedback_question_desc">Новое обсуждение в разделе Q&amp;A</string>
 
+    <!-- ABC on the panels shown in place of the keys (#462) -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">Назад к буквам</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">Исправить ошибки</string>
     <string name="tool_fix_errors_desc">Исправить ошибки в тексте</string>

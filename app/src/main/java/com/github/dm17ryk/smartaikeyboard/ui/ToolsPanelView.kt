@@ -39,6 +39,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private var tools = emptyList<Tool>()
     private var pinned = emptyList<Tool>()
     private var switchedOn = emptySet<Tool>()
+    private var leftOut = emptySet<Tool>()
 
     private val grid = ToolsGridView(context).apply { setPadding(dp(6), dp(4), dp(6), dp(4)) }
     private val note = BarNote(context)
@@ -64,11 +65,16 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         showNote(HOW_TO)
     }
 
-    /** Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito) filled. */
-    fun setTools(tools: List<Tool>, pinned: List<Tool>, switchedOn: Set<Tool> = emptySet()) {
+    /**
+     * Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito) filled. The
+     * pinned ones the bar has no room for at this window's width ([leftOut], #463) have a dashed outline
+     * and say so.
+     */
+    fun setTools(tools: List<Tool>, pinned: List<Tool>, switchedOn: Set<Tool> = emptySet(), leftOut: Set<Tool> = emptySet()) {
         this.tools = tools
         this.pinned = pinned
         this.switchedOn = switchedOn
+        this.leftOut = leftOut
         rebuild()
     }
 
@@ -112,16 +118,25 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         gravity = Gravity.CENTER
         val switched = tool in switchedOn
-        contentDescription = if (switched) "${tool.label}, on" else tool.description(context)
-        isFocusable = false
         val on = tool in pinned
+        val hidden = on && tool in leftOut
+        contentDescription = when {
+            switched -> "${tool.label}, on"
+            hidden -> "${tool.description(context)}$LEFT_OUT"
+            else -> tool.description(context)
+        }
+        isFocusable = false
         // A switch that is on fills its tile with the accent, as the toolbar marks an open panel.
         val ink = if (switched) accentIcon else textColor
         background = InsetDrawable(
             GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(if (switched) accent else tileColor)
-                if (on) setStroke(dp(ToolsGrid.TILE_OUTLINE_DP), if (switched) ink else accent)
+                val outline = dp(ToolsGrid.TILE_OUTLINE_DP)
+                val color = if (switched) ink else accent
+                // Dashed: pinned, but the bar has no room for it in this window (#463).
+                if (hidden) setStroke(outline, color, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
+                else if (on) setStroke(outline, color)
             },
             dp(ToolsGrid.TILE_MARGIN_DP),
         )
@@ -152,6 +167,10 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
 
     companion object {
         const val HOW_TO = "Tap a tool to use it. Touch and hold to pin it to the bar or take it off."
+        /** Said after a pinned tool's description when the bar has no room for it (#463). */
+        const val LEFT_OUT = ", pinned; the window is too narrow to show it on the bar"
+        /** The dashes of a pinned tile's outline when the bar has no room for it. */
+        private const val DASH_DP = 4
         private const val BAR_DP = 44
         /** The room under a label, inside the tile's padding, that keeps its text clear of the rounded corners. */
         private const val LABEL_BOTTOM_DP = 2

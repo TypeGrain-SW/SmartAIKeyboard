@@ -52,6 +52,11 @@
     <string name="menu_close">Close</string>
     <string name="menu_close_desc">Close the list</string>
 
+    <!-- ABC on the panels shown in place of the keys (#462); values-ru and values-iw have them too.
+         The label is "ABC" in every language for now. -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">Back to letters</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289); values-ru and values-iw have them too -->
     <string name="tool_fix_errors">Fix errors</string>
     <string name="tool_fix_errors_desc">Fix errors in the text</string>

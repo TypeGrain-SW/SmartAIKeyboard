@@ -1,23 +1,36 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.InsetDrawable
+import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec
-import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropKeys
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -77,17 +90,80 @@ class AbcButtonTest {
         }
     }
 
-    private fun abcOf(root: View): TextView = descendants(root)
-        .filter { it.contentDescription == "Back to letters" }
-        .single() as TextView
+    @Test
+    fun `on a picture theme ABC is the function keys' glass, see-through also while pressed`() {
+        applyScreen(Device.PHONE, Look.LIGHT)
+        val theme = BackdropKeys.forBackdrop(Backdrop.SUNSET)
+        assertTrue("a picture theme's function keys are glass", theme.function.glass)
+        val abc = laidOutAbc(theme)
+        assertTrue("ABC is not drawn by the keyboard's keycap", (abc.background as InsetDrawable).drawable is KeycapDrawable)
+        assertEquals(theme.function.legend, abc.currentTextColor)
+        // Glass lets what is behind it through: the face differs over two backgrounds, at rest and pressed.
+        val restOverBlack = faceOf(abc, Color.BLACK)
+        assertNotEquals("ABC's face at rest is solid, not the keys' glass", restOverBlack, faceOf(abc, Color.WHITE))
+        press(abc, true)
+        val pressedOverBlack = faceOf(abc, Color.BLACK)
+        assertNotEquals("pressed, ABC's face turns solid", pressedOverBlack, faceOf(abc, Color.WHITE))
+        // As on the keys: a press darkens the same face, and letting go brings it back.
+        assertTrue("a press does not darken ABC", luminance(pressedOverBlack) < luminance(restOverBlack))
+        press(abc, false)
+        assertEquals("ABC does not come back after a press", restOverBlack, faceOf(abc, Color.BLACK))
+    }
 
-    private fun descendants(v: View): List<View> =
-        listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { descendants(v.getChildAt(it)) } else emptyList()
+    @Test
+    fun `with AMOLED ABC takes the darker function keys and darkens when pressed`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val theme = ThemeModes.amoled(Themes.GRAPHITE)
+        assertNotEquals("AMOLED leaves Graphite's function keys as they were", Themes.GRAPHITE.function.top, theme.function.top)
+        val abc = laidOutAbc(theme)
+        assertEquals(theme.function.legend, abc.currentTextColor)
+        val rest = faceOf(abc, Color.BLACK)
+        assertEquals("ABC's face is not the AMOLED function key's top", theme.function.top or OPAQUE, rest or OPAQUE)
+        press(abc, true)
+        assertTrue("a press does not darken ABC", luminance(faceOf(abc, Color.BLACK)) < luminance(rest))
+    }
+
+    /** ABC alone in [theme], laid out as in a panel's bar. */
+    private fun laidOutAbc(theme: KeyboardTheme): AbcButton {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val abc = AbcButton(context) {}.also { it.applyTheme(theme) }
+        val bar = (context.resources.displayMetrics.density * BAR_DP).toInt()
+        abc.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(bar, MeasureSpec.EXACTLY))
+        abc.layout(0, 0, abc.measuredWidth, bar)
+        return abc
+    }
+
+    private fun press(abc: AbcButton, down: Boolean) {
+        abc.isPressed = down
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PRESS_SETTLE_MS)) // the keycap's press runs as an animation
+    }
+
+    /**
+     * The color of ABC's face over [behind], beside its label: left of the label's padding, at the
+     * label's middle.
+     */
+    private fun faceOf(abc: AbcButton, behind: Int): Int {
+        val bitmap = Bitmap.createBitmap(abc.width, abc.height, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).apply { drawColor(behind); abc.draw(this) }
+        val x = abc.paddingLeft / 2 + abc.paddingLeft / 4
+        val y = (abc.paddingTop + abc.height - abc.paddingBottom) / 2
+        return bitmap.getPixel(x, y)
+    }
+
+    private fun luminance(c: Int) = ColorUtils.calculateLuminance(c)
+
+    /** ABC in [root], found by its id: its label and description differ by language. */
+    private fun abcOf(root: View): TextView = root.findViewById(R.id.abc)
 
     private companion object {
         /** [Device.PHONE]'s width. */
         const val PHONE_WIDTH_DP = 411
         /** A panel's height on a phone: the keys' height. */
         const val PANEL_DP = 260
+        /** The panels' bottom bar. */
+        const val BAR_DP = 44
+        /** Longer than a keycap's press and release animations. */
+        const val PRESS_SETTLE_MS = 500L
+        const val OPAQUE = 0xFF000000.toInt()
     }
 }

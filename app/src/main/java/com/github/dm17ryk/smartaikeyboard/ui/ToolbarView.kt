@@ -357,8 +357,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         val inBar = (0 until childCount).map { getChildAt(it) }
         val unbounded = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
         val needsRoom = inBar.any { it.visibility != GONE && it !== fill && (it.layoutParams as LayoutParams).weight > 0f }
-        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - dp(GRABBER_DP) -
-            if (needsRoom) dp(MIN_FLEX_DP) else 0
+        val room = buttonRoom(MeasureSpec.getSize(widthMeasureSpec), needsRoom)
         showPinsThatFit(inBar, room, unbounded)
         val shown = inBar.filter { it.visibility != GONE }
         // The grabber keeps its own narrow width (#25): only the buttons share what is left.
@@ -382,13 +381,45 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         val others = inBar.filter { v ->
             v.visibility != GONE && v !== grabber && (v.layoutParams as LayoutParams).weight == 0f && pins.none { it === v }
         }
-        val fitting = if (unbounded) pins.size
-            else pinsThatFit(others.map { dp(widthDp(it)) }, dp(PIN_DP), pins.size, room, dp(MIN_PIN_DP))
+        val fitting = if (unbounded) pins.size else pinsFitting(others, pins.size, room)
         pins.forEachIndexed { i, p ->
             val visibility = if (i < fitting) VISIBLE else GONE
             if (p.visibility != visibility) p.visibility = visibility
         }
     }
+
+    /**
+     * The pinned tools the bar leaves out at its width for lack of room (#463): the last ones on the tool
+     * row, or on the bar itself when the tools are not grouped. They are only in the tools panel (More).
+     * Empty while the bar has no width yet.
+     */
+    fun pinsLeftOut(): List<Tool> {
+        if (width == 0) return emptyList()
+        // Where the pins show: the tool row when the tools are grouped, else the bar while no word is typed.
+        val items = (if (state.grouped) state.copy(expanded = true, typing = false) else state.copy(typing = false))
+            .items(pinned, aiVisible)
+        val pins = items.filterIsInstance<BarItem.Pin>().map { it.tool }
+        val others = items.mapNotNull { item ->
+            when (item) {
+                BarItem.Grid -> grid
+                BarItem.Close -> close
+                BarItem.More -> more
+                BarItem.Hide -> hide
+                BarItem.Emoji -> emoji.takeIf { it.visibility != GONE }
+                else -> null
+            }
+        } + listOf(undo, redo)
+        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Suggestions }
+        return pins.drop(pinsFitting(others, pins.size, buttonRoom(width, needsRoom)))
+    }
+
+    /** The room the buttons share on a bar [barWidth] px wide, less [MIN_FLEX_DP] when a chip or the suggestions need some. */
+    private fun buttonRoom(barWidth: Int, needsRoom: Boolean): Int =
+        barWidth - paddingLeft - paddingRight - dp(GRABBER_DP) - if (needsRoom) dp(MIN_FLEX_DP) else 0
+
+    /** How many of [count] pins fit [room] px next to [others] ([pinsThatFit]). */
+    private fun pinsFitting(others: List<View>, count: Int, room: Int): Int =
+        pinsThatFit(others.map { dp(widthDp(it)) }, dp(PIN_DP), count, room, dp(MIN_PIN_DP))
 
     /**
      * A button's width when there is room: [COMPACT_DP] for the bar's end group (#388, #395), [PIN_DP] for
@@ -452,8 +483,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
          * More, Hide, Undo and Redo; its 24dp icon keeps 8dp on each side.
          */
         const val PIN_DP = 40
-        /** The narrowest a pinned tool gets before it leaves the bar for the tools panel (#463). */
-        const val MIN_PIN_DP = 32
+        /**
+         * The narrowest a pinned tool gets before it leaves the bar for the tools panel (#463). Each button is
+         * hit over its whole slot: the buttons touch, with no gap between them, and are as tall as the bar.
+         */
+        const val MIN_PIN_DP = 36
         /**
          * The bar's end group (#388, #395): the grid while the tools are grouped, Hide, Undo and Redo.
          * Narrower than [BUTTON_DP], so their icons sit close together and the suggestions or the chip get

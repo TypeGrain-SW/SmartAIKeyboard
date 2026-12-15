@@ -36,6 +36,10 @@
     <string name="feedback_question">שאילת שאלה</string>
     <string name="feedback_question_desc">פתיחת דיון ב-Q&amp;A</string>
 
+    <!-- ABC on the panels shown in place of the keys (#462) -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">חזרה לאותיות</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
     <string name="tool_fix_errors_desc">תיקון שגיאות בטקסט</string>

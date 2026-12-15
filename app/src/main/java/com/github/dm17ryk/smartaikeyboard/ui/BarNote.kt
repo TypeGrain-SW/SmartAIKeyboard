@@ -47,14 +47,23 @@ internal class BarNote(context: Context) : TextView(context) {
         return (MOST_LINES downTo 2).firstOrNull { layoutOf(width, it).height <= room } ?: 1
     }
 
-    /** The text laid out as this view lays it out, at most [lines] lines. */
+    /**
+     * The text laid out as this view lays it out, at most [lines] lines: the same paint, padding, spacing,
+     * line breaking, hyphenation, direction and alignment, so it breaks into the same lines.
+     */
     private fun layoutOf(width: Int, lines: Int): Layout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+            .setAlignment(layout?.alignment ?: Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(includeFontPadding)
             .setLineSpacing(lineSpacingExtra, lineSpacingMultiplier)
+            .setBreakStrategy(breakStrategy)
+            .setHyphenationFrequency(hyphenationFrequency)
             .setMaxLines(lines)
             .setEllipsize(TextUtils.TruncateAt.END)
-            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setUseLineSpacingFromFallbacks(isFallbackLineSpacing) }
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setUseLineSpacingFromFallbacks(isFallbackLineSpacing)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setTextDirection(textDirectionHeuristic)
+            }
             .build()
 
     companion object {

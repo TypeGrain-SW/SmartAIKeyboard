@@ -54,14 +54,42 @@ class ToolbarPinsFitTest {
 
     @Test
     @Config(qualifiers = "w320dp-h640dp")
-    fun `on a 320dp window the last pinned tool is left to More, the others keep a usable width`() {
+    fun `on a 320dp window the last two pinned tools are left to More, the others keep a usable width`() {
         openRow(320)
         val shown = Tools.DEFAULT_PINNED.filter { pin(it).visibility == View.VISIBLE }
-        assertEquals(Tools.DEFAULT_PINNED.dropLast(1), shown)
+        assertEquals(Tools.DEFAULT_PINNED.dropLast(2), shown)
         for (t in shown) assertTrue("${t.name} is only ${pin(t).width}px", pin(t).width >= dp(ToolbarView.MIN_PIN_DP))
         for (v in children().filter { it.visibility == View.VISIBLE }) assertTrue("${v.contentDescription} runs off", v.right <= dp(320))
         // More is still on the row: the tools panel has every tool.
         assertEquals(View.VISIBLE, children().single { it.contentDescription == "All tools" }.visibility)
+        // The bar knows which: the service says so when one is pinned, and the tools panel marks them.
+        assertEquals(Tools.DEFAULT_PINNED.takeLast(2), toolbar.pinsLeftOut())
+    }
+
+    @Test
+    fun `with room for every pin none is left out`() {
+        openRow(411)
+        assertEquals(emptyList<Tool>(), toolbar.pinsLeftOut())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun `each button is hit over its whole slot, with no gap between them`() {
+        for (widthDp in listOf(411, 360)) {
+            openRow(widthDp)
+            val row = children().filter { it.visibility == View.VISIBLE && it.contentDescription != null }
+            val close = row.indexOfFirst { it.contentDescription == "Close tools" }
+            val more = row.indexOfFirst { it.contentDescription == "All tools" }
+            // From X through the pins to More: each starts where the one before ends, bar-high.
+            row.subList(close, more + 1).zipWithNext().forEach { (a, b) ->
+                assertEquals("$widthDp dp: a gap between ${a.contentDescription} and ${b.contentDescription}", a.right, b.left)
+            }
+            for (v in row.subList(close, more + 1)) {
+                assertEquals("$widthDp dp: ${v.contentDescription} is not as tall as the bar", dp(44), v.height)
+                assertTrue("$widthDp dp: ${v.contentDescription} does not take taps", v.isClickable)
+            }
+            toolbar.collapse()
+        }
     }
 
     @Test
@@ -76,14 +104,17 @@ class ToolbarPinsFitTest {
 
     @Test
     fun `pinsThatFit keeps every pin that gets at least the narrowest width`() {
+        val min = ToolbarView.MIN_PIN_DP // 36
         // Room for all at their width.
-        assertEquals(5, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 400, minPin = 32))
+        assertEquals(5, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 400, minPin = min))
         // Close and More narrow first, so the pins keep 40.
-        assertEquals(5, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 379, minPin = 32))
-        // 288px: five would get 29 each, four get 34.
-        assertEquals(4, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 288, minPin = 32))
+        assertEquals(5, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 379, minPin = min))
+        // 328px (a 360dp window): five would get 34 each, four keep 40.
+        assertEquals(4, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 328, minPin = min))
+        // 288px (a 320dp window): five would get 29 each, four 34, three keep 40.
+        assertEquals(3, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 288, minPin = min))
         // No room at all: none.
-        assertEquals(0, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 100, minPin = 32))
-        assertEquals(0, pinsThatFit(emptyList(), pin = 40, count = 0, room = 400, minPin = 32))
+        assertEquals(0, pinsThatFit(listOf(52, 52, 28, 28, 28), pin = 40, count = 5, room = 100, minPin = min))
+        assertEquals(0, pinsThatFit(emptyList(), pin = 40, count = 0, room = 400, minPin = min))
     }
 }
