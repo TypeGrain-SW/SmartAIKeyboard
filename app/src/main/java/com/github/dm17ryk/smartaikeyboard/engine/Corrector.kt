@@ -224,6 +224,13 @@ class Corrector(
          */
         val oneSlipLead: Double = 2.0,
         /**
+         * Score lead another candidate needs over the correction, both read in the context of the word
+         * before with their endings ([formAskedFor], #322), to keep the typed word. At [autoMargin]
+         * the context eval fixed 0.6 fewer Hebrew typos in 100 and the typing simulator fewer in ru
+         * and he; at 2 it moves no simulator figure and Hebrew puts in 0.2 fewer wrong words in 100.
+         */
+        val formLead: Double = 2.0,
+        /**
          * How many times (log) more common a dictionary word one key away must be than a typed rare
          * dictionary word before it may replace it ([commonNeighbour], #244): 50 times.
          */
@@ -300,6 +307,8 @@ class Corrector(
         SHORT_SPLIT("shortSplit"),
         /** The correction is a word the user never wants suggested ([blocked], #45). */
         BLOCKED("blocked"),
+        /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
+        FORM("form"),
     }
 
     data class Result(
@@ -726,8 +735,13 @@ class Corrector(
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
         }
         // A known misspelling or a hyphen put back is the same word, whatever its case.
-        val pick = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
+        val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
         else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness)
+        // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
+        val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
+            ?.let { formAskedFor(it, best.values, context, lower) }
+            ?.let { asked -> ranked.firstOrNull { it.text == asked.text } }
+        val pick = if (askedFor == null) byName else Pick(null, Kept.FORM)
         val auto = pick.text
         val strip = when {
             // The word drawn out leads the strip, for a user who did not mean to draw it out.
@@ -735,6 +749,7 @@ class Corrector(
                 ranked.firstOrNull { it.text == stretched }
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
+            askedFor != null -> listOf(askedFor) + ranked.filter { it !== askedFor }
             // A far more common word one key away leads the strip even where it does not replace the word.
             common == null || auto != null -> ranked
             else -> listOf(common) + ranked.filter { it !== common }
@@ -824,17 +839,67 @@ class Corrector(
         val distance = distanceOf(top, typed)
         val close = words.filter { abs(distanceOf(it, typed) - distance) <= SAME_DISTANCE }
         if (close.size < 2) return candidates
-        val moved = close.map { s ->
-            val shift = lexicon.rank(s.text)?.let { model.formLogProb(context, it) - model.logProb(context, it) }
-                ?: model.endingLogRatio(context, s.text)
-            s.copy(score = s.score + shift)
-        }
+        val moved = close.map { s -> s.copy(score = s.score + endingShift(model, context, s.text)) }
         val winner = moved.maxBy { it.score }
         val level = top.score - winner.score
         val closeTexts = close.mapTo(HashSet()) { it.text }
         // The winner takes the best score exactly, not as a sum that may drift from it.
         return moved.map { if (it === winner) it.copy(score = top.score) else it.copy(score = it.score + level) } +
             candidates.filter { it.text !in closeTexts }
+    }
+
+    /**
+     * What the ending of [word] adds to its score after [context] ([BigramModel.formLogProb] over
+     * [BigramModel.logProb] for a dictionary word; [BigramModel.endingLogRatio] for any other, a
+     * learned word say, which no pair data scores in context).
+     */
+    private fun endingShift(model: BigramModel, context: Int, word: String): Double =
+        lexicon.rank(word)?.let { model.formLogProb(context, it) - model.logProb(context, it) }
+            ?: model.endingLogRatio(context, word)
+
+    /**
+     * The candidate whose form the word before ([context]) asks for in place of [pick], the
+     * correction of [typed] (#322); null when there is none. [candidates] are scored as before
+     * [byWordBefore]. It is a word that scores lower than [pick], whose ending is more likely than
+     * the pick's after the word before ([BigramModel.endingLogRatio]), and that leads the pick by
+     * [Config.formLead] once both are read in that context ([formInContext]), as [byWordBefore]
+     * reads words as close to what was typed: the endings turn the order round clearly. A word that
+     * already scored higher was passed over by other rules ([pickAutoCorrection]) and is left to
+     * them, and so is a close call: there a whole slip fewer decides ("Карма", not "Карта", #247).
+     *
+     * "потемтит" after "Надо" (debug log 2026-12-12): the learned "потестим" (two near keys) led
+     * "поместить" (one more key and a lost "ь") by 2.2 and replaced the typo. After "надо" a word
+     * in "ть" is ten times as likely as after any word, one in "им" a tenth as likely ([Endings]),
+     * but the two are a whole slip apart, so [byWordBefore] never weighed them against each other;
+     * a learned word scores the same after any word. Nothing here knows a language or a word list:
+     * whatever the pair data shows after "to" or "צריך" counts the same way. The endings are too
+     * coarse to put the other word in ([byWordBefore] tells why), so the typed word stays and that
+     * word leads the strip. A fix the user has made by hand is trusted.
+     */
+    private fun formAskedFor(pick: String, candidates: Collection<Suggestion>, context: Int?, typed: String): Suggestion? {
+        val model = bigrams ?: return null
+        if (context == null || (habits?.fixCount(typed, pick) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
+        val words = candidates.filter { it.kind != Kind.SPLIT }
+        val chosen = words.firstOrNull { it.text == pick } ?: return null
+        val chosenEnding = model.endingLogRatio(context, pick)
+        val chosenInContext = formInContext(model, context, chosen)
+        return words.asSequence()
+            .filter { it.kind == Kind.CORRECTION && it.score < chosen.score && !isSameWord(it, chosen, words) }
+            .filter { model.endingLogRatio(context, it.text) > chosenEnding }
+            .map { it to formInContext(model, context, it) }
+            .filter { (_, inContext) -> inContext - chosenInContext >= config.formLead }
+            .maxByOrNull { (_, inContext) -> inContext }?.first
+    }
+
+    /**
+     * The score of [s] with its form weighed after [context] ([endingShift]). A learned word scores
+     * the same after every word, so it is first read as the pair data reads any word it never saw
+     * there ([BigramModel.unseenLogWeight]), as [BigramModel.formLogProb] reads a dictionary word
+     * with no pair there.
+     */
+    private fun formInContext(model: BigramModel, context: Int, s: Suggestion): Double {
+        val unseen = if (s.text in userWords && !lexicon.contains(s.text)) model.unseenLogWeight(context) else 0.0
+        return s.score + unseen + endingShift(model, context, s.text)
     }
 
     /**

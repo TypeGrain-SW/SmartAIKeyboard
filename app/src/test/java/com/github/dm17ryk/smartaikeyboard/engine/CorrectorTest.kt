@@ -144,7 +144,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "blocked"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -357,6 +357,30 @@ class CorrectorTest {
         // Whether to correct at all is judged as before: a word typed right stays.
         assertNull(ru.correct("адвокатов", "без").autoCorrection)
         assertNull(ru.correct("адвокатом", "без").autoCorrection)
+    }
+
+    @Test
+    fun `the word before keeps a typo from becoming a form it does not take (#322)`() {
+        // Debug log 2026-12-12: "потемтит" after "Надо", "поместить" meant. The learned words
+        // "потестим" and "потестил" explain the keys with fewer slips ("поместить" needs one more
+        // key and a lost "ь"), and "потестим" replaced the typo. After "надо" a word in "ть" is ten
+        // times as likely as after any word and one in "им" or "ил" a tenth as likely, but the
+        // endings only weighed words as close to what was typed (#416), and a learned word scores
+        // the same after any word.
+        val c = TestData.corrector("ru").apply { addUserWord("потестим"); addUserWord("потестил") }
+        val touches = listOf(null, null, Touch(-0.45f, 0f), null, Touch(-0.45f, 0f), null, null, Touch(-0.45f, 0f))
+        val alone = c.correct("потемтит", touches = touches)
+        assertEquals(alone.suggestions.toString(), "потестим", alone.autoCorrection)
+        val r = c.correct("потемтит", "Надо", touches)
+        val finite = r.suggestions.first { it.text == "потестим" }
+        val infinitive = r.suggestions.first { it.text == "поместить" }
+        assertTrue(r.suggestions.toString(), finite.cost < infinitive.cost - 1.0)
+        // The typo stays, and the form the word before asks for leads the strip.
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals(r.suggestions.toString(), "поместить", r.suggestions.first().text)
+        // Where the word before asks for the finite form, it still replaces the typo.
+        assertEquals("потестим", c.correct("потемтит", "мы", touches).autoCorrection)
     }
 
     // ------------------------------------------------------------ a word one key away (#197, #244)
