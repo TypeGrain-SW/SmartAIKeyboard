@@ -296,6 +296,7 @@ class BackupContentsTest {
         prefs(TypingPrefs.FILE).edit()
             .putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").putBoolean(TypingPrefs.KEY_LEARN, false)
             .putBoolean(TypingPrefs.KEY_EMOJI, false).putString(TypingPrefs.KEY_FIXED_LANGUAGE, "he")
+            .putString(TypingPrefs.KEY_CURRENCY_KEY, "₪")
             .putString(TypingPrefs.KEY_CLIPBOARD_KEEP, "MIN_15").putBoolean(TypingPrefs.KEY_INCOGNITO, true)
             .putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 11L)
             .putBoolean(TypingPrefs.KEY_SPACE_AFTER_PERIOD, true).putBoolean(TypingPrefs.KEY_SPACE_AFTER_PICK, false).commit()

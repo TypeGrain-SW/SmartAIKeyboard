@@ -262,6 +262,15 @@
     <string name="long_press_time_unit">ms</string>
     <string name="long_press_time_note">How long to hold a key before its other characters pop up, and before a held space bar moves the cursor. Shorter opens them sooner; longer keeps them from opening by mistake. Usual: 300 ms.</string>
 
+    <!-- The 123 page's currency key (#41), on the Typing page; values-ru and values-iw have it too -->
+    <string name="currency_key_section">Currency key</string>
+    <string name="currency_key_automatic">Automatic</string>
+    <string name="currency_key_fixed">One sign</string>
+    <!-- %1$s: each keyboard language with its sign, such as "English $ · Русский ₽ · עברית ₪" -->
+    <string name="currency_key_automatic_note">The language you type in picks the sign: its currency in your phone\'s region for that language, or else where it is most spoken. Now: %1$s.</string>
+    <string name="currency_key_fixed_note">The key shows the sign picked below, in every language.</string>
+    <string name="currency_key_note">The currency key is on the 123 page, between # and _. Hold it for the other currency signs.</string>
+
     <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
     <string name="capitalize_names">Capitalize names</string>
     <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>

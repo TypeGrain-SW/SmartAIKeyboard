@@ -96,6 +96,7 @@ object BackupContents {
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PICK to BOOLEAN,
+                TypingPrefs.KEY_CURRENCY_KEY to STRING,
                 TypingPrefs.KEY_START_LANGUAGE to STRING,
                 TypingPrefs.KEY_FIXED_LANGUAGE to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,

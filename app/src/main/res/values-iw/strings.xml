@@ -170,6 +170,14 @@
     <string name="long_press_time_unit">אלפיות שנייה</string>
     <string name="long_press_time_note">כמה זמן להחזיק מקש עד שיופיעו התווים הנוספים שלו, ועד שמקש רווח מוחזק יתחיל להזיז את הסמן. קצר יותר: הם מופיעים מהר יותר. ארוך יותר: פחות נפתחים בטעות. הרגיל: 300 אלפיות שנייה.</string>
 
+    <!-- מקש המטבע בעמוד 123 (#41), בדף Typing -->
+    <string name="currency_key_section">מקש מטבע</string>
+    <string name="currency_key_automatic">אוטומטי</string>
+    <string name="currency_key_fixed">סימן קבוע</string>
+    <string name="currency_key_automatic_note">השפה שבה מקלידים בוחרת את הסימן: המטבע של האזור שהוגדר בטלפון לשפה הזו, ואם אין כזה, של המקום שבו מדברים בה הכי הרבה. עכשיו: %1$s.</string>
+    <string name="currency_key_fixed_note">המקש מציג את הסימן שנבחר למטה, בכל שפה.</string>
+    <string name="currency_key_note">מקש המטבע נמצא בעמוד 123, בין # ל־_. לחיצה ארוכה עליו מציגה את שאר סימני המטבע.</string>
+
     <!-- שמות באות גדולה (#370), בדף Typing -->
     <string name="capitalize_names">אות גדולה בשמות</string>
     <string name="capitalize_names_note">בשפות עם אותיות גדולות, כמו אנגלית ורוסית, שמות שהוקלדו באותיות קטנות מקבלים אות ראשונה גדולה: ארצות, ערים, חברות, אנשים. מילה שהיא גם מילה רגילה, כמו turkey, רק מוצעת מעל המקשים. לחצו על מחיקה מיד אחרי כדי להשאיר מילה באותיות קטנות; המקלדת תזכור זאת.</string>
