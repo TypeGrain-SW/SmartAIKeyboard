@@ -37,6 +37,8 @@ interface TextTarget {
  *
  * - Letters build the current word as composing text.
  * - Space and punctuation finish the word; the space may auto-correct it.
+ * - A comma (and a period, if chosen) typed right after a word gets a space when the next letter
+ *   comes, and a picked suggestion a space after it, as [autoSpace] says (#40).
  * - An accidental space inside a word ("пр ивет") is undone when the next word finishes, and a
  *   space or a dash typed for a hyphen ("кто то", "кто–то") becomes the dictionary's hyphen.
  * - Backspace right after an auto-correction restores what was typed; the word is remembered once
@@ -63,6 +65,15 @@ class AutocorrectSession(
 
     /** False when the user turned autocorrect off: words are never replaced, suggestions still show. */
     var autoCorrectEnabled: Boolean = true
+
+    /** Where a space is added by itself (#40): after a comma, a period, a picked suggestion. */
+    var autoSpace: AutoSpace = AutoSpace()
+
+    /**
+     * A period was just typed after a word and gets its space with the next letter ([AutoSpace.afterPeriod]):
+     * the next letter starts a sentence, though the editor does not show the space yet.
+     */
+    val spaceDueAfterPeriod: Boolean get() = spaceDue && dueMark == AutoSpace.PERIOD
 
     /**
      * The alphabet of the letters on the keys; null when unknown. A word in another alphabet is not
@@ -229,8 +240,12 @@ class AutocorrectSession(
      * the word is known, so it is neither corrected nor merged.
      */
     private var attached = false
-    /** A comma (or ; ! ?) was just typed right after a word: a letter now gets a space first. */
+    /**
+     * A comma (or ; ! ?), or a period when [AutoSpace.afterPeriod] is on, was just typed right after a
+     * word: a letter now gets a space first. [dueMark]: that mark.
+     */
     private var spaceDue = false
+    private var dueMark = ""
     /**
      * Spaces the colon or semicolon just typed ([gluedMark]) took from before it ("итак :" -> "итак:").
      * A letter right after a colon gives them back: "итак :rose" is an emoji code (#42), not
@@ -307,7 +322,9 @@ class AutocorrectSession(
     }
 
     fun onLetter(text: String, touch: Touch? = null) {
-        if (word.isEmpty()) restoreBeforeMark(text, letter = true)
+        // A period that gets its space (#40) ends a sentence: the letter is not glued to it, so the word
+        // before it is no address to put back as typed.
+        if (word.isEmpty() && !spaceDue) restoreBeforeMark(text, letter = true)
         correctedAtMark = null
         undo = null
         // ";P" is a smiley, ";Peter" after "ok ;" is not: a letter unglues a semicolon only when it makes
@@ -476,7 +493,8 @@ class AutocorrectSession(
         wordBeforeDash = lastFinished?.takeIf { text.length == 1 && text[0] in WRONG_DASHES }
         previousWords = emptyList()
         val before = target.textBefore(2)?.toString()
-        spaceDue = correctionEnabled && text in SPACE_AFTER && before != null && before.length == 2 && isWordChar(before[0])
+        spaceDue = correctionEnabled && autoSpace.after(text) && before != null && before.length == 2 && isWordChar(before[0])
+        dueMark = text
     }
 
     /**
@@ -614,8 +632,9 @@ class AutocorrectSession(
     }
 
     /**
-     * The user tapped a suggestion: it replaces the word being typed. [learned]: this pick added the
-     * typed word to the user's words, which counts as its first use.
+     * The user tapped a suggestion: it replaces the word being typed, followed by a space unless
+     * [AutoSpace.afterPick] is off (#40). [learned]: this pick added the typed word to the user's words,
+     * which counts as its first use.
      */
     fun pick(suggestion: String, learned: Boolean = false, id: Int = takeWordId()) {
         keepRestored()
@@ -623,7 +642,7 @@ class AutocorrectSession(
         val touched = touches.toList()
         word.setLength(0)
         touches.clear()
-        target.commit("$suggestion ")
+        target.commit(suggestion + autoSpace.pickTrailing)
         previousWords = emptyList()
         undo = null
         head = null
@@ -635,15 +654,15 @@ class AutocorrectSession(
 
     /**
      * The user tapped the emoji suggested for the word being typed (#42), or a phrase it starts
-     * (#140): [text] takes the word's place, followed by a space. Unlike [pick] this is not a
-     * spelling fix, so nothing is learned from it.
+     * (#140): [text] takes the word's place, followed by a space as after [pick]. Unlike [pick] this is
+     * not a spelling fix, so nothing is learned from it.
      */
     fun replaceWord(text: String) {
         keepRestored()
         spaceDue = false
         word.setLength(0)
         touches.clear()
-        target.commit("$text ")
+        target.commit(text + autoSpace.pickTrailing)
         previousWords = emptyList()
         undo = null
         head = null
@@ -652,8 +671,8 @@ class AutocorrectSession(
 
     /**
      * The user tapped an emoji found for the code being typed (":rose", #42): [emoji] takes the place
-     * of the whole code, colon included, followed by a space. Nothing is learned. False, with nothing
-     * changed, when the word being typed is not a code.
+     * of the whole code, colon included, followed by a space as after [pick]. Nothing is learned. False,
+     * with nothing changed, when the word being typed is not a code.
      */
     fun replaceEmojiCode(emoji: String): Boolean {
         val code = emojiCodeAt() ?: return false
@@ -665,7 +684,7 @@ class AutocorrectSession(
         touches.clear()
         target.setComposing("")
         target.deleteBefore(code.length - typed.length) // the colon
-        target.commit("$emoji ")
+        target.commit(emoji + autoSpace.pickTrailing)
         trace("emoji_code", listOf("typed" to typed, "emoji" to emoji))
         previousWords = emptyList()
         undo = null
@@ -1232,8 +1251,6 @@ class AutocorrectSession(
         private fun endsWord(c: Char): Boolean = !(c.isLetterOrDigit() || isMark(c) || c in APOSTROPHES)
         /** Punctuation that sticks to the word before it. */
         private val CLOSING_PUNCT = setOf(".", ",", "!", "?", ";", ":", "…")
-        /** Punctuation followed by a space when a letter comes next ("a,b" -> "a, b"); not "." ("site.com"). */
-        private val SPACE_AFTER = setOf(",", ";", "!", "?")
         /** Closing marks that punctuation sticks to, like a letter: "(да) ." -> "(да)." */
         private const val GLUE_AFTER = ")]}»\"'%" + HEBREW_MARKS
         private const val MAX_GLUED_SPACES = 2

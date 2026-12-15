@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.ime.AutoSpace
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
@@ -67,6 +68,25 @@ class TypingPrefs(context: Context) {
     var longPressByUse: Boolean
         get() = prefs.getBoolean(KEY_LONG_PRESS_BY_USE, false)
         set(v) = prefs.edit().putBoolean(KEY_LONG_PRESS_BY_USE, v).apply()
+
+    /** A space after a comma, ; ! and ? typed right after a word (#40, [AutoSpace.afterComma]). On by default. */
+    var spaceAfterComma: Boolean
+        get() = prefs.getBoolean(KEY_SPACE_AFTER_COMMA, AutoSpace().afterComma)
+        set(v) = prefs.edit().putBoolean(KEY_SPACE_AFTER_COMMA, v).apply()
+
+    /** A space after a period typed right after a word (#40, [AutoSpace.afterPeriod]). Off by default. */
+    var spaceAfterPeriod: Boolean
+        get() = prefs.getBoolean(KEY_SPACE_AFTER_PERIOD, AutoSpace().afterPeriod)
+        set(v) = prefs.edit().putBoolean(KEY_SPACE_AFTER_PERIOD, v).apply()
+
+    /** A space after a picked suggestion (#40, [AutoSpace.afterPick]). On by default. */
+    var spaceAfterPick: Boolean
+        get() = prefs.getBoolean(KEY_SPACE_AFTER_PICK, AutoSpace().afterPick)
+        set(v) = prefs.edit().putBoolean(KEY_SPACE_AFTER_PICK, v).apply()
+
+    /** The three automatic space switches together, as the keyboard reads them each time it shows. */
+    val autoSpace: AutoSpace
+        get() = AutoSpace(afterComma = spaceAfterComma, afterPeriod = spaceAfterPeriod, afterPick = spaceAfterPick)
 
     /** The language the keyboard opens in (#147). */
     var startLanguage: StartLanguage
@@ -145,6 +165,9 @@ class TypingPrefs(context: Context) {
         const val KEY_EMOTICONS = "emoticons"
         const val KEY_LONG_PRESS_BY_USE = "long_press_by_use"
         const val KEY_CAPITALIZE_NAMES = "capitalize_names"
+        const val KEY_SPACE_AFTER_COMMA = "space_after_comma"
+        const val KEY_SPACE_AFTER_PERIOD = "space_after_period"
+        const val KEY_SPACE_AFTER_PICK = "space_after_pick"
         const val KEY_DICTIONARY_CHANGED_AT = "dictionary_changed_at"
         const val KEY_START_LANGUAGE = "start_language"
         const val KEY_FIXED_LANGUAGE = "fixed_language"

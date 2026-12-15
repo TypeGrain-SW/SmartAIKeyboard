@@ -161,6 +161,8 @@ enum class SettingsScreen(
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
     /** Typing's long-press settings (#39): the option picked most first, then the Long-press time slider and its note. */
     TYPING_LONG_PRESS("typing_long_press", SettingsPage.TYPING, atRes = R.string.long_press_by_use),
+    /** Typing's Automatic space switches (#40): after a comma, after a period, after a picked suggestion, and their note. */
+    TYPING_AUTO_SPACE("typing_auto_space", SettingsPage.TYPING, atRes = R.string.auto_space_comma),
     /**
      * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
      * height slider with Responsive keys under it (#25).
@@ -422,6 +424,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val spaceKeys = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_SPACE_KEYS, Device.PHONE, it) }
             // Typing's Long-press time slider (#39): the phone, light, dark and Hebrew, whose caption and note are translated.
             val longPress = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_LONG_PRESS, Device.PHONE, it) }
+            // Typing's Automatic space switches (#40): the phone, light, dark and Hebrew, whose labels and note are translated.
+            val autoSpace = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_AUTO_SPACE, Device.PHONE, it) }
             // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
             val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
@@ -446,7 +450,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
-                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.BACKUP,
+                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND,
             )
             // Backup and restore (#58): the phone, light, dark and Hebrew.
@@ -455,7 +459,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + backup + size + round + logsSent + homeDebug + neverSuggest
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + autoSpace + backup + size + round + logsSent + homeDebug + neverSuggest
         }
     }
 }
