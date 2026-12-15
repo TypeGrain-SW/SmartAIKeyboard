@@ -145,11 +145,7 @@ class DynamicKeyboardView(
          */
         seed: Int,
         onLegend: ((Int) -> Unit)? = null,
-    ) = KeycapDrawable(
-        palette, style.shape, style.theme.dark, context.resources.displayMetrics.density,
-        KeyboardStyle.releaseMs(style.springPct), style.theme.morph, style.mechanical, style.metal,
-        cornerRatio = style.cornerRatio, depthDp = style.depthDp, finish = style.rimFinish,
-    ).also { cap ->
+    ) = style.keycap(palette, context.resources.displayMetrics.density).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.

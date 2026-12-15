@@ -2,7 +2,6 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
@@ -14,7 +13,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
@@ -40,24 +41,11 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private var tools = emptyList<Tool>()
     private var pinned = emptyList<Tool>()
     private var switchedOn = emptySet<Tool>()
+    private var leftOut = emptySet<Tool>()
 
     private val grid = ToolsGridView(context).apply { setPadding(dp(6), dp(4), dp(6), dp(4)) }
-    private val note = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        maxLines = 2
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(12), 0, dp(12), 0)
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    private val abc = TextView(context).apply {
-        text = "ABC"
-        contentDescription = "Back to letters"
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        isFocusable = false
-        setOnClickListener { feedback(it); onAbc() }
-    }
+    private val note = BarNote(context)
+    private val abc = AbcButton(context) { feedback(it); onAbc() }
 
     init {
         orientation = VERTICAL
@@ -72,18 +60,23 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         val bar = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(dp(56), MATCH))
+            addView(abc, LayoutParams(WRAP, MATCH))
             addView(note, LayoutParams(0, MATCH, 1f))
         }
         addView(bar, LayoutParams(MATCH, dp(BAR_DP)))
-        showNote(HOW_TO)
+        showNote(context.getString(R.string.tools_how_to))
     }
 
-    /** Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito) filled. */
-    fun setTools(tools: List<Tool>, pinned: List<Tool>, switchedOn: Set<Tool> = emptySet()) {
+    /**
+     * Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito) filled. The
+     * pinned ones the bar has no room for at this window's width ([leftOut], #463) have a dashed outline
+     * and say so.
+     */
+    fun setTools(tools: List<Tool>, pinned: List<Tool>, switchedOn: Set<Tool> = emptySet(), leftOut: Set<Tool> = emptySet()) {
         this.tools = tools
         this.pinned = pinned
         this.switchedOn = switchedOn
+        this.leftOut = leftOut
         rebuild()
     }
 
@@ -92,14 +85,14 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         note.text = text
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
         hintColor = theme.hint
         accent = theme.accent.top
         accentIcon = theme.accent.legend
         tileColor = (textColor and 0x00FFFFFF) or 0x1A000000
-        abc.setTextColor(textColor)
+        abc.applyTheme(theme, keys)
         note.setTextColor(hintColor)
         rebuild()
     }
@@ -127,16 +120,25 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         orientation = VERTICAL
         gravity = Gravity.CENTER
         val switched = tool in switchedOn
-        contentDescription = if (switched) "${tool.label}, on" else tool.description(context)
-        isFocusable = false
         val on = tool in pinned
+        val hidden = on && tool in leftOut
+        contentDescription = when {
+            switched -> "${tool.label}, on"
+            hidden -> context.getString(R.string.tools_tile_left_out, tool.description(context))
+            else -> tool.description(context)
+        }
+        isFocusable = false
         // A switch that is on fills its tile with the accent, as the toolbar marks an open panel.
         val ink = if (switched) accentIcon else textColor
         background = InsetDrawable(
             GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(if (switched) accent else tileColor)
-                if (on) setStroke(dp(ToolsGrid.TILE_OUTLINE_DP), if (switched) ink else accent)
+                val outline = dp(ToolsGrid.TILE_OUTLINE_DP)
+                val color = if (switched) ink else accent
+                // Dashed: pinned, but the bar has no room for it in this window (#463).
+                if (hidden) setStroke(outline, color, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
+                else if (on) setStroke(outline, color)
             },
             dp(ToolsGrid.TILE_MARGIN_DP),
         )
@@ -166,7 +168,8 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     companion object {
-        const val HOW_TO = "Tap a tool to use it. Touch and hold to pin it to the bar or take it off."
+        /** The dashes of a pinned tile's outline when the bar has no room for it. */
+        private const val DASH_DP = 4
         private const val BAR_DP = 44
         /** The room under a label, inside the tile's padding, that keeps its text clear of the rounded corners. */
         private const val LABEL_BOTTOM_DP = 2

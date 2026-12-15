@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ui.BarNote
 import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -88,6 +89,37 @@ class LayoutChecksTest {
         window.setContentView(screen)
         idle()
         assertEquals(emptyList<String>(), LayoutChecks.texts(screen))
+    }
+
+    /** A screen with [label] on it, [width] x [height] px, laid out. */
+    private fun screenWith(label: TextView, width: Int, height: Int, check: (FrameLayout) -> Unit) =
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val window = controller.setup().get()
+            val screen = FrameLayout(window)
+            screen.addView(label.apply { text = "A report goes out, with no words in it, and then another one" }, FrameLayout.LayoutParams(width, height))
+            window.setContentView(screen)
+            idle()
+            check(screen)
+        }
+
+    @Test
+    fun anEllipsizedLineCutThroughAtTheBottomIsFound() =
+        screenWith(TextView(context).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, 120, ONE_LINE_PX) { screen ->
+            assertTrue(LayoutChecks.texts(screen).single().startsWith("text cut at the bottom"))
+        }
+
+    @Test
+    fun aBarNoteShowsOnlyTheWholeLinesItsBarHolds() {
+        // A bar's note (#462): the second line would be cut through, so it ends the first in an ellipsis.
+        screenWith(BarNote(context), 160, ONE_LINE_PX) { screen ->
+            val note = screen.getChildAt(0) as TextView
+            assertEquals(1, note.layout.lineCount)
+            assertEquals(emptyList<String>(), LayoutChecks.texts(screen))
+        }
+        // With room for two, it shows two.
+        screenWith(BarNote(context), 160, 2 * ONE_LINE_PX) { screen ->
+            assertEquals(2, (screen.getChildAt(0) as TextView).layout.lineCount)
+        }
     }
 
     /** A screen with one label [width] px wide on it, laid out. */
@@ -354,5 +386,10 @@ class LayoutChecksTest {
         layOut(container, 400, 100)
         val problems = LayoutChecks.keys(container, density = 1f)
         assertTrue(problems.toString(), problems.any { "tall" in it } && problems.any { "wide" in it })
+    }
+
+    private companion object {
+        /** At mdpi: one line of 12-14sp text fits, two do not. */
+        const val ONE_LINE_PX = 24
     }
 }

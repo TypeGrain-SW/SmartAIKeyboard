@@ -62,13 +62,15 @@ enum class Tool(
 
 /** Which tools are pinned to the toolbar, as saved in the preferences (pure, so it can be tested). */
 object Tools {
-    const val MAX_PINNED = 4
+    /** Five since the pinned tools got narrower (#463); a narrow window shows as many as fit. */
+    const val MAX_PINNED = 5
     /**
-     * The bar holds four: the one-tap fixes (#289) are used far more often than Clipboard (the clipboard
-     * chip pastes the last copy) and Next language (the space bar swipe). Settings stays one tap away
-     * in the tools panel (More).
+     * The bar holds five: the one-tap fixes (#289), and Clipboard (#463) at the end, so the cards are one
+     * tap away (the clipboard chip pastes only the last copy). Next language is the space bar swipe;
+     * Settings stays one tap away in the tools panel (More). Only "nothing saved" means this default: a row
+     * the user changed is saved and kept as it is.
      */
-    val DEFAULT_PINNED = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION)
+    val DEFAULT_PINNED = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.FIX_ERRORS, Tool.PUNCTUATION, Tool.CLIPBOARD)
 
     /** The default bar before #289, as an install that kept it has it saved. */
     val OLD_DEFAULT_PINNED = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.LANGUAGE)

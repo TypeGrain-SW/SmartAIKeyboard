@@ -154,6 +154,15 @@ data class KeyboardStyle(
     fun withShape(shape: KeyShape) = copy(shape = shape, cornerPct = OWN, depthPct = OWN)
 
     /**
+     * A keycap of this style in [palette]: its shape, corner, height, mechanical body, metal and spring, as
+     * the keyboard draws its keys, and the panels their ABC key (#462).
+     */
+    fun keycap(palette: KeyPalette, density: Float): KeycapDrawable = KeycapDrawable(
+        palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
+        cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
+    )
+
+    /**
      * This style with [theme]; a theme with a [KeyboardTheme.skin] also brings its key shape, font and
      * case (a case replaces the background), and its own rim metal and finish (#435).
      */

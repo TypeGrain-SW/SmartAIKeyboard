@@ -9,10 +9,11 @@ import android.widget.Button
 /**
  * A function key with a text label ("123", "ABC", "{&="), drawn at [fullPx] or as much smaller as it
  * takes to fit the key (#386): on a big keyboard the larger label stops at a narrow key's edges, and is
- * never cut off. A label that fits is drawn at exactly [fullPx], as before.
+ * never cut off. A label that fits is drawn at exactly [fullPx], as before. The panels' ABC key
+ * ([AbcButton], #462) is one too.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
-internal class FittedButton(context: Context) : Button(context) {
+internal open class FittedButton(context: Context) : Button(context) {
     /** The label's size in px when the key has room for it. */
     var fullPx: Float = textSize
         set(value) {
