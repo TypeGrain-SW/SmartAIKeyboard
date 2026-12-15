@@ -23,6 +23,8 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
+import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
@@ -120,6 +122,11 @@ class AppMoveTest {
         }
 
         wipe(backupToo = false)
+        // The new app's own first start: a fresh install, so both first-run steps wait (#260, #455).
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.PENDING
+            logsOffer = LogsOffer.State.PENDING
+        }
         AppMove.takeOver(app, uri)
 
         assertEquals(setOf("literally", "блин"), NeverSuggest(app).words().toSet())
@@ -128,7 +135,9 @@ class AppMoveTest {
         assertEquals(id, InstallId.of(app).current())
         assertTrue(RelayPrefs(app).consent)
         assertEquals(true, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
-        assertEquals("shown", prefs(FirstRunPrefs.FILE).getString(FirstRunPrefs.KEY_HELP_STEP, null))
+        // The old app's answers come along: neither first-run step is offered again.
+        assertEquals(HelpStep.State.DONE, FirstRunPrefs(app).state)
+        assertEquals(LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
         assertTrue(prefs(SettingsReset.RELEASE_UPDATES_FILE).getBoolean(SettingsReset.RELEASE_UPDATES_BETAS, false))
         // The tokens never go along.
         assertNull(prefs(DebugPrefs.FILE).getString("token", null))
@@ -242,7 +251,10 @@ class AppMoveTest {
         UserWords.save(app.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
         RelayPrefs(app).consent = true
         prefs(DebugPrefs.FILE).edit().putBoolean(DebugPrefs.KEY_ENABLED, true).putString("token", "ghp_secret_token").commit()
-        prefs(FirstRunPrefs.FILE).edit().putString(FirstRunPrefs.KEY_HELP_STEP, "shown").commit()
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.DONE
+            logsOffer = LogsOffer.State.DONE
+        }
         prefs(SettingsReset.RELEASE_UPDATES_FILE).edit().putBoolean(SettingsReset.RELEASE_UPDATES_BETAS, true).commit()
     }
 

@@ -96,6 +96,7 @@ object BackupContents {
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PICK to BOOLEAN,
+                TypingPrefs.KEY_CURRENCY_KEY to STRING,
                 TypingPrefs.KEY_START_LANGUAGE to STRING,
                 TypingPrefs.KEY_FIXED_LANGUAGE to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
@@ -148,8 +149,8 @@ object BackupContents {
      * What the move to the new application id carries on top of a backup (#456). The move stays on one
      * phone, from the old app to the new one, so this phone's own settings, which a backup file leaves
      * out, go along: the random id of its logs, the consents to send crash reports and typing logs (the
-     * same person gave them, for the same keyboard), Debug mode on or off, the first-run help's step and
-     * Beta versions. Still never: the tokens (GitHub, Hugging Face), the models and their downloads,
+     * same person gave them, for the same keyboard), Debug mode on or off, the first-run steps' answers (the help
+     * step and the typing logs' step) and Beta versions. Still never: the tokens (GitHub, Hugging Face), the models and their downloads,
      * crash reports, logs, and the move's own state. The format stays format 1: these are more settings
      * files, which a restore from a file skips ([schema] does not know them), and only [moveSchema] reads.
      */
@@ -167,7 +168,8 @@ object BackupContents {
             ),
         ),
         DebugPrefs.FILE to Include(mapOf(DebugPrefs.KEY_ENABLED to BOOLEAN)),
-        FirstRunPrefs.FILE to Include(mapOf(FirstRunPrefs.KEY_HELP_STEP to STRING)),
+        // Both first-run steps' answers (#260, #455): a friend who moves in is not offered them again.
+        FirstRunPrefs.FILE to Include(mapOf(FirstRunPrefs.KEY_HELP_STEP to STRING, FirstRunPrefs.KEY_LOGS_OFFER to STRING)),
         SettingsReset.RELEASE_UPDATES_FILE to Include(mapOf(SettingsReset.RELEASE_UPDATES_BETAS to BOOLEAN)),
     )
 

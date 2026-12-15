@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -31,6 +32,8 @@ enum class KeyboardScreen(
     val responsiveKeys: Boolean = true,
     /** The Letter size setting, in percent. */
     val legendPct: Int = 100,
+    /** The sign kept on the currency key (#41), as set in Typing; null is Automatic, by the language. */
+    val currencyKey: String? = null,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -83,6 +86,12 @@ enum class KeyboardScreen(
     LARGE_ONE_HANDED("large_one_handed", heightPct = 140),
     /** The Size page's Large keys preset (#386): 130% high, letters at 130% on top of the height's growth. */
     LARGE_KEYS_PRESET("large_keys_preset", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT, legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT),
+    /** The 123 page typing Russian, its currency key Automatic (#41): ₽ between # and _. */
+    DIGITS_RU("digits_ru", language = "ru"),
+    /** The 123 page typing Hebrew, Automatic (#41): ₪. */
+    DIGITS_HE("digits_he", language = "he"),
+    /** The 123 page typing English with € kept on the currency key (#41). */
+    DIGITS_EURO("digits_euro", currencyKey = "€"),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -112,6 +121,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
         )
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
+        screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
         // Closed after the image, also when it or a check fails: the service's threads stop.
         KeyboardHarness(case.look).use { draw(it) }
     }
@@ -123,7 +133,8 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             app = case.screen.app,
         )
         when (case.screen) {
-            KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD, KeyboardScreen.LARGE_DIGITS -> keyboard.showDigits()
+            KeyboardScreen.DIGITS, KeyboardScreen.DIGITS_NO_COMMA_PERIOD, KeyboardScreen.LARGE_DIGITS,
+            KeyboardScreen.DIGITS_RU, KeyboardScreen.DIGITS_HE, KeyboardScreen.DIGITS_EURO -> keyboard.showDigits()
             KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
             KeyboardScreen.TOOLS -> keyboard.openTools()
@@ -235,9 +246,15 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.LARGE_KEYS, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.LARGE_KEYS_PRESET, Device.PHONE, Look.LIGHT),
             ) + largePages.flatMap { s -> listOf(Device.PHONE, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) } }
+            // The currency key (#41): Russian and English with € on a light phone, Hebrew right to left.
+            val currency = listOf(
+                KeyboardCase(KeyboardScreen.DIGITS_RU, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.DIGITS_HE, Device.PHONE, Look.RTL),
+                KeyboardCase(KeyboardScreen.DIGITS_EURO, Device.PHONE, Look.LIGHT),
+            )
             val own = setOf(KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
-                large.map { it.screen }
+                large.map { it.screen } + currency.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -253,7 +270,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large
+            return letters + bigFonts + rest + tools + emoticonOffer + styleOwn + spaceKeys + height + large + currency
         }
     }
 }

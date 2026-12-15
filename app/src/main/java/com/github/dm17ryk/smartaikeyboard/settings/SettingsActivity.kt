@@ -86,6 +86,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     /** Back from a page to the page it was opened from, or to the home list. */
     private fun goBack() {
+        // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
+        if (page == SettingsPage.HELP_US && stepFromHome && FirstRunHelp.shouldOpenLogs(this)) {
+            show(SettingsPage.LOGS_STEP)
+            return
+        }
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)
@@ -115,13 +120,18 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     /**
      * The first-run step (#260) opens by itself, once, when the home list is on screen with the
      * keyboard turned on and chosen: back from the system's keyboard settings, or after the keyboard
-     * picker closed (it is a dialog over this window, so only the focus tells).
+     * picker closed (it is a dialog over this window, so only the focus tells). The typing logs' step
+     * (#455) follows it when it is left; if it was left another way (Home, or opened from Help &
+     * feedback), that step opens here by itself, the same way, once.
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && page == null && FirstRunHelp.shouldOpen(this)) {
+        if (!hasFocus || page != null) return
+        if (FirstRunHelp.shouldOpen(this)) {
             show(SettingsPage.HELP_US)
             stepFromHome = true
+        } else if (FirstRunHelp.shouldOpenLogs(this)) {
+            show(SettingsPage.LOGS_STEP)
         }
     }
 

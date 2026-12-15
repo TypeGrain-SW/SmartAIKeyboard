@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 
 /** How boldly the keyboard replaces what was typed. */
 enum class AutocorrectStrength(val title: String, val description: String, val boldness: Double) {
@@ -88,6 +89,14 @@ class TypingPrefs(context: Context) {
     val autoSpace: AutoSpace
         get() = AutoSpace(afterComma = spaceAfterComma, afterPeriod = spaceAfterPeriod, afterPick = spaceAfterPick)
 
+    /**
+     * The sign kept on the 123 page's currency key (#41), one of [CurrencyKey.CHOICES]; null (the
+     * default, and any value this version does not offer) is Automatic: the keyboard language picks it.
+     */
+    var currencyKey: String?
+        get() = prefs.getString(KEY_CURRENCY_KEY, null)?.takeIf { it in CurrencyKey.CHOICES }
+        set(v) = prefs.edit().putString(KEY_CURRENCY_KEY, v?.takeIf { it in CurrencyKey.CHOICES } ?: CURRENCY_AUTOMATIC).apply()
+
     /** The language the keyboard opens in (#147). */
     var startLanguage: StartLanguage
         get() = StartLanguage.byName(prefs.getString(KEY_START_LANGUAGE, null))
@@ -164,6 +173,9 @@ class TypingPrefs(context: Context) {
         const val KEY_EMOJI = "emoji_suggestions"
         const val KEY_EMOTICONS = "emoticons"
         const val KEY_LONG_PRESS_BY_USE = "long_press_by_use"
+        const val KEY_CURRENCY_KEY = "currency_key"
+        /** [KEY_CURRENCY_KEY]'s value for Automatic. */
+        const val CURRENCY_AUTOMATIC = "auto"
         const val KEY_CAPITALIZE_NAMES = "capitalize_names"
         const val KEY_SPACE_AFTER_COMMA = "space_after_comma"
         const val KEY_SPACE_AFTER_PERIOD = "space_after_period"

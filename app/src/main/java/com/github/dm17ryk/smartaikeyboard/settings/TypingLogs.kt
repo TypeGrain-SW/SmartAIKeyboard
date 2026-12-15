@@ -42,13 +42,7 @@ internal fun Activity.typingLogsSettings(): View = column {
         quiet = false
         showInstallId()
     }
-    fun askWords(suggested: Boolean) = MaterialAlertDialogBuilder(ctx)
-        .setTitle(R.string.logs_words_consent_title)
-        .setMessage(withLogAccess(R.string.logs_words_consent_text))
-        .setPositiveButton(if (suggested) R.string.logs_words_yes else R.string.logs_turn_on) { _, _ -> RelayLogs.setWords(ctx, true); showSwitches() }
-        .setNegativeButton(if (suggested) R.string.logs_words_no else R.string.logs_cancel) { _, _ -> showSwitches() }
-        .setOnCancelListener { showSwitches() }
-        .show()
+    fun askWords(suggested: Boolean) = askWordsConsent(suggested) { showSwitches() }
     stats = switch(getString(R.string.logs_stats_switch), false) { on ->
         if (quiet) return@switch
         if (!on) {
@@ -56,17 +50,15 @@ internal fun Activity.typingLogsSettings(): View = column {
             showSwitches()
             return@switch
         }
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle(R.string.logs_stats_consent_title)
-            .setMessage(withLogAccess(R.string.logs_stats_consent_text))
-            .setPositiveButton(R.string.logs_turn_on) { _, _ ->
-                RelayLogs.setStats(ctx, true)
+        askStatsConsent(
+            agreed = {
+                // Turned on here, the first-run offer of the logs is answered (#455): never offered later.
+                FirstRunHelp.logsOffer(ctx).noteStatsOn()
                 showSwitches()
                 askWords(suggested = true)
-            }
-            .setNegativeButton(R.string.logs_cancel) { _, _ -> showSwitches() }
-            .setOnCancelListener { showSwitches() }
-            .show()
+            },
+            declined = { showSwitches() },
+        )
     }
     words = switch(getString(R.string.logs_words_switch), false) { on ->
         if (quiet) return@switch
@@ -87,6 +79,39 @@ internal fun Activity.typingLogsSettings(): View = column {
     // An install that turned the words on before their consent named every case (#437) is asked once,
     // when the page shows; only Keep it on keeps them, anything else turns the switch off.
     post { if (!ctx.isFinishing && !ctx.isDestroyed && RelayLogs.needsWordsConsent(ctx)) askWordsAgain(::showSwitches) }
+}
+
+/**
+ * "Anonymous typing stats"' consent (#336), the same wherever it is asked: Settings' switch and the
+ * first-run step (#455). Turn on turns the stats on ([RelayLogs.setStats]), then runs [agreed]; Cancel,
+ * or the dialog closed, turns nothing on and runs [declined].
+ */
+internal fun Activity.askStatsConsent(agreed: () -> Unit, declined: () -> Unit) {
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.logs_stats_consent_title)
+        .setMessage(withLogAccess(R.string.logs_stats_consent_text))
+        .setPositiveButton(R.string.logs_turn_on) { _, _ ->
+            RelayLogs.setStats(this, true)
+            agreed()
+        }
+        .setNegativeButton(R.string.logs_cancel) { _, _ -> declined() }
+        .setOnCancelListener { declined() }
+        .show()
+}
+
+/**
+ * "Also send corrected words"' consent (#336, #437), the same wherever it is asked. [suggested]: offered
+ * right after the stats were turned on (Send them too, No thanks); otherwise asked for (Turn on, Cancel).
+ * Agreeing turns the words on with this consent's version ([RelayLogs.setWords]); [done] runs after any answer.
+ */
+internal fun Activity.askWordsConsent(suggested: Boolean, done: () -> Unit) {
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.logs_words_consent_title)
+        .setMessage(withLogAccess(R.string.logs_words_consent_text))
+        .setPositiveButton(if (suggested) R.string.logs_words_yes else R.string.logs_turn_on) { _, _ -> RelayLogs.setWords(this, true); done() }
+        .setNegativeButton(if (suggested) R.string.logs_words_no else R.string.logs_cancel) { _, _ -> done() }
+        .setOnCancelListener { done() }
+        .show()
 }
 
 /**

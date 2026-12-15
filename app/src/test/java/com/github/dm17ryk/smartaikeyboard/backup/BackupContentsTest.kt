@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
@@ -120,6 +121,8 @@ class BackupContentsTest {
         // Every consent goes along, not the time of the next upload.
         assertEquals(keyConstants(RelayPrefs::class.java) - "logs_next_upload", BackupContents.moveExtras.getValue(RelayPrefs.FILE).keys.keys)
         assertEquals(setOf(DebugPrefs.KEY_ENABLED), BackupContents.moveExtras.getValue(DebugPrefs.FILE).keys.keys)
+        // Every first-run step's answer goes along (#260, #455): a friend who moves in is not asked again.
+        assertEquals(keyConstants(FirstRunPrefs::class.java), BackupContents.moveExtras.getValue(FirstRunPrefs.FILE).keys.keys)
         listOf(ModelStore.PREFS, SettingsReset.APP_MOVE_FILE).forEach { assertFalse(it, it in BackupContents.moveExtras) }
     }
 
@@ -333,6 +336,7 @@ class BackupContentsTest {
         prefs(TypingPrefs.FILE).edit()
             .putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").putBoolean(TypingPrefs.KEY_LEARN, false)
             .putBoolean(TypingPrefs.KEY_EMOJI, false).putString(TypingPrefs.KEY_FIXED_LANGUAGE, "he")
+            .putString(TypingPrefs.KEY_CURRENCY_KEY, "₪")
             .putString(TypingPrefs.KEY_CLIPBOARD_KEEP, "MIN_15").putBoolean(TypingPrefs.KEY_INCOGNITO, true)
             .putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 11L)
             .putBoolean(TypingPrefs.KEY_SPACE_AFTER_PERIOD, true).putBoolean(TypingPrefs.KEY_SPACE_AFTER_PICK, false).commit()
