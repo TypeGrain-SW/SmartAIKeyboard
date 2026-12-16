@@ -133,11 +133,12 @@ class PersonalModel(val lang: String) {
     /**
      * The user turned [typed] into [intended]: remember the pair and the letters confused in it, those
      * on neighbouring keys ([useKeys], #475). A letter turned into another letter ("в" -> "и") is a
-     * word chosen instead of another, never a typo to make a habit of: nothing is learned from it.
+     * word chosen instead of another, and a word completed ("на" -> "нас", [isCompletion], #488) a
+     * completion: never a typo to make a habit of, nothing is learned from either.
      */
     fun learnFix(typed: String, intended: String) {
         if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
-        if (isLetterSwap(typed, intended)) return
+        if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
             fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
@@ -270,9 +271,17 @@ class PersonalModel(val lang: String) {
         private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
 
         /**
+         * [intended] is [typed] completed, both in lower case ("толь" -> "только"): a word finished, never
+         * a typo fixed (#488). Neither the learner nor [learnFix] learns it as a fix: a learned one made
+         * the typed prefix and Space turn into the long word.
+         */
+        fun isCompletion(typed: String, intended: String) =
+            typed.isNotEmpty() && intended.length > typed.length && intended.startsWith(typed)
+
+        /**
          * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
-         * [learnFix] no longer learns (a letter for a letter, #475). The confusions of letters that are
-         * not neighbours go when the model is given its keys ([useKeys]).
+         * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
+         * confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
@@ -284,7 +293,7 @@ class PersonalModel(val lang: String) {
                     "b" -> f.getOrNull(1)?.toDoubleOrNull()?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
                     "w" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.words[f[1]] = it }
                     "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
-                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2])) f[3].toDoubleOrNull()?.let {
+                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
                         m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }

@@ -107,12 +107,13 @@ object DumpScrubber {
         "phrase" to mapOf(LANG),
         // A suggestion picked (#336): the typed word's length and how far the pick is from it. n: the
         // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
-        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the pick was learned as no fix, a name (a completion, #488).
+        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
         // Candidates shown for the word the cursor was put in (#385): where the cursor was in it (start,
         // middle, end), the word's length, and whether the middle one is a correction; never the words.
         "cursor_word" to mapOf("at" to ID, "len" to N, "corrected" to B, LANG),
         // One of them picked: as "pick", the word's length and how far the pick is from it.
-        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
         // A key's long-press options shown in another order (#120): only that it happened, never the key or the options.
         "long_press_first" to emptyMap(),

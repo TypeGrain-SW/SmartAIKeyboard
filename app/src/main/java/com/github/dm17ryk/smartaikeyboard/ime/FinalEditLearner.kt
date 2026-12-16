@@ -41,6 +41,8 @@ data class CommittedWord(
  * - a word the user changed by hand to a close one is a typo of theirs ("тв" -> "ты"): remembered,
  *   and it also tells whether auto-correction should have acted (bolder) or should not have (gentler);
  *   a word of one letter, a word completed, or a dictionary word swapped for another is no typo (#475);
+ * - a word picked from the suggestions for the typed one is a fix the user chose, unless it only
+ *   completes it: a completion counts as a use of the word, never as a fix (#488);
  * - an unknown word kept as typed several times joins the user's dictionary; a word the user edited
  *   a typo into, or put back over a correction, joins once an earlier message confirmed it, and
  *   nothing that does not look like a word joins ([LearnRule], #89).
@@ -188,9 +190,14 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /** A word picked from the suggestions over another one: a fix the user chose. True when it was learned. */
     private fun learnPick(w: CommittedWord, model: PersonalModel): Boolean = w.picked && learnChosen(w.typed, w.committed, model)
 
-    /** [picked] chosen from the suggestions for [typed]: a fix the user chose. True when it was learned. */
+    /**
+     * [picked] chosen from the suggestions for [typed]: a fix the user chose. True when it was learned.
+     * A word that completes [typed] ([pickSkipped], #488) is no fix: it counts only as a use of the word,
+     * as every word kept does when the text is final ([keep]).
+     */
     private fun learnChosen(typed: String, picked: String, model: PersonalModel): Boolean {
         if (typed.isEmpty() || typed.lowercase() == picked.lowercase() || picked.contains(' ')) return false
+        if (pickSkipped(typed, picked) != null) return false
         model.learnFix(typed.lowercase(), picked.lowercase())
         return true
     }
@@ -477,7 +484,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      */
     private fun notTypo(typed: String, final: String, c: Corrector?): String? = when {
         typed.length <= 1 -> SKIP_ONE_LETTER
-        final.length > typed.length && final.startsWith(typed) -> SKIP_COMPLETION
+        PersonalModel.isCompletion(typed, final) -> SKIP_COMPLETION
         c != null && c.inDictionary(typed) && c.inDictionary(final) && !isKeySlip(typed, final, c) -> SKIP_WORD_CHOICE
         else -> null
     }
@@ -513,6 +520,14 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         const val SKIP_ONE_LETTER = "one_letter"
         const val SKIP_COMPLETION = "completion"
         const val SKIP_WORD_CHOICE = "word_choice"
+
+        /**
+         * Why a word picked from the suggestions for [typed] is learned as no fix (#488), or null when it
+         * is learned as one: [SKIP_COMPLETION], [picked] completes [typed] ("на" -> "нас"), whatever the
+         * case. The `skipped` field of the `pick` and `cursor_pick` events, a name.
+         */
+        fun pickSkipped(typed: String, picked: String): String? =
+            SKIP_COMPLETION.takeIf { PersonalModel.isCompletion(typed.lowercase(), picked.lowercase()) }
 
         /**
          * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits
