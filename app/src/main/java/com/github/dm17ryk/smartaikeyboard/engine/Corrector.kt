@@ -717,6 +717,8 @@ class Corrector(
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
         val stretched = stretchedBase(typed)
         val asUnknownWord = !known || disowned
+        // A word that leaves the first typed letter out steps aside for a doubled letter typed once (#490).
+        val firstLetterOut = if (asUnknownWord) firstLetterOut(lower, ranked) else null
         // A word the dictionary has only as a name ("зоя": Зоя), typed in lower case after a word of the
         // sentence and never kept or learned so, is no word as typed (#464): see [nameSlip]. With
         // "Capitalize names" off every word stays in the case typed: a name in lower case is meant so.
@@ -732,7 +734,8 @@ class Corrector(
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
-                val pickable = if (farSlipSplitTexts.isEmpty()) ranked else ranked.filter { it.text !in farSlipSplitTexts }
+                val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty()
+                val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                     noRival = slipSplitTexts)
@@ -775,16 +778,18 @@ class Corrector(
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         val pick = if (askedFor == null) byName else Pick(null, Kept.FORM)
         val auto = pick.text
+        // The doubled-letter word comes before the readings that step aside for it (#490).
+        val inStrip = firstLetterOut?.let { ahead(ranked, it) } ?: ranked
         val strip = when {
             // The word drawn out leads the strip, for a user who did not mean to draw it out.
             stretched != null -> listOf(
                 ranked.firstOrNull { it.text == stretched }
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
-            askedFor != null -> listOf(askedFor) + ranked.filter { it !== askedFor }
+            askedFor != null -> listOf(askedFor) + inStrip.filter { it !== askedFor }
             // A far more common word one key away leads the strip even where it does not replace the word.
-            common == null || auto != null -> ranked
-            else -> listOf(common) + ranked.filter { it !== common }
+            common == null || auto != null -> inStrip
+            else -> listOf(common) + inStrip.filter { it !== common }
         }
         // The user's Never suggest words leave their places to the next words (#45): looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
@@ -1061,6 +1066,56 @@ class Corrector(
      */
     private fun unseenCap(typed: String, neighbour: String, unseenAfter: Double): Double =
         if (isDoubledLetterTypedOnce(typed, neighbour)) unseenAfter else config.unseenContextWeight * unseenAfter
+
+    /** A word read as a doubled letter typed once ([doubled]) and the [readings] that step aside for it ([firstLetterOut]). */
+    private class FirstLetterOut(val doubled: Suggestion, val readings: Set<String>)
+
+    /**
+     * The readings of the unknown word [typed] that leave its first letter out of the word, when a
+     * word reads every letter typed with one of two identical letters typed once
+     * ([isDoubledLetterTypedOnce]) and needs at least [Config.closeCallSlip] fewer slips (#490);
+     * null otherwise. [ranked] is best first.
+     *
+     * "Востанови" at a sentence start became "Останови" (the first letter read as an extra key,
+     * 2.2), though "Восстанови" (a с typed once, 1.0) was meant: "Останови" is far more common
+     * there, and "Восстанови" was never seen after a sentence start. A letter typed before the
+     * first one is a rare slip; a doubled letter typed once is one of the most common. So the word
+     * with the first letter left out never goes in over it, however frequent: it steps aside, and
+     * so does the same word after the first letter read as a word of its own ("В останови") when
+     * the word pair data never has the two together. A pair it has ("a count" for "acount") is a
+     * missed space as likely as a doubled letter, and stays a reading.
+     *
+     * The doubled-letter word must still win over keeping the typed word as any correction does
+     * ([pickAutoCorrection], the cap of #197): a word too rare for that ("Восстанови") leaves the
+     * typed word as it is, the doubled-letter word first in the strip ([ahead]). A fix the user has
+     * made by hand more than once still goes in.
+     */
+    private fun firstLetterOut(typed: String, ranked: List<Suggestion>): FirstLetterOut? {
+        if (typed.length < MIN_ONE_SLIP) return null
+        val rest = typed.substring(1)
+        val dropped = ranked.firstOrNull { it.kind == Kind.CORRECTION && it.text == rest } ?: return null
+        val doubled = ranked.firstOrNull { it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) } ?: return null
+        if (slipsOf(dropped) - slipsOf(doubled) < config.closeCallSlip) return null
+        if ((habits?.fixCount(typed, dropped.text) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
+        val split = "${typed[0]} $rest"
+        val unpaired = ranked.any { it.kind == Kind.SPLIT && it.text == split } && !isPair(typed.substring(0, 1), rest)
+        return FirstLetterOut(doubled, if (unpaired) setOf(dropped.text, split) else setOf(dropped.text))
+    }
+
+    /** Whether the word pair data has [left] followed by [right], both dictionary words. */
+    private fun isPair(left: String, right: String): Boolean {
+        val leftId = lexicon.rank(left) ?: return false
+        val rightId = lexicon.rank(right) ?: return false
+        return bigrams?.hasPair(leftId, rightId) == true
+    }
+
+    /** [ranked] with [out]'s doubled-letter word moved up before the first reading that steps aside for it. */
+    private fun ahead(ranked: List<Suggestion>, out: FirstLetterOut): List<Suggestion> {
+        val at = ranked.indexOfFirst { it.text in out.readings }
+        val doubledAt = ranked.indexOf(out.doubled)
+        if (at < 0 || doubledAt < at) return ranked
+        return ranked.take(at) + out.doubled + ranked.drop(at).filter { it !== out.doubled }
+    }
 
     /**
      * The dictionary word one neighbouring key away from the typed rare dictionary word [typed] (rank
