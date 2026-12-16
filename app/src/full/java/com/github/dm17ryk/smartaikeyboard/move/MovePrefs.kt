@@ -71,9 +71,19 @@ class MovePrefs(context: Context) {
     /** The package that handed this app its words and settings, or null when none did. */
     val movedFrom: String? get() = prefs.getString(KEY_MOVED_FROM, null)
 
+    /**
+     * Whether the new app already asked, once after the move, for the log consents the move does not
+     * carry (#474). Set once the round ends, each dialog answered (a Not now too: it stays unanswered,
+     * and the Debug and Typing logs pages ask again); a round cut short is asked again.
+     */
+    var consentsAsked: Boolean
+        get() = prefs.getBoolean(KEY_CONSENTS_ASKED, false)
+        set(v) = prefs.edit().putBoolean(KEY_CONSENTS_ASKED, v).apply()
+
     /** Written at once: the new app opens its screens right after. */
     fun markMoved(from: String, at: Long) {
-        prefs.edit().putString(KEY_MOVED_FROM, from).putLong(KEY_MOVED_AT, at).commit()
+        prefs.edit().putString(KEY_MOVED_FROM, from).putLong(KEY_MOVED_AT, at)
+            .putBoolean(KEY_CONSENTS_ASKED, false).commit()
     }
 
     companion object {
@@ -86,5 +96,6 @@ class MovePrefs(context: Context) {
         private const val KEY_HAND_OVER_AT = "hand_over_at"
         private const val KEY_MOVED_FROM = "moved_from"
         private const val KEY_MOVED_AT = "moved_at"
+        private const val KEY_CONSENTS_ASKED = "consents_asked"
     }
 }
