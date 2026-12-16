@@ -266,7 +266,7 @@ class MisspellingsTest {
     @Test
     fun `without a table nothing changes`() {
         val lexicon = TestData.rawLexicon("ru")
-        val c = Languages.buildCorrector("ru", lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
+        val c = Languages.buildCorrector(LanguageRules.RUSSIAN, lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
         assertTrue(c.isKnown("вобщем"))
         assertNull(c.correct("вобщем").autoCorrection)
     }
