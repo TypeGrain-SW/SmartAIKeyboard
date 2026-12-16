@@ -214,6 +214,14 @@ class LearnRealTyposTest {
     }
 
     @Test
+    fun `the personal model's neighbour test holds the keys, not the corrector that set it (#475)`() {
+        // A model is cached per language and outlives the corrector (and dictionary) of a language left.
+        val test = PersonalModel::class.java.getDeclaredField("neighbours").apply { isAccessible = true }.get(model)!!
+        val held = test.javaClass.declaredFields.map { it.isAccessible = true; it.get(test) }
+        assertTrue("$held", held.isNotEmpty() && held.none { it is Corrector })
+    }
+
+    @Test
     fun `a user who keeps missing typos stays bold (#475)`() {
         repeat(60) {
             for (w in listOf("я", "тебя", "жду", "неного")) commit(w)
