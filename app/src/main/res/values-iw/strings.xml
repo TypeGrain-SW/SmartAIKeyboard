@@ -394,6 +394,13 @@
     <string name="letters_block">בלוק</string>
     <string name="letters_circuit">מעגל</string>
     <string name="letters_organic">אורגני</string>
+    <string name="skins_heading">סקינים</string>
+    <string name="skins_note">סקין קובע בבת אחת את הצבעים, צורת המקשים, הקישוטים, הרקע והאותיות. אפשר לשנות כל אחד מהם אחר כך.</string>
+    <string name="skins_decor">קישוטי מקשים</string>
+    <string name="skins_deck">רקע הסקין</string>
+    <string name="skin_space_mission">משימת חלל</string>
+    <string name="skin_hazard_lab">מעבדה מסוכנת</string>
+    <string name="skin_industrial">תעשייתי</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>

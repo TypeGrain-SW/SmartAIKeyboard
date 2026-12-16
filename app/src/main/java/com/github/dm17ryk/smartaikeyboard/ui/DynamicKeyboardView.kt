@@ -40,6 +40,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
@@ -146,8 +148,10 @@ class DynamicKeyboardView(
          * whatever icon or label the key shows later.
          */
         seed: Int,
+        /** What the key is for: a skin's outline, effects and decorations follow it (#494). */
+        role: KeyRole = KeyRole.LETTER,
         onLegend: ((Int) -> Unit)? = null,
-    ) = style.keycap(palette, context.resources.displayMetrics.density).also { cap ->
+    ) = style.keycap(palette, context.resources.displayMetrics.density, role, seed).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
@@ -243,7 +247,8 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE ->
                 container.background = BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE)
-            style.case == KeyboardCase.NONE -> container.setBackgroundColor(style.theme.deck)
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density) }
+                ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)
                     .also { it.bottomInsetPx = bottomInsetPx }
@@ -697,14 +702,17 @@ class DynamicKeyboardView(
     private fun makeKeyCell(
         k: KeySpec,
         singlePreviewDurationMs: Long,
-        palette: KeyPalette = style.theme.letter,
+        given: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
         legendSp: Float = LETTER_LEGEND_SP,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
 
-        val cap = keycap(palette, lit = false, seed = k.label.hashCode())
+        // A skin may color digits and the punctuation keys apart from the letters (#494).
+        val role = KeyRole.ofLabel(k.label)
+        val palette = style.theme.paletteFor(role, given)
+        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode())
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
@@ -983,11 +991,12 @@ class DynamicKeyboardView(
         spaceBar = null
         spaceBar = SpaceBarView(context).also {
             it.setLanguageName(langLabel)
-            val letter = style.theme.letter
+            // The letter colors, or a skin's own for the space bar (#494).
+            val space = style.theme.paletteFor(KeyRole.SPACE, style.theme.letter)
             it.applyKeycap(
-                keycap(letter, isSpaceBar = true, sound = KeySound.SPACE, seed = SpecialKey.SPACE.wearSeed, onLegend = it::setLegendColor),
-                style.letterLegend(letter),
-                style.hintLegend(letter, style.theme.hint),
+                keycap(space, isSpaceBar = true, sound = KeySound.SPACE, seed = SpecialKey.SPACE.wearSeed, role = KeyRole.SPACE, onLegend = it::setLegendColor),
+                style.letterLegend(space),
+                style.hintLegend(space, style.theme.hintFor(space)),
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
@@ -1178,10 +1187,13 @@ class DynamicKeyboardView(
      * A function key with an icon for [which]; [palette] is the function or the accent (Enter) palette,
      * [sound] its kind of key sound. Its worn rim (#435) follows [which], so it stays when the icon changes.
      */
-    private fun iconButton(which: SpecialKey, palette: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = AppCompatImageButton(context).apply {
+    private fun iconButton(which: SpecialKey, given: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = AppCompatImageButton(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val role = roleOf(which)
+        // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
+        val palette = if (style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)) given else style.theme.paletteFor(role, given)
         // The light retints the icon, kept readable on the lit face (#48).
-        background = keycap(palette, sound = sound, function = true, seed = which.wearSeed) { imageTintList = ColorStateList.valueOf(it) }
+        background = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false
         imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
@@ -1213,19 +1225,31 @@ class DynamicKeyboardView(
      * allows (#386); its worn rim (#435) follows [which].
      */
     private fun textFunctionButton(which: SpecialKey, label: String): Button = FittedButton(context).apply {
+        val role = roleOf(which)
+        val palette = style.theme.paletteFor(role, style.theme.function)
         text = label
-        setTextColor(style.functionLegend(style.theme.function))
+        setTextColor(style.functionLegend(palette))
         fullPx = legendPx(14f)
         typeface = legendFont()
         isAllCaps = false
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
-        background = keycap(style.theme.function, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed) { setTextColor(it) }
+        background = keycap(palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role) { setTextColor(it) }
         isSoundEffectsEnabled = false // the keycap sounds (#20)
     }
 
-    private fun legendFont(): Typeface = LegendTypefaces.get(context, style.font, style.legendWeight)
+    /** What a special key is for, as a skin colors and decorates it (#494). */
+    private fun roleOf(which: SpecialKey): KeyRole = when (which) {
+        SpecialKey.SHIFT -> KeyRole.SHIFT
+        SpecialKey.DELETE -> KeyRole.DELETE
+        SpecialKey.ENTER -> KeyRole.ENTER
+        SpecialKey.SPACE -> KeyRole.SPACE
+        SpecialKey.EMOJI -> KeyRole.EMOJI
+        else -> KeyRole.MODE
+    }
+
+    private fun legendFont(): Typeface = LegendTypefaces.get(context, style.font, style.legendWeight, style.legendItalic)
 
     /**
      * The view of a key's label: plain text in the legend font, or the letter drawn in the chosen letter

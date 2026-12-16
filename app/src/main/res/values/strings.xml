@@ -484,6 +484,14 @@
     <string name="letters_block">Block</string>
     <string name="letters_circuit">Circuit</string>
     <string name="letters_organic">Organic</string>
+    <!-- Skins (#494): a whole look in one tap. -->
+    <string name="skins_heading">Skins</string>
+    <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
+    <string name="skins_decor">Key decorations</string>
+    <string name="skins_deck">Skin background</string>
+    <string name="skin_space_mission">Space mission</string>
+    <string name="skin_hazard_lab">Hazard lab</string>
+    <string name="skin_industrial">Industrial</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>

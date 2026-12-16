@@ -1,0 +1,152 @@
+package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
+
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Skins (#494): one pick sets every part, it is stored and read back, and every legend stays readable. */
+class SkinsTest {
+
+    @Test
+    fun `choosing a skin sets all its parts`() {
+        val before = KeyboardStyle(case = KeyboardCase.PLATE, cornerPct = 30, uppercaseLegends = false)
+        for (skin in Skins.ALL) {
+            val s = before.withSkin(skin)
+            assertEquals(skin.id, s.skin)
+            assertSame(skin.theme, s.theme)
+            assertEquals(skin.shape, s.shape)
+            assertEquals(KeyboardStyle.OWN, s.cornerPct)
+            assertEquals(skin.outline, s.outline)
+            assertEquals(skin.effects, s.effects)
+            assertEquals(skin.deck, s.deck)
+            assertEquals(skin.font.font, s.font)
+            assertEquals(skin.font.weight, s.legendWeight)
+            assertEquals(skin.font.italic, s.legendItalic)
+            assertEquals(skin.font.uppercase, s.uppercaseLegends)
+            assertEquals(skin.letterStyle, s.letterStyle)
+            assertEquals(KeyboardCase.NONE, s.case)
+            assertEquals(Backdrop.NONE, s.backdrop)
+            assertTrue(s.wears(skin))
+        }
+    }
+
+    @Test
+    fun `a part changed after the skin stays changed`() {
+        val s = KeyboardStyle().withSkin(Skins480.INDUSTRIAL).copy(font = LegendFont.SERIF, uppercaseLegends = false)
+        assertEquals(LegendFont.SERIF, s.font)
+        assertFalse(s.uppercaseLegends)
+        assertTrue(s.wears(Skins480.INDUSTRIAL))
+        // Another theme from the gallery: the skin is no longer the one worn.
+        assertFalse(s.withTheme(Themes.PAPER).wears(Skins480.INDUSTRIAL))
+        // A key shape of its own goes back to the shape's rounded outline.
+        assertEquals(KeyOutline.ROUNDED, s.copy(outline = KeyOutline.HEX_FLAT).withShape(KeyShape.FLAT).outline)
+    }
+
+    @Test
+    fun `a case or a background replaces the skin's deck`() {
+        val s = KeyboardStyle().withSkin(Skins480.SPACE_MISSION)
+        assertTrue(s.deck != null)
+        assertNull(s.withCase(KeyboardCase.PLATE).deck)
+        assertNull(s.withBackdrop(Backdrop.entries.first { it != Backdrop.NONE && it != Backdrop.PHOTO }).deck)
+        // No case keeps it.
+        assertEquals(s.deck, s.withCase(KeyboardCase.NONE).deck)
+    }
+
+    @Test
+    fun `a skin is stored and read back whole`() {
+        for (skin in Skins.ALL) {
+            val s = KeyboardStyle().withSkin(skin)
+            assertEquals(s, KeyboardStyle.fromMap(s.toMap()))
+            // Decorations and the deck turned off stay off.
+            val plain = s.copy(effects = KeyEffects.NONE, deck = null, outline = KeyOutline.HEX_POINTY)
+            assertEquals(plain, KeyboardStyle.fromMap(plain.toMap()))
+        }
+    }
+
+    @Test
+    fun `an unknown skin reads as none and falls back safely`() {
+        val m = KeyboardStyle().withSkin(Skins480.HAZARD_LAB).toMap() +
+            mapOf(KeyboardStyle.SKIN to "from_the_future", KeyboardStyle.THEME to "skin_from_the_future")
+        val s = KeyboardStyle.fromMap(m)
+        assertEquals("", s.skin)
+        assertEquals(KeyEffects.NONE, s.effects)
+        assertNull(s.deck)
+        assertEquals(Themes.GRAPHITE, s.theme)
+    }
+
+    @Test
+    fun `a style saved before skins draws as it did`() {
+        val s = KeyboardStyle.fromMap(KeyboardStyle().toMap() - setOf(KeyboardStyle.SKIN, KeyboardStyle.OUTLINE,
+            KeyboardStyle.SKIN_EFFECTS, KeyboardStyle.SKIN_DECK, KeyboardStyle.ITALIC))
+        assertEquals(KeyboardStyle(), s)
+        // No look of its own: the keycap draws exactly as before skins.
+        assertNull(CapLook.of(s.outline, s.effects, KeyRole.LETTER, 1, plainCap = true))
+    }
+
+    @Test
+    fun `a skin's theme is found by its id and has no other side`() {
+        for (skin in Skins.ALL) {
+            assertTrue(skin.theme.id.startsWith(Skins.THEME_PREFIX))
+            assertSame(skin.theme, Themes.byId(skin.theme.id))
+            assertFalse("skin themes stay out of the theme gallery", skin.theme in Themes.ALL)
+            for (mode in ThemeMode.entries) for (night in listOf(false, true)) {
+                assertSame("${skin.id} $mode", skin.theme, ThemeModes.resolve(skin.theme, mode, night))
+            }
+        }
+        assertEquals(Skins.ALL.size, Skins.ALL.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `every legend of every skin keeps 4,5 to 1, a letter also on a pressed key`() {
+        for (skin in Skins.ALL) {
+            val t = skin.theme
+            val palettes = mapOf("letter" to t.letter, "function" to t.function, "accent" to t.accent) +
+                t.roles.mapKeys { it.key.name }
+            for ((name, p) in palettes) {
+                for (face in faces(p)) assertReadable("${skin.id} $name legend", p.legend, face)
+                // The corner symbol, as KeyboardThemeTest checks every theme's: on the key at rest.
+                assertReadable("${skin.id} $name hint", t.hintFor(p), p.top)
+            }
+            assertReadable("${skin.id} strip", t.stripText, t.deck)
+            assertReadable("${skin.id} popup", t.popupText, t.popup)
+            // The deck the strip text lies on, at its lightest.
+            skin.deck?.let { assertReadable("${skin.id} strip on deck", t.stripText, lighter(it.top, it.bottom)) }
+        }
+    }
+
+    @Test
+    fun `decorations go only to the keys of their roles`() {
+        val e = Skins480.SPACE_MISSION.effects
+        assertTrue(e.decorFor(KeyRole.ENTER).isNotEmpty())
+        assertTrue(e.decorFor(KeyRole.SHIFT).isEmpty())
+        assertNull(CapLook.of(KeyOutline.ROUNDED, e, KeyRole.SHIFT, 0, plainCap = true))
+        // Round, soft and mechanical keys keep their own outline and take no cap effects, only decorations.
+        val glow = KeyEffects(caps = listOf(CapEffect.GlowOutline(0xFF00FFFF.toInt())))
+        assertNull(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = false))
+        assertTrue(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = true)!!.pathCap)
+    }
+
+    /** The face at rest and fully pressed (darkened toward the side). */
+    private fun faces(p: KeyPalette) = listOf(p.top, ThemeColors.mix(p.top, p.side, KeyLights.PRESS_DARKEN))
+
+    private fun lighter(a: Int, b: Int) = if (ThemeColors.luminance(a) >= ThemeColors.luminance(b)) a else b
+
+    private fun assertReadable(what: String, fg: Int, bg: Int) {
+        val c = ThemeColors.contrast(fg, bg)
+        assertTrue("$what: %.2f < 4.5 (%08X on %08X)".format(c, fg, bg), c >= ThemeColors.MIN_CONTRAST)
+    }
+}

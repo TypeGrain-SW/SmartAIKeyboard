@@ -107,6 +107,7 @@ fun keysPage(host: SettingsHost): PageContent {
     val rims = RimPickers(host)
     val fonts = FontGallery(host)
     val letters = LetterStylePicker(host)
+    val skins = SkinGallery(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
         host.update(host.style.copy(heightPct = it))
@@ -132,6 +133,10 @@ fun keysPage(host: SettingsHost): PageContent {
         hintsNote.visibility = if (s.cornerHints) View.GONE else View.VISIBLE
     }
     val root = ctx.column {
+        // A whole look in one tap (#494); the sections below change its parts.
+        addView(ctx.section(ctx.getString(R.string.skins_heading)))
+        addView(skins.view)
+
         addView(ctx.section("Key shape"))
         addView(shapeGrid)
         addView(cornerSlider)
@@ -192,6 +197,7 @@ fun keysPage(host: SettingsHost): PageContent {
         showSize(s)
         fonts.onStyle(s)
         letters.onStyle(s)
+        skins.onStyle(s)
         drawn = s
     }
 }

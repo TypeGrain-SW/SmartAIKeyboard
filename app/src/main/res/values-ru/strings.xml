@@ -393,6 +393,13 @@
     <string name="letters_block">Блок</string>
     <string name="letters_circuit">Схема</string>
     <string name="letters_organic">Органика</string>
+    <string name="skins_heading">Скины</string>
+    <string name="skins_note">Скин задаёт сразу цвета, форму клавиш, украшения, фон и буквы. Любую часть потом можно поменять.</string>
+    <string name="skins_decor">Украшения клавиш</string>
+    <string name="skins_deck">Фон скина</string>
+    <string name="skin_space_mission">Космическая миссия</string>
+    <string name="skin_hazard_lab">Опасная лаборатория</string>
+    <string name="skin_industrial">Индустриальный</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>

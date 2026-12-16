@@ -20,5 +20,7 @@ enum class Metal(val light: Int, val mid: Int, val dark: Int) {
 /**
  * The key shape, legend font and case a theme is designed for. Choosing the theme in the gallery
  * picks them too (see [KeyboardStyle.withTheme]); each can still be changed on its own afterwards.
+ * Not to be mixed up with a [com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin] (#494), which
+ * sets a whole look, theme included, from the Skins gallery.
  */
-data class Skin(val shape: KeyShape, val font: LegendFont, val case: KeyboardCase)
+data class ThemeSkin(val shape: KeyShape, val font: LegendFont, val case: KeyboardCase)

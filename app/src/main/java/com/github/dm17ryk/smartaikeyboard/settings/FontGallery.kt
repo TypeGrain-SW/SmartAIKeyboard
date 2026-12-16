@@ -279,7 +279,8 @@ internal class FontGallery(private val host: SettingsHost) {
 
     /** A pick of a font in a weight; the other of the two is what the keys had when it was made. */
     private fun apply(ticket: FontPicks.Ticket) =
-        host.update(host.style.copy(font = ticket.font, legendWeight = ticket.weight))
+        // A font picked here is drawn upright: a skin's slant (#494) belonged to the skin's font.
+        host.update(host.style.copy(font = ticket.font, legendWeight = ticket.weight, legendItalic = false))
 
     private fun downloadEnded(font: LegendFont, ticket: FontPicks.Ticket?) {
         if (ticket != null && picks.stillWanted(ticket, host.style)) {

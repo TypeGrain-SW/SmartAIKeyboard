@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+
 /**
  * Colors of one kind of key: the top surface, the side (skirt) under it and the legend.
  *
@@ -48,8 +51,16 @@ data class KeyboardTheme(
     /** Rim and wall of rimmed keycaps (see [KeyShape.rimmed]). */
     val metal: Metal = Metal.CHROME,
     /** Key shape, font and case the theme is designed for; null leaves the user's own. */
-    val skin: Skin? = null,
+    val skin: ThemeSkin? = null,
+    /**
+     * A skin's own colors for some kinds of key (#494), over [letter], [function] and [accent]; empty for
+     * every built-in theme, which draws each kind as before.
+     */
+    val roles: Map<KeyRole, KeyPalette> = emptyMap(),
 ) {
+    /** The palette of a key of [role] that would otherwise be drawn in [default]. */
+    fun paletteFor(role: KeyRole, default: KeyPalette): KeyPalette = roles[role] ?: default
+
     enum class Spread {
         /** One palette per row, repeating. */
         ROWS,
@@ -155,5 +166,6 @@ object Themes {
     val COLLECTIONS: List<Pair<String, List<KeyboardTheme>>> =
         ALL.groupBy { it.collection }.toList()
 
-    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: GRAPHITE
+    /** The theme [id]: a gallery theme, a skin's own theme (#494), or Graphite. */
+    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: Skins.themeById(id) ?: GRAPHITE
 }
