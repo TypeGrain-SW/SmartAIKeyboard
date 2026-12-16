@@ -38,6 +38,29 @@ class CorrectorEvalTest {
     }
 
     /**
+     * The Russian typos and rare words with the personal model of a tester (#475) as it loads: learned
+     * while word swaps, completions and letters typed through the cursor counted as missed typos, so its
+     * boldness is at the cap, one-letter words are "fixed" into other ones, and letters far apart on the
+     * keyboard are learned as confusions. Printed next to the run with no personal model, with what the
+     * corrector makes of the words that model learned to replace.
+     */
+    @Test
+    fun `a polluted personal model (#475)`() {
+        val plain = evaluate("ru", Corrector.Config(), verbose = false)
+        val polluted = evaluate("ru", Corrector.Config(), verbose = false, personal = ::pollutedModel)
+        println("POLLUTED ru: fixed %.1f wrong %.1f harm %.1f; without a personal model: fixed %.1f wrong %.1f harm %.1f".format(
+            polluted.fixedPct, polluted.wrongPct, polluted.harmPct, plain.fixedPct, plain.wrongPct, plain.harmPct))
+        val ru = TestData.corrector("ru").also { it.personal = pollutedModel() }
+        val probes = listOf("т", "в", "о", "п", "ю", "е", "но", "ну", "на", "мен", "толь", "ьоль").map { typed ->
+            "$typed -> " + listOf(BigramModel.START, "и", null).joinToString("/") { ru.correct(typed, it).autoCorrection ?: "=" }
+        }
+        println("POLLUTED ru probes (after a sentence end / after \"и\" / unknown context): $probes")
+    }
+
+    /** The tester's model of #475 in the saved form, as it loads. */
+    private fun pollutedModel(): PersonalModel = PersonalModel.load("ru", POLLUTED.reader().buffered())
+
+    /**
      * Parameter sweep, run only when app/build/sweep.txt exists. Each line: `oovLogPrior alpha missCost [splitCost]`.
      * Prints one fixed/wrong/harm row per language and setting.
      */
@@ -172,17 +195,18 @@ class CorrectorEvalTest {
             lang, exact.total, exact.fixed, exact.wrong, exact.missed, slipped.fixed, slipped.wrong, slipped.missed))
     }
 
-    /** [previous]: the word typed before each typo and rare word; null for none. */
+    /** [previous]: the word typed before each typo and rare word; null for none. [personal]: makes the personal model to use. */
     private fun evaluate(
         lang: String,
         config: Corrector.Config,
         verbose: Boolean,
         samples: Int = SAMPLES,
         previous: String? = null,
+        personal: (() -> PersonalModel)? = null,
     ): LangReport {
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
-        val corrector = TestData.corrector(lang, config, withContext = false)
+        val corrector = TestData.corrector(lang, config, withContext = false).also { c -> personal?.let { c.personal = it() } }
         val rnd = Random(SEED)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
         val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word)
@@ -277,5 +301,22 @@ class CorrectorEvalTest {
         const val MAX_HARM_OTHER_SCRIPT_PCT = 10.0
         /** A word in another script for each language's typos to follow. */
         val OTHER_SCRIPT_BEFORE = listOf("en" to "про", "ru" to "about", "he" to "about")
+
+        /**
+         * A personal model like the tester's of #475, in the saved form: boldness at its cap; fixes
+         * that are word swaps (one-letter ones made twice, so trusted), prefix completions and two
+         * real typos; confusions the tester's model has, most of letters far apart, and two more of
+         * neighbouring keys.
+         */
+        val POLLUTED = listOf(
+            "personal-model v1",
+            "b\t1.5",
+            "f\tт\tи\t2.0", "f\tо\tи\t2.0", "f\tю\tи\t1.0", "f\tв\tи\t2.0", "f\tп\tи\t2.0", "f\tи\tа\t1.0",
+            "f\tи\tя\t1.0", "f\tе\tк\t1.0", "f\tно\tне\t1.0", "f\tну\tн\t1.0", "f\tтоль\tтолько\t6.0",
+            "f\tмен\tменя\t1.0", "f\tслад\tсладких\t3.0", "f\tакку\tаккуратно\t1.0", "f\tве\tвсе\t1.0",
+            "f\tут\tутро\t1.0", "f\tна\tнас\t1.0", "f\tпривкт\tпривет\t2.0", "f\tкоччит\tкосячит\t1.0",
+            "c\tви\t3.0", "c\tпи\t2.0", "c\tти\t2.0", "c\tюи\t1.0", "c\tои\t2.0", "c\tиа\t1.0",
+            "c\tия\t1.0", "c\tек\t1.0", "c\tто\t1.0", "c\tке\t2.0", "c\tыв\t1.0",
+        ).joinToString("\n", postfix = "\n")
     }
 }

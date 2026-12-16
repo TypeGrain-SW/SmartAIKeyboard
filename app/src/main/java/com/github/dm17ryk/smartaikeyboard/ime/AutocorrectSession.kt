@@ -241,6 +241,12 @@ class AutocorrectSession(
      */
     private var attached = false
     /**
+     * The word being typed went in right before letters already in the editor, the cursor put in front
+     * of a word ("|ривет" + "п"): only part of a word, so it is not journaled when the cursor leaves it
+     * ([reset], #475). A space or punctuation typed after it makes it a word of its own.
+     */
+    private var beforeLetters = false
+    /**
      * A comma (or ; ! ?), or a period when [AutoSpace.afterPeriod] is on, was just typed right after a
      * word: a letter now gets a space first. [dueMark]: that mark.
      */
@@ -356,9 +362,9 @@ class AutocorrectSession(
      * A word with no letter of the keys' alphabet ([script]) stays where it is: the first key after a
      * language switch does not carry it into the new language (#245).
      */
-    private fun wordAtCursor(): String? {
+    private fun wordAtCursor(textAfter: CharSequence?): String? {
         if (!correctionEnabled) return null
-        val after = target.textAfter(1) ?: return null // cannot tell: maybe the middle of a word
+        val after = textAfter ?: return null // cannot tell: maybe the middle of a word
         if (after.isNotEmpty() && !endsWord(after[0])) return null
         val before = target.textBefore(MAX_PICKED_UP + 1)?.toString() ?: return null
         val letters = before.takeLastWhile(::isWordChar)
@@ -389,7 +395,10 @@ class AutocorrectSession(
      */
     private fun pickUpWord(): Int {
         replacesUndone = false
-        val existing = wordAtCursor()
+        // Read once: whether a word is picked up, and whether the new one goes in before letters.
+        val after = if (correctionEnabled) target.textAfter(1) else null
+        beforeLetters = after?.firstOrNull()?.let(::isWordChar) == true
+        val existing = wordAtCursor(after)
         inIdentifier = gluedToIdentifier(existing?.length ?: 0)
         inAddress = addressBefore(existing?.length ?: 0)
         if (existing == null) return 0
@@ -750,10 +759,12 @@ class AutocorrectSession(
             val code = typingCode || typingSmiley
             target.finishComposing()
             val typed = currentWord
-            if (correctionEnabled && !attached && typed.none(::isMark) && !code) {
+            // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
+            if (correctionEnabled && !attached && !beforeLetters && typed.none(::isMark) && !code) {
                 onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId()))
             }
         }
+        beforeLetters = false
         replacesUndone = false
         word.setLength(0)
         touches.clear()
