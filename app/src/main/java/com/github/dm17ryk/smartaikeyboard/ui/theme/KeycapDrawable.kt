@@ -554,6 +554,15 @@ class KeycapDrawable(
 
     private val washFace = RectF()
 
+    /** The face at rest of this key drawn [w] x [h] px from 0, 0: where a skin's light under the key lies (#479). */
+    fun restingFaceIn(w: Int, h: Int, out: RectF) {
+        val bd = bounds
+        val saved = android.graphics.Rect(bd)
+        bd.set(0, 0, w, h)
+        restingFace(out, keepToCurve = false)
+        bd.set(saved)
+    }
+
     /** A mechanical keycap's wall facing [side] (the current [wallShape]) in that side's reflected color. */
     private fun tintWall(canvas: Canvas, side: Int) {
         val c = tint(reflected[side], WALL_SHARE)
