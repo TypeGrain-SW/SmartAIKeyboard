@@ -118,6 +118,7 @@ internal object DecorMarks {
             }
             MarkKind.HEART -> heart(cx, cy, s, fill)
             MarkKind.SPARKLE -> star(cx, cy, s / 2f, s / 2f * SPARKLE_WAIST, 4, fill)
+            MarkKind.RING -> stroke.addCircle(cx, cy, s / 2f, Path.Direction.CW)
             MarkKind.PLUS -> {
                 val t = s * PLUS_BAR / 2f
                 fill.addRect(cx - s / 2f, cy - t, cx + s / 2f, cy + t, Path.Direction.CW)

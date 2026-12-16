@@ -31,10 +31,16 @@ enum class KeyOutline {
     /** A soft irregular blob, its own for every key and fixed for that key. */
     BLOB,
     /** An irregular shard with straight edges, its own for every key and fixed for that key. */
-    SHARD;
+    SHARD,
+    /** A circle as wide as the cell's shorter side; a key wider than tall (Enter, the space bar) gets an oval (#478). */
+    ORB,
+    /** A faceted crystal: the rectangle with some corners cut at slants of their own, fixed for every key (#483). */
+    CUT,
+    /** A circuit-like plate: some corners cut and small notches in its edges, fixed for every key (#483). */
+    NOTCHES;
 
     /** Whether each key gets its own outline from its seed (the key's id). */
-    val seeded: Boolean get() = this == BLOB || this == SHARD
+    val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES
 
     companion object {
         /** Unknown or missing (saved by a newer version): the rounded rectangle. */
@@ -70,6 +76,8 @@ object OutlineGeometry {
     private const val BUBBLE_CORNER = 0.42f
     /** Above this width-to-height ratio, a circle key becomes a pill: wide keys keep their width. */
     private const val CIRCLE_MAX_ASPECT = 1.4f
+    /** Above this width-to-height ratio, an orb key becomes an oval. */
+    private const val ORB_MAX_ASPECT = 1.1f
     /** The most a legend may use of a seeded outline's box, then less in steps until it fits the key's own outline. */
     private const val SEEDED_INNER = 0.7f
     private const val SEEDED_MIN = 0.05f
@@ -116,6 +124,12 @@ object OutlineGeometry {
             }
             KeyOutline.BLOB -> irregular(BLOB, l, t, r, b, seed * 31 + outline.ordinal)
             KeyOutline.SHARD -> irregular(SHARD, l, t, r, b, seed * 31 + outline.ordinal)
+            KeyOutline.ORB -> if (w > h * ORB_MAX_ASPECT) OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f) else {
+                val d = min(w, h) / 2f
+                OutlineShape.RoundBox(cx - d, cy - d, cx + d, cy + d, d, d)
+            }
+            KeyOutline.CUT -> OutlineCuts.cut(l, t, r, b, seed * 31 + outline.ordinal)
+            KeyOutline.NOTCHES -> OutlineCuts.notches(l, t, r, b, seed * 31 + outline.ordinal)
         }
     }
 
@@ -132,7 +146,7 @@ object OutlineGeometry {
         fun set(x0: Float, y0: Float, x1: Float, y1: Float) { out[0] = x0; out[1] = y0; out[2] = x1; out[3] = y1 }
         when (outline) {
             KeyOutline.ROUNDED -> set(l, t, r, b)
-            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE -> {
+            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE, KeyOutline.ORB -> {
                 // The square inside a circle, the rectangle inside an ellipse (corners at 45 degrees).
                 val box = shape(outline, l, t, r, b, 0f, 0) as OutlineShape.RoundBox
                 val kx = box.rx * (1f - SQRT_HALF)
@@ -142,7 +156,7 @@ object OutlineGeometry {
             KeyOutline.HEX_POINTY -> set(l, t + h / 4f, r, b - h / 4f)
             KeyOutline.HEX_FLAT -> min(w * 0.25f, h * HEX_SIDE_SHARE).let { set(l + it, t, r - it, b) }
             KeyOutline.NOTCHED -> (min(w, h) * NOTCH_SHARE / 2f).let { set(l + it, t + it, r - it, b - it) }
-            KeyOutline.BLOB, KeyOutline.SHARD -> {
+            KeyOutline.BLOB, KeyOutline.SHARD, KeyOutline.CUT, KeyOutline.NOTCHES -> {
                 // The largest centred box, in steps, whose edges lie inside this key's own outline.
                 val poly = shape(outline, l, t, r, b, 0f, seed) as OutlineShape.Polygon
                 val mids = if (poly.smooth) midpoints(poly.points) else null

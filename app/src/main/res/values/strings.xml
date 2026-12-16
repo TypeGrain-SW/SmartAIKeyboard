@@ -484,6 +484,7 @@
     <string name="letters_block">Block</string>
     <string name="letters_circuit">Circuit</string>
     <string name="letters_organic">Organic</string>
+    <string name="letters_rings">Glyphs</string>
     <!-- Skins (#494): a whole look in one tap. -->
     <string name="skins_heading">Skins</string>
     <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
@@ -492,6 +493,12 @@
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>
+    <string name="skin_holo_hud">Hologram HUD</string>
+    <string name="skin_laser">Laser</string>
+    <string name="skin_phosphor">Phosphor terminal</string>
+    <string name="skin_alien_crystal">Crystal shards</string>
+    <string name="skin_alien_glyphs">Alien glyphs</string>
+    <string name="skin_alien_membrane">Bio-membrane</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>

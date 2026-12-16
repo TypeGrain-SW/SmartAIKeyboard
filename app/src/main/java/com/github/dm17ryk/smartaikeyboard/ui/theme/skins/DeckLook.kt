@@ -24,6 +24,8 @@ data class DeckLook(
     val layers: List<DeckLayer> = emptyList(),
     val glow: DeckGlow? = null,
     val frame: DeckFrame? = null,
+    /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
+    val stripFrame: DeckFrame? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)
@@ -56,6 +58,8 @@ enum class FrameStyle {
     BRACKETS,
     /** A gently waving line, as a living membrane's edge. */
     WAVY,
+    /** A faint chamfered line with ruler ticks along its bottom and bright corner brackets: a HUD readout (#478). */
+    HUD,
 }
 
 /**
@@ -274,6 +278,11 @@ enum class DeckTexture {
                 DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * (stain + burn * burn).coerceAtMost(1f))
             }
         }
+    },
+
+    /** Thin rings of [DeckLook.ink] up to [DeckLook.scaleDp] across, scattered by the seed: bubbles in a membrane (#483). */
+    BUBBLES {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = DeckExtras.bubbles(px, w, h, look, scalePx)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

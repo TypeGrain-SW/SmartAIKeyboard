@@ -90,8 +90,13 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     /** Colors from the keyboard theme: the strip sits on the keyboard deck, the space-bar pick is an accent pill. */
-    fun applyTheme(theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme) {
-        setBackgroundColor(theme.deck)
+    fun applyTheme(
+        theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme,
+        /** A skin's frame round the strip (#478); null for none. */
+        frame: com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame? = null,
+    ) {
+        if (frame == null) setBackgroundColor(theme.deck)
+        else background = com.github.dm17ryk.smartaikeyboard.ui.theme.skins.StripFrameDrawable(theme.deck, frame, resources.displayMetrics.density)
         text = theme.stripText
         status = theme.hint
         accent = theme.accent.top

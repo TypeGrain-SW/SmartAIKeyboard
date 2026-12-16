@@ -255,7 +255,7 @@ class KeycapDrawable(
         fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press))
         part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
-        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
+        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 

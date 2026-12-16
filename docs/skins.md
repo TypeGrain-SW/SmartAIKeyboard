@@ -11,11 +11,11 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Colors per key | `KeyboardTheme.roles`, `Spread.SCATTER` | a palette per `KeyRole` (letter, digit, punct, space, shift, delete, mode, emoji, enter); letters in mixed colors scattered over the rows |
 | Shape | `Skin.shape`, `Skin.corner` | any `KeyShape`, with the mockup's own corner (a share of the shorter side) |
 | Sculpted rows | `Skin.sculpt`, `CapSculpt` | each row its own cap: side, room above the face and lip, as shares of the key height |
-| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others |
-| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top) |
-| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
-| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy) |
-| Strip | `KeyboardTheme.stripText`, `stripDivider` | the suggestion text and divider colors |
+| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others; orb (a circle, an oval on wide keys), cut (crystal facets) and notches, each key its own |
+| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top), `SparkEdge` (a laser's sparks along the outline), `Facets` (a crystal lit from the top left), `FaceScanlines`, `PressHatch` (a pressed key lights up under hatching); `KeyEffects.legendGlow` (neon legends, or a drop shadow) |
+| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, ring; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
+| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy, HUD) |
+| Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
 
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
@@ -26,10 +26,10 @@ none of the new paths, and all non-skin screenshots stay the same.
 | Mockups | Covered | Not yet |
 |---|---|---|
 | #480 Space mission, Hazard lab, Industrial | all: built | the mockups' soft drop shadow is the cap's side |
-| #478 Hologram HUD, Laser, Phosphor | glow outline, translucency, scanlines/grid deck, HUD frame (notched, brackets), strip colors | a frame round the strip alone |
+| #478 Hologram HUD, Laser, Phosphor | all: built (orb outline, sparks, legend glow, HUD strip frame, scanlines and hatching on the keys) | the pixel-style letters (a thin monospace stands in) and a dark legend on the pressed phosphor key |
 | #479 Smoked amber, Teal jelly, Pink crystal | translucent caps with under-light, gloss, halo | light that spills from one key onto the next |
 | #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
-| #483 Alien membrane, crystal, glyphs | blob outline, glow outline, cloud deck with layers and glow, wavy frame | a script of made-up glyphs (needs our own font) |
+| #483 Alien membrane, crystal, glyphs | all: built (cut and notched outlines, facets, ring marks, bubbles deck, the `RINGS` glyph script) | the membrane's and glyphs' soft drop shadow |
 | #484 Parchment, Carved stone, Elven calligraphy | parchment and noise decks, bevel, inner line, serif font | Palatino-like serif and calligraphic script: EB Garamond and Marck Script (both OFL, Latin and Cyrillic) are to be added to the downloadable fonts |
 | #112 Typewriter: black chrome, mint chrome, vintage | round keys with metal rims (existing typewriter shape), wood deck | |
 | #122 Pastel bubbles, Sculpted, Soap | pill and bubble outlines, scattered pastel letters, gloss, sculpted rows, iridescent film | |
@@ -48,13 +48,13 @@ Hebrew from the system fallback):
 |---|---|
 | condensed technical sans (Hazard lab, HUD) | Oswald (downloaded) |
 | plain bold sans (Space mission, Industrial) | Sans |
-| programmer's monospace (Phosphor, Blueprint) | JetBrains Mono |
+| programmer's monospace (Blueprint) | JetBrains Mono |
 | bold typewriter monospace (Typewriter) | Cousine |
 | book serif (Walnut and brass) | PT Serif |
 | old-style book serif (Parchment, Carved stone) | EB Garamond (to add) |
 | calligraphic script (Elven calligraphy) | Marck Script (to add) |
 | soft rounded sans (Bubbles, Candy) | Nunito |
-| pixel font | Press Start 2P |
+| thin terminal monospace (Phosphor) | Cousine (downloaded; Press Start 2P is too heavy at key size) |
 
 The skin screenshots put the font file from `app/src/test/resources/skin_fonts/` on the test phone, so they
 show the skin's real font (see NOTICE for its license).
@@ -75,4 +75,4 @@ show the skin's real font (see NOTICE for its license).
    downloadable font, add its file and license text to `app/src/test/resources/skin_fonts/` and NOTICE.
 6. Put the mockup and the golden side by side and check the colors, marks and font.
 7. A look the engine cannot draw is a new `CapEffect`, `KeyDecor`, `MarkKind` or `DeckTexture` entry: add
-   it to `SkinEngineScreenshotTest` too.
+   it to `SkinEngineScreenshotTest` too, on a sheet of its own (the older sheets keep the entries they had, so their images do not change).

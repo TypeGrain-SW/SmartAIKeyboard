@@ -70,6 +70,7 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
 /** Draws a [DeckFrame] round a deck of [w] x [h] px, once, into the deck's image. */
 internal object DeckFrames {
     fun draw(canvas: Canvas, f: DeckFrame, w: Float, h: Float, density: Float) {
+        if (f.style == FrameStyle.HUD) { DeckExtras.drawHud(canvas, f, w, h, density); return }
         val path = path(f, w, h, density)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
@@ -93,7 +94,7 @@ internal object DeckFrames {
         val p = Path()
         when (f.style) {
             FrameStyle.LINE -> p.addRoundRect(l, t, r, b, c / 2f, c / 2f, Path.Direction.CW)
-            FrameStyle.CHAMFER -> {
+            FrameStyle.CHAMFER, FrameStyle.HUD -> {
                 p.moveTo(l + c, t); p.lineTo(r - c, t); p.lineTo(r, t + c); p.lineTo(r, b - c)
                 p.lineTo(r - c, b); p.lineTo(l + c, b); p.lineTo(l, b - c); p.lineTo(l, t + c); p.close()
             }

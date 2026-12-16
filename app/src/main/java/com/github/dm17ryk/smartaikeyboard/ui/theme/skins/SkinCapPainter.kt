@@ -105,6 +105,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val inner = look.cap<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
+    /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
+    private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -159,8 +161,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         }
     }
 
-    /** On the face, after its shading and before the decorations: the shaded face and the soap film. */
-    fun drawFace(canvas: Canvas, face: Path, box: RectF) {
+    /**
+     * On the face, after its shading and before the decorations: the facets and a pressed key's hatching
+     * ([press] 0..1), the shaded face and the soap film.
+     */
+    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f) {
+        extras?.drawFace(canvas, face, box, press)
         if (shade == null && film == null) return
         build(face, box)
         local.setTranslate(box.left, box.top)
@@ -215,6 +221,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
         }
+        extras?.drawOver(canvas, face, box)
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {

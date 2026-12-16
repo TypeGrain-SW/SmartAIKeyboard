@@ -41,6 +41,7 @@ object LetterShapes {
         LetterStyle.BLOCK -> block(skeleton)
         LetterStyle.CIRCUIT -> circuit(skeleton)
         LetterStyle.ORGANIC -> organic(skeleton, letter)
+        LetterStyle.RINGS -> RingGlyphs.shape(letter)
     }
 
     private class Builder {

@@ -284,8 +284,13 @@ class DynamicKeyboardView(
     private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        // No glow clears one left from an earlier style, so the legend always matches the current one.
-        if (color != 0) tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color) else tv.setShadowLayer(0f, 0f, 0f, 0)
+        // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
+        val own = style.effects.legendGlow
+        when {
+            color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
+            own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
+            else -> tv.setShadowLayer(0f, 0f, 0f, 0)
+        }
     }
 
     /**

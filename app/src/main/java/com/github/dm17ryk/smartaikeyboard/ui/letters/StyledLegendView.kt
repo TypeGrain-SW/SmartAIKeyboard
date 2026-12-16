@@ -3,10 +3,12 @@ package com.github.dm17ryk.smartaikeyboard.ui.letters
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 
@@ -83,5 +85,36 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
             drawPath(p.fill, fillPaint)
             p.lines?.let { drawPath(it, linePaint) }
         }
+        if (letterStyle == LetterStyle.RINGS) drawCornerLetter(canvas)
+    }
+
+    private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /**
+     * The ring glyphs (#483) are a made-up script: the real letter stands small in the key's top corner at
+     * the start of the line, in the legend's color a little faded and without its glow, so it is read first.
+     */
+    private fun drawCornerLetter(canvas: Canvas) {
+        val shown = text?.toString().orEmpty()
+        if (shown.isEmpty()) return
+        cornerPaint.typeface = typeface
+        cornerPaint.textSize = textSize * CORNER_SIZE
+        // Paler than a light legend (darker than a dark one), so it reads as a note beside the glyph.
+        val c = currentTextColor
+        cornerPaint.color = ColorUtils.blendARGB(c, if (ColorUtils.calculateLuminance(c) > LIGHT) Color.WHITE else Color.BLACK, CORNER_BLEND)
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        cornerPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        val x = if (rtl) width * (1f - CORNER_X) else width * CORNER_X
+        val y = height * CORNER_Y - cornerPaint.ascent()
+        canvas.drawText(shown, x, y, cornerPaint)
+    }
+
+    private companion object {
+        /** The corner letter's size as a share of the legend's, and where it stands as shares of the key's cell. */
+        const val CORNER_SIZE = 0.42f
+        const val CORNER_X = 0.16f
+        const val CORNER_Y = 0.12f
+        const val CORNER_BLEND = 0.5f
+        const val LIGHT = 0.4
     }
 }
