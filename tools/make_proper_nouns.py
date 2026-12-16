@@ -50,6 +50,9 @@ How a word is judged:
     noun often is; the name's own forms cannot tell, as Tatoeba writes far more about Bob than beans.
   - OFFER_ONLY also lists, by hand, names that are everyday words outside Tatoeba's sentences
     ("valentine", "titan", "кубы", "лили", "вене"): Tatoeba writes them almost only as names.
+  - EXTRA_NAMES lists, by hand, names Tatoeba's sentences lack: put in by themselves like any name.
+    The dictionary has their lower-case spelling only as the name ("зоя": Зоя, #464), so the
+    keyboard must know it is a name to judge it (Corrector.nameSlip).
   - UNITS lists the units named after people ("newton", "tesla", "henry", "ньютон"): written in
     lower case as units, so only offered, whatever the counts.
   - An English word whose other number is a frequent ordinary word is only offered too ("dungeons":
@@ -146,6 +149,11 @@ OFFER_ONLY = {
         'перу',    # dative of "перо" (a pen, a feather); Перу (Peru)
         'сахары',  # plural of "сахар" ("простые сахары"); Сахары (the Sahara's)
     },
+}
+# Names checked by hand that Tatoeba's sentences lack (the forms the dictionary has): names, whatever the
+# counts. The dictionary has "зоя" only as the name; Tatoeba writes "Зою" once and the others never (#464).
+EXTRA_NAMES = {
+    'ru': {'Зоя', 'Зои', 'Зое'},
 }
 # Units named after people: written in lower case as units ("a force of one newton", "1 tesla",
 # "сила в один ньютон"), so only offered, whatever the counts (Tatoeba writes about Newton and Tesla,
@@ -328,6 +336,8 @@ def main(lang, sentences, dictionary, out):
             offers.append(form)  # a name by the counts, but an ordinary word as well
         elif share >= OFFER_SHARE and caps >= OFFER_MIN_CAPITAL and rank[key] >= OFFER_MIN_RANK and len(key) > 1:
             offers.append(form)
+    listed = {n.lower() for n in names + offers}
+    names += [n for n in EXTRA_NAMES.get(lang, ()) if n.lower() in rank and n.lower() not in listed]
     lines = sorted([n for n in names] + [o + ' ?' for o in offers], key=lambda s: (s.lower(), s))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Proper nouns of "%s" and how they are written (#370; see engine/ProperNouns.kt).\n' % lang)

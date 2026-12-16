@@ -703,6 +703,41 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
     }
 
+    // ------------------------------------------------------------ a name typed in lower case (#464)
+
+    private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
+    private val enNames by lazy { TestData.corrector("en", withNames = true) }
+
+    @Test
+    fun `a name typed in lower case inside a sentence gives way to the common word one key away (#464)`() {
+        // "Ну зоя" (debug log): the dictionary has "зоя" only as the name Зоя, and "зря" (р for о,
+        // neighbours) scored higher after "ну", but the name was kept as a word typed on purpose. With
+        // the touch on о towards р, as on the phone, and without touches.
+        for (touches in listOf(null, listOf(null, Touch(-0.6f, 0f), null))) {
+            val r = ruNames.correct("зоя", "ну", touches)
+            assertEquals(r.suggestions.toString(), "зря", r.autoCorrection)
+        }
+        // English: "Luke" is a name only; "like" (i for u, neighbours) after "i".
+        val luke = enNames.correct("luke", "i")
+        assertEquals(luke.suggestions.toString(), "like", luke.autoCorrection)
+    }
+
+    @Test
+    fun `a name stays at a sentence start, with its capital, or once kept in lower case (#464)`() {
+        // At a sentence's start every word may have been typed without Shift: judged as before.
+        assertEquals("Luke", enNames.correct("luke", BigramModel.START).autoCorrection)
+        // A capital inside a sentence: the name was meant (#108).
+        assertNull(ruNames.correct("Зоя", "ну").autoCorrection)
+        assertNull(enNames.correct("Luke", "i").autoCorrection)
+        // The user kept the lower-case word before (an undo): it stays, the name only offered.
+        for ((lang, typed, previous) in listOf(Triple("ru", "зоя", "ну"), Triple("en", "luke", "i"))) {
+            val c = TestData.corrector(lang, withNames = true)
+            c.addUserWord(typed, WordSource.UNDO)
+            val r = c.correct(typed, previous)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+        }
+    }
+
     // ------------------------------------------------------------ a word one letter away on a far key (#321)
 
     @Test

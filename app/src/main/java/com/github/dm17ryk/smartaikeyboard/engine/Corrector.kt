@@ -202,6 +202,16 @@ class Corrector(
          */
         val realWordFarLead: Double = 3.0,
         /**
+         * Score lead over a word the dictionary has only as a name, typed in lower case inside a
+         * sentence, that the word one neighbouring key away needs to replace it ([nameSlip], #464), in
+         * place of [realWordMargin]. With the names lists (#464), every word of the eval sentences typed
+         * in lower case after another, at 0: no word typed right changes, two typos more are fixed ("to
+         * jim" -> "him", "на лем" -> "лес"), and the simulator fixes 5 and 12 more German typos ("ost"
+         * for "ist"). 0.7 and 1.0 leave "зоя" after "ну" as typed without the phone's touch (it leads
+         * by 0.16), and fix one English typo fewer ("fred" for "free" after "about"); 3 fixes one.
+         */
+        val nameSlipLead: Double = 0.0,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a likely name (a capitalised word inside a sentence) needs, on top of being
          * one edit away ([isOneEdit]), before it replaces the word on its own (#108). In the typing
@@ -707,7 +717,11 @@ class Corrector(
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
         val stretched = stretchedBase(typed)
         val asUnknownWord = !known || disowned
-        val decided = when {
+        // A word the dictionary has only as a name ("зоя": Зоя), typed in lower case after a word of the
+        // sentence and never kept or learned so, is no word as typed (#464): see [nameSlip].
+        val lowerName = known && !kept && typed == lower && previous != null && previous != BigramModel.START &&
+            lexicon.contains(lower) && properNouns.isName(lower)
+        val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
             abbreviations.lookup(lower)?.form == typed -> Pick(null, Kept.ABBREVIATION)
@@ -747,6 +761,9 @@ class Corrector(
             }
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
         }
+        val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
+        else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
+            ?: judged
         // A known misspelling or a hyphen put back is the same word, whatever its case.
         val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
         else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness)
@@ -961,6 +978,43 @@ class Corrector(
         val best = slips.firstOrNull() ?: return null
         val next = slips.firstOrNull { spellingKey(it.text) != spellingKey(best.text) }
         return best.takeIf { next == null || best.score - next.score >= config.oneSlipLead }
+    }
+
+    /**
+     * The word one neighbouring key away ([isNeighbourSlips]) that replaces [typed], a word the
+     * dictionary has only as a name ([ProperNouns.isName]) typed in lower case after a word of the
+     * sentence; null when there is none (#464). [typedReal] is the name's score there, [pool] the
+     * other readings, best first.
+     *
+     * The dictionary counts words in lower case, so a name makes its lower-case spelling a dictionary
+     * word: "зоя" (the name Зоя) was kept after "Ну" by [Config.realWordMargin] as a word typed on
+     * purpose, though "зря", one key away, scored higher there; the user fixed it by hand. Written
+     * in lower case inside a sentence the name is no word as typed, so it is judged as the unknown
+     * word one slip from a dictionary word is ([oneSlipWord], #197): the word one slip away must lead
+     * every other such word by [Config.oneSlipLead] and win over every reading as any correction does
+     * ([pickAutoCorrection]), against the name's own score plus [Config.nameSlipLead], not
+     * [Config.realWordMargin]. The letter model's reading of the typed word ([outOfDictionaryScore])
+     * does not count: what it rates is the word's pieces, and the cap of #197 ([unknownWordCap]) would
+     * put it below the name anyway. At a sentence's start, with a capital, or once the user has kept
+     * or learned the lower-case word, it is judged as any dictionary word, and so is a word of one or
+     * two letters ([MIN_ONE_SLIP]): one slip from too many words ("mr" is not "me"). The word one slip
+     * away must be an ordinary word: one only ever written as a name too is no word in lower case
+     * either (German writes every noun with a capital: "ist aachen" is not "ist Sachen").
+     */
+    private fun nameSlip(
+        typed: String,
+        pool: List<Suggestion>,
+        typedReal: Double,
+        maxCost: Double,
+        boldness: Double,
+        afterOtherScript: Boolean,
+        farKeyDiscount: (Suggestion) -> Double,
+    ): Pick? {
+        if (typed.length < MIN_ONE_SLIP) return null
+        val slip = oneSlipWord(typed, pool)?.takeIf { isNeighbourSlips(typed, it.text) && !properNouns.isName(it.text) } ?: return null
+        val bar = typedReal + config.nameSlipLead - boldness / 2
+        return pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+            .takeIf { it.text == slip.text }
     }
 
     /**
