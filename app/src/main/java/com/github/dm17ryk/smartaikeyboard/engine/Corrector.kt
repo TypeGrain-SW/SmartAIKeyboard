@@ -1119,7 +1119,8 @@ class Corrector(
         if (slipsOf(dropped) - slipsOf(doubled) < config.closeCallSlip) return null
         if ((habits?.fixCount(typed, dropped.text) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
         val split = "${typed[0]} $rest"
-        val unpaired = ranked.any { it.kind == Kind.SPLIT && it.text == split } && !isPair(typed.substring(0, 1), rest)
+        val trustedSplit = (habits?.fixCount(typed, split) ?: 0.0) >= TRUSTED_FIX_COUNT
+        val unpaired = ranked.any { it.kind == Kind.SPLIT && it.text == split } && !isPair(typed.substring(0, 1), rest) && !trustedSplit
         return FirstLetterOut(doubled, if (unpaired) setOf(dropped.text, split) else setOf(dropped.text))
     }
 

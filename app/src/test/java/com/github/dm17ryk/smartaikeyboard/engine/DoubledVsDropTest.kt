@@ -82,6 +82,16 @@ class DoubledVsDropTest {
     }
 
     @Test
+    fun `a split the user has made by hand still goes in, though the pair data never has it`() {
+        // Review of #490: the trusted-fix check asked only about the word without the first letter.
+        // No word pair data at all, so the split is never a pair the data has (the reviewer's case).
+        val lexicon = Lexicon.build(mapOf("a" to 1000L, "count" to 200L, "account" to 200L))
+        val corrector = Corrector(lexicon, TestData.geometry("en"))
+        corrector.personal = PersonalModel("en").apply { repeat(3) { learnFix("acount", "a count") } }
+        assertAuto(corrector, "a count", "acount")
+    }
+
+    @Test
     fun `the cases of #403 and #444 stay as they were`() {
         assertAuto(ru, "коррекция", "корекция", BigramModel.START)
         assertAuto(ru, "коллекция", "колекция")
