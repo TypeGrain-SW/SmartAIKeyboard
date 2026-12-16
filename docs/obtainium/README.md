@@ -5,7 +5,7 @@
 ## What Obtainium sees
 
 - Each `v*` release (`release.yml`) has one phone APK, `typegrain-<version>.apk`, in lower case, and its `typegrain-<version>.apk.sha256sum`. Obtainium takes only `.apk` (and APK container) files, so the checksum is never offered.
-- The APK filter `^typegrain-[0-9][0-9A-Za-z.-]*\.apk$` takes exactly that APK. Obtainium's filter is case-sensitive, so it never takes `Typegrain-<version>.apk`: the old app id's releases and the bridge (`bridge-release.yml`, #456) keep that name. `release.yml` publishes each release as a draft first, counts the files GitHub lists for it, and makes it public only when the filter takes exactly the one APK; `bridge-release.yml` fails when the filter would take the bridge.
+- The APK filter `^typegrain-[0-9][0-9A-Za-z.-]*\.apk$` takes exactly that APK. Obtainium's filter is case-sensitive, so it never takes `Typegrain-<version>.apk`: the old app id's releases and the bridge (`bridge-release.yml`, #456) keep that name. `release.yml` publishes each release as a draft first and works on it by its release id: it deletes leftover drafts of the same tag (never a published release), counts the files GitHub lists for the new draft, and makes it public only when the filter takes exactly the one APK; a failed run deletes its draft. `bridge-release.yml` fails when the filter would take the bridge.
 - `native-llm-N` releases (`native-llm.yml`) are pre-releases with no APK at all. Dev builds (`dev-build.yml`, `tools/dev_release.sh`, `tools/publish_dev.sh`) go to the separate, private debug repository, never to this one.
 - The tag `vX.Y.Z` is the version: `release.yml` builds `versionName` X.Y.Z from it and checks it in the APK. A tag with a suffix (`v1.2.3-beta.1`) is published as a GitHub pre-release, which Obtainium skips unless **Include prereleases** is on.
 - Every release is signed with our own key (#454), the same key as the Play build, so an Obtainium install, an APK install and a Play install update one another.
@@ -13,6 +13,8 @@
 - The limit: Typegrain knows Obtainium only as the app Android recorded as its installer. A Typegrain installed from an APK file and then tracked by Obtainium keeps its own updater until Obtainium installs an update with its standard installer. One that Obtainium installs through Shizuku or root, which record another installer (Play, or the shell), keeps its own updater for good.
 
 **Without the filter** (a user who adds the repository by hand with default settings), Obtainium takes the newest release by date that has an APK. The bridge is the old app id, so Obtainium would offer it and then refuse it (package id mismatch) until the next release of the new id. Publish a new-id release soon after the bridge, and submit this entry only after that.
+
+**The draft flow has not run yet** (the signing secrets were not set up when it was written). Make the first release after the setup a throwaway pre-release: push the tag `v0.0.1-rc.1` (not `v0.0.0-rc.1`, whose versionCode would be 0, which Android documents as invalid) and check that the run publishes one pre-release with `typegrain-0.0.1-rc.1.apk` and its `.sha256sum`, that no draft is left on the Releases page, and that the pre-release did not become Latest. Then delete that release and its tag at once. The in-app updater never offers it (its version is lower than any real one), but Obtainium with **Include prereleases** on offers any newer-dated release whose version differs, so do this before Typegrain is in Obtainium's list.
 
 ## The entry
 

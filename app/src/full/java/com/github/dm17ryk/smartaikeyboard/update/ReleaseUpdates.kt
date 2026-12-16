@@ -88,13 +88,17 @@ object ReleaseUpdates {
     }
 
     /**
-     * Obtainium took over an install this updater served before (#457): the offer an earlier check
-     * kept, and its notification, go. Nothing to do, and no call to Android, when no offer is kept.
+     * Obtainium took over an install this updater served before (#457): what an earlier check left
+     * goes, as when Beta versions is turned off ([setBetas]): the kept offer, its "found" line, the tag
+     * it was announced for, and its notification. Nothing to do, and no call to Android, when no offer
+     * is kept.
      */
     private fun standDown(context: Context) {
         val prefs = UpdatePrefs(context)
-        if (prefs.offer == null) return
+        val kept = prefs.offer ?: return
         prefs.offer = null
+        if (prefs.status?.let { it.kind == UpdateStatus.Kind.FOUND && it.detail == kept.version.toString() } == true) prefs.status = null
+        prefs.notifiedTag = ""
         UpdateNotice.cancel(context)
     }
 

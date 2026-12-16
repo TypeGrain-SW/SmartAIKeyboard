@@ -197,7 +197,12 @@ jobs:
           fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
+      # A draft first, addressed by its release id from start to end (#457): Obtainium and the in-app
+      # updater skip drafts, so the release goes public only once the files GitHub attached to it are
+      # checked. Not run yet: the first release after the signing secrets are set up is the throwaway
+      # pre-release v0.0.1-rc.1 that tries this flow (docs/obtainium/README.md).
       - name: Publish release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -205,25 +210,62 @@ jobs:
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
           # The install guide for friends (#337), in English, Russian and Hebrew.
           GUIDE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.repository.default_branch }}/docs/install-guide
-        # --notes goes above the notes GitHub generates from the merged pull requests.
         run: |
+          # The default shell is bash -e without pipefail: a failed listing below must fail the step.
+          set -o pipefail
+          repo="repos/$GITHUB_REPOSITORY"
           install="**How to install:** download $APK below, open it on the phone, then follow the install guide: [English]($GUIDE.md) · [Русский]($GUIDE.ru.md) · [עברית]($GUIDE.he.md). A newer APK installs over the old one: no need to uninstall."
           # GitHub shows an obtainium:// address as text, not as a link: written out to open or copy (#457).
           obtainium="**With Obtainium:** open \`obtainium://add/$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` on the phone, or add \`$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` in Obtainium. It installs $APK and its updates; APK filter \`$OBTAINIUM_FILTER\`, and Include prereleases for betas."
-          # A draft first: Obtainium and the in-app updater skip drafts, so the release goes public only
-          # once the files attached to it are checked.
-          gh release create "$TAG" "$APK" "$APK.sha256sum" \
-            --draft --verify-tag --generate-notes --notes "$install"$'\n\n'"$obtainium" --title "Typegrain $TAG" \
-            ${PRERELEASE:+--prerelease}
+
+          # The tag must exist (gh's --verify-tag): GitHub would otherwise make one from the default branch.
+          gh api "$repo/git/ref/tags/$TAG" --silent
+          # Drafts for this tag left by an earlier run that failed go first. Only drafts: a published
+          # release is never deleted (and one for this tag makes the create below fail).
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[] | select(.draft) | "\(.id)\t\(.tag_name)"' |
+            while IFS=$'\t' read -r id tag; do
+              if [[ "$tag" == "$TAG" ]]; then
+                echo "Deleting the leftover draft $id of $TAG"
+                gh api --method DELETE "$repo/releases/$id" --silent
+              fi
+            done
+
+          # The draft. body goes above the notes GitHub generates from the merged pull requests
+          # (generate_release_notes, as gh's --generate-notes). prerelease as before: true for a tag with
+          # a suffix. make_latest is left to GitHub's default, as gh release create left it: a release
+          # becomes the latest when it is published, a pre-release never does.
+          release=$(gh api --method POST "$repo/releases" \
+            -f tag_name="$TAG" -f name="Typegrain $TAG" -f body="$install"$'\n\n'"$obtainium" \
+            -F draft=true -F prerelease="${PRERELEASE:-false}" -F generate_release_notes=true)
+          id=$(jq -r .id <<< "$release")
+          upload=$(jq -r .upload_url <<< "$release")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          for file in "$APK" "$APK.sha256sum"; do
+            gh api --method POST "${upload%%\{*}?name=$file" -H "Content-Type: application/octet-stream" --input "$file" --silent
+          done
+
           # Exactly one file attached to the release is Obtainium's (#457): counted in GitHub's own list
-          # of the release's files, so a file attached any other way counts too.
-          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          # of this release's files, so a file attached any other way counts too.
+          assets=$(gh api "$repo/releases/$id/assets?per_page=100" --paginate --jq '.[].name')
           matches=$(grep -cE "$OBTAINIUM_FILTER" <<< "$assets" || true)
           if [[ "$matches" != 1 ]]; then
-            echo "::error::$matches files of the draft release $TAG match Obtainium's APK filter $OBTAINIUM_FILTER, not exactly one: $(tr '\n' ' ' <<< "$assets")"
+            echo "::error::$matches files of the draft release $id ($TAG) match Obtainium's APK filter $OBTAINIUM_FILTER, not exactly one: $(tr '\n' ' ' <<< "$assets")"
             exit 1
           fi
-          gh release edit "$TAG" --draft=false
+          gh api --method PATCH "$repo/releases/$id" -F draft=false --silent
+
+      # A failed publish leaves no draft behind: deleted by its id, and only while it is still a draft.
+      - name: Remove the draft of a failed release
+        if: failure() && steps.publish.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.publish.outputs.id }}
+        run: |
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .draft) || exit 0
+          if [[ "$draft" == true ]]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --silent
+            echo "Deleted the draft release $RELEASE_ID"
+          fi
 
       - name: Remove the keystore
         if: always()

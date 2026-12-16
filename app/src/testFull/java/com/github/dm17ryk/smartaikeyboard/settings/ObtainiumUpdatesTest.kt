@@ -122,7 +122,7 @@ class ObtainiumUpdatesTest {
     }
 
     @Test
-    fun `an offer found before Obtainium took over goes, with its notification`() {
+    fun `an offer found before Obtainium took over goes, with its found line, its tag and its notification`() {
         // An APK-file install found 9.9.9 and said so; then Obtainium updated the keyboard.
         shadowOf(app as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val offer = UpdateOffer(
@@ -133,7 +133,10 @@ class ObtainiumUpdatesTest {
             checksum = ReleaseAsset(2, "typegrain-9.9.9.apk.sha256sum", 1),
             prerelease = false,
         )
-        UpdatePrefs(app).offer = offer
+        val prefs = UpdatePrefs(app)
+        prefs.offer = offer
+        prefs.status = UpdateStatus(UpdateStatus.Kind.FOUND, 1L, "9.9.9")
+        prefs.notifiedTag = "v9.9.9"
         UpdateNotice.show(app, offer)
         val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
         assertEquals(1, notifications.allNotifications.size)
@@ -141,8 +144,27 @@ class ObtainiumUpdatesTest {
         InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
         ReleaseUpdates.onKeyboardHidden(app)
 
-        assertNull(UpdatePrefs(app).offer)
+        assertNull(prefs.offer)
+        assertNull(prefs.status)
+        assertEquals("", prefs.notifiedTag)
         assertEquals(0, notifications.allNotifications.size)
         assertNull(UpdateWork.running)
+    }
+
+    @Test
+    fun `an install by Obtainium keeps a result that is not a found version`() {
+        // Only the found line of the dropped offer goes; an older result of another kind stays.
+        val prefs = UpdatePrefs(app)
+        prefs.offer = UpdateOffer(
+            version = Version.parse("9.9.9")!!, tag = "v9.9.9", notes = "",
+            apk = ReleaseAsset(1, "typegrain-9.9.9.apk", 1), checksum = ReleaseAsset(2, "typegrain-9.9.9.apk.sha256sum", 1),
+        )
+        prefs.status = UpdateStatus(UpdateStatus.Kind.DOWNLOAD_FAILED, 1L, "timeout")
+
+        InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
+        ReleaseUpdates.onKeyboardHidden(app)
+
+        assertNull(prefs.offer)
+        assertEquals(UpdateStatus.Kind.DOWNLOAD_FAILED, prefs.status?.kind)
     }
 }
