@@ -27,21 +27,28 @@ object TestData {
     private val charModels = HashMap<String, CharModel>()
     private val bigramModels = HashMap<String, BigramModel>()
 
+    /** The app's assets folder. */
+    val assetsDir: File = File(moduleDir, "src/main/assets")
+
+    /** The bundled language [lang] read the way the app reads it (#476): an [AssetSource] over [assetsDir]. */
+    fun source(lang: String): LanguageSource =
+        AssetSource(lang, list = { folder -> File(assetsDir, folder).list() }, openAsset = { path -> File(assetsDir, path).inputStream() })
+
+    /** A file of [lang] the tests need; fails when the language has none. */
+    private fun required(lang: String, entry: LanguageEntry) =
+        source(lang).open(entry) ?: error("the bundled language '$lang' has no $entry")
+
     /** The app's dictionary of [lang], without its known misspellings (as the app loads it). */
     fun lexicon(lang: String): Lexicon = lexicons.getOrPut(lang) {
-        File(moduleDir, "src/main/assets/dict/$lang.txt").bufferedReader(Charsets.UTF_8)
-            .use { Lexicon.load(it, misspellings(lang).words) }
+        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words) }
     }
 
     /** The app's misspellings table of [lang] (assets/misspell); empty for a language without one. */
-    fun misspellings(lang: String): Misspellings {
-        val file = File(moduleDir, "src/main/assets/misspell/$lang.txt")
-        return if (file.isFile) file.bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) } else Misspellings.EMPTY
-    }
+    fun misspellings(lang: String): Misspellings =
+        source(lang).open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
 
     /** The app's dictionary of [lang] as the file has it, misspellings included. */
-    fun rawLexicon(lang: String): Lexicon =
-        File(moduleDir, "src/main/assets/dict/$lang.txt").bufferedReader(Charsets.UTF_8).use { Lexicon.load(it) }
+    fun rawLexicon(lang: String): Lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it) }
 
     /** Letter rows of the layout (the first row of every layout holds the digits and is skipped). */
     fun letterRows(lang: String): List<List<String>> = letterRows(File(moduleDir, "src/main/res/xml/${layoutFiles.getValue(lang)}"))
@@ -76,16 +83,16 @@ object TestData {
     fun geometry(lang: String): KeyGeometry = KeyGeometry(letterRows(lang), shiftKey(lang))
 
     fun bigrams(lang: String): BigramModel = bigramModels.getOrPut(lang) {
-        File(moduleDir, "src/main/assets/dict/$lang.bigrams.txt").bufferedReader(Charsets.UTF_8)
-            .use { BigramModel.load(it, lexicon(lang)) }
+        required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon(lang)) }
     }
 
     /** The app's abbreviation list of [lang] (assets/abbrev). */
     fun abbreviations(lang: String): Abbreviations =
-        File(moduleDir, "src/main/assets/abbrev/$lang.txt").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
+        required(lang, LanguageEntry.ABBREVIATIONS).use { Abbreviations.load(it) }
 
     /** The app's proper-noun list of [lang] (assets/names, #370); empty for a language without one. */
-    fun properNouns(lang: String): ProperNouns = properNouns(File(moduleDir, "src/main/assets/names/$lang.txt"))
+    fun properNouns(lang: String): ProperNouns =
+        source(lang).open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
 
     /** A proper-noun list file in the app's format; empty when there is none. */
     fun properNouns(file: File): ProperNouns =
@@ -100,7 +107,7 @@ object TestData {
         names: ProperNouns = if (withNames) properNouns(lang) else ProperNouns.EMPTY,
     ): Corrector =
         Languages.buildCorrector(
-            lang, lexicon(lang), letterRows(lang), shiftKey(lang), config,
+            source(lang).rules, lexicon(lang), letterRows(lang), shiftKey(lang), config,
             charModels.getOrPut(lang) { Languages.charModel(lexicon(lang), misspellings(lang)) },
             if (withContext) bigrams(lang) else null,
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,

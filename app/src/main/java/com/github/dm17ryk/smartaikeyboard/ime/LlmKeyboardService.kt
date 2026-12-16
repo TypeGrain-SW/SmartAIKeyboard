@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiHints
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -2174,13 +2175,12 @@ class LlmKeyboardService : InputMethodService() {
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
 
-    /** Phrase lists per language (assets/phrases), loaded on first use. */
+    /** Phrase lists per language (its source's phrases, #476), loaded on first use. */
     private val phrases = java.util.concurrent.ConcurrentHashMap<String, Phrases>()
 
     private fun phrasesFor(lang: String): Phrases = phrases.getOrPut(lang) {
         try {
-            if ("$lang.txt" !in assets.list(PHRASES_DIR).orEmpty()) Phrases.EMPTY
-            else assets.open("$PHRASES_DIR/$lang.txt").bufferedReader(Charsets.UTF_8).use { Phrases.load(it) }
+            BuiltInLanguages.source(assets, lang).open(LanguageEntry.PHRASES)?.use { Phrases.load(it) } ?: Phrases.EMPTY
         } catch (e: java.io.IOException) {
             android.util.Log.w(TAG, "cannot read the phrase list of $lang", e)
             Phrases.EMPTY
@@ -2200,7 +2200,7 @@ class LlmKeyboardService : InputMethodService() {
 
     // ------------------------------------------------------------------ emoji suggestions (#42)
 
-    /** Emoji lists per language (assets/emoji), loaded on first use. */
+    /** Emoji lists per language (its source's emoji words, #476), loaded on first use. */
     private val emojiHints = java.util.concurrent.ConcurrentHashMap<String, EmojiHints>()
 
     /** The user's switch (Settings > Autocorrect > Emoji suggestions), read with the other typing settings. */
@@ -2208,8 +2208,7 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun emojiHintsFor(lang: String): EmojiHints = emojiHints.getOrPut(lang) {
         try {
-            if ("$lang.txt" !in assets.list(EMOJI_DIR).orEmpty()) EmojiHints.EMPTY
-            else assets.open("$EMOJI_DIR/$lang.txt").bufferedReader(Charsets.UTF_8).use { EmojiHints.load(it) }
+            BuiltInLanguages.source(assets, lang).open(LanguageEntry.EMOJI)?.use { EmojiHints.load(it) } ?: EmojiHints.EMPTY
         } catch (e: java.io.IOException) {
             android.util.Log.w(TAG, "cannot read the emoji list of $lang", e)
             EmojiHints.EMPTY
@@ -3619,10 +3618,6 @@ class LlmKeyboardService : InputMethodService() {
         private const val FIELD_TEXT_CHARS = 4000
         /** The field is read this long after its last change. */
         private const val SNAPSHOT_DELAY_MS = 150L
-        /** Emoji suggestion lists: assets/emoji/<lang>.txt. */
-        private const val EMOJI_DIR = "emoji"
-        /** Phrase suggestion lists: assets/phrases/<lang>.txt. */
-        private const val PHRASES_DIR = "phrases"
         /** The direction of an emoticon swap (#288), as the debug log names it. */
         private const val TO_EMOJI = "to_emoji"
         private const val TO_TEXT = "to_text"

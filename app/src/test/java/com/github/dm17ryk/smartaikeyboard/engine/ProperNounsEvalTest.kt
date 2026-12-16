@@ -41,8 +41,8 @@ class ProperNounsEvalTest {
         val names = TestData.properNouns(File(dir, "names.txt"))
         return Triple(
             File(dir, "sentences.txt"),
-            Languages.buildCorrector(code, lexicon, rows, shift),
-            Languages.buildCorrector(code, lexicon, rows, shift, properNouns = names),
+            Languages.buildCorrector(LanguageRules.builtIn(code), lexicon, rows, shift),
+            Languages.buildCorrector(LanguageRules.builtIn(code), lexicon, rows, shift, properNouns = names),
         )
     }
 
