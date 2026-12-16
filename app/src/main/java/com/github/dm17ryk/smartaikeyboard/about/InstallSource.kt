@@ -70,8 +70,10 @@ object InstallSource {
     /** This app's installers as Android recorded them; null when Android does not tell. */
     fun read(context: Context): Installers? = forTests ?: known ?: query(context)?.also { known = it }
 
+    /** What Android recorded, asked each time (no cache, so tests reach both Android paths). */
+    @VisibleForTesting
     @Suppress("DEPRECATION")
-    private fun query(context: Context): Installers? = try {
+    internal fun query(context: Context): Installers? = try {
         val pm = context.packageManager
         val pkg = context.packageName
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

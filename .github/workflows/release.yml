@@ -195,14 +195,6 @@ jobs:
           if [[ "$package" != com.typegrain.keyboard || "$name" != "$VERSION" ]]; then
             echo "::error::The APK is $package versionName $name, not com.typegrain.keyboard versionName $VERSION (the tag)"; exit 1
           fi
-          # Exactly one file of the release is Obtainium's.
-          matches=0
-          for file in "$apk" "$apk.sha256sum"; do
-            if [[ "$file" =~ $OBTAINIUM_FILTER ]]; then matches=$((matches + 1)); fi
-          done
-          if (( matches != 1 )); then
-            echo "::error::$matches files of the release match Obtainium's APK filter $OBTAINIUM_FILTER, not exactly one"; exit 1
-          fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
@@ -218,9 +210,20 @@ jobs:
           install="**How to install:** download $APK below, open it on the phone, then follow the install guide: [English]($GUIDE.md) · [Русский]($GUIDE.ru.md) · [עברית]($GUIDE.he.md). A newer APK installs over the old one: no need to uninstall."
           # GitHub shows an obtainium:// address as text, not as a link: written out to open or copy (#457).
           obtainium="**With Obtainium:** open \`obtainium://add/$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` on the phone, or add \`$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` in Obtainium. It installs $APK and its updates; APK filter \`$OBTAINIUM_FILTER\`, and Include prereleases for betas."
+          # A draft first: Obtainium and the in-app updater skip drafts, so the release goes public only
+          # once the files attached to it are checked.
           gh release create "$TAG" "$APK" "$APK.sha256sum" \
-            --verify-tag --generate-notes --notes "$install"$'\n\n'"$obtainium" --title "Typegrain $TAG" \
+            --draft --verify-tag --generate-notes --notes "$install"$'\n\n'"$obtainium" --title "Typegrain $TAG" \
             ${PRERELEASE:+--prerelease}
+          # Exactly one file attached to the release is Obtainium's (#457): counted in GitHub's own list
+          # of the release's files, so a file attached any other way counts too.
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          matches=$(grep -cE "$OBTAINIUM_FILTER" <<< "$assets" || true)
+          if [[ "$matches" != 1 ]]; then
+            echo "::error::$matches files of the draft release $TAG match Obtainium's APK filter $OBTAINIUM_FILTER, not exactly one: $(tr '\n' ' ' <<< "$assets")"
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false
 
       - name: Remove the keystore
         if: always()

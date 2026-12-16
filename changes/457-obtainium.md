@@ -10,6 +10,7 @@ Test:
 - Install Typegrain with Obtainium from https://github.com/TypeGrain-SW/SmartAIKeyboard, then open Settings > About.
 - Check that About says Installed from Obtainium and Updates says they come through Obtainium, with no Check for updates button.
 - Install the APK from Releases by hand instead: About shows Check for updates as before.
+- On that hand-installed phone, let Obtainium install the next update: Typegrain's own "new version" notification, if any, goes the next time the keyboard closes.
 
 Watch for:
 - Obtainium offering a file other than typegrain-<version>.apk, or the old app's release.

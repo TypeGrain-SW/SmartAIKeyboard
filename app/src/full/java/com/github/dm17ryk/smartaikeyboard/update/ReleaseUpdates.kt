@@ -66,30 +66,52 @@ object ReleaseUpdates {
     @Volatile
     var installedForTests: Version? = null
 
+    /** In place of GitHub's answer to the releases list (its code and body), for tests only: no network. */
+    @VisibleForTesting
+    @Volatile
+    var releasesForTests: (() -> Pair<Int, String>)? = null
+
     /** This build's version, from its version name (release.yml: the tag without its "v"). */
     fun installedVersion(): Version? = installedForTests ?: Version.parse(BuildConfig.VERSION_NAME)
 
     /**
      * Called when the keyboard hides: asks GitHub when a day has passed since the last check. Through
-     * [UpdateWork], so an About page on the screen shows it and its result.
+     * [UpdateWork], so an About page on the screen shows it and its result. Never for an install by
+     * Obtainium, which checks for itself (#457).
      */
     fun onKeyboardHidden(context: Context) {
         if (!enabled) return
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return standDown(app)
         if (!UpdateThrottle.due(System.currentTimeMillis(), UpdatePrefs(app).lastCheckAt)) return
-        if (route(app) != UpdateRoute.SELF) return // Obtainium checks for itself (#457)
         UpdateWork.start(UpdateWork.Kind.CHECK) { check(app, manual = false) }
     }
 
-    /** About's Check for updates: asks at once. False when a check or download already runs. */
+    /**
+     * Obtainium took over an install this updater served before (#457): the offer an earlier check
+     * kept, and its notification, go. Nothing to do, and no call to Android, when no offer is kept.
+     */
+    private fun standDown(context: Context) {
+        val prefs = UpdatePrefs(context)
+        if (prefs.offer == null) return
+        prefs.offer = null
+        UpdateNotice.cancel(context)
+    }
+
+    /** About's Check for updates: asks at once. False when a check or download already runs, or Obtainium updates this install. */
     fun checkNow(context: Context): Boolean {
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return false
         return UpdateWork.start(UpdateWork.Kind.CHECK) { check(app, manual = true) }
     }
 
-    /** About's Download and install, until the APK went to Android or failed. False when something already runs. */
+    /**
+     * About's Download and install, until the APK went to Android or failed. False when something
+     * already runs, or Obtainium updates this install.
+     */
     fun installNow(context: Context): Boolean {
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return false
         return UpdateWork.start(UpdateWork.Kind.DOWNLOAD) { install(app) }
     }
 
@@ -147,7 +169,7 @@ object ReleaseUpdates {
             return
         }
         try {
-            val (code, text) = GithubHttp(token = null).request("GET", RELEASES)
+            val (code, text) = releasesForTests?.invoke() ?: GithubHttp(token = null).request("GET", RELEASES)
             if (code != 200) {
                 prefs.status = UpdateStatus(UpdateStatus.Kind.CHECK_FAILED, now, "GitHub answered $code")
                 logCheck(context, "error", "code" to code, "manual" to manual)

@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
@@ -10,9 +13,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.about.InstallSource
 import com.github.dm17ryk.smartaikeyboard.about.Installers
+import com.github.dm17ryk.smartaikeyboard.update.ReleaseAsset
 import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
+import com.github.dm17ryk.smartaikeyboard.update.UpdateNotice
+import com.github.dm17ryk.smartaikeyboard.update.UpdateOffer
 import com.github.dm17ryk.smartaikeyboard.update.UpdatePrefs
+import com.github.dm17ryk.smartaikeyboard.update.UpdateStatus
 import com.github.dm17ryk.smartaikeyboard.update.UpdateWork
+import com.github.dm17ryk.smartaikeyboard.update.Version
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +44,9 @@ class ObtainiumUpdatesTest {
     @Before
     fun setUp() {
         ReleaseUpdates.enabledForTests = true
+        ReleaseUpdates.installedForTests = Version.parse("1.0.0")
+        // No network: GitHub's list holds no release.
+        ReleaseUpdates.releasesForTests = { 200 to "[]" }
         FirstRunHelp.step(app).markShown()
     }
 
@@ -43,6 +54,8 @@ class ObtainiumUpdatesTest {
     fun tearDown() {
         UpdateWork.drain()
         ReleaseUpdates.enabledForTests = null
+        ReleaseUpdates.installedForTests = null
+        ReleaseUpdates.releasesForTests = null
         InstallSource.forTests = null
     }
 
@@ -86,5 +99,50 @@ class ObtainiumUpdatesTest {
         ReleaseUpdates.onKeyboardHidden(app)
         assertNull(UpdateWork.running)
         assertEquals(0L, UpdatePrefs(app).lastCheckAt)
+    }
+
+    @Test
+    fun `the daily check runs for an install from an APK file`() {
+        // The positive control of the test above: the same call checks when the keyboard updates itself.
+        InstallSource.forTests = Installers("com.google.android.packageinstaller", "com.android.chrome")
+        ReleaseUpdates.onKeyboardHidden(app)
+        UpdateWork.drain()
+        val prefs = UpdatePrefs(app)
+        assertTrue(prefs.lastCheckAt > 0)
+        assertEquals(UpdateStatus.Kind.UP_TO_DATE, prefs.status?.kind)
+    }
+
+    @Test
+    fun `Check for updates and Download and install do nothing for an install by Obtainium`() {
+        InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
+        assertFalse(ReleaseUpdates.checkNow(app))
+        assertFalse(ReleaseUpdates.installNow(app))
+        assertNull(UpdateWork.running)
+        assertEquals(0L, UpdatePrefs(app).lastCheckAt)
+    }
+
+    @Test
+    fun `an offer found before Obtainium took over goes, with its notification`() {
+        // An APK-file install found 9.9.9 and said so; then Obtainium updated the keyboard.
+        shadowOf(app as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val offer = UpdateOffer(
+            version = Version.parse("9.9.9")!!,
+            tag = "v9.9.9",
+            notes = "",
+            apk = ReleaseAsset(1, "typegrain-9.9.9.apk", 1),
+            checksum = ReleaseAsset(2, "typegrain-9.9.9.apk.sha256sum", 1),
+            prerelease = false,
+        )
+        UpdatePrefs(app).offer = offer
+        UpdateNotice.show(app, offer)
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertEquals(1, notifications.allNotifications.size)
+
+        InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
+        ReleaseUpdates.onKeyboardHidden(app)
+
+        assertNull(UpdatePrefs(app).offer)
+        assertEquals(0, notifications.allNotifications.size)
+        assertNull(UpdateWork.running)
     }
 }
