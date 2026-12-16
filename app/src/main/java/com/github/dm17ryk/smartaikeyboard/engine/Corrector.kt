@@ -376,9 +376,17 @@ class Corrector(
     /** Grows with every change below that can change a result of [correct]. */
     private val changes = AtomicLong()
 
-    /** What was learned about this user (their words, typos, touches); null = defaults only. It learns none of [blocked]. */
+    /**
+     * What was learned about this user (their words, typos, touches); null = defaults only. It learns
+     * none of [blocked], and letters as confused only on neighbouring keys of this keyboard ([areNeighbourKeys], #475).
+     */
     @Volatile var personal: PersonalModel? = null
-        set(value) { field = value; value?.blocked = blocked; changes.incrementAndGet() }
+        set(value) {
+            field = value
+            value?.blocked = blocked
+            value?.useKeys(isNeighbourKey)
+            changes.incrementAndGet()
+        }
 
     /** False: [personal] keeps learning but is not used for suggestions or corrections. */
     @Volatile var usePersonal: Boolean = true
@@ -529,6 +537,19 @@ class Corrector(
     fun stretchedBase(word: String): String? =
         if (abbreviations.isAbbreviation(word)) null
         else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+
+    /** Whether the built-in dictionary has [word], whatever the user's own words are. */
+    fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
+
+    /**
+     * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
+     * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
+     * letter and its usual form). The personal model learns only these as confused (#475).
+     */
+    fun areNeighbourKeys(a: Char, b: Char): Boolean = isNeighbourKey(a, b)
+
+    /** [areNeighbourKeys] holding only [geometry], not this corrector ([personal] keeps it). */
+    private val isNeighbourKey: (Char, Char) -> Boolean = neighbourKeys(geometry)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -2126,6 +2147,15 @@ class Corrector(
          * key after next is 2.0 away.
          */
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
+
+        /**
+         * [areNeighbourKeys] for the keys of [geometry] alone. The personal model keeps this test, and a
+         * model outlives its corrector when the user switches languages, so it must not hold the corrector.
+         */
+        private fun neighbourKeys(geometry: KeyGeometry): (Char, Char) -> Boolean = { a, b ->
+            a != b && (EQUIVALENT[a] == b || EQUIVALENT[b] == a ||
+                (geometry.distance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
+        }
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
         private const val TABLE_CHARS = 0x600
