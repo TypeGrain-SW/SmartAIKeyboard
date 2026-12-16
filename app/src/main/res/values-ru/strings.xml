@@ -384,4 +384,30 @@
     <string name="rim_glossy">Глянцевый</string>
     <string name="rim_matte">Матовый</string>
     <string name="rim_worn">Старый</string>
+
+    <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
+    <string name="move_title">Typegrain переезжает на новое имя</string>
+    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новый Typegrain сейчас: сохранённые и выученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить это старое.</string>
+    <string name="move_button">Переехать</string>
+    <string name="move_downloading">Скачиваю и проверяю новый Typegrain…</string>
+    <string name="move_installing">Установите новый Typegrain, когда Android попросит.</string>
+    <string name="move_handing_over">Новый Typegrain установлен. Переношу слова и настройки…</string>
+    <string name="move_handed_over">Слова и настройки перенесены в новый Typegrain. Он попросит удалить это старое приложение.</string>
+    <string name="move_failed">Переезд остановился: %1$s Нажмите «Переехать», чтобы попробовать снова.</string>
+    <string name="move_failed_not_found">новый Typegrain для установки не найден.</string>
+    <string name="move_failed_check">скачанное приложение не прошло проверку и удалено.</string>
+    <string name="move_failed_download">скачать не удалось (%1$s).</string>
+    <string name="move_failed_install">Android его не установил (%1$s).</string>
+    <string name="move_failed_hand_over">слова и настройки не удалось передать (%1$s).</string>
+    <string name="move_failed_no_pins">эта версия не может проверить новое приложение.</string>
+    <string name="move_failed_signer">Typegrain под новым именем подписан не ключом Typegrain, поэтому ему ничего не передано. Сначала удалите это приложение.</string>
+    <string name="move_failed_not_taken">новый Typegrain не принял слова и настройки.</string>
+    <string name="move_already_moved">Новый Typegrain уже получил ваши слова и настройки при прошлом переезде, поэтому они не скопированы повторно. Слова, набранные здесь с тех пор, остаются здесь.</string>
+    <string name="move_new_app_in_use">В новом Typegrain уже есть свои слова, поэтому поверх них ничего не скопировано. Чтобы всё же переехать, очистите хранилище нового Typegrain в настройках Android и нажмите «Переехать».</string>
+    <string name="move_notice_text">Нажмите, чтобы перенести слова и настройки в новый Typegrain</string>
+    <string name="move_done">Слова и настройки перенесены. Теперь включите клавиатуру нового Typegrain.</string>
+    <string name="move_in_failed">Не удалось перенести слова и настройки старого Typegrain. Нажмите «Переехать» в старом приложении, чтобы попробовать снова.</string>
+    <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
+    <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
+    <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
 </resources>

@@ -1,8 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard
 
+import android.Manifest
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -62,6 +64,16 @@ class PlayBuildTest {
         assertFalse(Distribution.DEBUG_MODE)
         assertFalse(BuildConfig.RELEASE_UPDATES)
         assertFalse(BuildConfig.DEBUG)
+    }
+
+    @Test
+    fun `the Play build asks for no package permission`() {
+        // Neither installs nor removes apps (#335, #456): tools/check_play_build.py checks the APK too.
+        @Suppress("DEPRECATION")
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
+        assertTrue("no permission read: $asked", Manifest.permission.INTERNET in asked)
+        assertFalse(Manifest.permission.REQUEST_INSTALL_PACKAGES in asked)
+        assertFalse(Manifest.permission.REQUEST_DELETE_PACKAGES in asked)
     }
 
     @Test

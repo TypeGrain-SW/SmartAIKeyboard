@@ -9,6 +9,7 @@
    typed in Fix & style (#328). The release updater's state (its last check, the version it found and
    Beta versions) stays on this phone too (#363); only builds with the updater write it. The user's
    Never suggest words (#45) stay too, like the saved words: only the backup file the user makes has them.
+   So do the move to the new application id's backup (it holds the words) and its state (#456).
    Settings (theme, look, typing options, recent emoji) are still backed up and transferred.
    Keep this list in sync with backup_rules.xml (BackupRulesTest checks both).
 -->
@@ -34,6 +35,8 @@
         <exclude domain="sharedpref" path="own_instructions.xml" />
         <exclude domain="sharedpref" path="release_updates.xml" />
         <exclude domain="sharedpref" path="never_suggest.xml" />
+        <exclude domain="file" path="move" />
+        <exclude domain="sharedpref" path="app_move.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="userdict" />
@@ -56,5 +59,7 @@
         <exclude domain="sharedpref" path="own_instructions.xml" />
         <exclude domain="sharedpref" path="release_updates.xml" />
         <exclude domain="sharedpref" path="never_suggest.xml" />
+        <exclude domain="file" path="move" />
+        <exclude domain="sharedpref" path="app_move.xml" />
     </device-transfer>
 </data-extraction-rules>

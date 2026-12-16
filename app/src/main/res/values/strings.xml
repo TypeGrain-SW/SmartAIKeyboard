@@ -475,4 +475,30 @@
     <string name="rim_glossy">Glossy</string>
     <string name="rim_matte">Matte</string>
     <string name="rim_worn">Worn</string>
+
+    <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
+    <string name="move_title">Typegrain moves to its new name</string>
+    <string name="move_text">This is the last version of Typegrain under its old name. Move to the new Typegrain now: your saved and learned words, your Never suggest words and your settings go with you. Android asks you to install the new app, to turn its keyboard on, and then to remove this old one.</string>
+    <string name="move_button">Move now</string>
+    <string name="move_downloading">Downloading and checking the new Typegrain…</string>
+    <string name="move_installing">Install the new Typegrain when Android asks.</string>
+    <string name="move_handing_over">The new Typegrain is installed. Moving your words and settings…</string>
+    <string name="move_handed_over">Your words and settings went to the new Typegrain. It asks you to remove this old one.</string>
+    <string name="move_failed">The move stopped: %1$s Tap Move now to try again.</string>
+    <string name="move_failed_not_found">no new Typegrain was found to install.</string>
+    <string name="move_failed_check">the downloaded app did not pass its check, so it was deleted.</string>
+    <string name="move_failed_download">the download failed (%1$s).</string>
+    <string name="move_failed_install">Android did not install it (%1$s).</string>
+    <string name="move_failed_hand_over">the words and settings could not be handed over (%1$s).</string>
+    <string name="move_failed_no_pins">this version cannot check the new app.</string>
+    <string name="move_failed_signer">the Typegrain installed under the new name is not signed with Typegrain\'s own key, so nothing was handed to it. Remove that app first.</string>
+    <string name="move_failed_not_taken">the new Typegrain did not take your words and settings.</string>
+    <string name="move_already_moved">The new Typegrain already took your words and settings in an earlier move, so they were not copied over again. Words you typed here since then stay here.</string>
+    <string name="move_new_app_in_use">The new Typegrain already has words of its own, so nothing was copied over them. To move anyway, clear the new Typegrain\'s storage in Android\'s settings, then tap Move now.</string>
+    <string name="move_notice_text">Tap to move your words and settings to the new Typegrain</string>
+    <string name="move_done">Your words and settings moved. Now turn on the new Typegrain keyboard.</string>
+    <string name="move_in_failed">The words and settings of the old Typegrain could not be moved. Tap Move now in the old app to try again.</string>
+    <string name="move_in_already">This Typegrain already took the old app\'s words and settings, so they were not copied over again.</string>
+    <string name="move_in_has_words">This Typegrain already has words of its own, so the old app\'s words were not copied over them. To move them anyway, clear this app\'s storage in Android\'s settings, then tap Move now in the old app.</string>
+    <string name="move_remove_old">Now remove the old Typegrain: tap OK.</string>
 </resources>

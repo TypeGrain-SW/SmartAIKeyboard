@@ -32,6 +32,8 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
+import com.github.dm17ryk.smartaikeyboard.move.AppMove
+import com.github.dm17ryk.smartaikeyboard.move.MoveRole
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
@@ -92,6 +94,8 @@ enum class SettingsScreen(
     val neverSuggestWords: Boolean = false,
     /** The keyboard's look, saved before the page opens (instead of [mode]'s). */
     val style: KeyboardStyle? = null,
+    /** The build is the bridge (#456): home offers the move to the new app at its top. */
+    val moveCard: Boolean = false,
     /** The sign kept on the currency key (#41), saved before the page opens; null is Automatic. */
     val currencyKey: String? = null,
 ) {
@@ -99,6 +103,8 @@ enum class SettingsScreen(
     /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
     HOME_DEBUG("home_debug", null, debugMode = true),
     CRASH_CARD("crash_card", null, crash = true),
+    /** Home in the old id's last version, the bridge (#456): the move's card, Move now. */
+    MOVE_CARD("move_card", null, moveCard = true),
     HELP("help", SettingsPage.HELP),
     ABOUT("about", SettingsPage.ABOUT),
     /** About with a new version to install (#335): its card under the build info. */
@@ -234,8 +240,13 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             .putExtra(SettingsActivity.EXTRA_PAGE, case.screen.page?.name)
             .putExtra(SettingsActivity.EXTRA_HIGHLIGHT, case.screen.highlight?.key)
         // Destroyed after the image, also when it or a check fails (ActivityController is AutoCloseable).
-        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
-            draw(controller.setup().get())
+        if (case.screen.moveCard) AppMove.roleForTests = MoveRole.BRIDGE
+        try {
+            Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+                draw(controller.setup().get())
+            }
+        } finally {
+            AppMove.roleForTests = null
         }
         idle()
         CatalogScreens.clear()
@@ -337,7 +348,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             tag = "v0.2.0",
             notes = "## What's Changed\n* Release builds find, check and install new versions\n* Beta versions on About",
             apk = ReleaseAsset(1, "Typegrain-0.2.0.apk", 52_000_000),
-            checksum = ReleaseAsset(2, "Typegrain-0.2.0.apk.sha256", 85),
+            checksum = ReleaseAsset(2, "Typegrain-0.2.0.apk.sha256sum", 85),
         )
 
         /**
@@ -452,6 +463,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Home in Debug mode, Done and Send logs under the try field (#85): the phone, light, dark and Hebrew.
             val homeDebug = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.HOME_DEBUG, Device.PHONE, it) }
             // Dictionary & learning and Never suggest (#45): the phone, light, dark and Hebrew.
+            // The bridge's move card (#456): the phone, light, dark and Hebrew.
+            val move = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.MOVE_CARD, Device.PHONE, it) }
             val neverSuggest = listOf(SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             val own = setOf(
@@ -464,7 +477,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE,
             )
             // Backup and restore (#58): the phone, light, dark and Hebrew.
@@ -473,7 +486,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + autoSpace + backup + size + round + logsSent + homeDebug + neverSuggest + currency
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + autoSpace + backup + size + round + logsSent + homeDebug + neverSuggest + currency + move
         }
     }
 }

@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The check of a downloaded update against the `.sha256` file release.yml publishes next to its APK
+ * The check of a downloaded update against the `.sha256sum` file release.yml publishes next to its APK
  * (#335): `sha256sum` output, "<hash>  <file name>". The APK is installed only on [Verdict.OK].
  */
 object ApkChecksum {

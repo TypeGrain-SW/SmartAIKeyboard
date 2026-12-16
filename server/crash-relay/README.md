@@ -157,6 +157,12 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
 
   `url` is a path on the relay. With no build published, or no `DEV` binding, it is a `404`: a phone
   in Debug mode then falls back to the GitHub token, if it has one.
+- **One newest build per application id (#456).** `GET /v1/dev/latest` (`dev/latest.json`) is the old
+  id's, `com.github.dm17ryk.smartaikeyboard`: the installs made before the move read only that one, so
+  it only ever names old-id builds (at the end, the dev bridge). Any other id has
+  `GET /v1/dev/latest-<id>` (`dev/latest-<id>.json`), e.g. `/v1/dev/latest-com.typegrain.keyboard`.
+  `latest.json` also names the build's id (`"package"`), and the app never installs another id's
+  build. The build files share one numbering, so both live side by side under `dev/`.
 - **`GET /v1/dev/<versionCode>.apk`** streams the APK from R2 (`application/vnd.android.package-archive`,
   cached a year: a build never changes); **`GET /v1/dev/<versionCode>.apk.sha256`** its checksum line.
   Both answer an ETag, a `304` to a matching `If-None-Match`, and `HEAD`.
@@ -164,7 +170,7 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
   app checks the SHA-256 of `latest.json` before it installs. APK downloads are limited to 10 a
   minute per address (`DEV_LIMITER`, `429 rate_limited` with `Retry-After: 60`); the limiter gets a
   SHA-256 of the address, never the address, and nothing of a download is stored.
-- **Kept:** the 30 newest builds by versionCode, and always the one `latest.json` names. The daily
+- **Kept:** the 30 newest builds by versionCode, and always the ones the `latest` files name. The daily
   cron trigger deletes the APKs and checksums of older ones.
 
 ## Privacy

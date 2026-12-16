@@ -85,7 +85,7 @@ class UpdatePrefs(context: Context) {
         /** Named in SettingsReset, which every build has (the Play build has no updater, #180). */
         const val FILE = SettingsReset.RELEASE_UPDATES_FILE
         private const val KEY_LAST_CHECK = "last_check"
-        private const val KEY_BETAS = "betas"
+        private const val KEY_BETAS = SettingsReset.RELEASE_UPDATES_BETAS
         private const val KEY_NOTIFIED = "notified_tag"
         private const val KEY_TAG = "offer_tag"
         private const val KEY_NOTES = "offer_notes"

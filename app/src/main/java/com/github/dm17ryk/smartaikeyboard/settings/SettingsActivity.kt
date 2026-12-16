@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -23,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
@@ -255,6 +257,27 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // Back from Recents or another app: the page may have something new to show (a crash card).
         if (started) content?.onStart?.invoke()
         started = true
+    }
+
+    /**
+     * The move to the new application id (#456), in the full builds: the bridge hands its backup to the
+     * new app once that is installed; the new app asks to remove the old one.
+     */
+    override fun onResume() {
+        super.onResume()
+        Distribution.onSettingsResumed(this)
+    }
+
+    /**
+     * The bridge's hand-over (#456) is started with startActivityForResult, so that Android names the
+     * bridge to the new app (getCallingPackage), which the Activity Result API does not offer; its answer
+     * comes here. The registered contracts are dispatched by super first.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Distribution.onActivityResult(this, requestCode, resultCode)
     }
 
     override fun onStop() {

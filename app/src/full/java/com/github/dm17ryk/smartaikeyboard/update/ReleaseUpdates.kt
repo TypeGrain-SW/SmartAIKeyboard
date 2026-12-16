@@ -5,12 +5,13 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import java.io.File
 import java.io.IOException
 
 /**
  * Updates for release builds (#335): the signed APKs release.yml publishes to this public
- * repository's Releases, each with its `.sha256` next to it.
+ * repository's Releases, each with its `.sha256sum` next to it ([ReleaseChoice.CHECKSUM]).
  *
  * - Asks GitHub without a token or an account (the API allows 60 such requests an hour), at most
  *   once a day when the keyboard hides ([UpdateThrottle]), and whenever About's Check for updates
@@ -40,8 +41,11 @@ object ReleaseUpdates {
     private const val MAX_CHECKSUM_BYTES = 4 * 1024
     private const val APK_FILE = "release-update.apk"
 
-    /** Whether this build updates itself from the releases: BuildConfig.RELEASE_UPDATES. */
-    val enabled: Boolean get() = enabledForTests ?: BuildConfig.RELEASE_UPDATES
+    /**
+     * Whether this build updates itself from the releases: BuildConfig.RELEASE_UPDATES, and never the
+     * bridge (#456), the old id's last release, which moves to the new app instead.
+     */
+    val enabled: Boolean get() = enabledForTests ?: (BuildConfig.RELEASE_UPDATES && !AppMove.isBridge)
 
     /** In place of the build's flag, for tests only (the screenshots show About as a release build has it). */
     @VisibleForTesting

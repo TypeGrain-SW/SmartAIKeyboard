@@ -385,4 +385,30 @@
     <string name="rim_glossy">מבריק</string>
     <string name="rim_matte">מט</string>
     <string name="rim_worn">ישן</string>
+
+    <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
+    <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>
+    <string name="move_text">זו הגרסה האחרונה של Typegrain בשם הישן. עברו עכשיו ל־Typegrain החדשה: המילים השמורות והנלמדות, רשימת „לעולם לא להציע” וההגדרות עוברות איתכם. ‏Android יבקש להתקין את האפליקציה החדשה, להפעיל את המקלדת שלה, ואז להסיר את הישנה הזו.</string>
+    <string name="move_button">מעבר עכשיו</string>
+    <string name="move_downloading">מוריד ובודק את Typegrain החדשה…</string>
+    <string name="move_installing">התקינו את Typegrain החדשה כש־Android יבקש.</string>
+    <string name="move_handing_over">‏Typegrain החדשה הותקנה. מעביר את המילים וההגדרות…</string>
+    <string name="move_handed_over">המילים וההגדרות עברו ל־Typegrain החדשה. היא תבקש להסיר את הישנה הזו.</string>
+    <string name="move_failed">המעבר נעצר: %1$s הקישו על „מעבר עכשיו” כדי לנסות שוב.</string>
+    <string name="move_failed_not_found">לא נמצאה Typegrain חדשה להתקנה.</string>
+    <string name="move_failed_check">האפליקציה שהורדה לא עברה את הבדיקה, ולכן נמחקה.</string>
+    <string name="move_failed_download">ההורדה נכשלה (%1$s).</string>
+    <string name="move_failed_install">‏Android לא התקין אותה (%1$s).</string>
+    <string name="move_failed_hand_over">לא ניתן היה להעביר את המילים וההגדרות (%1$s).</string>
+    <string name="move_failed_no_pins">הגרסה הזו לא יכולה לבדוק את האפליקציה החדשה.</string>
+    <string name="move_failed_signer">ה־Typegrain שמותקנת בשם החדש אינה חתומה במפתח של Typegrain, ולכן לא הועבר אליה דבר. הסירו אותה קודם.</string>
+    <string name="move_failed_not_taken">ה־Typegrain החדשה לא קיבלה את המילים וההגדרות.</string>
+    <string name="move_already_moved">ה־Typegrain החדשה כבר קיבלה את המילים וההגדרות במעבר קודם, ולכן הן לא הועתקו שוב. מילים שהקלדתם כאן מאז נשארות כאן.</string>
+    <string name="move_new_app_in_use">ב־Typegrain החדשה כבר יש מילים משלה, ולכן דבר לא הועתק מעליהן. כדי לעבור בכל זאת, נקו את האחסון של Typegrain החדשה בהגדרות Android, ואז הקישו על „מעבר עכשיו”.</string>
+    <string name="move_notice_text">הקישו כדי להעביר את המילים וההגדרות ל־Typegrain החדשה</string>
+    <string name="move_done">המילים וההגדרות עברו. עכשיו הפעילו את המקלדת של Typegrain החדשה.</string>
+    <string name="move_in_failed">לא ניתן היה להעביר את המילים וההגדרות של Typegrain הישנה. הקישו על „מעבר עכשיו” באפליקציה הישנה כדי לנסות שוב.</string>
+    <string name="move_in_already">Typegrain הזו כבר קיבלה את המילים וההגדרות של האפליקציה הישנה, ולכן הן לא הועתקו שוב.</string>
+    <string name="move_in_has_words">ב־Typegrain הזו כבר יש מילים משלה, ולכן המילים של האפליקציה הישנה לא הועתקו מעליהן. כדי להעביר אותן בכל זאת, נקו את האחסון של האפליקציה הזו בהגדרות Android, ואז הקישו על „מעבר עכשיו” באפליקציה הישנה.</string>
+    <string name="move_remove_old">עכשיו הסירו את Typegrain הישנה: הקישו על „אישור”.</string>
 </resources>

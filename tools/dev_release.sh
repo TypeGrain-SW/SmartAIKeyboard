@@ -58,10 +58,15 @@ reserve() {
 
 # Marks dev-N latest only when no higher dev release is published. If a higher one is published while
 # this one is being created, latest is handed back to it: "latest" never moves to a lower number.
+# DEV_NOT_LATEST=1 never marks it (#456: phones with a token read latest, and their installer takes
+# only their own app id): the old id's dev bridge, and new-id builds until old-id phones have moved.
 publish() {
   local code=${3:?N} apk=${4:?APK} title=${5:?TITLE} notes=${6-} top latest=true
   top=$(top_release); top=${top:-0}
-  if (( top > code )); then
+  if [[ "${DEV_NOT_LATEST:-}" == 1 ]]; then
+    latest=false
+    echo "dev-$code is not marked latest (DEV_NOT_LATEST)" >&2
+  elif (( top > code )); then
     latest=false
     echo "dev-$top is already published; dev-$code is not marked latest" >&2
   fi
@@ -75,9 +80,16 @@ publish() {
   echo "dev-$code published, latest=$latest"
 }
 
+# Never the release marked latest, which may be older than KEEP others (DEV_NOT_LATEST): without it
+# GitHub would pick another one as latest by itself.
 prune() {
-  local keep=${3:?KEEP} n
+  local keep=${3:?KEEP} n latest
+  latest=$(gh api "repos/$REPO/releases/latest" --jq .tag_name 2>/dev/null) || latest=""
   release_numbers | tail -n +"$(( keep + 1 ))" | while read -r n; do
+    if [[ "dev-$n" == "$latest" ]]; then
+      echo "dev-$n kept: it is the latest release"
+      continue
+    fi
     gh release delete "dev-$n" -R "$REPO" --yes --cleanup-tag
   done
 }

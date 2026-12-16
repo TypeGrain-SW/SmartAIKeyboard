@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicReference
 object UpdateWork {
     private const val TAG = "ReleaseUpdates"
 
-    enum class Kind { CHECK, DOWNLOAD }
+    /** [MOVE]: the bridge downloads and installs the new application id's app (#456). */
+    enum class Kind { CHECK, DOWNLOAD, MOVE }
 
     private val current = AtomicReference<Kind?>(null)
     private val watchers = CopyOnWriteArraySet<() -> Unit>()

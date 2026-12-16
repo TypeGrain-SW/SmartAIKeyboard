@@ -9,10 +9,10 @@ Typegrain — клавиатура для Android для любого языка
 ## 1. Скачать и установить
 
 1. На телефоне откройте страницу [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases). У самого нового выпуска, в разделе **Assets**, нажмите на `Typegrain-<версия>.apk`, например `Typegrain-0.2.0.apk`.
-2. По желанию: проверьте файл. Рядом с APK лежит `Typegrain-<версия>.apk.sha256` с контрольной суммой SHA-256. На компьютере положите оба файла в одну папку и выполните:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256` и сравните результат с числом в файле `.sha256`.
+2. По желанию: проверьте файл. Рядом с APK лежит `Typegrain-<версия>.apk.sha256sum` с контрольной суммой SHA-256. На компьютере положите оба файла в одну папку и выполните:
+   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256` и сравните результат с числом в файле `.sha256sum`.
 
    Если суммы не совпадают, не устанавливайте файл. Скачайте его заново.
 3. Откройте скачанный файл: из загрузок браузера или из приложения «Файлы».

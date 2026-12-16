@@ -32,5 +32,5 @@
 8. **Translations:** a native read of the RU and HE texts; keep the note that Settings are still in English until they are translated.
 9. **App name:** "Typegrain Keyboard" (EN), "Typegrain — клавиатура" (RU), "Typegrain – מקלדת" (HE), or one name for all.
 10. **Screenshots:** record the chosen screens at full size for sharper images? Add shots of real typing, Translate and the clipboard?
-11. **applicationId:** keep `com.github.dm17ryk.smartaikeyboard` for ever, or change it before the first upload.
+11. **applicationId:** `com.typegrain.keyboard`, decided in #454 before the first upload (it can never change afterwards).
 12. **docs/legal updates:** cover the typing logs of #336 in `data-safety.md` and the release updater of #335 in `data-inventory.md`.

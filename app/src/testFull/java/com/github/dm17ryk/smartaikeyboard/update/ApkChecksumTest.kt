@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** A downloaded APK is installed only when its SHA-256 matches the release's .sha256 file (#335). */
+/** A downloaded APK is installed only when its SHA-256 matches the release's .sha256sum file (#335). */
 class ApkChecksumTest {
 
     @get:Rule

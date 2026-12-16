@@ -1,0 +1,175 @@
+name: Bridge release
+
+# The old application id's last release (#456): this code built with -PlegacyAppId and signed with the
+# old key (the ANDROID_* secrets), so the old app's updater installs it as an update. It offers Move now:
+# it downloads the newest release of the new id (release.yml), installs it and hands it the words and
+# settings. Run by hand from master, once, with a version above every release. The release it creates
+# carries <apk>.sha256, the checksum name the old app's updater looks for; the new id's releases carry
+# .sha256sum instead. It is never marked latest: the old app's updater picks the highest version tag
+# with an .apk and its .apk.sha256 (ReleaseChoice), not releases/latest. Its tag is made by this
+# workflow's token, so release.yml does not run for it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version above every release so far, as vMAJOR.MINOR.PATCH (e.g. v0.9.0)'
+        required: true
+      prerelease:
+        description: 'Publish as a beta (only phones taking betas see it)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  bridge:
+    name: Old-id APK that moves to the new one
+    # Only master's reviewed code is signed with the old key. The ANDROID_* secrets live in the
+    # environment bridge, which only the branch master may use; no other workflow names it. The new
+    # key (SIGNING_*) is in the environment release, for v* tags only: neither job can read the other's.
+    if: github.ref == 'refs/heads/master'
+    environment: bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: each change note is dated by the commit that merged it (#223); every tag, for
+          # the version check.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Above every version tag and release, of either id: the old app's updater only takes a higher
+      # versionCode, and the new id's releases must stay above the bridge too.
+      - name: Version
+        id: version
+        env:
+          TAG: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # code TAG: the versionCode a tag vMAJOR.MINOR.PATCH[-suffix] builds, or nothing.
+          code() {
+            [[ "$1" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$ ]] || return 0
+            echo $(( 10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
+          }
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Version $TAG is not vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+          if (( minor > 99 || patch > 99 )); then
+            echo "::error::minor and patch must be below 100 (they are packed into versionCode)"; exit 1
+          fi
+          mine=$(code "$TAG")
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')
+          top=0 top_tag=""
+          while read -r other; do
+            [[ -n "$other" ]] || continue
+            if [[ "$other" == "$TAG" ]]; then echo "::error::$TAG already exists"; exit 1; fi
+            c=$(code "$other")
+            if [[ -n "$c" ]] && (( c > top )); then top=$c top_tag=$other; fi
+          done <<< "$(git tag -l 'v*')"$'\n'"$releases"
+          if (( mine <= top )); then
+            echo "::error::$TAG (versionCode $mine) is not above $top_tag (versionCode $top): pick a higher version. The -suffix is not part of versionCode, so v1.2.3-beta.1 and v1.2.3 build the same code and Android does not update one with the other: after a beta, raise MAJOR.MINOR.PATCH itself."; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$mine" >> "$GITHUB_OUTPUT"
+
+      # The old key signs the bridge. Both certificates' SHA-256 are public repository variables, not
+      # secrets: MOVE_TO_CERTS (the new key, tools/make_signing_key.ps1) is pinned in the bridge, so it
+      # installs and hands the backup only to the real new app; MOVE_FROM_CERTS (the old key) checks the
+      # APK below.
+      - name: Keys
+        env:
+          OLD_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OLD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OLD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OLD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MOVE_TO_CERTS: ${{ vars.MOVE_TO_CERTS }}
+          MOVE_FROM_CERTS: ${{ vars.MOVE_FROM_CERTS }}
+        run: |
+          missing=""
+          for name in OLD_KEYSTORE_BASE64 OLD_STORE_PASSWORD OLD_KEY_ALIAS OLD_KEY_PASSWORD MOVE_TO_CERTS MOVE_FROM_CERTS; do
+            [[ -n "${!name}" ]] || missing+=" $name"
+          done
+          if [[ -n "$missing" ]]; then
+            echo "::error::Not set:$missing (OLD_* are the ANDROID_* secrets of the environment bridge; MOVE_* are repository variables, see docs/play-listing/console-checklist.md)"; exit 1
+          fi
+          # The old app has one key: the APK check below compares its signer with exactly this one.
+          if [[ "$MOVE_FROM_CERTS" == *,* ]]; then
+            echo "::error::MOVE_FROM_CERTS holds more than one certificate; the bridge needs exactly the old key's"; exit 1
+          fi
+          umask 077 # readable by this user only; the last step deletes it
+          echo "$OLD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/old.jks"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # The tests run as the new id, as everywhere; the bridge is only built.
+      - name: Unit tests
+        run: ./gradlew --console=plain :app:testDebugUnitTest
+
+      - name: Bridge APK
+        env:
+          SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/old.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MOVE_TO_CERTS: ${{ vars.MOVE_TO_CERTS }}
+          # Values from earlier steps go through the environment, never pasted into the script.
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: >
+          ./gradlew --console=plain :app:assembleRelease -PlegacyAppId
+          -PversionName="$VERSION_NAME"
+          -PversionCode="$VERSION_CODE"
+          -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
+          -PmoveToCerts="$MOVE_TO_CERTS"
+
+      # Nothing is published unless the APK is the old id, at this version, signed by the old key only:
+      # anything else would not install over the old app, or would install as something else.
+      - name: Check the APK
+        env:
+          MOVE_FROM_CERTS: ${{ vars.MOVE_FROM_CERTS }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          badging=$("$tools/aapt2" dump badging "$apk")
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          version=$(sed -n "s/^package: .* versionCode='\([^']*\)'.*/\1/p" <<< "$badging")
+          if [[ "$package" != com.github.dm17ryk.smartaikeyboard || "$version" != "$CODE" ]]; then
+            echo "::error::The APK is $package versionCode $version, not com.github.dm17ryk.smartaikeyboard versionCode $CODE"; exit 1
+          fi
+          certs=$("$tools/apksigner" verify --print-certs "$apk")
+          pinned=$(tr -d ': ' <<< "$MOVE_FROM_CERTS" | tr 'A-F' 'a-f')
+          # Every signer, one per line, without repeats: exactly one, and it is the pinned old key.
+          signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | tr -d ': ' | tr 'A-F' 'a-f' | sort -u)
+          if [[ "$signers" != "$pinned" ]]; then
+            echo "::error::The APK's signers are [${signers//$'\n'/, }], not exactly MOVE_FROM_CERTS (the old key, $pinned)"; exit 1
+          fi
+          echo "The APK is com.github.dm17ryk.smartaikeyboard versionCode $CODE, signed by the old key only"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+          PRERELEASE: ${{ inputs.prerelease && 'true' || '' }}
+        run: |
+          apk="Typegrain-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          notes="**The last version under Typegrain's old name.** Install it over the old app as usual (Updates in About finds it), then tap **Move now** at the top of Settings: it installs the new Typegrain and moves your words, Never suggest words and settings to it, then asks you to remove this old one."
+          gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --notes "$notes" --title "Typegrain $TAG (move to the new app)" --latest=false \
+            ${PRERELEASE:+--prerelease}
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/old.jks"

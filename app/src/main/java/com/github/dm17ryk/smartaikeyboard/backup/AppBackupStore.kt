@@ -74,9 +74,12 @@ class AppBackupStore(
         private const val TXT = ".txt"
         private const val STAGING = ".restore.tmp"
 
-        /** The backup of this phone now, read while no keyboard write can land halfway. */
-        fun collect(context: Context, now: Long = System.currentTimeMillis()): BackupData = synchronized(UserWords.LOCK) {
-            BackupContents.collect(AppBackupStore(context), BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, now)
+        /**
+         * The backup of this phone now, read while no keyboard write can land halfway; with [move], the
+         * move's to the new application id (#456, [BackupContents.moveExtras]).
+         */
+        fun collect(context: Context, now: Long = System.currentTimeMillis(), move: Boolean = false): BackupData = synchronized(UserWords.LOCK) {
+            BackupContents.collect(AppBackupStore(context), BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, now, move)
         }
 
         /**

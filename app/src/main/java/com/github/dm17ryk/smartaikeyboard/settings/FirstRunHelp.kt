@@ -144,8 +144,9 @@ class FirstRunPrefs(context: Context) : HelpStep.Store, LogsOffer.Store {
     companion object {
         /** Shared-preferences file (classified in [SettingsReset]: kept). */
         const val FILE = "first_run"
-        private const val KEY_HELP_STEP = "help_step"
-        private const val KEY_LOGS_OFFER = "logs_offer"
+        // Public for the move to the new application id (#456), which carries both answers along.
+        const val KEY_HELP_STEP = "help_step"
+        const val KEY_LOGS_OFFER = "logs_offer"
     }
 }
 

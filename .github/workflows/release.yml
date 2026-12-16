@@ -11,6 +11,11 @@ permissions:
 jobs:
   release:
     name: Signed APK and GitHub release
+    # Version tags only. The new key's secrets (SIGNING_*) live in the environment release (#456), which
+    # only v* tags may use; the old key is in the environment bridge, for master only, which this job
+    # cannot read (docs/play-listing/console-checklist.md).
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -18,6 +23,14 @@ jobs:
         with:
           # Full history: each change note is dated by the commit that merged it (#223).
           fetch-depth: 0
+          persist-credentials: false
+
+      # Signs only reviewed code: a tag pushed on a commit that never reached master is refused.
+      - name: Tag on master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF_NAME points to $GITHUB_SHA, which is not on master: tag a master commit"; exit 1
+          fi
 
       - name: Version from tag
         id: version
@@ -35,13 +48,25 @@ jobs:
           echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
           if [[ -n "${BASH_REMATCH[4]}" ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; fi
 
+      # Our own app signing key (#454), the one Play App Signing has too: the release APK and the Play
+      # bundle are signed with it, so either installs as an update of the other. The secret
+      # SIGNING_KEYSTORE_FILE holds the keystore in base64 (tools/make_signing_key.ps1 sets all four).
       - name: Signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_FILE }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set; see README (Releases)"; exit 1
+          missing=""
+          [[ -n "$KEYSTORE_BASE64" ]] || missing+=" SIGNING_KEYSTORE_FILE"
+          [[ -n "$STORE_PASSWORD" ]] || missing+=" SIGNING_STORE_PASSWORD"
+          [[ -n "$KEY_ALIAS" ]] || missing+=" SIGNING_KEY_ALIAS"
+          [[ -n "$KEY_PASSWORD" ]] || missing+=" SIGNING_KEY_PASSWORD"
+          if [[ -n "$missing" ]]; then
+            echo "::error::Secret(s)$missing not set in the environment release: run tools/make_signing_key.ps1 (it sets all four there), see docs/play-listing/console-checklist.md"; exit 1
           fi
+          umask 077 # readable by this user only; the last step deletes it
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -51,6 +76,30 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # The move from the old application id (#456): the new app takes the old app's words and settings
+      # only from the old app signed with the old key. That certificate's SHA-256 (public, not a secret)
+      # is the repository variable MOVE_FROM_CERTS. While the move is open a release without it would
+      # strand every old install, so it fails; MOVE_WINDOW_CLOSED=true ends the move.
+      - name: Old app's certificate
+        id: certs
+        env:
+          FROM: ${{ vars.MOVE_FROM_CERTS }}
+          CLOSED: ${{ vars.MOVE_WINDOW_CLOSED }}
+        run: |
+          if [[ -z "$FROM" ]]; then
+            # Any case, as GitHub's own comparison in "Check the signer" below: true, True, TRUE.
+            if [[ "${CLOSED,,}" == true ]]; then
+              echo "::notice::The move is closed (MOVE_WINDOW_CLOSED): this release takes no move from the old app"
+            else
+              echo "::error::Variable MOVE_FROM_CERTS not set: the old app's certificate SHA-256 (docs/play-listing/console-checklist.md). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1
+            fi
+          fi
+          # One line only: a newline would add lines of its own to $GITHUB_OUTPUT.
+          if [[ "$FROM" == *$'\n'* || "$FROM" == *$'\r'* ]]; then
+            echo "::error::Variable MOVE_FROM_CERTS has a line break: keep it to one line of comma-separated SHA-256 values"; exit 1
+          fi
+          echo "from=$FROM" >> "$GITHUB_OUTPUT"
+
       # Without the relay address: some tests check a build without one (FeedbackSenderTest). The Play
       # build's own tests (#180) run here too, before anything is built with the address.
       - name: Unit tests
@@ -59,15 +108,41 @@ jobs:
       - name: Release APK
         env:
           SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          # Values from earlier steps go through the environment, never pasted into the script.
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          FROM_CERTS: ${{ steps.certs.outputs.from }}
         # The crash relay's address (#248) comes from tools/crash-relay-url.txt, shared with the dev builds.
         run: >
           ./gradlew --console=plain :app:assembleRelease
-          -PversionName=${{ steps.version.outputs.name }}
-          -PversionCode=${{ steps.version.outputs.code }}
+          -PversionName="$VERSION_NAME"
+          -PversionCode="$VERSION_CODE"
           -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
+          -PmoveFromCerts="$FROM_CERTS"
+
+      # The bridge (bridge-release.yml) installs and hands the words only to an app signed with
+      # MOVE_TO_CERTS: a release signed with any other key would never get them, so it fails here.
+      # Not needed once the move is closed (MOVE_WINDOW_CLOSED).
+      - name: Check the signer
+        if: vars.MOVE_WINDOW_CLOSED != 'true'
+        env:
+          MOVE_TO_CERTS: ${{ vars.MOVE_TO_CERTS }}
+        run: |
+          if [[ -z "$MOVE_TO_CERTS" ]]; then
+            echo "::error::Variable MOVE_TO_CERTS not set: the new key's certificate SHA-256, which the bridge pins (tools/make_signing_key.ps1). Set MOVE_WINDOW_CLOSED=true to release without the move (#456)"; exit 1
+          fi
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          certs=$("$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk)
+          signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | tr -d ': ' | tr 'A-F' 'a-f' | sort -u)
+          pins=",$(tr -d ': \r\n' <<< "$MOVE_TO_CERTS" | tr 'A-F' 'a-f'),"
+          # Exactly one signer, and it is one of the pins: any of them, so a second pin can be added later.
+          if [[ -z "$signers" || "$signers" == *$'\n'* || "$pins" != *",$signers,"* ]]; then
+            echo "::error::The release APK's signers are [${signers//$'\n'/, }]: not exactly one of MOVE_TO_CERTS. The SIGNING_* secrets or the variable are wrong"; exit 1
+          fi
+          echo "The release APK is signed by $signers, pinned in MOVE_TO_CERTS"
 
       # The Google Play build (#180): the bundle to upload to Play, same version and relay, without
       # Debug mode, the updaters and the install permissions (checked on its APK). Kept as a workflow
@@ -75,13 +150,15 @@ jobs:
       - name: Play bundle
         env:
           SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           ./gradlew --console=plain :app:bundlePlay :app:assemblePlay \
-            -PversionName=${{ steps.version.outputs.name }} \
-            -PversionCode=${{ steps.version.outputs.code }} \
+            -PversionName="$VERSION_NAME" \
+            -PversionCode="$VERSION_CODE" \
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play.apk
 
@@ -99,7 +176,9 @@ jobs:
         run: |
           apk="Typegrain-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          sha256sum "$apk" > "$apk.sha256"
+          # .sha256sum, not the old id's .sha256 (#456): the old app's updater finds only the bridge
+          # (bridge-release.yml), and this app's updater only releases of this id (ReleaseChoice).
+          sha256sum "$apk" > "$apk.sha256sum"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
@@ -113,6 +192,10 @@ jobs:
         # --notes goes above the notes GitHub generates from the merged pull requests.
         run: |
           install="**How to install:** download $APK below, open it on the phone, then follow the install guide: [English]($GUIDE.md) · [Русский]($GUIDE.ru.md) · [עברית]($GUIDE.he.md). A newer APK installs over the old one: no need to uninstall."
-          gh release create "$TAG" "$APK" "$APK.sha256" \
+          gh release create "$TAG" "$APK" "$APK.sha256sum" \
             --verify-tag --generate-notes --notes "$install" --title "Typegrain $TAG" \
             ${PRERELEASE:+--prerelease}
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

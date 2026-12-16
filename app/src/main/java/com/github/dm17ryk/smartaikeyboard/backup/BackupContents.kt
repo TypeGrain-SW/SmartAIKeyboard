@@ -141,6 +141,38 @@ object BackupContents {
         FeedbackPrefs.FILE to Leave("the feedback form's random id"),
         // UpdatePrefs.FILE, named in main: the updater is not in the Play build (#180).
         SettingsReset.RELEASE_UPDATES_FILE to Leave("this phone's update checks and which builds it takes"),
+        // Named in main too: the move is not in the Play build (#180).
+        SettingsReset.APP_MOVE_FILE to Leave("where the move to the new application id stands on this phone (#456)"),
+    )
+
+    /**
+     * What the move to the new application id carries on top of a backup (#456). The move stays on one
+     * phone, from the old app to the new one, so this phone's own settings, which a backup file leaves
+     * out, go along: the random id of its logs, the crash report and typing stats switches (the same
+     * person turned them on, for the same keyboard), Debug mode on or off, the first-run steps' answers
+     * (the help step and the typing logs' step) and Beta versions. Still never: the consents to send
+     * words and Debug mode's full log (the new app asks again: words are sent only after a fresh yes in
+     * it), the tokens (GitHub, Hugging Face), the models and their downloads, crash reports, logs, and
+     * the move's own state. The format stays format 1: these are more settings files, which a restore
+     * from a file skips ([schema] does not know them), and only [moveSchema] reads.
+     */
+    val moveExtras: Map<String, Include> = mapOf(
+        InstallId.FILE to Include(mapOf(InstallId.KEY to STRING)),
+        RelayPrefs.FILE to Include(
+            mapOf(
+                RelayPrefs.KEY_CONSENT to BOOLEAN,
+                RelayPrefs.KEY_AUTO_SEND to BOOLEAN,
+                RelayPrefs.KEY_AUTO_SEND_SINCE to PrefType.LONG,
+                RelayPrefs.KEY_LOGS_AUTO_SEND to BOOLEAN,
+                RelayPrefs.KEY_LOGS_WORDS to BOOLEAN,
+                // Not the consents to send words (KEY_LOGS_WORDS_CONSENT) or Debug mode's full log
+                // (KEY_LOGS_FULL_CONSENT): the new app asks for them again before it sends any word.
+            ),
+        ),
+        DebugPrefs.FILE to Include(mapOf(DebugPrefs.KEY_ENABLED to BOOLEAN)),
+        // Both first-run steps' answers (#260, #455): a friend who moves in is not offered them again.
+        FirstRunPrefs.FILE to Include(mapOf(FirstRunPrefs.KEY_HELP_STEP to STRING, FirstRunPrefs.KEY_LOGS_OFFER to STRING)),
+        SettingsReset.RELEASE_UPDATES_FILE to Include(mapOf(SettingsReset.RELEASE_UPDATES_BETAS to BOOLEAN)),
     )
 
     /** The settings a backup may hold, by file and key. */
@@ -149,12 +181,18 @@ object BackupContents {
     private val included: Map<String, Include> =
         files.mapNotNull { (file, policy) -> (policy as? Include)?.let { file to it } }.toMap()
 
-    /** The backup of what [store] holds now. */
-    fun collect(store: BackupStore, versionCode: Long, versionName: String, now: Long): BackupData = BackupData(
+    /** What a move carries: a backup's settings and [moveExtras]. */
+    private val moved: Map<String, Include> = included + moveExtras
+
+    /** The settings the move's backup may hold (#456): [schema]'s and [moveExtras]. */
+    val moveSchema = BackupSchema { file, key -> moved[file]?.keys?.get(key) }
+
+    /** The backup of what [store] holds now; with [move], the move's (#456), with [moveExtras] too. */
+    fun collect(store: BackupStore, versionCode: Long, versionName: String, now: Long, move: Boolean = false): BackupData = BackupData(
         appVersionCode = versionCode,
         appVersionName = versionName,
         createdAt = now,
-        settings = included.mapValues { (file, policy) ->
+        settings = (if (move) moved else included).mapValues { (file, policy) ->
             @Suppress("UNCHECKED_CAST")
             store.prefs(file).filter { (key, value) -> policy.keys[key]?.accepts(value) == true } as Map<String, Any>
         }.filterValues { it.isNotEmpty() },
@@ -163,10 +201,24 @@ object BackupContents {
     )
 
     /**
+     * Whether [store] has words of its own that a restore would replace (#456): a saved or removed
+     * word, anything learned from typing, or a Never suggest word. Settings do not count: a fresh
+     * install writes some at its first start.
+     */
+    fun hasOwnWords(store: BackupStore): Boolean =
+        store.wordFiles(WORDS_DIR).values.any { text -> LearnedWords.parse(text).let { it.size + it.removedSize > 0 } } ||
+            store.wordFiles(LEARNED_DIR).values.any { text -> text.lineSequence().any { it.startsWith(LEARNED_WORD) } } ||
+            !(store.prefs(NeverSuggest.FILE)[NeverSuggest.KEY_WORDS] as? String).isNullOrBlank()
+
+    /** A word line of a learned model's file (PersonalModel.save). */
+    private const val LEARNED_WORD = "w\t"
+
+    /**
      * A checked restore of [data], nothing changed yet: each language's words and learned model read
      * with the keyboard's own readers and written anew, so only what they understand reaches the phone.
+     * With [move] (#456), the [moveExtras] files are restored too.
      */
-    fun plan(data: BackupData): RestorePlan {
+    fun plan(data: BackupData, move: Boolean = false): RestorePlan {
         val models = data.learned.mapValues { (lang, text) -> PersonalModel.load(lang, BufferedReader(StringReader(text))) }
         val words = data.words.mapValues { (lang, text) ->
             // A list of the old format (one word per line) takes its counts from the learned model.
@@ -174,7 +226,7 @@ object BackupContents {
             LearnedWords.parse(text) { word -> model?.wordCount(word)?.takeIf { it > 0.0 } }.toText()
         }
         val learned = models.mapValues { (_, model) -> StringBuilder().also(model::save).toString() }
-        val settings = included.keys.associateWith { file -> data.settings[file].orEmpty() }
+        val settings = (if (move) moved else included).keys.associateWith { file -> data.settings[file].orEmpty() }
         return RestorePlan(data, settings, words, learned)
     }
 
@@ -183,15 +235,17 @@ object BackupContents {
      * write fails ([BackupProblem.NOT_WRITTEN]). The caller holds the words' lock (see [UserWords.LOCK]).
      */
     fun apply(store: BackupStore, plan: RestorePlan) {
+        // The files the plan restores: a backup's, and for a move [moveExtras] too.
+        val restored = moved.filterKeys { it in plan.settings }
         val before = Snapshot(
-            prefs = included.keys.associateWith { store.prefs(it) },
+            prefs = restored.keys.associateWith { store.prefs(it) },
             words = store.wordFiles(WORDS_DIR),
             learned = store.wordFiles(LEARNED_DIR),
         )
         try {
             store.replaceWordFiles(WORDS_DIR, plan.words)
             store.replaceWordFiles(LEARNED_DIR, plan.learned)
-            included.forEach { (file, policy) ->
+            restored.forEach { (file, policy) ->
                 val current = before.prefs.getValue(file)
                 val wanted = wanted(file, policy, plan.settings.getValue(file), current, store)
                 val remove = current.keys.filterTo(mutableSetOf()) { it in policy.keys && it !in wanted }
