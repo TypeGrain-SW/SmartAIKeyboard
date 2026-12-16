@@ -42,6 +42,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
@@ -133,6 +134,13 @@ class DynamicKeyboardView(
     private val lights = KeyLightAnimator()
 
     /**
+     * The row of the keys being built, from the top of the page, and the page's rows, -1 and 0 outside a
+     * build: a skin's sculpted caps and its marks on chosen keys follow them (#494).
+     */
+    private var buildRow = -1
+    private var buildRows = 0
+
+    /**
      * A keycap; unless [lit] is false it is registered for lights here (letters register with their label),
      * with [onLegend] taking its legend color as the light changes it ([function] keys keep their legend strength).
      * [sound] is the kind of key it sounds like when pressed (#20).
@@ -150,8 +158,14 @@ class DynamicKeyboardView(
         seed: Int,
         /** What the key is for: a skin's outline, effects and decorations follow it (#494). */
         role: KeyRole = KeyRole.LETTER,
+        /** Which letter of its row the key is (Shift not counted), -1 for the other keys: a skin's mark on a chosen key (#494). */
+        col: Int = -1,
         onLegend: ((Int) -> Unit)? = null,
-    ) = style.keycap(palette, context.resources.displayMetrics.density, role, seed).also { cap ->
+    ) = style.keycap(
+        palette, context.resources.displayMetrics.density, role, seed,
+        spot = if (buildRow >= 0) KeySpot(buildRow, col) else null, rows = buildRows,
+        text = { context.getString(it) },
+    ).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
@@ -444,9 +458,12 @@ class DynamicKeyboardView(
         // Every page as tall as the letters page (#265): the digits and symbols pages' three rows share the room of the fourth.
         val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size)
         val keyH = rowsH.keyRowPx
+        // The spec's rows and the bottom row.
+        buildRows = spec.rows.size + 1
 
         // Ряд 0 (цифры) — как в текущей логике проекта: это spec.rows.first()
         if (spec.rows.isNotEmpty()) {
+            buildRow = 0
             val numbers = spec.rows.first()
             val row0 = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH)
@@ -454,7 +471,7 @@ class DynamicKeyboardView(
                 gravity = Gravity.CENTER
             }
             numbers.keys.forEachIndexed { i, k ->
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()))
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()), col = i)
                 val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                     leftMargin = halfGap; rightMargin = halfGap
                 }
@@ -477,7 +494,9 @@ class DynamicKeyboardView(
         val (rowTop, halfGap) = rowMetrics()
         // Equal rows that fill the letter page's height: a digit row, three letter rows and a slightly taller bottom row.
         val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size)
+        buildRows = spec.rows.size
         spec.rows.forEachIndexed { r, row ->
+            buildRow = r
             val rowView = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, padH[r])
                     .apply { if (r > 0) topMargin = rowTop }
@@ -517,7 +536,7 @@ class DynamicKeyboardView(
                 row.addView(b, weighted); specialTextButtons[SpecialKey.MODE_ALPHA] = b
             }
             else -> {
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP)
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i)
                 row.addView(cell.root, weighted); letterViews.add(cell)
             }
         }
@@ -537,6 +556,8 @@ class DynamicKeyboardView(
     }
 
     private fun finishBuild(container: LinearLayout) {
+        buildRow = -1
+        buildRows = 0
         fillGaps(container)
         addSpaceBelow(container)
         refreshLabels()
@@ -580,6 +601,7 @@ class DynamicKeyboardView(
         // Остальные ряды: последняя строка может иметь Shift или замену (leftEdgeToggle)
         val letterRows = if (spec.rows.size > 1) spec.rows.drop(1) else emptyList()
         letterRows.forEachIndexed { idx, row ->
+            buildRow = idx + 1
             val isLastRow = (idx == letterRows.lastIndex)
             val rowView = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH).apply { topMargin = rowTop }
@@ -600,7 +622,7 @@ class DynamicKeyboardView(
                 row.keys.forEachIndexed { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
                     val palette = letterPalette(idx + 1, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette)
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -609,7 +631,7 @@ class DynamicKeyboardView(
                 addDeleteColumn(rowView, halfGap)
             } else {
                 row.keys.forEachIndexed { i, k ->
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(idx + 1, i + 0.5f, row.keys.size.toFloat()))
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(idx + 1, i + 0.5f, row.keys.size.toFloat()), col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -622,6 +644,7 @@ class DynamicKeyboardView(
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
         // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]
+        buildRow = buildRows - 1
         val bottom = LinearLayout(context).apply {
             layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH).apply { topMargin = rowTop }
             orientation = LinearLayout.HORIZONTAL
@@ -705,6 +728,8 @@ class DynamicKeyboardView(
         given: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
         legendSp: Float = LETTER_LEGEND_SP,
+        /** Which letter of its row it is (see [keycap]). */
+        col: Int = -1,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
@@ -712,7 +737,7 @@ class DynamicKeyboardView(
         // A skin may color digits and the punctuation keys apart from the letters (#494).
         val role = KeyRole.ofLabel(k.label)
         val palette = style.theme.paletteFor(role, given)
-        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode())
+        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col)
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
@@ -1193,12 +1218,33 @@ class DynamicKeyboardView(
         // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
         val palette = if (style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)) given else style.theme.paletteFor(role, given)
         // The light retints the icon, kept readable on the lit face (#48).
-        background = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
+        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
+        background = cap
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false
         imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
         setPadding(dp(6), dp(6), dp(6), dp(6))
         setKeyIcon(R.drawable.ic_key_shift)
+        followFace(cap)
+    }
+
+    /**
+     * A skin's sculpted cap or caption (#494) moves a function key's legend onto its face and above the
+     * caption, by the key's padding: its icon or text is drawn in the middle of what the padding leaves.
+     */
+    private fun View.followFace(cap: KeycapDrawable) {
+        if (!cap.movesLegend) return
+        val top = paddingTop
+        val bottom = paddingBottom
+        addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
+            val dy = measuredAt(cap, r - l, b - t) { cap.legendOffset() }.roundToInt()
+            val pt = top + maxOf(0, 2 * dy)
+            val pb = bottom + maxOf(0, -2 * dy)
+            if (v.paddingTop == pt && v.paddingBottom == pb) return@addOnLayoutChangeListener
+            v.setPadding(v.paddingLeft, pt, v.paddingRight, pb)
+            // An icon is fitted into the padding only when its drawable or frame changes: set it again.
+            (v as? ImageView)?.drawable?.let { d -> v.setImageDrawable(null); v.setImageDrawable(d) }
+        }
     }
 
     /**
@@ -1235,8 +1281,10 @@ class DynamicKeyboardView(
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
-        background = keycap(palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role) { setTextColor(it) }
+        val cap = keycap(palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role) { setTextColor(it) }
+        background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
+        followFace(cap)
     }
 
     /** What a special key is for, as a skin colors and decorates it (#494). */

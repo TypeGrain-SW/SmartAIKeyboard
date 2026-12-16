@@ -7,6 +7,7 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import java.io.File
 import java.util.Locale
@@ -49,6 +50,10 @@ object LegendTypefaces {
     /** Whether the drawn weight of [font] for [wanted] is on the phone (always for system fonts). */
     fun isOnPhone(context: Context, font: LegendFont, wanted: LegendWeight): Boolean =
         !font.downloadable || file(context, font, font.nearest(wanted)).exists()
+
+    /** Forgets every typeface made: a test that put a font file on the phone takes it away again. */
+    @VisibleForTesting
+    internal fun forget() = cache.clear()
 
     /** The typeface if it was made already, so it can be drawn without reading a file. */
     fun cached(font: LegendFont, wanted: LegendWeight): Typeface? = cache["${font.name}-${font.nearest(wanted).name}"]

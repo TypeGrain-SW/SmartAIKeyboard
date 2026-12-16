@@ -22,8 +22,12 @@ data class SkinFont(
  * [com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle.withSkin]); the user may change any one
  * afterwards. Stored by [id]: never change one.
  *
+ * [corner] is the keys' corner as a share of their shorter side (null keeps the [shape]'s own); [sculpt]
+ * gives each row its own cap (see [CapSculpt]) while the shape and its height are the skin's own.
+ *
  * Adding a skin is data only: a [Skin] in a list in [Skins.ALL], a theme whose id starts with
- * [Skins.THEME_PREFIX], a name in the strings (en, ru, he) and a screenshot test case.
+ * [Skins.THEME_PREFIX], a name in the strings (en, ru, he) and a screenshot test case (see
+ * docs/skins.md).
  */
 data class Skin(
     val id: String,
@@ -35,6 +39,8 @@ data class Skin(
     val deck: DeckLook? = null,
     val font: SkinFont = SkinFont(LegendFont.SANS),
     val letterStyle: LetterStyle = LetterStyle.NORMAL,
+    val corner: Float? = null,
+    val sculpt: CapSculpt? = null,
 )
 
 /** Every skin, as the Skins gallery lists them. */

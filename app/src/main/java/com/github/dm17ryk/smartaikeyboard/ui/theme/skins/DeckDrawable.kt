@@ -4,10 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.ColorUtils
+import kotlin.math.PI
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * A skin's deck behind the keys (#494): [DeckLook] rendered once per size into a bitmap, which is kept
@@ -54,7 +59,80 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
         private fun bitmapFor(look: DeckLook, w: Int, h: Int, density: Float): Bitmap =
             cache.getOrPut(Key(look, w, h, density)) {
                 renders++
-                Bitmap.createBitmap(DeckTextures.render(look, w, h, density), w, h, Bitmap.Config.ARGB_8888)
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
+                look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
+                bmp
             }
     }
+}
+
+/** Draws a [DeckFrame] round a deck of [w] x [h] px, once, into the deck's image. */
+internal object DeckFrames {
+    fun draw(canvas: Canvas, f: DeckFrame, w: Float, h: Float, density: Float) {
+        val path = path(f, w, h, density)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+        }
+        if (f.glowDp > 0f) {
+            for (i in GLOW_STEPS downTo 1) {
+                stroke.strokeWidth = (f.widthDp + f.glowDp * 2f * i / GLOW_STEPS) * density
+                stroke.color = ColorUtils.setAlphaComponent(f.color, ((f.color ushr 24) * GLOW_ALPHA * (GLOW_STEPS + 1 - i) / GLOW_STEPS).toInt())
+                canvas.drawPath(path, stroke)
+            }
+        }
+        stroke.strokeWidth = f.widthDp * density
+        stroke.color = f.color
+        canvas.drawPath(path, stroke)
+    }
+
+    private fun path(f: DeckFrame, w: Float, h: Float, density: Float): Path {
+        val i = f.insetDp * density + f.widthDp * density / 2f
+        val l = i; val t = i; val r = w - i; val b = h - i
+        val c = min(CORNER_DP * density, min(r - l, b - t) / 4f)
+        val p = Path()
+        when (f.style) {
+            FrameStyle.LINE -> p.addRoundRect(l, t, r, b, c / 2f, c / 2f, Path.Direction.CW)
+            FrameStyle.CHAMFER -> {
+                p.moveTo(l + c, t); p.lineTo(r - c, t); p.lineTo(r, t + c); p.lineTo(r, b - c)
+                p.lineTo(r - c, b); p.lineTo(l + c, b); p.lineTo(l, b - c); p.lineTo(l, t + c); p.close()
+            }
+            FrameStyle.NOTCHED -> {
+                // Chamfered, with a shallow notch in the middle of the top and bottom edges.
+                val n = (r - l) * NOTCH_SHARE
+                val mid = (l + r) / 2f
+                p.moveTo(l + c, t); p.lineTo(mid - n, t); p.lineTo(mid - n + c / 2f, t + c / 2f); p.lineTo(mid + n - c / 2f, t + c / 2f)
+                p.lineTo(mid + n, t); p.lineTo(r - c, t); p.lineTo(r, t + c); p.lineTo(r, b - c); p.lineTo(r - c, b)
+                p.lineTo(mid + n, b); p.lineTo(mid + n - c / 2f, b - c / 2f); p.lineTo(mid - n + c / 2f, b - c / 2f)
+                p.lineTo(mid - n, b); p.lineTo(l + c, b); p.lineTo(l, b - c); p.lineTo(l, t + c); p.close()
+            }
+            FrameStyle.BRACKETS -> {
+                val a = c * BRACKET_ARM
+                p.moveTo(l, t + a); p.lineTo(l, t); p.lineTo(l + a, t)
+                p.moveTo(r - a, t); p.lineTo(r, t); p.lineTo(r, t + a)
+                p.moveTo(r, b - a); p.lineTo(r, b); p.lineTo(r - a, b)
+                p.moveTo(l + a, b); p.lineTo(l, b); p.lineTo(l, b - a)
+            }
+            FrameStyle.WAVY -> {
+                val amp = c / 3f
+                val steps = WAVE_STEPS
+                fun wave(k: Int) = sin(k * WAVE_TURNS * 2 * PI / steps).toFloat() * amp
+                p.moveTo(l, t)
+                for (k in 1..steps) p.lineTo(l + (r - l) * k / steps, t + wave(k))
+                for (k in 1..steps) p.lineTo(r + wave(k), t + (b - t) * k / steps)
+                for (k in 1..steps) p.lineTo(r - (r - l) * k / steps, b + wave(k))
+                for (k in 1..steps) p.lineTo(l + wave(k), b - (b - t) * k / steps)
+                p.close()
+            }
+        }
+        return p
+    }
+
+    private const val CORNER_DP = 10f
+    private const val NOTCH_SHARE = 0.12f
+    private const val BRACKET_ARM = 2.5f
+    private const val WAVE_STEPS = 48
+    private const val WAVE_TURNS = 6
+    private const val GLOW_STEPS = 3
+    private const val GLOW_ALPHA = 0.18f
 }

@@ -400,6 +400,8 @@
     <string name="skin_space_mission">Космическая миссия</string>
     <string name="skin_hazard_lab">Опасная лаборатория</string>
     <string name="skin_industrial">Индустриальный</string>
+    <string name="skin_caption_shift">РЕГ.</string>
+    <string name="skin_caption_symbols">СИМВ</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>

@@ -7,29 +7,41 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The small marks a skin puts on its keys (#494, [KeyDecor.Marks]), as paths on a face [w] x [h] px from 0, 0. */
+/**
+ * The small marks a skin puts on its keys (#494, [KeyDecor.Marks]), as paths on a face [w] x [h] px from 0, 0.
+ * A mark's size is its size across: a star's points, a dot's or a heart's width.
+ */
 internal object DecorMarks {
     /** The most of the face's shorter side a mark may take, so it never covers the legend. */
     private const val MAX_SHARE = 0.42f
 
     /**
-     * Adds [d]'s marks for a key whose [rng] is its own to [fill] and [stroke]; returns the stroke width for
-     * [stroke]. A key the [KeyDecor.Marks.chance] skips gets none.
+     * Adds [d]'s marks for the key at [spot] whose [rng] is its own to [fill] and [stroke]; returns the stroke
+     * width for [stroke]. A key the [KeyDecor.Marks.chance] skips gets none; with [KeyDecor.Marks.at], only
+     * the keys there get one.
      */
-    fun add(d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, fill: Path, stroke: Path): Float {
+    fun add(d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, spot: KeySpot?, fill: Path, stroke: Path): Float {
         val s = min(d.sizeDp * density, min(w, h) * MAX_SHARE)
-        val width = max(density, s * 0.1f)
-        if (d.kinds.isEmpty() || rng.next() >= d.chance) return width
-        val kind = d.kinds[(rng.next() * d.kinds.size).toInt().coerceAtMost(d.kinds.size - 1)]
-        val m = s * 0.75f
+        val chevron = d.kinds.isNotEmpty() && d.kinds.all { it == MarkKind.CHEVRON }
+        val width = max(density * 0.5f, s * if (chevron) CHEVRON_STROKE else 0.1f)
+        val kind = if (d.at.isNotEmpty()) {
+            d.at[spot] ?: return width
+        } else {
+            if (d.kinds.isEmpty() || rng.next() >= d.chance) return width
+            pick(d.kinds, rng)
+        }
+        val m = s * EDGE
         when (d.place) {
             MarkPlace.BOTTOM_END -> mark(kind, w - m, h - m, s, false, rng, fill, stroke)
+            MarkPlace.TOP_END -> mark(kind, w - m, m, s, false, rng, fill, stroke)
+            MarkPlace.BOTTOM_START -> mark(kind, m, h - m, s, true, rng, fill, stroke)
             MarkPlace.CORNER -> {
                 val c = (rng.next() * 4).toInt()
                 mark(kind, if (c and 1 == 0) m else w - m, if (c < 2) m else h - m, s, c and 1 == 0, rng, fill, stroke)
             }
+            MarkPlace.CORNERS -> corners(d, kind, w, h, s, rng, fill, stroke)
             MarkPlace.ENDS -> {
-                val x = max(m, w * 0.06f)
+                val x = max(m, w * ENDS_IN)
                 mark(kind, x, h / 2f, s, true, rng, fill, stroke)
                 mark(kind, w - x, h / 2f, s, false, rng, fill, stroke)
             }
@@ -37,16 +49,41 @@ internal object DecorMarks {
                 mark(kind, w * 0.3f, h / 2f, s, true, rng, fill, stroke)
                 mark(kind, w * 0.7f, h / 2f, s, false, rng, fill, stroke)
             }
+            MarkPlace.FLANK_PAIRS -> {
+                // Round a label in the middle: a larger mark either side of it and a smaller one further out.
+                val cy = h / 2f + s * PAIR_DROP
+                for (side in listOf(-1f, 1f)) {
+                    mark(kind, w / 2f + side * s * PAIR_NEAR, cy, s, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * s * PAIR_FAR, cy, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
+                }
+            }
         }
         return width
     }
 
+    private fun pick(kinds: List<MarkKind>, rng: SeededRandom): MarkKind =
+        kinds[(rng.next() * kinds.size).toInt().coerceAtMost(kinds.size - 1)]
+
+    /** Two to six marks, each near a corner of its own, a third of [s] to [s] across: drops splashed on a key. */
+    private fun corners(d: KeyDecor.Marks, first: MarkKind, w: Float, h: Float, s: Float, rng: SeededRandom, fill: Path, stroke: Path) {
+        val n = CORNER_MIN + (rng.next() * (CORNER_MAX - CORNER_MIN + 1)).toInt().coerceAtMost(CORNER_MAX - CORNER_MIN)
+        repeat(n) { i ->
+            val c = (rng.next() * 4).toInt()
+            val jx = (rng.next() * 2f - 1f) * s * CORNER_JITTER
+            val jy = (rng.next() * 2f - 1f) * s * CORNER_JITTER
+            val x = if (c and 1 == 0) s * CORNER_IN + jx else w - s * CORNER_IN + jx
+            val y = if (c < 2) s * CORNER_IN + jy else h - s * CORNER_IN + jy
+            val size = s * (CORNER_SMALL + (1f - CORNER_SMALL) * rng.next())
+            mark(if (i == 0 || d.kinds.isEmpty()) first else pick(d.kinds, rng), x, y, size, c and 1 == 0, rng, fill, stroke)
+        }
+    }
+
     private fun mark(kind: MarkKind, cx: Float, cy: Float, s: Float, toLeft: Boolean, rng: SeededRandom, fill: Path, stroke: Path) {
         when (kind) {
-            MarkKind.STAR -> star(cx, cy, s / 2f, s / 5f, fill)
+            MarkKind.STAR -> star(cx, cy, s / 2f, s * STAR_INNER, 5, fill)
             MarkKind.PLANET -> {
-                fill.addCircle(cx, cy, s * 0.28f, Path.Direction.CW)
-                stroke.addOval(cx - s * 0.5f, cy - s * 0.13f, cx + s * 0.5f, cy + s * 0.13f, Path.Direction.CW)
+                fill.addCircle(cx, cy, s * 0.3f, Path.Direction.CW)
+                stroke.addOval(cx - s * 0.6f, cy - s * 0.2f, cx + s * 0.6f, cy + s * 0.2f, Path.Direction.CW)
             }
             MarkKind.MOON -> {
                 val moon = Path().apply { addCircle(cx, cy, s * 0.4f, Path.Direction.CW) }
@@ -54,7 +91,7 @@ internal object DecorMarks {
                 moon.op(bite, Path.Op.DIFFERENCE)
                 fill.addPath(moon)
             }
-            MarkKind.DOT -> fill.addCircle(cx, cy, s * 0.2f, Path.Direction.CW)
+            MarkKind.DOT -> fill.addCircle(cx, cy, s / 2f, Path.Direction.CW)
             MarkKind.SPLATTER -> {
                 fill.addCircle(cx, cy, s * 0.22f, Path.Direction.CW)
                 repeat(SPLATTER_DROPS) {
@@ -72,13 +109,28 @@ internal object DecorMarks {
                     stroke.lineTo(x - dir * s * 0.15f, cy + s * 0.3f)
                 }
             }
+            MarkKind.CHEVRON -> {
+                // One arrowhead pointing out of the key, as tall as the mark.
+                val dir = if (toLeft) -1f else 1f
+                stroke.moveTo(cx - dir * s * 0.25f, cy - s * 0.5f)
+                stroke.lineTo(cx + dir * s * 0.25f, cy)
+                stroke.lineTo(cx - dir * s * 0.25f, cy + s * 0.5f)
+            }
+            MarkKind.HEART -> heart(cx, cy, s, fill)
+            MarkKind.SPARKLE -> star(cx, cy, s / 2f, s / 2f * SPARKLE_WAIST, 4, fill)
+            MarkKind.PLUS -> {
+                val t = s * PLUS_BAR / 2f
+                fill.addRect(cx - s / 2f, cy - t, cx + s / 2f, cy + t, Path.Direction.CW)
+                fill.addRect(cx - t, cy - s / 2f, cx + t, cy + s / 2f, Path.Direction.CW)
+            }
         }
     }
 
-    private fun star(cx: Float, cy: Float, outer: Float, inner: Float, into: Path) {
-        for (i in 0 until 10) {
+    /** A star of [points] points, [outer] and [inner] its radii, one point up. */
+    private fun star(cx: Float, cy: Float, outer: Float, inner: Float, points: Int, into: Path) {
+        for (i in 0 until 2 * points) {
             val r = if (i % 2 == 0) outer else inner
-            val a = -PI.toFloat() / 2f + i * PI.toFloat() / 5f
+            val a = -PI.toFloat() / 2f + i * PI.toFloat() / points
             val x = cx + cos(a) * r
             val y = cy + sin(a) * r
             if (i == 0) into.moveTo(x, y) else into.lineTo(x, y)
@@ -86,6 +138,39 @@ internal object DecorMarks {
         into.close()
     }
 
+    /** A heart [s] across, centred on [cx], [cy] (the classic curve, in [HEART_STEPS] points). */
+    private fun heart(cx: Float, cy: Float, s: Float, into: Path) {
+        val k = s / HEART_WIDTH
+        for (i in 0 until HEART_STEPS) {
+            val t = TAU * i / HEART_STEPS
+            val st = sin(t)
+            val x = cx + 16f * st * st * st * k
+            val y = cy - (13f * cos(t) - 5f * cos(2 * t) - 2f * cos(3 * t) - cos(4 * t)) * k
+            if (i == 0) into.moveTo(x, y) else into.lineTo(x, y)
+        }
+        into.close()
+    }
+
+    /** How far a corner mark's centre is from the face's edges, in marks. */
+    private const val EDGE = 1f
+    /** How far in from a wide key's ends its pair of marks is, as a share of its width. */
+    private const val ENDS_IN = 0.08f
+    private const val STAR_INNER = 0.225f
+    private const val SPARKLE_WAIST = 0.16f
+    private const val PLUS_BAR = 0.18f
+    private const val CHEVRON_STROKE = 0.21f
+    private const val PAIR_NEAR = 4.2f
+    private const val PAIR_FAR = 5.8f
+    private const val PAIR_SMALL = 0.67f
+    private const val PAIR_DROP = 0.08f
+    private const val CORNER_MIN = 2
+    private const val CORNER_MAX = 6
+    /** How far splashed marks are from the edges, and how far each may stray, in marks. */
+    private const val CORNER_IN = 1.25f
+    private const val CORNER_JITTER = 0.75f
+    private const val CORNER_SMALL = 0.3f
+    private const val HEART_WIDTH = 32f
+    private const val HEART_STEPS = 40
     private const val SPLATTER_DROPS = 4
     private const val TAU = (2 * PI).toFloat()
 }

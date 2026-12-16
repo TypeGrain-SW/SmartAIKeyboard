@@ -33,7 +33,7 @@ class DeckTexturesTest {
 
     @Test
     fun `a texture is the same for its seed and differs for another`() {
-        for (t in listOf(DeckTexture.GRAIN, DeckTexture.STARS)) {
+        for (t in listOf(DeckTexture.GRAIN, DeckTexture.STARS, DeckTexture.NOISE, DeckTexture.HEARTS, DeckTexture.GLITTER)) {
             val a = DeckTextures.render(DeckLook(top, bottom, t, ink, seed = 3), 90, 60, 2f)
             assertArrayEquals(t.name, a, DeckTextures.render(DeckLook(top, bottom, t, ink, seed = 3), 90, 60, 2f))
             assertFalse(t.name, a.contentEquals(DeckTextures.render(DeckLook(top, bottom, t, ink, seed = 4), 90, 60, 2f)))
@@ -45,6 +45,22 @@ class DeckTexturesTest {
         assertTrue(DeckTextures.isFlat(DeckLook(top)))
         assertFalse(DeckTextures.isFlat(DeckLook(top, bottom)))
         assertFalse(DeckTextures.isFlat(DeckLook(top, top, DeckTexture.GRAIN, ink)))
+        assertFalse(DeckTextures.isFlat(DeckLook(top, layers = listOf(DeckLayer(DeckTexture.STARS, ink)))))
+        assertFalse(DeckTextures.isFlat(DeckLook(top, glow = DeckGlow(ink))))
+        assertFalse(DeckTextures.isFlat(DeckLook(top, frame = DeckFrame(FrameStyle.LINE, ink))))
+    }
+
+    @Test
+    fun `layers and a glow draw over the first texture`() {
+        val one = DeckLook(top, bottom, DeckTexture.NOISE, ink, scaleDp = 6f, amount = 0.6f)
+        val base = DeckTextures.render(one, 120, 80, 2f)
+        val layered = DeckTextures.render(one.copy(layers = listOf(DeckLayer(DeckTexture.STARS, 0xFFFFFFFF.toInt(), amount = 0.9f))), 120, 80, 2f)
+        assertFalse(base.contentEquals(layered))
+        val glow = DeckTextures.render(one.copy(glow = DeckGlow(0xFFFF00FF.toInt(), x = 0.2f, y = 0.3f)), 120, 80, 2f)
+        assertFalse(base.contentEquals(glow))
+        assertTrue(glow.all { it ushr 24 == 0xFF })
+        // The glow is brightest at its spot, and the far corner keeps the deck as it was.
+        assertEquals(base[base.size - 1], glow[glow.size - 1])
     }
 
     @Test

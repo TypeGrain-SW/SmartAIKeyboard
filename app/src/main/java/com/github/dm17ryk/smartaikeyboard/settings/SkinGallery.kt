@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import java.lang.ref.WeakReference
 import java.util.Locale
 
 /**
@@ -102,7 +103,7 @@ internal class SkinGallery(private val host: SettingsHost) {
             contentDescription = label
             isSelected = chosen
             isFocusable = true
-            setOnClickListener { host.update(host.style.withSkin(skin)) }
+            setOnClickListener { pick(skin) }
             // Read out as a button, like the font and letter cards.
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -111,6 +112,27 @@ internal class SkinGallery(private val host: SettingsHost) {
                 }
             }
         }
+    }
+
+    /**
+     * Puts [skin] on. Its font may come from Google Fonts: it is fetched now, and until it is on the phone the
+     * keys show the font's fallback (#494).
+     */
+    private fun pick(skin: Skin) {
+        host.update(host.style.withSkin(skin))
+        val font = skin.font.font
+        val weight = font.nearest(skin.font.weight)
+        if (!font.downloadable || LegendTypefaces.isOnPhone(ctx, font, weight) || !FontDownloads.providerPresent(ctx)) return
+        // The callback holds no screen: it lasts as long as the download.
+        val gallery = WeakReference(this)
+        FontDownloads.download(ctx, font, weight) { ok -> gallery.get()?.fontArrived(skin, ok) }
+    }
+
+    /** The skin's font came: the cards are drawn again in it, the keyboard takes it the next time it opens. */
+    private fun fontArrived(skin: Skin, ok: Boolean) {
+        if (!ok || ctx.isDestroyed || !host.style.wears(skin)) return
+        drawn = null
+        onStyle(host.style)
     }
 
     private companion object {

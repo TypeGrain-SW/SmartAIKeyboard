@@ -1,13 +1,17 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
  * What a skin draws behind its keys (#494): a vertical blend from [top] to [bottom] (the same color for a
  * solid deck) with a [texture] in [ink] over it. [scaleDp] is the texture's size (line spacing, cell or
  * star spacing), [amount] (0..1) how strong it is, and [seed] picks a grain's or a starfield's own pattern.
+ * [layers] are more textures over the first, in order (stars over a nebula); [glow] a soft light on the deck
+ * and [frame] a line round it.
  */
 data class DeckLook(
     val top: Int,
@@ -17,15 +21,58 @@ data class DeckLook(
     val scaleDp: Float = 8f,
     val amount: Float = 0.5f,
     val seed: Int = 1,
+    val layers: List<DeckLayer> = emptyList(),
+    val glow: DeckGlow? = null,
+    val frame: DeckFrame? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)
 }
 
+/** One more texture over a deck (see [DeckLook.layers]), with its own [ink], size, strength and seed. */
+data class DeckLayer(
+    val texture: DeckTexture,
+    val ink: Int,
+    val scaleDp: Float = 8f,
+    val amount: Float = 0.5f,
+    val seed: Int = 1,
+)
+
+/**
+ * A soft light of [color] on the deck, brightest at [x], [y] (shares of its width and height) and fading
+ * out over [radius] (a share of its longer side): a nebula's glow, a lamp, a screen's hot spot.
+ */
+data class DeckGlow(val color: Int, val x: Float = 0.5f, val y: Float = 0.5f, val radius: Float = 0.6f)
+
+/** How a [DeckFrame] runs round the deck. */
+enum class FrameStyle {
+    /** A plain rounded line. */
+    LINE,
+    /** Cut corners, as a console panel. */
+    CHAMFER,
+    /** A line with notches cut in its long sides, as a sci-fi screen. */
+    NOTCHED,
+    /** Only the corners, as a viewfinder's brackets. */
+    BRACKETS,
+    /** A gently waving line, as a living membrane's edge. */
+    WAVY,
+}
+
+/**
+ * A line of [color] round the deck, [insetDp] in from its edge and [widthDp] wide, glowing [glowDp] out when
+ * more than 0: a screen's or a panel's frame.
+ */
+data class DeckFrame(
+    val style: FrameStyle,
+    val color: Int,
+    val widthDp: Float = 1.5f,
+    val insetDp: Float = 4f,
+    val glowDp: Float = 0f,
+)
+
 /**
  * The textures a deck can have, generated in code (no image files). Each paints over the blend in [paint].
- * A new texture (wood, parchment, stone, glitter...) is a new entry here with its own [paint]; stored by
- * name, so never rename one.
+ * A new texture is a new entry here with its own [paint]; stored by name, so never rename one.
  */
 enum class DeckTexture {
     SOLID { override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = Unit },
@@ -43,12 +90,16 @@ enum class DeckTexture {
         }
     },
 
-    /** A square grid of thin lines, [DeckLook.scaleDp] apart: graph paper, a blueprint. */
+    /** A square grid of thin lines, [DeckLook.scaleDp] apart, every fifth one stronger: graph paper, a blueprint. */
     GRID {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
             val period = max(3, scalePx.toInt())
+            val major = period * MAJOR_EVERY
             for (y in 0 until h) for (x in 0 until w) {
-                if (x % period == 0 || y % period == 0) DeckTextures.blendAt(px, y * w + x, look.ink, look.amount)
+                val strong = x % major == 0 || y % major == 0
+                if (strong || x % period == 0 || y % period == 0) {
+                    DeckTextures.blendAt(px, y * w + x, look.ink, if (strong) look.amount else look.amount * MINOR_SHARE)
+                }
             }
         }
     },
@@ -103,6 +154,126 @@ enum class DeckTexture {
                 DeckTextures.disc(px, w, h, cx, cy, r, look.ink, a)
             }
         }
+    },
+
+    /**
+     * Smooth cloudy noise toward [DeckLook.ink], its blotches [DeckLook.scaleDp] across with finer ones in
+     * them: stone, worn paint, a nebula. With [DeckLook.amount] 1, the deck runs from the blend to the ink.
+     */
+    NOISE {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(2f, scalePx)
+            for (y in 0 until h) for (x in 0 until w) {
+                DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * DeckTextures.cloud(x / s, y / s, look.seed))
+            }
+        }
+    },
+
+    /** Round dots of [DeckLook.ink] in a staggered grid, [DeckLook.scaleDp] apart: polka dots, perforated metal. */
+    DOTS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val p = max(4f, scalePx)
+            var row = 0
+            var y = p / 2f
+            while (y < h + p) {
+                var x = if (row and 1 == 1) p else p / 2f
+                while (x < w + p) { DeckTextures.disc(px, w, h, x, y, p * DOT_SHARE, look.ink, look.amount); x += p }
+                y += p * SQRT3 / 2f
+                row++
+            }
+        }
+    },
+
+    /** Circuit traces on a [DeckLook.scaleDp] grid: runs that bend at 45 degrees and end in round pads. */
+    CIRCUIT {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val g = max(4f, scalePx)
+            val rng = SeededRandom(look.seed)
+            val line = max(1f, g / 10f)
+            for (gy in 0..(h / g).toInt()) for (gx in 0..(w / g).toInt()) {
+                if (rng.next() >= TRACE_CHANCE) continue
+                var x = gx * g
+                var y = gy * g
+                val dir = if (rng.next() < 0.5f) 1f else -1f
+                val run = 2 + (rng.next() * 4).toInt()
+                DeckTextures.disc(px, w, h, x, y, line * 2f, look.ink, look.amount)
+                DeckTextures.segment(px, w, h, x, y, x + run * g, y, line, look.ink, look.amount)
+                x += run * g
+                val bend = 1 + (rng.next() * 2).toInt()
+                DeckTextures.segment(px, w, h, x, y, x + bend * g, y + dir * bend * g, line, look.ink, look.amount)
+                x += bend * g; y += dir * bend * g
+                DeckTextures.disc(px, w, h, x, y, line * 2.2f, look.ink, look.amount)
+            }
+        }
+    },
+
+    /** Small hearts of [DeckLook.ink] scattered by the seed, about [DeckLook.scaleDp] across. */
+    HEARTS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(4f, scalePx)
+            val count = max(1, (w * h / (s * s * HEART_SPACING)).toInt())
+            val rng = SeededRandom(look.seed)
+            repeat(count) {
+                val size = s * (0.6f + 0.4f * rng.next())
+                DeckTextures.heart(px, w, h, rng.next() * w, rng.next() * h, size, look.ink, look.amount * (0.5f + 0.5f * rng.next()))
+            }
+        }
+    },
+
+    /** Glitter: bright specks of [DeckLook.ink], a few with a four-pointed glint, about one per [DeckLook.scaleDp] square. */
+    GLITTER {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(2f, scalePx)
+            val count = (w * h / (s * s)).toInt()
+            val rng = SeededRandom(look.seed)
+            repeat(count) {
+                val cx = rng.next() * w
+                val cy = rng.next() * h
+                val a = look.amount * rng.next()
+                DeckTextures.disc(px, w, h, cx, cy, 0.4f + rng.next() * s * 0.08f, look.ink, a)
+                if (rng.next() < GLINT_CHANCE) {
+                    val arm = s * (0.3f + 0.4f * rng.next())
+                    DeckTextures.segment(px, w, h, cx - arm, cy, cx + arm, cy, 0.5f, look.ink, a * 0.8f)
+                    DeckTextures.segment(px, w, h, cx, cy - arm, cx, cy + arm, 0.5f, look.ink, a * 0.8f)
+                }
+            }
+        }
+    },
+
+    /** Long fine streaks along the deck, [DeckLook.scaleDp] tall: brushed metal. */
+    BRUSHED {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(1f, scalePx)
+            for (y in 0 until h) for (x in 0 until w) {
+                val t = DeckTextures.noise(x / (s * STREAK), y / s * 4f, look.seed)
+                DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * t)
+            }
+        }
+    },
+
+    /** Wood grain: wavy rings of [DeckLook.ink] [DeckLook.scaleDp] apart, along the deck. */
+    WOOD {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(2f, scalePx)
+            for (y in 0 until h) for (x in 0 until w) {
+                val warp = DeckTextures.cloud(x / (s * 8f), y / (s * 2f), look.seed) * 3f
+                val ring = 0.5f + 0.5f * sin((y / s + warp) * TAU)
+                DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * ring * ring)
+            }
+        }
+    },
+
+    /** Old paper: cloudy stains of [DeckLook.ink] and edges burnt toward it, the burn [DeckLook.scaleDp] deep. */
+    PARCHMENT {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val s = max(2f, scalePx)
+            for (y in 0 until h) for (x in 0 until w) {
+                val edge = min(min(x, w - 1 - x), min(y, h - 1 - y)) / (s * BURN_DEPTH)
+                val burn = (1f - edge).coerceIn(0f, 1f)
+                val stain = DeckTextures.cloud(x / (s * 3f), y / (s * 3f), look.seed) * STAIN_SHARE
+                DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * (stain + burn * burn).coerceAtMost(1f))
+            }
+        }
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */
@@ -111,55 +282,21 @@ enum class DeckTexture {
     companion object {
         fun byName(name: String?): DeckTexture = entries.firstOrNull { it.name == name } ?: SOLID
         private const val SQRT3 = 1.7320508f
+        private const val TAU = (2 * PI).toFloat()
         /** How wide a honeycomb edge is, in px of the difference between the two nearest centres. */
         private const val EDGE_PX = 1.6f
         private const val STAR_SPACING = 8f
         private const val STAR_MIN = 0.03f
         private const val STAR_MAX = 0.09f
+        private const val MAJOR_EVERY = 5
+        private const val MINOR_SHARE = 0.5f
+        private const val DOT_SHARE = 0.18f
+        private const val TRACE_CHANCE = 0.18f
+        private const val HEART_SPACING = 6f
+        private const val GLINT_CHANCE = 0.12f
+        /** How much longer a brushed streak is than it is tall. */
+        private const val STREAK = 40f
+        private const val BURN_DEPTH = 4f
+        private const val STAIN_SHARE = 0.45f
     }
-}
-
-/** Renders a [DeckLook] to pixels. Pure Kotlin, so it is tested on the JVM; the drawable caches the result. */
-object DeckTextures {
-    /** [look] as a [w] x [h] ARGB image, at [density] px per dp. */
-    fun render(look: DeckLook, w: Int, h: Int, density: Float): IntArray {
-        val px = IntArray(w * h)
-        for (y in 0 until h) {
-            val c = mix(look.top, look.bottom, if (h > 1) y / (h - 1f) else 0f)
-            px.fill(c, y * w, y * w + w)
-        }
-        look.texture.paint(px, w, h, look, look.scaleDp * density)
-        return px
-    }
-
-    /** [a] blended toward [b] by [t] (0..1), every channel. */
-    fun mix(a: Int, b: Int, t: Float): Int {
-        val k = t.coerceIn(0f, 1f)
-        fun ch(shift: Int) = ((a ushr shift and 0xFF) + ((b ushr shift and 0xFF) - (a ushr shift and 0xFF)) * k).toInt() and 0xFF
-        return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
-    }
-
-    /** Pixel [i] blended toward [ink]'s color by [share] of its alpha; the pixel keeps its own alpha. */
-    fun blendAt(px: IntArray, i: Int, ink: Int, share: Float) {
-        val t = (ink ushr 24) / 255f * share.coerceIn(0f, 1f)
-        if (t <= 0f) return
-        val p = px[i]
-        px[i] = (p and -0x1000000) or (mix(p, ink, t) and 0x00FFFFFF)
-    }
-
-    /** A soft-edged disc of [ink] at [share] of its alpha, centred at [cx], [cy] with radius [r]. */
-    fun disc(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, ink: Int, share: Float) {
-        val reach = r + 1f
-        val x0 = max(0, (cx - reach).toInt()); val x1 = min(w - 1, (cx + reach).toInt())
-        val y0 = max(0, (cy - reach).toInt()); val y1 = min(h - 1, (cy + reach).toInt())
-        for (y in y0..y1) for (x in x0..x1) {
-            val d = sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy))
-            val cover = (r + 0.5f - d).coerceIn(0f, 1f)
-            if (cover > 0f) blendAt(px, y * w + x, ink, share * cover)
-        }
-    }
-
-    /** Whether [look] is one flat color: drawn without an image. */
-    fun isFlat(look: DeckLook): Boolean =
-        look.top == look.bottom && (look.texture == DeckTexture.SOLID || look.texture == DeckTexture.GRADIENT || look.amount == 0f)
 }

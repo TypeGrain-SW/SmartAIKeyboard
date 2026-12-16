@@ -1,10 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapSculpt
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
@@ -175,19 +177,37 @@ data class KeyboardStyle(
     /**
      * A keycap of this style in [palette]: its shape, corner, height, mechanical body, metal and spring, as
      * the keyboard draws its keys, and the panels their ABC key (#462). [role] and [seed] (which key it is)
-     * give it the skin's outline, effects and decorations for that kind of key (#494).
+     * give it the skin's outline, effects and decorations for that kind of key (#494); [spot] (where it is,
+     * on a page of [rows] rows) its row's sculpted cap and a mark on a chosen key, and [text] a caption's words.
      */
-    fun keycap(palette: KeyPalette, density: Float, role: KeyRole = KeyRole.LETTER, seed: Int = 0): KeycapDrawable = KeycapDrawable(
+    fun keycap(
+        palette: KeyPalette,
+        density: Float,
+        role: KeyRole = KeyRole.LETTER,
+        seed: Int = 0,
+        spot: KeySpot? = null,
+        rows: Int = 0,
+        text: ((Int) -> String)? = null,
+    ): KeycapDrawable = KeycapDrawable(
         palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
         cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-        look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed),
+        look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows)),
     )
 
     /**
-     * This style in [skin] (#494): its theme, shape, outline, effects, deck, font and letter style, all at
-     * once. A skin draws its own deck, so the case and the background go; the rim follows the theme.
+     * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its
+     * height (a 3D height set by the user draws the shape's plain cap). Null otherwise.
+     */
+    val sculpt: CapSculpt?
+        get() = chosenSkin?.takeIf { depthPct == OWN && it.shape == shape && wears(it) }?.sculpt
+
+    /**
+     * This style in [skin] (#494): its theme, shape, corner, outline, effects, deck, font and letter style,
+     * all at once. A skin draws its own deck, so the case and the background go; the rim follows the theme.
      */
     fun withSkin(skin: Skin): KeyboardStyle = withShape(skin.shape).copy(
+        cornerPct = skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN,
         theme = skin.theme, skin = skin.id, outline = skin.outline, effects = skin.effects, deck = skin.deck,
         font = skin.font.font, legendWeight = skin.font.weight, legendItalic = skin.font.italic,
         uppercaseLegends = skin.font.uppercase, letterStyle = skin.letterStyle,

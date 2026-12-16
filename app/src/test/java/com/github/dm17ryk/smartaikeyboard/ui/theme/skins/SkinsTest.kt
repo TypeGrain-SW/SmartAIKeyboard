@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
@@ -29,7 +30,10 @@ class SkinsTest {
             assertEquals(skin.id, s.skin)
             assertSame(skin.theme, s.theme)
             assertEquals(skin.shape, s.shape)
-            assertEquals(KeyboardStyle.OWN, s.cornerPct)
+            // The skin's own corner, or the shape's.
+            val corner = skin.corner
+            if (corner == null) assertEquals(KeyboardStyle.OWN, s.cornerPct) else assertEquals(corner, s.cornerRatio, 0.005f)
+            assertEquals(skin.sculpt, s.sculpt)
             assertEquals(skin.outline, s.outline)
             assertEquals(skin.effects, s.effects)
             assertEquals(skin.deck, s.deck)
@@ -133,11 +137,32 @@ class SkinsTest {
         val e = Skins480.SPACE_MISSION.effects
         assertTrue(e.decorFor(KeyRole.ENTER).isNotEmpty())
         assertTrue(e.decorFor(KeyRole.SHIFT).isEmpty())
-        assertNull(CapLook.of(KeyOutline.ROUNDED, e, KeyRole.SHIFT, 0, plainCap = true))
+        assertTrue(CapLook.of(KeyOutline.ROUNDED, e, KeyRole.SHIFT, 0, plainCap = true)!!.decor.isEmpty())
+        val industrial = Skins480.INDUSTRIAL.effects
+        assertEquals(R.string.skin_caption_shift, industrial.captionFor(KeyRole.SHIFT)?.text)
+        assertNull(industrial.captionFor(KeyRole.LETTER))
+        // A key with nothing of its own draws as before skins.
+        assertNull(CapLook.of(KeyOutline.ROUNDED, KeyEffects(decor = e.decor), KeyRole.SHIFT, 0, plainCap = true))
         // Round, soft and mechanical keys keep their own outline and take no cap effects, only decorations.
         val glow = KeyEffects(caps = listOf(CapEffect.GlowOutline(0xFF00FFFF.toInt())))
         assertNull(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = false))
         assertTrue(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = true)!!.pathCap)
+    }
+
+    @Test
+    fun `a sculpted skin gives each row its own cap, the home row the lowest`() {
+        val rows = 5
+        val sculpt = CapSculpt.ROWS
+        val home = sculpt.at(2, rows)
+        assertEquals(home, sculpt.at(-1, rows))
+        for (r in 0 until rows) assertTrue("row $r", sculpt.at(r, rows).lip >= home.lip)
+        // The bottom row always takes the last entry, whatever the page's rows.
+        assertEquals(sculpt.lips.last(), sculpt.at(3, 4).lip)
+        // A 3D height or another shape set by the user draws the shape's plain cap.
+        val worn = KeyboardStyle().withSkin(Skins480.SPACE_MISSION)
+        assertEquals(sculpt, worn.sculpt)
+        assertNull(worn.copy(depthPct = 40).sculpt)
+        assertNull(worn.withShape(KeyShape.FLAT).sculpt)
     }
 
     /** The face at rest and fully pressed (darkened toward the side). */

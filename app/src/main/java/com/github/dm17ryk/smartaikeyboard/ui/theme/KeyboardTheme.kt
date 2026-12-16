@@ -57,6 +57,8 @@ data class KeyboardTheme(
      * every built-in theme, which draws each kind as before.
      */
     val roles: Map<KeyRole, KeyPalette> = emptyMap(),
+    /** The lines between the suggestions (#494); 0 draws them in the letters' side color, as every built-in theme. */
+    val stripDivider: Int = 0,
 ) {
     /** The palette of a key of [role] that would otherwise be drawn in [default]. */
     fun paletteFor(role: KeyRole, default: KeyPalette): KeyPalette = roles[role] ?: default
@@ -68,6 +70,8 @@ data class KeyboardTheme(
         STRIPES,
         /** Colors flow smoothly from the left edge to the right edge. */
         GRADIENT,
+        /** Each key picks one by its place, so the colors look scattered: a jar of mixed sweets (#494). */
+        SCATTER,
     }
 
     /** Palette of a letter key in row [row] whose center is at [x] (0 = left edge, 1 = right edge). */
@@ -86,7 +90,19 @@ data class KeyboardTheme(
                 val top = ThemeColors.mix(a.top, b.top, t)
                 KeyPalette(top, ThemeColors.mix(a.side, b.side, t), ThemeColors.legendOn(top, ThemeColors.mix(a.legend, b.legend, t)))
             }
+            Spread.SCATTER -> {
+                // The same key always gets the same color; its neighbours mostly another.
+                val h = (row * SCATTER_ROW + (x.coerceIn(0f, 1f) * SCATTER_STEPS).toInt() * SCATTER_COL) and 0x7FFFFFFF
+                letters[h % n]
+            }
         }
+    }
+
+    private companion object {
+        const val SCATTER_ROW = 7
+        const val SCATTER_COL = 5
+        /** Places across a row told apart: more than any row has keys. */
+        const val SCATTER_STEPS = 40
     }
 
     /** Corner-symbol color for a key drawn with [palette]. */

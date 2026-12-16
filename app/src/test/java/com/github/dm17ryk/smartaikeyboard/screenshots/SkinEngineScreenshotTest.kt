@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -16,7 +17,11 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckGlow
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLayer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyDecor
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
@@ -34,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
- * In `keyboard/skins/engine_outlines.png`, `engine_effects.png` and `engine_decks.png`.
+ * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_decks.png` and `engine_deck_frames.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,9 +68,46 @@ class SkinEngineScreenshotTest {
         row(sheet, "STRIPES + MARKS", base.copy(effects = KeyEffects(decor = listOf(
             KeyDecor.Stripes(setOf(KeyRole.SPACE), DecorArea.ENDS, 0.2f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
             KeyDecor.Stripes(setOf(KeyRole.ENTER), DecorArea.BOTTOM_BAND, 0.25f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
-            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries - MarkKind.CHEVRONS, ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
+            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries - MarkKind.CHEVRONS - MarkKind.CHEVRON, ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.CHEVRONS), ink = 0xFFFF8C28.toInt(), sizeDp = 12f, place = MarkPlace.FLANKS),
         ))))
+        row(sheet, "GLOSS + SHADE + INNER LINE", base.copy(effects = KeyEffects(caps = listOf(
+            CapEffect.FaceShade(top = 0x30FFFFFF, bottom = 0x40000000),
+            CapEffect.Gloss(),
+            CapEffect.InnerLine(0x80FFFFFF.toInt()),
+        ))))
+        row(sheet, "BEVEL + HALO", base.copy(shape = KeyShape.FLAT, effects = KeyEffects(caps = listOf(
+            CapEffect.Bevel(0x50FFFFFF, 0x80000000.toInt(), widthDp = 1.5f),
+            CapEffect.Halo(0xFFFF4FD8.toInt(), spreadDp = 5f),
+        ))))
+        row(sheet, "IRIDESCENT + BLOB", base.copy(outline = KeyOutline.BLOB,
+            effects = KeyEffects(caps = listOf(CapEffect.Iridescent(turn = 0.3f)))))
+        row(sheet, "CORNERS + PAIRS + CHEVRON + CAPTION", base.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.LETTER), listOf(MarkKind.HEART, MarkKind.SPARKLE, MarkKind.PLUS, MarkKind.DOT),
+                ink = 0xFFFF8CC8.toInt(), sizeDp = 5f, place = MarkPlace.CORNERS),
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.STAR), ink = 0xFFE6F0FF.toInt(), sizeDp = 4f, place = MarkPlace.FLANK_PAIRS),
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.CHEVRON), ink = 0xFFFF8C28.toInt(), sizeDp = 8f, place = MarkPlace.ENDS),
+            KeyDecor.Caption(setOf(KeyRole.ENTER), R.string.skin_caption_symbols, ink = 0xFF111111.toInt()),
+        ))))
+    }
+
+    /** Deck layers, a glow and every frame style. */
+    @Test
+    fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->
+        val density = sheet.resources.displayMetrics.density
+        for (f in FrameStyle.entries) {
+            val look = DeckLook(0xFF101826.toInt(), 0xFF080C14.toInt(), DeckTexture.NOISE, ink = 0xFF283C64.toInt(), scaleDp = 30f, amount = 0.8f,
+                seed = 5, layers = listOf(DeckLayer(DeckTexture.STARS, 0xFFE6F0FF.toInt(), scaleDp = 8f, amount = 0.7f, seed = 9)),
+                glow = DeckGlow(0x806E3CFF.toInt(),x = 0.7f, y = 0.3f, radius = 0.5f),
+                frame = DeckFrame(f, 0xFF39E6FF.toInt(), widthDp = 1.5f, insetDp = 6f, glowDp = if (f == FrameStyle.LINE) 0f else 4f))
+            sheet.addView(TextView(sheet.context).apply {
+                text = f.name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(32, 24, 32, 8)
+                background = DeckDrawable(look, density)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, (120 * density).toInt()))
+        }
     }
 
     /** Every deck texture in a strip. */
@@ -115,7 +157,7 @@ class SkinEngineScreenshotTest {
             val p = if (role == KeyRole.ENTER) t.accent else t.letter
             setTextColor(p.legend)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            background = style.keycap(p, density, role, text.hashCode())
+            background = style.keycap(p, density, role, text.hashCode(), text = { ctx.getString(it) })
         }, LinearLayout.LayoutParams(0, (52 * density).toInt(), weight).apply { setMargins(4, 0, 4, 0) })
         key("a", KeyRole.LETTER, 1f)
         key("ж", KeyRole.LETTER, 1f)

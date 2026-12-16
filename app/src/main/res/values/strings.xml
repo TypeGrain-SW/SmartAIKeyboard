@@ -492,6 +492,9 @@
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>
+    <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
+    <string name="skin_caption_shift">SHIFT</string>
+    <string name="skin_caption_symbols">SYM</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>

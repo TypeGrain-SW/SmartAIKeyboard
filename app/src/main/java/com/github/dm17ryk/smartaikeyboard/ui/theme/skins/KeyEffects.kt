@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
+import androidx.annotation.StringRes
+
 /**
  * What a skin draws on its keys besides their colors (#494). Pure data: the keycap turns it into paths
  * once per key size (see [com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable]). [caps] change
@@ -11,6 +13,9 @@ data class KeyEffects(val caps: List<CapEffect> = emptyList(), val decor: List<K
 
     /** The decorations that apply to a key of [role]. */
     fun decorFor(role: KeyRole): List<KeyDecor> = decor.filter { role in it.roles }
+
+    /** The small word a key of [role] carries under its legend (see [KeyDecor.Caption]); null for none. */
+    fun captionFor(role: KeyRole): KeyDecor.Caption? = decor.firstOrNull { it is KeyDecor.Caption && role in it.roles } as KeyDecor.Caption?
 
     val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty()
 
@@ -54,6 +59,64 @@ sealed interface CapEffect {
         val widthDp: Float = 2f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
+
+    /**
+     * A glossy highlight over the upper [share] of the face, white at [alpha] (0..1) at its top fading to
+     * nothing, [insetDp] in from the face's edge: jelly, candy and bubble keys.
+     */
+    data class Gloss(
+        val alpha: Float = 0.55f,
+        val share: Float = 0.42f,
+        val insetDp: Float = 2f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /**
+     * Light on the face's top and left inner edge in [light], shadow on its bottom and right in [dark]
+     * (both ARGB), [widthDp] wide: a chiselled or moulded edge.
+     */
+    data class Bevel(
+        val light: Int,
+        val dark: Int,
+        val widthDp: Float = 1f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /** A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. */
+    data class Halo(
+        val color: Int,
+        val spreadDp: Float = 4f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /** A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. */
+    data class InnerLine(
+        val color: Int,
+        val insetDp: Float = 2f,
+        val widthDp: Float = 0.5f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /**
+     * A soap film's rainbow round the face: every hue round the edge at [edgeAlpha] (0..1), fading to
+     * [midAlpha] in the middle; [turn] (0..1) turns the hues, so keys may differ.
+     */
+    data class Iridescent(
+        val edgeAlpha: Float = 0.9f,
+        val midAlpha: Float = 0.1f,
+        val turn: Float = 0f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /**
+     * The face shaded from [top] at its top edge to [bottom] at its bottom edge (ARGB overlays, 0 for none):
+     * a face that is lighter at the top, as the mockups' gradient caps are.
+     */
+    data class FaceShade(
+        val top: Int,
+        val bottom: Int,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
 }
 
 /** Where on the face a decoration lies. */
@@ -67,7 +130,7 @@ enum class DecorArea {
 }
 
 /** A small mark drawn on a key. */
-enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS }
+enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS }
 
 /** Where marks go on the face. */
 enum class MarkPlace {
@@ -75,11 +138,26 @@ enum class MarkPlace {
     BOTTOM_END,
     /** One mark near a corner the key's seed picks. */
     CORNER,
+    /** Two to six marks of different sizes, each near a corner the seed picks: drops splashed on the key. */
+    CORNERS,
     /** A pair, one near each end (a wide key's), the right one mirrored. */
     ENDS,
     /** A pair either side of the middle, as round a space bar's label. */
     FLANKS,
+    /** Two pairs either side of the middle, the inner ones larger: a little constellation round a label. */
+    FLANK_PAIRS,
+    /** One mark in the top corner at the end of the line (top right). */
+    TOP_END,
+    /** One mark in the bottom corner at the start of the line (bottom left). */
+    BOTTOM_START,
 }
+
+/**
+ * A key by where it is: [row] counted from the top row of the page (0, the digit row on the letters
+ * page), [col] counted from the row's first letter (Shift is not counted). A mockup's chosen keys keep
+ * their place in every language.
+ */
+data class KeySpot(val row: Int, val col: Int)
 
 /** A decoration on the face of the keys of [roles], drawn under the legend and kept inside the outline. */
 sealed interface KeyDecor {
@@ -101,7 +179,8 @@ sealed interface KeyDecor {
 
     /**
      * Marks of [kinds] in [ink], [sizeDp] across, at [place]. A key gets them with [chance] (0..1), and its
-     * kind, both picked by the key's seed, so a key keeps its marks while its neighbours differ.
+     * kind, both picked by the key's seed, so a key keeps its marks while its neighbours differ. With [at],
+     * only the keys there get one, of the kind given for each (the mockup's own picks), whatever the seed.
      */
     data class Marks(
         override val roles: Set<KeyRole>,
@@ -110,14 +189,38 @@ sealed interface KeyDecor {
         val sizeDp: Float,
         val place: MarkPlace,
         val chance: Float = 1f,
+        val at: Map<KeySpot, MarkKind> = emptyMap(),
+    ) : KeyDecor
+
+    /**
+     * A small word under the legend, [text] in the app's language (as a label key carries "SHIFT" under its
+     * arrow), in [ink], its baseline [baseline] of the face's height up from the bottom and its letters
+     * [size] of the face's height. The legend moves up by [lift] of the face's height to make room.
+     */
+    data class Caption(
+        override val roles: Set<KeyRole>,
+        @StringRes val text: Int,
+        val ink: Int,
+        val size: Float = 0.12f,
+        val baseline: Float = 0.2f,
+        val lift: Float = 0.05f,
     ) : KeyDecor
 }
 
 /**
  * One key's look from a skin, as its keycap draws it: [outline], the [caps] effects and the [decor] for its
- * role, and its [seed] (which key it is: its seeded outline and marks follow it).
+ * role, and its [seed] (which key it is: its seeded outline and marks follow it). [spot] is where it is (for
+ * marks on chosen keys); [caption] the text of its [KeyDecor.Caption]; [sculpt] its row's cap (see [CapSculpt]).
  */
-class CapLook(val outline: KeyOutline, val caps: List<CapEffect>, val decor: List<KeyDecor>, val seed: Int) {
+class CapLook(
+    val outline: KeyOutline,
+    val caps: List<CapEffect>,
+    val decor: List<KeyDecor>,
+    val seed: Int,
+    val spot: KeySpot? = null,
+    val caption: String? = null,
+    val sculpt: SculptRow? = null,
+) {
     /** Whether the keycap draws its cap as a path (an outline other than the rounded rectangle, or a cap effect). */
     val pathCap: Boolean get() = outline != KeyOutline.ROUNDED || caps.isNotEmpty()
 
@@ -127,14 +230,26 @@ class CapLook(val outline: KeyOutline, val caps: List<CapEffect>, val decor: Lis
         /**
          * The look of a key of [role] for [outline] and [effects]; null when it has nothing of its own, so
          * the keycap draws exactly as it did before skins. [plainCap] is false for round, soft and mechanical
-         * keys: they keep their own outline and take no cap effects, only the decorations.
+         * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
+         * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only).
          */
-        fun of(outline: KeyOutline, effects: KeyEffects, role: KeyRole, seed: Int, plainCap: Boolean): CapLook? {
+        fun of(
+            outline: KeyOutline,
+            effects: KeyEffects,
+            role: KeyRole,
+            seed: Int,
+            plainCap: Boolean,
+            spot: KeySpot? = null,
+            text: ((Int) -> String)? = null,
+            sculpt: SculptRow? = null,
+        ): CapLook? {
             val o = if (plainCap) outline else KeyOutline.ROUNDED
             val caps = if (plainCap) effects.capsFor(role) else emptyList()
             val decor = effects.decorFor(role)
-            if (o == KeyOutline.ROUNDED && caps.isEmpty() && decor.isEmpty()) return null
-            return CapLook(o, caps, decor, seed)
+            val shaped = sculpt?.takeIf { plainCap }
+            if (o == KeyOutline.ROUNDED && caps.isEmpty() && decor.isEmpty() && shaped == null) return null
+            val caption = effects.captionFor(role)?.let { c -> text?.invoke(c.text) }
+            return CapLook(o, caps, decor, seed, spot, caption, shaped)
         }
     }
 }

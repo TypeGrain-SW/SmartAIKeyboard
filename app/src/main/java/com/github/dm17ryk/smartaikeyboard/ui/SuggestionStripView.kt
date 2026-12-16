@@ -96,8 +96,10 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         status = theme.hint
         accent = theme.accent.top
         accentText = theme.accent.legend
-        dividers.forEach { it.setBackgroundColor(theme.letter.side) }
-        emojiDivider.setBackgroundColor(theme.letter.side)
+        // A skin may draw them in a color of its own (#494).
+        val divider = if (theme.stripDivider != 0) theme.stripDivider else theme.letter.side
+        dividers.forEach { it.setBackgroundColor(divider) }
+        emojiDivider.setBackgroundColor(divider)
         show(lastItems)
     }
 

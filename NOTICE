@@ -86,6 +86,9 @@ Key legend fonts (not in the APK; used from the phone)
   Russo One and Secular One (SIL Open Font License 1.1).
   The list and each font's license are in LegendFont.kt and in the app's
   Settings > Open source.
+  The screenshot tests draw the skins in their own fonts from copies in
+  app/src/test/resources/skin_fonts/ (not in the APK): Oswald, Copyright 2016 The
+  Oswald Project Authors, SIL Open Font License 1.1, whose text is beside it.
 
 Key letter skeletons (app/src/main/assets/glyphs/skeletons.txt, #487)
   The letters' centre lines, traced from Noto Sans Regular (Version 2.015) and
