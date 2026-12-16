@@ -49,6 +49,24 @@ class PersonalModel(val lang: String) {
      */
     @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
 
+    /**
+     * Whether two letters sit on neighbouring keys of the keyboard this language is typed on, or are
+     * forms of one key: only such letters are learned as confused (#475). Null until the model is given
+     * to its corrector ([useKeys]); every pair is learned until then, and dropped when it is given.
+     */
+    @Volatile private var neighbours: ((Char, Char) -> Boolean)? = null
+
+    /**
+     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector. Forgets the
+     * confusions of letters that are not neighbours there: a model saved before #475 learned them from
+     * words swapped for others and from misread edits ("в" -> "и"), and each made that letter cheap to
+     * read as the other in every word.
+     */
+    fun useKeys(neighbours: (Char, Char) -> Boolean) = changing {
+        this.neighbours = neighbours
+        confusions.keys.removeIf { !neighbours(it[0], it[1]) }
+    }
+
     // ---------------------------------------------------------------- reading
 
     fun wordCount(word: String): Double = words[word] ?: 0.0
@@ -96,10 +114,15 @@ class PersonalModel(val lang: String) {
 
     // ---------------------------------------------------------------- learning
 
-    /** The user ended up with [word] after [previous] (null when unknown). */
+    /**
+     * The user ended up with [word] after [previous] (null when unknown). Each word kept also moves the
+     * [boldness] a little back toward 0 (#475): it follows how often the user has to fix or undo, not
+     * how many times they ever did, so it stays at a bound only while that keeps happening.
+     */
     fun learnWord(previous: String?, word: String) {
         if (word.isEmpty() || word in blocked) return
         changing {
+            boldness *= 1 - BOLDNESS_DRIFT
             words.merge(word, 1.0, Double::plus)
             if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
             if (words.size > MAX_WORDS) halve(words)
@@ -107,17 +130,25 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** The user turned [typed] into [intended]: remember the pair and the letters confused in it. */
+    /**
+     * The user turned [typed] into [intended]: remember the pair and the letters confused in it, those
+     * on neighbouring keys ([useKeys], #475). A letter turned into another letter ("в" -> "и") is a
+     * word chosen instead of another, never a typo to make a habit of: nothing is learned from it.
+     */
     fun learnFix(typed: String, intended: String) {
         if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
+        if (isLetterSwap(typed, intended)) return
         changing {
             fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
             if (typed.length == intended.length) {
+                val near = neighbours
                 val diffs = typed.indices.filter { typed[it] != intended[it] }
-                if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { confusions.merge("${typed[it]}${intended[it]}", 1.0, Double::plus) }
+                if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { i ->
+                    if (near == null || near(typed[i], intended[i])) confusions.merge("${typed[i]}${intended[i]}", 1.0, Double::plus)
+                }
             }
             if (fixes.size > MAX_FIXES) {
                 halve(fixes)
@@ -219,6 +250,12 @@ class PersonalModel(val lang: String) {
         private const val MAX_TOUCHES = 400.0
         private const val BOLDNESS_DOWN = 0.3
         private const val BOLDNESS_UP = 0.15
+        /**
+         * The share of the boldness each kept word takes away (#475): about 230 words halve it. A user
+         * who fixes a typo the keyboard left alone in one word of 33 or more stays at [MAX_BOLDNESS]
+         * (0.15 up, 33 x 0.003 x 1.5 down); one in a hundred settles near 0.5.
+         */
+        private const val BOLDNESS_DRIFT = 0.003
         private const val MIN_BOLDNESS = -2.0
         private const val MAX_BOLDNESS = 1.5
         private const val MAX_WORDS = 20_000
@@ -229,7 +266,14 @@ class PersonalModel(val lang: String) {
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
-        /** Reads a model written by [save]; unknown or broken lines are skipped. */
+        /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
+        private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
+
+        /**
+         * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
+         * [learnFix] no longer learns (a letter for a letter, #475). The confusions of letters that are
+         * not neighbours go when the model is given its keys ([useKeys]).
+         */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
             val first = reader.readLine() ?: return m
@@ -240,7 +284,7 @@ class PersonalModel(val lang: String) {
                     "b" -> f.getOrNull(1)?.toDoubleOrNull()?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
                     "w" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.words[f[1]] = it }
                     "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
-                    "f" -> if (f.size == 4) f[3].toDoubleOrNull()?.let {
+                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2])) f[3].toDoubleOrNull()?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
                         m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }

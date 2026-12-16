@@ -40,6 +40,7 @@ data class CommittedWord(
  *   user's finger lands on each key;
  * - a word the user changed by hand to a close one is a typo of theirs ("тв" -> "ты"): remembered,
  *   and it also tells whether auto-correction should have acted (bolder) or should not have (gentler);
+ *   a word of one letter, a word completed, or a dictionary word swapped for another is no typo (#475);
  * - an unknown word kept as typed several times joins the user's dictionary; a word the user edited
  *   a typo into, or put back over a correction, joins once an earlier message confirmed it, and
  *   nothing that does not look like a word joins ([LearnRule], #89).
@@ -444,15 +445,53 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val added = c != null && (confirmed || c.isKnown(final)) && c.addUserWord(final, WordSource.UNDO)
             trace("learn_revert", listOf("typed" to typed, "corrected" to token, "added" to added) + about)
         } else {
-            model.learnFix(typed, final)
-            // The keyboard left a typo alone: it should have been bolder.
-            if (!w.corrected && !w.picked) model.learnMissedCorrection()
+            // Only a change that looks like a typo fixed is a habit of the user's, and tells that the
+            // keyboard should have been bolder (#475).
+            val notTypo = notTypo(typed, final, c)
+            if (notTypo == null) {
+                model.learnFix(typed, final)
+                // The keyboard left a typo alone: it should have been bolder.
+                if (!w.corrected && !w.picked) model.learnMissedCorrection()
+            }
             // The undo that saved the typo was a mistake: the user fixed the word after all.
             val forgotten = w.undoLearned && c?.removeUserWord(typed) == true
             val added = confirmed && c != null && !c.isKnown(final) && c.addUserWord(final, WordSource.EDITED)
-            trace("learn_fix", listOf("typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected, "forgotten" to forgotten, "added" to added) + about)
+            trace(
+                "learn_fix",
+                listOf(
+                    "typed" to typed, "committed" to token, "final" to final, "corrected" to w.corrected,
+                    "forgotten" to forgotten, "added" to added, "skipped" to notTypo,
+                ) + about,
+            )
         }
         return true
+    }
+
+    /**
+     * Why the user's change of [typed] into [final] is no typo fixed (#475), or null when it looks like
+     * one: [SKIP_ONE_LETTER], a word of one letter, where nothing tells a slip from another word chosen
+     * (and a letter typed into a word through the cursor may be journaled as one); [SKIP_COMPLETION], the
+     * word completed ("толь" -> "только": a completion missed, not a correction); [SKIP_WORD_CHOICE], a
+     * dictionary word changed into another one other than by slips of the finger ("но" -> "не", "ну" ->
+     * "н"). [c]: the corrector of the word's language, null when not loaded (only the first two are told).
+     */
+    private fun notTypo(typed: String, final: String, c: Corrector?): String? = when {
+        typed.length <= 1 -> SKIP_ONE_LETTER
+        final.length > typed.length && final.startsWith(typed) -> SKIP_COMPLETION
+        c != null && c.inDictionary(typed) && c.inDictionary(final) && !isKeySlip(typed, final, c) -> SKIP_WORD_CHOICE
+        else -> null
+    }
+
+    /**
+     * [final] is [typed] with only slips of the finger: letters on neighbouring keys of [c]'s keyboard
+     * ("тв" -> "ты"), or two letters side by side swapped ("от" -> "то").
+     */
+    private fun isKeySlip(typed: String, final: String, c: Corrector): Boolean {
+        if (typed.length != final.length) return false
+        val diffs = typed.indices.filter { typed[it] != final[it] }
+        val swapped = diffs.size == 2 && diffs[1] == diffs[0] + 1 &&
+            typed[diffs[0]] == final[diffs[1]] && typed[diffs[1]] == final[diffs[0]]
+        return swapped || diffs.all { c.areNeighbourKeys(typed[it], final[it]) }
     }
 
     companion object {
@@ -469,6 +508,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
          * this also counts when the field's text could not be read.
          */
         const val KEPT_FIELDS_TO_LEARN = 3.0
+
+        /** Why a `learn_fix` learned no typo ([notTypo], #475): its `skipped` field, a name. */
+        const val SKIP_ONE_LETTER = "one_letter"
+        const val SKIP_COMPLETION = "completion"
+        const val SKIP_WORD_CHOICE = "word_choice"
 
         /**
          * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits

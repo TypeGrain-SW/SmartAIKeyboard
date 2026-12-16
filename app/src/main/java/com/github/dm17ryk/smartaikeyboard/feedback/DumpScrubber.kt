@@ -174,7 +174,10 @@ object DumpScrubber {
         "learn_word" to mapOf("count" to N, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
-        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "added" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the edit was learned as no typo, a name (#475).
+        "learn_fix" to mapOf(
+            "corrected" to B, "forgotten" to B, "added" to B, "skipped" to ID, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG,
+        ),
         // The app version the file was written by: it is sent with the file, perhaps after an update.
         "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
         "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),

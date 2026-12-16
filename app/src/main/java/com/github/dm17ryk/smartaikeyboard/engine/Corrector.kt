@@ -376,9 +376,17 @@ class Corrector(
     /** Grows with every change below that can change a result of [correct]. */
     private val changes = AtomicLong()
 
-    /** What was learned about this user (their words, typos, touches); null = defaults only. It learns none of [blocked]. */
+    /**
+     * What was learned about this user (their words, typos, touches); null = defaults only. It learns
+     * none of [blocked], and letters as confused only on neighbouring keys of this keyboard ([areNeighbourKeys], #475).
+     */
     @Volatile var personal: PersonalModel? = null
-        set(value) { field = value; value?.blocked = blocked; changes.incrementAndGet() }
+        set(value) {
+            field = value
+            value?.blocked = blocked
+            value?.useKeys(::areNeighbourKeys)
+            changes.incrementAndGet()
+        }
 
     /** False: [personal] keeps learning but is not used for suggestions or corrections. */
     @Volatile var usePersonal: Boolean = true
@@ -529,6 +537,17 @@ class Corrector(
     fun stretchedBase(word: String): String? =
         if (abbreviations.isAbbreviation(word)) null
         else Stretch.baseOf(word.lowercase(), ::isKnown, lexicon::rank, ::isCommon)
+
+    /** Whether the built-in dictionary has [word], whatever the user's own words are. */
+    fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
+
+    /**
+     * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
+     * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
+     * letter and its usual form). The personal model learns only these as confused (#475).
+     */
+    fun areNeighbourKeys(a: Char, b: Char): Boolean =
+        a != b && (EQUIVALENT[a] == b || EQUIVALENT[b] == a || (geometry.distance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
