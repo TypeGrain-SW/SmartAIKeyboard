@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui.letters
 
 import android.content.Context
 import android.graphics.Path
+import android.graphics.RectF
 import android.util.LruCache
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 
@@ -10,6 +11,20 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
  * both in pixels around the middle of the letter's baseline. Never changed once made, so views share it.
  */
 class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
+    /**
+     * Where the letter's ink is, in the same pixels: what the key's legend fitting measures (#487), as
+     * the font's own bounds are for a label drawn as text. The lines' width is in it; the glow is not,
+     * as it is not for text.
+     */
+    val bounds: RectF = RectF().also { b ->
+        fill.computeBounds(b, true)
+        if (lines != null) {
+            val l = RectF().also { lines.computeBounds(it, true) }
+            l.inset(-lineWidth / 2, -lineWidth / 2)
+            if (fill.isEmpty) b.set(l) else b.union(l)
+        }
+    }
+
     companion object {
         /** Letters in a style at a size, built once each: a keyboard page shows each a few times. */
         private val cache = object : LruCache<String, LetterPaths>(CACHE_SIZE) {}

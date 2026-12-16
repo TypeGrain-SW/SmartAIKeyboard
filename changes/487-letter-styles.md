@@ -10,6 +10,8 @@ Test:
 - Open Keys & look, scroll to Key letters and pick each style; the keyboard above changes at once.
 - Type in English, Russian and Hebrew with Shift on and off: every letter stays easy to read.
 - Turn on Capital letters on keys and a large Letter size: the styled letters grow with the keys.
+- With a large Letter size, a condensed or mono key font and narrow keys (split screen): a wide letter such as W stays inside its key and clear of the corner sign.
+- On Android 7 or 8, with a dark theme and the backlight above half: the styled letters glow like the normal ones.
 - Pick Normal again: the letters are back in the font as before.
 - Back up and restore settings: the chosen style stays.
 

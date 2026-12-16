@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Build
+import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.withTranslation
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 
 /**
@@ -15,7 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
  *
  * Nothing is made while drawing: the letter's paths are looked up only when its text or size changes.
  */
-@SuppressLint("AppCompatCustomView")
+@SuppressLint("AppCompatCustomView", "ViewConstructor")
 class StyledLegendView(context: Context, private val letterStyle: LetterStyle) : TextView(context) {
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -41,6 +44,25 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         return paths
     }
 
+    /**
+     * How [label] would be drawn at [textPx]: its paths, or null when it is drawn as text. The key's
+     * fitting measures these, not the font, as the styled letter keeps its own proportions whatever the
+     * legend font is (a wide W stays wide under a condensed font).
+     */
+    fun pathsAt(label: String, textPx: Float): LetterPaths? = LetterPaths.of(context, label, letterStyle, textPx)
+
+    /**
+     * The glow is a shadow on a path, which a hardware canvas draws only from Android 9 (API 28). Below
+     * it, a glowing styled letter draws in its own software layer, so it keeps its glow there too; on
+     * API 28 and later, and without a glow, nothing changes.
+     */
+    override fun setShadowLayer(radius: Float, dx: Float, dy: Float, color: Int) {
+        super.setShadowLayer(radius, dx, dy, color)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return
+        val layer = if (radius > 0f && color != 0) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_NONE
+        if (layerType != layer) setLayerType(layer, null)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val p = shownPaths() ?: return super.onDraw(canvas)
         val color = currentTextColor
@@ -57,11 +79,9 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
             linePaint.clearShadowLayer()
         }
         val x = paddingLeft + (width - paddingLeft - paddingRight) / 2f
-        val y = baseline.toFloat()
-        canvas.save()
-        canvas.translate(x, y)
-        canvas.drawPath(p.fill, fillPaint)
-        p.lines?.let { canvas.drawPath(it, linePaint) }
-        canvas.restore()
+        canvas.withTranslation(x, baseline.toFloat()) {
+            drawPath(p.fill, fillPaint)
+            p.lines?.let { drawPath(it, linePaint) }
+        }
     }
 }
