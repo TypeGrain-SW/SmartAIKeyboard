@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.app.Activity
 import android.view.View
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
@@ -77,8 +78,9 @@ internal fun Activity.typingLogsSettings(): View = column {
     addView(note(getString(R.string.logs_access)))
     showSwitches()
     // An install that turned the words on before their consent named every case (#437) is asked once,
-    // when the page shows; only Keep it on keeps them, anything else turns the switch off.
-    post { askWordsAgainIfPending(::showSwitches) }
+    // when the page shows; only Keep it on keeps them, anything else turns the switch off. Right after a
+    // move the move's own round asks it, after the full log's (#474); the switches follow its answer.
+    post { if (!Distribution.moveAsksConsents(ctx, after = ::showSwitches)) askWordsAgainIfPending(::showSwitches) }
 }
 
 /**

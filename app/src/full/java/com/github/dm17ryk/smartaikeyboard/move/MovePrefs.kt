@@ -73,8 +73,8 @@ class MovePrefs(context: Context) {
 
     /**
      * Whether the new app already asked, once after the move, for the log consents the move does not
-     * carry (#474). Set when asked, not when answered: a Not now stays unanswered, and the Debug and
-     * Typing logs pages ask again.
+     * carry (#474). Set once the round ends, each dialog answered (a Not now too: it stays unanswered,
+     * and the Debug and Typing logs pages ask again); a round cut short is asked again.
      */
     var consentsAsked: Boolean
         get() = prefs.getBoolean(KEY_CONSENTS_ASKED, false)

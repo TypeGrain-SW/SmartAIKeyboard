@@ -10,6 +10,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -162,6 +163,7 @@ fun debugPage(host: SettingsHost): PageContent {
     // An install that had Debug mode on before it sent logs through the relay (#336) is asked for that
     // consent each time the page opens, until it agrees; until then its full log stays on the phone.
     fun askFullConsent() {
+        if (Distribution.moveAsksConsents(ctx)) return // right after a move its own round asks (#474)
         ctx.askFullConsentIfPending(accepted = {
             showLog("Debug mode's logs are sent from now on; those recorded before stay on this phone")
         })

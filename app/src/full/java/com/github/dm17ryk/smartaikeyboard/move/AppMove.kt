@@ -50,6 +50,7 @@ import com.github.dm17ryk.smartaikeyboard.update.UpdateWork
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -144,8 +145,18 @@ object AppMove {
     /** The new app asked to remove the old one in this process already (main thread only). */
     private var askedThisStart = false
 
-    /** A consent dialog after the move (#474) is open: Settings resuming meanwhile asks nothing more (main thread only). */
-    private var askingConsents = false
+    /**
+     * The Settings screen that asks the consents after the move (#474) now, or null (main thread only).
+     * Its dialogs go with it, unanswered, when it is made again (the phone turned): a screen that is gone
+     * no longer counts, and the next resume asks again.
+     */
+    private var consentsShownIn: WeakReference<Activity>? = null
+
+    /** The full-log consent was answered in this round, a Not now too: a new screen goes on with the words. */
+    private var fullConsentAnswered = false
+
+    /** What the pages left to the round (#474), run when it ends: Typing logs shows its switches again. */
+    private val afterConsents = mutableListOf<() -> Unit>()
 
     /** A hand-over is being prepared (one at a time). */
     private val handing = AtomicBoolean(false)
@@ -582,31 +593,57 @@ object AppMove {
         }
         val prefs = MovePrefs(activity)
         if (prefs.movedFrom == null) return // no package lookups for the ones that never moved
-        if (askingConsents) return // the consents come first; the request to remove the old app follows them
-        if (prefs.consentsAsked) {
-            askRemoveOld(activity)
-            return
+        when {
+            prefs.consentsAsked -> askRemoveOld(activity)
+            consentsShowing() -> Unit // the request to remove the old app follows the last answer
+            else -> askConsents(activity)
         }
-        // Once, right after the move (#474): the consents the move does not carry, one after another, then
-        // the request to remove the old app, so Android's uninstall screen never covers a consent dialog.
-        prefs.consentsAsked = true
-        askingConsents = true
+    }
+
+    /**
+     * Whether the round of consents after the move (#474) is still to come, or under way: a page then
+     * leaves its own prompt for them to the round, so one consent dialog shows at a time, the full log's
+     * before the words'. When true, [after] runs once the round ends, to show what was answered.
+     */
+    fun asksConsents(activity: Activity, after: () -> Unit = {}): Boolean {
+        if (isBridge) return false
+        val prefs = MovePrefs(activity)
+        if (prefs.movedFrom == null || prefs.consentsAsked) return false
+        afterConsents += after
+        return true
+    }
+
+    /** A screen asks the consents now; one that is gone (made again, or closed) took its dialogs with it. */
+    private fun consentsShowing(): Boolean = consentsShownIn?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
+
+    /**
+     * Once after the move (#474): the consents the move does not carry, one after another, then the request
+     * to remove the old app, so Android's uninstall screen never covers a consent dialog. Counted as asked
+     * only after the last answer: a round cut short by a new screen or a new start is asked again.
+     */
+    private fun askConsents(activity: Activity) {
+        consentsShownIn = WeakReference(activity)
+        afterConsents.clear() // left by a screen that is gone; this one's page adds its own
         askConsentsThen(activity) {
-            askingConsents = false
+            consentsShownIn = null
+            fullConsentAnswered = false
+            MovePrefs(activity).consentsAsked = true
+            afterConsents.toList().also { afterConsents.clear() }.forEach { it() }
             askRemoveOld(activity)
         }
     }
 
     /**
-     * Asks Debug mode's relay consent when it waits, then the words' consent when it waits, each only when
-     * pending, with the dialogs the Debug and Typing logs pages use. Not now keeps its logs unsent as
-     * there. [then] runs once, after the last answer, at once when nothing is pending.
+     * Asks Debug mode's relay consent when it waits and was not answered in this round, then the words'
+     * consent when it waits, with the dialogs the Debug and Typing logs pages use. Not now keeps its logs
+     * unsent as there. [then] runs once, after the last answer, at once when nothing is pending.
      */
     private fun askConsentsThen(activity: Activity, then: () -> Unit) {
         fun words() {
+            fullConsentAnswered = true
             if (!activity.askWordsAgainIfPending(then)) then()
         }
-        if (!activity.askFullConsentIfPending(done = ::words)) words()
+        if (fullConsentAnswered || !activity.askFullConsentIfPending(done = ::words)) words()
     }
 
     private fun askRemoveOld(activity: Activity) {
@@ -625,7 +662,9 @@ object AppMove {
     @VisibleForTesting
     fun resetStartForTests() {
         askedThisStart = false
-        askingConsents = false
+        consentsShownIn = null
+        fullConsentAnswered = false
+        afterConsents.clear()
     }
 
     /** An `app_move` event (Debug mode only): what the move did, no words. */

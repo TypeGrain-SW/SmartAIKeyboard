@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.widget.TextView
+import androidx.core.view.allViews
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
@@ -18,6 +19,8 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.google.android.material.materialswitch.MaterialSwitch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -224,6 +227,102 @@ class MoveConsentsTest {
         moved()
         val controller = settings()
         assertEquals(Intent.ACTION_DELETE, shadowOf(controller.get()).nextStartedActivity.action)
+        controller.close()
+    }
+
+    /** Turns the phone: the screen is made again, and its open dialog goes with it, unanswered. */
+    private fun turn(controller: ActivityController<SettingsActivity>) {
+        val open = showing()
+        controller.recreate()
+        idle()
+        open.forEach { it.dismiss() } // its window went with the old screen: no button, no cancel
+    }
+
+    @Test
+    fun `turning the phone during a consent asks it again on the new screen, and the round still ends`() {
+        pendingBoth()
+        installOld()
+        moved()
+        val controller = settings()
+        assertTrue(isFullConsent(showing().single()))
+
+        turn(controller)
+        assertFalse("not counted as asked before the last answer", MovePrefs(app).consentsAsked)
+        val again = showing().single()
+        assertTrue("the full-log consent again", isFullConsent(again))
+        press(again, AlertDialog.BUTTON_POSITIVE)
+        idleUntil("the full-log consent is stored") { !RelayLogs.needsFullConsent(app) }
+        press(showing().single().also { assertTrue(isWordsAgain(it)) }, AlertDialog.BUTTON_POSITIVE)
+
+        assertTrue("asked, once all is answered", MovePrefs(app).consentsAsked)
+        assertTrue(showing().isEmpty())
+        assertEquals(Intent.ACTION_DELETE, shadowOf(controller.get()).nextStartedActivity.action)
+        controller.close()
+    }
+
+    @Test
+    fun `turning the phone after Not now goes on with the words, not the full log again`() {
+        pendingBoth()
+        moved()
+        val controller = settings()
+        press(showing().single(), AlertDialog.BUTTON_NEGATIVE) // full log: Not now
+        assertTrue(isWordsAgain(showing().single()))
+
+        turn(controller)
+        assertTrue("the words again", isWordsAgain(showing().single()))
+        assertFalse(MovePrefs(app).consentsAsked)
+        controller.close()
+    }
+
+    @Test
+    fun `a consent left unanswered is asked again at the next start`() {
+        pendingBoth()
+        moved()
+        val first = settings()
+        val open = showing().single()
+        first.close() // the app went away with the full-log consent open
+        open.dismiss() // unanswered, with its screen
+        AppMove.resetStartForTests() // a new start of the app
+
+        assertFalse(MovePrefs(app).consentsAsked)
+        settings().use { assertTrue(isFullConsent(showing().single())) }
+    }
+
+    private fun settingsOn(page: SettingsPage): ActivityController<SettingsActivity> {
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, page.name)
+        return Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().also { idle() }
+    }
+
+    @Test
+    fun `on the Debug page only the move's full-log consent shows, then the words`() {
+        pendingBoth()
+        moved()
+        val controller = settingsOn(SettingsPage.DEBUG)
+
+        val first = showing().single()
+        assertTrue(isFullConsent(first))
+        press(first, AlertDialog.BUTTON_POSITIVE)
+        idleUntil("the full-log consent is stored") { !RelayLogs.needsFullConsent(app) }
+        press(showing().single().also { assertTrue(isWordsAgain(it)) }, AlertDialog.BUTTON_POSITIVE)
+        assertTrue(showing().isEmpty())
+        controller.close()
+    }
+
+    @Test
+    fun `on Help and feedback the words wait for the full-log consent, asked once`() {
+        pendingBoth()
+        moved()
+        val controller = settingsOn(SettingsPage.HELP)
+
+        val first = showing().single()
+        assertTrue("the full log first", isFullConsent(first))
+        press(first, AlertDialog.BUTTON_NEGATIVE) // Not now
+        press(showing().single().also { assertTrue(isWordsAgain(it)) }, AlertDialog.BUTTON_NEGATIVE) // Turn it off
+        assertTrue("the words asked once", showing().isEmpty())
+
+        val words = controller.get().window.decorView.allViews.filterIsInstance<MaterialSwitch>()
+            .single { it.text.toString() == app.getString(R.string.logs_words_switch) }
+        assertFalse("its switch shows the answer", words.isChecked)
         controller.close()
     }
 }
