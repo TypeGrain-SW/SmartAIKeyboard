@@ -994,7 +994,8 @@ class Corrector(
      * word one slip from a dictionary word is ([oneSlipWord], #197): the word one slip away must lead
      * every other such word by [Config.oneSlipLead] and win over every reading as any correction does
      * ([pickAutoCorrection]), against the name's own score plus [Config.nameSlipLead], not
-     * [Config.realWordMargin]. The letter model's reading of the typed word ([outOfDictionaryScore])
+     * [Config.realWordMargin]; the user's boldness lowers that bar but never below the name's own
+     * score, as [scoresHigher] keeps it for any dictionary word. The letter model's reading of the typed word ([outOfDictionaryScore])
      * does not count: what it rates is the word's pieces, and the cap of #197 ([unknownWordCap]) would
      * put it below the name anyway. At a sentence's start, with a capital, or once the user has kept
      * or learned the lower-case word, or with "Capitalize names" off ([capitalizeNames]: every word
@@ -1016,7 +1017,10 @@ class Corrector(
         if (typed.length < MIN_ONE_SLIP) return null
         val slip = oneSlipWord(typed, pool)?.takeIf { isNeighbourSlips(typed, it.text) && !properNouns.isName(it.text) } ?: return null
         val bar = typedReal + config.nameSlipLead - boldness / 2
-        return pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+        // The user's boldness lowers the bar, never below the name's own score: a word that scores
+        // lower than the name is no fix however bold the setting ("to gary" is not "to vary").
+        return pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript,
+            farKeyDiscount = farKeyDiscount, typedFloor = typedReal)
             .takeIf { it.text == slip.text }
     }
 

@@ -775,6 +775,31 @@ class CorrectorTest {
     }
 
     @Test
+    fun `however bold the setting a name gives way only to a word that scores higher (#464)`() {
+        // Strong autocorrection, and the most boldness the corrector learns: the bar drops, but never
+        // below the name's own score. "vary" and "tiny" (one key away) score lower than "gary" and
+        // "tony" there; "зря" and "him" score higher than "зоя" and "jim".
+        val bolder = listOf<Pair<String, (Corrector, String) -> Unit>>(
+            "default" to { _, _ -> },
+            "strong" to { c, _ -> c.strength = AutocorrectStrength.STRONG.boldness },
+            // Every typo left alone that the user fixed makes the keyboard bolder, up to 1.5.
+            "learned" to { c, lang -> c.personal = PersonalModel(lang).apply { repeat(20) { learnMissedCorrection() } } },
+        )
+        for ((how, setUp) in bolder) {
+            val en = TestData.corrector("en", withNames = true).also { setUp(it, "en") }
+            val ru = TestData.corrector("ru", withNames = true).also { setUp(it, "ru") }
+            for ((typed, previous, want) in listOf(
+                Triple("gary", "to", "Gary"), Triple("tony", "the", "Tony"), Triple("jim", "to", "him"),
+            )) {
+                val r = en.correct(typed, previous)
+                assertEquals("$how $previous $typed ${r.suggestions}", want, r.autoCorrection)
+            }
+            val r = ru.correct("зоя", "ну")
+            assertEquals("$how ну зоя ${r.suggestions}", "зря", r.autoCorrection)
+        }
+    }
+
+    @Test
     fun `a name stays when another word one slip away comes within the one-slip lead (#464)`() {
         // After "ну" "зря" leads "зов" (я for в, one slip) by about 4.1: a lead asked above that
         // keeps the name (with its capital, as before), one below lets "зря" in.
