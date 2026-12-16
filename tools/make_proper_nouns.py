@@ -337,7 +337,13 @@ def main(lang, sentences, dictionary, out):
         elif share >= OFFER_SHARE and caps >= OFFER_MIN_CAPITAL and rank[key] >= OFFER_MIN_RANK and len(key) > 1:
             offers.append(form)
     listed = {n.lower() for n in names + offers}
-    names += [n for n in EXTRA_NAMES.get(lang, ()) if n.lower() in rank and n.lower() not in listed]
+    for extra in sorted(EXTRA_NAMES.get(lang, ())):
+        if extra.lower() not in rank:
+            print('warning: %s: EXTRA_NAMES "%s" left out: not in the dictionary' % (lang, extra), file=sys.stderr)
+        elif extra.lower() in listed:
+            print('note: %s: EXTRA_NAMES "%s" is in the counted list already' % (lang, extra), file=sys.stderr)
+        else:
+            names.append(extra)
     lines = sorted([n for n in names] + [o + ' ?' for o in offers], key=lambda s: (s.lower(), s))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Proper nouns of "%s" and how they are written (#370; see engine/ProperNouns.kt).\n' % lang)

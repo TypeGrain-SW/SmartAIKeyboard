@@ -718,8 +718,9 @@ class Corrector(
         val stretched = stretchedBase(typed)
         val asUnknownWord = !known || disowned
         // A word the dictionary has only as a name ("зоя": Зоя), typed in lower case after a word of the
-        // sentence and never kept or learned so, is no word as typed (#464): see [nameSlip].
-        val lowerName = known && !kept && typed == lower && previous != null && previous != BigramModel.START &&
+        // sentence and never kept or learned so, is no word as typed (#464): see [nameSlip]. With
+        // "Capitalize names" off every word stays in the case typed: a name in lower case is meant so.
+        val lowerName = capitalizeNames && known && !kept && typed == lower && previous != null && previous != BigramModel.START &&
             lexicon.contains(lower) && properNouns.isName(lower)
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
@@ -996,10 +997,12 @@ class Corrector(
      * [Config.realWordMargin]. The letter model's reading of the typed word ([outOfDictionaryScore])
      * does not count: what it rates is the word's pieces, and the cap of #197 ([unknownWordCap]) would
      * put it below the name anyway. At a sentence's start, with a capital, or once the user has kept
-     * or learned the lower-case word, it is judged as any dictionary word, and so is a word of one or
-     * two letters ([MIN_ONE_SLIP]): one slip from too many words ("mr" is not "me"). The word one slip
-     * away must be an ordinary word: one only ever written as a name too is no word in lower case
-     * either (German writes every noun with a capital: "ist aachen" is not "ist Sachen").
+     * or learned the lower-case word, or with "Capitalize names" off ([capitalizeNames]: every word
+     * stays in the case typed, a name in lower case too), it is judged as any dictionary word, and so
+     * is a word of one or two letters ([MIN_ONE_SLIP]): one slip from too many words ("mr" is not
+     * "me"). The word one slip away must be an ordinary word: one only ever written as a name too is
+     * no word in lower case either (German writes every noun with a capital: "ist aachen" is not
+     * "ist Sachen").
      */
     private fun nameSlip(
         typed: String,
