@@ -23,6 +23,10 @@ jobs:
     # cannot read (docs/play-listing/console-checklist.md).
     if: startsWith(github.ref, 'refs/tags/v')
     environment: release
+    # One run per tag at a time: two runs of one tag would delete each other's drafts.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -222,9 +226,10 @@ jobs:
           gh api "$repo/git/ref/tags/$TAG" --silent
           # Drafts for this tag left by an earlier run that failed go first. Only drafts: a published
           # release is never deleted (and one for this tag makes the create below fail).
-          gh api "$repo/releases?per_page=100" --paginate --jq '.[] | select(.draft) | "\(.id)\t\(.tag_name)"' |
+          # The tag goes out as JSON (@json), so a tag name holding a newline or a tab cannot forge a line.
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[] | select(.draft) | "\(.id)\t\(.tag_name | @json)"' |
             while IFS=$'\t' read -r id tag; do
-              if [[ "$tag" == "$TAG" ]]; then
+              if [[ "$id" =~ ^[0-9]+$ && "$tag" == "\"$TAG\"" ]]; then
                 echo "Deleting the leftover draft $id of $TAG"
                 gh api --method DELETE "$repo/releases/$id" --silent
               fi
@@ -240,9 +245,8 @@ jobs:
           id=$(jq -r .id <<< "$release")
           upload=$(jq -r .upload_url <<< "$release")
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          for file in "$APK" "$APK.sha256sum"; do
-            gh api --method POST "${upload%%\{*}?name=$file" -H "Content-Type: application/octet-stream" --input "$file" --silent
-          done
+          gh api --method POST "${upload%%\{*}?name=$APK" -H "Content-Type: application/vnd.android.package-archive" --input "$APK" --silent
+          gh api --method POST "${upload%%\{*}?name=$APK.sha256sum" -H "Content-Type: text/plain" --input "$APK.sha256sum" --silent
 
           # Exactly one file attached to the release is Obtainium's (#457): counted in GitHub's own list
           # of this release's files, so a file attached any other way counts too.
@@ -254,9 +258,10 @@ jobs:
           fi
           gh api --method PATCH "$repo/releases/$id" -F draft=false --silent
 
-      # A failed publish leaves no draft behind: deleted by its id, and only while it is still a draft.
+      # A failed or cancelled publish leaves no draft behind: deleted by its id, and only while it is
+      # still a draft. (A draft a timed-out run leaves goes at the next run's start, above.)
       - name: Remove the draft of a failed release
-        if: failure() && steps.publish.outputs.id != ''
+        if: (failure() || cancelled()) && steps.publish.outputs.id != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.publish.outputs.id }}
