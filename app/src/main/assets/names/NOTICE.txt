@@ -21,6 +21,7 @@ least 60% (20 times or more) is also an ordinary word and is only offered (" ?")
 adjectives that are part of names but ordinary words on their own ("Южную", "New"), forms of
 frequent ordinary Russian words ("Томе", "томе" of "том"), Russian names that are also
 masculine nouns, told by a plural in lower case ("Боб": "бобы"), and names that are everyday words
-outside the sentences ("Valentine", "Кубы"). Every 50th
+outside the sentences ("Valentine", "Кубы"). A few names the sentences lack were added by hand
+("Зоя", #464). Every 50th
 sentence by id was left out: those are the evaluation sentences. Format: one written form per
 line; "#" starts a comment.

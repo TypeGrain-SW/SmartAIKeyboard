@@ -659,6 +659,21 @@ class ProperNounsTest {
     }
 
     @Test
+    fun `only a listed name that is no ordinary word is a name only, in any case (#464)`() {
+        for (word in listOf("zorvania", "Zorvania", "ZORVANIA", "mcquibble", "McQuibble")) assertTrue(word, madeUp.isName(word))
+        // Also an ordinary word ("Florpa ?"), or not listed at all.
+        for (word in listOf("florpa", "Florpa", "FLORPA", "zorvan", "")) assertFalse(word, madeUp.isName(word))
+        // The shipped lists: "Jim" and "Зоя" are names only, "Rex" ("rex") and "Иуда" ("иуда") also words.
+        val enNames = TestData.properNouns("en")
+        val ruNames = TestData.properNouns("ru")
+        assertTrue(enNames.isName("jim"))
+        assertTrue(ruNames.isName("ЗОЯ"))
+        assertFalse(enNames.isName("rex"))
+        assertFalse(ruNames.isName("иуда"))
+        assertFalse(ProperNouns.EMPTY.isName("jim"))
+    }
+
+    @Test
     fun `capitals of the user's own stay`() {
         for (typed in listOf("ZORVANIA", "ZorVania", "Zorvania")) {
             val r = result(typed)

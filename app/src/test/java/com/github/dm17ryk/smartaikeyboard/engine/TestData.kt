@@ -97,6 +97,7 @@ object TestData {
         withContext: Boolean = true,
         withAbbreviations: Boolean = false,
         withNames: Boolean = false,
+        names: ProperNouns = if (withNames) properNouns(lang) else ProperNouns.EMPTY,
     ): Corrector =
         Languages.buildCorrector(
             lang, lexicon(lang), letterRows(lang), shiftKey(lang), config,
@@ -104,6 +105,6 @@ object TestData {
             if (withContext) bigrams(lang) else null,
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,
             misspellings(lang),
-            if (withNames) properNouns(lang) else ProperNouns.EMPTY,
+            names,
         )
 }

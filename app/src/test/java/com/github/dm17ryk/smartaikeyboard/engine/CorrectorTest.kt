@@ -703,6 +703,112 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
     }
 
+    // ------------------------------------------------------------ a name typed in lower case (#464)
+
+    private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
+    private val enNames by lazy { TestData.corrector("en", withNames = true) }
+
+    @Test
+    fun `a name typed in lower case inside a sentence gives way to the common word one key away (#464)`() {
+        // "Ну зоя" (debug log): the dictionary has "зоя" only as the name Зоя, and "зря" (р for о,
+        // neighbours) scored higher after "ну", but the name was kept as a word typed on purpose. With
+        // the touch on о towards р, as on the phone, and without touches.
+        for (touches in listOf(null, listOf(null, Touch(-0.6f, 0f), null))) {
+            val r = ruNames.correct("зоя", "ну", touches)
+            assertEquals(r.suggestions.toString(), "зря", r.autoCorrection)
+        }
+        // English: "Jim" is a name only; "him" (h for j, neighbours) after "to" ("Jim" before).
+        val jim = enNames.correct("jim", "to")
+        assertEquals(jim.suggestions.toString(), "him", jim.autoCorrection)
+    }
+
+    @Test
+    fun `a name stays at a sentence start, with its capital, or once kept in lower case (#464)`() {
+        // At a sentence's start every word may have been typed without Shift: judged as before.
+        assertEquals("Jim", enNames.correct("jim", BigramModel.START).autoCorrection)
+        // A capital inside a sentence: the name was meant (#108).
+        assertNull(ruNames.correct("Зоя", "ну").autoCorrection)
+        assertNull(enNames.correct("Jim", "to").autoCorrection)
+        // The user kept the lower-case word before (an undo): it stays, the name only offered.
+        for ((lang, typed, previous) in listOf(Triple("ru", "зоя", "ну"), Triple("en", "jim", "to"))) {
+            val c = TestData.corrector(lang, withNames = true)
+            c.addUserWord(typed, WordSource.UNDO)
+            val r = c.correct(typed, previous)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `with Capitalize names off a name typed in lower case stays as typed (#464)`() {
+        // Off, every word stays in the case typed (#370): a name in lower case is the user's choice.
+        for ((lang, typed, previous) in listOf(Triple("ru", "зоя", "ну"), Triple("en", "jim", "to"))) {
+            val c = TestData.corrector(lang, withNames = true)
+            c.capitalizeNames = false
+            val r = c.correct(typed, previous)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.TYPED, r.kept)
+        }
+    }
+
+    @Test
+    fun `only a name that is no ordinary word gives way, and only to an ordinary word that leads (#464)`() {
+        // Also an ordinary word ("Rex ?", "Иуда ?" in the lists): judged as any dictionary word. As
+        // names only they would give way to "red" and "туда", one key away and higher there.
+        assertNull(enNames.correct("rex", "the").autoCorrection)
+        assertNull(ruNames.correct("иуда", "ну").autoCorrection)
+        val rexOnly = TestData.corrector("en", names = ProperNouns(listOf(ProperNouns.Entry("Rex", ambiguous = false))))
+        assertEquals("red", rexOnly.correct("rex", "the").autoCorrection)
+        val iudaOnly = TestData.corrector("ru", names = ProperNouns(listOf(ProperNouns.Entry("Иуда", ambiguous = false))))
+        assertEquals("туда", iudaOnly.correct("иуда", "ну").autoCorrection)
+        // Two letters are one slip from too many words: "mr" is "Mr", not "me".
+        assertEquals("Mr", enNames.correct("mr", "with").autoCorrection)
+        // No word one key away scores higher: the name gets its capital, as before.
+        val paris = enNames.correct("paris", "to")
+        assertEquals("Paris", paris.autoCorrection)
+        assertTrue(paris.capitalized)
+        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word.
+        assertEquals("Tim", enNames.correct("tim", "but").autoCorrection)
+        val names = TestData.properNouns("en")
+        val noTom = TestData.corrector("en", names = ProperNouns(listOf("Tim", "Jim").map { ProperNouns.Entry(it, ambiguous = false) }))
+        assertTrue(names.isName("tom"))
+        assertEquals("tom", noTom.correct("tim", "but").autoCorrection)
+    }
+
+    @Test
+    fun `however bold the setting a name gives way only to a word that scores higher (#464)`() {
+        // Strong autocorrection, and the most boldness the corrector learns: the bar drops, but never
+        // below the name's own score. "vary" and "tiny" (one key away) score lower than "gary" and
+        // "tony" there; "зря" and "him" score higher than "зоя" and "jim".
+        val bolder = listOf<Pair<String, (Corrector, String) -> Unit>>(
+            "default" to { _, _ -> },
+            "strong" to { c, _ -> c.strength = AutocorrectStrength.STRONG.boldness },
+            // Every typo left alone that the user fixed makes the keyboard bolder, up to 1.5.
+            "learned" to { c, lang -> c.personal = PersonalModel(lang).apply { repeat(20) { learnMissedCorrection() } } },
+        )
+        for ((how, setUp) in bolder) {
+            val en = TestData.corrector("en", withNames = true).also { setUp(it, "en") }
+            val ru = TestData.corrector("ru", withNames = true).also { setUp(it, "ru") }
+            for ((typed, previous, want) in listOf(
+                Triple("gary", "to", "Gary"), Triple("tony", "the", "Tony"), Triple("jim", "to", "him"),
+            )) {
+                val r = en.correct(typed, previous)
+                assertEquals("$how $previous $typed ${r.suggestions}", want, r.autoCorrection)
+            }
+            val r = ru.correct("зоя", "ну")
+            assertEquals("$how ну зоя ${r.suggestions}", "зря", r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a name stays when another word one slip away comes within the one-slip lead (#464)`() {
+        // After "ну" "зря" leads "зов" (я for в, one slip) by about 4.1: a lead asked above that
+        // keeps the name (with its capital, as before), one below lets "зря" in.
+        val strict = TestData.corrector("ru", Corrector.Config(oneSlipLead = 4.5), withNames = true)
+        assertEquals("Зоя", strict.correct("зоя", "ну").autoCorrection)
+        val loose = TestData.corrector("ru", Corrector.Config(oneSlipLead = 3.5), withNames = true)
+        assertEquals("зря", loose.correct("зоя", "ну").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a word one letter away on a far key (#321)
 
     @Test
