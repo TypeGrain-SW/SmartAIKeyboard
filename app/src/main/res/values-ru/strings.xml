@@ -384,6 +384,15 @@
     <string name="rim_glossy">Глянцевый</string>
     <string name="rim_matte">Матовый</string>
     <string name="rim_worn">Старый</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Буквы на клавишах</string>
+    <string name="letters_note">Стили заново рисуют каждую букву по её штрихам. Символы, буквы долгого нажатия и всплывающие клавиши остаются в шрифте.</string>
+    <string name="letters_normal">Обычные</string>
+    <string name="letters_dial">Циферблат</string>
+    <string name="letters_blade">Клинок</string>
+    <string name="letters_block">Блок</string>
+    <string name="letters_circuit">Схема</string>
+    <string name="letters_organic">Органика</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>

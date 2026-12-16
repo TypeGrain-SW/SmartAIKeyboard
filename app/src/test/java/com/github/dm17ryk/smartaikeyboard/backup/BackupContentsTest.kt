@@ -121,6 +121,12 @@ class BackupContentsTest {
     }
 
     @Test
+    fun `the key letters style is in the backup (#487)`() {
+        val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
+        assertTrue(KeyboardStyle.LETTER_STYLE in keys)
+    }
+
+    @Test
     fun `tokens, ids, logs and per-app data are never in a backup`() {
         listOf(DebugPrefs.FILE, ModelStore.PREFS, AppLanguages.FILE, ArtChoices.FILE, StylePanelController.OWN_PREFS).forEach {
             assertTrue(it, BackupContents.files.getValue(it) is Leave)

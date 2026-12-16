@@ -108,6 +108,8 @@ data class KeyboardStyle(
     val rimColor: RimColor = RimColor.THEME,
     /** How that metal is finished (#435); [RimFinish.THEME] keeps the polish round keys always had. */
     val rimFinish: RimFinish = RimFinish.THEME,
+    /** How the letters on the keys are drawn (#487); [LetterStyle.NORMAL] is the legend [font]. */
+    val letterStyle: LetterStyle = LetterStyle.NORMAL,
 ) {
     /**
      * The corner as a share of the shorter key side (0.5 is fully round), after the user's setting. Round
@@ -258,6 +260,7 @@ data class KeyboardStyle(
         THEME_MODE to themeMode.name,
         RIM_COLOR to rimColor.name,
         RIM_FINISH to rimFinish.name,
+        LETTER_STYLE to letterStyle.name,
     ) + lighting.toMap()
 
     /** Vibration strength for a key press: the space bar may have its own. */
@@ -318,6 +321,7 @@ data class KeyboardStyle(
         const val THEME_MODE = "theme_mode"
         const val RIM_COLOR = "rim_color"
         const val RIM_FINISH = "rim_finish"
+        const val LETTER_STYLE = "letter_style"
 
         /** [cornerPct] and [depthPct]: follow the key shape. */
         const val OWN = -1
@@ -422,6 +426,7 @@ data class KeyboardStyle(
                 // Saved before #435: the theme's own rim, as round keys always had.
                 rimColor = RimColor.byName(m[RIM_COLOR]),
                 rimFinish = RimFinish.byName(m[RIM_FINISH]),
+                letterStyle = LetterStyle.byName(m[LETTER_STYLE]),
             )
         }
 

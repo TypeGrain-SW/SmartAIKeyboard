@@ -475,6 +475,15 @@
     <string name="rim_glossy">Glossy</string>
     <string name="rim_matte">Matte</string>
     <string name="rim_worn">Worn</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Key letters</string>
+    <string name="letters_note">The styles draw each letter anew from its strokes. Symbols, long-press letters and key previews keep the font.</string>
+    <string name="letters_normal">Normal</string>
+    <string name="letters_dial">Dial</string>
+    <string name="letters_blade">Blade</string>
+    <string name="letters_block">Block</string>
+    <string name="letters_circuit">Circuit</string>
+    <string name="letters_organic">Organic</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>
