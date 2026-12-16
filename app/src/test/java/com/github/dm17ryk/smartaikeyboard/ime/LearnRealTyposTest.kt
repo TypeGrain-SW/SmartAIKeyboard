@@ -48,6 +48,29 @@ class LearnRealTyposTest {
     // ------------------------------------------------------------------ edits that are not typos
 
     @Test
+    fun `a language switch cannot turn a Russian word choice into a missed typo (#500)`() {
+        var active = ru
+        val switching = FinalEditLearner { active }
+        switching.onCommitted(CommittedWord("но", "но", false, null))
+        active = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        switching.finish("не")
+        assertNotLearned("но", "не")
+        assertEquals(1.0, model.wordCount("не"), 0.0)
+        assertEquals(0.0, active.personal!!.wordCount("не"), 0.0)
+    }
+
+    @Test
+    fun `an unknown source can still be classified after switching away (#500)`() {
+        var active: Corrector? = ru
+        val switching = FinalEditLearner { active }
+        assertTrue(!ru.inDictionary("коччит"))
+        switching.onCommitted(CommittedWord("коччит", "коччит", false, null))
+        active = null
+        switching.finish("косячит")
+        assertEquals(1.0, model.fixCount("коччит", "косячит"), 0.0)
+    }
+
+    @Test
     fun `a one-letter word changed into another is not a missed typo (#475)`() {
         for ((typed, final) in listOf("т" to "и", "о" to "и", "в" to "и", "и" to "я", "е" to "к", "и" to "а")) {
             edit(typed, final, before = "я", after = "тебя")

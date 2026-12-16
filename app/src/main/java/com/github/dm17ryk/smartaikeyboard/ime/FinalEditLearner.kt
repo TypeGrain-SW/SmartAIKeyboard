@@ -64,7 +64,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * A journaled word with the model of its language. Only the model is kept, not the corrector:
      * a corrector holds a whole dictionary, and a language switch builds a new one.
      */
-    private class Entry(val word: CommittedWord, val model: PersonalModel)
+    private inner class Entry(val word: CommittedWord, val model: PersonalModel) {
+        // The final spelling is not known yet. Remember which sources need the dictionary
+        // to rule out a word choice, without retaining the dictionary across a switch (#500).
+        val dictionarySource = dictionaryOf(this)?.inDictionary(word.typed)
+    }
 
     private val journal = ArrayList<Entry>()
 
@@ -454,7 +458,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         } else {
             // Only a change that looks like a typo fixed is a habit of the user's, and tells that the
             // keyboard should have been bolder (#475).
-            val notTypo = notTypo(typed, final, c)
+            val notTypo = notTypo(typed, final, entry.dictionarySource, c)
             if (notTypo == null) {
                 model.learnFix(typed, final)
                 // The keyboard left a typo alone: it should have been bolder.
@@ -480,12 +484,14 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * (and a letter typed into a word through the cursor may be journaled as one); [SKIP_COMPLETION], the
      * word completed ("толь" -> "только": a completion missed, not a correction); [SKIP_WORD_CHOICE], a
      * dictionary word changed into another one other than by slips of the finger ("но" -> "не", "ну" ->
-     * "н"). [c]: the corrector of the word's language, null when not loaded (only the first two are told).
+     * "н"). After a switch an unknown source still rules out a dictionary swap. If we cannot
+     * classify the pair, count the final word alone.
      */
-    private fun notTypo(typed: String, final: String, c: Corrector?): String? = when {
+    private fun notTypo(typed: String, final: String, dictionarySource: Boolean?, c: Corrector?): String? = when {
         typed.length <= 1 -> SKIP_ONE_LETTER
         PersonalModel.isCompletion(typed, final) -> SKIP_COMPLETION
-        c != null && c.inDictionary(typed) && c.inDictionary(final) && !isKeySlip(typed, final, c) -> SKIP_WORD_CHOICE
+        dictionarySource == null || (dictionarySource && c == null) -> "no_dictionary"
+        dictionarySource && c != null && c.inDictionary(final) && !isKeySlip(typed, final, c) -> SKIP_WORD_CHOICE
         else -> null
     }
 
