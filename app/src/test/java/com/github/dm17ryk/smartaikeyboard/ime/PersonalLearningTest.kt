@@ -51,6 +51,22 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `a repeated unknown typo of a Russian dictionary word becomes automatic (#498)`() {
+        // Two slips outside the usual automatic cost limit, in the shipped Russian layout.
+        val typo = "прювкт"
+        assertFalse(ru.inDictionary(typo))
+        assertTrue(ru.inDictionary("привет"))
+        assertNull(ru.correct(typo).autoCorrection)
+        repeat(2) { message ->
+            commit(typo)
+            learner.finish("привет")
+            assertEquals(message == 1, ru.trustedFix(typo, "привет"))
+            if (message == 0) assertNull(ru.correct(typo).autoCorrection)
+        }
+        assertEquals("привет", ru.correct(typo).autoCorrection)
+    }
+
+    @Test
     fun `a typo the user fixed by hand twice is corrected on its own afterwards`() {
         assertNull(ru.correct("коччит", "не").autoCorrection) // too far for the defaults
         repeat(2) {

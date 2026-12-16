@@ -92,6 +92,10 @@ class PersonalModel(val lang: String) {
     /** Words the user has turned [typed] into before. */
     fun fixesOf(typed: String): Set<String> = fixTargets[typed].orEmpty()
 
+    /** Count alone cannot promote a short pair. Corrector also checks the source dictionary. */
+    internal fun confirmedFix(typed: String, intended: String): Boolean =
+        fixCount(typed, intended) >= TRUSTED_FIX_COUNT && !shortFix(typed, intended)
+
     /** Score bonus of reading [typed] as [intended] when the user made exactly that fix before. */
     fun fixBonus(typed: String, intended: String): Double {
         val c = fixCount(typed, intended)
@@ -145,10 +149,7 @@ class PersonalModel(val lang: String) {
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
             adjustConfusions(typed, intended, 1.0)
-            if (fixes.size > MAX_FIXES) {
-                halveFixes()
-                fixTargets.keys.retainAll { t -> fixTargets[t].orEmpty().any { fixes.containsKey(pairKey(t, it)) } }
-            }
+            if (fixes.size > MAX_FIXES) halveFixes()
         }
     }
 
@@ -175,6 +176,14 @@ class PersonalModel(val lang: String) {
             val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
             if (remaining == null) fixes.remove(key) else fixes[key] = remaining
             adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
+        }
+        rebuildTargets()
+    }
+
+    private fun rebuildTargets() {
+        fixTargets.clear()
+        for (key in fixes.keys) {
+            fixTargets.merge(key.substringBefore('\t'), setOf(key.substringAfter('\t'))) { a, b -> a + b }
         }
     }
 
@@ -265,6 +274,11 @@ class PersonalModel(val lang: String) {
         private const val FIX_BASE = 2.0
         private const val FIX_WEIGHT = 1.5
         private const val MAX_FIX_BONUS = 6.0
+        private const val TRUSTED_FIX_COUNT = 2.0
+
+        // Count letters, not UTF-16 units or vowel marks. The same rule applies to every script.
+        internal fun shortFix(typed: String, intended: String) =
+            Corrector.letterCount(typed) <= 2 || Corrector.letterCount(intended) <= 2
         private const val CONFUSION_WEIGHT = 0.25
         private const val MIN_CONFUSION_FACTOR = 0.4
         private const val MAX_CONFUSIONS_PER_FIX = 2
@@ -302,7 +316,9 @@ class PersonalModel(val lang: String) {
         /**
          * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
-         * confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
+         * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
+         * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
+         * Confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
@@ -316,7 +332,6 @@ class PersonalModel(val lang: String) {
                     "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
                     "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
-                        m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }
                     "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
@@ -328,6 +343,7 @@ class PersonalModel(val lang: String) {
                     }
                 }
             }
+            m.rebuildTargets()
             return m
         }
     }

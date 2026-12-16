@@ -212,7 +212,10 @@ class LearnRealTyposTest {
         assertTrue(loaded.fixesOf("в").isEmpty())
         assertEquals(setOf("привет"), loaded.fixesOf("привкт"))
         assertTrue(loaded.fixesOf("толь").isEmpty()) // a word completed: dropped too (#488)
-        assertEquals(setOf("н"), loaded.fixesOf("ну")) // cannot be told from a pick: kept
+        // Even a genuine pick cannot justify replacing a two-letter word with one letter.
+        // The old count is only ranking evidence, never permission to auto-correct (#498).
+        assertTrue(!loaded.confirmedFix("ну", "н"))
+        assertNotEquals("н", c.correct("ну").autoCorrection)
         assertEquals(12.0, loaded.wordCount("привет"), 0.0)
         assertTrue(loaded.pairBonus("ну", "привет") > 0)
         assertEquals(1.5, loaded.boldness, 0.0)
@@ -222,6 +225,55 @@ class LearnRealTyposTest {
         val again = PersonalModel.load("ru", StringBuilder().also { loaded.save(it) }.toString().reader().buffered())
         assertEquals(1.0, again.confusionFactor('и', 'в'), 0.0)
         assertTrue(again.fixesOf("т").isEmpty())
+    }
+
+    @Test
+    fun `old short pairs and dictionary swaps are suggestion only even at high counts (#498)`() {
+        val pairs = listOf("ну" to "н", "ав" to "в", "ия" to "я", "е" to "не", "это" to "эту", "зоя" to "зря")
+        val saved = buildString {
+            appendLine("personal-model v1")
+            appendLine("b\t1.2")
+            pairs.forEach { (a, b) -> appendLine("f\t$a\t$b\t2.0") }
+        }
+        ru.personal = PersonalModel.load("ru", saved.reader().buffered())
+        repeat(2) {
+            for ((a, b) in pairs) {
+                assertEquals(2.0, model.fixCount(a, b), 0.0)
+                assertTrue("$a -> $b", !ru.trustedFix(a, b))
+                for (previous in listOf(null, BigramModel.START, "и")) {
+                    assertNotEquals("$previous $a", b, ru.correct(a, previous).autoCorrection?.lowercase())
+                }
+            }
+            ru.personal = PersonalModel.load("ru", buildString { model.save(this) }.reader().buffered())
+        }
+    }
+
+    @Test
+    fun `short means letters on either side in every language (#498)`() {
+        for ((lang, source, target) in listOf(Triple("en", "abe", "be"), Triple("he", "בּא", "אבא"), Triple("ru", "ав", "так"))) {
+            val m = PersonalModel(lang)
+            repeat(5) { m.learnFix(source, target) }
+            assertEquals(5.0, m.fixCount(source, target), 0.0)
+            assertTrue(!m.confirmedFix(source, target))
+        }
+    }
+
+    @Test
+    fun `a saved habit cannot override an explicitly added word (#498)`() {
+        repeat(4) { model.learnFix("коччит", "косячит") }
+        ru.addUserWord("коччит")
+        assertTrue(!ru.trustedFix("коччит", "косячит"))
+        assertEquals(null, ru.correct("коччит", "не").autoCorrection)
+    }
+
+    @Test
+    fun `halving removes only the expired target from a shared source (#498)`() {
+        val saved = "personal-model v1\nf\tпривкт\tпривет\t2.0\nf\tпривкт\tпривал\t0.5\n"
+        val m = PersonalModel.load("ru", saved.reader().buffered())
+        repeat(4999) { m.learnFix("typo$it", "word") }
+        assertEquals(1.0, m.fixCount("привкт", "привет"), 0.0)
+        assertEquals(0.0, m.fixCount("привкт", "привал"), 0.0)
+        assertEquals(setOf("привет"), m.fixesOf("привкт"))
     }
 
     @Test

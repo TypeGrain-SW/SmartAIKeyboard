@@ -354,6 +354,8 @@ class Corrector(
 
     // Written on the main thread, read by the suggestion worker.
     private val userWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Only a word learned passively through repeated use can turn out to be a habitual typo. */
+    private val typedOften: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Dictionary words the user kept as typed: never replaced by a real-word correction again. */
     private val keptWords: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -444,6 +446,17 @@ class Corrector(
     /** The model that shapes suggestions now, if any. */
     private val habits: PersonalModel? get() = personal?.takeIf { usePersonal }
 
+    /**
+     * Every exception to a correction veto goes through this check, including saved v1 fixes.
+     * Dictionary membership belongs to this language's current lexicon, never to the saved count.
+     * A word added merely by frequency may be a typo too, unless the user marked it to keep.
+     */
+    internal fun trustedFix(typed: String, target: String): Boolean {
+        val model = habits ?: return false
+        if (!model.confirmedFix(typed, target) || typed in blocked || blocked.hits(target)) return false
+        return !inDictionary(typed) && (!isKnown(typed) || (typed in typedOften && mayForget(typed)))
+    }
+
     /** Built with the corrector (on the loader thread in the app), so no typed word waits for it. */
     private val hyphens = Hyphens(lexicon, hyphenParticles)
 
@@ -477,6 +490,7 @@ class Corrector(
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
         if (added) {
+            if (source == WordSource.TYPED) typedOften.add(w)
             changes.incrementAndGet()
             onWordLearned(w, source, inUse)
         }
@@ -495,6 +509,7 @@ class Corrector(
         if (!mayForget(w)) return false
         val removed = userWords.remove(w) or keptWords.remove(w)
         if (removed) {
+            typedOften.remove(w)
             changes.incrementAndGet()
             onWordForgotten(w)
         }
@@ -612,9 +627,13 @@ class Corrector(
         fun lp(id: Int): Double = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
         val me = habits
         val prevLower = previous?.lowercase()
-        /** What the user's own habits add to a candidate. */
+        // Keep weak evidence out of every auto-correction score, even for a candidate
+        // the normal search found on its own. Add its bonus only after deciding on Space.
+        val learned = me?.fixesOf(lower).orEmpty()
+        val trusted = if (learned.isEmpty()) emptySet() else learned.filterTo(HashSet()) { trustedFix(lower, it) }
         fun personalBonus(w: String): Double =
-            if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) + me.fixBonus(lower, w)
+            if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) +
+                (if (w in trusted) me.fixBonus(lower, w) else 0.0)
 
         val typing = Typing(lower, touches?.takeIf { it.size == lower.length })
         // The same keys costed by distance alone: what a candidate would cost more there is what
@@ -650,10 +669,11 @@ class Corrector(
                 offer(Suggestion(w, config.userWordLogProb - config.alpha * cost + personalBonus(w), cost, Kind.CORRECTION))
             }
         }
-        // The user's own earlier fixes of exactly this input, however far they are from it.
-        me?.fixesOf(lower)?.forEach { w ->
+        // Only confirmed typos can bring an otherwise unreachable target into the search (#498).
+        trusted.forEach { w ->
             val base = lexicon.rank(w)?.let(::lp) ?: logProbOf(w) ?: return@forEach
-            offer(Suggestion(w, base - config.alpha * weightedCost(w, typing) + personalBonus(w), weightedCost(w, typing), Kind.CORRECTION))
+            val cost = weightedCost(w, typing)
+            offer(Suggestion(w, base - config.alpha * cost + personalBonus(w), cost, Kind.CORRECTION))
         }
         var slipSplitList = emptyList<Suggestion>()
         if (!known) {
@@ -726,8 +746,7 @@ class Corrector(
         val boldness = (me?.boldness ?: 0.0) + strength
         // A word only the user's dictionary has (perhaps learned on its own after being kept a few
         // times) that the user keeps fixing by hand is a typo after all: judge it as an unknown word.
-        val disowned = known && lexicon.rank(lower) == null && me != null &&
-            me.fixesOf(lower).any { me.fixCount(lower, it) >= TRUSTED_FIX_COUNT }
+        val disowned = known && trusted.isNotEmpty()
         val afterOtherScript = isLatinAfterOtherScript(previous, lower)
         // A name or an acronym is not judged by how close it is to a dictionary word (#108).
         val nameLike = looksLikeName(typed, previous)
@@ -770,8 +789,8 @@ class Corrector(
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
             }
-            // A real word can still be a typo, but only the context (or the user's own habit) can tell.
-            (context != null || me?.fixesOf(lower)?.isNotEmpty() == true) && lower !in keptWords -> {
+            // A learned swap alone is never context for changing a real word.
+            context != null && lower !in keptWords -> {
                 // A word only the user's dictionary has, or one behind a Hebrew prefix, is not judged by context.
                 val usual = lexicon.rank(lower)?.let { id ->
                     val typedReal = lp(id) + personalBonus(lower)
@@ -797,20 +816,28 @@ class Corrector(
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
             // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
-        val pick = if (askedFor == null) byName else Pick(null, Kept.FORM)
+        val pick = when {
+            askedFor != null -> Pick(null, Kept.FORM)
+            byName.text != null && byName.text in learned && byName.text !in trusted &&
+                (known || PersonalModel.shortFix(lower, byName.text)) -> Pick(null, if (known) Kept.KNOWN else Kept.SHORT)
+            else -> byName
+        }
         val auto = pick.text
         // The doubled-letter word comes before the readings that step aside for it (#490).
-        val inStrip = firstLetterOut?.let { ahead(ranked, it) } ?: ranked
+        val forStrip = if (me == null || learned.size == trusted.size) ranked else ranked.map { s ->
+            if (s.text !in learned || s.text in trusted) s else s.copy(score = s.score + me.fixBonus(lower, s.text))
+        }.sortedByDescending { it.score }
+        val inStrip = firstLetterOut?.let { ahead(forStrip, it) } ?: forStrip
         val strip = when {
             // The word drawn out leads the strip, for a user who did not mean to draw it out.
             stretched != null -> listOf(
                 ranked.firstOrNull { it.text == stretched }
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
-            askedFor != null -> listOf(askedFor) + inStrip.filter { it !== askedFor }
+            askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
             common == null || auto != null -> inStrip
-            else -> listOf(common) + inStrip.filter { it !== common }
+            else -> listOf(common) + inStrip.filter { it.text != common.text }
         }
         // The user's Never suggest words leave their places to the next words (#45): looked at only as
         // far as the strip needs, all of them where a one-slip word further down may move up.
@@ -945,7 +972,7 @@ class Corrector(
         truncated: Boolean,
     ): Suggestion? {
         val model = bigrams ?: return null
-        if (context == null || (habits?.fixCount(typed, pick) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
+        if (context == null || trustedFix(typed, pick)) return null
         val words = candidates.filter { it.kind != Kind.SPLIT }
         val chosen = words.firstOrNull { it.text == pick } ?: return null
         val chosenShift = endingShift(model, context, pick)
@@ -1121,9 +1148,9 @@ class Corrector(
             it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) && !list.hits(it.text)
         } ?: return null
         if (slipsOf(dropped) - slipsOf(doubled) < config.closeCallSlip) return null
-        if ((habits?.fixCount(typed, dropped.text) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
+        if (trustedFix(typed, dropped.text)) return null
         val split = "${typed[0]} $rest"
-        val trustedSplit = (habits?.fixCount(typed, split) ?: 0.0) >= TRUSTED_FIX_COUNT
+        val trustedSplit = trustedFix(typed, split)
         val unpaired = ranked.any { it.kind == Kind.SPLIT && it.text == split } && !isPair(typed.substring(0, 1), rest) && !trustedSplit
         return FirstLetterOut(doubled, if (unpaired) setOf(dropped.text, split) else setOf(dropped.text))
     }
@@ -1284,7 +1311,7 @@ class Corrector(
         boldness: Double,
     ): Pick {
         val text = decided.text ?: return decided
-        if (!looksLikeName(typed, previous) || (habits?.fixCount(lower, text) ?: 0.0) >= TRUSTED_FIX_COUNT) return decided
+        if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
         if (isAcronym(typed) || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
         val next = ranked.firstOrNull { spellingKey(it.text) != spellingKey(text) }
@@ -1429,8 +1456,7 @@ class Corrector(
         // autoMargin of each other, the word that needs no lost press is the reading (#206).
         val first = withoutLostLetter(best, pool)?.takeIf { best.score - it.score < config.autoMargin } ?: best
         val top = fewerSlipsReading(typed, first, pool, typedScore) ?: first
-        // A fix the user has made by hand more than once is trusted however far it is from the input.
-        val habit = (habits?.fixCount(typed, top.text) ?: 0.0) >= TRUSTED_FIX_COUNT
+        val habit = trustedFix(typed, top.text)
         val topKey = spellingKey(top.text)
         // The lead counts every other reading, a lost-letter one included.
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
@@ -1477,11 +1503,10 @@ class Corrector(
         val lead = best.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (lead >= config.farSubLead && farKeyDiscount(best) > COST_EPSILON) return pool
         if (pool.none { farKeyDiscount(it) > COST_EPSILON }) return pool
-        val me = habits
         return pool.mapNotNull { s ->
             val discount = farKeyDiscount(s)
             when {
-                discount <= COST_EPSILON || (me?.fixCount(typed, s.text) ?: 0.0) >= TRUSTED_FIX_COUNT -> s
+                discount <= COST_EPSILON || trustedFix(typed, s.text) -> s
                 s.cost + discount > maxCost -> null
                 else -> s.copy(score = s.score - config.alpha * discount, cost = s.cost + discount)
             }
@@ -2198,8 +2223,6 @@ class Corrector(
         private const val COST_EPSILON = 1e-9
         /** Even a touch right on the border between two keys costs a little. */
         private const val MIN_TOUCH_SUB_COST = 0.15
-        /** Times the user must have made a fix by hand before it is applied however far it reaches. */
-        private const val TRUSTED_FIX_COUNT = 2.0
         private const val TRANSPOSE_COST = 1.4
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours

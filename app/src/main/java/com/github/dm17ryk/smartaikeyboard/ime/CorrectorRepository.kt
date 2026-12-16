@@ -16,6 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -184,7 +185,7 @@ class CorrectorRepository(
         )
         val personal = loadPersonal(lang, gen)
         val learned = loadLearned(lang, personal, gen)
-        learned.list().forEach { built.addUserWord(it.word) }
+        learned.list().forEach { built.addUserWord(it.word, if (!it.kept && it.source == WordSource.TYPED) WordSource.TYPED else WordSource.UNKNOWN) }
         // Set after loading: only what changes from now on is saved.
         built.onWordLearned = { word, source, inUse ->
             // Its uses so far (a word typed often was counted before it joined), plus the one being
