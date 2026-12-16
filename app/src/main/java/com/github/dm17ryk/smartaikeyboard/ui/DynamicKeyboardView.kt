@@ -39,6 +39,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.hintLegend
@@ -709,7 +711,7 @@ class DynamicKeyboardView(
         val themeHint = style.theme.hintFor(palette)
         val hint = style.hintLegend(palette, themeHint)
         val fullPx = legendPx(legendSp)
-        val tvMain = TextView(context).apply {
+        val tvMain = labelView().apply {
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
@@ -1224,6 +1226,13 @@ class DynamicKeyboardView(
     }
 
     private fun legendFont(): Typeface = LegendTypefaces.get(context, style.font, style.legendWeight)
+
+    /**
+     * The view of a key's label: plain text in the legend font, or the letter drawn in the chosen letter
+     * style (#487). Popups and corner symbols stay in the font.
+     */
+    private fun labelView(): TextView =
+        if (style.letterStyle == LetterStyle.NORMAL) TextView(context) else StyledLegendView(context, style.letterStyle)
 
     private companion object {
         const val LED_ON = 0xFF3BE36B.toInt()

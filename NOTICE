@@ -87,6 +87,14 @@ Key legend fonts (not in the APK; used from the phone)
   The list and each font's license are in LegendFont.kt and in the app's
   Settings > Open source.
 
+Key letter skeletons (app/src/main/assets/glyphs/skeletons.txt, #487)
+  The letters' centre lines, traced from Noto Sans Regular (Version 2.015) and
+  Noto Sans Hebrew Regular (Version 3.001), Copyright 2022 and 2024 The Noto
+  Project Authors, by tools/glyphs/make_skeletons.py; distributed under the
+  SIL Open Font License 1.1, whose text is in
+  app/src/main/assets/glyphs/NOTICE.txt. The Key letters styles are drawn from
+  them; the fonts themselves are not in the repository or the APK.
+
 Google ML Kit on-device Translation and Language Identification
   (com.google.mlkit:translate, com.google.mlkit:language-id)
   Used under the ML Kit Terms of Service, https://developers.google.com/ml-kit/terms,

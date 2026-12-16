@@ -385,6 +385,15 @@
     <string name="rim_glossy">מבריק</string>
     <string name="rim_matte">מט</string>
     <string name="rim_worn">ישן</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">אותיות על המקשים</string>
+    <string name="letters_note">הסגנונות מציירים כל אות מחדש לפי הקווים שלה. סמלים, אותיות של לחיצה ארוכה ותצוגת המקש נשארים בגופן.</string>
+    <string name="letters_normal">רגיל</string>
+    <string name="letters_dial">חוגה</string>
+    <string name="letters_blade">להב</string>
+    <string name="letters_block">בלוק</string>
+    <string name="letters_circuit">מעגל</string>
+    <string name="letters_organic">אורגני</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>

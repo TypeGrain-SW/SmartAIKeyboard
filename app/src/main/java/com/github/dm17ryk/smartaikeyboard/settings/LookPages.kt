@@ -106,6 +106,7 @@ fun keysPage(host: SettingsHost): PageContent {
     // The metal of round keys (#435): shown only while such a shape is chosen.
     val rims = RimPickers(host)
     val fonts = FontGallery(host)
+    val letters = LetterStylePicker(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
         host.update(host.style.copy(heightPct = it))
@@ -168,6 +169,9 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(hintsSwitch)
         addView(hintsNote)
         addView(ctx.switch("Capital letters on keys", style.uppercaseLegends) { host.update(host.style.copy(uppercaseLegends = it)) })
+        // How the letters are drawn (#487): the font, or one of the styles drawn from the letters' centre lines.
+        addView(ctx.subheading(ctx.getString(R.string.letters_heading)))
+        addView(letters.view)
     }
     fun renderShapes(s: KeyboardStyle) {
         shapeGrid.removeAllViews()
@@ -187,6 +191,7 @@ fun keysPage(host: SettingsHost): PageContent {
         rims.onStyle(s)
         showSize(s)
         fonts.onStyle(s)
+        letters.onStyle(s)
         drawn = s
     }
 }

@@ -1,0 +1,102 @@
+package com.github.dm17ryk.smartaikeyboard.ui.letters
+
+import android.app.Activity
+import android.content.Context
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Key letters (#487) on the keyboard: the skeletons load from the app's assets, a styled key draws its
+ * letter's paths, and anything without a centre line (a comma, a word) falls back to the font. Normal
+ * letters are the plain text views they always were.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+class StyledLegendViewTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun `the skeletons load from the assets once, with every keyboard letter`() {
+        val all = GlyphSkeletons.all(context)
+        assertTrue("${all.size} letters", all.size > 150)
+        assertSame(all, GlyphSkeletons.all(context))
+        assertNotNull(GlyphSkeletons.of(context, "ж"))
+        assertNotNull(GlyphSkeletons.of(context, "א"))
+        assertNull(GlyphSkeletons.of(context, ","))
+    }
+
+    @Test
+    fun `a styled letter draws its paths, a comma or a word is drawn as text`() {
+        val view = StyledLegendView(context, LetterStyle.BLOCK).apply { setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f) }
+        view.text = "ж"
+        val paths = view.shownPaths()
+        assertNotNull(paths)
+        assertSame("the same letter and size: looked up once", paths, view.shownPaths())
+        view.text = ","
+        assertNull(view.shownPaths())
+        view.text = "ok"
+        assertNull(view.shownPaths())
+        assertNull(LetterPaths.of(context, "a", LetterStyle.NORMAL, 60f))
+    }
+
+    @Test
+    fun `the letter's paths are made once per letter, style and size`() {
+        val a = LetterPaths.of(context, "a", LetterStyle.CIRCUIT, 50f)
+        assertSame(a, LetterPaths.of(context, "a", LetterStyle.CIRCUIT, 50f))
+        assertNotNull(a!!.lines)
+        assertTrue(a.lineWidth > 0f)
+        assertTrue("another size is another path", a !== LetterPaths.of(context, "a", LetterStyle.CIRCUIT, 51f))
+    }
+
+    @Test
+    fun `normal letters stay plain text views, a style draws them all`() {
+        assertEquals(0, labels(LetterStyle.NORMAL).count { it is StyledLegendView })
+        val styled = labels(LetterStyle.DIAL)
+        val letters = styled.filterIsInstance<StyledLegendView>()
+        assertTrue("${letters.size} styled keys", letters.size >= 26)
+        assertTrue("every letter key draws its shape", letters.filter { it.text.length == 1 && it.text[0].isLetter() }.all { it.shownPaths() != null })
+    }
+
+    /** The labels of the English keyboard drawn with [letters]. */
+    private fun labels(letters: LetterStyle): List<TextView> {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+        DynamicKeyboardView(activity) { }.apply {
+            style = KeyboardStyle(entrance = false, letterStyle = letters)
+            buildInto(container, KeyboardLoader.load(activity, R.xml.layout_en_qwerty))
+            pauseLights()
+        }
+        idle()
+        return textViews(container)
+    }
+
+    private fun textViews(v: View): List<TextView> = when (v) {
+        is TextView -> listOf(v)
+        is ViewGroup -> (0 until v.childCount).flatMap { textViews(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+}
