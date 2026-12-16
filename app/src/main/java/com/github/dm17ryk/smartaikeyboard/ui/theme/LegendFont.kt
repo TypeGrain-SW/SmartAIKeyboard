@@ -134,7 +134,10 @@ enum class LegendFont(
     AMATIC_SC("Amatic SC", "Amatic SC", null, FontCategory.HANDWRITING, FontLicense.OFL, LAT_CYR_HEB, RB, FallbackFamily.SANS, LegendWeight.BOLD),
     PRESS_START("Press Start 2P", "Press Start 2P", null, FontCategory.PIXEL, FontLicense.OFL, LAT_CYR_GRE, R, FallbackFamily.MONO, LegendWeight.REGULAR),
     RUSSO_ONE("Russo One", "Russo One", null, FontCategory.DISPLAY, FontLicense.OFL, LAT_CYR, R, FallbackFamily.SANS, LegendWeight.REGULAR),
-    SECULAR_ONE("Secular One", "Secular One", null, FontCategory.DISPLAY, FontLicense.OFL, LAT_HEB, R, FallbackFamily.SANS, LegendWeight.REGULAR);
+    SECULAR_ONE("Secular One", "Secular One", null, FontCategory.DISPLAY, FontLicense.OFL, LAT_HEB, R, FallbackFamily.SANS, LegendWeight.REGULAR),
+    // An old-style book serif and a calligraphic script, for the fantasy skins (#484).
+    EB_GARAMOND("EB Garamond", "EB Garamond", null, FontCategory.SERIF, FontLicense.OFL, LAT_CYR_GRE, RMB, FallbackFamily.SERIF, LegendWeight.MEDIUM),
+    MARCK_SCRIPT("Marck Script", "Marck Script", null, FontCategory.HANDWRITING, FontLicense.OFL, LAT_CYR, R, FallbackFamily.SERIF, LegendWeight.REGULAR);
 
     /** A font that comes from Google Fonts on demand, not with Android. */
     val downloadable: Boolean get() = systemFamily == null

@@ -105,6 +105,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val inner = look.cap<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
+    private val texture = look.cap<CapEffect.Texture>()
+    private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
+    /** Where this key's part of the texture starts: its own, from its seed. */
+    private val textureAt: Pair<Float, Float> = SeededRandom(look.seed * 17 + 5).let { r -> r.next() to r.next() }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -159,8 +163,13 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         }
     }
 
-    /** On the face, after its shading and before the decorations: the shaded face and the soap film. */
+    /** On the face, after its shading and before the decorations: the texture, the shaded face and the soap film. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF) {
+        texturePaint?.let { p ->
+            local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
+            p.shader?.setLocalMatrix(local)
+            canvas.drawPath(face, p)
+        }
         if (shade == null && film == null) return
         build(face, box)
         local.setTranslate(box.left, box.top)

@@ -11,10 +11,11 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Colors per key | `KeyboardTheme.roles`, `Spread.SCATTER` | a palette per `KeyRole` (letter, digit, punct, space, shift, delete, mode, emoji, enter); letters in mixed colors scattered over the rows |
 | Shape | `Skin.shape`, `Skin.corner` | any `KeyShape`, with the mockup's own corner (a share of the shorter side) |
 | Sculpted rows | `Skin.sculpt`, `CapSculpt` | each row its own cap: side, room above the face and lip, as shares of the key height |
-| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others |
-| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top) |
-| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
-| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy) |
+| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others; hexagon keys (`HEX_KEY`), keys that interlock in a honeycomb (`HONEYCOMB`), a hand-drawn frame (`ROUGH`) and a chipped stone (`CHIPPED`) |
+| Honeycomb | `Honeycomb`, `HoneycombRows` | alike rows of as many keys staggered by half a key (a quarter each way), the hexagons' points reaching into the gap between the rows; only the keycaps draw past their cells, so every key keeps its own place to touch, and the bottom row stays as it is |
+| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top), `Texture` (cloudy stone, each key its own part) |
+| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, swash, rune, tick, wax seal, ring, crack; in a corner, splashed at the corners, at the ends, round the label, in the middle, in all four corners; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
+| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy, beaded) |
 | Strip | `KeyboardTheme.stripText`, `stripDivider` | the suggestion text and divider colors |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
 
@@ -28,9 +29,9 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #480 Space mission, Hazard lab, Industrial | all: built | the mockups' soft drop shadow is the cap's side |
 | #478 Hologram HUD, Laser, Phosphor | glow outline, translucency, scanlines/grid deck, HUD frame (notched, brackets), strip colors | a frame round the strip alone |
 | #479 Smoked amber, Teal jelly, Pink crystal | translucent caps with under-light, gloss, halo | light that spills from one key onto the next |
-| #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
+| #482 Honeycomb light and dark, Blueprint | all: built, the dark one with interlocking keys | the digit row has its own key width, so it does not interlock; the end key of a staggered row is narrower; Blueprint's dimension line under the space bar |
 | #483 Alien membrane, crystal, glyphs | blob outline, glow outline, cloud deck with layers and glow, wavy frame | a script of made-up glyphs (needs our own font) |
-| #484 Parchment, Carved stone, Elven calligraphy | parchment and noise decks, bevel, inner line, serif font | Palatino-like serif and calligraphic script: EB Garamond and Marck Script (both OFL, Latin and Cyrillic) are to be added to the downloadable fonts |
+| #484 Calligraphy, Parchment, Carved stone | all: built, with EB Garamond and Marck Script (both OFL, Latin and Cyrillic) added to the downloadable fonts | Hebrew letters in the phone's own font (the two fonts have none) |
 | #112 Typewriter: black chrome, mint chrome, vintage | round keys with metal rims (existing typewriter shape), wood deck | |
 | #122 Pastel bubbles, Sculpted, Soap | pill and bubble outlines, scattered pastel letters, gloss, sculpted rows, iridescent film | |
 | #124 Sweet candy, Glow, Mix | circle and pill outlines, gloss, hearts and sparkle marks, hearts and glitter decks, halo | |
@@ -48,11 +49,12 @@ Hebrew from the system fallback):
 |---|---|
 | condensed technical sans (Hazard lab, HUD) | Oswald (downloaded) |
 | plain bold sans (Space mission, Industrial) | Sans |
-| programmer's monospace (Phosphor, Blueprint) | JetBrains Mono |
+| programmer's monospace (Phosphor) | JetBrains Mono |
+| plain monospace (Blueprint) | Mono (on the phone, nothing to download) |
 | bold typewriter monospace (Typewriter) | Cousine |
 | book serif (Walnut and brass) | PT Serif |
-| old-style book serif (Parchment, Carved stone) | EB Garamond (to add) |
-| calligraphic script (Elven calligraphy) | Marck Script (to add) |
+| old-style book serif (Parchment, Carved stone) | EB Garamond (downloaded) |
+| calligraphic script (Calligraphy) | Marck Script (downloaded) |
 | soft rounded sans (Bubbles, Candy) | Nunito |
 | pixel font | Press Start 2P |
 

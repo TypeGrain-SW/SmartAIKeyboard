@@ -31,10 +31,25 @@ enum class KeyOutline {
     /** A soft irregular blob, its own for every key and fixed for that key. */
     BLOB,
     /** An irregular shard with straight edges, its own for every key and fixed for that key. */
-    SHARD;
+    SHARD,
+    /**
+     * A hexagon key (#482): pointed at the top and bottom, the points a share of its width, so the sides
+     * stay long; a wide key (the space bar) is a long hexagon pointed at its ends.
+     */
+    HEX_KEY,
+    /**
+     * [HEX_KEY] in a honeycomb: the keyboard staggers the rows by half a key and lets the points reach into
+     * the gaps between the rows, so the keys interlock (see [Honeycomb]). Only the drawing interlocks: every
+     * key keeps its own cell to touch.
+     */
+    HONEYCOMB,
+    /** A frame drawn by hand: a rounded rectangle whose edges wander a little, its own for every key. */
+    ROUGH,
+    /** A stone block: its corners chipped off, each by its own amount, its own for every key. */
+    CHIPPED;
 
     /** Whether each key gets its own outline from its seed (the key's id). */
-    val seeded: Boolean get() = this == BLOB || this == SHARD
+    val seeded: Boolean get() = this == BLOB || this == SHARD || this == ROUGH || this == CHIPPED
 
     companion object {
         /** Unknown or missing (saved by a newer version): the rounded rectangle. */
@@ -116,6 +131,8 @@ object OutlineGeometry {
             }
             KeyOutline.BLOB -> irregular(BLOB, l, t, r, b, seed * 31 + outline.ordinal)
             KeyOutline.SHARD -> irregular(SHARD, l, t, r, b, seed * 31 + outline.ordinal)
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+                CraftOutlines.shape(outline, l, t, r, b, seed * 31 + outline.ordinal)
         }
     }
 
@@ -150,6 +167,8 @@ object OutlineGeometry {
                 while (k > SEEDED_MIN && !boxInside(poly.points, mids, cx, cy, w / 2f * k, h / 2f * k)) k -= SEEDED_STEP
                 set(cx - w / 2f * k, cy - h / 2f * k, cx + w / 2f * k, cy + h / 2f * k)
             }
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+                CraftOutlines.innerBox(outline, l, t, r, b, out, seed * 31 + outline.ordinal)
         }
     }
 

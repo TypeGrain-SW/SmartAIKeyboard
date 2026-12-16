@@ -492,6 +492,12 @@
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>
+    <string name="skin_honey_light">Honeycomb light</string>
+    <string name="skin_honey_dark">Honeycomb dark</string>
+    <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_calligraphy">Calligraphy</string>
+    <string name="skin_parchment">Parchment</string>
+    <string name="skin_carved_stone">Carved stone</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>

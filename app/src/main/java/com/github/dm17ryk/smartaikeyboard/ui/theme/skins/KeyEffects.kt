@@ -117,6 +117,17 @@ sealed interface CapEffect {
         val bottom: Int,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
+
+    /**
+     * Cloudy blotches of [ink] over the face (#484), up to [amount] (0..1) of it, [scaleDp] across with finer
+     * ones in them, a part of the pattern of its own for every key: stone, marble.
+     */
+    data class Texture(
+        val ink: Int,
+        val scaleDp: Float = 6f,
+        val amount: Float = 0.5f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
 }
 
 /** Where on the face a decoration lies. */
@@ -129,8 +140,12 @@ enum class DecorArea {
     BOTTOM_BAND,
 }
 
-/** A small mark drawn on a key. */
-enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS }
+/**
+ * A small mark drawn on a key. The later ones (#484): a pen's [SWASH] (one curve, as wide as the mark; the
+ * right one of a pair turns the other way), a [RUNE] (a stave crossed once), a [TICK] (a short stroke
+ * toward the corner it is in), a wax [SEAL] (a disc with an uneven edge), a [RING] and a [CRACK] in stone.
+ */
+enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK }
 
 /** Where marks go on the face. */
 enum class MarkPlace {
@@ -150,6 +165,10 @@ enum class MarkPlace {
     TOP_END,
     /** One mark in the bottom corner at the start of the line (bottom left). */
     BOTTOM_START,
+    /** One mark in the middle of the face, under the legend, up to most of the face's height: a seal. */
+    CENTER,
+    /** One mark in each of the four corners, each turned toward its corner. */
+    FOUR_CORNERS,
 }
 
 /**

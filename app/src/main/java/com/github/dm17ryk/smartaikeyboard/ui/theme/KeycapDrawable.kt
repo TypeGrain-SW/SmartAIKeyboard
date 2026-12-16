@@ -19,6 +19,7 @@ import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Honeycomb
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
@@ -28,6 +29,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * A keycap drawn in code: a shadow, the side (skirt) and the top surface shaded by [KeyShape.surface].
@@ -190,13 +192,56 @@ class KeycapDrawable(
 
     private val capRect = android.graphics.Rect()
 
-    /** The plain cap's box: the bounds, less the room a skin's halo glows in round the key (#494). */
+    /**
+     * A honeycomb's interlock for this key (#482, see [Honeycomb]): its cap draws staggered and reaching past
+     * its cell into the gaps between the rows; null keeps it in its cell. Only the drawing moves.
+     */
+    var interlock: Honeycomb.Interlock? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            onBoundsChange(bounds)
+            invalidateSelf()
+        }
+
+    /** Called with how far the center of the face is across from the center of the bounds (a honeycomb's stagger). */
+    var onFaceShifted: ((dx: Float) -> Unit)? = null
+
+    private val reachPx = FloatArray(4)
+
+    /**
+     * The plain cap's box: the bounds, less the room a skin's halo glows in round the key (#494), moved and
+     * stretched by a honeycomb's [interlock] (#482).
+     */
     private fun capBox(): android.graphics.Rect {
         capRect.set(bounds)
         val halo = skinCap?.haloPx ?: 0
         if (halo > 0) capRect.inset(halo, halo)
+        val lock = interlock
+        if (lock != null && skinCap != null && !capRect.isEmpty) {
+            Honeycomb.reach(lock, capRect.width().toFloat(), capRect.height().toFloat(), reachPx)
+            capRect.set(
+                capRect.left + reachPx[0].roundToInt(), capRect.top - reachPx[1].roundToInt(),
+                capRect.right + reachPx[2].roundToInt(), capRect.bottom + reachPx[3].roundToInt(),
+            )
+        }
         return capRect
     }
+
+    /**
+     * How far a honeycomb's [interlock] moves the center of the face at rest (#482), across and down, written
+     * to [out]; both 0 without one.
+     */
+    fun interlockShift(out: FloatArray) {
+        out[0] = 0f
+        out[1] = 0f
+        if (interlock == null || skinCap == null || bounds.isEmpty) return
+        capBox()
+        out[0] = (reachPx[0] + reachPx[2]) / 2f
+        out[1] = (reachPx[3] - reachPx[1]) / 2f
+    }
+
+    private val shiftOut = FloatArray(2)
     private val shadow get() = if (depthDp > 0f || sculpt != null) SHADOW_DP * density else 0f
 
     /**
@@ -625,6 +670,8 @@ class KeycapDrawable(
 
     private fun reportFace() {
         faceOffset()?.let { onFaceMoved?.invoke(it) }
+        val shifted = onFaceShifted
+        if (interlock != null && shifted != null) { interlockShift(shiftOut); shifted(shiftOut[0]) }
     }
 
     /** How far the center of the top surface is from the center of the bounds now; null without bounds. */

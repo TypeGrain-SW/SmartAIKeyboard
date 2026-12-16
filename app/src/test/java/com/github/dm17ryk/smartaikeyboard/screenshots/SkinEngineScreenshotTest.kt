@@ -50,10 +50,48 @@ class SkinEngineScreenshotTest {
 
     private val base = KeyboardStyle(theme = Themes.GRAPHITE, shape = KeyShape.CYLINDRICAL, entrance = false)
 
-    /** Each outline on plain keys. */
+    /** Each outline of #494 on plain keys (the later ones are in [craft]). */
     @Test
     fun outlines() = sheet("keyboard/skins/engine_outlines.png") { sheet ->
-        for (o in KeyOutline.entries) row(sheet, o.name, base.copy(outline = o))
+        for (o in KeyOutline.entries.filter { it <= KeyOutline.SHARD }) row(sheet, o.name, base.copy(outline = o))
+    }
+
+    /**
+     * What the hexagon and fantasy skins (#482, #484) added: their outlines, the stone texture, the new marks
+     * and the beaded deck line, in `keyboard/skins/engine_craft.png`.
+     */
+    @Test
+    fun craft() = sheet("keyboard/skins/engine_craft.png") { sheet ->
+        val ink = 0xFFE6D2A0.toInt()
+        row(sheet, "HEX_KEY + GLOW", base.copy(outline = KeyOutline.HEX_KEY,
+            effects = KeyEffects(caps = listOf(CapEffect.GlowOutline(0xFFFF8A24.toInt())))))
+        row(sheet, "HONEYCOMB", base.copy(outline = KeyOutline.HONEYCOMB))
+        row(sheet, "ROUGH + TICK + RUNE", base.copy(outline = KeyOutline.ROUGH, shape = KeyShape.FLAT, effects = KeyEffects(
+            caps = listOf(CapEffect.Rim(ink, ink, ink, widthDp = 0.8f), CapEffect.InnerLine(0x80E6D2A0.toInt(), insetDp = 1.7f)),
+            decor = listOf(
+                KeyDecor.Marks(KeyRole.ALL, listOf(MarkKind.TICK), ink = ink, sizeDp = 3.2f, place = MarkPlace.FOUR_CORNERS),
+                KeyDecor.Marks(setOf(KeyRole.SPACE, KeyRole.ENTER), listOf(MarkKind.RUNE), ink = ink, sizeDp = 5f, place = MarkPlace.ENDS),
+            ),
+        )))
+        row(sheet, "CHIPPED + TEXTURE + BEVEL + CRACK", base.copy(outline = KeyOutline.CHIPPED, effects = KeyEffects(
+            caps = listOf(CapEffect.Texture(0xFF000000.toInt(), amount = 0.5f), CapEffect.Bevel(0x50FFFFFF, 0x80000000.toInt(), widthDp = 1.3f)),
+            decor = listOf(KeyDecor.Marks(KeyRole.ALL, listOf(MarkKind.CRACK), ink = ink, sizeDp = 7f, place = MarkPlace.CORNER)),
+        )))
+        row(sheet, "SEAL + RING + SWASH", base.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.ENTER), listOf(MarkKind.SEAL), ink = 0xFF961E1A.toInt(), sizeDp = 25f, place = MarkPlace.CENTER),
+            KeyDecor.Marks(setOf(KeyRole.ENTER), listOf(MarkKind.RING), ink = 0xFF6E1210.toInt(), sizeDp = 20f, place = MarkPlace.CENTER),
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.SWASH), ink = ink, sizeDp = 27f, place = MarkPlace.FLANKS),
+        ))))
+        val density = sheet.resources.displayMetrics.density
+        val beaded = DeckLook(0xFFFAF5E8.toInt(), 0xFFECE2CC.toInt(), DeckTexture.GRADIENT,
+            frame = DeckFrame(FrameStyle.BEADED, 0xFFB08840.toInt(), widthDp = 0.6f, insetDp = 1f))
+        sheet.addView(TextView(sheet.context).apply {
+            text = FrameStyle.BEADED.name
+            setTextColor(0xFF342216.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(32, 24, 32, 8)
+            background = DeckDrawable(beaded, density)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, (64 * density).toInt()))
     }
 
     /** The cap effects and decorations, on a few outlines. */
@@ -68,7 +106,8 @@ class SkinEngineScreenshotTest {
         row(sheet, "STRIPES + MARKS", base.copy(effects = KeyEffects(decor = listOf(
             KeyDecor.Stripes(setOf(KeyRole.SPACE), DecorArea.ENDS, 0.2f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
             KeyDecor.Stripes(setOf(KeyRole.ENTER), DecorArea.BOTTOM_BAND, 0.25f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
-            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries - MarkKind.CHEVRONS - MarkKind.CHEVRON, ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
+            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries.filter { it <= MarkKind.PLUS } - MarkKind.CHEVRONS - MarkKind.CHEVRON,
+                ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.CHEVRONS), ink = 0xFFFF8C28.toInt(), sizeDp = 12f, place = MarkPlace.FLANKS),
         ))))
         row(sheet, "GLOSS + SHADE + INNER LINE", base.copy(effects = KeyEffects(caps = listOf(
@@ -95,7 +134,8 @@ class SkinEngineScreenshotTest {
     @Test
     fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->
         val density = sheet.resources.displayMetrics.density
-        for (f in FrameStyle.entries) {
+        // The frames of #494; the beaded line (#484) is in [craft].
+        for (f in FrameStyle.entries.filter { it <= FrameStyle.WAVY }) {
             val look = DeckLook(0xFF101826.toInt(), 0xFF080C14.toInt(), DeckTexture.NOISE, ink = 0xFF283C64.toInt(), scaleDp = 30f, amount = 0.8f,
                 seed = 5, layers = listOf(DeckLayer(DeckTexture.STARS, 0xFFE6F0FF.toInt(), scaleDp = 8f, amount = 0.7f, seed = 9)),
                 glow = DeckGlow(0x806E3CFF.toInt(),x = 0.7f, y = 0.3f, radius = 0.5f),

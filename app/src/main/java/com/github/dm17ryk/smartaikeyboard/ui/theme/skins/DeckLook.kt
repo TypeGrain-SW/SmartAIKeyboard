@@ -56,6 +56,11 @@ enum class FrameStyle {
     BRACKETS,
     /** A gently waving line, as a living membrane's edge. */
     WAVY,
+    /**
+     * A gently waving line along the top and the bottom only, beads strung on it, one on each crest and in
+     * each trough: a calligrapher's border (#484).
+     */
+    BEADED,
 }
 
 /**

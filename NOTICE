@@ -83,12 +83,15 @@ Key legend fonts (not in the APK; used from the phone)
   Roboto Slab and Special Elite (Apache License 2.0); Rubik, Nunito, Varela
   Round, Comfortaa, Montserrat, Arimo, Heebo, Oswald, PT Serif, Tinos, Frank
   Ruhl Libre, Cousine, JetBrains Mono, Caveat, Amatic SC, Press Start 2P,
-  Russo One and Secular One (SIL Open Font License 1.1).
+  Russo One, Secular One, EB Garamond and Marck Script (SIL Open Font
+  License 1.1).
   The list and each font's license are in LegendFont.kt and in the app's
   Settings > Open source.
   The screenshot tests draw the skins in their own fonts from copies in
   app/src/test/resources/skin_fonts/ (not in the APK): Oswald, Copyright 2016 The
-  Oswald Project Authors, SIL Open Font License 1.1, whose text is beside it.
+  Oswald Project Authors; EB Garamond, Copyright 2017 The EB Garamond Project
+  Authors; Marck Script, Copyright (c) 2011 Denis Masharov and Marck Fogel. All
+  under the SIL Open Font License 1.1, whose text is beside each.
 
 Key letter skeletons (app/src/main/assets/glyphs/skeletons.txt, #487)
   The letters' centre lines, traced from Noto Sans Regular (Version 2.015) and
