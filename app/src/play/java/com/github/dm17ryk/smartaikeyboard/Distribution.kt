@@ -41,6 +41,10 @@ object Distribution {
     @Suppress("UNUSED_PARAMETER")
     fun onSettingsResumed(activity: Activity) = Unit
 
+    /** No move, so no round of consents after one (#474): the pages ask their own. */
+    @Suppress("UNUSED_PARAMETER")
+    fun moveAsksConsents(activity: Activity, after: () -> Unit = {}): Boolean = false
+
     /** No hand-over to hear back from (#456). */
     @Suppress("UNUSED_PARAMETER")
     fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) = Unit
