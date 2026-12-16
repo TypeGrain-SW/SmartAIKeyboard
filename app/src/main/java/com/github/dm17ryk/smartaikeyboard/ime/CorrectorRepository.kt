@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
@@ -23,8 +24,8 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Loads the corrector of the active language in the background (dictionary and word pairs from
- * assets/dict, letter model trained on the dictionary). Only one language is kept in memory at a time.
+ * Loads the corrector of the active language in the background (dictionary, word pairs and the other
+ * files from its [BuiltInLanguages] source, letter model trained on the dictionary). Only one language is kept in memory at a time.
  * The user's own words are saved per language in files/userdict/<lang>.txt (a [LearnedWords] list:
  * where each word came from, its uses, the words removed) and loaded with the language, so they
  * survive restarts and updates. Changes are kept in memory at once and written in the background.
@@ -164,28 +165,22 @@ class CorrectorRepository(
     }
 
     private fun load(lang: String, letterRows: List<List<String>>, shiftKey: Boolean, gen: Long): Corrector? {
-        val path = "dict/$lang.txt"
-        val files = context.assets.list("dict").orEmpty()
-        if ("$lang.txt" !in files) return null
+        // Every file of the language is read through its source (#476): today the app's assets.
+        val language = BuiltInLanguages.source(context.assets, lang)
+        val words = language.open(LanguageEntry.WORDS) ?: return null
         val started = System.currentTimeMillis()
         corrector = null // let the previous language be collected before building the next one
-        val misspellings = "$lang.txt".takeIf { it in context.assets.list(MISSPELL_DIR).orEmpty() }?.let { name ->
-            context.assets.open("$MISSPELL_DIR/$name").bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) }
-        } ?: Misspellings.EMPTY
-        // The misspellings are left out of the dictionary: never suggested, always put right.
-        val lexicon = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { Lexicon.load(it, misspellings.words) }
-        val bigrams = "$lang.bigrams.txt".takeIf { it in files }?.let { name ->
-            context.assets.open("dict/$name").bufferedReader(Charsets.UTF_8).use { BigramModel.load(it, lexicon) }
+        val (misspellings, lexicon) = words.use { reader ->
+            val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
+            // The misspellings are left out of the dictionary: never suggested, always put right.
+            misspellings to Lexicon.load(reader, misspellings.words)
         }
-        val abbreviations = "$lang.txt".takeIf { it in context.assets.list(ABBREV_DIR).orEmpty() }?.let { name ->
-            context.assets.open("$ABBREV_DIR/$name").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
-        } ?: Abbreviations.EMPTY
-        val properNouns = "$lang.txt".takeIf { it in context.assets.list(NAMES_DIR).orEmpty() }?.let { name ->
-            context.assets.open("$NAMES_DIR/$name").bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) }
-        } ?: ProperNouns.EMPTY
+        val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
+        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
+        val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
         val built = Languages.buildCorrector(
-            lang, lexicon, letterRows, shiftKey, bigrams = bigrams, abbreviations = abbreviations, misspellings = misspellings,
-            properNouns = properNouns,
+            language.rules, lexicon, letterRows, shiftKey, bigrams = bigrams, abbreviations = abbreviations,
+            misspellings = misspellings, properNouns = properNouns,
         )
         val personal = loadPersonal(lang, gen)
         val learned = loadLearned(lang, personal, gen)
@@ -317,11 +312,5 @@ class CorrectorRepository(
     private companion object {
         const val TAG = "CorrectorRepository"
         const val NANOS_PER_MS = 1_000_000L
-        /** Known abbreviations per language: assets/abbrev/<lang>.txt (see [Abbreviations]). */
-        const val ABBREV_DIR = "abbrev"
-        /** Known misspellings per language: assets/misspell/<lang>.txt (see [Misspellings]). */
-        const val MISSPELL_DIR = "misspell"
-        /** Proper nouns per language: assets/names/<lang>.txt (see [ProperNouns], #370). */
-        const val NAMES_DIR = "names"
     }
 }
