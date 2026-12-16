@@ -2599,7 +2599,10 @@ class LlmKeyboardService : InputMethodService() {
         }
         // "n": the word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
         val id = session.takeWordId()
-        logEvent("cursor_pick", listOf("typed" to found.word, "picked" to item.text, "len" to found.word.length, "at" to found.at, "n" to id))
+        logEvent("cursor_pick", listOf(
+            "typed" to found.word, "picked" to item.text, "len" to found.word.length, "at" to found.at, "n" to id,
+            "skipped" to FinalEditLearner.pickSkipped(found.word, item.text),
+        ))
         lastSpaceAt = 0L
         session.onCursorMoved() // nothing typed before the cursor is undone or merged after this
         val cursorAfter = selStart - found.before + item.text.length
@@ -2655,7 +2658,8 @@ class LlmKeyboardService : InputMethodService() {
         // worked out by WordFree.extra (logEvent), only when the event is recorded.
         // "n": the word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
         val id = session.takeWordId()
-        logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id))
+        // "skipped": why the pick is learned as no fix, a name (a completion, #488).
+        logEvent("pick", listOf("typed" to typed, "picked" to item.text, "len" to typed.length, "n" to id, "skipped" to FinalEditLearner.pickSkipped(typed, item.text)))
         session.pick(item.text, learned, id)
     }
 
