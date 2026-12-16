@@ -172,7 +172,7 @@ class LearnRealTyposTest {
     }
 
     @Test
-    fun `a polluted model loads without its far-apart confusions and letter swaps, its words and real fixes kept (#475)`() {
+    fun `a polluted model loads without its far-apart confusions, letter swaps and completions, its words and real fixes kept (#475)`() {
         val saved = listOf(
             "personal-model v1", "b\t1.5", "w\tпривет\t12.0", "p\tну\tпривет\t3.0",
             "f\tт\tи\t2.0", "f\tв\tи\t2.0", "f\tпривкт\tпривет\t2.0", "f\tтоль\tтолько\t6.0", "f\tну\tн\t1.0",
@@ -188,7 +188,7 @@ class LearnRealTyposTest {
         assertTrue(loaded.fixesOf("т").isEmpty())
         assertTrue(loaded.fixesOf("в").isEmpty())
         assertEquals(setOf("привет"), loaded.fixesOf("привкт"))
-        assertEquals(setOf("только"), loaded.fixesOf("толь"))
+        assertTrue(loaded.fixesOf("толь").isEmpty()) // a word completed: dropped too (#488)
         assertEquals(setOf("н"), loaded.fixesOf("ну")) // cannot be told from a pick: kept
         assertEquals(12.0, loaded.wordCount("привет"), 0.0)
         assertTrue(loaded.pairBonus("ну", "привет") > 0)
