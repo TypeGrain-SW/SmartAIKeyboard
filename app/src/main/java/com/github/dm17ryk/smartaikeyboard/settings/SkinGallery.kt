@@ -10,7 +10,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
@@ -48,7 +50,9 @@ internal class SkinGallery(private val host: SettingsHost) {
         drawn = s
         body.removeAllViews()
         body.addView(ctx.twoColumns(Skins.ALL.map { card(it, s) }))
-        val skin = Skins.ALL.firstOrNull { s.wears(it) } ?: return
+        // The saved skin, even under another theme: a theme picked later keeps the skin's decorations and
+        // background, so their switches stay (#496 review).
+        val skin = s.chosenSkin ?: return
         if (!skin.effects.isEmpty) {
             body.addView(ctx.switch(ctx.getString(R.string.skins_decor), !s.effects.isEmpty) {
                 host.update(host.style.copy(effects = if (it) skin.effects else KeyEffects.NONE))
@@ -56,9 +60,18 @@ internal class SkinGallery(private val host: SettingsHost) {
         }
         if (skin.deck != null) {
             body.addView(ctx.switch(ctx.getString(R.string.skins_deck), s.deck != null) {
-                host.update(host.style.copy(deck = if (it) skin.deck else null))
+                host.update(if (it) withDeck(host.style, skin) else host.style.copy(deck = null))
             })
         }
+    }
+
+    /**
+     * [s] with [skin]'s background on. A case or a background picture is drawn in its place, so it replaces
+     * them, as a case and a background replace each other (#496 review).
+     */
+    private fun withDeck(s: KeyboardStyle, skin: Skin): KeyboardStyle {
+        val plain = if (s.backdrop != Backdrop.NONE) s.withBackdrop(Backdrop.NONE) else s
+        return plain.copy(deck = skin.deck, case = KeyboardCase.NONE)
     }
 
     /** A card: the skin's keys on its deck, then its name. */
