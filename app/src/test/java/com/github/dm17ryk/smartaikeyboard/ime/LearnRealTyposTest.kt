@@ -160,7 +160,7 @@ class LearnRealTyposTest {
         edit("тв", "ты")
         assertEquals(setOf("ты"), model.fixesOf("тв"))
         assertTrue(model.confusionFactor('ы', 'в') < 1.0)
-        assertTrue(model.boldness > 0)
+        assertEquals("a dictionary swap is not a missed correction", 0.0, model.boldness, 0.0)
         assertEquals(null, fixEvents.single()["skipped"])
     }
 
@@ -169,7 +169,7 @@ class LearnRealTyposTest {
         edit("превет", "привет")
         assertEquals(setOf("привет"), model.fixesOf("превет"))
         assertEquals(1.0, model.confusionFactor('и', 'е'), 0.0) // "е" is two rows above "и"
-        assertTrue(model.boldness > 0)
+        assertEquals("no evidence the engine held back", 0.0, model.boldness, 0.0)
     }
 
     @Test
@@ -177,7 +177,7 @@ class LearnRealTyposTest {
         ru.addUserWord("коччит") // not a dictionary word: the user's own
         edit("коччит", "косячит", before = "не", after = "он")
         assertEquals(setOf("косячит"), model.fixesOf("коччит"))
-        assertTrue(model.boldness > 0)
+        assertEquals("a user word is protected", 0.0, model.boldness, 0.0)
     }
 
     // ------------------------------------------------------------------ the model's own rules
@@ -245,9 +245,10 @@ class LearnRealTyposTest {
     }
 
     @Test
-    fun `a user who keeps missing typos stays bold (#475)`() {
+    fun `a user who keeps fixing missed typos stays bold (#475)`() {
         repeat(60) {
-            for (w in listOf("я", "тебя", "жду", "неного")) commit(w)
+            for (w in listOf("я", "тебя", "жду")) commit(w)
+            learner.onCommitted(CommittedWord("неного", "неного", false, null, heldBack = setOf("немного")))
             learner.finish("я тебя жду немного")
         }
         assertTrue("${model.boldness}", model.boldness > 1.0)

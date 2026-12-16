@@ -37,6 +37,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
  * | `colon_unglue` | IGNORED | a letter right after a colon gives back the spaces the colon took ("so :rose"): spaces only, logged after the key of that letter, which stays the first of the word |
+ * | `learn_pick_skipped` | IGNORED | why a pick taught no typo (#502). The pick itself already accounts for the text change. |
  * | `learn_word`, `suggest`, `cursor_word` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385) |
  * | `gap`, `slow_key` | IGNORED | timing, counted by [TypistFitter]; the steps of a slow key and the phone's state on the first one (#292: `wait`, `ic_read`, `commit`, `session`, `suggest`, `draw`, `log`, `rest`, `ic_reads`, `ic_writes`, `ic_max`, `thermal`, `powerSave`, `importance`, `foreground`) are app health, not typing |
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
@@ -87,7 +88,7 @@ internal object SlipEvents {
             "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
         ).forEach { put(it, Use.RESET) }
         listOf(
-            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest", "cursor_word",
+            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",

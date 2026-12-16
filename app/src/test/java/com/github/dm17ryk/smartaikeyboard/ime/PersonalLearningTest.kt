@@ -68,7 +68,7 @@ class PersonalLearningTest {
         commit("косячит") // the typo was deleted, the word typed again with this keyboard
         learner.finish("Не косячит")
         assertEquals(setOf("косячит"), model.fixesOf("коччит"))
-        assertTrue(model.boldness > 0)
+        assertEquals("no candidate was recorded", 0.0, model.boldness, 0.0)
         assertEquals(1.0, model.wordCount("косячит"), 0.0) // counted once
     }
 
@@ -80,10 +80,47 @@ class PersonalLearningTest {
     }
 
     @Test
-    fun `a missed typo makes auto-correction bolder`() {
-        commit("неного")
-        learner.finish("немного")
-        assertTrue(model.boldness > 0)
+    fun `only a dictionary candidate actually held back can raise boldness (#502)`() {
+        ru.strength = -100.0 // deliberately keep the typo despite an available correction
+        val editor = object : TextTarget {
+            override fun setComposing(text: CharSequence) {}
+            override fun commit(text: CharSequence) {}
+            override fun finishComposing() {}
+            override fun deleteBefore(count: Int) {}
+            override fun textBefore(count: Int): CharSequence = ""
+        }
+        val session = AutocorrectSession(editor) { ru }
+        session.onCommitted = learner::onCommitted
+        for (enabled in listOf(false, true)) {
+            session.autoCorrectEnabled = enabled
+            "привкт".forEach { session.onLetter(it.toString()) }
+            session.onSpace()
+            session.autoCorrectEnabled = !enabled // the setting at commit time is what counts
+            learner.finish("привет")
+            assertEquals(enabled, model.boldness > 0)
+        }
+    }
+
+    @Test
+    fun `an edit to a different word from the held candidate is no miss (#502)`() {
+        learner.onCommitted(CommittedWord("привкт", "привкт", false, null, heldBack = setOf("привет")))
+        learner.finish("привки")
+        assertEquals(0.0, model.boldness, 0.0)
+    }
+
+    @Test
+    fun `undo removes exactly this fix's confusions even after saving (#502)`() {
+        model.learnFix("привкт", "привет")
+        val before = model.confusionFactor('е', 'к')
+        assertTrue(before < 1.0)
+        repeat(2) { model.learnFix("ккк", "еек") }
+        assertTrue(model.confusionFactor('е', 'к') < before)
+        ru.personal = PersonalModel.load("ru", buildString { model.save(this) }.reader().buffered())
+        commit("ккк", "еек", corrected = true)
+        learner.onUndone("ккк")
+        assertEquals(before, model.confusionFactor('е', 'к'), 0.0)
+        model.learnRejectedCorrection("привкт", "привет")
+        assertEquals(1.0, model.confusionFactor('е', 'к'), 0.0)
     }
 
     @Test
@@ -645,8 +682,12 @@ class PersonalLearningTest {
         }
         val session = AutocorrectSession(editor) { ru }
         session.autoCorrectEnabled = false
+        session.onCommitted = learner::onCommitted
         "привкт".forEach { session.onLetter(it.toString()) }
         session.onSpace()
         assertEquals("привкт ", editor.text.toString())
+        learner.finish("привет")
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+        assertEquals(0.0, model.boldness, 0.0)
     }
 }

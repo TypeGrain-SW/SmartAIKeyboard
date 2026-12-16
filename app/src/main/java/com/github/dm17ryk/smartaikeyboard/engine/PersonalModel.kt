@@ -144,17 +144,37 @@ class PersonalModel(val lang: String) {
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
-            if (typed.length == intended.length) {
-                val near = neighbours
-                val diffs = typed.indices.filter { typed[it] != intended[it] }
-                if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { i ->
-                    if (near == null || near(typed[i], intended[i])) confusions.merge("${typed[i]}${intended[i]}", 1.0, Double::plus)
-                }
-            }
+            adjustConfusions(typed, intended, 1.0)
             if (fixes.size > MAX_FIXES) {
-                halve(fixes)
+                halveFixes()
                 fixTargets.keys.retainAll { t -> fixTargets[t].orEmpty().any { fixes.containsKey(pairKey(t, it)) } }
             }
+        }
+    }
+
+    /**
+     * A fix contributes its count once per differing neighbour position (#502). Derive the
+     * positions from the pair itself, also on undo and pruning, including repeated letters.
+     * Other words may contribute to exactly the same counter.
+     */
+    private fun adjustConfusions(typed: String, intended: String, delta: Double) {
+        if (typed.length != intended.length) return
+        val diffs = typed.indices.filter { typed[it] != intended[it] }
+        if (diffs.size > MAX_CONFUSIONS_PER_FIX) return
+        val near = neighbours
+        for (i in diffs) {
+            if (near != null && !near(typed[i], intended[i])) continue
+            confusions.compute("${typed[i]}${intended[i]}") { _, old ->
+                ((old ?: 0.0) + delta).takeIf { it > 0.0 }
+            }
+        }
+    }
+
+    private fun halveFixes() {
+        fixes.forEach { (key, count) ->
+            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
+            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
+            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
         }
     }
 
@@ -193,7 +213,8 @@ class PersonalModel(val lang: String) {
     fun forgetKeptOverCorrection(typed: String) = changing { keptOverCorrection.remove(typed) }
 
     private fun forgetFix(typed: String, intended: String) {
-        fixes.remove(pairKey(typed, intended))
+        val count = fixes.remove(pairKey(typed, intended)) ?: return
+        adjustConfusions(typed, intended, -count)
         fixTargets.computeIfPresent(typed) { _, targets -> (targets - intended).ifEmpty { null } }
     }
 

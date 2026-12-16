@@ -868,7 +868,8 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, touched, id, identifier) else null
         if (correctable && late == null) {
-            onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id))
+            onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
+                heldBack = heldBack(c, result)))
         }
         // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
         // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
@@ -918,6 +919,18 @@ class AutocorrectSession(
         if (rejectedHere(typed, auto)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto).takeIf { it != typed }
+    }
+
+    // Snapshot the actual decision before the model, language or setting changes (#502).
+    // A safety veto (name, other script, etc.) is not evidence for lowering the score threshold.
+    private fun heldBack(c: Corrector?, result: Corrector.Result?): Set<String> {
+        if (!autoCorrectEnabled || c == null || result == null || result.typedIsKnown || result.autoCorrection != null) return emptySet()
+        when (result.kept) {
+            Corrector.Kept.TYPED, Corrector.Kept.MARGIN, Corrector.Kept.COST -> Unit
+            else -> return emptySet()
+        }
+        return result.suggestions.asSequence().filter { it.kind == Corrector.Kind.CORRECTION }
+            .map { it.text.lowercase() }.filter(c::inDictionary).toSet()
     }
 
     /**
@@ -1038,7 +1051,8 @@ class AutocorrectSession(
             ))
             // Journaled in the field's order: not after a word that already is.
             if (run.drop(i + 1).all { it.late != null }) {
-                onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id))
+                onCommitted(CommittedWord(p.typed, out, corrected = corrected, touches = late.touches, id = late.id,
+                    heldBack = heldBack(c, result)))
             }
             checked += p.copy(committed = out, late = null)
         }

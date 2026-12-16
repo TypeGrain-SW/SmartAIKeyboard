@@ -34,6 +34,16 @@ class CursorPickLearningTest {
     )
 
     @Test
+    fun `a cursor pick cannot teach a Russian word choice or a one-letter source (#502)`() {
+        val ru = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
+        val cursor = FinalEditLearner { ru }
+        for (typed in listOf("но", "е")) {
+            cursor.onReplaced(CommittedWord(typed, "не", false, null, picked = true), "", true, typed to "не")
+            assertTrue(ru.personal!!.fixesOf(typed).isEmpty())
+        }
+    }
+
+    @Test
     fun `a contraction typed in this message is replaced by its head and is not a fix by hand`() {
         // Typing "I cna't say I can" journals "i", "cna", "say", "i", "can": the ending after the
         // apostrophe is not journaled. A stale "cna" entry would be taken for a typo fixed by retyping it
