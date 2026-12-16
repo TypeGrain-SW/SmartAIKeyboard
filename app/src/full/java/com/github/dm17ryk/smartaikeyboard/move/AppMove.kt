@@ -35,6 +35,8 @@ import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
+import com.github.dm17ryk.smartaikeyboard.settings.askFullConsentIfPending
+import com.github.dm17ryk.smartaikeyboard.settings.askWordsAgainIfPending
 import com.github.dm17ryk.smartaikeyboard.update.ApkChecksum
 import com.github.dm17ryk.smartaikeyboard.update.ApkInstaller
 import com.github.dm17ryk.smartaikeyboard.update.GithubHttp
@@ -141,6 +143,9 @@ object AppMove {
 
     /** The new app asked to remove the old one in this process already (main thread only). */
     private var askedThisStart = false
+
+    /** A consent dialog after the move (#474) is open: Settings resuming meanwhile asks nothing more (main thread only). */
+    private var askingConsents = false
 
     /** A hand-over is being prepared (one at a time). */
     private val handing = AtomicBoolean(false)
@@ -575,10 +580,38 @@ object AppMove {
             handOverIfReady(activity)
             return
         }
-        val moved = MovePrefs(activity).movedFrom != null
-        if (!moved) return // no package lookups for the ones that never moved
+        val prefs = MovePrefs(activity)
+        if (prefs.movedFrom == null) return // no package lookups for the ones that never moved
+        if (askingConsents) return // the consents come first; the request to remove the old app follows them
+        if (prefs.consentsAsked) {
+            askRemoveOld(activity)
+            return
+        }
+        // Once, right after the move (#474): the consents the move does not carry, one after another, then
+        // the request to remove the old app, so Android's uninstall screen never covers a consent dialog.
+        prefs.consentsAsked = true
+        askingConsents = true
+        askConsentsThen(activity) {
+            askingConsents = false
+            askRemoveOld(activity)
+        }
+    }
+
+    /**
+     * Asks Debug mode's relay consent when it waits, then the words' consent when it waits, each only when
+     * pending, with the dialogs the Debug and Typing logs pages use. Not now keeps its logs unsent as
+     * there. [then] runs once, after the last answer, at once when nothing is pending.
+     */
+    private fun askConsentsThen(activity: Activity, then: () -> Unit) {
+        fun words() {
+            if (!activity.askWordsAgainIfPending(then)) then()
+        }
+        if (!activity.askFullConsentIfPending(done = ::words)) words()
+    }
+
+    private fun askRemoveOld(activity: Activity) {
         val old = BuildConfig.OLD_APP_ID
-        if (!MoveReminder.shouldAsk(moved, installed(activity, old), askedThisStart)) return
+        if (!MoveReminder.shouldAsk(true, installed(activity, old), askedThisStart)) return
         askedThisStart = true
         Toast.makeText(activity, R.string.move_remove_old, Toast.LENGTH_LONG).show()
         try {
@@ -592,6 +625,7 @@ object AppMove {
     @VisibleForTesting
     fun resetStartForTests() {
         askedThisStart = false
+        askingConsents = false
     }
 
     /** An `app_move` event (Debug mode only): what the move did, no words. */

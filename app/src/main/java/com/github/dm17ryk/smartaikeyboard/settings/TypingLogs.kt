@@ -78,7 +78,7 @@ internal fun Activity.typingLogsSettings(): View = column {
     showSwitches()
     // An install that turned the words on before their consent named every case (#437) is asked once,
     // when the page shows; only Keep it on keeps them, anything else turns the switch off.
-    post { if (!ctx.isFinishing && !ctx.isDestroyed && RelayLogs.needsWordsConsent(ctx)) askWordsAgain(::showSwitches) }
+    post { askWordsAgainIfPending(::showSwitches) }
 }
 
 /**
@@ -115,11 +115,22 @@ internal fun Activity.askWordsConsent(suggested: Boolean, done: () -> Unit) {
 }
 
 /**
+ * Asks the words' consent again ([askWordsAgain]) when it is waiting ([RelayLogs.needsWordsConsent]) and
+ * this screen is still there; true when the dialog was shown, false when nothing is asked and [done]
+ * does not run. Used by the Typing logs page and, once after a move to the new app id (#474).
+ */
+internal fun Activity.askWordsAgainIfPending(done: () -> Unit): Boolean {
+    if (isFinishing || isDestroyed || !RelayLogs.needsWordsConsent(this)) return false
+    askWordsAgain(done)
+    return true
+}
+
+/**
  * The words' consent asked again (#437), with what changed first. Keep it on stores the new version, so
  * the words go again, those waiting since too; Turn it off, or the dialog closed, turns the switch off
  * and deletes its logs not sent yet. [done] runs after either.
  */
-private fun Activity.askWordsAgain(done: () -> Unit) {
+internal fun Activity.askWordsAgain(done: () -> Unit) {
     val decline = { RelayLogs.setWords(this, false); done() }
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.logs_words_reask_title)
