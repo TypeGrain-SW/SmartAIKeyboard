@@ -202,6 +202,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     private fun learnChosen(typed: String, picked: String, model: PersonalModel): Boolean {
         if (typed.isEmpty() || typed.lowercase() == picked.lowercase() || picked.contains(' ')) return false
         if (pickSkipped(typed, picked) != null) return false
+        if (!firstConfirmation(model, typed.lowercase(), picked.lowercase())) return false
         model.learnFix(typed.lowercase(), picked.lowercase())
         return true
     }
@@ -251,6 +252,13 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     /** Typed words already counted as kept over a correction in this field: (language, word). */
     private val keptHere = HashSet<Pair<String, String>>()
 
+    // Picks are learned immediately, edits at finish. Neither may confirm the same fix
+    // twice in one message, even when the user repeats the word in several places (#501).
+    private val confirmedHere = HashSet<Triple<String, String, String>>()
+
+    private fun firstConfirmation(model: PersonalModel, typed: String, final: String): Boolean =
+        confirmedHere.add(Triple(model.lang, typed, final))
+
     /** The keyboard's correction of [typed] to [corrected] was rejected in this field: Space must keep [typed]. */
     fun rejectedHere(typed: String, corrected: String): Boolean = (typed.lowercase() to corrected.lowercase()) in rejectedHere
 
@@ -258,6 +266,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
     fun newField() {
         rejectedHere.clear()
         keptHere.clear()
+        confirmedHere.clear()
     }
 
     /**
@@ -299,6 +308,15 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * [finalText] null means it could not be read; the journal is dropped without learning.
      */
     fun finish(finalText: String?) {
+        try {
+            learnFinalText(finalText)
+        } finally {
+            // Sending a message can leave the same editor open, including after a cursor-only pick.
+            confirmedHere.clear()
+        }
+    }
+
+    private fun learnFinalText(finalText: String?) {
         if (journal.isEmpty()) return
         val entries = journal.toList()
         journal.clear()
@@ -338,8 +356,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         }
         // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = matches.mapTo(HashSet()) { it.first } + replaced.map { it.first }
-        val finalOf = matches.toMap()
-        for (ti in typedTokens.indices) {
+        val finalOf = matches.toMap(HashMap())
+        // Give the nearest preceding deletion first claim on a surviving occurrence.
+        for (ti in typedTokens.indices.reversed()) {
             if (ti in handled) continue
             val (token, entry) = typedTokens[ti]
             val model = entry.model
@@ -348,9 +367,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
                 val fi = finalOf[tj] ?: return@firstOrNull false
                 val final = finalTokens[fi]
                 // A typo fixed by retyping, or a correction reverted by typing the original again.
-                typedTokens[tj].second !== entry && (isClose(typed, final) || (entry.word.corrected && final == typed))
+                val survivor = typedTokens[tj].second
+                survivor !== entry && survivor.model === model && (isClose(typed, final) || (entry.word.corrected && final == typed))
             } ?: continue
-            val fi = finalOf.getValue(retyped)
+            val fi = finalOf.remove(retyped) ?: continue
             val final = finalTokens[fi]
             // The retyped word was already counted as kept.
             val uses = usesBefore(model, final)
@@ -459,6 +479,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // Only a change that looks like a typo fixed is a habit of the user's, and tells that the
             // keyboard should have been bolder (#475).
             val notTypo = notTypo(typed, final, entry.dictionarySource, c)
+                ?: "repeated".takeUnless { firstConfirmation(model, typed, final) }
             if (notTypo == null) {
                 model.learnFix(typed, final)
                 // The keyboard left a typo alone: it should have been bolder.

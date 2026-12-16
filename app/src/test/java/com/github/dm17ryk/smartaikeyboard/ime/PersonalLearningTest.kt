@@ -24,6 +24,33 @@ class PersonalLearningTest {
         learner.onCommitted(CommittedWord(typed, committed, corrected, touches = null))
 
     @Test
+    fun `one retyped word confirms only the last deletion and a new message confirms again (#501)`() {
+        repeat(2) { message ->
+            listOf("тв", "тв", "ты").forEach { commit(it) }
+            learner.finish("ты")
+            assertEquals(message + 1.0, model.fixCount("тв", "ты"), 0.0)
+            assertEquals(message + 1.0, model.wordCount("ты"), 0.0)
+        }
+    }
+
+    @Test
+    fun `different deleted spellings cannot claim the same final occurrence (#501)`() {
+        listOf("превет", "привкт", "привет").forEach { commit(it) }
+        learner.finish("привет")
+        assertEquals(0.0, model.fixCount("превет", "привет"), 0.0)
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+    }
+
+    @Test
+    fun `two replacements in one message count once even with two surviving words (#501)`() {
+        commit("коччит")
+        commit("коччит")
+        learner.finish("косячит косячит")
+        assertEquals(1.0, model.fixCount("коччит", "косячит"), 0.0)
+        assertEquals(2.0, model.wordCount("косячит"), 0.0)
+    }
+
+    @Test
     fun `a typo the user fixed by hand twice is corrected on its own afterwards`() {
         assertNull(ru.correct("коччит", "не").autoCorrection) // too far for the defaults
         repeat(2) {

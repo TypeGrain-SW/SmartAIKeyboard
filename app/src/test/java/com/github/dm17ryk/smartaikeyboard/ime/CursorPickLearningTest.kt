@@ -92,7 +92,10 @@ class CursorPickLearningTest {
         assertTrue("the fix is used when \"cna\" is checked again", model.fixBonus("cna", "can") > 0.0)
         assertTrue("nothing under the whole word, never checked", model.fixesOf("cna't").isEmpty())
         pickFound(found, "can't")
-        assertEquals("a second pick strengthens the same fix", 2.0, model.fixCount("cna", "can"), 0.0)
+        assertEquals("a repeat in this field is the same evidence", 1.0, model.fixCount("cna", "can"), 0.0)
+        learner.newField()
+        pickFound(found, "can't")
+        assertEquals("a pick in another field strengthens the fix", 2.0, model.fixCount("cna", "can"), 0.0)
     }
 
     @Test
