@@ -1115,7 +1115,11 @@ class Corrector(
         if (typed.length < MIN_ONE_SLIP) return null
         val rest = typed.substring(1)
         val dropped = ranked.firstOrNull { it.kind == Kind.CORRECTION && it.text == rest } ?: return null
-        val doubled = ranked.firstOrNull { it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) } ?: return null
+        // A Never suggest word (#45) never goes in, so it does not make another reading step aside.
+        val list = blocked
+        val doubled = ranked.firstOrNull {
+            it.kind == Kind.CORRECTION && isDoubledLetterTypedOnce(typed, it.text) && !list.hits(it.text)
+        } ?: return null
         if (slipsOf(dropped) - slipsOf(doubled) < config.closeCallSlip) return null
         if ((habits?.fixCount(typed, dropped.text) ?: 0.0) >= TRUSTED_FIX_COUNT) return null
         val split = "${typed[0]} $rest"

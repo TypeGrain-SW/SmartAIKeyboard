@@ -92,6 +92,15 @@ class DoubledVsDropTest {
     }
 
     @Test
+    fun `a doubled-letter word on the Never suggest list does not hold back the other reading`() {
+        // Review of #490: a blocked doubled-letter word never goes in, yet it made "count" step aside.
+        val lexicon = Lexicon.build(mapOf("count" to 1_000_000L, "account" to 1L))
+        val corrector = Corrector(lexicon, TestData.geometry("en"))
+        corrector.blocked = BlockedWords.of(listOf("account"))
+        assertAuto(corrector, "count", "acount")
+    }
+
+    @Test
     fun `the cases of #403 and #444 stay as they were`() {
         assertAuto(ru, "коррекция", "корекция", BigramModel.START)
         assertAuto(ru, "коллекция", "колекция")
