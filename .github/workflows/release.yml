@@ -8,6 +8,13 @@ on:
 permissions:
   contents: write
 
+env:
+  # Obtainium (#457) installs and updates Typegrain from these releases. Its APK filter takes exactly
+  # this release's typegrain-<version>.apk, in lower case: Obtainium's filter is case-sensitive, and the
+  # old id's releases and the bridge (bridge-release.yml) have Typegrain-<version>.apk. The same regex
+  # is in docs/obtainium/com.typegrain.keyboard.json and the READMEs.
+  OBTAINIUM_FILTER: '^typegrain-[0-9][0-9A-Za-z.-]*\.apk$'
+
 jobs:
   release:
     name: Signed APK and GitHub release
@@ -174,11 +181,28 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.name }}
         run: |
-          apk="Typegrain-$VERSION.apk"
+          # Lower case for Obtainium's filter (OBTAINIUM_FILTER above, #457).
+          apk="typegrain-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           # .sha256sum, not the old id's .sha256 (#456): the old app's updater finds only the bridge
           # (bridge-release.yml), and this app's updater only releases of this id (ReleaseChoice).
           sha256sum "$apk" > "$apk.sha256sum"
+          # Obtainium reads the version from the tag and compares it with the installed versionName.
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          badging=$("$tools/aapt2" dump badging "$apk")
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          name=$(sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p" <<< "$badging")
+          if [[ "$package" != com.typegrain.keyboard || "$name" != "$VERSION" ]]; then
+            echo "::error::The APK is $package versionName $name, not com.typegrain.keyboard versionName $VERSION (the tag)"; exit 1
+          fi
+          # Exactly one file of the release is Obtainium's.
+          matches=0
+          for file in "$apk" "$apk.sha256sum"; do
+            if [[ "$file" =~ $OBTAINIUM_FILTER ]]; then matches=$((matches + 1)); fi
+          done
+          if (( matches != 1 )); then
+            echo "::error::$matches files of the release match Obtainium's APK filter $OBTAINIUM_FILTER, not exactly one"; exit 1
+          fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
@@ -192,8 +216,10 @@ jobs:
         # --notes goes above the notes GitHub generates from the merged pull requests.
         run: |
           install="**How to install:** download $APK below, open it on the phone, then follow the install guide: [English]($GUIDE.md) · [Русский]($GUIDE.ru.md) · [עברית]($GUIDE.he.md). A newer APK installs over the old one: no need to uninstall."
+          # GitHub shows an obtainium:// address as text, not as a link: written out to open or copy (#457).
+          obtainium="**With Obtainium:** open \`obtainium://add/$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` on the phone, or add \`$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\` in Obtainium. It installs $APK and its updates; APK filter \`$OBTAINIUM_FILTER\`, and Include prereleases for betas."
           gh release create "$TAG" "$APK" "$APK.sha256sum" \
-            --verify-tag --generate-notes --notes "$install" --title "Typegrain $TAG" \
+            --verify-tag --generate-notes --notes "$install"$'\n\n'"$obtainium" --title "Typegrain $TAG" \
             ${PRERELEASE:+--prerelease}
 
       - name: Remove the keystore

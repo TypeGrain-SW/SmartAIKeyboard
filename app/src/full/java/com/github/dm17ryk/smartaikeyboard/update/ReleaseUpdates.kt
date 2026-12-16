@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.about.InstallSource
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import java.io.File
@@ -26,6 +27,8 @@ import java.io.IOException
  *   everything.
  * - Off in builds made with RELEASE_UPDATES false: every development build (they update through
  *   Debug mode, DebugSync), and a Play build (#180), where Play forbids updating oneself.
+ * - Out of the way when Obtainium installed the keyboard ([route], #457): it updates from the same
+ *   releases itself.
  *
  * Logged as `update_check` and `update_install`: app health, no typing (and Debug mode only).
  */
@@ -52,6 +55,12 @@ object ReleaseUpdates {
     @Volatile
     var enabledForTests: Boolean? = null
 
+    /**
+     * Who updates this install ([UpdateRoute], #457): this updater, or Obtainium when it installed the
+     * keyboard, which then gets no check, no notification and no Download and install from here.
+     */
+    fun route(context: Context): UpdateRoute = UpdateRoute.of(enabled, InstallSource.read(context))
+
     /** In place of this build's version, for tests only: test builds are 0.1.0-dev, a pre-release. */
     @VisibleForTesting
     @Volatile
@@ -68,6 +77,7 @@ object ReleaseUpdates {
         if (!enabled) return
         val app = context.applicationContext
         if (!UpdateThrottle.due(System.currentTimeMillis(), UpdatePrefs(app).lastCheckAt)) return
+        if (route(app) != UpdateRoute.SELF) return // Obtainium checks for itself (#457)
         UpdateWork.start(UpdateWork.Kind.CHECK) { check(app, manual = false) }
     }
 

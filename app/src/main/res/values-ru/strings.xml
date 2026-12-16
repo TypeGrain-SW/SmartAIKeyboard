@@ -281,6 +281,7 @@
     <string name="updates_note">Typegrain раз в день ищет новую версию на своей странице GitHub, без учётной записи. Скачивает её, только когда вы нажмёте «Скачать и установить», и устанавливает, только если она совпадает со своей опубликованной контрольной суммой SHA-256. Ваши настройки, словари и модели остаются.</string>
     <string name="updates_betas">Бета-версии</string>
     <string name="updates_betas_note">Предлагать и тестовые версии (бета) до их выпуска. Уже установленная бета-версия и так получает следующие.</string>
+    <string name="updates_by_obtainium">Typegrain установлен через Obtainium, поэтому обновления приходят через Obtainium.</string>
     <string name="updates_status_never">Ещё не проверялось</string>
     <string name="updates_status_up_to_date">Версия последняя (%1$s). Проверено %2$s</string>
     <string name="updates_status_found">Найдена версия %1$s. Проверено %2$s</string>

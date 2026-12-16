@@ -10,11 +10,11 @@ Typegrain היא מקלדת לאנדרואיד לכל השפות. אנגלית, 
 
 ## 1. הורדה והתקנה
 
-1. בטלפון, פתחו את דף ה-[Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases). בגרסה החדשה ביותר, תחת **Assets**, הקישו על `Typegrain-<version>.apk`, למשל `Typegrain-0.2.0.apk`.
-2. רשות: בדקו את הקובץ. ליד ה-APK יש קובץ `Typegrain-<version>.apk.sha256sum` עם סכום הביקורת SHA-256 שלו. במחשב, שימו את שני הקבצים באותה תיקייה והריצו:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, והשוו את התוצאה למספר שבקובץ `.sha256sum`.
+1. בטלפון, פתחו את דף ה-[Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases). בגרסה החדשה ביותר, תחת **Assets**, הקישו על `typegrain-<version>.apk`, למשל `typegrain-0.2.0.apk`.
+2. רשות: בדקו את הקובץ. ליד ה-APK יש קובץ `typegrain-<version>.apk.sha256sum` עם סכום הביקורת SHA-256 שלו. במחשב, שימו את שני הקבצים באותה תיקייה והריצו:
+   - Linux: `sha256sum -c typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile typegrain-0.2.0.apk SHA256`, והשוו את התוצאה למספר שבקובץ `.sha256sum`.
 
    אם הם שונים, אל תתקינו את הקובץ. הורידו אותו שוב.
 3. פתחו את הקובץ שהורד, מההורדות של הדפדפן או מאפליקציית הקבצים.

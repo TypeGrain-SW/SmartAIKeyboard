@@ -81,6 +81,8 @@ Typegrain היא מקלדת לכל השפות, כמו כל מקלדת אחרת �
 
 **עדכונים.** קובץ ה-APK מ-Releases מחפש שם גרסה חדשה פעם ביום, בלי חשבון, ומציע אותה ב-**Settings > About**: הקשה אחת מורידה אותה, בודקת את ה-checksum שלה (SHA-256) ומתקינה אותה. בגרסת Google Play אין Debug mode ואין עדכון עצמי; Google Play מעדכן אותה.
 
+**הוספה ל-Obtainium.** ‏[Obtainium](https://github.com/ImranR98/Obtainium) מתקין את Typegrain מ-Releases ומעדכן אותה בעצמו: פתחו בטלפון את `obtainium://add/https://github.com/TypeGrain-SW/SmartAIKeyboard`, או ב-Obtainium הקישו על **Add app** והדביקו `https://github.com/TypeGrain-SW/SmartAIKeyboard`. בכל גרסה יש קובץ APK אחד לטלפון, `typegrain-<version>.apk`; מסנן ה-APK שלו: `^typegrain-[0-9][0-9A-Za-z.-]*\.apk$`. לגרסאות בטא הפעילו את **Include prereleases**. ‏Typegrain שהותקנה דרך Obtainium משאירה את העדכונים ל-Obtainium ולא מחפשת אותם בעצמה.
+
 שמות התפריטים קצת שונים מטלפון לטלפון. עוד עזרה: [התקנה והפעלה](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Install-and-enable-he).
 
 **צעד אחר צעד**, עם בדיקת הקובץ, ההפעלה הראשונה, עדכונים ודיווח על בעיה: [מדריך ההתקנה](docs/install-guide.he.md).

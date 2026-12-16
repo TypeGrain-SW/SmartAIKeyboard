@@ -8,11 +8,11 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 
 ## 1. Download and install
 
-1. On the phone, open the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page. Under the newest release, in **Assets**, tap `Typegrain-<version>.apk`, for example `Typegrain-0.2.0.apk`.
-2. Optional: check the file. Next to the APK is `Typegrain-<version>.apk.sha256sum` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256sum` file.
+1. On the phone, open the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page. Under the newest release, in **Assets**, tap `typegrain-<version>.apk`, for example `typegrain-0.2.0.apk`.
+2. Optional: check the file. Next to the APK is `typegrain-<version>.apk.sha256sum` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
+   - Linux: `sha256sum -c typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256sum` file.
 
    If they differ, do not install the file. Download it again.
 3. Open the downloaded file, from the browser's downloads or from the Files app.

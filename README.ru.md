@@ -79,6 +79,8 @@ Typegrain — клавиатура для любого языка, как и л�
 
 **Обновления.** APK со страницы Releases раз в день ищет там новую версию, без учётной записи, и предлагает её в **Settings > About**: одно нажатие скачивает её, проверяет контрольную сумму SHA-256 и устанавливает. В сборке для Google Play нет режима отладки и самообновления; её обновляет Google Play.
 
+**Добавить в Obtainium.** [Obtainium](https://github.com/ImranR98/Obtainium) ставит Typegrain со страницы Releases и сам его обновляет: откройте на телефоне `obtainium://add/https://github.com/TypeGrain-SW/SmartAIKeyboard` или в Obtainium нажмите **Add app** и вставьте `https://github.com/TypeGrain-SW/SmartAIKeyboard`. В каждом выпуске один APK для телефона, `typegrain-<версия>.apk`; фильтр APK для него: `^typegrain-[0-9][0-9A-Za-z.-]*\.apk$`. Для бета-версий включите **Include prereleases**. Typegrain, установленный через Obtainium, оставляет обновления Obtainium и сам их не ищет.
+
 Названия пунктов меню на разных телефонах немного отличаются. Подробнее: [Установка и включение](https://github.com/TypeGrain-SW/SmartAIKeyboard/wiki/Install-and-enable-ru).
 
 **По шагам**, с проверкой файла, первым запуском, обновлениями и сообщением о проблеме: [инструкция по установке](docs/install-guide.ru.md).
