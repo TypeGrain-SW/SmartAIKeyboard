@@ -148,6 +148,6 @@ object TestData {
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,
             misspellings,
             names,
-            slips,
+            spellingSlips = slips,
         )
 }
