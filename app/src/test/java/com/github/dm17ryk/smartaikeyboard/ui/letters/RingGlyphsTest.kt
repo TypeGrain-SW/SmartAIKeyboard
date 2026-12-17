@@ -41,11 +41,11 @@ class RingGlyphsTest {
     }
 
     @Test
-    fun `a glyph is a ring, a dot and its marks`() {
+    fun `a glyph is a dot and its marks, the faint ring is drawn by the legend`() {
         val shape = RingGlyphs.shape("a")
         assertNotNull(shape)
         assertEquals(Integer.bitCount(RingGlyphs.slots("a")!!), shape!!.lines.size)
-        assertEquals(3, shape.rings.size)
+        assertEquals(0, shape.rings.size)
         assertEquals(3, shape.discs.size)
     }
 }

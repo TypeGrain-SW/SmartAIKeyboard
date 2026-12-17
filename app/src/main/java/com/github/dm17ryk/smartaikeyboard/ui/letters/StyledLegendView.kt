@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import kotlin.math.min
 
 /**
  * A key's letter drawn in a [LetterStyle] (#487). It is still a TextView with the letter as its text
@@ -80,15 +81,38 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
             fillPaint.clearShadowLayer()
             linePaint.clearShadowLayer()
         }
+        if (letterStyle == LetterStyle.RINGS) { drawRingGlyph(canvas, p); drawCornerLetter(canvas); return }
         val x = paddingLeft + (width - paddingLeft - paddingRight) / 2f
         canvas.withTranslation(x, baseline.toFloat()) {
             drawPath(p.fill, fillPaint)
             p.lines?.let { drawPath(it, linePaint) }
         }
-        if (letterStyle == LetterStyle.RINGS) drawCornerLetter(canvas)
     }
 
     private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    /**
+     * A ring glyph (#483) is laid out by the key, not the text: a faint ring round the marks, centred a
+     * little below the key's middle and as large as the key allows, so the corner letter above stays clear.
+     */
+    private fun drawRingGlyph(canvas: Canvas, p: LetterPaths) {
+        val r = min(width * RING_ACROSS, height * RING_DOWN)
+        if (r <= 0f) return
+        val k = textSize / GlyphSkeletons.PX_PER_EM
+        val scale = r / (RingGlyphs.RADIUS * k)
+        val cx = width / 2f
+        val cy = height * RING_Y
+        ringPaint.color = ColorUtils.setAlphaComponent(currentTextColor, RING_ALPHA)
+        ringPaint.strokeWidth = r * RING_WIDTH
+        canvas.drawCircle(cx, cy, r * RING_OUT, ringPaint)
+        canvas.withTranslation(cx, cy) {
+            scale(scale, scale)
+            translate(0f, -RingGlyphs.CENTRE_Y * k)
+            drawPath(p.fill, fillPaint)
+            p.lines?.let { drawPath(it, linePaint) }
+        }
+    }
 
     /**
      * The ring glyphs (#483) are a made-up script: the real letter stands small in the key's top corner at
@@ -112,9 +136,17 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     private companion object {
         /** The corner letter's size as a share of the legend's, and where it stands as shares of the key's cell. */
         const val CORNER_SIZE = 0.42f
-        const val CORNER_X = 0.16f
-        const val CORNER_Y = 0.12f
+        const val CORNER_X = 0.13f
+        const val CORNER_Y = 0.06f
         const val CORNER_BLEND = 0.5f
         const val LIGHT = 0.4
+        /** The glyph's reach as shares of the key's width and height (the smaller wins), its middle's height, as on the mockup. */
+        const val RING_ACROSS = 0.34f
+        const val RING_DOWN = 0.235f
+        const val RING_Y = 0.53f
+        /** The faint ring: just outside the marks, a twentieth of the reach wide, at about a quarter of the legend's alpha. */
+        const val RING_OUT = 1.03f
+        const val RING_WIDTH = 0.05f
+        const val RING_ALPHA = 70
     }
 }

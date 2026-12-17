@@ -35,12 +35,14 @@ object RingGlyphs {
     private val table: Map<Int, Int> by lazy { build() }
     private val alphabetSets: Set<Int> by lazy { table.values.toHashSet() }
 
-    /** Glyph pixels per em (see [GlyphSkeletons.PX_PER_EM]): the ring round the middle of a capital. */
-    private const val RADIUS = 80f
-    private const val CENTRE_Y = -50f
-    private const val LINE = RADIUS / 5f
-    private const val RING_R = RADIUS * 1.04f
-    private const val RING_W = RADIUS * 0.05f
+    /**
+     * The marks' reach and their middle, in glyph pixels (see [GlyphSkeletons.PX_PER_EM]) round the middle of
+     * a capital. The key draws the glyph scaled to its own size, with a faint ring of its own (see
+     * [StyledLegendView]), so the marks keep the mockup's proportions: strokes a sixth of the reach.
+     */
+    internal const val RADIUS = 80f
+    internal const val CENTRE_Y = -50f
+    private const val LINE = RADIUS / 6f
     private const val DOT_R = RADIUS * 0.1f
 
     /** The places of [letter] (a bit mask), or null when it is not a single letter (drawn as text then). */
@@ -57,8 +59,8 @@ object RingGlyphs {
         return GlyphShape(
             fills = emptyList(),
             discs = floatArrayOf(0f, CENTRE_Y, DOT_R),
-            rings = floatArrayOf(0f, CENTRE_Y, RING_R),
-            ringWidth = RING_W,
+            rings = FloatArray(0),
+            ringWidth = 0f,
             lines = lines,
             lineWidth = LINE,
         )

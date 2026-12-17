@@ -14,7 +14,7 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others; orb (a circle, an oval on wide keys), cut (crystal facets) and notches, each key its own |
 | Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top), `SparkEdge` (a laser's sparks along the outline), `Facets` (a crystal lit from the top left), `FaceScanlines`, `PressHatch` (a pressed key lights up under hatching); `KeyEffects.legendGlow` (neon legends, or a drop shadow) |
 | Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, ring; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
-| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy, HUD) |
+| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy, HUD), which can tint a plate inside it (`fill`) and keep room round the keys (`marginDp`) so it shows |
 | Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
 
@@ -26,7 +26,7 @@ none of the new paths, and all non-skin screenshots stay the same.
 | Mockups | Covered | Not yet |
 |---|---|---|
 | #480 Space mission, Hazard lab, Industrial | all: built | the mockups' soft drop shadow is the cap's side |
-| #478 Hologram HUD, Laser, Phosphor | all: built (orb outline, sparks, legend glow, HUD strip frame, scanlines and hatching on the keys) | the pixel-style letters (a thin monospace stands in) and a dark legend on the pressed phosphor key |
+| #478 Hologram HUD, Laser, Phosphor | all: built (orb outline, sparks, wide halos, legend glow, HUD strip frame, framed decks with room round the keys, scanlines and hatching on the keys) | the pixel-style letters (a thin monospace stands in), a dark legend on the pressed phosphor key, and a halo only as wide as the gap between keys |
 | #479 Smoked amber, Teal jelly, Pink crystal | translucent caps with under-light, gloss, halo | light that spills from one key onto the next |
 | #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
 | #483 Alien membrane, crystal, glyphs | all: built (cut and notched outlines, facets, ring marks, bubbles deck, the `RINGS` glyph script) | the membrane's and glyphs' soft drop shadow |

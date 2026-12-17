@@ -72,6 +72,9 @@ internal object DeckFrames {
     fun draw(canvas: Canvas, f: DeckFrame, w: Float, h: Float, density: Float) {
         if (f.style == FrameStyle.HUD) { DeckExtras.drawHud(canvas, f, w, h, density); return }
         val path = path(f, w, h, density)
+        if (f.fill ushr 24 != 0 && f.style != FrameStyle.BRACKETS) {
+            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f.fill })
+        }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
         }

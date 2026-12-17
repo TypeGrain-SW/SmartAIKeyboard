@@ -39,10 +39,11 @@ internal object Skins478 {
         corner = 0.104f,
         effects = KeyEffects(
             caps = listOf(
-                CapEffect.Halo(0x5A3CE1FF, spreadDp = 2.2f, roles = REST),
-                CapEffect.Halo(0x5AFF9628, spreadDp = 2.2f, roles = ENTER),
-                CapEffect.GlowOutline(HUD_CYAN, widthDp = 1.2f, glowDp = 1.6f, roles = REST),
-                CapEffect.GlowOutline(HUD_ORANGE, widthDp = 1.2f, glowDp = 1.6f, roles = ENTER),
+                // A wide soft halo round every key, as the mockup's blurred outline light.
+                CapEffect.Halo(0xF03CE1FF.toInt(), spreadDp = 3.2f, roles = REST),
+                CapEffect.Halo(0xF0FF9628.toInt(), spreadDp = 3.2f, roles = ENTER),
+                CapEffect.GlowOutline(HUD_CYAN, widthDp = 1.2f, glowDp = 2.6f, roles = REST),
+                CapEffect.GlowOutline(HUD_ORANGE, widthDp = 1.2f, glowDp = 2.6f, roles = ENTER),
                 CapEffect.Rim(0xFFAFF5FF.toInt(), 0xFF8CEBFF.toInt(), 0xFF5ADCFF.toInt(), widthDp = 0.8f, roles = REST),
                 CapEffect.Rim(0xFFFFCD96.toInt(), 0xFFFFB46E.toInt(), 0xFFFF9628.toInt(), widthDp = 0.8f, roles = ENTER),
                 // The glow seeping in from the edge, as the mockup's faces light up toward their outline.
@@ -54,7 +55,11 @@ internal object Skins478 {
         deck = DeckLook(
             0xFF03070C.toInt(), 0xFF020C14.toInt(), DeckTexture.SCANLINES, ink = 0xFF78DCFF.toInt(), scaleDp = 1.5f, amount = 0.07f,
             glow = DeckGlow(0x5000AAFF, x = 0.5f, y = 1.08f, radius = 0.75f),
-            frame = DeckFrame(FrameStyle.NOTCHED, 0xAA3CE1FF.toInt(), widthDp = 0.75f, insetDp = 1.9f, glowDp = 2.2f),
+            // The housing: a notched, chamfered frame round the keys with a lighter plate inside it.
+            frame = DeckFrame(
+                FrameStyle.NOTCHED, 0xC83CE1FF.toInt(), widthDp = 0.9f, insetDp = 1.9f, glowDp = 2.4f,
+                fill = 0x2A1EA0D2, marginDp = 5,
+            ),
             // The suggestion strip is a readout of its own: a chamfered frame with ticks and corner brackets.
             stripFrame = DeckFrame(FrameStyle.HUD, 0xE63CE1FF.toInt(), widthDp = 0.75f, insetDp = 3f, glowDp = 2f),
         ),
@@ -84,10 +89,11 @@ internal object Skins478 {
             caps = listOf(
                 // Projected light: the deck's red glow shows through the faint disc of each key.
                 CapEffect.Translucent(alpha = 0.4f, gloss = false),
-                CapEffect.Halo(0x6EFF2E24, spreadDp = 2.6f),
-                CapEffect.GlowOutline(LASER_RED, widthDp = 1.3f, glowDp = 2f),
+                // A wide red halo and a sparkling, uneven beam along the outline.
+                CapEffect.Halo(0xFFFF2E24.toInt(), spreadDp = 3.6f),
+                CapEffect.GlowOutline(LASER_RED, widthDp = 1.3f, glowDp = 3f),
                 CapEffect.Rim(0xFFFF6E5A.toInt(), 0xFFFF6E5A.toInt(), 0xFFFF6E5A.toInt(), widthDp = 0.75f),
-                SparkEdge(0xC8FFBEAA.toInt()),
+                SparkEdge(0xE6FFBEAA.toInt(), spacingDp = 1.2f, sizeDp = 0.5f, jitterDp = 0.9f),
             ),
             legendGlow = LegendGlow(0xFFFF2E24.toInt(), radiusDp = 2.3f),
         ),
@@ -130,7 +136,8 @@ internal object Skins478 {
             0xFF020905.toInt(), texture = DeckTexture.CIRCUIT, ink = 0xFF28BE5A.toInt(), scaleDp = 9f, amount = 0.25f, seed = 478,
             layers = listOf(DeckLayer(DeckTexture.SCANLINES, 0xFF000000.toInt(), scaleDp = 1.15f, amount = 0.27f)),
             glow = DeckGlow(0x780A3C1E, x = 0.5f, y = 0.55f, radius = 0.8f),
-            frame = DeckFrame(FrameStyle.BRACKETS, PHOSPHOR_GREEN, widthDp = 1.5f, insetDp = 2.3f, glowDp = 2.3f),
+            // Room round the keys, so the viewfinder's corner brackets show.
+            frame = DeckFrame(FrameStyle.BRACKETS, PHOSPHOR_GREEN, widthDp = 1.5f, insetDp = 1.5f, glowDp = 2.3f, marginDp = 5),
         ),
         // A thin terminal monospace, as on the mockup (a pixel font is too heavy at key size).
         font = SkinFont(LegendFont.COUSINE, LegendWeight.REGULAR, uppercase = true),
