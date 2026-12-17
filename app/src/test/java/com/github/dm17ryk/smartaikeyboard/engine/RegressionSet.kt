@@ -44,8 +44,11 @@ object RegressionSet {
 
     class CaseFile(val lang: String, val version: Int, val maxWrong: Int, val cases: List<Case>)
 
-    /** Of the suggestions, the ones the strip shows; the strip often has fewer than the engine ranks. */
-    const val STRIP_SHOWN = 3
+    /**
+     * Alternatives the strip shows with no auto-correction: the typed word sits in the middle, and the
+     * left and right slots take the first suggestions that differ from it (LlmKeyboardService.renderSuggestions).
+     */
+    const val STRIP_ALTERNATIVES = 2
 
     fun file(lang: String): java.io.File = java.io.File(TestData.resourceDir, "eval/regression/regression_$lang.txt")
 
@@ -97,7 +100,8 @@ object RegressionSet {
         }
         val r = corrector.correct(case.typed, case.previous)
         val auto = r.autoCorrection
-        val shown = r.suggestions.take(STRIP_SHOWN).map { it.text }
+        // As the strip fills its side slots: suggestions other than what Space commits and the typed word.
+        val shown = r.suggestions.map { it.text }.filter { it != r.typed && it != case.typed }.take(STRIP_ALTERNATIVES)
         val got = auto ?: "-"
         return when (case.action) {
             Action.FIX -> when {
