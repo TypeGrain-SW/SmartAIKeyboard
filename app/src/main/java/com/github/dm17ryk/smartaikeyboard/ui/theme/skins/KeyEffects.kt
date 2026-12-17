@@ -19,6 +19,9 @@ data class KeyEffects(val caps: List<CapEffect> = emptyList(), val decor: List<K
 
     val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty()
 
+    /** Whether some keys glow ([CapEffect.GlowOutline]): their glow spills past their cells, so nothing clips it. */
+    val glows: Boolean get() = caps.any { it is CapEffect.GlowOutline }
+
     companion object {
         val NONE = KeyEffects()
     }
@@ -31,13 +34,16 @@ sealed interface CapEffect {
 
     /**
      * A bright [color] outline with a soft glow around it, [widthDp] wide and glowing [glowDp] out, like a
-     * neon tube; the face is the palette's (dark) top.
+     * neon tube; the face is the palette's (dark) top. [strength] scales how bright the glow is (1: as
+     * before). A skin whose keys glow lets the glow spill past each key's cell, into the gaps and round the
+     * keyboard's edge (the rows do not clip it).
      */
     data class GlowOutline(
         val color: Int,
         val widthDp: Float = 1.5f,
         val glowDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val strength: Float = 1f,
     ) : CapEffect
 
     /**

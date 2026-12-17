@@ -28,7 +28,7 @@ internal object HoneycombRows {
         val plan = Honeycomb.plan(frames.map { Honeycomb.Row(it.size, alike(it)) }, gapX, gapY)
         container.clipChildren = false
         rows.forEachIndexed { j, row ->
-            val locks = plan[j] ?: return@forEachIndexed
+            val locks = plan[j]
             row.clipChildren = false
             frames[j].forEachIndexed { i, frame -> (frame as? GapFrame)?.getChildAt(0)?.let { interlock(it, locks[i]) } }
         }

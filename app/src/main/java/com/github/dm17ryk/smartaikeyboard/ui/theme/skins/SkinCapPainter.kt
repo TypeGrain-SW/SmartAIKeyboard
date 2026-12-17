@@ -158,7 +158,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         val g = glow ?: return
         for (i in GLOW_STEPS downTo 1) {
             stroke.strokeWidth = (g.widthDp + g.glowDp * 2f * i / GLOW_STEPS) * density
-            stroke.color = ColorUtils.setAlphaComponent(g.color, ((g.color ushr 24) * GLOW_ALPHA * (GLOW_STEPS + 1 - i) / GLOW_STEPS).toInt())
+            val a = (g.color ushr 24) * GLOW_ALPHA * g.strength * (GLOW_STEPS + 1 - i) / GLOW_STEPS
+            stroke.color = ColorUtils.setAlphaComponent(g.color, a.toInt().coerceIn(0, 255))
             canvas.drawPath(face, stroke)
         }
     }

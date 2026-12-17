@@ -45,8 +45,10 @@ internal object Skins482 {
         effects = KeyEffects(
             caps = listOf(
                 CapEffect.FaceShade(top = 0x00FFFFFF, bottom = 0x0E283050),
-                // Shift and Enter glow orange; the other keys have a thin light edge.
-                CapEffect.GlowOutline(ORANGE, widthDp = 0.9f, glowDp = 3.5f, roles = setOf(KeyRole.SHIFT, KeyRole.ENTER)),
+                // Shift glows orange round its line, Enter (filled orange) glows strongly; the other keys
+                // have a thin light edge.
+                CapEffect.GlowOutline(ORANGE, widthDp = 1.2f, glowDp = 5f, roles = setOf(KeyRole.SHIFT), strength = 1.6f),
+                CapEffect.GlowOutline(ORANGE, widthDp = 1f, glowDp = 7f, roles = setOf(KeyRole.ENTER), strength = 1.8f),
                 CapEffect.Rim(0xFFFFFFFF.toInt(), 0xFFF2F3F6.toInt(), 0xFFD4D6DE.toInt(), widthDp = 0.6f,
                     roles = KeyRole.ALL - KeyRole.SHIFT - KeyRole.ENTER),
             ),
@@ -83,13 +85,13 @@ internal object Skins482 {
         effects = KeyEffects(
             caps = listOf(
                 CapEffect.FaceShade(top = 0x14FFFFFF, bottom = 0x1A000000),
-                // An orange line round every cell, glowing; lighter round the orange keys.
-                CapEffect.GlowOutline(0xFFFF841E.toInt(), widthDp = 0.7f, glowDp = 2.5f, roles = KeyRole.ALL - DARK_HOT),
-                CapEffect.GlowOutline(0xFFFFBE78.toInt(), widthDp = 0.7f, glowDp = 2.5f, roles = DARK_HOT),
+                // A thin orange line round every cell, glowing softly; lighter round the orange keys.
+                CapEffect.GlowOutline(0xFFE0781E.toInt(), widthDp = 0.5f, glowDp = 3f, roles = KeyRole.ALL - DARK_HOT, strength = 0.8f),
+                CapEffect.GlowOutline(0xFFFFB46E.toInt(), widthDp = 0.5f, glowDp = 3.5f, roles = DARK_HOT),
             ),
         ),
         deck = DeckLook(0xFF141417.toInt(), 0xFF0A0A0C.toInt(), DeckTexture.GRADIENT,
-            frame = DeckFrame(FrameStyle.CHAMFER, 0x96FF8C1E.toInt(), widthDp = 0.7f, insetDp = 1.5f, glowDp = 2f)),
+            frame = DeckFrame(FrameStyle.CHAMFER, 0xC8FF8C1E.toInt(), widthDp = 0.8f, insetDp = 1.5f, glowDp = 2f)),
         font = SkinFont(LegendFont.SANS, LegendWeight.REGULAR),
     )
 
