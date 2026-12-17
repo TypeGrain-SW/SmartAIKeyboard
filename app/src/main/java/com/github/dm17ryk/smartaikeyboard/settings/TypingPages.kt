@@ -200,6 +200,7 @@ private fun LinearLayout.addToolbar(ctx: Context) {
         "On: the bar above the keys shows a grid button; tap it to see your tools. While you type, " +
             "the suggestions and the grid share the bar. Off: your pinned tools are always on the bar."
     ))
+    addView(ctx.switch(ctx.getString(R.string.separate_redo), prefs.separateRedo) { prefs.separateRedo = it })
 }
 
 /** The clipboard history (#22): on or off, and how long unpinned copies stay. */

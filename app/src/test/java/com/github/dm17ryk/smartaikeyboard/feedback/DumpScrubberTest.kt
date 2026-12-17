@@ -512,6 +512,14 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `image clip allows only numeric dimensions and size`() {
+        assertEquals(
+            """{"t":1,"e":"image_clip","width":800,"height":600,"bytes":3500}""",
+            DumpScrubber.event("""{"t":1,"e":"image_clip","width":800,"height":600,"bytes":3500,"uri":"private","file":"private","content":"private"}"""),
+        )
+    }
+
+    @Test
     fun `context, field text, shown words, phrases, the clipboard and the app never survive, even when every word is common`() {
         val everyWord = DumpScrubber.CommonWords { _, _ -> true }
         val lower = listOf(

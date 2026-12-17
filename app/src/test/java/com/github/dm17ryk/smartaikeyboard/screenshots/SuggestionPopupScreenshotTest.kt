@@ -50,19 +50,23 @@ class SuggestionPopupScreenshotTest {
             idle()
             assertTrue(strip.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
             idle()
-            // PopupWindow is a separate window. Draw both real views at their on-screen positions.
-            val popup = shadowOf(keyboard.window.application).latestPopupWindow!!.contentView
-            val decor = keyboard.window.window.decorView
-            val origin = IntArray(2).also { decor.getLocationOnScreen(it) }
-            val loc = IntArray(2).also { popup.getLocationOnScreen(it) }
-            val anchor = IntArray(2).also { strip.getLocationOnScreen(it) }
-            assertTrue("popup above strip", loc[1] + popup.height <= anchor[1])
-            val screen = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(screen)
-            decor.draw(canvas)
-            canvas.translate((loc[0] - origin[0]).toFloat(), (loc[1] - origin[1]).toFloat())
-            popup.draw(canvas)
-            screen.captureRoboImage("keyboard/suggestions/$name.png", screenshotOptions)
+            keyboard.capturePopup(strip, "keyboard/suggestions/$name")
         }
     }
+}
+
+internal fun KeyboardHarness.capturePopup(button: android.view.View, name: String) {
+    // PopupWindow is a separate window. Draw both real views at their on-screen positions.
+    val popup = shadowOf(window.application).latestPopupWindow!!.contentView
+    val decor = window.window.decorView
+    val origin = IntArray(2).also { decor.getLocationOnScreen(it) }
+    val loc = IntArray(2).also { popup.getLocationOnScreen(it) }
+    val anchor = IntArray(2).also { button.getLocationOnScreen(it) }
+    assertTrue("popup above anchor", loc[1] + popup.height <= anchor[1])
+    val screen = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(screen)
+    decor.draw(canvas)
+    canvas.translate((loc[0] - origin[0]).toFloat(), (loc[1] - origin[1]).toFloat())
+    popup.draw(canvas)
+    screen.captureRoboImage("$name.png", screenshotOptions)
 }

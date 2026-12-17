@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 class ToolbarUndoRedoTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val toolbar = ToolbarView(context).apply {
+        setSeparateRedo(true)
         setSuggestions(TextView(context))
         setPinned(Tools.DEFAULT_PINNED)
     }

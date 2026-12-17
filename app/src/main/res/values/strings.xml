@@ -93,6 +93,17 @@
 
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
     <string name="show_full_suggestions">Show full suggestions</string>
+    <string name="undo_menu_more">More editing actions</string>
+    <string name="separate_redo">Separate Redo button</string>
+    <string name="undo_menu_select_all">Select all</string>
+    <string name="undo_menu_select_word">Select word</string>
+    <string name="undo_menu_copy">Copy</string>
+    <string name="undo_menu_cut">Cut</string>
+    <string name="undo_menu_paste">Paste</string>
+    <string name="undo_menu_case">Case</string>
+    <string name="undo_menu_translate">Translate</string>
+    <string name="undo_menu_rewrite">Rewrite</string>
+    <string name="undo_menu_undo_fix">Undo the fix</string>
     <string name="toolbar_undo_desc">Undo</string>
     <string name="toolbar_undo_none_desc">Undo: nothing to undo</string>
     <string name="toolbar_redo_desc">Redo</string>
@@ -576,4 +587,8 @@
     <string name="sound_wood_description">A light knock on hollow wood.</string>
     <string name="sound_piggy">Piggy</string>
     <string name="sound_piggy_description">Little recorded piggy grunts.</string>
+    <string name="clip_picture_desc">Picture, %1$d by %2$d</string>
+    <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
+    <string name="clip_picture_copy">Copy picture</string>
+    <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
 </resources>

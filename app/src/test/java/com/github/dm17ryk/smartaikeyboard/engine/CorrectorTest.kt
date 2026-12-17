@@ -144,7 +144,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "blocked", "form"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -835,11 +835,14 @@ class CorrectorTest {
         // No other word comes near: "сегодня" (ь for г, keys two rows apart) leads every other
         // reading, keeping the typed word included, by 25.
         assertEquals("сегодня", ru.correct("сеьодня").autoCorrection)
-        // "спасибо" (о and а three keys apart) leads by 5.8, under farSubLead: it is offered first,
-        // and the typed word stays as before (by key distance the correction costs too much).
-        val sposibo = ru.correct("спосибо")
+        // "спасибо" (о and а three keys apart) leads by 5.8, under farSubLead: by the keys alone it
+        // is offered first, and the typed word stays (by key distance the correction costs too much).
+        val keysOnly = TestData.corrector("ru", slips = SpellingSlips.EMPTY)
+        val sposibo = keysOnly.correct("спосибо")
         assertEquals(sposibo.suggestions.toString(), "спасибо", sposibo.suggestions.first().text)
         assertNull(sposibo.autoCorrection)
+        // An unstressed "а" written "о" is a slip of spelling, not of the finger (#497): it goes in.
+        assertEquals("спасибо", ru.correct("спосибо").autoCorrection)
         // "seven" for "sevin" leads "devin" (s and d are neighbours) by only 0.3, and the unknown
         // word by less than its lead: it is offered, not put in.
         val sevin = en.correct("sevin")
@@ -1144,6 +1147,42 @@ class CorrectorTest {
     fun `fragments of one word are still merged across three tokens (#109)`() {
         assertEquals("привет", ru.tryMerge(listOf("при", "в", "ет")))
         assertEquals("hello", en.tryMerge(listOf("he", "l", "lo")))
+    }
+
+    @Test
+    fun `a space typed for a letter is merged when the word has one more slip (#499)`() {
+        // A space for "и", and "у" for its neighbour "ц".
+        assertEquals("анимация", ru.tryMerge("ан", "мауия"))
+        // A space for "т", and "о" for its neighbour "р".
+        assertEquals("работает", ru.tryMerge("оабо", "ает"))
+        // A long word may need two slips more: a space for "ь", "р" for "о" and "п" for "а".
+        assertEquals("пользователя", ru.tryMerge("пол", "зрвптеля"))
+    }
+
+    @Test
+    fun `merges with nothing else wrong are made as before (#499)`() {
+        assertEquals("всегда", ru.tryMerge("в", "егда"))
+        assertEquals("открытия", ru.tryMerge("о", "крытия"))
+        assertEquals("шрифты", ru.tryMerge("шр", "фты"))
+        assertEquals("привет", ru.tryMerge("пр", "ивет"))
+    }
+
+    @Test
+    fun `two real words are not merged into a word a slip away (#499)`() {
+        for ((left, right) in listOf("мама" to "мыла", "на" to "столе", "он" to "сказал", "не" to "знаю")) {
+            assertNull("$left $right", ru.tryMerge(left, right))
+        }
+        for ((left, right) in listOf("in" to "the", "on" to "time", "it" to "was", "to" to "be")) {
+            assertNull("$left $right", en.tryMerge(left, right))
+        }
+    }
+
+    @Test
+    fun `a merge reads a piece already corrected as corrected (#507)`() {
+        // "ро" went in as "по"; the space was pressed for "т".
+        assertEquals("потом", ru.tryMerge(listOf("ро", "ом"), "но", committed = listOf("по", "ом")))
+        // A piece left as typed merges as before.
+        assertEquals("всегда", ru.tryMerge(listOf("в", "егда"), committed = listOf("в", "егда")))
     }
 
     // ------------------------------------------------------------ personal words
