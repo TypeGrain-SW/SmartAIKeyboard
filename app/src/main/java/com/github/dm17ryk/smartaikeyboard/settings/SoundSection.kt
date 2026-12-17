@@ -5,6 +5,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
@@ -24,13 +25,13 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
         status.visibility = if (reason == null) View.GONE else View.VISIBLE
     }
 
-    val cards = mutableListOf<Pair<View, SoundProfile>>()
+    val cards = mutableListOf<Pair<View, SoundProfile?>>()
     fun markChosen() {
         val chosen = prefs.profile
         val accent = host.style.theme.accent.top
         cards.forEach { (card, p) -> card.background = ctx.outline(if (p == chosen) accent else OUTLINE, if (p == chosen) 2 else 1) }
     }
-    SoundProfile.entries.forEach { p ->
+    (listOf(null) + SoundProfile.entries).forEach { p ->
         cards += ctx.profileCard(p) {
             prefs.profile = p
             markChosen()
@@ -61,17 +62,19 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
 }
 
 /** A card with the profile's name and what it sounds like; tapping it picks the profile. */
-private fun Context.profileCard(profile: SoundProfile, onPick: () -> Unit): View = column {
+private fun Context.profileCard(profile: SoundProfile?, onPick: () -> Unit): View = column {
+    val title = getString(profile?.title ?: R.string.sound_follow)
+    val description = getString(profile?.description ?: R.string.sound_follow_description)
     setPadding(dp(10), dp(8), dp(10), dp(10))
     addView(TextView(context).apply {
-        text = profile.title
+        text = title
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     })
     addView(TextView(context).apply {
-        text = profile.description
+        text = description
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         alpha = 0.75f
     })
-    contentDescription = "${profile.title}. ${profile.description}"
+    contentDescription = "$title. $description"
     setOnClickListener { onPick() }
 }

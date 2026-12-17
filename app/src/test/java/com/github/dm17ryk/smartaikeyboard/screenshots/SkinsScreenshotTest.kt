@@ -6,6 +6,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -13,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins528
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Rule
@@ -36,7 +38,7 @@ import java.util.Locale
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class SkinsScreenshotTest(private val skinId: String, private val keyboard: LetterLayout) {
+class SkinsScreenshotTest(private val skinId: String, private val page: String, private val xml: Int) {
     private val skin: Skin = Skins.byId(skinId)!!
 
     @get:Rule
@@ -44,9 +46,14 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
 
     @Test
     fun keyboard() {
-        applyScreen(Device.PHONE, Look.DARK)
+        val rtl = page == "he" && skin in Skins528.ALL
+        applyScreen(Device.PHONE, if (rtl) Look.RTL else Look.DARK)
         // The app in the keyboard's language, as its users have it: a caption is in the app's language.
-        RuntimeEnvironment.setQualifiers("+${if (keyboard.id == "he") "iw" else keyboard.id}")
+        if (!rtl) RuntimeEnvironment.setQualifiers("+" + when (page) {
+            "he" -> "iw"
+            "ru" -> "ru"
+            else -> "en"
+        })
         Robolectric.buildActivity(Activity::class.java).use { controller ->
             val activity = controller.setup().get()
             putFontOnPhone(activity)
@@ -55,11 +62,19 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
             DynamicKeyboardView(activity) { }.apply {
                 style = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false))
                     .withSkin(skin).shown(systemNight = true)
-                buildInto(keys, KeyboardLoader.load(activity, keyboard.xml))
+                if (page == "symbols" || page == "digits") {
+                    symbolPage = true
+                    bottomModeLabel = "ABC"
+                    bottomModeToggle = DynamicKeyboardView.SpecialKey.MODE_ALPHA
+                    leftEdgeLabel = if (page == "symbols") "123" else "{&="
+                    leftEdgeToggle = if (page == "symbols") DynamicKeyboardView.SpecialKey.MODE_NUM else DynamicKeyboardView.SpecialKey.MODE_SYM
+                }
+                if (page == "large") style = style.copy(heightPct = 140, legendPct = 150)
+                buildInto(keys, KeyboardLoader.load(activity, xml))
                 pauseLights()
             }
             idle()
-            keys.captureRoboImage("keyboard/skins/phone_${skin.id}_${keyboard.id}.png", screenshotOptions)
+            keys.captureRoboImage("keyboard/skins/phone_${skin.id}_$page.png", screenshotOptions)
         }
         idle()
     }
@@ -82,6 +97,12 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}")
-        fun cases(): List<Array<Any>> = Skins.ALL.flatMap { s -> LetterLayout.entries.map { arrayOf<Any>(s.id, it) } }
+        fun cases(): List<Array<Any>> = Skins.ALL.flatMap { s ->
+            LetterLayout.entries.map { arrayOf<Any>(s.id, it.id, it.xml) }
+        } + listOf(
+            arrayOf<Any>(Skins528.PAWS.id, "symbols", R.xml.symbols),
+            arrayOf<Any>(Skins528.PIGGY.id, "digits", R.xml.digits),
+            arrayOf<Any>(Skins528.PAWS.id, "large", LetterLayout.RU.xml),
+        )
     }
 }

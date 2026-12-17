@@ -41,10 +41,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.AnimalArt
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.AnimalLabels
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.AnimalPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins528
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
@@ -172,7 +176,9 @@ class DynamicKeyboardView(
         text = { context.getString(it) },
     ).also { cap ->
         cap.wearSeed = seed
-        if (lit) lights.register(cap, palette, function, onLegend)
+        val animals = cap.animals
+        if (role == KeyRole.SPACE && !isSpaceBar) animals?.enabled = false
+        if (lit) lights.register(cap, palette, function, if (animals?.badge == true) null else onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
             sounds.key(sound, down)
@@ -574,10 +580,29 @@ class DynamicKeyboardView(
         fillGaps(container)
         // Hexagon keys that interlock (#482): only their drawing moves, past their cells, every key keeps its
         // cell. A glow that spreads past a key is a halo drawn under all the keys (CapEffect.Halo.under).
-        if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container) else container.clipChildren = true
+        // A pig's ears (#528) rise past the top of their keys the same way.
+        when {
+            style.outline == KeyOutline.HONEYCOMB -> HoneycombRows.lay(container)
+            AnimalPainter.earsReachPast(style.effects.animals) -> drawPastCells(container)
+            else -> container.clipChildren = true
+        }
         addSpaceBelow(container)
         refreshLabels()
         container.post { lights.start() }
+    }
+
+    /** Lets the keycaps of [container] draw past their cells: the page, its rows and each key's own frame. */
+    private fun drawPastCells(container: LinearLayout) {
+        container.clipChildren = false
+        for (r in 0 until container.childCount) {
+            val row = container.getChildAt(r) as? ViewGroup ?: continue
+            row.clipChildren = false
+            for (k in 0 until row.childCount) {
+                val frame = row.getChildAt(k) as? ViewGroup ?: continue
+                frame.clipChildren = false
+                (frame.getChildAt(0) as? ViewGroup)?.clipChildren = false
+            }
+        }
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
@@ -754,21 +779,29 @@ class DynamicKeyboardView(
         val role = KeyRole.ofLabel(k.label)
         val palette = style.theme.paletteFor(role, given)
         val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col)
+        val paw = cap.animals?.paw == true
+        val ears = style.effects.animals == AnimalArt.PIGGY && role == KeyRole.LETTER
+        if (ears && (symbolPage || k.label.none { it.isLetter() })) cap.animals?.enabled = false
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
         val themeHint = style.theme.hintFor(palette)
         val hint = style.hintLegend(palette, themeHint)
-        val fullPx = legendPx(legendSp)
+        val fullPx = legendPx(legendSp) * when {
+            paw -> if (role == KeyRole.DIGIT) 0.61f else 0.69f
+            ears -> 0.83f
+            else -> 1f
+        }
         val tvMain = labelView().apply {
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend)
+            if (paw) AnimalLabels.paw(this, cap, fullPx) else glow(this, palette, legend)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
-        val corners = style.cornerHints
+        // Ears and paw toes occupy the corners. Long-press options remain available.
+        val corners = style.cornerHints && !paw && !(ears && cap.animals?.enabled == true)
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
                 setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintPx(HINT_LEGEND_SP))
@@ -792,15 +825,15 @@ class DynamicKeyboardView(
             else -> null
         }
         val hintShare = FloatArray(4)
-        lights.register(cap, palette, onLegend = { tvMain.setTextColor(it) }, hint = themeHint, hintShare = hintShare, onHint = onHint)
+        lights.register(cap, palette, onLegend = if (paw) null else { color -> tvMain.setTextColor(color) }, hint = themeHint, hintShare = hintShare, onHint = onHint)
         // Labels sit on the top surface of the keycap and sink with it.
         // The corner already sits on the resting face, so it moves only by the press travel.
-        cap.onFaceMoved = { dy -> tvMain.translationY = dy; corner?.translationY = dy - cap.restingFaceOffset() }
+        if (!paw) cap.onFaceMoved = { dy -> tvMain.translationY = dy; corner?.translationY = dy - cap.restingFaceOffset() }
 
         // The hint as written and as Shift shows it (a letter becomes a capital).
         val hintForms = altHintRaw?.takeIf { tvAlt != null }?.let { listOf(it, toUpper(it)).distinct() }.orEmpty()
         // Every key's label takes the page's one size, also on keys with nothing in the corner.
-        val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintPx(HINT_LEGEND_SP)).also { legends.add(it) }
+        val fit = if (paw) null else KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintPx(HINT_LEGEND_SP)).also { legends.add(it) }
         cell.addView(buttonBg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         cell.addView(tvMain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         corner?.let { view ->
@@ -813,7 +846,7 @@ class DynamicKeyboardView(
         }
         // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of
         // it (#266) and, on every key, inside the key (#386): a big keyboard's letters grow only that far.
-        cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+        if (fit != null) cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 corner?.let { placeInCorner(it, cap, r - l, b - t) }
                 measureLegends(fit, cap, r - l, b - t)
@@ -1041,6 +1074,9 @@ class DynamicKeyboardView(
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
+            style.effects.animals?.let { art ->
+                it.showMark(art == AnimalArt.PIGGY, legendFont(), legendPx(11f))
+            }
         }
 
         val controller = SpaceSwipeController(
@@ -1187,6 +1223,7 @@ class DynamicKeyboardView(
 
     /** Puts a capital on [tv] lower, at its current size; twice the drop: the label is centred, so top padding moves it down by half of it. */
     private fun dropCapital(tv: TextView) {
+        if (style.effects.animals != null) return
         val shown = tv.text.toString()
         val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
         tv.setPadding(0, 2 * drop, 0, 0)
@@ -1238,7 +1275,7 @@ class DynamicKeyboardView(
         background = cap
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false
-        imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
+        imageTintList = ColorStateList.valueOf(if (cap.animals?.badge == true) Skins528.BADGE_INK else style.functionLegend(palette))
         setPadding(dp(6), dp(6), dp(6), dp(6))
         setKeyIcon(R.drawable.ic_key_shift)
         followFace(cap)
@@ -1249,6 +1286,11 @@ class DynamicKeyboardView(
      * caption, by the key's padding: its icon or text is drawn in the middle of what the padding leaves.
      */
     private fun View.followFace(cap: KeycapDrawable) {
+        if (cap.animals?.badge == true) {
+            if (this is TextView) setTextColor(Skins528.BADGE_INK)
+            AnimalLabels.badge(this, cap)
+            return
+        }
         if (!cap.movesLegend) return
         val top = paddingTop
         val bottom = paddingBottom

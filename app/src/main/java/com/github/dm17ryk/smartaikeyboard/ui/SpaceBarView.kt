@@ -113,9 +113,28 @@ class SpaceBarView @JvmOverloads constructor(
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
 
+    private var marked = false
+
+    /** Animal skins put the wordmark between the prints or beside the snout. Keep the swipe target. */
+    internal fun showMark(piggy: Boolean, font: android.graphics.Typeface, size: Float) {
+        marked = true
+        left.visibility = GONE
+        right.visibility = GONE
+        center.typeface = font
+        center.text = WORDMARK
+        center.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val room = r - l
+            val w = width
+            center.translationX = if (piggy) 0.145f * w else 0f
+            val maxWidth = minOf(room.toFloat(), w * if (piggy) 0.37f else 0.41f)
+            val px = minOf(size, maxWidth * center.textSize / center.paint.measureText(WORDMARK).coerceAtLeast(1f))
+            if (kotlin.math.abs(px - center.textSize) > 0.1f) center.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        }
+    }
+
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
-        center.text = name
+        if (marked) contentDescription = name else center.text = name
     }
 
     /** Смещение метки языка (px), безопасно — только translationX */
@@ -149,6 +168,9 @@ class SpaceBarView @JvmOverloads constructor(
     }*/
 
     companion object {
+        /** The app's wordmark, as the animal skins (#528) write it on the space bar: a name, never translated. */
+        private const val WORDMARK = "typegrain"
+
         /** The arrows are this many times as large as the language name. */
         const val ARROW_SCALE = 1.6f
 

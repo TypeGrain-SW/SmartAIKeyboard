@@ -61,6 +61,7 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
                 renders++
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
+                if (look.pawPattern) AnimalPainter.pattern(Canvas(bmp), density)
                 look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
                 bmp
             }

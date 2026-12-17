@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.AnimalLabels
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
@@ -98,7 +99,12 @@ internal class SkinGallery(private val host: SettingsHost) {
             typeface = face
             setTextColor(palette.legend)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            background = look.keycap(palette, density, role, label.hashCode())
+            val cap = look.keycap(palette, density, role, label.hashCode())
+            background = cap
+            cap.animals?.let {
+                if (it.paw) AnimalLabels.paw(this, cap, textSize * 0.72f)
+                if (it.badge) AnimalLabels.badge(this, cap)
+            }
             isClickable = false
             keys.addView(this, LinearLayout.LayoutParams(0, ctx.dp(42), weight).apply { setMargins(ctx.dp(2), 0, ctx.dp(2), 0) })
         }
@@ -116,7 +122,8 @@ internal class SkinGallery(private val host: SettingsHost) {
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            contentDescription = label
+            skin.description?.let { addView(ctx.note(ctx.getString(it))) }
+            contentDescription = skin.description?.let { "$label. ${ctx.getString(it)}" } ?: label
             isSelected = chosen
             isFocusable = true
             setOnClickListener { pick(skin) }

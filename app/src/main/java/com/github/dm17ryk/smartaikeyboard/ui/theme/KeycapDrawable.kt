@@ -16,6 +16,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.AnimalPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
@@ -86,6 +87,8 @@ class KeycapDrawable(
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
 
+    internal val animals = look?.animals?.let { AnimalPainter(it, look.role, density) }
+
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
 
@@ -94,7 +97,7 @@ class KeycapDrawable(
 
     /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
     @VisibleForTesting
-    internal val skinBuilds: Int get() = (skinCap?.outline?.builds ?: 0) + (decor?.builds ?: 0)
+    internal val skinBuilds: Int get() = (skinCap?.outline?.builds ?: 0) + (decor?.builds ?: 0) + (animals?.builds ?: 0)
 
     /**
      * Which key this is (its label or key code): a worn rim (#435) takes its patina from it, so a key keeps
@@ -319,6 +322,7 @@ class KeycapDrawable(
         }
         skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
         drawLight(canvas, r)
+        animals?.draw(canvas, face)
         drawLed(canvas)
     }
 
@@ -447,6 +451,7 @@ class KeycapDrawable(
         lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
         canvas.drawRoundRect(face, fr, fr, lip)
         drawLight(canvas, fr)
+        animals?.draw(canvas, face)
         drawLed(canvas)
     }
 
@@ -555,6 +560,7 @@ class KeycapDrawable(
         lip.color = if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt()
         canvas.drawRoundRect(face, r, r, lip)
         drawLight(canvas, r)
+        animals?.draw(canvas, face)
         drawLed(canvas)
     }
 
@@ -692,6 +698,7 @@ class KeycapDrawable(
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
         drawLight(canvas, r)
+        animals?.draw(canvas, face)
         drawLed(canvas)
     }
 

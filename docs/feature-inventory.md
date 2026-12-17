@@ -303,7 +303,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 61 | Reflections / color the pressed key | yes | no | have (#48) | - | L |
 | 62 | Key spring (release speed) | yes | no | have | - | L |
 | 63 | Entrance animation | yes | no | missing | M | L |
-| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | missing | M | M |
+| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | done (#20, #529), including Follow the skin and recorded Piggy | M | M |
 | 65 | Vibration strength / style / space bar / cursor ticks | yes | ms slider / system default | partial (strength + release tick) | S | M |
 | 66 | Adaptive touch area (neighbour-key correction) | yes | implicit | partial (KeyGeometry in corrector) | M | M |
 | 67 | Translation in keyboard | offline packs | online | missing | L | M |
@@ -347,7 +347,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 19. Restore defaults (77) - S/M
 20. Light/Dark/System/AMOLED mode switch (51) - S/M
 21. Editing panel (arrows/select/copy/paste/undo/redo) (20) - M/M
-22. Key sounds with a few profiles + volume + mute in silent (64) - M/M
+22. ~~Key sounds with profiles, volume and mute in silent (64)~~ - done in #20, extended in #529
 23. Text shortcuts / expansion (10) - M/M
 24. Quick settings panel in keyboard (72) - M/M
 25. One-handed mode left/right (48) - M/M
@@ -359,3 +359,14 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 
 Quick S-wins also worth batching: character counter (74), styled text (70), blank keys (58), kaomoji (15),
 RGB speed slider (59). (Comma/period toggles (36) are done: #119; the currency key (34): #41.)
+
+### Animal skins and key sounds (#528, #529)
+
+In **Keys & look → Skins**, Paws and backsides puts letters on pink paw pads and gives five
+function keys different animals. Piggy adds ears to letters, curly tails to function keys and a
+snout to the space bar. Corner badges show the current action, including on digits and symbols.
+
+In **Sound & vibration**, **Follow the skin** uses the current skin’s sound, or silence for skins
+without one. Piggy uses the owner’s recorded grunts, with separate takes for Space, Enter and
+Delete. Choosing any profile, including Piggy or None, overrides all skins. Existing choices
+survive upgrades. Volume and silent-mode controls apply to the recordings too.

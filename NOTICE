@@ -15,10 +15,11 @@ build must use its own name and icon.
 
 Key sounds
 ----------
-Every key sound except the phone's own click is made at run time by the code
-in app/src/main/java/com/github/dm17ryk/smartaikeyboard/sound. That code is
-their source, under the same license as the rest of the code. No recordings
-or third-party sounds are used.
+The project owner recorded the Piggy key sounds for Typegrain and authorized
+their distribution with the app (app/src/main/res/raw/piggy_*.ogg).
+Apart from Piggy and the phone's own click, key sounds are synthesized by
+app/src/main/java/com/github/dm17ryk/smartaikeyboard/sound under the same
+license as the rest of the code.
 
 Third-party material shipped in the app
 ---------------------------------------
