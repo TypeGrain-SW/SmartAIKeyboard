@@ -23,7 +23,7 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
     val target = field?.let {
         if (selected) it.selStart until it.selEnd
         else CursorWord.rangeAt(it.text, it.selStart)?.takeIf { range ->
-            it.text.substring(range).any(Char::isLetter)
+            it.text.substring(range).codePoints().anyMatch(Character::isLetter)
         }
     }
     private val text = if (field != null && target != null) field.text.substring(target) else ""
@@ -54,15 +54,20 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
         val lower = text.lowercase()
         val upper = text.uppercase()
         if (text == upper) return lower
-        // Step by code point: letters such as Deseret or Adlam are two chars each.
+        // Step by code point: letters such as Deseret or Adlam are two chars each. A lower-case letter
+        // with no capital (ª, º) is passed over, or Case would change nothing and stick there.
         var first = 0
-        while (first < lower.length && !Character.isLowerCase(lower.codePointAt(first))) {
-            first += Character.charCount(lower.codePointAt(first))
+        var title = ""
+        while (first < lower.length) {
+            val cp = lower.codePointAt(first)
+            if (Character.isLowerCase(cp)) {
+                title = titleOf(lower, first, cp)
+                if (title != String(Character.toChars(cp))) break
+            }
+            first += Character.charCount(cp)
         }
-        if (first >= lower.length) return lower
-        val cp = lower.codePointAt(first)
-        val size = Character.charCount(cp)
-        val title = if (size == 1) lower[first].titlecase() else String(Character.toChars(Character.toTitleCase(cp)))
+        if (first >= lower.length) return if (text == lower) upper else lower
+        val size = Character.charCount(lower.codePointAt(first))
         val capitalized = lower.replaceRange(first, first + size, title)
         return when (text) {
             lower -> capitalized
@@ -70,4 +75,8 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
             else -> lower
         }
     }
+
+    /** The title-case form of the letter [cp] at [at] of [s]: "Ss" for ß, "ǅ" for ǆ. */
+    private fun titleOf(s: String, at: Int, cp: Int): String =
+        if (Character.charCount(cp) == 1) s[at].titlecase() else String(Character.toChars(Character.toTitleCase(cp)))
 }

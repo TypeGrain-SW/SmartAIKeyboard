@@ -63,4 +63,23 @@ class UndoMenuTest {
             assertEquals(lower, menu(upper, 0, upper.length).nextCase())
         }
     }
+
+    @Test
+    fun wordOutsideTheBasicPlaneAtTheCursor() {
+        // No selection: the word round the cursor is found by code point too, so Case is offered.
+        for (word in listOf("𐐨𐐩", "𞤢𞤣")) {
+            val text = "a $word b"
+            val menu = menu(text, 4) // the cursor between the word's two letters (two chars each)
+            assertEquals(2 until 2 + word.length, menu.target)
+            assertEquals(listOf(SELECT_WORD, CASE, SELECT_ALL), menu.items)
+        }
+    }
+
+    @Test
+    fun caseCycleSkipsLettersWithoutACapital() {
+        // ª counts as lower case but has no capital: Case moves on to the next letter instead of changing nothing.
+        assertEquals("ªBc", menu("ªbc", 0, 3).nextCase())
+        assertEquals("ªBC", menu("ªBc", 0, 3).nextCase())
+        assertEquals("ªbc", menu("ªBC", 0, 3).nextCase())
+    }
 }
