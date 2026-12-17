@@ -484,6 +484,43 @@
     <string name="letters_block">Block</string>
     <string name="letters_circuit">Circuit</string>
     <string name="letters_organic">Organic</string>
+    <string name="letters_rings">Glyphs</string>
+    <!-- Skins (#494): a whole look in one tap. -->
+    <string name="skins_heading">Skins</string>
+    <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
+    <string name="skins_decor">Key decorations</string>
+    <string name="skins_deck">Skin background</string>
+    <string name="skin_space_mission">Space mission</string>
+    <string name="skin_hazard_lab">Hazard lab</string>
+    <string name="skin_industrial">Industrial</string>
+    <string name="skin_holo_hud">Hologram HUD</string>
+    <string name="skin_laser">Laser</string>
+    <string name="skin_phosphor">Phosphor terminal</string>
+    <string name="skin_alien_crystal">Crystal shards</string>
+    <string name="skin_alien_glyphs">Alien glyphs</string>
+    <string name="skin_alien_membrane">Bio-membrane</string>
+    <string name="skin_smoked_amber">Smoked glass</string>
+    <string name="skin_pink_crystal">Pink crystal</string>
+    <string name="skin_teal_jelly">Teal jelly</string>
+    <string name="skin_sweet_candy">Candy pink</string>
+    <string name="skin_sweet_mix">Bubblegum mix</string>
+    <string name="skin_sweet_glow">Pink glow night</string>
+    <string name="skin_honey_light">Honeycomb light</string>
+    <string name="skin_honey_dark">Honeycomb dark</string>
+    <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_calligraphy">Calligraphy</string>
+    <string name="skin_parchment">Parchment</string>
+    <string name="skin_carved_stone">Carved stone</string>
+    <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
+    <string name="skin_caption_shift">SHIFT</string>
+    <string name="skin_caption_symbols">SYM</string>
+    <!-- Typewriter skins (#112) and bubble skins (#122). -->
+    <string name="skin_tw_mint_chrome">Mint and chrome</string>
+    <string name="skin_tw_vintage">Walnut and brass</string>
+    <string name="skin_tw_black_chrome">Black chrome</string>
+    <string name="skin_bubble_pastel">Pastel bubbles</string>
+    <string name="skin_bubble_soap">Soap bubbles</string>
+    <string name="skin_bubble_sculpted">Sculpted rows</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>

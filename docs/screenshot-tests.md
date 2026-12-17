@@ -76,6 +76,9 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: both sides of every gallery theme, Light mode above Dark mode (#311), `keyboard/theme_sides/phone_<theme id>` | phone | light |
 | Keyboard: each Key letters style (Dial, Blade, Block, Circuit, Organic) on the English, Russian and Hebrew letters, the light side with small letters above the dark side with capitals (#487), `keyboard/letter_styles/phone_<style>_<language>` | phone | light |
 | Settings: Keys & look's Key letters cards, Dial picked, with the live keyboard (#487), `settings/keys_letters/` | phone | light, dark, right to left |
+| Keyboard: each skin (Space mission, Hazard lab, Industrial) whole, with its key colors, decorations, deck and font, on the English, Russian and Hebrew letters (#494), `keyboard/skins/phone_<skin>_<language>` | phone | dark |
+| Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
+| Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |

@@ -1127,7 +1127,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun applyStyle(style: KeyboardStyle) {
         dyn.style = style
         inputRoot?.setBackgroundColor(style.theme.deck)
-        strip?.applyTheme(style.theme)
+        strip?.applyTheme(style.theme, style.deck?.stripFrame)
         toolbar?.applyTheme(style.theme)
         emojiPanel?.applyTheme(style.theme, style)
         stylePanel?.applyTheme(style.theme, style)

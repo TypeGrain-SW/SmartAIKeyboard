@@ -21,7 +21,7 @@ object ThemeCatalog {
         deck: Long, letter: Long, function: Long, accent: Long,
         letterLegend: Long? = null, functionLegend: Long? = null, accentLegend: Long? = null,
         letters: List<KeyPalette> = emptyList(), spread: Spread = Spread.ROWS, morph: Boolean = false,
-        metal: Metal = Metal.CHROME, skin: Skin? = null,
+        metal: Metal = Metal.CHROME, skin: ThemeSkin? = null,
     ): KeyboardTheme {
         val deckColor = rgb(deck)
         val l = key(rgb(letter), letterLegend?.let(::rgb))
@@ -194,7 +194,7 @@ object ThemeCatalog {
             letters = tops(0xF7F3EA, 0xF7F3EA, 0xF2C230, 0xF7F3EA)),
     )
 
-    private val TYPEWRITER_KEYS = Skin(KeyShape.TYPEWRITER, LegendFont.SANS, KeyboardCase.NONE)
+    private val TYPEWRITER_KEYS = ThemeSkin(KeyShape.TYPEWRITER, LegendFont.SANS, KeyboardCase.NONE)
 
     /** Round typewriter keys in metal rims; picking one also picks its key shape, font and case. */
     private val VINTAGE = listOf(
@@ -212,10 +212,10 @@ object ThemeCatalog {
             metal = Metal.CHROME, skin = TYPEWRITER_KEYS),
         theme("walnut_brass", "Walnut & Brass", "Vintage", 0x4B2C18, 0xF1E8D4, 0xE3D6BB, 0x8E2B22,
             letterLegend = 0x1F1A14, functionLegend = 0x1F1A14,
-            metal = Metal.BRASS, skin = Skin(KeyShape.ANTIQUE, LegendFont.TYPEWRITER, KeyboardCase.WOOD)),
+            metal = Metal.BRASS, skin = ThemeSkin(KeyShape.ANTIQUE, LegendFont.TYPEWRITER, KeyboardCase.WOOD)),
         theme("ink_nickel", "Ink & Nickel", "Vintage", 0x151515, 0x0E0E0E, 0x0E0E0E, 0xA8323A,
             letterLegend = 0xF3EBDD, functionLegend = 0xF3EBDD,
-            metal = Metal.CHROME, skin = Skin(KeyShape.ANTIQUE, LegendFont.SERIF, KeyboardCase.NONE)),
+            metal = Metal.CHROME, skin = ThemeSkin(KeyShape.ANTIQUE, LegendFont.SERIF, KeyboardCase.NONE)),
     )
 
     private val MINIMAL = listOf(
