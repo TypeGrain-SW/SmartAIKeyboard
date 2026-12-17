@@ -92,6 +92,10 @@ class PersonalModel(val lang: String) {
     /** Words the user has turned [typed] into before. */
     fun fixesOf(typed: String): Set<String> = fixTargets[typed].orEmpty()
 
+    /** Count alone cannot promote a short pair. Corrector also checks the source dictionary. */
+    internal fun confirmedFix(typed: String, intended: String): Boolean =
+        fixCount(typed, intended) >= TRUSTED_FIX_COUNT && !shortFix(typed, intended)
+
     /** Score bonus of reading [typed] as [intended] when the user made exactly that fix before. */
     fun fixBonus(typed: String, intended: String): Double {
         val c = fixCount(typed, intended)
@@ -144,17 +148,42 @@ class PersonalModel(val lang: String) {
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
-            if (typed.length == intended.length) {
-                val near = neighbours
-                val diffs = typed.indices.filter { typed[it] != intended[it] }
-                if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { i ->
-                    if (near == null || near(typed[i], intended[i])) confusions.merge("${typed[i]}${intended[i]}", 1.0, Double::plus)
-                }
+            adjustConfusions(typed, intended, 1.0)
+            if (fixes.size > MAX_FIXES) halveFixes()
+        }
+    }
+
+    /**
+     * A fix contributes its count once per differing neighbour position (#502). Derive the
+     * positions from the pair itself, also on undo and pruning, including repeated letters.
+     * Other words may contribute to exactly the same counter.
+     */
+    private fun adjustConfusions(typed: String, intended: String, delta: Double) {
+        if (typed.length != intended.length) return
+        val diffs = typed.indices.filter { typed[it] != intended[it] }
+        if (diffs.size > MAX_CONFUSIONS_PER_FIX) return
+        val near = neighbours
+        for (i in diffs) {
+            if (near != null && !near(typed[i], intended[i])) continue
+            confusions.compute("${typed[i]}${intended[i]}") { _, old ->
+                ((old ?: 0.0) + delta).takeIf { it > 0.0 }
             }
-            if (fixes.size > MAX_FIXES) {
-                halve(fixes)
-                fixTargets.keys.retainAll { t -> fixTargets[t].orEmpty().any { fixes.containsKey(pairKey(t, it)) } }
-            }
+        }
+    }
+
+    private fun halveFixes() {
+        fixes.forEach { (key, count) ->
+            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
+            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
+            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
+        }
+        rebuildTargets()
+    }
+
+    private fun rebuildTargets() {
+        fixTargets.clear()
+        for (key in fixes.keys) {
+            fixTargets.merge(key.substringBefore('\t'), setOf(key.substringAfter('\t'))) { a, b -> a + b }
         }
     }
 
@@ -193,7 +222,8 @@ class PersonalModel(val lang: String) {
     fun forgetKeptOverCorrection(typed: String) = changing { keptOverCorrection.remove(typed) }
 
     private fun forgetFix(typed: String, intended: String) {
-        fixes.remove(pairKey(typed, intended))
+        val count = fixes.remove(pairKey(typed, intended)) ?: return
+        adjustConfusions(typed, intended, -count)
         fixTargets.computeIfPresent(typed) { _, targets -> (targets - intended).ifEmpty { null } }
     }
 
@@ -244,6 +274,11 @@ class PersonalModel(val lang: String) {
         private const val FIX_BASE = 2.0
         private const val FIX_WEIGHT = 1.5
         private const val MAX_FIX_BONUS = 6.0
+        private const val TRUSTED_FIX_COUNT = 2.0
+
+        // Count letters, not UTF-16 units or vowel marks. The same rule applies to every script.
+        internal fun shortFix(typed: String, intended: String) =
+            Corrector.letterCount(typed) <= 2 || Corrector.letterCount(intended) <= 2
         private const val CONFUSION_WEIGHT = 0.25
         private const val MIN_CONFUSION_FACTOR = 0.4
         private const val MAX_CONFUSIONS_PER_FIX = 2
@@ -281,7 +316,9 @@ class PersonalModel(val lang: String) {
         /**
          * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
-         * confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
+         * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
+         * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
+         * Confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
@@ -295,7 +332,6 @@ class PersonalModel(val lang: String) {
                     "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
                     "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
-                        m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }
                     "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
@@ -307,6 +343,7 @@ class PersonalModel(val lang: String) {
                     }
                 }
             }
+            m.rebuildTargets()
             return m
         }
     }
