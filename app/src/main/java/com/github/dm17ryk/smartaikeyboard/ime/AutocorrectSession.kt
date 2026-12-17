@@ -827,10 +827,11 @@ class AutocorrectSession(
         val c = if (correctable) corrector() else null
         if (!correctable) previousWords = emptyList()
 
+        // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
+        val started = System.nanoTime()
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val started = System.nanoTime()
         val result = if (address) null else c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
@@ -859,7 +860,8 @@ class AutocorrectSession(
             "known" to result?.typedIsKnown,
             "typedScore" to result?.typedScore,
             "candidates" to result?.suggestions?.map { listOf(it.text, it.kind.name, it.score, it.cost) },
-            // Time the space bar waited for the corrector (0 when the suggestions already had it).
+            // Time the space bar waited for the corrector, the merges tried first included (0 when
+            // the suggestions already had the word and no merge searched).
             "ms" to correctMs,
         ))
         target.commit(out + trailing)

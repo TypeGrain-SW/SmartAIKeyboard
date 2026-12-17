@@ -1781,30 +1781,25 @@ class Corrector(
      * each space as nothing or as any letter near the space bar ([Typing.spaceSlips]), the same costs
      * as the exact join. The slips must cost at most [Config.mergeSlipMaxCost], twice that in a word
      * of [MIN_TWO_SLIP_MERGE] letters or more with a lead of [Config.longWordLead] (as a long word
-     * corrected alone, [autoMaxCostFor]), and the word must lead every other one found by
-     * [Config.mergeSlipLead]. Never when every part is a word: two real words typed apart are far more
-     * often meant than a word two errors away. Null when no word does.
+     * corrected alone, [autoMaxCostFor]), and the word must lead every other word found by
+     * [Config.mergeSlipLead] (by [Config.longWordLead] with two slips). A word found alone needs no
+     * such lead; like every merge, it still needs its lead over the parts read apart ([merged],
+     * [apart]), where each unknown part is read as its best correction. Never when every part is a
+     * word: two real words typed apart are far more often meant than a word two errors away. Null
+     * when no word does.
      */
     private fun slipJoin(tokens: List<Token>, context: Int?): Reading? {
         if (tokens.all { isKnown(it.typed) }) return null
         val typed = tokens.joinToString(" ") { it.typed }
         val letters = typed.length - (tokens.size - 1)
         if (letters < MIN_SLIP_MERGE) return null
-        val maxSlips = if (letters >= MIN_TWO_SLIP_MERGE) 2 * config.mergeSlipMaxCost else config.mergeSlipMaxCost
-        // The slips alone: each space read as whatever costs nothing ([Typing.freeSpaces]).
-        val slipsOnly = Typing(typed, null, freeSpaces = true)
-        val search = TrieSearch(slipsOnly, maxCost = maxSlips, completionMaxCost = NO_COMPLETIONS).also { it.run() }
-        if (search.corrections.isEmpty()) return null
-        val withSpaces = Typing(typed, null)
         var best: Reading? = null
         var bestSlips = 0.0
         var second = Double.NEGATIVE_INFINITY
-        for ((id, slips) in search.corrections) {
-            if (slips < COST_EPSILON) continue // the exact join, read by [bestJoin] itself
+        for ((id, slips, cost) in slipHits(typed, letters)) {
             val word = lexicon.word(id)
-            if (hyphens.isDominated(word)) continue
             val lp = logProbInContext(context, word) ?: continue
-            val score = lp - config.alpha * (weightedCost(word, withSpaces) + config.mergeSlipCost)
+            val score = lp - config.alpha * (cost + config.mergeSlipCost)
             val top = best
             if (top == null || score > top.score) {
                 if (top != null) second = maxOf(second, top.score)
@@ -1817,6 +1812,58 @@ class Corrector(
         if (bestSlips <= config.mergeSlipMaxCost) return top.takeIf { it.score > second + config.mergeSlipLead }
         return top.copy(margin = config.longWordLead).takeIf { it.score > second + config.longWordLead }
     }
+
+    /**
+     * The dictionary words a slip or two from the parts [typed] (joined by their spaces, [letters]
+     * letters in all), for [slipJoin], whatever the word before: each found once ([mergeSearches]).
+     * The exact join (no slip) is left out: [bestJoin] reads it itself.
+     */
+    private fun slipHits(typed: String, letters: Int): List<SlipHit> = mergeSearches().slips(typed) {
+        val maxSlips = if (letters >= MIN_TWO_SLIP_MERGE) 2 * config.mergeSlipMaxCost else config.mergeSlipMaxCost
+        // The slips alone: each space read as whatever costs nothing ([Typing.freeSpaces]).
+        val search = TrieSearch(Typing(typed, null, freeSpaces = true), maxCost = maxSlips, completionMaxCost = NO_COMPLETIONS)
+        search.run()
+        mergeSearchCount.incrementAndGet()
+        val withSpaces = Typing(typed, null)
+        search.corrections.mapNotNull { (id, slips) ->
+            if (slips < COST_EPSILON || hyphens.isDominated(lexicon.word(id))) null
+            else SlipHit(id, slips, weightedCost(lexicon.word(id), withSpaces))
+        }
+    }
+
+    /** A word [slipHits] found: its [id], what its [slips] cost alone, and its whole [cost] with the spaces. */
+    private data class SlipHit(val id: Int, val slips: Double, val cost: Double)
+
+    /**
+     * Dictionary searches of merges (#499 review): the IME asks [tryMerge] for the last two or three
+     * parts on every space, and a merge reads the same parts in several groupings and contexts
+     * ([apart]). A search depends only on the letters and what [stamp] holds, so each runs once.
+     */
+    private class MergeSearches(val stamp: List<Any?>) {
+        private val slipHits = HashMap<String, List<SlipHit>>()
+        private val corrections = HashMap<String, Map<Int, Double>>()
+
+        @Synchronized fun slips(typed: String, search: () -> List<SlipHit>): List<SlipHit> =
+            slipHits[typed] ?: search().also { trim(slipHits); slipHits[typed] = it }
+
+        @Synchronized fun corrections(word: String, search: () -> Map<Int, Double>): Map<Int, Double> =
+            corrections[word] ?: search().also { trim(corrections); corrections[word] = it }
+
+        private fun trim(map: HashMap<String, *>) { if (map.size >= MAX_MERGE_SEARCHES) map.clear() }
+    }
+
+    @Volatile private var searches: MergeSearches? = null
+
+    /** The [MergeSearches] still good for the corrector as it is now: the costs follow the user's [habits]. */
+    private fun mergeSearches(): MergeSearches {
+        val me = habits
+        val stamp = listOf(changes.get(), me, me?.version)
+        searches?.takeIf { it.stamp == stamp }?.let { return it }
+        return MergeSearches(stamp).also { searches = it }
+    }
+
+    /** How many dictionary searches merges have run ([MergeSearches]); for the tests. */
+    internal val mergeSearchCount = AtomicLong()
 
     /**
      * The best score of the other readings of [tokens] from [from] on, in [context]: each token a
@@ -1855,10 +1902,13 @@ class Corrector(
      */
     private fun bestReading(word: String, context: Int? = null): Reading {
         logProbOf(word)?.let { return Reading(word, it) }
-        // Keys costed by distance alone: a far-key word does not make two tokens look like two words (#321).
-        val search = TrieSearch(Typing(word, null, farCap = MAX_SUB_COST)).also { it.run() }
+        val corrections = mergeSearches().corrections(word) {
+            // Keys costed by distance alone: a far-key word does not make two tokens look like two words (#321).
+            mergeSearchCount.incrementAndGet()
+            TrieSearch(Typing(word, null, farCap = MAX_SUB_COST)).also { it.run() }.corrections
+        }
         fun lp(id: Int) = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
-        val bestCorrection = search.corrections.maxByOrNull { (id, cost) -> lp(id) - config.alpha * cost }
+        val bestCorrection = corrections.maxByOrNull { (id, cost) -> lp(id) - config.alpha * cost }
             ?.let { (id, cost) -> Reading(lexicon.word(id), lp(id) - config.alpha * cost) }
         val unseen = context?.let { config.unseenContextWeight * bigrams!!.unseenLogWeight(it) } ?: 0.0
         val asTyped = Reading(word, outOfDictionaryScore(word) + unseen - config.mergeUnknownPenalty)
@@ -2408,6 +2458,11 @@ class Corrector(
         private const val MIN_TWO_SLIP_MERGE = 10
         /** [TrieSearch] without completions. */
         private const val NO_COMPLETIONS = -1.0
+        /**
+         * Most searches of each kind [MergeSearches] keeps before it starts over: a space asks for a
+         * handful, and the parts of the last few words are all it needs.
+         */
+        private const val MAX_MERGE_SEARCHES = 64
         /** Fewest letters of the half with the slip, as typed and as meant ([slipSplits]). */
         private const val MIN_SLIPPED_HALF = 3
         /**
