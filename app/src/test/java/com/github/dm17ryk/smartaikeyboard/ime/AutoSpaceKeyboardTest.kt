@@ -4,20 +4,28 @@ import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.text.InputType
 import android.text.Selection
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.Distribution
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +62,73 @@ class AutoSpaceKeyboardTest {
         type(" hel")
         pick("hello")
         assertEquals("Hi, there.now hello ", field.text.toString())
+    }
+
+    @Test
+    fun `the full list and a strip tap commit and report the same completion once`() {
+        start()
+        val committed = mutableListOf<CommittedWord>()
+        val learner = session().onCommitted
+        session().onCommitted = { committed += it; learner(it) }
+        if (Distribution.DEBUG_MODE) DebugLog.setEnabled(service, true)
+        try {
+            fun pickHello(fromList: Boolean): List<String> {
+                type("hel")
+                idleUntil("hel suggestions") { serviceOwn("suggestionsWord") == "hel" }
+                val before = DebugLog.recentEvents().toSet()
+                val alternatives = listOf("hello", "help", "helping", "helmet", "held", "helper")
+                val result = Corrector.Result("hel", alternatives.map {
+                    Corrector.Suggestion(it, 0.0, 0.0, Corrector.Kind.COMPLETION)
+                }, autoCorrection = null, typedIsKnown = false, typedScore = 0.0)
+                call("renderSuggestions", "hel", result, null, null)
+                val strip = keyboard.strip
+                idle()
+                if (fromList) {
+                    assertTrue(strip.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+                    idle()
+                    val popup = shadowOf(keyboard.window.application).latestPopupWindow!!
+                    val rows = descendants(popup.contentView).filterIsInstance<TextView>().toList()
+                    assertEquals(listOf("hel") + alternatives.take(5), rows.map { it.text.toString() })
+                    rows[1].performClick()
+                    assertFalse(popup.isShowing)
+                } else {
+                    descendants(strip).filterIsInstance<TextView>().single { it.text.toString() == "hello" }.performClick()
+                }
+                report()
+                pause()
+                return DebugLog.recentEvents().filter { it !in before }.map(::JSONObject)
+                    .filter { it.getString("e") in setOf("pick", "suggest") }
+                    .map { listOf("e", "typed", "picked", "skipped", "word", "shown", "lang").joinToString { key -> it.optString(key) } }
+            }
+            val tapped = pickHello(false)
+            assertEquals("hello ", field.text.toString())
+            val listed = pickHello(true)
+            assertEquals("hello hello ", field.text.toString())
+            assertEquals(2, committed.size)
+            assertTrue(committed.first().picked)
+            assertEquals(committed.first().copy(id = 0), committed.last().copy(id = 0))
+            if (Distribution.DEBUG_MODE) {
+                assertEquals(1, tapped.count { it.startsWith("pick, hel, hello, completion") })
+                assertEquals(tapped, listed)
+            }
+        } finally {
+            if (Distribution.DEBUG_MODE) DebugLog.setEnabled(service, false)
+        }
+    }
+
+    @Test
+    fun `Back closes only the full suggestions`() {
+        start()
+        type("hel")
+        idleUntil("hel suggestions") { serviceOwn("suggestionsWord") == "hel" }
+        val strip = keyboard.strip as SuggestionStripView
+        assertTrue(strip.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+        val back = KeyEvent.KEYCODE_BACK
+        assertTrue(service.onKeyDown(back, KeyEvent(KeyEvent.ACTION_DOWN, back)))
+        assertTrue(service.onKeyUp(back, KeyEvent(KeyEvent.ACTION_UP, back)))
+        assertFalse(strip.listShowing)
+        assertEquals("hel", field.text.toString())
+        assertEquals("hel", session().currentWord)
     }
 
     @Test
@@ -161,7 +236,7 @@ class AutoSpaceKeyboardTest {
     private fun serviceOwn(name: String): Any? =
         LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
 
-    private fun call(name: String, vararg args: Any): Any? {
+    private fun call(name: String, vararg args: Any?): Any? {
         val method = LlmKeyboardService::class.java.declaredMethods
             .firstOrNull { it.name == name && it.parameterCount == args.size }
             ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")

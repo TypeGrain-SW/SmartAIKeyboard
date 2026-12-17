@@ -62,10 +62,10 @@ data class CursorWord(
         val kept = whole(result.typed)
         val others = result.suggestions.map { whole(it.text) }.filter { it != word && it != correction && it != kept }.distinct()
         return when {
-            correction != null -> Offer(left = word, middle = correction, right = others.firstOrNull(), corrected = true)
-            kept != word -> Offer(left = others.getOrNull(0), middle = kept, right = others.getOrNull(1), corrected = false)
+            correction != null -> Offer(word, correction, others.firstOrNull(), corrected = true, extra = others.drop(1))
+            kept != word -> Offer(others.getOrNull(0), kept, others.getOrNull(1), corrected = false, extra = others.drop(2))
             others.isEmpty() -> null
-            else -> Offer(left = others[0], middle = word, right = others.getOrNull(1), corrected = false)
+            else -> Offer(others[0], word, others.getOrNull(1), corrected = false, extra = others.drop(2))
         }
     }
 
@@ -97,7 +97,7 @@ data class CursorWord(
      * The strip's three slots, left to right; null for an empty slot. A slot with the word itself keeps
      * it as it is. [corrected]: the middle is the correction Space would make.
      */
-    data class Offer(val left: String?, val middle: String, val right: String?, val corrected: Boolean) {
+    data class Offer(val left: String?, val middle: String, val right: String?, val corrected: Boolean, val extra: List<String> = emptyList()) {
         val texts: List<String?> get() = listOf(left, middle, right)
     }
 

@@ -92,6 +92,7 @@
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
 
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
+    <string name="show_full_suggestions">Show full suggestions</string>
     <string name="toolbar_undo_desc">Undo</string>
     <string name="toolbar_undo_none_desc">Undo: nothing to undo</string>
     <string name="toolbar_redo_desc">Redo</string>
