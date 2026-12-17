@@ -456,8 +456,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Typing's Currency key (#41): Automatic on the phone, light, dark and Hebrew; one sign kept, light and Hebrew.
             val currency = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY, Device.PHONE, it) } +
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY_ONE, Device.PHONE, it) }
-            // Keys & look's low vision and number row switches (#387): the phone, light and Hebrew.
-            val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look's low vision and number row switches (#387): the phone, light, dark and Hebrew.
+            val size = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
