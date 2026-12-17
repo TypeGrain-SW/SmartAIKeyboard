@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The clipboard history (#22) on the phone: one list for the whole app (the keyboard and the settings
@@ -127,18 +128,38 @@ object ClipStore {
         val book = book(app)
         if (!book.markPicture(at) || !keepable) return
         val started = generation
+        // Until its result is in the history (or dropped), a sweep must not take this capture's files.
+        capturing.incrementAndGet()
         capturer.execute {
             // A read that failed for a passing reason is tried once more, the next time the keyboard opens:
-            // a source that stays broken (its grant gone) must not be opened on every open.
-            val image = ClipPictures.capture(app, uri, at, failed = { main.post { if (retried.add(at)) book.unmarkPicture(at) } })
-                ?: return@execute
+            // a source that stays broken (its grant gone) must not be opened on every open. Not after a
+            // Clear or Forget: the picture the user cleared must not come back.
+            val image = try {
+                ClipPictures.capture(app, uri, at, failed = {
+                    main.post { if (generation == started && retried.add(at)) book.unmarkPicture(at) }
+                })
+            } catch (e: Throwable) {
+                main.post { capturing.decrementAndGet() }
+                throw e
+            }
+            if (image == null) {
+                main.post { capturing.decrementAndGet() }
+                return@execute
+            }
             main.post {
-                if (generation == started) book.update { ClipHistory.add(it, image) }
-                if (book.items().any { it.image == image }) ready(image)
-                else saver.execute { ClipPictures.delete(app, image) }
+                try {
+                    if (generation == started) book.update { ClipHistory.add(it, image) }
+                    if (book.items().any { it.image == image }) ready(image)
+                    else saver.execute { ClipPictures.delete(app, image) }
+                } finally {
+                    capturing.decrementAndGet()
+                }
             }
         }
     }
+
+    /** Captures not yet settled in the history; a sweep leaves every picture file alone meanwhile. */
+    private val capturing = AtomicInteger()
 
     /** Gives [show] the preview of [image], or null when it cannot be read now. */
     internal fun preview(context: Context, image: ClipImage, show: (Bitmap?) -> Unit) {
@@ -167,6 +188,9 @@ object ClipStore {
         override fun sweep(images: List<ClipImage>) {
             val asked = System.currentTimeMillis() - MTIME_SLACK_MS
             saver.execute {
+                // A capture started before a late sweep (its first load failed) may still be copying.
+                // Its files may be older than [asked]; they wait for the next sweep.
+                if (capturing.get() > 0) return@execute
                 val kept = images.map { it.filename }.toSet()
                 pictures.listFiles()?.forEach { file ->
                     val picture = file.name.removeSuffix(ClipPictures.HANDED_OUT)

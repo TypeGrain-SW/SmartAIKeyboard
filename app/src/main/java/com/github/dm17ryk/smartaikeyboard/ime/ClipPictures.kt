@@ -61,11 +61,21 @@ internal object ClipPictures {
 
     private fun marker(picture: File) = File(picture.parentFile, picture.name + HANDED_OUT)
 
+    /**
+     * Written whole and renamed into place, so a grace check on the save thread never reads half a mark
+     * (and lets the picture go early). A few bytes, on the main thread right after the hand-out.
+     */
     private fun handedOut(context: Context, image: ClipImage) {
+        val picture = file(context, image)
+        val mark = marker(picture)
+        val temp = File(mark.path + ".part")
         try {
-            marker(file(context, image)).writeText(SystemClock.elapsedRealtime().toString())
+            temp.writeText(SystemClock.elapsedRealtime().toString())
+            // Its card was deleted meanwhile: no mark for a picture that is gone.
+            if (!picture.exists() || !temp.renameTo(mark)) temp.delete()
         } catch (_: java.io.IOException) {
             // Without the mark the file just goes with its card, as before the grace.
+            temp.delete()
         }
     }
 

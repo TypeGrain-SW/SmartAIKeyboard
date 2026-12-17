@@ -29,6 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.InputStream
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -108,6 +109,64 @@ class ClipPicturesTest {
         assertFalse(book.markPicture(5))
         book.unmarkPicture(5)
         assertTrue(book.markPicture(5))
+    }
+
+    /** A source whose grant is gone: every read fails; [reads] counts the attempts. */
+    private fun revokedSource(): AtomicInteger {
+        val reads = AtomicInteger()
+        shadowOf(app.contentResolver).registerInputStream(uri, object : InputStream() {
+            override fun read(): Int {
+                reads.incrementAndGet()
+                throw SecurityException()
+            }
+        })
+        return reads
+    }
+
+    /** Asks the store to capture [at], then waits until the source was read [expected] times in all. */
+    private fun attempt(at: Long, reads: AtomicInteger, expected: Int) {
+        ClipStore.capture(app, uri, at, keepable = true) {}
+        idleUntil("read $expected times") { reads.get() >= expected }
+        Thread.sleep(200)
+        idle()
+        assertEquals(expected, reads.get())
+    }
+
+    @Test
+    fun `a failed read is tried once more, not on every open`() {
+        val reads = revokedSource()
+        resetHistory()
+        ClipStore.items(app)
+        attempt(701, reads, 1)
+        attempt(701, reads, 2) // the one more try
+        attempt(701, reads, 2) // still broken: left alone
+    }
+
+    @Test
+    fun `a read that fails after Clear does not bring the cleared picture back`() {
+        val reads = revokedSource()
+        resetHistory()
+        ClipStore.items(app)
+        ClipStore.capture(app, uri, 801, keepable = true) {}
+        ClipStore.clear(app)
+        idleUntil("read once") { reads.get() >= 1 }
+        Thread.sleep(200)
+        idle()
+        attempt(801, reads, 1)
+    }
+
+    @Test
+    fun `a mark from before a restart ends the grace`() {
+        val picture = File(File(app.filesDir, ClipPictures.DIR).apply { mkdirs() }, "3".repeat(32) + ".png")
+        picture.writeText("x")
+        val mark = File(picture.path + ClipPictures.HANDED_OUT)
+        mark.writeText("5000")
+        assertEquals(0L, ClipPictures.graceLeft(picture, now = 1000))
+        assertFalse(mark.exists())
+        mark.writeText("5000")
+        assertEquals(ClipPictures.GRACE_MS - 1000, ClipPictures.graceLeft(picture, now = 6000))
+        picture.delete()
+        mark.delete()
     }
 
     @Test
