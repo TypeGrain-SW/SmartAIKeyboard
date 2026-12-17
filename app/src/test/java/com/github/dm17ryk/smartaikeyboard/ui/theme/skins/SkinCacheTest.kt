@@ -3,13 +3,18 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -75,6 +80,38 @@ class SkinCacheTest {
         bed.draw(canvas)
         bed.draw(canvas)
         assertEquals("a key gone draws it again, once", 3, bed.renders)
+        keys[0].background = style.keycap(style.theme.accent, 2f, KeyRole.ENTER, 9)
+        bed.draw(canvas)
+        bed.draw(canvas)
+        assertEquals("a new key in the same place draws it again, once", 4, bed.renders)
+    }
+
+    @Test
+    fun `a halo under the keys glows past the key's cell and leaves the cap its full size (#478)`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val red = 0xFFFF2E24.toInt()
+        val inCell = KeyboardStyle(shape = KeyShape.FLAT, effects = KeyEffects(caps = listOf(CapEffect.Halo(red, spreadDp = 6f))))
+        val under = KeyboardStyle(shape = KeyShape.FLAT, effects = KeyEffects(caps = listOf(CapEffect.Halo(red, spreadDp = 6f, under = true))))
+        val plain = KeyboardStyle(shape = KeyShape.FLAT)
+        assertEquals("a halo in the key's cell needs no layer", null, haloBed(inCell.effects))
+        val halos = haloBed(under.effects)
+        assertNotNull(halos)
+        val lit = DeckLook(0, bed = KeyBed(light = red))
+        assertSame("a deck's own bed comes first", lit.bed, bedUnder(lit, under.effects))
+
+        fun face(style: KeyboardStyle) = RectF().also { style.keycap(style.theme.letter, 2f, KeyRole.LETTER, 1).restingFaceIn(90, 100, it) }
+        assertEquals("the cap keeps its full size", face(plain), face(under))
+        assertTrue("a halo in the cell makes the cap smaller", face(inCell).width() < face(plain).width())
+
+        val row = FrameLayout(context)
+        val key = View(context).apply { background = under.keycap(under.theme.letter, 2f, KeyRole.LETTER, 1) }
+        row.addView(key)
+        row.layout(0, 0, 300, 200)
+        key.layout(100, 50, 190, 150)
+        val image = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888)
+        KeyBedDrawable(ColorDrawable(Color.BLACK), halos!!, row, 2f, 0.15f).apply { setBounds(0, 0, 300, 200) }.draw(Canvas(image))
+        assertTrue("the halo shows in the gap past the key's cell", Color.red(image.getPixel(194, 100)) > 0)
+        assertEquals("nothing far from the key", Color.BLACK, image.getPixel(10, 100))
     }
 
     @Test

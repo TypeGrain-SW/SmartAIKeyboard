@@ -39,9 +39,10 @@ internal object Skins478 {
         corner = 0.104f,
         effects = KeyEffects(
             caps = listOf(
-                // A wide soft halo round every key, as the mockup's blurred outline light.
-                CapEffect.Halo(0xF03CE1FF.toInt(), spreadDp = 3.2f, roles = REST),
-                CapEffect.Halo(0xF0FF9628.toInt(), spreadDp = 3.2f, roles = ENTER),
+                // A wide soft halo round every key, as the mockup's blurred outline light: drawn under all the
+                // keys, so it spreads over the gaps.
+                CapEffect.Halo(0xA03CE1FF.toInt(), spreadDp = 5f, roles = REST, under = true),
+                CapEffect.Halo(0xA0FF9628.toInt(), spreadDp = 5f, roles = ENTER, under = true),
                 CapEffect.GlowOutline(HUD_CYAN, widthDp = 1.2f, glowDp = 2.6f, roles = REST),
                 CapEffect.GlowOutline(HUD_ORANGE, widthDp = 1.2f, glowDp = 2.6f, roles = ENTER),
                 CapEffect.Rim(0xFFAFF5FF.toInt(), 0xFF8CEBFF.toInt(), 0xFF5ADCFF.toInt(), widthDp = 0.8f, roles = REST),
@@ -89,15 +90,16 @@ internal object Skins478 {
             caps = listOf(
                 // Projected light: the deck's red glow shows through the faint disc of each key.
                 CapEffect.Translucent(alpha = 0.4f, gloss = false),
-                // A wide red halo and a sparkling, uneven beam along the outline.
-                CapEffect.Halo(0xFFFF2E24.toInt(), spreadDp = 3.6f),
+                // A wide red halo under the keys (the discs keep their full size) and a sparkling, uneven beam
+                // along the outline.
+                CapEffect.Halo(0xFFFF2E24.toInt(), spreadDp = 8f, under = true),
                 CapEffect.GlowOutline(LASER_RED, widthDp = 1.3f, glowDp = 3f),
                 CapEffect.Rim(0xFFFF6E5A.toInt(), 0xFFFF6E5A.toInt(), 0xFFFF6E5A.toInt(), widthDp = 0.75f),
                 SparkEdge(0xE6FFBEAA.toInt(), spacingDp = 1.2f, sizeDp = 0.5f, jitterDp = 0.9f),
             ),
             legendGlow = LegendGlow(0xFFFF2E24.toInt(), radiusDp = 2.3f),
         ),
-        deck = DeckLook(0xFF080305.toInt(), glow = DeckGlow(0xFF40080A.toInt(), x = 0.5f, y = 0.62f, radius = 0.85f)),
+        deck = DeckLook(0xFF080305.toInt(), glow = DeckGlow(0xFF56090C.toInt(), x = 0.5f, y = 0.6f, radius = 0.95f)),
         font = SkinFont(LegendFont.OSWALD, LegendWeight.BOLD),
     )
 
@@ -122,7 +124,7 @@ internal object Skins478 {
         corner = 0.035f,
         effects = KeyEffects(
             caps = listOf(
-                CapEffect.Halo(0x5046FF82, spreadDp = 1.8f),
+                CapEffect.Halo(0x6E46FF82, spreadDp = 4f, under = true),
                 CapEffect.GlowOutline(PHOSPHOR_GREEN, widthDp = 1.1f, glowDp = 1.3f),
                 CapEffect.Rim(0xFF5AF08C.toInt(), 0xFF5AF08C.toInt(), 0xFF5AF08C.toInt(), widthDp = 0.75f),
                 // A pressed key lights up green under hatching; the legend stays readable on it.

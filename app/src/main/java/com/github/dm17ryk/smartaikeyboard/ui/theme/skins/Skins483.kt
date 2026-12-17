@@ -40,8 +40,8 @@ internal object Skins483 {
         outline = KeyOutline.CUT,
         effects = KeyEffects(
             caps = listOf(
-                CapEffect.Halo(0x5078C8FF, spreadDp = 1.8f, roles = REST),
-                CapEffect.Halo(0x50C878FF, spreadDp = 1.8f, roles = ENTER),
+                CapEffect.Halo(0x6E78C8FF, spreadDp = 4f, roles = REST, under = true),
+                CapEffect.Halo(0x6EC878FF, spreadDp = 4f, roles = ENTER, under = true),
                 CapEffect.GlowOutline(0xFF78C8FF.toInt(), widthDp = 0.9f, glowDp = 1.4f, roles = REST),
                 CapEffect.GlowOutline(0xFFC878FF.toInt(), widthDp = 0.9f, glowDp = 1.4f, roles = ENTER),
                 // Lit from the top left, each facet a shade of the key's own color, with faint edges between them.
@@ -83,7 +83,7 @@ internal object Skins483 {
         effects = KeyEffects(
             caps = listOf(
                 CapEffect.FaceShade(top = 0, bottom = 0x60000000),
-                CapEffect.Halo(0x46FFC446, spreadDp = 1.5f),
+                CapEffect.Halo(0x8CFFC446.toInt(), spreadDp = 5f, under = true),
                 CapEffect.GlowOutline(0xC8FFC446.toInt(), widthDp = 0.8f, glowDp = 1.1f),
                 CapEffect.Rim(0xFFFFCD64.toInt(), 0xFFFFCD64.toInt(), 0xFFFFC446.toInt(), widthDp = 0.7f),
             ),
@@ -119,8 +119,8 @@ internal object Skins483 {
         effects = KeyEffects(
             caps = listOf(
                 CapEffect.FaceShade(top = 0x14FFFFFF, bottom = 0x40000000),
-                CapEffect.Halo(0x5078FFAA, spreadDp = 2f, roles = REST),
-                CapEffect.Halo(0x5AFF50C8, spreadDp = 2f, roles = ENTER),
+                CapEffect.Halo(0x8C78FFAA.toInt(), spreadDp = 5f, roles = REST, under = true),
+                CapEffect.Halo(0x96FF50C8.toInt(), spreadDp = 5f, roles = ENTER, under = true),
                 CapEffect.GlowOutline(LIME, widthDp = 1.1f, glowDp = 1.6f, roles = REST),
                 CapEffect.GlowOutline(MAGENTA, widthDp = 1.1f, glowDp = 1.6f, roles = ENTER),
                 CapEffect.Rim(0xFFAAFFC8.toInt(), 0xFFAAFFC8.toInt(), 0xFF78E6A0.toInt(), widthDp = 0.8f, roles = REST),

@@ -563,6 +563,23 @@ class KeycapDrawable(
         bd.set(saved)
     }
 
+    /**
+     * A skin's halo drawn by the deck under all keys (#478, [SkinCapPainter.haloUnder]): the light round this
+     * key's outline at rest, the key drawn [w] x [h] px from 0, 0. Nothing for a key without one.
+     */
+    fun drawHaloUnder(canvas: Canvas, w: Int, h: Int) {
+        val skin = skinCap?.takeIf { it.haloUnder } ?: return
+        val bd = bounds
+        val saved = android.graphics.Rect(bd)
+        bd.set(0, 0, w, h) // a drawable gets its bounds only when drawn: lay the key out for this size
+        val b = capBox()
+        haloKey.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom - shadow)
+        skin.drawHaloUnder(canvas, skin.outline.at(CapOutline.SIDE, haloKey, cornerRatio))
+        bd.set(saved)
+    }
+
+    private val haloKey = RectF()
+
     /** A mechanical keycap's wall facing [side] (the current [wallShape]) in that side's reflected color. */
     private fun tintWall(canvas: Canvas, side: Int) {
         val c = tint(reflected[side], WALL_SHARE)

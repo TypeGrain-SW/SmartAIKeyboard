@@ -90,11 +90,17 @@ sealed interface CapEffect {
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
-    /** A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. */
+    /**
+     * A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. By default it
+     * glows inside the key's own cell (the cap is drawn that much smaller). [under] draws it instead with the
+     * deck, under all the keys at once (see [KeyBedDrawable]): blurred, as wide as it likes, over the gaps and
+     * under the keys next to it, and the cap keeps its full size (#478).
+     */
     data class Halo(
         val color: Int,
         val spreadDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val under: Boolean = false,
     ) : CapEffect
 
     /** A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. */

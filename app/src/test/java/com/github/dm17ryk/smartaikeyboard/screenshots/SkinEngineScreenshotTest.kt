@@ -35,6 +35,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkKind
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkPlace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.PressHatch
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SparkEdge
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -164,16 +165,24 @@ class SkinEngineScreenshotTest {
     }
 
     /**
-     * The sci-fi and alien pieces (#478, #483): the orb, cut and notched outlines, sparks, facets, ring marks,
-     * scanlines and a pressed key's hatching, the HUD frame round the suggestion strip and the bubbles deck.
+     * The sci-fi and alien pieces (#478, #483): the orb, cut and notched outlines, sparks, a halo drawn under
+     * all the keys (over the gaps), facets, ring marks, scanlines and a pressed key's hatching, the HUD frame
+     * round the suggestion strip and the bubbles deck.
      */
     @Test
     fun sciFi() = sheet("keyboard/skins/engine_scifi.png", settleMs = PRESS_SETTLE_MS) { sheet ->
         val flat = base.copy(shape = KeyShape.FLAT)
         val red = 0xFFFF2E24.toInt()
-        row(sheet, "ORB + SPARKS", flat.copy(outline = KeyOutline.ORB, effects = KeyEffects(caps = listOf(
-            CapEffect.Halo(0x6EFF2E24, spreadDp = 2.6f), CapEffect.GlowOutline(red, widthDp = 1.3f, glowDp = 2f), SparkEdge(0xC8FFBEAA.toInt()),
-        ))))
+        val density = sheet.resources.displayMetrics.density
+        // The halo drawn by the deck under all the keys, past each key's cell onto the gaps and its neighbours.
+        val orb = flat.copy(outline = KeyOutline.ORB, effects = KeyEffects(caps = listOf(
+            CapEffect.Halo(0xDCFF2E24.toInt(), spreadDp = 6f, under = true), CapEffect.GlowOutline(red, widthDp = 1.3f, glowDp = 2f),
+            SparkEdge(0xC8FFBEAA.toInt()),
+        )))
+        val orbBox = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL }
+        sheet.addView(orbBox)
+        row(orbBox, "ORB + SPARKS + HALO UNDER", orb)
+        orbBox.background = DeckDrawable(DeckLook(base.theme.deck), density).withBed(haloBed(orb.effects), orbBox, density, orb.cornerRatio)
         row(sheet, "CUT + FACETS", flat.copy(outline = KeyOutline.CUT, effects = KeyEffects(caps = listOf(
             Facets(0xF03C60A0.toInt(), line = 0x2DC8EBFF), CapEffect.Rim(0xFFD7F0FF.toInt(), 0xFFD7F0FF.toInt(), 0xFFB4D2F0.toInt(), widthDp = 0.75f),
         ))))
@@ -188,7 +197,6 @@ class SkinEngineScreenshotTest {
             FaceScanlines(0x46000000),
         ))))
         pressed.getChildAt(0).isPressed = true
-        val density = sheet.resources.displayMetrics.density
         sheet.addView(SuggestionStripView(sheet.context).apply {
             applyTheme(Themes.GRAPHITE, DeckFrame(FrameStyle.HUD, 0xE63CE1FF.toInt(), widthDp = 0.75f, insetDp = 3f, glowDp = 2f))
             show(listOf(SuggestionStripView.Item("hello"), SuggestionStripView.Item("help", highlighted = true), SuggestionStripView.Item("helmet")))
