@@ -835,11 +835,14 @@ class CorrectorTest {
         // No other word comes near: "сегодня" (ь for г, keys two rows apart) leads every other
         // reading, keeping the typed word included, by 25.
         assertEquals("сегодня", ru.correct("сеьодня").autoCorrection)
-        // "спасибо" (о and а three keys apart) leads by 5.8, under farSubLead: it is offered first,
-        // and the typed word stays as before (by key distance the correction costs too much).
-        val sposibo = ru.correct("спосибо")
+        // "спасибо" (о and а three keys apart) leads by 5.8, under farSubLead: by the keys alone it
+        // is offered first, and the typed word stays (by key distance the correction costs too much).
+        val keysOnly = TestData.corrector("ru", slips = SpellingSlips.EMPTY)
+        val sposibo = keysOnly.correct("спосибо")
         assertEquals(sposibo.suggestions.toString(), "спасибо", sposibo.suggestions.first().text)
         assertNull(sposibo.autoCorrection)
+        // An unstressed "а" written "о" is a slip of spelling, not of the finger (#497): it goes in.
+        assertEquals("спасибо", ru.correct("спосибо").autoCorrection)
         // "seven" for "sevin" leads "devin" (s and d are neighbours) by only 0.3, and the unknown
         // word by less than its lead: it is offered, not put in.
         val sevin = en.correct("sevin")

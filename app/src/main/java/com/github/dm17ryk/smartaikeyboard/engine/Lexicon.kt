@@ -17,6 +17,11 @@ class Lexicon private constructor(
     internal val nextSibling: IntArray,
     internal val wordAt: IntArray,
     private val top: IntArray,
+    /**
+     * Words of the list left out when it was loaded ([load]'s exclude that the list really had): a
+     * known misspelling the dictionary file has, not one only the table lists (#497).
+     */
+    val leftOut: Set<String>,
 ) {
     private val index: Map<String, Int> = HashMap<String, Int>(words.size * 2).apply {
         words.forEachIndexed { i, w -> put(w, i) }
@@ -66,27 +71,29 @@ class Lexicon private constructor(
         /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
         fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
             val counts = LinkedHashMap<String, Long>()
+            val leftOut = HashSet<String>()
             reader.forEachLine { line ->
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
                 val word = line.substring(0, tab).trim().lowercase()
                 val count = line.substring(tab + 1).trim().toLongOrNull() ?: return@forEachLine
-                if (word.isNotEmpty() && count > 0 && word !in exclude) counts[word] = (counts[word] ?: 0L) + count
+                if (word.isEmpty() || count <= 0) return@forEachLine
+                if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
             }
-            return build(counts)
+            return build(counts, leftOut)
         }
 
-        fun build(counts: Map<String, Long>): Lexicon {
+        fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet()): Lexicon {
             // Ids are frequency ranks: id 0 is the most frequent word.
             val byFreq = counts.entries.sortedByDescending { it.value }
             val words = Array(byFreq.size) { byFreq[it].key }
             val total = byFreq.sumOf { it.value }.toDouble()
             val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value / total) }
-            return TrieBuilder(words, logProbs).build()
+            return TrieBuilder(words, logProbs, leftOut).build()
         }
     }
 
-    private class TrieBuilder(val words: Array<String>, val logProbs: DoubleArray) {
+    private class TrieBuilder(val words: Array<String>, val logProbs: DoubleArray, val leftOut: Set<String>) {
         private var size = 0
         private var chars = CharArray(1024)
         private var first = IntArray(1024)
@@ -128,6 +135,7 @@ class Lexicon private constructor(
                 words, logProbs,
                 chars.copyOf(size), first.copyOf(size), next.copyOf(size), wordIds.copyOf(size),
                 computeTop(),
+                leftOut,
             )
         }
 
