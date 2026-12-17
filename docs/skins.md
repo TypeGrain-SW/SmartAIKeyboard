@@ -24,7 +24,7 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
 none of the new paths, and all non-skin screenshots stay the same.
 
-## The 27 mockups: what the engine covers
+## The 35 mockups and the skin engine
 
 | Mockups | Covered | Not yet |
 |---|---|---|
@@ -37,6 +37,19 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #112 Typewriter: black chrome, mint chrome, vintage | all: built. Round keys in chrome or gold rims, the light on the plate round each key (`Halo`) and a wide soft band of it under each row (the deck's `bed`), the dome's glint, the space bar's light strip, brushed and wood decks | |
 | #122 Pastel bubbles, Sculpted, Soap | all: built. Scattered pastels with gloss, a face deepening downward and bevel, oval soap bubbles with a jelly-candy body (a fading per-key film from the rim inward, a sheen, a rim, a bold highlight arc and a soft glow), rows that tilt (`CapSculpt` of the mockup's profile) | the mockups' frosted blur behind a soap bubble and the soft glow round its legend; Pastel and Sculpted Enter take a dark legend (the mockups' white is 2.3:1) |
 | #124 Sweet candy, Glow, Mix | all: built (gloss and white rim, rose-gold rims, hearts and sparkles, heart-grid deck with pink light under the keys, outer glow) | the legends' drop shadow and glow |
+| #516 Red brick, Jerusalem stone, Megalith, Forged steel, Forged copper, Verdigris, Bronze, Brass | All eight use `CapEffect.Material`. The fitted andesite blocks reach into the gaps. The copper plates and the steel rivets reflect light from above. | Megalith uses pale inlays for contrast. The app keeps its own key layout, icons and letter sizes. |
+
+### Stone and metal surfaces
+
+`MaterialTextures` generates relief at three samples per dp. `MaterialPainter` shares a 4 MiB cache of
+bitmap tiles across keys and keeps the shader and matrix on the key. A new sample is needed only on a
+cache miss for a size, finish and seed variant. There are no packaged texture images.
+
+`Skins516Test` checks all 16 variants of the four contrast-adjusted finishes and their Enter keys.
+On the Russian phone goldens it also compares the median luminance of the solid part of each digit
+with the least favourable pixel in two bands just above and below it. This excludes the bevel and
+antialiased edges. `Skins516LayoutTest` compares touch cells at maximum key height and letter size
+on the Hebrew, digit and symbol pages.
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,
 which the mockups do not draw). The keyboard keeps the user's own setting.

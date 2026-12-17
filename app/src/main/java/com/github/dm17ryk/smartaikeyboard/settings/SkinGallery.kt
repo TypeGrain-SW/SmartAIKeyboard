@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
@@ -116,7 +117,16 @@ internal class SkinGallery(private val host: SettingsHost) {
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            contentDescription = label
+            val description = skin.description?.let { ctx.getString(it) }
+            if (description != null) {
+                addView(TextView(ctx).apply {
+                    text = description
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setPaddingRelative(ctx.dp(4), 0, ctx.dp(4), ctx.dp(2))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            }
+            contentDescription = if (description == null) label else "$label. $description"
             isSelected = chosen
             isFocusable = true
             setOnClickListener { pick(skin) }
@@ -135,6 +145,9 @@ internal class SkinGallery(private val host: SettingsHost) {
      * keys show the font's fallback (#494).
      */
     private fun pick(skin: Skin) {
+        DebugLog.event(
+            "skin_pick", "skin" to skin.id, "outline" to skin.outline.name, "font" to skin.font.font.name,
+        )
         host.update(host.style.withSkin(skin))
         val font = skin.font.font
         val weight = font.nearest(skin.font.weight)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skin_red_brick">Red brick</string>
+    <string name="skin_red_brick_description">Sand-speckled clay in grey mortar with a soot-black Enter key.</string>
+    <string name="skin_jerusalem_stone">Jerusalem stone</string>
+    <string name="skin_jerusalem_stone_description">Chiselled cream limestone with a rose-coloured Enter key.</string>
+    <string name="skin_megalith">Megalith</string>
+    <string name="skin_megalith_description">Pale inlays on tightly fitted blocks of dark andesite.</string>
+    <string name="skin_forged_steel">Forged steel</string>
+    <string name="skin_forged_steel_description">Hammered blue steel with a rivet in each corner.</string>
+    <string name="skin_forged_copper">Forged copper</string>
+    <string name="skin_forged_copper_description">Polished hammer marks and deep, dark lettering.</string>
+    <string name="skin_verdigris">Verdigris</string>
+    <string name="skin_verdigris_description">Worn copper with green patina in the recesses and across Enter.</string>
+    <string name="skin_bronze">Bronze</string>
+    <string name="skin_bronze_description">Dark cast bronze with burnished borders and gold lettering.</string>
+    <string name="skin_brass">Brass</string>
+    <string name="skin_brass_description">Brushed yellow brass with slotted screws on wide keys.</string>
+</resources>

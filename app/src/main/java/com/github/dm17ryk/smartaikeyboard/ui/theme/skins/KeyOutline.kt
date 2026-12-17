@@ -54,10 +54,14 @@ enum class KeyOutline {
     /** A frame drawn by hand: a rounded rectangle whose edges wander a little, its own for every key. */
     ROUGH,
     /** A stone block: its corners chipped off, each by its own amount, its own for every key. */
-    CHIPPED;
+    CHIPPED,
+    /** Fitted blocks with irregular corner cuts (#516). */
+    FITTED,
+    /** Metal plates with a short, equal cut at each corner. */
+    PLATE;
 
     /** Whether each key gets its own outline from its seed (the key's id). */
-    val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES || this == ROUGH || this == CHIPPED
+    val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES || this == ROUGH || this == CHIPPED || this == FITTED
 
     /**
      * The number a seeded outline mixes into its key's seed. Fixed for every entry, so a new outline in
@@ -161,7 +165,7 @@ object OutlineGeometry {
             }
             KeyOutline.CUT -> OutlineCuts.cut(l, t, r, b, seed * 31 + outline.salt)
             KeyOutline.NOTCHES -> OutlineCuts.notches(l, t, r, b, seed * 31 + outline.salt)
-            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE ->
                 CraftOutlines.shape(outline, l, t, r, b, seed * 31 + outline.salt)
         }
     }
@@ -197,7 +201,7 @@ object OutlineGeometry {
                 while (k > SEEDED_MIN && !boxInside(poly.points, mids, cx, cy, w / 2f * k, h / 2f * k)) k -= SEEDED_STEP
                 set(cx - w / 2f * k, cy - h / 2f * k, cx + w / 2f * k, cy + h / 2f * k)
             }
-            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE ->
                 CraftOutlines.innerBox(outline, l, t, r, b, out, seed * 31 + outline.salt)
         }
     }

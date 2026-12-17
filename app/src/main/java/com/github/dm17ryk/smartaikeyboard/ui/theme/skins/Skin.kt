@@ -41,6 +41,7 @@ data class Skin(
     val letterStyle: LetterStyle = LetterStyle.NORMAL,
     val corner: Float? = null,
     val sculpt: CapSculpt? = null,
+    @StringRes val description: Int? = null,
 )
 
 /** Every skin, as the Skins gallery lists them. */
@@ -49,7 +50,7 @@ object Skins {
     const val THEME_PREFIX = "skin_"
 
     val ALL: List<Skin> = Skins480.ALL + Skins479.ALL + Skins124.ALL + Skins112.ALL + Skins122.ALL + Skins478.ALL + Skins483.ALL +
-        Skins482.ALL + Skins484.ALL
+        Skins482.ALL + Skins484.ALL + Skins516.ALL
 
     /** The skin [id]; null when there is none (none chosen, or saved by a newer version). */
     fun byId(id: String?): Skin? = if (id.isNullOrEmpty()) null else ALL.firstOrNull { it.id == id }
