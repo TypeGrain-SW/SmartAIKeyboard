@@ -210,7 +210,8 @@ internal class ClipThumbnail(context: Context) : ImageView(context) {
     }
 
     fun show(image: ClipImage?) {
-        if (current == image) return
+        // The same picture with no preview yet (a failed decode) is asked for again.
+        if (current == image && (image == null || drawable != null)) return
         current = image
         setImageDrawable(null)
         contentDescription = image?.description(context)

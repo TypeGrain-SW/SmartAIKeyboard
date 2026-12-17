@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.os.PersistableBundle
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -26,6 +27,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.InputStream
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -78,14 +80,53 @@ class ClipPicturesTest {
         val resolver = shadowOf(app.contentResolver)
         val large = ByteArray(ClipImage.MAX_BYTES.toInt() + 1)
         ClipPictureFixture.png().copyInto(large)
-        for (stream in listOf(large.inputStream(), "broken".byteInputStream(), object : InputStream() {
+        val revoked = object : InputStream() {
             override fun read(): Int = throw SecurityException()
-        })) {
+        }
+        for (stream in listOf(large.inputStream(), "broken".byteInputStream(), revoked)) {
             resolver.registerInputStream(uri, stream)
-            assertNull(ClipPictures.capture(app, uri, 1))
+            var failed = false
+            assertNull(ClipPictures.capture(app, uri, 1) { failed = true })
+            // Only a read error may pass and be tried again; too big or not a picture stays dropped.
+            assertEquals(stream === revoked, failed)
             val remaining = File(app.filesDir, ClipPictures.DIR).listFiles().orEmpty()
             assertTrue("left ${remaining.size} files after ${stream.javaClass.simpleName}", remaining.isEmpty())
         }
+    }
+
+    @Test
+    fun `a picture whose read failed is tried again`() {
+        val book = ClipBook(object : ClipStorage {
+            override fun read(): String? = null
+            override fun write(text: String) {}
+            override fun delete() {}
+        })
+        assertTrue(book.markPicture(5))
+        assertFalse(book.markPicture(5))
+        book.unmarkPicture(4)
+        assertFalse(book.markPicture(5))
+        book.unmarkPicture(5)
+        assertTrue(book.markPicture(5))
+    }
+
+    @Test
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `a picture handed to an app keeps its file for a while after its card goes`() {
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        resetHistory()
+        ClipStore.items(app)
+        val image = capture()
+        ClipStore.update(app) { ClipHistory.add(it, image) }
+        assertTrue(ClipPictures.copy(app, image))
+        val name = ClipPictures.file(app, image).name
+        assertTrue(ClipPictures.graceLeft(name) > 0)
+        ClipStore.update(app) { ClipHistory.delete(it, it.single { item -> item.image == image }) }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        Thread.sleep(200)
+        assertTrue("the app may still read it", ClipPictures.file(app, image).exists())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ClipPictures.GRACE_MS))
+        idleUntil("handed-out picture removed after the grace time") { !ClipPictures.file(app, image).exists() }
+        assertEquals(0L, ClipPictures.graceLeft(name))
     }
 
     @Test

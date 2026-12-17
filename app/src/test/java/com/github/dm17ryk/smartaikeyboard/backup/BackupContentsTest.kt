@@ -450,7 +450,9 @@ class BackupContentsTest {
 
     private fun wipe() {
         BackupContents.files.keys.forEach { prefs(it).edit().clear().commit() }
-        listOf("userdict", "personal", "clipboard", BackdropPhoto.DIR).forEach { File(ctx.filesDir, it).deleteRecursively() }
+        // "clips" holds the clipboard pictures (ClipPictures.DIR).
+        listOf("userdict", "personal", "clipboard", "clips", BackdropPhoto.DIR)
+            .forEach { File(ctx.filesDir, it).deleteRecursively() }
     }
 
     private fun keyConstants(owner: Class<*>): Set<String> = owner.declaredFields

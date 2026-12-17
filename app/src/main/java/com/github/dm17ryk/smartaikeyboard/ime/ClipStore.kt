@@ -25,6 +25,15 @@ object ClipStore {
 
     private var book: ClipBook? = null
     private val saver = Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-save").apply { isDaemon = true } }
+    /** Its own thread: a slow or stuck provider must not hold up history saves, deletes and previews. */
+    private val capturer =
+        Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-picture").apply { isDaemon = true } }
+
+    /** Deletes [file] now, or once an app that got it has had [ClipPictures.GRACE_MS] to read it. */
+    private fun deleteWhenFree(file: File, delete: () -> Unit) {
+        val left = ClipPictures.graceLeft(file.name)
+        if (left == 0L) saver.execute(delete) else main.postDelayed({ deleteWhenFree(file, delete) }, left)
+    }
 
     private fun book(context: Context): ClipBook = book ?: ClipBook(
         FileStorage(context.applicationContext),
@@ -107,8 +116,10 @@ object ClipStore {
         val book = book(app)
         if (!book.markPicture(at) || !keepable) return
         val started = generation
-        saver.execute {
-            val image = ClipPictures.capture(app, uri, at) ?: return@execute
+        capturer.execute {
+            // A read that failed for a passing reason may be tried again the next time the keyboard opens.
+            val image = ClipPictures.capture(app, uri, at, failed = { main.post { book.unmarkPicture(at) } })
+                ?: return@execute
             main.post {
                 if (generation == started) book.update { ClipHistory.add(it, image) }
                 if (book.items().any { it.image == image }) ready(image)
@@ -133,12 +144,17 @@ object ClipStore {
 
         override fun exists(image: ClipImage) = ClipPictures.file(app, image).length() == image.bytes
 
-        override fun remove(image: ClipImage) = saver.execute { ClipPictures.delete(app, image) }
+        override fun remove(image: ClipImage) =
+            deleteWhenFree(ClipPictures.file(app, image)) { ClipPictures.delete(app, image) }
 
         // Run once after loading, before the first import, to clean up an interrupted copy or save.
+        // Also run after the history is turned off; a picture just handed to an app is then kept a while.
         override fun sweep(images: List<ClipImage>) = saver.execute {
             val kept = images.map { it.filename }.toSet()
-            pictures.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
+            pictures.listFiles()?.filter { it.name !in kept }?.forEach { file ->
+                if (ClipPictures.graceLeft(file.name) == 0L) file.delete()
+                else main.post { deleteWhenFree(file) { file.delete() } }
+            }
         }
 
         override fun read(): String? = try {
@@ -207,6 +223,13 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
             fresh
         }
         return fresh
+    }
+
+    /** Forgets the picture copied at [at] after its read failed, so it can be tried again ([markPicture]). */
+    fun unmarkPicture(at: Long) = edit {
+        if (pictureSeen != at) return@edit false
+        pictureSeen = null
+        true
     }
 
     private fun replace(next: List<ClipItem>) {
