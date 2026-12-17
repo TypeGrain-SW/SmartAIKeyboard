@@ -10,11 +10,18 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.Metal
 
 /**
  * The typewriter skins of #112: Mint and chrome, Walnut and brass, Black chrome. Round keys in a metal rim on a
- * metal wall (the typewriter shape), with the mockups' light on the plate round each key (a [CapEffect.Halo]).
+ * metal wall (the typewriter shape), with the mockups' light on the plate round each key (a [CapEffect.Halo]) and,
+ * on the chrome ones, pooling under each row (the deck's [KeyBed]).
  * The faces are the mid tones of the mockups' radial blends; every legend passes 4.5:1 as drawn.
  */
 internal object Skins112 {
     private const val COLLECTION = "Skins"
+
+    /**
+     * The mockups' light pooling on the plate under each key: a wide, soft white oval from the lower face to
+     * well below the foot, past the key's sides, so the lights of a row run together into a band.
+     */
+    val POOL_BED = KeyBed(light = 0xD8FFFFFF.toInt(), blurDp = 4.5f, oval = true, top = 0.85f, sideDp = 5f, belowDp = 9f)
 
     private const val MINT_INK = 0xFF1E2E28.toInt()
     private val MINT_FUNCTION = KeyPalette(0xFFD8DED9.toInt(), 0xFFA9B1AD.toInt(), MINT_INK)
@@ -34,9 +41,10 @@ internal object Skins112 {
             roles = mapOf(KeyRole.PUNCT to MINT_FUNCTION),
         ),
         shape = KeyShape.TYPEWRITER,
-        effects = KeyEffects(caps = listOf(CapEffect.Halo(0x78FFFFFF, pool = true))),
-        // Brushed graphite: the mockup's plate, 15% either side of its grey.
-        deck = DeckLook(0xFF2A2C2F.toInt(), texture = DeckTexture.BRUSHED, ink = 0xFF3E4145.toInt(), scaleDp = 5f, amount = 1f, seed = 112),
+        effects = KeyEffects(caps = listOf(CapEffect.Halo(0x78FFFFFF))),
+        // Brushed graphite: the mockup's plate, 15% either side of its grey; a softer light under the keys.
+        deck = DeckLook(0xFF2A2C2F.toInt(), texture = DeckTexture.BRUSHED, ink = 0xFF3E4145.toInt(), scaleDp = 5f, amount = 1f, seed = 112,
+            bed = POOL_BED.copy(light = 0x78FFFFFF)),
         font = SkinFont(LegendFont.COUSINE, LegendWeight.BOLD, uppercase = true),
     )
 
@@ -83,11 +91,11 @@ internal object Skins112 {
         ),
         shape = KeyShape.TYPEWRITER,
         effects = KeyEffects(
-            caps = listOf(CapEffect.Halo(0xE6FFFFFF.toInt(), pool = true)),
+            caps = listOf(CapEffect.Halo(0xE6FFFFFF.toInt())),
             // A white light strip under the space bar's label.
             decor = listOf(KeyDecor.LightBar(setOf(KeyRole.SPACE), ink = 0xFFFFFFFF.toInt())),
         ),
-        deck = DeckLook(0xFF18181B.toInt(), 0xFF0C0C0E.toInt()),
+        deck = DeckLook(0xFF18181B.toInt(), 0xFF0C0C0E.toInt(), bed = POOL_BED),
         font = SkinFont(LegendFont.COUSINE, LegendWeight.BOLD, uppercase = true),
     )
 

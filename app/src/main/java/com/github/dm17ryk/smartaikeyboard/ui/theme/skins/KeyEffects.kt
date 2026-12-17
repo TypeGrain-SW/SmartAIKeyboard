@@ -87,14 +87,12 @@ sealed interface CapEffect {
 
     /**
      * A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. On a round
-     * (typewriter) key it is the light on the plate round its foot, as the key light draws it; with [pool] it
-     * also pools on the plate right under the foot, over the key's shadow, as a lamp under each key.
+     * (typewriter) key it is the light on the plate round its foot, as the key light draws it.
      */
     data class Halo(
         val color: Int,
         val spreadDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
-        val pool: Boolean = false,
     ) : CapEffect
 
     /** A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. */
@@ -149,6 +147,19 @@ sealed interface CapEffect {
         val bottom: Int,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
+
+    /**
+     * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
+     * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     */
+    data class Spot(
+        val color: Int,
+        val widthDp: Float = 12f,
+        val heightDp: Float = 8f,
+        val softDp: Float = 2f,
+        val liftDp: Float = 4f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
 }
 
 /** Where on the face a decoration lies. */
@@ -182,6 +193,8 @@ enum class MarkPlace {
     TOP_END,
     /** One mark in the bottom corner at the start of the line (bottom left). */
     BOTTOM_START,
+    /** Two pairs close round the middle, the outer ones larger: hearts round a space bar's label (#124). */
+    FLANK_PAIRS_OUT,
 }
 
 /**

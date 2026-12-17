@@ -492,6 +492,12 @@
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>
+    <string name="skin_smoked_amber">Smoked glass</string>
+    <string name="skin_pink_crystal">Pink crystal</string>
+    <string name="skin_teal_jelly">Teal jelly</string>
+    <string name="skin_sweet_candy">Candy pink</string>
+    <string name="skin_sweet_mix">Bubblegum mix</string>
+    <string name="skin_sweet_glow">Pink glow night</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>

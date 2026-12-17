@@ -48,7 +48,7 @@ object Skins {
     /** Every skin's theme id starts with it: such a theme is not in the theme gallery and has no other side. */
     const val THEME_PREFIX = "skin_"
 
-    val ALL: List<Skin> = Skins480.ALL + Skins112.ALL + Skins122.ALL
+    val ALL: List<Skin> = Skins480.ALL + Skins479.ALL + Skins124.ALL + Skins112.ALL + Skins122.ALL
 
     /** The skin [id]; null when there is none (none chosen, or saved by a newer version). */
     fun byId(id: String?): Skin? = if (id.isNullOrEmpty()) null else ALL.firstOrNull { it.id == id }

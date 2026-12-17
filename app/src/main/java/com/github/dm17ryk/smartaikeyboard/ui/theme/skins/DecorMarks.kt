@@ -57,6 +57,13 @@ internal object DecorMarks {
                     mark(kind, w / 2f + side * s * PAIR_FAR, cy, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
                 }
             }
+            MarkPlace.FLANK_PAIRS_OUT -> {
+                // Close round a label: a smaller mark either side of it and a larger one further out.
+                for (side in listOf(-1f, 1f)) {
+                    mark(kind, w / 2f + side * s * OUT_NEAR, h / 2f, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * s * OUT_FAR, h / 2f, s, side < 0f, rng, fill, stroke)
+                }
+            }
         }
         return width
     }
@@ -163,6 +170,9 @@ internal object DecorMarks {
     private const val PAIR_FAR = 5.8f
     private const val PAIR_SMALL = 0.67f
     private const val PAIR_DROP = 0.08f
+    /** Where [MarkPlace.FLANK_PAIRS_OUT]'s inner and outer marks are from the middle, in marks. */
+    private const val OUT_NEAR = 2.33f
+    private const val OUT_FAR = 3.56f
     private const val CORNER_MIN = 2
     private const val CORNER_MAX = 6
     /** How far splashed marks are from the edges, and how far each may stray, in marks. */
