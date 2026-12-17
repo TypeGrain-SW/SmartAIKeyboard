@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -196,6 +197,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
 private fun ClipImage.description(context: Context) = context.getString(R.string.clip_picture_desc, width, height)
 
 /** A delayed disk preview must never replace a newer copy on the strip. */
+// The keyboard window has no AppCompat theme, so the AppCompat image view would only add a theme check and tinting.
+@SuppressLint("AppCompatCustomView")
 internal class ClipThumbnail(context: Context) : ImageView(context) {
     private var current: ClipImage? = null
 
