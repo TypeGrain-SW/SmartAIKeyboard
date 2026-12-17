@@ -115,6 +115,23 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `cursor picks in two pasted messages confirm the same fix twice without a journal (#501)`() {
+        start()
+        val learner = field("learner") as FinalEditLearner
+        val corrector = (field("correctors") as CorrectorRepository).get("en")!!
+        repeat(2) { message ->
+            appSets("the quick bronw fox")
+            tapAt(12)
+            pick("brown")
+            assertEquals("the quick brown fox", text())
+            assertEquals(0, learner.pending)
+            assertEquals(message + 1.0, personal().fixCount("bronw", "brown"), 0.0)
+            assertEquals(message == 1, corrector.trustedFix("bronw", "brown"))
+            appSets("") // the app clears the message after Send, keeping this editor open
+        }
+    }
+
+    @Test
     fun `a tap after a pick that left the cursor where it was shows the tapped word's candidates`() {
         start()
         appSets("bronw dogg")

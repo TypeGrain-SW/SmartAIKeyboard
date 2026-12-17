@@ -24,6 +24,49 @@ class PersonalLearningTest {
         learner.onCommitted(CommittedWord(typed, committed, corrected, touches = null))
 
     @Test
+    fun `one retyped word confirms only the last deletion and a new message confirms again (#501)`() {
+        repeat(2) { message ->
+            listOf("тв", "тв", "ты").forEach { commit(it) }
+            learner.finish("ты")
+            assertEquals(message + 1.0, model.fixCount("тв", "ты"), 0.0)
+            assertEquals(message + 1.0, model.wordCount("ты"), 0.0)
+        }
+    }
+
+    @Test
+    fun `different deleted spellings cannot claim the same final occurrence (#501)`() {
+        listOf("превет", "привкт", "привет").forEach { commit(it) }
+        learner.finish("привет")
+        assertEquals(0.0, model.fixCount("превет", "привет"), 0.0)
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+    }
+
+    @Test
+    fun `two replacements in one message count once even with two surviving words (#501)`() {
+        commit("коччит")
+        commit("коччит")
+        learner.finish("косячит косячит")
+        assertEquals(1.0, model.fixCount("коччит", "косячит"), 0.0)
+        assertEquals(2.0, model.wordCount("косячит"), 0.0)
+    }
+
+    @Test
+    fun `a repeated unknown typo of a Russian dictionary word becomes automatic (#498)`() {
+        // Two slips outside the usual automatic cost limit, in the shipped Russian layout.
+        val typo = "прювкт"
+        assertFalse(ru.inDictionary(typo))
+        assertTrue(ru.inDictionary("привет"))
+        assertNull(ru.correct(typo).autoCorrection)
+        repeat(2) { message ->
+            commit(typo)
+            learner.finish("привет")
+            assertEquals(message == 1, ru.trustedFix(typo, "привет"))
+            if (message == 0) assertNull(ru.correct(typo).autoCorrection)
+        }
+        assertEquals("привет", ru.correct(typo).autoCorrection)
+    }
+
+    @Test
     fun `a typo the user fixed by hand twice is corrected on its own afterwards`() {
         assertNull(ru.correct("коччит", "не").autoCorrection) // too far for the defaults
         repeat(2) {
@@ -41,7 +84,7 @@ class PersonalLearningTest {
         commit("косячит") // the typo was deleted, the word typed again with this keyboard
         learner.finish("Не косячит")
         assertEquals(setOf("косячит"), model.fixesOf("коччит"))
-        assertTrue(model.boldness > 0)
+        assertEquals("no candidate was recorded", 0.0, model.boldness, 0.0)
         assertEquals(1.0, model.wordCount("косячит"), 0.0) // counted once
     }
 
@@ -53,10 +96,47 @@ class PersonalLearningTest {
     }
 
     @Test
-    fun `a missed typo makes auto-correction bolder`() {
-        commit("неного")
-        learner.finish("немного")
-        assertTrue(model.boldness > 0)
+    fun `only a dictionary candidate actually held back can raise boldness (#502)`() {
+        ru.strength = -100.0 // deliberately keep the typo despite an available correction
+        val editor = object : TextTarget {
+            override fun setComposing(text: CharSequence) {}
+            override fun commit(text: CharSequence) {}
+            override fun finishComposing() {}
+            override fun deleteBefore(count: Int) {}
+            override fun textBefore(count: Int): CharSequence = ""
+        }
+        val session = AutocorrectSession(editor) { ru }
+        session.onCommitted = learner::onCommitted
+        for (enabled in listOf(false, true)) {
+            session.autoCorrectEnabled = enabled
+            "привкт".forEach { session.onLetter(it.toString()) }
+            session.onSpace()
+            session.autoCorrectEnabled = !enabled // the setting at commit time is what counts
+            learner.finish("привет")
+            assertEquals(enabled, model.boldness > 0)
+        }
+    }
+
+    @Test
+    fun `an edit to a different word from the held candidate is no miss (#502)`() {
+        learner.onCommitted(CommittedWord("привкт", "привкт", false, null, heldBack = setOf("привет")))
+        learner.finish("привки")
+        assertEquals(0.0, model.boldness, 0.0)
+    }
+
+    @Test
+    fun `undo removes exactly this fix's confusions even after saving (#502)`() {
+        model.learnFix("привкт", "привет")
+        val before = model.confusionFactor('е', 'к')
+        assertTrue(before < 1.0)
+        repeat(2) { model.learnFix("ккк", "еек") }
+        assertTrue(model.confusionFactor('е', 'к') < before)
+        ru.personal = PersonalModel.load("ru", buildString { model.save(this) }.reader().buffered())
+        commit("ккк", "еек", corrected = true)
+        learner.onUndone("ккк")
+        assertEquals(before, model.confusionFactor('е', 'к'), 0.0)
+        model.learnRejectedCorrection("привкт", "привет")
+        assertEquals(1.0, model.confusionFactor('е', 'к'), 0.0)
     }
 
     @Test
@@ -618,8 +698,12 @@ class PersonalLearningTest {
         }
         val session = AutocorrectSession(editor) { ru }
         session.autoCorrectEnabled = false
+        session.onCommitted = learner::onCommitted
         "привкт".forEach { session.onLetter(it.toString()) }
         session.onSpace()
         assertEquals("привкт ", editor.text.toString())
+        learner.finish("привет")
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+        assertEquals(0.0, model.boldness, 0.0)
     }
 }

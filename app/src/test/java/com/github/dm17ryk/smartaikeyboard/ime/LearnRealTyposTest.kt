@@ -48,6 +48,29 @@ class LearnRealTyposTest {
     // ------------------------------------------------------------------ edits that are not typos
 
     @Test
+    fun `a language switch cannot turn a Russian word choice into a missed typo (#500)`() {
+        var active = ru
+        val switching = FinalEditLearner { active }
+        switching.onCommitted(CommittedWord("но", "но", false, null))
+        active = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        switching.finish("не")
+        assertNotLearned("но", "не")
+        assertEquals(1.0, model.wordCount("не"), 0.0)
+        assertEquals(0.0, active.personal!!.wordCount("не"), 0.0)
+    }
+
+    @Test
+    fun `an unknown source can still be classified after switching away (#500)`() {
+        var active: Corrector? = ru
+        val switching = FinalEditLearner { active }
+        assertTrue(!ru.inDictionary("коччит"))
+        switching.onCommitted(CommittedWord("коччит", "коччит", false, null))
+        active = null
+        switching.finish("косячит")
+        assertEquals(1.0, model.fixCount("коччит", "косячит"), 0.0)
+    }
+
+    @Test
     fun `a one-letter word changed into another is not a missed typo (#475)`() {
         for ((typed, final) in listOf("т" to "и", "о" to "и", "в" to "и", "и" to "я", "е" to "к", "и" to "а")) {
             edit(typed, final, before = "я", after = "тебя")
@@ -137,7 +160,7 @@ class LearnRealTyposTest {
         edit("тв", "ты")
         assertEquals(setOf("ты"), model.fixesOf("тв"))
         assertTrue(model.confusionFactor('ы', 'в') < 1.0)
-        assertTrue(model.boldness > 0)
+        assertEquals("a dictionary swap is not a missed correction", 0.0, model.boldness, 0.0)
         assertEquals(null, fixEvents.single()["skipped"])
     }
 
@@ -146,7 +169,7 @@ class LearnRealTyposTest {
         edit("превет", "привет")
         assertEquals(setOf("привет"), model.fixesOf("превет"))
         assertEquals(1.0, model.confusionFactor('и', 'е'), 0.0) // "е" is two rows above "и"
-        assertTrue(model.boldness > 0)
+        assertEquals("no evidence the engine held back", 0.0, model.boldness, 0.0)
     }
 
     @Test
@@ -154,7 +177,7 @@ class LearnRealTyposTest {
         ru.addUserWord("коччит") // not a dictionary word: the user's own
         edit("коччит", "косячит", before = "не", after = "он")
         assertEquals(setOf("косячит"), model.fixesOf("коччит"))
-        assertTrue(model.boldness > 0)
+        assertEquals("a user word is protected", 0.0, model.boldness, 0.0)
     }
 
     // ------------------------------------------------------------------ the model's own rules
@@ -189,7 +212,10 @@ class LearnRealTyposTest {
         assertTrue(loaded.fixesOf("в").isEmpty())
         assertEquals(setOf("привет"), loaded.fixesOf("привкт"))
         assertTrue(loaded.fixesOf("толь").isEmpty()) // a word completed: dropped too (#488)
-        assertEquals(setOf("н"), loaded.fixesOf("ну")) // cannot be told from a pick: kept
+        // Even a genuine pick cannot justify replacing a two-letter word with one letter.
+        // The old count is only ranking evidence, never permission to auto-correct (#498).
+        assertTrue(!loaded.confirmedFix("ну", "н"))
+        assertNotEquals("н", c.correct("ну").autoCorrection)
         assertEquals(12.0, loaded.wordCount("привет"), 0.0)
         assertTrue(loaded.pairBonus("ну", "привет") > 0)
         assertEquals(1.5, loaded.boldness, 0.0)
@@ -199,6 +225,55 @@ class LearnRealTyposTest {
         val again = PersonalModel.load("ru", StringBuilder().also { loaded.save(it) }.toString().reader().buffered())
         assertEquals(1.0, again.confusionFactor('и', 'в'), 0.0)
         assertTrue(again.fixesOf("т").isEmpty())
+    }
+
+    @Test
+    fun `old short pairs and dictionary swaps are suggestion only even at high counts (#498)`() {
+        val pairs = listOf("ну" to "н", "ав" to "в", "ия" to "я", "е" to "не", "это" to "эту", "зоя" to "зря")
+        val saved = buildString {
+            appendLine("personal-model v1")
+            appendLine("b\t1.2")
+            pairs.forEach { (a, b) -> appendLine("f\t$a\t$b\t2.0") }
+        }
+        ru.personal = PersonalModel.load("ru", saved.reader().buffered())
+        repeat(2) {
+            for ((a, b) in pairs) {
+                assertEquals(2.0, model.fixCount(a, b), 0.0)
+                assertTrue("$a -> $b", !ru.trustedFix(a, b))
+                for (previous in listOf(null, BigramModel.START, "и")) {
+                    assertNotEquals("$previous $a", b, ru.correct(a, previous).autoCorrection?.lowercase())
+                }
+            }
+            ru.personal = PersonalModel.load("ru", buildString { model.save(this) }.reader().buffered())
+        }
+    }
+
+    @Test
+    fun `short means letters on either side in every language (#498)`() {
+        for ((lang, source, target) in listOf(Triple("en", "abe", "be"), Triple("he", "בּא", "אבא"), Triple("ru", "ав", "так"))) {
+            val m = PersonalModel(lang)
+            repeat(5) { m.learnFix(source, target) }
+            assertEquals(5.0, m.fixCount(source, target), 0.0)
+            assertTrue(!m.confirmedFix(source, target))
+        }
+    }
+
+    @Test
+    fun `a saved habit cannot override an explicitly added word (#498)`() {
+        repeat(4) { model.learnFix("коччит", "косячит") }
+        ru.addUserWord("коччит")
+        assertTrue(!ru.trustedFix("коччит", "косячит"))
+        assertEquals(null, ru.correct("коччит", "не").autoCorrection)
+    }
+
+    @Test
+    fun `halving removes only the expired target from a shared source (#498)`() {
+        val saved = "personal-model v1\nf\tпривкт\tпривет\t2.0\nf\tпривкт\tпривал\t0.5\n"
+        val m = PersonalModel.load("ru", saved.reader().buffered())
+        repeat(4999) { m.learnFix("typo$it", "word") }
+        assertEquals(1.0, m.fixCount("привкт", "привет"), 0.0)
+        assertEquals(0.0, m.fixCount("привкт", "привал"), 0.0)
+        assertEquals(setOf("привет"), m.fixesOf("привкт"))
     }
 
     @Test
@@ -222,9 +297,10 @@ class LearnRealTyposTest {
     }
 
     @Test
-    fun `a user who keeps missing typos stays bold (#475)`() {
+    fun `a user who keeps fixing missed typos stays bold (#475)`() {
         repeat(60) {
-            for (w in listOf("я", "тебя", "жду", "неного")) commit(w)
+            for (w in listOf("я", "тебя", "жду")) commit(w)
+            learner.onCommitted(CommittedWord("неного", "неного", false, null, heldBack = setOf("немного")))
             learner.finish("я тебя жду немного")
         }
         assertTrue("${model.boldness}", model.boldness > 1.0)
