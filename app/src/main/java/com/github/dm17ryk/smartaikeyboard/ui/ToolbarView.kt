@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -101,6 +102,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     internal val menuShowing get() = undo.popup.showing
     internal fun dismissMenu() = undo.hold.dismiss()
 
+    // The keyboard window has no AppCompat theme, so the AppCompat image view would only add a theme check and tinting.
+    @SuppressLint("AppCompatCustomView")
     private inner class UndoButton : ImageView(this@ToolbarView.context) {
         val popup = HoldPopup(this)
         // Holding must never turn into Undo, even when there is no action or no room for a popup.
