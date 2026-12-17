@@ -74,6 +74,18 @@
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
 
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
+    <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
+    <string name="undo_menu_more">פעולות עריכה נוספות</string>
+    <string name="separate_redo">לחצן נפרד לביצוע חוזר</string>
+    <string name="undo_menu_select_all">בחירת הכול</string>
+    <string name="undo_menu_select_word">בחירת מילה</string>
+    <string name="undo_menu_copy">העתקה</string>
+    <string name="undo_menu_cut">גזירה</string>
+    <string name="undo_menu_paste">הדבקה</string>
+    <string name="undo_menu_case">שינוי רישיות</string>
+    <string name="undo_menu_translate">תרגום</string>
+    <string name="undo_menu_rewrite">שכתוב</string>
+    <string name="undo_menu_undo_fix">ביטול התיקון</string>
     <string name="toolbar_undo_desc">ביטול</string>
     <string name="toolbar_undo_none_desc">ביטול: אין מה לבטל</string>
     <string name="toolbar_redo_desc">ביצוע מחדש</string>
@@ -457,4 +469,8 @@
     <string name="move_in_already">Typegrain הזו כבר קיבלה את המילים וההגדרות של האפליקציה הישנה, ולכן הן לא הועתקו שוב.</string>
     <string name="move_in_has_words">ב־Typegrain הזו כבר יש מילים משלה, ולכן המילים של האפליקציה הישנה לא הועתקו מעליהן. כדי להעביר אותן בכל זאת, נקו את האחסון של האפליקציה הזו בהגדרות Android, ואז הקישו על „מעבר עכשיו” באפליקציה הישנה.</string>
     <string name="move_remove_old">עכשיו הסירו את Typegrain הישנה: הקישו על „אישור”.</string>
+    <string name="clip_picture_desc">תמונה, %1$d על %2$d</string>
+    <string name="clip_picture_unsupported">האפליקציה הזו לא מקבלת תמונות</string>
+    <string name="clip_picture_copy">העתקת התמונה</string>
+    <string name="clip_picture_copy_failed">לא ניתן להעתיק את התמונה</string>
 </resources>

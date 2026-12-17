@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 class ToolbarPinsFitTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val density = context.resources.displayMetrics.density
-    private val toolbar = ToolbarView(context).apply { setPinned(Tools.DEFAULT_PINNED) }
+    private val toolbar = ToolbarView(context).apply { setSeparateRedo(true); setPinned(Tools.DEFAULT_PINNED) }
 
     private fun dp(v: Int) = (density * v).toInt()
 
