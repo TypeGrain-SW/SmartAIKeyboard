@@ -35,6 +35,12 @@ Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/
   License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 
+Proper nouns (app/src/main/assets/names/*.txt)
+  Counted from the Tatoeba sentence collection, https://tatoeba.org/: the words
+  its sentences write with a capital letter away from a sentence's start
+  (tools/make_proper_nouns.py).
+  License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
+
 Emoji data (app/src/main/assets/emoji/emoji.tsv)
   Generated from Unicode emoji-test.txt, Unicode Emoji 18.0.
   Copyright (c) 1991-2026 Unicode, Inc. License: Unicode License v3,
@@ -77,9 +83,25 @@ Key legend fonts (not in the APK; used from the phone)
   Roboto Slab and Special Elite (Apache License 2.0); Rubik, Nunito, Varela
   Round, Comfortaa, Montserrat, Arimo, Heebo, Oswald, PT Serif, Tinos, Frank
   Ruhl Libre, Cousine, JetBrains Mono, Caveat, Amatic SC, Press Start 2P,
-  Russo One and Secular One (SIL Open Font License 1.1).
+  Russo One, Secular One, EB Garamond and Marck Script (SIL Open Font
+  License 1.1).
   The list and each font's license are in LegendFont.kt and in the app's
   Settings > Open source.
+  The screenshot tests draw the skins in their own fonts from copies in
+  app/src/test/resources/skin_fonts/ (not in the APK): Oswald, Copyright 2016 The
+  Oswald Project Authors; Cousine, Copyright The Cousine Project Authors; PT Serif,
+  Copyright 2010 ParaType Ltd.; Nunito, Copyright 2014 The Nunito Project Authors;
+  EB Garamond, Copyright 2017 The EB Garamond Project Authors; Marck Script,
+  Copyright (c) 2011 Denis Masharov and Marck Fogel. All under the SIL Open Font
+  License 1.1, whose text is beside each.
+
+Key letter skeletons (app/src/main/assets/glyphs/skeletons.txt, #487)
+  The letters' centre lines, traced from Noto Sans Regular (Version 2.015) and
+  Noto Sans Hebrew Regular (Version 3.001), Copyright 2022 and 2024 The Noto
+  Project Authors, by tools/glyphs/make_skeletons.py; distributed under the
+  SIL Open Font License 1.1, whose text is in
+  app/src/main/assets/glyphs/NOTICE.txt. The Key letters styles are drawn from
+  them; the fonts themselves are not in the repository or the APK.
 
 Google ML Kit on-device Translation and Language Identification
   (com.google.mlkit:translate, com.google.mlkit:language-id)

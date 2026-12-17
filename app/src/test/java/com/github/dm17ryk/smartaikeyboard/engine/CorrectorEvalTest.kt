@@ -38,6 +38,29 @@ class CorrectorEvalTest {
     }
 
     /**
+     * The Russian typos and rare words with the personal model of a tester (#475) as it loads: learned
+     * while word swaps, completions and letters typed through the cursor counted as missed typos, so its
+     * boldness is at the cap, one-letter words are "fixed" into other ones, and letters far apart on the
+     * keyboard are learned as confusions. Printed next to the run with no personal model, with what the
+     * corrector makes of the words that model learned to replace.
+     */
+    @Test
+    fun `a polluted personal model (#475)`() {
+        val plain = evaluate("ru", Corrector.Config(), verbose = false)
+        val polluted = evaluate("ru", Corrector.Config(), verbose = false, personal = ::pollutedModel)
+        println("POLLUTED ru: fixed %.1f wrong %.1f harm %.1f; without a personal model: fixed %.1f wrong %.1f harm %.1f".format(
+            polluted.fixedPct, polluted.wrongPct, polluted.harmPct, plain.fixedPct, plain.wrongPct, plain.harmPct))
+        val ru = TestData.corrector("ru").also { it.personal = pollutedModel() }
+        val probes = listOf("т", "в", "о", "п", "ю", "е", "но", "ну", "на", "мен", "толь", "ьоль").map { typed ->
+            "$typed -> " + listOf(BigramModel.START, "и", null).joinToString("/") { ru.correct(typed, it).autoCorrection ?: "=" }
+        }
+        println("POLLUTED ru probes (after a sentence end / after \"и\" / unknown context): $probes")
+    }
+
+    /** The tester's model of #475 in the saved form, as it loads. */
+    private fun pollutedModel(): PersonalModel = PersonalModel.load("ru", POLLUTED.reader().buffered())
+
+    /**
      * Parameter sweep, run only when app/build/sweep.txt exists. Each line: `oovLogPrior alpha missCost [splitCost]`.
      * Prints one fixed/wrong/harm row per language and setting.
      */
@@ -77,17 +100,113 @@ class CorrectorEvalTest {
         }
     }
 
-    /** [previous]: the word typed before each typo and rare word; null for none. */
+    /**
+     * Word pairs of the held-out sentences typed with the space between them missed (#293), in
+     * their context (the word before them): once with both words right, once with one in-word slip
+     * in one of them. Counts the pairs put back (fixed), the ones turned into something else
+     * (wrong) and the ones left as typed (kept).
+     */
+    @Test
+    fun `glued word pairs`() {
+        val word = Regex("\\p{L}+")
+        for (lang in listOf("en", "ru", "he")) {
+            val corrector = TestData.corrector(lang)
+            val geometry = TestData.geometry(lang)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val rnd = Random(SEED)
+            val exact = Tally()
+            val slipped = Tally()
+            // The pairs with a word of two letters, counted again on their own (#384); the loop below
+            // skips one-letter words, which [oneLetterPairs] counts.
+            val shortExact = Tally()
+            val shortSlipped = Tally()
+            fun count(tally: Tally, typed: String, expected: String, previous: String) {
+                when (corrector.correct(typed, previous).autoCorrection) {
+                    expected -> tally.fixed++
+                    null -> tally.missed++
+                    else -> tally.wrong++
+                }
+            }
+            for (line in File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)) {
+                val words = word.findAll(line.lowercase()).map { it.value }.toList()
+                for (i in 0 until words.lastIndex) {
+                    val (left, right) = words[i] to words[i + 1]
+                    if (minOf(left.length, right.length) < 2 || corrector.isKnown(left + right)) continue
+                    val editLeft = rnd.nextBoolean()
+                    val slip = typo(if (editLeft) left else right, pickOp(rnd, Typos.IN_WORD_WEIGHTS), geometry, letters, rnd)
+                        ?: continue
+                    val typed = if (editLeft) slip + right else left + slip
+                    if (corrector.isKnown(typed)) continue
+                    val previous = words.getOrNull(i - 1) ?: BigramModel.START
+                    count(exact, left + right, "$left $right", previous)
+                    count(slipped, typed, "$left $right", previous)
+                    if (minOf(Corrector.letterCount(left), Corrector.letterCount(right)) <= Corrector.MAX_SHORT_HALF) {
+                        count(shortExact, left + right, "$left $right", previous)
+                        count(shortSlipped, typed, "$left $right", previous)
+                    }
+                    if (exact.total == GLUED_PAIRS) break
+                }
+                if (exact.total == GLUED_PAIRS) break
+            }
+            println("GLUED %s %d pairs: exact fixed %s wrong %s kept %s; one slip fixed %s wrong %s kept %s".format(
+                lang, exact.total, exact.pct(exact.fixed), exact.pct(exact.wrong), exact.pct(exact.missed),
+                slipped.pct(slipped.fixed), slipped.pct(slipped.wrong), slipped.pct(slipped.missed)))
+            println("GLUED %s %d with a word of two letters: exact fixed %d wrong %d; one slip fixed %d wrong %d".format(
+                lang, shortExact.total, shortExact.fixed, shortExact.wrong, shortSlipped.fixed, shortSlipped.wrong))
+            val slipFixedPct = 100.0 * slipped.fixed / slipped.total
+            assertTrue("$lang: glued pairs with a slip fixed $slipFixedPct%", slipFixedPct >= MIN_GLUED_SLIP_FIXED_PCT)
+            oneLetterPairs(lang, corrector, ::count)
+        }
+    }
+
+    /**
+     * Word pairs of the held-out sentences with a word of one letter ("в доме", "a cat"), which
+     * [`glued word pairs`] leaves out, typed with the space missed (#384): once both words right,
+     * once with one in-word slip in the longer word. Its own random numbers leave the other
+     * figures as they were.
+     */
+    private fun oneLetterPairs(lang: String, corrector: Corrector, count: (Tally, String, String, String) -> Unit) {
+        val word = Regex("\\p{L}+")
+        val geometry = TestData.geometry(lang)
+        val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+        val rnd = Random(SEED + 1)
+        val exact = Tally()
+        val slipped = Tally()
+        for (line in File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)) {
+            val words = word.findAll(line.lowercase()).map { it.value }.toList()
+            for (i in 0 until words.lastIndex) {
+                val (left, right) = words[i] to words[i + 1]
+                val (leftLetters, rightLetters) = Corrector.letterCount(left) to Corrector.letterCount(right)
+                if (minOf(leftLetters, rightLetters) != 1 || maxOf(leftLetters, rightLetters) < 2) continue
+                if (corrector.isKnown(left + right)) continue
+                val editLeft = leftLetters > rightLetters
+                val slip = typo(if (editLeft) left else right, pickOp(rnd, Typos.IN_WORD_WEIGHTS), geometry, letters, rnd)
+                    ?: continue
+                val typed = if (editLeft) slip + right else left + slip
+                if (corrector.isKnown(typed)) continue
+                val previous = words.getOrNull(i - 1) ?: BigramModel.START
+                count(exact, left + right, "$left $right", previous)
+                count(slipped, typed, "$left $right", previous)
+                if (exact.total == ONE_LETTER_PAIRS) break
+            }
+            if (exact.total == ONE_LETTER_PAIRS) break
+        }
+        println("GLUED %s %d with a word of one letter: exact fixed %d wrong %d kept %d; one slip fixed %d wrong %d kept %d".format(
+            lang, exact.total, exact.fixed, exact.wrong, exact.missed, slipped.fixed, slipped.wrong, slipped.missed))
+    }
+
+    /** [previous]: the word typed before each typo and rare word; null for none. [personal]: makes the personal model to use. */
     private fun evaluate(
         lang: String,
         config: Corrector.Config,
         verbose: Boolean,
         samples: Int = SAMPLES,
         previous: String? = null,
+        personal: (() -> PersonalModel)? = null,
     ): LangReport {
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
-        val corrector = TestData.corrector(lang, config, withContext = false)
+        val corrector = TestData.corrector(lang, config, withContext = false).also { c -> personal?.let { c.personal = it() } }
         val rnd = Random(SEED)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
         val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word)
@@ -131,7 +250,11 @@ class CorrectorEvalTest {
 
         val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
             .filter { w -> w.isNotBlank() && !corrector.isKnown(w) }.take(samples)
-        val harmed = heldout.mapNotNull { w -> corrector.correct(w, previous).autoCorrection?.let { "$w -> $it" } }
+        val changed = heldout.mapNotNull { w -> corrector.correct(w, previous).autoCorrection?.let { w to it } }
+        val harmed = changed.map { (w, it) -> "$w -> $it" }
+        // A rare word split into two, one of them of one or two letters (#384): a long word whose
+        // ending happens to be a short dictionary word.
+        val splitShort = changed.count { (_, it) -> ' ' in it && it.split(' ').any { half -> Corrector.letterCount(half) <= Corrector.MAX_SHORT_HALF } }
 
         val all = Tally().apply {
             byOp.values.forEach { fixed += it.fixed; wrong += it.wrong; missed += it.missed; top3 += it.top3; realWord += it.realWord }
@@ -147,9 +270,12 @@ class CorrectorEvalTest {
         }
         println("typos that produced another valid word (need context, skipped): ${all.realWord}")
         timesUs.sort()
-        println("SPEED: correct() avg %.2f ms, p99 %.2f ms, max %.2f ms".format(
-            timesUs.average() / 1000, timesUs[timesUs.size * 99 / 100] / 1000.0, timesUs.last() / 1000.0))
+        println("SPEED: correct() avg %.2f ms, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms".format(
+            timesUs.average() / 1000, timesUs[timesUs.size / 2] / 1000.0, timesUs[timesUs.size * 95 / 100] / 1000.0,
+            timesUs[timesUs.size * 99 / 100] / 1000.0, timesUs.last() / 1000.0))
         println("HARM: %.1f%% of valid rare words were changed".format(harmPct))
+        println("HARM SPLIT: %d of %d valid rare words split, %d with a word of one or two letters".format(
+            changed.count { ' ' in it.second }, heldout.size, splitShort))
         println("  wrong examples: " + wrongExamples.shuffled(Random(1)).take(15))
         println("  harm examples:  " + harmed.shuffled(Random(1)).take(15))
         return report
@@ -158,7 +284,13 @@ class CorrectorEvalTest {
     private companion object {
         const val SEED = 7
         const val SAMPLES = 3000
+        /** Word pairs per language in [`glued word pairs`]. */
+        const val GLUED_PAIRS = 500
+        /** Regression guard: 2026-12-14, 49% (he) to 63% (ru) of glued pairs with a slip split right. */
+        const val MIN_GLUED_SLIP_FIXED_PCT = 40.0
         const val SWEEP_SAMPLES = 700
+        /** Word pairs per language with a word of one letter ([oneLetterPairs], #384). */
+        const val ONE_LETTER_PAIRS = 300
         const val POOL_SIZE = 20000
         // Regression guards, a few points around the tuned baseline (alpha 3, oov prior 4).
         const val MIN_FIXED_PCT = 45.0
@@ -169,5 +301,22 @@ class CorrectorEvalTest {
         const val MAX_HARM_OTHER_SCRIPT_PCT = 10.0
         /** A word in another script for each language's typos to follow. */
         val OTHER_SCRIPT_BEFORE = listOf("en" to "про", "ru" to "about", "he" to "about")
+
+        /**
+         * A personal model like the tester's of #475, in the saved form: boldness at its cap; fixes
+         * that are word swaps (one-letter ones made twice, so trusted), prefix completions and two
+         * real typos; confusions the tester's model has, most of letters far apart, and two more of
+         * neighbouring keys.
+         */
+        val POLLUTED = listOf(
+            "personal-model v1",
+            "b\t1.5",
+            "f\tт\tи\t2.0", "f\tо\tи\t2.0", "f\tю\tи\t1.0", "f\tв\tи\t2.0", "f\tп\tи\t2.0", "f\tи\tа\t1.0",
+            "f\tи\tя\t1.0", "f\tе\tк\t1.0", "f\tно\tне\t1.0", "f\tну\tн\t1.0", "f\tтоль\tтолько\t6.0",
+            "f\tмен\tменя\t1.0", "f\tслад\tсладких\t3.0", "f\tакку\tаккуратно\t1.0", "f\tве\tвсе\t1.0",
+            "f\tут\tутро\t1.0", "f\tна\tнас\t1.0", "f\tпривкт\tпривет\t2.0", "f\tкоччит\tкосячит\t1.0",
+            "c\tви\t3.0", "c\tпи\t2.0", "c\tти\t2.0", "c\tюи\t1.0", "c\tои\t2.0", "c\tиа\t1.0",
+            "c\tия\t1.0", "c\tек\t1.0", "c\tто\t1.0", "c\tке\t2.0", "c\tыв\t1.0",
+        ).joinToString("\n", postfix = "\n")
     }
 }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import java.io.File
 
 /**
@@ -15,17 +16,27 @@ import java.io.File
  * installed build, it installs as an update and keeps the settings, dictionaries and models.
  */
 object ApkInstaller {
-    /** Where the APK came from: says where a failed install is reported. */
-    enum class Channel { DEV, RELEASE }
+    /**
+     * Where the APK came from: says where a failed install is reported. [MOVE] is the new application
+     * id's app, which the bridge installs beside itself (#456).
+     */
+    enum class Channel { DEV, RELEASE, MOVE }
 
     const val EXTRA_CHANNEL = "update_channel"
 
-    fun install(context: Context, apk: File, channel: Channel) {
+    /**
+     * Installs [apk] as [packageName]: this app (an update), or for [Channel.MOVE] the new app. Android
+     * refuses an APK of another package, so an update can never install a different app.
+     */
+    fun install(context: Context, apk: File, channel: Channel, packageName: String = context.packageName) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            // After the first update made by this app, later ones install without a prompt.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            setAppPackageName(packageName)
+            // After the first update made by this app, later ones install without a prompt. A new app
+            // (the move) always asks.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && channel != Channel.MOVE) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
@@ -46,6 +57,10 @@ class InstallResultReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else if (intent.getStringExtra(ApkInstaller.EXTRA_CHANNEL) == ApkInstaller.Channel.MOVE.name) {
+            // The new app (#456): installed, the bridge hands it the backup when Settings is on the screen.
+            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+            AppMove.installResult(context, success = status == PackageInstaller.STATUS_SUCCESS, message = message)
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
             if (intent.getStringExtra(ApkInstaller.EXTRA_CHANNEL) == ApkInstaller.Channel.RELEASE.name) {

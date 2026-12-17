@@ -141,9 +141,9 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
      */
     private var lastSeen: String? = null
     /**
-     * The copy whose card the user deleted or cleared, in the same form as [lastSeen] (its time and
-     * length, never its text), so the toolbar chip does not offer it again after the keyboard restarts
-     * ([ClipChip.offered]). Null when there is none.
+     * The copy whose card the user deleted or cleared, or that was pasted from the toolbar chip or its
+     * card (#405), in the same form as [lastSeen] (its time and length, never its text), so the chip
+     * does not offer it again after the keyboard restarts ([ClipChip.offered]). Null when there is none.
      */
     private var dismissed: String? = null
 

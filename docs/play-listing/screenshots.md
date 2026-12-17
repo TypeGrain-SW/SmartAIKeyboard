@@ -93,5 +93,5 @@ Good alternates: `keyboard/tool_row/phone_light.png` (one-tap tools on the bar),
 | Asset | Rule | Status |
 |---|---|---|
 | App icon | 512 x 512, 32-bit PNG | Ready: `docs/brand/logos/google-play-icon-512.png` (Sky). |
-| Feature graphic | 1024 x 500, JPEG or 24-bit PNG without alpha; required | **Missing.** `docs/brand/social/typegrain-social-preview.png` is 2:1, not 1024 x 500. It also shows the earlier mark and says "OPEN SOURCE", while the licence is source-available, noncommercial. It needs new art. |
+| Feature graphic | 1024 x 500, JPEG or 24-bit PNG without alpha; required | **Missing.** `docs/brand/social/typegrain-social-preview.png` is 2:1, not 1024 x 500. It also shows the earlier mark (its label says "SOURCE AVAILABLE" since #316). It needs new art. |
 | Promo video | Optional, a YouTube link | None. |

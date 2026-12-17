@@ -67,10 +67,21 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
 | Keyboard: open tool row (#289) | phone | right to left |
+| Keyboard: open tool row with five narrower pins, Clipboard last (#463) | split screen; phone | light, dark; large font, largest font |
+| Keyboard: clipboard panel with three cards, one pinned, and the ABC key (#462) | phone | light, dark, right to left, largest font |
+| Keyboard: the same clipboard panel on a picture theme (Sunset): ABC is drawn with the function keys' palette (the harness draws no picture, so the glass shows no picture through it; AbcButtonTest checks it is see-through) (#462) | phone | light |
+| Keyboard: the same clipboard panel with mechanical SA keycaps: ABC takes the keys' shape (#462) | phone | light |
+| Keyboard: emoji panel, its bar with the ABC key (#462) | phone | right to left, largest font |
 | Keyboard (Hebrew): the strip offering the text forms of 🙂 | phone | right to left |
 | Keyboard: both sides of every gallery theme, Light mode above Dark mode (#311), `keyboard/theme_sides/phone_<theme id>` | phone | light |
+| Keyboard: each Key letters style (Dial, Blade, Block, Circuit, Organic) on the English, Russian and Hebrew letters, the light side with small letters above the dark side with capitals (#487), `keyboard/letter_styles/phone_<style>_<language>` | phone | light |
+| Settings: Keys & look's Key letters cards, Dial picked, with the live keyboard (#487), `settings/keys_letters/` | phone | light, dark, right to left |
+| Keyboard: each skin (Space mission, Hazard lab, Industrial) whole, with its key colors, decorations, deck and font, on the English, Russian and Hebrew letters (#494), `keyboard/skins/phone_<skin>_<language>` | phone | dark |
+| Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
+| Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
 | Settings home | all 7 | light, dark, right to left, large font |
+| Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |
 | Settings: first-run step "Help make Typegrain better" | phone, phone turned, small tablet, large tablet turned | light, dark, right to left |
 | Settings: "Send crash reports automatically" pointed out (its Turn it on) | phone | light, dark |

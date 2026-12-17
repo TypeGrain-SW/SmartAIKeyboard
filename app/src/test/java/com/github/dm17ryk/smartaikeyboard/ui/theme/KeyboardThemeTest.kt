@@ -66,7 +66,7 @@ class KeyboardThemeTest {
             accentKeys = true, glowLegends = true, lights = LightEffect.RIPPLE, lightPct = 55,
             autoCaps = false, doubleSpacePeriod = false, spaceCursor = false,
             mechanical = true, case = KeyboardCase.ALUMINIUM, hapticPct = 35, releaseHaptic = false,
-            spaceHapticOwn = true, spaceHapticPct = 15, cursorTicks = false, deleteTicks = false, entrance = false)
+            spaceHapticOwn = true, spaceHapticPct = 15, cursorTicks = false, deleteTicks = false, fasterDelete = false, entrance = false)
         assertEquals(style, KeyboardStyle.fromMap(style.toMap()))
         assertTrue("the entrance animation is on by default", KeyboardStyle.fromMap(emptyMap()).entrance)
         val vintage = style.copy(shape = KeyShape.ANTIQUE, case = KeyboardCase.WOOD, font = LegendFont.TYPEWRITER, lights = LightEffect.WHITE)
@@ -133,6 +133,29 @@ class KeyboardThemeTest {
         assertEquals(false, loaded.spaceHapticOwn)
         assertEquals(true, loaded.cursorTicks)
         assertEquals(true, loaded.deleteTicks)
+        assertEquals("faster delete is on by default (#407)", true, loaded.fasterDelete)
+    }
+
+    @Test
+    fun `the long-press time is 300 ms by default, also for settings saved before it (#39)`() {
+        assertEquals(300, KeyboardStyle().longPressMs)
+        assertEquals(300, KeyboardStyle.fromMap(emptyMap()).longPressMs)
+        assertEquals(300, KeyboardStyle.fromMap(mapOf(KeyboardStyle.LONG_PRESS to "soon")).longPressMs)
+        assertEquals(150..800, KeyboardStyle.LONG_PRESS_RANGE)
+        assertEquals(50, KeyboardStyle.LONG_PRESS_STEP)
+    }
+
+    @Test
+    fun `the long-press time is saved, and a stored one off the slider goes to its nearest step (#39)`() {
+        val style = KeyboardStyle(longPressMs = 550)
+        assertEquals(style, KeyboardStyle.fromMap(style.toMap()))
+        fun loaded(raw: String) = KeyboardStyle.fromMap(mapOf(KeyboardStyle.LONG_PRESS to raw)).longPressMs
+        assertEquals(150, loaded("20"))
+        assertEquals(800, loaded("5000"))
+        assertEquals(300, loaded("310"))
+        assertEquals(350, loaded("330"))
+        // Every value the slider can stop at survives as it is.
+        for (ms in KeyboardStyle.LONG_PRESS_RANGE step KeyboardStyle.LONG_PRESS_STEP) assertEquals(ms, loaded("$ms"))
     }
 
     @Test
@@ -197,11 +220,93 @@ class KeyboardThemeTest {
     }
 
     @Test
-    fun `typewriter keys keep their own round look whatever the sliders say`() {
-        val style = KeyboardStyle(shape = KeyShape.TYPEWRITER, cornerPct = 0, depthPct = 100)
-        assertFalse(style.shapeAdjustable)
-        assertEquals(KeyShape.TYPEWRITER.cornerRatio, style.cornerRatio, 1e-6f)
-        assertEquals(KeyShape.TYPEWRITER.depthDp, style.depthDp, 1e-6f)
+    fun `round keys take the corner and 3D height sliders, and reset to their own look (#434)`() {
+        for (shape in listOf(KeyShape.TYPEWRITER, KeyShape.ANTIQUE)) {
+            val own = KeyboardStyle(shape = shape)
+            assertEquals(shape.cornerRatio, own.cornerRatio, 1e-6f)
+            assertEquals(shape.depthDp, own.depthDp, 1e-6f)
+            assertEquals("$shape is fully round by its own", 100, own.cornerSliderPct)
+            assertFalse("a fully round cap has no corner for a symbol", own.cornerHints)
+            assertFalse(own.hintOnTop)
+
+            val tuned = own.copy(cornerPct = 30, depthPct = 90)
+            assertEquals(0.15f, tuned.cornerRatio, 1e-6f)
+            assertEquals(9f, tuned.depthDp, 1e-6f)
+            assertTrue("a rounded square has corners for the symbols", tuned.cornerHints)
+            assertFalse(tuned.hintOnTop)
+            assertEquals(tuned, KeyboardStyle.fromMap(tuned.toMap()))
+            // "Reset to the shape's own" and choosing the shape again bring back its look.
+            assertEquals(own, tuned.copy(cornerPct = KeyboardStyle.OWN, depthPct = KeyboardStyle.OWN))
+            assertEquals(own, tuned.withShape(shape))
+        }
+        assertTrue(KeyboardStyle(shape = KeyShape.PILL).cornerHints)
+    }
+
+    @Test
+    fun `the rim is the theme's own by default, also for settings saved before the choice (#435)`() {
+        assertEquals(RimColor.THEME, KeyboardStyle().rimColor)
+        assertEquals(RimFinish.THEME, KeyboardStyle().rimFinish)
+        val walnut = Themes.byId("walnut_brass")
+        val vintage = KeyboardStyle().withTheme(walnut)
+        assertEquals(walnut.metal, vintage.metal)
+        // What an older version saved: no rim keys at all.
+        val old = KeyboardStyle.fromMap(vintage.toMap() - KeyboardStyle.RIM_COLOR - KeyboardStyle.RIM_FINISH)
+        assertEquals(vintage, old)
+        assertEquals(walnut.metal, old.metal)
+        val broken = KeyboardStyle.fromMap(mapOf(KeyboardStyle.RIM_COLOR to "UNOBTAINIUM", KeyboardStyle.RIM_FINISH to "rusty"))
+        assertEquals(RimColor.THEME, broken.rimColor)
+        assertEquals(RimFinish.THEME, broken.rimFinish)
+    }
+
+    @Test
+    fun `every rim color and finish is stored and loaded, and a chosen metal replaces the theme's (#435)`() {
+        val vintage = KeyboardStyle().withTheme(Themes.byId("walnut_brass"))
+        for (c in RimColor.entries) for (f in RimFinish.entries) {
+            val style = vintage.copy(rimColor = c, rimFinish = f)
+            assertEquals("$c $f", style, KeyboardStyle.fromMap(style.toMap()))
+            assertEquals(c.metal ?: vintage.theme.metal, style.metal)
+        }
+        assertEquals(Metal.GOLD, vintage.copy(rimColor = RimColor.GOLD).metal)
+        assertEquals(Metal.CHROME, vintage.copy(rimColor = RimColor.SILVER).metal)
+        // Another round shape keeps the chosen rim; a theme with its own keys brings its own rim back.
+        val gold = vintage.copy(rimColor = RimColor.GOLD, rimFinish = RimFinish.WORN)
+        assertEquals(RimColor.GOLD, gold.withShape(KeyShape.TYPEWRITER).rimColor)
+        assertEquals(RimFinish.WORN, gold.withShape(KeyShape.TYPEWRITER).rimFinish)
+        val reskinned = gold.withTheme(Themes.byId("walnut_brass"))
+        assertEquals(RimColor.THEME, reskinned.rimColor)
+        assertEquals(RimFinish.THEME, reskinned.rimFinish)
+        assertTrue("the picker offers at least the asked metals", RimColor.entries.size >= 8)
+    }
+
+    @Test
+    fun `the theme's own finish draws the metal as it always was, the others change it (#435)`() {
+        for (m in Metal.entries) {
+            assertEquals(listOf(m.light, m.mid, m.dark), RimPainter.shades(m, RimFinish.THEME).toList())
+            for (f in RimFinish.entries - RimFinish.THEME) {
+                assertTrue("$m $f", RimPainter.shades(m, f).toList() != listOf(m.light, m.mid, m.dark))
+            }
+            // Worn metal is duller and darker than polished.
+            val worn = RimPainter.shades(m, RimFinish.WORN)
+            assertTrue("$m worn shadow", luminance(worn[2]) <= luminance(m.dark))
+            assertTrue("$m worn highlight", luminance(worn[0]) <= luminance(m.light))
+        }
+    }
+
+    @Test
+    fun `legends on round keys sit on an opaque face, so no rim color or finish shows under them (#435)`() {
+        // The legend is drawn on the face inside the rim, never on the metal. The face is opaque, so
+        // the rim's color and finish cannot change what the legend is read against. That holds for the
+        // see-through glass keys of a background (#163) too: on a round key their face is the solid glass color.
+        val glass = Backdrop.BUILT_IN.map(BackdropKeys::forBackdrop) +
+            listOf(0, 50, 85).map { BackdropKeys.forPhoto(0xFF808080.toInt(), it) }
+        assertTrue("the backgrounds' keys are glass", glass.all { it.letter.glass })
+        assertTrue("and see-through", glass.any { (it.letter.top ushr 24) < 0xFF })
+        for (t in ThemeSides.EVERY_SIDE + glass) for (p in listOf(t.letter, t.function, t.accent)) {
+            val face = p.rimmedFace(0f)
+            assertEquals("${t.id}: the round key's face is opaque", 0xFF, face ushr 24)
+            val ratio = contrast(p.legend, face)
+            assertTrue("${t.id}: legend contrast $ratio on the face", ratio >= MIN_CONTRAST)
+        }
     }
 
     @Test

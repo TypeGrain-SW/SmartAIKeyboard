@@ -33,7 +33,10 @@ enum class ClipAction {
 object ClipHistory {
     /** Unpinned copies kept at most; the oldest go first. */
     const val MAX_UNPINNED = 30
-    /** Longer copies are left out of the history (the toolbar chip still offers them). */
+    /**
+     * Longer copies are left out of the history; the toolbar chip then offers them only while the
+     * history is off ([ClipChip.fits]), so it never offers a copy the panel has no card for (#405).
+     */
     const val MAX_CHARS = 20_000
 
     fun add(items: List<ClipItem>, text: String, at: Long): List<ClipItem> {
@@ -69,7 +72,7 @@ object ClipHistory {
      * seen before would be to save something taken from its text, which for a private copy could give
      * a short password back. So on those phones the history keeps only copies reported live
      * ([copied]), timed now, and saves nothing for the others: a copy made while the keyboard was
-     * hidden does not join the history there (the toolbar chip still offers it).
+     * hidden does not join the history there (the toolbar chip still offers it, until it is pasted).
      */
     fun action(timed: Boolean, copied: Boolean, keepable: Boolean): ClipAction = when {
         timed -> if (keepable) ClipAction.RECORD else ClipAction.MARK_SEEN

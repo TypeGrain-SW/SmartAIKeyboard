@@ -7,11 +7,37 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets later self-updates install without a confirmation prompt. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- The move to the new application id (#456): the new app asks, with Android's own dialog, to
+         remove the old one once everything moved. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- The other side of the move (the old id in the new app, the new id in the bridge): its signing
+         certificate is checked, and the new app asks whether the old one is still installed. -->
+    <queries>
+        <package android:name="${movePeerId}" />
+    </queries>
 
     <application>
         <receiver
             android:name="com.github.dm17ryk.smartaikeyboard.update.InstallResultReceiver"
             android:exported="false" />
+
+        <!-- The bridge hands its backup to the new app through this provider (#456): one file, read
+             only by the app it grants it to. -->
+        <provider
+            android:name="com.github.dm17ryk.smartaikeyboard.move.MoveFileProvider"
+            android:authorities="${applicationId}.move"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- The new app takes the bridge's backup here. Exported, as the bridge is another app; it takes
+             a backup only from the old id signed with a pinned certificate (AppMove.checkSender). -->
+        <activity
+            android:name="com.github.dm17ryk.smartaikeyboard.move.MoveInActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 
 </manifest>

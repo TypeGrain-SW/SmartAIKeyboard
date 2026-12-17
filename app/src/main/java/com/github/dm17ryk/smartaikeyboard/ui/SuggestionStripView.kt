@@ -19,6 +19,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [phrase]: [text] finishes a common phrase (#140) rather than being a spelling of the typed word.
      * [emoji]: [text] is an emoji found for the code being typed (":rose", #42).
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
+     * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
      */
     data class Item(
         val text: String,
@@ -27,6 +28,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val phrase: Boolean = false,
         val emoji: Boolean = false,
         val replaces: String? = null,
+        val atCursor: Boolean = false,
     )
 
     var onPick: (Item) -> Unit = {}
@@ -88,14 +90,21 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     /** Colors from the keyboard theme: the strip sits on the keyboard deck, the space-bar pick is an accent pill. */
-    fun applyTheme(theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme) {
-        setBackgroundColor(theme.deck)
+    fun applyTheme(
+        theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme,
+        /** A skin's frame round the strip (#478); null for none. */
+        frame: com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame? = null,
+    ) {
+        if (frame == null) setBackgroundColor(theme.deck)
+        else background = com.github.dm17ryk.smartaikeyboard.ui.theme.skins.StripFrameDrawable(theme.deck, frame, resources.displayMetrics.density)
         text = theme.stripText
         status = theme.hint
         accent = theme.accent.top
         accentText = theme.accent.legend
-        dividers.forEach { it.setBackgroundColor(theme.letter.side) }
-        emojiDivider.setBackgroundColor(theme.letter.side)
+        // A skin may draw them in a color of its own (#494).
+        val divider = if (theme.stripDivider != 0) theme.stripDivider else theme.letter.side
+        dividers.forEach { it.setBackgroundColor(divider) }
+        emojiDivider.setBackgroundColor(divider)
         show(lastItems)
     }
 

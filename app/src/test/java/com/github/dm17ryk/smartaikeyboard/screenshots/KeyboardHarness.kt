@@ -15,6 +15,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.ClipHistory
+import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
+import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.PictureInbox
@@ -100,6 +103,7 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
             serviceController?.let { c -> { c.destroy(); Unit } },
             windowController?.let { c -> { c.close() } },
             { idle() },
+            if (clipStoreSet) ({ resetClipStore(); clipStoreSet = false }) else null,
         )
         var failure: Throwable? = null
         for (step in steps) {
@@ -113,6 +117,24 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         windowController = null
         inputStarted = false
         failure?.let { throw it }
+    }
+
+    /**
+     * The system destroys the keyboard while its field is still open (#400). The framework's onDestroy
+     * then ends the field itself: onFinishInputView, then onFinishInput, inside onDestroy. It does so only
+     * when its own flags say the field and its view were started; doStartInput and showWindow set them on
+     * a phone, but the harness calls onStartInput and onStartInputView itself, so they are set here.
+     */
+    fun destroyInField() {
+        val controller = serviceController ?: error("start the keyboard first")
+        listOf("mInputStarted", "mInputViewStarted").forEach { name ->
+            android.inputmethodservice.InputMethodService::class.java.getDeclaredField(name)
+                .apply { isAccessible = true }.setBoolean(service, true)
+        }
+        // Ended by the destroy, as on a phone: close must not end it again, nor destroy twice.
+        inputStarted = false
+        serviceController = null
+        controller.destroy()
     }
 
     /**
@@ -219,6 +241,31 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         grid.performClick()
         idle()
     }
+
+    /**
+     * The clipboard panel (#22) with [clips] as its cards, newest first; the first [pinned] of them are
+     * pinned. The history is the app's own singleton: it is started afresh here and again in [close], so
+     * no other test sees these cards.
+     */
+    fun openClipboard(clips: List<String>, pinned: Int = 0) {
+        resetClipStore()
+        clipStoreSet = true
+        val now = System.currentTimeMillis()
+        ClipStore.update(service) { _ ->
+            var items = emptyList<ClipItem>()
+            // Added oldest first, so the first of [clips] is the newest card.
+            clips.asReversed().forEachIndexed { i, text -> items = ClipHistory.add(items, text, now - (clips.size - i) * 1000L) }
+            clips.take(pinned).fold(items) { acc, text -> ClipHistory.setPin(acc, text, true, now) }
+        }
+        useTool(Tool.CLIPBOARD)
+    }
+
+    /** Clears the clipboard history object the app keeps between tests (it outlives a service). */
+    private fun resetClipStore() {
+        ClipStore::class.java.getDeclaredField("book").apply { isAccessible = true }.set(null, null)
+    }
+
+    private var clipStoreSet = false
 
     /** A tool, as its tile or toolbar button does it. */
     fun useTool(tool: Tool) {

@@ -43,6 +43,18 @@ object SettingsReset {
      */
     const val RELEASE_UPDATES_FILE = "release_updates"
 
+    /** Its Beta versions switch (UpdatePrefs.betas): the move to the new application id takes it along (#456). */
+    const val RELEASE_UPDATES_BETAS = "betas"
+
+    /**
+     * The move to the new application id's file (#456, MovePrefs.FILE): named here for the same
+     * reason, the move is not in the Play build.
+     */
+    const val APP_MOVE_FILE = "app_move"
+
+    /** The folder under files/ of the move's backup (AppMove.MOVE_DIR), left out of Android's backup. */
+    const val APP_MOVE_DIR = "move"
+
     /** What Restore defaults does to one SharedPreferences file. */
     sealed interface Policy {
         /** The keys, out of the [keys] stored now, that are removed so that they read their defaults. */
@@ -99,6 +111,7 @@ object SettingsReset {
         ArtChoices.FILE to Reset(keepPrefixes = setOf(ArtChoices.WIDTH_PREFIX, ArtChoices.CODE_PREFIX)),
         AppLanguages.FILE to Keep("the language last used in each app"),
         EmojiPrefs.FILE to Keep("recent emoji and the skin tone chosen for each"),
+        NeverSuggest.FILE to Keep("the user's Never suggest words (#45): their own list, not a setting"),
         LongPressPicks.FILE to Keep("how often each long-press option was picked (#120): learned, cleared by Forget everything learned"),
         ModelStore.PREFS to Keep("which models are downloaded and checked"),
         DebugPrefs.FILE to Keep("debug mode and its token, a tester's tools set on the Debug page"),
@@ -110,6 +123,7 @@ object SettingsReset {
         FirstRunPrefs.FILE to Keep("whether the first-run help step was already shown (#260)"),
         FeedbackPrefs.FILE to Keep("the feedback form's random id, the relay's per-phone daily limit key (#278)"),
         RELEASE_UPDATES_FILE to Keep("the release updates' last check and version found, and Beta versions: which builds this phone takes (#335)"),
+        APP_MOVE_FILE to Keep("where the move to the new application id stands (#456): not a setting"),
     )
 
     /** Puts every setting back to its default and keeps everything else (see [files]). */

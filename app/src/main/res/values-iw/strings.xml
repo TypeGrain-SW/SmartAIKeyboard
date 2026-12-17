@@ -2,7 +2,7 @@
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
      emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335),
-     Backup and restore (#58) and resizing (#25) are translated so far; every
+     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far; every
      other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
@@ -26,7 +26,6 @@
     <string name="help_us_turn_on_note">מראה לכם את המתג בהגדרות. שום דבר לא נשלח עד שתקישו על המתג ותסכימו.</string>
     <string name="help_us_already_on">דוחות הקריסה מופעלים. תודה!</string>
     <string name="help_us_feedback_section">ספרו לנו מה אתם חושבים</string>
-    <string name="help_us_feedback_note">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. אלה נפתחים ב-GitHub ודורשים חשבון GitHub.</string>
 
     <string name="feedback_bug">דיווח על באג</string>
     <string name="feedback_bug_desc">משהו לא עובד כמו שצריך: טופס הבאג, עם הגרסה והטלפון כבר ממולאים</string>
@@ -36,6 +35,18 @@
     <string name="feedback_idea_desc">פתיחת דיון ב-Ideas</string>
     <string name="feedback_question">שאילת שאלה</string>
     <string name="feedback_question_desc">פתיחת דיון ב-Q&amp;A</string>
+
+    <!-- ABC on the panels shown in place of the keys (#462) -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">חזרה לאותיות</string>
+
+    <!-- The tools panel's note and pins (#463) -->
+    <string name="tools_how_to">הקישו על כלי כדי להשתמש בו. געו בו והחזיקו כדי להצמיד אותו לסרגל הכלים או להסיר אותו ממנו.</string>
+    <string name="tools_bar_full">אין מקום בסרגל הכלים: הסירו ממנו קודם כלי (געו בו והחזיקו).</string>
+    <string name="tools_on_bar">הכלי „%1$s” נמצא עכשיו בסרגל הכלים.</string>
+    <string name="tools_off_bar">הכלי „%1$s” הוסר מסרגל הכלים.</string>
+    <string name="tools_pinned_left_out">הכלי „%1$s” מוצמד, אבל החלון הזה צר מכדי להציג אותו בסרגל הכלים, ולכן הוא כאן, ב„כל הכלים”.</string>
+    <string name="tools_tile_left_out">%1$s, מוצמד; החלון צר מכדי להציג אותו בסרגל הכלים</string>
 
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
@@ -70,6 +81,8 @@
 
     <!-- טופס המשוב (#278), בגרסאות עם crash relay: לא צריך חשבון GitHub -->
     <string name="feedback_rows_note_form">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. לא צריך חשבון GitHub: ההודעה מגיעה ישירות ובפרטיות למפתח.</string>
+    <!-- אותה הערה בגרסאות בלי crash relay (#432): רק שם השורות נפתחות ב-GitHub -->
+    <string name="feedback_rows_note_github">דווחו על באג, בקשו תכונה, שתפו רעיון או שאלו שאלה. אלה נפתחים ב-GitHub ודורשים חשבון GitHub.</string>
     <string name="feedback_bug_desc_form">משהו לא עובד כמו שצריך: ספרו למפתח, בפרטיות</string>
     <string name="feedback_idea_desc_form">רעיון ל-Typegrain, נשלח בפרטיות</string>
     <string name="feedback_question_desc_form">שאלו את המפתח, בפרטיות</string>
@@ -143,12 +156,17 @@
     <string name="comma_key_switch">מקש פסיק</string>
     <string name="period_key_switch">מקש נקודה</string>
     <string name="space_keys_note">כשמכבים אחד מהם, מקש הרווח מתרחב ותופס את מקומו. הפסיק והנקודה נשארים בעמוד 123, יחד עם הסימנים שבלחיצה ארוכה עליהם.</string>
+    <string name="auto_space_section">רווח אוטומטי</string>
+    <string name="auto_space_comma">אחרי פסיק, סימן קריאה וסימן שאלה</string>
+    <string name="auto_space_period">אחרי נקודה</string>
+    <string name="auto_space_pick">אחרי בחירת הצעה</string>
+    <string name="auto_space_note">אחרי סימן פיסוק הרווח נוסף יחד עם האות הבאה, כך שמספרים כמו 3.5 או 1,000 נשארים שלמים; נקודה־פסיק מתנהגת כמו פסיק. כשהנקודה מופעלת, גם כתובת אתר שמוקלדת בהודעה תקבל רווח. כשהמתג האחרון כבוי, מילה שנבחרה נכנסת בלי רווח, מוכנה לפסיק או לנקודה. בשדות של סיסמאות, דוא״ל וקישורים לא נוסף רווח.</string>
     <string name="resize_height_slider">גובה המקלדת</string>
     <string name="responsive_keys_switch">מקשים לפי הגובה</string>
     <string name="responsive_keys_note">מופעל: המקשים גדלים וקטנים יחד עם גובה המקלדת; מעל 100% גם האותיות והסמלים גדלים, ובמסך רחב המקשים נעשים רחבים יותר. כבוי: המקשים שומרים על גודלם, ובמקלדת גבוהה יותר נשאר מקום מתחתיהם; במקלדת נמוכה יותר הם עדיין קטנים. כדי לשנות את הגובה תוך כדי הקלדה, גררו את הנקודות שבצד שמאל של סרגל הכלים.</string>
     <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
     <string name="low_vision_switch">מקשים גדולים לראייה ירודה</string>
-    <string name="low_vision_note">פריסה עם מקשים גדולים ורחבים יותר ואותיות גדולות, לקריאה קלה: ארבע שורות של פחות מקשים. קובע את הגובה, את \"מקשים לפי הגובה\" ואת גודל האותיות שלמטה; בכיבוי הם חוזרים למה שהיו, חוץ מאלה ששיניתם בינתיים. רק בטלפון במצב אנכי; בסיבוב או בטאבלט נשארת הפריסה הרגילה.</string>
+    <string name="low_vision_switch_note">פריסה עם מקשים גדולים ורחבים יותר ואותיות גדולות, לקריאה קלה: ארבע שורות של פחות מקשים. קובע את הגובה, את \"מקשים לפי הגובה\" ואת גודל האותיות שלמטה; בכיבוי הם חוזרים למה שהיו, חוץ מאלה ששיניתם בינתיים. רק בטלפון במצב אנכי; בסיבוב או בטאבלט נשארת הפריסה הרגילה.</string>
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">שורת ספרות</string>
     <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
@@ -162,6 +180,25 @@
     <string name="long_press_by_use">הבחירה הנפוצה ראשונה בלחיצה ארוכה</string>
     <string name="long_press_by_use_note">בלחיצה ארוכה, האות או הסימן שאתם בוחרים בהם הכי הרבה במקש הזה מופיעים ממש מעל האצבע, אחרי שבחרתם בהם פעמיים. הספירה נעשית רק בטלפון הזה, ולעולם לא בגלישה בסתר, בשדות פרטיים או כשהלמידה מההקלדה כבויה. היא נמחקת יחד עם כל מה שנלמד, בדף מילון ולמידה. כבוי: כל מקש שומר על הסדר הרגיל שלו.</string>
 
+    <!-- משך לחיצה ארוכה (#39), בדף Typing -->
+    <string name="long_press_time">משך לחיצה ארוכה</string>
+    <string name="long_press_time_unit">אלפיות שנייה</string>
+    <string name="long_press_time_note">כמה זמן להחזיק מקש עד שיופיעו התווים הנוספים שלו, ועד שמקש רווח מוחזק יתחיל להזיז את הסמן. קצר יותר: הם מופיעים מהר יותר. ארוך יותר: פחות נפתחים בטעות. הרגיל: 300 אלפיות שנייה.</string>
+
+    <!-- מקש המטבע בעמוד 123 (#41), בדף Typing -->
+    <string name="currency_key_section">מקש מטבע</string>
+    <string name="currency_key_automatic">אוטומטי</string>
+    <string name="currency_key_fixed">סימן קבוע</string>
+    <string name="currency_key_automatic_note">השפה שבה מקלידים בוחרת את הסימן: המטבע של האזור שהוגדר בטלפון לשפה הזו, ואם אין כזה, של המקום שבו מדברים בה הכי הרבה. עכשיו: %1$s.</string>
+    <string name="currency_key_fixed_note">המקש מציג את הסימן שנבחר למטה, בכל שפה.</string>
+    <string name="currency_key_note">מקש המטבע נמצא בעמוד 123, בין # ל־_. לחיצה ארוכה עליו מציגה את שאר סימני המטבע.</string>
+
+    <!-- שמות באות גדולה (#370), בדף Typing -->
+    <string name="capitalize_names">אות גדולה בשמות</string>
+    <string name="capitalize_names_note">בשפות עם אותיות גדולות, כמו אנגלית ורוסית, שמות שהוקלדו באותיות קטנות מקבלים אות ראשונה גדולה: ארצות, ערים, חברות, אנשים. מילה שהיא גם מילה רגילה, כמו turkey, רק מוצעת מעל המקשים. לחצו על מחיקה מיד אחרי כדי להשאיר מילה באותיות קטנות; המקלדת תזכור זאת.</string>
+    <string name="faster_delete">מחיקה מואצת בהחזקה</string>
+    <string name="faster_delete_note">החזיקו את מקש המחיקה: הוא מוחק אותיות, אחר כך מילים שלמות, ואחר כך משפטים. כבוי: אותיות בלבד. החליקו מהמקש שמאלה כדי לבחור מילים, או למעלה כדי לבחור משפטים.</string>
+
     <!-- יומני הקלדה דרך שירות דיווחי הקריסות (#336) -->
     <string name="logs_section">יומני הקלדה</string>
     <string name="logs_intro">עזרו למקלדת ללמוד מהקלדה אמיתית. היומנים האלה נשלחים למפתח פעם ביום דרך שירות דיווחי הקריסות, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, תחת מזהה התקנה אקראי, לעולם לא תחת השם או מספר הטלפון שלכם. שני המתגים כבויים עד שתפעילו אותם.</string>
@@ -171,15 +208,25 @@
     <string name="logs_stats_consent_title">לשלוח סטטיסטיקת הקלדה אנונימית?</string>
     <string name="logs_stats_consent_text">Typegrain שומרת יומן של אופן ההקלדה שלכם ושולחת אותו למפתח פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, דרך שירות דיווחי הקריסות של המפתח, תחת מזהה התקנה אקראי.\n\nשום מילה או טקסט לא יוצאים מהטלפון, רק תזמוני מקשים, מיקומי מגע ומספר תיקונים. לכל מקש: האם זו אות, רווח או מקש אחר, איפה וכמה זמן נגעתם, באיזו שורה הוא, אבל לעולם לא איזו אות. לכל תיקון או ביטול: הסוג שלו, המקום במילה ואורך המילה. שדות סיסמה ומצב גלישה בסתר לא נרשמים לעולם.\n\nכיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="logs_words_switch">לשלוח גם מילים שתוקנו</string>
-    <string name="logs_words_note">מוסיף את המילה שהקלדתם ואת מה שהיא הפכה אליו, רק כשהמקלדת תיקנה אותה או שביטלתם את התיקון, ועד שלוש מילים אחרות שהיא שקלה לתיקון; רק מילים נפוצות מהמילון. כבוי עד שתפעילו אותו; כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
+    <string name="logs_words_note">מוסיף מילים רק בארבעה מקרים: המקלדת תיקנה מילה, ביטלתם תיקון, מאוחר יותר החזרתם מילה לקדמותה או תיקנתם אותה בעצמכם, או שבחרתם הצעה. תיקון מוסיף גם עד שלוש מילים שהמקלדת שקלה, בדרך כלל כולל זו שבחרה. רק מילים נפוצות מהמילון; אם באחת המילים של אותו מקרה, מלבד אלה שהמקלדת רק שקלה, יש אות גדולה, כל המילים של אותו מקרה נשלחות רק כאורך שלהן. כבוי עד שתפעילו אותו; כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="logs_words_consent_title">לשלוח גם מילים שתוקנו?</string>
-    <string name="logs_words_consent_text">זה עוזר הכי הרבה: לפיהם סקריפט ניפוי המנוע מוצא אילו שגיאות הקלדה המקלדת תיקנה ואיפה טעתה.\n\nבנוסף לסטטיסטיקת ההקלדה האנונימית, היומנים יכילו את המילה שהקלדתם ואת מה שהיא הפכה אליו, רק כשהמקלדת תיקנה אותה או שביטלתם את התיקון, ורק מילים נפוצות מהמילון. עבור תיקון הם יכילו גם עד שלוש מילים נפוצות אחרות שהמקלדת שקלה עבורו. כל מילה אחרת, מילה עם אות גדולה, מספר, כתובת או שם נשלחים רק כאורך שלהם. שום דבר אחר שאתם מקלידים לא נשלח: לא המילים שסביבה, לא הטקסט של השדה, לא הלוח ולא האפליקציה.\n\nכיבוי מוחק את היומנים שעוד לא נשלחו.</string>
+    <string name="logs_words_consent_text">זה עוזר הכי הרבה: לפיהם סקריפט ניפוי המנוע מוצא אילו שגיאות הקלדה המקלדת תיקנה ואיפה טעתה.\n\nבנוסף לסטטיסטיקת ההקלדה האנונימית, היומנים יכילו מילים רק בארבעת המקרים האלה:\n• המקלדת תיקנה מילה: המילה (או המילים) שהקלדתם ומה שהן הפכו אליו, ועד שלוש מילים שהמקלדת שקלה (בדרך כלל כולל זו שבחרה)\n• ביטלתם תיקון: המילה שהמקלדת שמה והמילה שחזרה\n• מאוחר יותר החזרתם מילה מתוקנת לקדמותה או תיקנתם מילה בעצמכם: המילה שהקלדתם, מה שהמקלדת עשתה ממנה ומה ששיניתם אותה אליו\n• בחרתם הצעה: המילה שהקלדתם וההצעה שבחרתם\n\nנשלחות רק מילים נפוצות מהמילון. כל מילה אחרת, מספר, כתובת או שם נשלחים רק כאורך שלהם. אם באחד המקרים האלה יש אות גדולה באחת המילים, מלבד אלה שהמקלדת רק שקלה, כל המילים של אותו מקרה נשלחות רק כאורך שלהן, גם הן. שום דבר אחר שאתם מקלידים לא נשלח: לא המילים שסביבה, לא הטקסט של השדה, לא הלוח ולא האפליקציה.\n\nכיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="logs_words_yes">לשלוח גם אותן</string>
     <string name="logs_words_no">לא, תודה</string>
+    <string name="logs_words_reask_title">להמשיך לשלוח מילים שתוקנו?</string>
+    <string name="logs_words_reask_intro">\"לשלוח גם מילים שתוקנו\" מופעל. ההסבר שלו מפרט עכשיו כל מקרה שבו נשלחות מילים, ולכן הוא שואל אתכם שוב. עד שתסכימו לא נשלחות מילים: היומנים מכילים רק את האורך שלהן.</string>
+    <string name="logs_words_keep">להשאיר מופעל</string>
+    <string name="logs_words_turn_off">לכבות</string>
     <string name="logs_turn_on">הפעלה</string>
     <string name="logs_cancel">ביטול</string>
     <string name="logs_install_id">היומנים נשלחים תחת מזהה ההתקנה האקראי %1$s.</string>
     <string name="logs_access">היומנים נבדקים אוטומטית על ידי סקריפט ניפוי המנוע של Typegrain. המפתח אינו קורא אותם. רק כשהסקריפט מוצא טעות בהקלדה או בתיקון, סוכן בינה מלאכותית מסתכל ברשומות היומן שסביב הטעות כדי למצוא את הסיבה שלה. היומנים לעולם אינם משותפים, נמכרים או משמשים לפרסום, והם נמחקים אחרי 30 יום.</string>
+    <!-- שלב יומני ההקלדה בהפעלה הראשונה, מיד אחרי שלב העזרה (#455) -->
+    <string name="first_logs_intro">עזרו למקלדת ללמוד מהקלדה אמיתית. יומני ההקלדה מראים איפה היא טועה, כדי שהתיקונים שלה ישתפרו לכולם. הם נשלחים למפתח פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, תחת מזהה התקנה אקראי, לעולם לא תחת השם או מספר הטלפון שלכם.</string>
+    <string name="first_logs_not_now">לא עכשיו</string>
+    <string name="first_logs_turn_on_note">כפתור ההפעלה מראה את כל מה שכל יומן שולח ומבקש קודם את הסכמתכם. שום דבר לא נשלח עד שתסכימו.</string>
+    <string name="first_logs_on">יומני ההקלדה מופעלים. תודה! אפשר לכבות אותם בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
+    <string name="first_logs_later">שום דבר לא הופעל. אפשר להפעיל את יומני ההקלדה בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
     <string name="debug_consent_title">להפעיל מצב ניפוי באגים?</string>
     <string name="debug_consent_text">כל עוד מצב ניפוי באגים פועל, המקלדת שומרת בטלפון יומן מלא של:\n• המקשים שאתם לוחצים, עם מקום הנגיעה\n• המילים והטקסט שאתם מקלידים, וההצעות והתיקונים שהיא מציגה\n• שם האפליקציה שבה אתם מקלידים, וסוג השדה\n• הטקסט של שדות שהיא רשאית ללמוד מהם, כשאתם סוגרים את המקלדת\n\nהיא לעולם לא רושמת שדות סיסמה, כתובות דוא״ל או אתרים, שדות שמבקשים לא ללמוד מהם, שדות גלישה בסתר, או משהו בכלל כשהלמידה מהקלדה כבויה.\n\nהפעלת מצב ניפוי באגים היא הסכמתכם לשלוח את היומן המלא הזה, שכולל את המילים והטקסט שאתם מקלידים, למפתח: פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, דרך שירות דיווחי הקריסות של המפתח, תחת מזהה התקנה אקראי. Share logs שולח אותו גם לאפליקציה שתבחרו.\n\nאפשר לכבות את מצב ניפוי באגים בכל עת. כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="debug_relay_consent_title">לשלוח את היומנים של מצב ניפוי באגים?</string>
@@ -222,6 +269,11 @@
     <string name="logs_send_turned_off">%1$s: היומנים כובו בינתיים</string>
     <string name="logs_send_limit">%1$s: המכסה היומית של השירות הסתיימה, השאר יישלחו מאוחר יותר</string>
 
+    <!-- מתחת לשדה Try typing here בדף הבית, רק במצב ניפוי באגים (#85) -->
+    <string name="try_done">סיום</string>
+    <string name="try_send_logs">שליחת יומנים</string>
+    <string name="try_buttons_note">מצב ניפוי באגים: ״סיום״ מתייחס לטקסט כאל הודעה שנשלחה: המקלדת רושמת אותו ביומן ולומדת ממנו, והשדה מתרוקן. ״שליחת יומנים״ שולחת את היומנים מיד, כמו בדף Debug.</string>
+
     <!-- עדכונים לגרסאות רשמיות (#335) -->
     <string name="updates_title">עדכונים</string>
     <string name="updates_available">‏Typegrain %1$s יצאה</string>
@@ -250,7 +302,7 @@
     <string name="backup_intro">שמרו בקובץ אחד את ההגדרות, את המילים השמורות ואת מה שהמקלדת למדה מההקלדה שלכם. שמרו אותו איפה שנוח לכם, ושחזרו אותו בטלפון הזה או בטלפון חדש.</string>
     <string name="backup_save_section">גיבוי</string>
     <string name="backup_save">שמירה בקובץ</string>
-    <string name="backup_save_note">בקובץ: המראה של המקלדת, צליל ורטט, הגדרות ההקלדה והתיקון האוטומטי, סרגל הכלים, אמוג\'י אחרונים, המילים השמורות ומה שהמקלדת למדה מההקלדה שלכם.</string>
+    <string name="backup_save_note">בקובץ: המראה של המקלדת, צליל ורטט, הגדרות ההקלדה והתיקון האוטומטי, סרגל הכלים, אמוג\'י אחרונים, המילים השמורות, רשימת „לעולם לא להציע” ומה שהמקלדת למדה מההקלדה שלכם.</string>
     <string name="backup_restore_section">שחזור</string>
     <string name="backup_restore">שחזור מקובץ</string>
     <string name="backup_restore_note">השחזור מחליף את ההגדרות והמילים הנוכחיות באלה שבקובץ. קודם כל נבדק הקובץ כולו: אם משהו בו לא תקין, שום דבר לא משתנה.</string>
@@ -285,4 +337,124 @@
     <string name="backup_error_newer">הגיבוי הזה נוצר בגרסה חדשה יותר של Typegrain. עדכנו את האפליקציה ואז שחזרו אותו. שום דבר לא השתנה.</string>
     <string name="backup_error_not_written">לא ניתן היה לכתוב את השחזור, ולכן הכול הוחזר למצבו הקודם.</string>
     <string name="backup_error_read">לא ניתן לקרוא את הקובץ. שום דבר לא השתנה.</string>
+
+    <!-- מילון ולמידה > לעולם לא להציע (#45) -->
+    <string name="never_suggest_title">לעולם לא להציע</string>
+    <string name="never_suggest_desc">מילים שהמקלדת לעולם לא מציעה ולא מכניסה בשבילכם</string>
+    <string name="never_suggest_section_note">מילים שהמקלדת לעולם לא מציעה, לא מכניסה ולא לומדת, בכל שפה. עדיין אפשר להקליד אותן בעצמכם.</string>
+    <string name="never_suggest_summary_none">אין עדיין מילים. הוסיפו את אלה שאתם לא רוצים שיוצעו לכם.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">מילה אחת, בכל השפות</item>
+        <item quantity="two">שתי מילים, בכל השפות</item>
+        <item quantity="many">%d מילים, בכל השפות</item>
+        <item quantity="other">%d מילים, בכל השפות</item>
+    </plurals>
+    <string name="never_suggest_intro">המקלדת לעולם לא מציעה את המילים האלה בהצעות, לא מכניסה אותן בשבילכם (בתיקון, בהשלמה, בחיבור של שתי מילים) ולא לומדת אותן, בכל שפה. עדיין אפשר להקליד אותן: מילה שהוקלדה במלואה נשארת כפי שהקלדתם אותה.</string>
+    <string name="never_suggest_add">הוספת מילה</string>
+    <string name="never_suggest_add_title">מילה שלעולם לא תוצע</string>
+    <string name="never_suggest_word_hint">מילה</string>
+    <string name="never_suggest_add_action">הוספה</string>
+    <string name="never_suggest_cancel">ביטול</string>
+    <string name="never_suggest_not_one_word">הקלידו מילה אחת, בלי רווחים.</string>
+    <string name="never_suggest_already">„%1$s” כבר ברשימה.</string>
+    <string name="never_suggest_no_letters">הקלידו מילה שיש בה לפחות אות או ספרה אחת.</string>
+    <string name="never_suggest_too_long">מילה יכולה להיות באורך של %1$d תווים לכל היותר.</string>
+    <string name="never_suggest_full">הרשימה מלאה. הסירו מילה כדי להוסיף אחרת.</string>
+    <string name="never_suggest_words_section">מילים</string>
+    <string name="never_suggest_empty">אין עדיין מילים.</string>
+    <string name="never_suggest_remove">הסרה</string>
+    <string name="never_suggest_remove_desc">הסרת %1$s מהרשימה</string>
+    <string name="never_suggest_removed">הוסרה. המקלדת עשויה להציע אותה שוב.</string>
+    <string name="never_suggest_kept_note">הרשימה נשמרת בטלפון הזה ונכנסת לקובץ הגיבוי שלכם. „לשכוח את כל מה שנלמד” לא משנה אותה.</string>
+    <!-- מילים שנלמדו: הפעולות על מילה והשורה שלה (#45) -->
+    <string name="learned_never_suggest">לעולם לא להציע</string>
+    <string name="learned_suggest_again">להציע שוב</string>
+    <string name="learned_never_suggest_done">היא לא תוצע יותר. כדי שתוצע שוב, הסירו אותה ב„לעולם לא להציע”.</string>
+    <string name="learned_never_suggested_tag">לא מוצעת</string>
+    <!-- מקשים עגולים (#434, #435) -->
+    <string name="round_keys_hints_note">על מקשים עגולים לגמרי מופיעה רק האות. הקטינו את עיגול הפינות כדי שיהיו להם פינות לסמלים; הסמל עדיין זמין בלחיצה ארוכה.</string>
+    <string name="rim_color_heading">צבע המסגרת</string>
+    <string name="rim_finish_heading">גימור המסגרת</string>
+    <string name="rim_note">המתכת שמסביב למקשים העגולים ומתחתיהם. \"לפי ערכת הנושא\" שומר על המתכת של ערכת הנושא.</string>
+    <string name="rim_theme">לפי ערכת הנושא</string>
+    <string name="rim_gold">זהב</string>
+    <string name="rim_silver">כסף</string>
+    <string name="rim_copper">נחושת</string>
+    <string name="rim_brass">פליז</string>
+    <string name="rim_rose_gold">זהב ורוד</string>
+    <string name="rim_black_chrome">כרום שחור</string>
+    <string name="rim_bronze">ארד</string>
+    <string name="rim_pewter">בדיל</string>
+    <string name="rim_glossy">מבריק</string>
+    <string name="rim_matte">מט</string>
+    <string name="rim_worn">ישן</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">אותיות על המקשים</string>
+    <string name="letters_note">הסגנונות מציירים כל אות מחדש לפי הקווים שלה. סמלים, אותיות של לחיצה ארוכה ותצוגת המקש נשארים בגופן.</string>
+    <string name="letters_normal">רגיל</string>
+    <string name="letters_dial">חוגה</string>
+    <string name="letters_blade">להב</string>
+    <string name="letters_block">בלוק</string>
+    <string name="letters_circuit">מעגל</string>
+    <string name="letters_organic">אורגני</string>
+    <string name="letters_rings">גליפים</string>
+    <string name="skins_heading">סקינים</string>
+    <string name="skins_note">סקין קובע בבת אחת את הצבעים, צורת המקשים, הקישוטים, הרקע והאותיות. אפשר לשנות כל אחד מהם אחר כך.</string>
+    <string name="skins_decor">קישוטי מקשים</string>
+    <string name="skins_deck">רקע הסקין</string>
+    <string name="skin_space_mission">משימת חלל</string>
+    <string name="skin_hazard_lab">מעבדה מסוכנת</string>
+    <string name="skin_industrial">תעשייתי</string>
+    <string name="skin_holo_hud">הולוגרמה</string>
+    <string name="skin_laser">לייזר</string>
+    <string name="skin_phosphor">מסוף זרחני</string>
+    <string name="skin_alien_crystal">גבישים</string>
+    <string name="skin_alien_glyphs">גליפים חייזריים</string>
+    <string name="skin_alien_membrane">ביו־קרום</string>
+    <string name="skin_smoked_amber">זכוכית מעושנת</string>
+    <string name="skin_pink_crystal">קריסטל ורוד</string>
+    <string name="skin_teal_jelly">ג׳לי טורקיז</string>
+    <string name="skin_sweet_candy">סוכריה ורודה</string>
+    <string name="skin_sweet_mix">מיקס מסטיקים</string>
+    <string name="skin_sweet_glow">לילה ורוד זוהר</string>
+    <string name="skin_honey_light">חלת דבש בהירה</string>
+    <string name="skin_honey_dark">חלת דבש כהה</string>
+    <string name="skin_blueprint">שרטוט</string>
+    <string name="skin_calligraphy">קליגרפיה</string>
+    <string name="skin_parchment">קלף</string>
+    <string name="skin_carved_stone">אבן מגולפת</string>
+    <string name="skin_caption_shift">שיפט</string>
+    <string name="skin_caption_symbols">סמלים</string>
+    <string name="skin_tw_mint_chrome">מנטה וכרום</string>
+    <string name="skin_tw_vintage">אגוז ופליז</string>
+    <string name="skin_tw_black_chrome">כרום שחור</string>
+    <string name="skin_bubble_pastel">בועות פסטל</string>
+    <string name="skin_bubble_soap">בועות סבון</string>
+    <string name="skin_bubble_sculpted">שורות מפוסלות</string>
+
+    <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
+    <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>
+    <string name="move_text">זו הגרסה האחרונה של Typegrain בשם הישן. עברו עכשיו ל־Typegrain החדשה: המילים השמורות והנלמדות, רשימת „לעולם לא להציע” וההגדרות עוברות איתכם. ‏Android יבקש להתקין את האפליקציה החדשה, להפעיל את המקלדת שלה, ואז להסיר את הישנה הזו.</string>
+    <string name="move_button">מעבר עכשיו</string>
+    <string name="move_downloading">מוריד ובודק את Typegrain החדשה…</string>
+    <string name="move_installing">התקינו את Typegrain החדשה כש־Android יבקש.</string>
+    <string name="move_handing_over">‏Typegrain החדשה הותקנה. מעביר את המילים וההגדרות…</string>
+    <string name="move_handed_over">המילים וההגדרות עברו ל־Typegrain החדשה. היא תבקש להסיר את הישנה הזו.</string>
+    <string name="move_failed">המעבר נעצר: %1$s הקישו על „מעבר עכשיו” כדי לנסות שוב.</string>
+    <string name="move_failed_not_found">לא נמצאה Typegrain חדשה להתקנה.</string>
+    <string name="move_failed_check">האפליקציה שהורדה לא עברה את הבדיקה, ולכן נמחקה.</string>
+    <string name="move_failed_download">ההורדה נכשלה (%1$s).</string>
+    <string name="move_failed_install">‏Android לא התקין אותה (%1$s).</string>
+    <string name="move_failed_hand_over">לא ניתן היה להעביר את המילים וההגדרות (%1$s).</string>
+    <string name="move_failed_no_pins">הגרסה הזו לא יכולה לבדוק את האפליקציה החדשה.</string>
+    <string name="move_failed_signer">ה־Typegrain שמותקנת בשם החדש אינה חתומה במפתח של Typegrain, ולכן לא הועבר אליה דבר. הסירו אותה קודם.</string>
+    <string name="move_failed_not_taken">ה־Typegrain החדשה לא קיבלה את המילים וההגדרות.</string>
+    <string name="move_already_moved">ה־Typegrain החדשה כבר קיבלה את המילים וההגדרות במעבר קודם, ולכן הן לא הועתקו שוב. מילים שהקלדתם כאן מאז נשארות כאן.</string>
+    <string name="move_new_app_in_use">ב־Typegrain החדשה כבר יש מילים משלה, ולכן דבר לא הועתק מעליהן. כדי לעבור בכל זאת, נקו את האחסון של Typegrain החדשה בהגדרות Android, ואז הקישו על „מעבר עכשיו”.</string>
+    <string name="move_notice_text">הקישו כדי להעביר את המילים וההגדרות ל־Typegrain החדשה</string>
+    <string name="move_done">המילים וההגדרות עברו. עכשיו הפעילו את המקלדת של Typegrain החדשה.</string>
+    <string name="move_in_failed">לא ניתן היה להעביר את המילים וההגדרות של Typegrain הישנה. הקישו על „מעבר עכשיו” באפליקציה הישנה כדי לנסות שוב.</string>
+    <string name="move_in_already">Typegrain הזו כבר קיבלה את המילים וההגדרות של האפליקציה הישנה, ולכן הן לא הועתקו שוב.</string>
+    <string name="move_in_has_words">ב־Typegrain הזו כבר יש מילים משלה, ולכן המילים של האפליקציה הישנה לא הועתקו מעליהן. כדי להעביר אותן בכל זאת, נקו את האחסון של האפליקציה הזו בהגדרות Android, ואז הקישו על „מעבר עכשיו” באפליקציה הישנה.</string>
+    <string name="move_remove_old">עכשיו הסירו את Typegrain הישנה: הקישו על „אישור”.</string>
 </resources>

@@ -58,6 +58,12 @@ class BackupRulesTest {
         // The release updater's state (#335, #363): this phone's last check, the version it found and
         // whether it takes beta builds. Only builds with the updater write it; a new phone starts afresh.
         "sharedpref:${SettingsReset.RELEASE_UPDATES_FILE}.xml",
+        // The user's Never suggest words (#45): their own word list, kept on the phone like the saved
+        // words; it goes only into the backup file the user makes.
+        "sharedpref:${NeverSuggest.FILE}.xml",
+        // The move to the new application id (#456): its backup, which holds the words, and its state.
+        "file:${SettingsReset.APP_MOVE_DIR}",
+        "sharedpref:${SettingsReset.APP_MOVE_FILE}.xml",
     )
 
     @Test

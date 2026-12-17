@@ -32,12 +32,21 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
+import com.github.dm17ryk.smartaikeyboard.move.AppMove
+import com.github.dm17ryk.smartaikeyboard.move.MoveRole
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 import com.github.dm17ryk.smartaikeyboard.update.ReleaseAsset
@@ -81,9 +90,23 @@ enum class SettingsScreen(
     @StringRes val atRes: Int = 0,
     /** Send logs now sent three logs earlier (#368): its line under the button says so. */
     val logsSent: Boolean = false,
+    /** Debug mode is on (#85): home shows Done and Send logs under its try field. */
+    val debugMode: Boolean = false,
+    /** A few Never suggest words (#45) are on the list, in English, Russian and Hebrew. */
+    val neverSuggestWords: Boolean = false,
+    /** The keyboard's look, saved before the page opens (instead of [mode]'s). */
+    val style: KeyboardStyle? = null,
+    /** The build is the bridge (#456): home offers the move to the new app at its top. */
+    val moveCard: Boolean = false,
+    /** The sign kept on the currency key (#41), saved before the page opens; null is Automatic. */
+    val currencyKey: String? = null,
 ) {
     HOME("home", null),
+    /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
+    HOME_DEBUG("home_debug", null, debugMode = true),
     CRASH_CARD("crash_card", null, crash = true),
+    /** Home in the old id's last version, the bridge (#456): the move's card, Move now. */
+    MOVE_CARD("move_card", null, moveCard = true),
     HELP("help", SettingsPage.HELP),
     ABOUT("about", SettingsPage.ABOUT),
     /** About with a new version to install (#335): its card under the build info. */
@@ -147,11 +170,35 @@ enum class SettingsScreen(
     TYPING("typing", SettingsPage.TYPING),
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
+    /** Typing's long-press settings (#39): the option picked most first, then the Long-press time slider and its note. */
+    TYPING_LONG_PRESS("typing_long_press", SettingsPage.TYPING, atRes = R.string.long_press_by_use),
+    /** Typing's Automatic space switches (#40): after a comma, after a period, after a picked suggestion, and their note. */
+    TYPING_AUTO_SPACE("typing_auto_space", SettingsPage.TYPING, atRes = R.string.auto_space_comma),
+    /** Typing's Currency key (#41), Automatic: each keyboard language with the sign it picks. */
+    TYPING_CURRENCY("typing_currency", SettingsPage.TYPING, atRes = R.string.currency_key_section),
+    /** Typing's Currency key with € kept (#41): the row of signs to pick from. */
+    TYPING_CURRENCY_ONE("typing_currency_one", SettingsPage.TYPING, atRes = R.string.currency_key_section, currencyKey = "€"),
     /**
      * Keys & look's Size section, with the live keyboard: the Large keys for low vision and Number row
      * switches (#386, #387), then the Keyboard height slider with Responsive keys under it (#25).
      */
     KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
+    /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
+    DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
+    /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
+    NEVER_SUGGEST("never_suggest", SettingsPage.NEVER_SUGGEST, neverSuggestWords = true),
+    /**
+     * Keys & look with Antique chosen, tuned to 30% rounding on a taller wall (#434), with the live keyboard:
+     * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
+     */
+    KEYS_ROUND(
+        "keys_round", SettingsPage.KEYS, at = "REALISM",
+        style = KeyboardStyle(shape = KeyShape.ANTIQUE, cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN),
+    ),
+    /** Keys & look's Key letters (#487): the six letter styles as cards, Dial picked, with the live keyboard. */
+    KEYS_LETTERS("keys_letters", SettingsPage.KEYS, atRes = R.string.letters_heading, style = KeyboardStyle(letterStyle = LetterStyle.DIAL)),
+    /** Keys & look's Skins (#494): the cards, Space mission worn, and its decorations and background switches. */
+    KEYS_SKINS("keys_skins", SettingsPage.KEYS, atRes = R.string.skins_heading, style = KeyboardStyle().withSkin(Skins.byId("space_mission")!!)),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -183,11 +230,15 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         FirstRunHelp.step(app).markShown()
         if (case.screen.crash) CrashCatcher.store(app).save(CRASH)
         case.screen.mode?.let { StylePrefs.save(app, KeyboardStyle(themeMode = it)) }
+        case.screen.style?.let { StylePrefs.save(app, it) }
+        case.screen.currencyKey?.let { TypingPrefs(app).currencyKey = it }
         CatalogScreens.prepare(app, case.screen.catalog)
         if (case.screen.ownModel) addOwnModel(app)
         if (case.screen.updateOffer) UpdatePrefs(app).offer = UPDATE
         if (case.screen.modelService) fakeModelService(app as Application)
         if (case.screen.logsSent) DebugPrefs(app).logStatus = "12:00 " + LogSendStatus.of(app.resources, LogRun(3, 0, null), 3)
+        if (case.screen.debugMode) DebugPrefs(app).enabled = true
+        if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -195,11 +246,17 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             .putExtra(SettingsActivity.EXTRA_PAGE, case.screen.page?.name)
             .putExtra(SettingsActivity.EXTRA_HIGHLIGHT, case.screen.highlight?.key)
         // Destroyed after the image, also when it or a check fails (ActivityController is AutoCloseable).
-        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
-            draw(controller.setup().get())
+        if (case.screen.moveCard) AppMove.roleForTests = MoveRole.BRIDGE
+        try {
+            Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+                draw(controller.setup().get())
+            }
+        } finally {
+            AppMove.roleForTests = null
         }
         idle()
         CatalogScreens.clear()
+        app.getSharedPreferences(NeverSuggest.FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     private fun draw(activity: SettingsActivity) {
@@ -225,7 +282,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         }
         val at = case.screen.at ?: case.screen.atRes.takeIf { it != 0 }?.let(activity::getString)
         at?.let { text ->
-            val target = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text == text }
+            // A section heading shows its text in capitals.
+            val target = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text == text || it.text == text.uppercase() }
             val page = scroll.getChildAt(0) as ViewGroup
             // The step's section heading sits just above its title: it shows too.
             val above = page.getChildAt((page.indexOfChild(target) - 1).coerceAtLeast(0))
@@ -286,13 +345,16 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
 
         private const val SPOTLIGHT_SETTLE_S = 6L
 
+        /** Never suggest words (#45) as a user might add them: filler words in each language. */
+        private val NEVER_SUGGEST_WORDS = listOf("literally", "типа", "כאילו")
+
         /** A newer release as a check finds it (#335): above the test build's 0.1.0-dev. */
         private val UPDATE = UpdateOffer(
             version = Version(0, 2, 0),
             tag = "v0.2.0",
             notes = "## What's Changed\n* Release builds find, check and install new versions\n* Beta versions on About",
             apk = ReleaseAsset(1, "Typegrain-0.2.0.apk", 52_000_000),
-            checksum = ReleaseAsset(2, "Typegrain-0.2.0.apk.sha256", 85),
+            checksum = ReleaseAsset(2, "Typegrain-0.2.0.apk.sha256sum", 85),
         )
 
         /**
@@ -387,24 +449,46 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val fonts = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_FONTS, Device.PHONE, it) }
             // Typing's comma and period switches (#119): the phone, light and Hebrew.
             val spaceKeys = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_SPACE_KEYS, Device.PHONE, it) }
-            // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
+            // Typing's Long-press time slider (#39): the phone, light, dark and Hebrew, whose caption and note are translated.
+            val longPress = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_LONG_PRESS, Device.PHONE, it) }
+            // Typing's Automatic space switches (#40): the phone, light, dark and Hebrew, whose labels and note are translated.
+            val autoSpace = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_AUTO_SPACE, Device.PHONE, it) }
+            // Typing's Currency key (#41): Automatic on the phone, light, dark and Hebrew; one sign kept, light and Hebrew.
+            val currency = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY, Device.PHONE, it) } +
+                listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY_ONE, Device.PHONE, it) }
+            // Keys & look's low vision and number row switches (#387): the phone, light and Hebrew.
             val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
+            val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
+            // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
+            val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
+            // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
+            val skins = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SKINS, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
             // Typing (#120): the phone, light, dark and Hebrew, whose note is translated.
             val typing = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING, Device.PHONE, it) }
             // The send's result under Send logs now (#368): the phone, light, dark and Hebrew, whose count is translated.
             val logsSent = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.DEBUG_LOGS_SENT, Device.PHONE, it) }
+            // Home in Debug mode, Done and Send logs under the try field (#85): the phone, light, dark and Hebrew.
+            val homeDebug = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.HOME_DEBUG, Device.PHONE, it) }
+            // Dictionary & learning and Never suggest (#45): the phone, light, dark and Hebrew.
+            // The bridge's move card (#456): the phone, light, dark and Hebrew.
+            val move = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.MOVE_CARD, Device.PHONE, it) }
+            val neverSuggest = listOf(SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             val own = setOf(
-                SettingsScreen.DEBUG_LOGS_SENT,
+                SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST,
+                SettingsScreen.DEBUG_LOGS_SENT, SettingsScreen.HOME_DEBUG,
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
                 SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE,
                 SettingsScreen.HOME, SettingsScreen.HELP_US, SettingsScreen.SPOTLIGHT,
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
-                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE,
+                SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.MOVE_CARD,
+                SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE,
             )
             // Backup and restore (#58): the phone, light, dark and Hebrew.
             val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
@@ -412,7 +496,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + backup + size + logsSent
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move
         }
     }
 }

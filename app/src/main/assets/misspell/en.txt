@@ -100,3 +100,47 @@ untill	until
 wich	which
 wierd	weird
 writting	writing
+
+# More spelling mistakes (#445), found the same way and checked by hand. Words one edit from a
+# far more common word are mostly real words ("spying", "mourning", "awhile"), so none is taken
+# out by a rule. Left out: pharoah (Pharoah Sanders), supposably and dependant (dictionary words).
+accomodate	accommodate
+allready	already
+beggining	beginning
+comittee	committee
+commitee	committee
+daugther	daughter
+definetly	definitely
+definitly	definitely
+desparate	desperate
+dissapear	disappear
+dissapeared	disappeared
+dissapointed	disappointed
+ecstacy	ecstasy
+eveything	everything
+eveyone	everyone
+eveybody	everybody
+everbody	everybody
+exagerate	exaggerate
+foward	forward
+fourty	forty
+genious	genius
+greatful	grateful
+harrassment	harassment
+lenght	length
+neccesary	necessary
+necesary	necessary
+rediculous	ridiculous
+remeber	remember
+resistence	resistance
+seperated	separated
+seperately	separately
+strenght	strength
+succesfully	successfully
+sucess	success
+superintendant	superintendent
+suprised	surprised
+tatoos	tattoos
+tomatos	tomatoes
+whereever	wherever
+youself	yourself

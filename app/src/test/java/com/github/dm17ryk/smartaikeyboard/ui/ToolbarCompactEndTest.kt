@@ -60,12 +60,13 @@ class ToolbarCompactEndTest {
     }
 
     @Test
-    fun `tool row, the pinned tools and More keep their width`() {
+    fun `tool row, the pinned tools are narrower than Close and More (#463)`() {
         child("Show tools").performClick()
         lay(600)
-        for (b in Tools.DEFAULT_PINNED.map { child(it.description(context)) } + child("Close tools") + child("All tools")) {
-            assertEquals("${b.contentDescription}", dp(BUTTON_DP), b.width)
+        for (b in Tools.DEFAULT_PINNED.map { child(it.description(context)) }) {
+            assertEquals("${b.contentDescription}", dp(PIN_DP), b.width)
         }
+        for (b in listOf(child("Close tools"), child("All tools"))) assertEquals("${b.contentDescription}", dp(BUTTON_DP), b.width)
         for (b in listOf(child(hideDesc), child(undoDesc), child(redoDesc))) assertEquals(dp(COMPACT_DP), b.width)
     }
 
@@ -74,7 +75,7 @@ class ToolbarCompactEndTest {
         toolbar.setGrouped(false)
         lay(600)
         // Not grouped, the grid opens the tools panel: read as "All tools".
-        assertEquals(dp(BUTTON_DP), child("All tools").width)
+        assertEquals(dp(PIN_DP), child("All tools").width)
         for (b in listOf(child(hideDesc), child(undoDesc), child(redoDesc))) assertEquals(dp(COMPACT_DP), b.width)
     }
 
@@ -134,7 +135,10 @@ class ToolbarCompactEndTest {
         val shown = children().filter { it.visibility != View.GONE }
         for (v in shown) assertTrue("${v.contentDescription} runs off the bar", v.left >= 0 && v.right <= dp(320))
         val compact = listOf(child(hideDesc), child(undoDesc), child(redoDesc))
-        val pins = Tools.DEFAULT_PINNED.map { child(it.description(context)) }
+        // The pins that do not fit are left to the tools panel (#463); the ones shown are never too narrow.
+        val pins = Tools.DEFAULT_PINNED.map { child(it.description(context)) }.filter { it.visibility == View.VISIBLE }
+        assertTrue("no pinned tool shown", pins.isNotEmpty())
+        for (p in pins) assertTrue("${p.contentDescription} is only ${p.width}px", p.width >= dp(ToolbarView.MIN_PIN_DP))
         // A compact button is never wider than a pinned tool's button.
         for (c in compact) for (p in pins) assertTrue("${c.contentDescription} ${c.width} > ${p.contentDescription} ${p.width}", c.width <= p.width)
     }
@@ -166,6 +170,7 @@ class ToolbarCompactEndTest {
 
     private companion object {
         const val BUTTON_DP = ToolbarView.BUTTON_DP
+        const val PIN_DP = ToolbarView.PIN_DP
         const val COMPACT_DP = ToolbarView.COMPACT_DP
     }
 }

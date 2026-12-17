@@ -144,7 +144,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -285,6 +285,388 @@ class CorrectorTest {
         assertEquals("flowers", en.correct("flowerd").autoCorrection)
     }
 
+    // ------------------------------------------------------------ the word before picks the form (#416)
+
+    @Test
+    fun `a preposition picks the case of a noun typed without its last letter (#416)`() {
+        // "адвокато" and "партнеро": the last letter never typed, so the forms in "ом" (instrumental)
+        // and in "ов" (genitive plural) explain the keys equally well. The pair data has neither
+        // after these prepositions, so how common each form is decided: "адвокатом" after "без".
+        // The endings seen after the preposition decide now: "без" and "для" ask for the genitive.
+        assertEquals("адвокатов", ru.correct("адвокато", "без").autoCorrection)
+        assertEquals("партнеров", ru.correct("партнеро", "для").autoCorrection)
+        // "с" asks for the instrumental.
+        assertEquals("адвокатом", ru.correct("адвокато", "с").autoCorrection)
+        assertEquals("партнером", ru.correct("партнеро", "с").autoCorrection)
+    }
+
+    @Test
+    fun `an adjective picks the agreeing noun among words as many slips away (#416)`() {
+        // "корваии": "кровати" (two letters swapped, т for и) and "коровами" (о left out, и for м)
+        // are both two slips away and cost the same. "кровати" is far more common and wins with no
+        // word before, but only "коровами" agrees with "длинными" (instrumental plural).
+        val alone = ru.correct("корваии")
+        val r = ru.correct("корваии", "длинными")
+        assertEquals(alone.suggestions.toString(), "кровати", alone.autoCorrection)
+        val meant = r.suggestions.first { it.text == "коровами" }
+        val other = r.suggestions.first { it.text == "кровати" }
+        assertEquals(r.suggestions.toString(), meant.cost, other.cost, 0.05)
+        assertEquals(r.suggestions.toString(), "коровами", r.autoCorrection)
+    }
+
+    @Test
+    fun `equally close forms move apart by the word before, and only they (#416)`() {
+        // Made-up words: "bez" is followed by words in "on", "sa" by words in "om". The pair data
+        // has neither form of "kalo-" after them, so without the endings the more common "kalom"
+        // would win after both.
+        val lexicon = Lexicon.build(mapOf(
+            "bez" to 1000L, "sa" to 1000L,
+            "alpon" to 200L, "beton" to 200L, "gamon" to 200L, "alpom" to 200L, "betom" to 200L, "gamom" to 200L,
+            "kalom" to 300L, "kalon" to 100L, "kaloon" to 200L,
+        ))
+        val pairs = BigramModel.load(listOf(
+            "bez alpon\t60", "bez beton\t50", "bez gamon\t40", "bez alpom\t2",
+            "sa alpom\t60", "sa betom\t50", "sa gamom\t40", "sa beton\t2",
+        ).joinToString("\n").reader().buffered(), lexicon)
+        val corrector = Corrector(lexicon, TestData.geometry("en"), bigrams = pairs)
+        val alone = corrector.correct("kalo")
+        assertEquals(alone.suggestions.toString(), "kalom", alone.autoCorrection)
+        fun score(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
+        // "kalom" and "kalon" both miss their last letter: the word before moves them apart, one
+        // up and the other down.
+        val afterBez = corrector.correct("kalo", "bez")
+        assertEquals(afterBez.suggestions.toString(), "kalon", afterBez.autoCorrection)
+        assertEquals("kalom", corrector.correct("kalo", "sa").autoCorrection)
+        // The word that leads after the endings takes exactly the score the best word had before
+        // they were weighed (kalom's score, in this context): the bar against keeping what was
+        // typed sees the same best score.
+        val unseen = pairs.unseenLogWeight(pairs.contextId("bez")!!)
+        assertEquals(score(alone, "kalom") + unseen, score(afterBez, "kalon"), 1e-9)
+        // "kaloon" misses two letters: farther from what was typed, it is not judged by its ending,
+        // which the word before favours too. Moved with the others, it would lead the suggestions.
+        assertEquals(score(alone, "kaloon") + unseen, score(afterBez, "kaloon"), 1e-9)
+        assertEquals(afterBez.suggestions.toString(), "kalon", afterBez.suggestions.first().text)
+    }
+
+    @Test
+    fun `the word before does not decide between words at different distances (#416)`() {
+        // A word with a lost last letter does not outscore the word itself however its ending fits
+        // the word before (#206): only equally close candidates are judged by their endings.
+        val r = ru.correct("нлрм", "все")
+        assertEquals(r.suggestions.toString(), "норм", r.autoCorrection)
+        // Whether to correct at all is judged as before: a word typed right stays.
+        assertNull(ru.correct("адвокатов", "без").autoCorrection)
+        assertNull(ru.correct("адвокатом", "без").autoCorrection)
+    }
+
+    @Test
+    fun `the word before keeps a typo from becoming a form it does not take (#322)`() {
+        // Debug log 2026-12-12: "потемтит" after "Надо", "поместить" meant. The learned words
+        // "потестим" and "потестил" explain the keys with fewer slips ("поместить" needs one more
+        // key and a lost "ь"), and "потестим" replaced the typo. After "надо" a word in "ть" is ten
+        // times as likely as after any word and one in "им" or "ил" a tenth as likely, but the
+        // endings only weighed words as close to what was typed (#416), and a learned word scores
+        // the same after any word.
+        val c = TestData.corrector("ru").apply { addUserWord("потестим"); addUserWord("потестил") }
+        val touches = listOf(null, null, Touch(-0.45f, 0f), null, Touch(-0.45f, 0f), null, null, Touch(-0.45f, 0f))
+        val alone = c.correct("потемтит", touches = touches)
+        assertEquals(alone.suggestions.toString(), "потестим", alone.autoCorrection)
+        val r = c.correct("потемтит", "Надо", touches)
+        val finite = r.suggestions.first { it.text == "потестим" }
+        val infinitive = r.suggestions.first { it.text == "поместить" }
+        assertTrue(r.suggestions.toString(), finite.cost < infinitive.cost - 1.0)
+        // The typo stays, and the form the word before asks for leads the strip.
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals(r.suggestions.toString(), "поместить", r.suggestions.first().text)
+        // Where the word before asks for the finite form, it still replaces the typo.
+        assertEquals("потестим", c.correct("потемтит", "мы", touches).autoCorrection)
+    }
+
+    /**
+     * A made-up language on the English keys (#322): "bez" is followed by words in "on", "sa" by
+     * words in "om", "mi" by words of other endings ("li" among them). [words] (with their counts)
+     * and [pairs] ("first second<TAB>count") are added to it.
+     */
+    private class MadeUp(words: Map<String, Long>, pairs: List<String> = emptyList()) {
+        val lexicon = Lexicon.build(mapOf(
+            "bez" to 1000L, "sa" to 1000L, "mi" to 1000L,
+            "alpon" to 200L, "beton" to 200L, "gamon" to 200L, "alpom" to 200L, "betom" to 200L, "gamom" to 200L,
+            "alpa" to 200L, "beta" to 200L, "gama" to 200L, "delta" to 200L, "zeta" to 200L, "beli" to 200L, "gali" to 200L,
+        ) + words)
+        val bigrams = BigramModel.load((listOf(
+            "bez alpon\t60", "bez beton\t50", "bez gamon\t40",
+            "sa alpom\t60", "sa betom\t50", "sa gamom\t40",
+            "mi alpa\t300", "mi beta\t300", "mi gama\t300", "mi delta\t300", "mi zeta\t300", "mi beli\t300", "mi gali\t300",
+        ) + pairs).joinToString("\n").reader().buffered(), lexicon)
+
+        fun corrector(lead: Double = Corrector.Config().formLead, userWordLogProb: Double = Corrector.Config().userWordLogProb) =
+            Corrector(lexicon, TestData.geometry("en"), Corrector.Config(formLead = lead, userWordLogProb = userWordLogProb), bigrams = bigrams)
+
+        /** The score of [word] in [r] read after [previous] with its ending's weight ([BigramModel.formLogProb]). */
+        fun inContext(r: Corrector.Result, word: String, previous: String): Double {
+            val ctx = bigrams.contextId(previous)!!
+            val id = lexicon.rank(word)
+            val shift = if (id == null) bigrams.endingLogRatio(ctx, word) else bigrams.formLogProb(ctx, id) - bigrams.logProb(ctx, id)
+            return r.suggestions.first { it.text == word }.score + shift
+        }
+    }
+
+    @Test
+    fun `dictionary words are weighed by their endings alone, in any language (#322)`() {
+        // "kakom" is one near key from "kalom" and two from the more common "kalon"; the pair data
+        // has neither after "bez" or "sa".
+        val data = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L))
+        val c = data.corrector()
+        assertEquals("kalom", c.correct("kakom").autoCorrection)
+        // "sa" asks for "kalom"'s ending: it stays the correction.
+        assertEquals("kalom", c.correct("kakom", "sa").autoCorrection)
+        // "bez" asks for "kalon"'s: the typo stays, and "kalon" leads the strip.
+        val r = c.correct("kakom", "bez")
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("kalon", r.suggestions.first().text)
+        // Dictionary words are read by their scores and endings only: with no pair, each gains its
+        // ending's ratio, and no share for unseen words (that is for learned words).
+        val ctx = data.bigrams.contextId("bez")!!
+        val lead = r.suggestions.first { it.text == "kalon" }.score + data.bigrams.endingLogRatio(ctx, "kalon") -
+            (r.suggestions.first { it.text == "kalom" }.score + data.bigrams.endingLogRatio(ctx, "kalom"))
+        assertEquals(Corrector.Kept.FORM, data.corrector(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", data.corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+        // A word the user never wants suggested asks for nothing (#45): the strip could not show it.
+        c.blocked = BlockedWords.of(listOf("kalon"))
+        assertEquals("kalom", c.correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `a learned word is read after the word before as a word the pairs never saw there (#322)`() {
+        // "kalom" learned, as common as a dictionary word of 100 would be: it scores the same after
+        // every word, so it is first read with the share of words never seen after "bez".
+        val withKalom = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L))
+        val data = MadeUp(mapOf("kalon" to 600L))
+        fun learner(lead: Double) = data.corrector(lead, userWordLogProb = withKalom.lexicon.logProb("kalom")!!)
+            .apply { addUserWord("kalom") }
+        val r = learner(Corrector.Config().formLead).correct("kakom", "bez")
+        val unseen = data.bigrams.unseenLogWeight(data.bigrams.contextId("bez")!!)
+        val lead = data.inContext(r, "kalon", "bez") - (data.inContext(r, "kalom", "bez") + unseen)
+        assertEquals(Corrector.Kept.FORM, learner(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", learner(lead + 0.01).correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `a pair the data has speaks by its count, not again by its ending (#322)`() {
+        // "bez kalom" was seen once: "kalom" scores by that count after "bez", and its ending, rare
+        // there, takes next to nothing more off it ([BigramModel.formLogProb]). Read by the ending's
+        // ratio alone, it would lose the ending's weight twice.
+        val data = MadeUp(mapOf("kalom" to 100L, "kalon" to 600L), pairs = listOf("bez kalom\t1"))
+        val r = data.corrector().correct("kakom", "bez")
+        val lead = data.inContext(r, "kalon", "bez") - data.inContext(r, "kalom", "bez")
+        val ctx = data.bigrams.contextId("bez")!!
+        val byRatio = r.suggestions.first { it.text == "kalon" }.score + data.bigrams.endingLogRatio(ctx, "kalon") -
+            (r.suggestions.first { it.text == "kalom" }.score + data.bigrams.endingLogRatio(ctx, "kalom"))
+        assertTrue("lead $lead, by the ratio $byRatio", byRatio - lead > 1.0)
+        assertEquals(Corrector.Kept.FORM, data.corrector(lead - 0.01).correct("kakom", "bez").kept)
+        assertEquals("kalom", data.corrector(lead + 0.01).correct("kakom", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `a word with a lost last letter may be the form asked for, only where it may be read (#322)`() {
+        // "kalo": "kali" is one near key away (o for i), "kalon" lost its last letter. "kali" is
+        // ten times as common and replaces it; after "bez", which asks for words in "on", "kalon"
+        // leads the strip and the typo stays.
+        val data = MadeUp(mapOf("kali" to 10000L, "kalon" to 1000L))
+        val c = data.corrector()
+        assertEquals("kali", c.correct("kalo").autoCorrection)
+        val r = c.correct("kalo", "bez")
+        assertEquals(Corrector.Kind.COMPLETION, r.suggestions.first { it.text == "kalon" }.kind)
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("kalon", r.suggestions.first().text)
+        // A dictionary word typed ("kalo", rare) is no word with a lost letter: its correction by
+        // context ("kali") is not held back by "kalon".
+        val known = MadeUp(mapOf("kali" to 10000L, "kalon" to 1000L, "kalo" to 1L)).corrector()
+        assertEquals("kali", known.correct("kalo", "bez").autoCorrection)
+    }
+
+    @Test
+    fun `the word before keeps a Hebrew typo from a form it does not take (#322)`() {
+        // "לפעםם" after "זאת" (a typo of "לפעם" in the context eval): "לפעמים" was put in. The
+        // endings after "זאת" favour "לפעם", which now leads the strip; the typo stays.
+        val off = TestData.corrector("he", Corrector.Config(formLead = Double.POSITIVE_INFINITY))
+        assertEquals("לפעמים", off.correct("לפעםם", "זאת").autoCorrection)
+        val r = he.correct("לפעםם", "זאת")
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FORM, r.kept)
+        assertEquals("לפעם", r.suggestions.first().text)
+    }
+
+    @Test
+    fun `a typo is never put in as a word the far-key word outscores (#453)`() {
+        // "ללכט" after "אפשר": "ללכת" (ט for ת, keys far apart, at the capped cost of #321) scored
+        // 3.9 above "ללכוד" (ו for ט and a lost "ד") and led the strip, but it does not lead by
+        // farSubLead: judged at its cost by distance it fell out of the pick, and "ללכוד" went in.
+        val r = he.correct("ללכט", "אפשר")
+        val far = r.suggestions.first { it.text == "ללכת" }
+        val lower = r.suggestions.first { it.text == "ללכוד" }
+        assertTrue(r.suggestions.toString(), far.score - lower.score in Corrector.Config().autoMargin..Corrector.Config().farSubLead)
+        assertEquals(r.suggestions.toString(), "ללכת", r.suggestions.first().text)
+        assertEquals(r.suggestions.toString(), "ללכת", r.autoCorrection)
+    }
+
+    @Test
+    fun `a typo stays when a far-key word outscores a pick two edits away but is not clear itself (#453)`() {
+        // "уешает" after "том" ("утешает" meant, a lost т): "убегает" (two edits) went in, while
+        // "решает" (р for у, far keys) scored higher. "решает" does not lead clearly enough to go in
+        // itself, so the typo stays.
+        val r = ru.correct("уешает", "том")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "решает") > scoreOf(r, "убегает"))
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+    }
+
+    @Test
+    fun `a pick one edit away stays under a better far-key word (#453)`() {
+        // The reading the evals bear out: "wagts" (one slip from "watts") stays "watts", though
+        // "wants" (g for n, keys far apart) scores higher.
+        val r = TestData.corrector("en", withContext = false).correct("wagts")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "wants") > scoreOf(r, "watts"))
+        assertEquals(r.suggestions.toString(), "watts", r.autoCorrection)
+    }
+
+    /**
+     * A made-up language on the English keys for the bounds of #453, "lamos" typed with the "o"
+     * hit near "i" ([nearI]): "qamos" is one edit away on a far key (q for l); "qamis" is that and
+     * i for o (two edits); "lamist" is i for o and a lost "t" (two edits); "lamis" is i for o alone
+     * (one edit).
+     */
+    private fun farKeyCorrector(words: Map<String, Long>) = Corrector(
+        Lexicon.build(mapOf("the" to 500_000_000L, "and" to 300_000_000L, "you" to 200_000_000L) + words),
+        TestData.geometry("en"),
+        Corrector.Config(maxResults = 10),
+    )
+
+    private val nearI = listOf(null, null, null, Touch(-0.6f, 0f), null)
+
+    private fun farKeyResult(words: Map<String, Long>) = farKeyCorrector(words).correct("lamos", touches = nearI)
+
+    /** [r]'s [word] leads keeping the typed word by less than [Corrector.Config.farSubLead]. */
+    private fun assertBelowFarSubLead(r: Corrector.Result, word: String) =
+        assertTrue(r.suggestions.toString(), scoreOf(r, word) - r.typedScore < Corrector.Config().farSubLead)
+
+    @Test
+    fun `a far-key word one edit away replaces a lower pick two edits away, in any language (#453)`() {
+        val r = farKeyResult(mapOf("qamos" to 10_000L, "lamist" to 10L))
+        assertBelowFarSubLead(r, "qamos")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamos") - scoreOf(r, "lamist") > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "qamos", r.autoCorrection)
+    }
+
+    @Test
+    fun `a far-key word two edits away is still judged by key distance when a pick is replaced (#453)`() {
+        // "qamis" (a far key and a slip) scores above "qamos" (the far key alone), which scores
+        // above "lamist". Judged by key distance, "qamis" is too far to go in (#321), and so it stays
+        // when "qamos" replaces "lamist": the pool judged as it is would have put "qamis" in.
+        val r = farKeyResult(mapOf("qamos" to 10_000L, "lamist" to 10L, "qamis" to 100_000L))
+        assertBelowFarSubLead(r, "qamis")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamis") - scoreOf(r, "qamos") > Corrector.Config().autoMargin)
+        assertTrue(r.suggestions.toString(), scoreOf(r, "qamos") > scoreOf(r, "lamist"))
+        assertEquals(r.suggestions.toString(), "qamos", r.autoCorrection)
+    }
+
+    @Test
+    fun `the same far-key word still needs farSubLead with no pick or a pick one edit away (#453)`() {
+        // With no other reading, "qamos" leads keeping "lamos" by less than farSubLead: it is offered only.
+        val alone = farKeyResult(mapOf("qamos" to 10_000L))
+        assertBelowFarSubLead(alone, "qamos")
+        assertNull(alone.suggestions.toString(), alone.autoCorrection)
+        // A pick one edit away ("lamis") goes in, though "qamos" scores higher.
+        val oneEdit = farKeyResult(mapOf("qamos" to 10_000L, "lamis" to 5L))
+        assertBelowFarSubLead(oneEdit, "qamos")
+        assertTrue(oneEdit.suggestions.toString(), scoreOf(oneEdit, "qamos") > scoreOf(oneEdit, "lamis"))
+        assertEquals(oneEdit.suggestions.toString(), "lamis", oneEdit.autoCorrection)
+    }
+
+    private fun scoreOf(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.score
+
+    // ------------------------------------------------------------ fewer slips, the same length (#466)
+
+    private fun costOf(r: Corrector.Result, word: String) = r.suggestions.first { it.text == word }.cost
+
+    /**
+     * Asserts that in [r] the word with more slips, [more], is the top word and leads [fewer] (same
+     * length, neighbour slips only, a whole slip fewer) by more than [Corrector.Config.autoMargin],
+     * no close call, but by less than [Corrector.Config.sameLengthSlipLead] per slip. Returns the lead.
+     */
+    private fun assertLeadsBelowSameLengthLead(r: Corrector.Result, more: String, fewer: String): Double {
+        val slips = costOf(r, more) - costOf(r, fewer)
+        val lead = scoreOf(r, more) - scoreOf(r, fewer)
+        assertEquals(r.suggestions.toString(), more, r.suggestions.first().text)
+        assertTrue("$slips ${r.suggestions}", slips >= Corrector.Config().closeCallSlip)
+        assertTrue("$lead ${r.suggestions}", lead > Corrector.Config().autoMargin)
+        assertTrue("$lead ${r.suggestions}", lead < Corrector.Config().sameLengthSlipLead * slips)
+        return lead / slips
+    }
+
+    @Test
+    fun `a word with one neighbour slip beats a same-length word with two that context favours (#466)`() {
+        // "модныц" after "самый": "мощный" (д for щ and ц for й, both neighbours) led "модный" (ц
+        // for й alone) by 5.5 on the phone and went in; "модный" was meant. With the touch on ц
+        // towards й, as on the phone, and without touches.
+        val ru8 = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        for (touches in listOf(null, listOf(null, null, null, null, null, Touch(-0.6f, 0f)))) {
+            val r = ru8.correct("модныц", "самый", touches)
+            // More than the lead per slip #447 asks of a word that drops or adds a letter.
+            val perSlip = assertLeadsBelowSameLengthLead(r, "мощный", "модный")
+            assertTrue("$perSlip ${r.suggestions}", perSlip > Corrector.Config().neighbourSlipLead)
+            assertEquals(r.suggestions.toString(), "модный", r.autoCorrection)
+        }
+        // The phone's own figures (its debug log): "модный" is within the margin of "мощный".
+        val phoneTop = Corrector.Suggestion("мощный", -10.80, 1.52, Corrector.Kind.CORRECTION)
+        val phoneMeant = Corrector.Suggestion("модный", -16.26, 0.32, Corrector.Kind.CORRECTION)
+        assertTrue(phoneTop.score - phoneMeant.score < ru.sameLengthMargin("модныц", phoneTop, phoneMeant))
+    }
+
+    @Test
+    fun `the same in English and Hebrew (#466)`() {
+        // "the alarm swnt": "went" (s for w and w for e) is the common phrase, "sent" (w for e) was meant.
+        val en8 = TestData.corrector("en", Corrector.Config(maxResults = 8))
+        val alarm = en8.correct("swnt", "alarm")
+        assertLeadsBelowSameLengthLead(alarm, "went", "sent")
+        assertEquals(alarm.suggestions.toString(), "sent", alarm.autoCorrection)
+        // "עשוי לקנוץ": "לשנות" (ש for ק and ת for ץ) is the common phrase, "לקנות" (ת for ץ) was meant.
+        val he8 = TestData.corrector("he", Corrector.Config(maxResults = 8))
+        val buy = he8.correct("לקנוץ", "עשוי")
+        assertLeadsBelowSameLengthLead(buy, "לשנות", "לקנות")
+        assertEquals(buy.suggestions.toString(), "לקנות", buy.autoCorrection)
+    }
+
+    @Test
+    fun `a word only the wider margin brings in does not undo a close call the usual margin settles (#466)`() {
+        // "בדתל" after "מסתגרת": "בדלת" (ת and ל swapped) scores within autoMargin of "בגלל" and
+        // needs a whole slip fewer, so it goes in. "בשתל" (ש for ד, one slip) is within
+        // sameLengthMargin only; judged in one pass with that margin it joined the close call,
+        // "בדלת" no longer needed a whole slip more than it, and the typo stayed.
+        val r = TestData.corrector("he", Corrector.Config(maxResults = 8)).correct("בדתל", "מסתגרת")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "בגלל") - scoreOf(r, "בשתל") > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "בדלת", r.autoCorrection)
+        assertEquals("בדלת", he.correct("בדתל", "מסתגרת").autoCorrection)
+        // From the corrector eval, with no context: "באוהל" (ל for ח) stayed as typed the same way.
+        val noContext = TestData.corrector("he", withContext = false).correct("באוהח")
+        assertEquals(noContext.suggestions.toString(), "באוהל", noContext.autoCorrection)
+    }
+
+    @Test
+    fun `a same-length word with more slips still wins when context leads it clearly (#466)`() {
+        // The user often writes "самый мощный": its lead grows past sameLengthSlipLead per slip.
+        val corrector = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        corrector.personal = PersonalModel("ru").apply { repeat(50) { learnWord("самый", "мощный") } }
+        val r = corrector.correct("модныц", "самый")
+        val slips = costOf(r, "мощный") - costOf(r, "модный")
+        assertTrue(r.suggestions.toString(), scoreOf(r, "мощный") - scoreOf(r, "модный") > Corrector.Config().sameLengthSlipLead * slips)
+        assertEquals(r.suggestions.toString(), "мощный", r.autoCorrection)
+        // With no word before, "модный" leads by itself.
+        assertEquals("модный", ru.correct("модныц").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a word one key away (#197, #244)
 
     @Test
@@ -319,6 +701,112 @@ class CorrectorTest {
         assertNull(he.correct("ישוסף").autoCorrection)
         // Two letters are one slip from too many words.
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
+    }
+
+    // ------------------------------------------------------------ a name typed in lower case (#464)
+
+    private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
+    private val enNames by lazy { TestData.corrector("en", withNames = true) }
+
+    @Test
+    fun `a name typed in lower case inside a sentence gives way to the common word one key away (#464)`() {
+        // "Ну зоя" (debug log): the dictionary has "зоя" only as the name Зоя, and "зря" (р for о,
+        // neighbours) scored higher after "ну", but the name was kept as a word typed on purpose. With
+        // the touch on о towards р, as on the phone, and without touches.
+        for (touches in listOf(null, listOf(null, Touch(-0.6f, 0f), null))) {
+            val r = ruNames.correct("зоя", "ну", touches)
+            assertEquals(r.suggestions.toString(), "зря", r.autoCorrection)
+        }
+        // English: "Jim" is a name only; "him" (h for j, neighbours) after "to" ("Jim" before).
+        val jim = enNames.correct("jim", "to")
+        assertEquals(jim.suggestions.toString(), "him", jim.autoCorrection)
+    }
+
+    @Test
+    fun `a name stays at a sentence start, with its capital, or once kept in lower case (#464)`() {
+        // At a sentence's start every word may have been typed without Shift: judged as before.
+        assertEquals("Jim", enNames.correct("jim", BigramModel.START).autoCorrection)
+        // A capital inside a sentence: the name was meant (#108).
+        assertNull(ruNames.correct("Зоя", "ну").autoCorrection)
+        assertNull(enNames.correct("Jim", "to").autoCorrection)
+        // The user kept the lower-case word before (an undo): it stays, the name only offered.
+        for ((lang, typed, previous) in listOf(Triple("ru", "зоя", "ну"), Triple("en", "jim", "to"))) {
+            val c = TestData.corrector(lang, withNames = true)
+            c.addUserWord(typed, WordSource.UNDO)
+            val r = c.correct(typed, previous)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `with Capitalize names off a name typed in lower case stays as typed (#464)`() {
+        // Off, every word stays in the case typed (#370): a name in lower case is the user's choice.
+        for ((lang, typed, previous) in listOf(Triple("ru", "зоя", "ну"), Triple("en", "jim", "to"))) {
+            val c = TestData.corrector(lang, withNames = true)
+            c.capitalizeNames = false
+            val r = c.correct(typed, previous)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.TYPED, r.kept)
+        }
+    }
+
+    @Test
+    fun `only a name that is no ordinary word gives way, and only to an ordinary word that leads (#464)`() {
+        // Also an ordinary word ("Rex ?", "Иуда ?" in the lists): judged as any dictionary word. As
+        // names only they would give way to "red" and "туда", one key away and higher there.
+        assertNull(enNames.correct("rex", "the").autoCorrection)
+        assertNull(ruNames.correct("иуда", "ну").autoCorrection)
+        val rexOnly = TestData.corrector("en", names = ProperNouns(listOf(ProperNouns.Entry("Rex", ambiguous = false))))
+        assertEquals("red", rexOnly.correct("rex", "the").autoCorrection)
+        val iudaOnly = TestData.corrector("ru", names = ProperNouns(listOf(ProperNouns.Entry("Иуда", ambiguous = false))))
+        assertEquals("туда", iudaOnly.correct("иуда", "ну").autoCorrection)
+        // Two letters are one slip from too many words: "mr" is "Mr", not "me".
+        assertEquals("Mr", enNames.correct("mr", "with").autoCorrection)
+        // No word one key away scores higher: the name gets its capital, as before.
+        val paris = enNames.correct("paris", "to")
+        assertEquals("Paris", paris.autoCorrection)
+        assertTrue(paris.capitalized)
+        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word.
+        assertEquals("Tim", enNames.correct("tim", "but").autoCorrection)
+        val names = TestData.properNouns("en")
+        val noTom = TestData.corrector("en", names = ProperNouns(listOf("Tim", "Jim").map { ProperNouns.Entry(it, ambiguous = false) }))
+        assertTrue(names.isName("tom"))
+        assertEquals("tom", noTom.correct("tim", "but").autoCorrection)
+    }
+
+    @Test
+    fun `however bold the setting a name gives way only to a word that scores higher (#464)`() {
+        // Strong autocorrection, and the most boldness the corrector learns: the bar drops, but never
+        // below the name's own score. "vary" and "tiny" (one key away) score lower than "gary" and
+        // "tony" there; "зря" and "him" score higher than "зоя" and "jim".
+        val bolder = listOf<Pair<String, (Corrector, String) -> Unit>>(
+            "default" to { _, _ -> },
+            "strong" to { c, _ -> c.strength = AutocorrectStrength.STRONG.boldness },
+            // Every typo left alone that the user fixed makes the keyboard bolder, up to 1.5.
+            "learned" to { c, lang -> c.personal = PersonalModel(lang).apply { repeat(20) { learnMissedCorrection() } } },
+        )
+        for ((how, setUp) in bolder) {
+            val en = TestData.corrector("en", withNames = true).also { setUp(it, "en") }
+            val ru = TestData.corrector("ru", withNames = true).also { setUp(it, "ru") }
+            for ((typed, previous, want) in listOf(
+                Triple("gary", "to", "Gary"), Triple("tony", "the", "Tony"), Triple("jim", "to", "him"),
+            )) {
+                val r = en.correct(typed, previous)
+                assertEquals("$how $previous $typed ${r.suggestions}", want, r.autoCorrection)
+            }
+            val r = ru.correct("зоя", "ну")
+            assertEquals("$how ну зоя ${r.suggestions}", "зря", r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a name stays when another word one slip away comes within the one-slip lead (#464)`() {
+        // After "ну" "зря" leads "зов" (я for в, one slip) by about 4.1: a lead asked above that
+        // keeps the name (with its capital, as before), one below lets "зря" in.
+        val strict = TestData.corrector("ru", Corrector.Config(oneSlipLead = 4.5), withNames = true)
+        assertEquals("Зоя", strict.correct("зоя", "ну").autoCorrection)
+        val loose = TestData.corrector("ru", Corrector.Config(oneSlipLead = 3.5), withNames = true)
+        assertEquals("зря", loose.correct("зоя", "ну").autoCorrection)
     }
 
     // ------------------------------------------------------------ a word one letter away on a far key (#321)
@@ -550,6 +1038,38 @@ class CorrectorTest {
     fun `glued words are split`() {
         assertEquals("привет как", ru.correct("приветкак").autoCorrection)
         assertEquals("hello world", en.correct("helloworld").autoCorrection)
+        assertEquals("сюда бы", ru.correct("сюдабы").autoCorrection)
+        assertEquals("of the", en.correct("ofthe").autoCorrection)
+        assertEquals("תודה רבה", he.correct("תודהרבה").autoCorrection)
+        // Below one per million, but distinctive enough to identify by its letters (#397).
+        assertEquals("дочка пианистка", ru.correct("дочкапианистка").autoCorrection)
+    }
+
+    @Test
+    fun `a common word cannot carry a very rare split half (#397)`() {
+        // Taps away from the neighbouring keys for "שהיא" and "זהיר" put the split first.
+        val touches = listOf(Touch(0f, 0.35f), null, Touch(0.35f, 0f), Touch(0.35f, 0f))
+        for (corrector in listOf(he, TestData.corrector("he", withContext = false))) {
+            val result = corrector.correct("זהחא", touches = touches)
+            assertNull("זהחא: ${result.suggestions}", result.autoCorrection)
+            assertEquals(Corrector.Kept.RARE_SPLIT, result.kept)
+            assertTrue(result.suggestions.any { it.text == "זה חא" && it.kind == Corrector.Kind.SPLIT })
+        }
+    }
+
+    @Test
+    fun `either rare half needs support for the pair (#397)`() {
+        val lexicon = Lexicon.build(mapOf("hello" to 2_000_000L, "world" to 1L))
+        val geometry = TestData.geometry("en")
+        val pairs = BigramModel.load("hello world\t2".reader().buffered(), lexicon)
+        val corrector = Corrector(lexicon, geometry, bigrams = pairs)
+        assertEquals("hello world", corrector.correct("helloworld").autoCorrection)
+        assertEquals(Corrector.Kept.RARE_SPLIT, corrector.correct("worldhello").kept)
+        // A letter hit instead of Space goes through the same check.
+        assertEquals(Corrector.Kept.RARE_SPLIT, corrector.correct("worldbhello").kept)
+        assertEquals("hello world", corrector.correct("hellobworld").autoCorrection)
+        corrector.personal = PersonalModel("en").apply { repeat(2) { learnFix("worldhello", "world hello") } }
+        assertEquals("world hello", corrector.correct("worldhello").autoCorrection)
     }
 
     @Test
@@ -566,7 +1086,9 @@ class CorrectorTest {
             val r = c.correct(typed, BigramModel.START)
             assertEquals(false, r.typedIsKnown)
             assertNull("$typed: ${r.suggestions}", r.autoCorrection)
-            assertEquals(typed, Corrector.Kept.PREFIXED, r.kept)
+            // Read in context (#293), a split after a word it never follows may already score
+            // too low to replace the word (#384); either way it stays.
+            assertTrue("$typed: ${r.kept}", r.kept == Corrector.Kept.PREFIXED || r.kept == Corrector.Kept.TYPED)
             assertTrue("$typed: ${r.suggestions}", r.suggestions.any { it.text == split })
         }
         // Glued words that are a common pair still split, the first one a prefix word or not, and so

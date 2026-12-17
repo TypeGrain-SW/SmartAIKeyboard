@@ -9,12 +9,12 @@ class ReleaseChoiceTest {
 
     private var nextId = 1L
 
-    /** A release as release.yml publishes it: the APK and its .sha256 next to it. */
+    /** A release as release.yml publishes it: the APK and its .sha256sum next to it. */
     private fun published(tag: String, prerelease: Boolean = tag.contains('-'), draft: Boolean = false): Release {
         val apk = "Typegrain-${tag.removePrefix("v")}.apk"
         return Release(
             tag = tag, prerelease = prerelease, draft = draft, notes = "Notes of $tag",
-            assets = listOf(ReleaseAsset(nextId++, apk, 1000), ReleaseAsset(nextId++, "$apk.sha256", 90)),
+            assets = listOf(ReleaseAsset(nextId++, apk, 1000), ReleaseAsset(nextId++, "$apk.sha256sum", 90)),
         )
     }
 
@@ -29,7 +29,7 @@ class ReleaseChoiceTest {
         assertEquals(v("0.2.0"), offer.version)
         assertEquals("v0.2.0", offer.tag)
         assertEquals("Typegrain-0.2.0.apk", offer.apk.name)
-        assertEquals("Typegrain-0.2.0.apk.sha256", offer.checksum.name)
+        assertEquals("Typegrain-0.2.0.apk.sha256sum", offer.checksum.name)
         assertEquals("Notes of v0.2.0", offer.notes)
     }
 
@@ -83,7 +83,7 @@ class ReleaseChoiceTest {
 
     @Test
     fun `a release without its checksum or without an APK is skipped`() {
-        val noChecksum = published("v0.3.0").let { it.copy(assets = it.assets.filterNot { a -> a.name.endsWith(".sha256") }) }
+        val noChecksum = published("v0.3.0").let { it.copy(assets = it.assets.filterNot { a -> a.name.endsWith(".sha256sum") }) }
         val noApk = published("v0.4.0").let { it.copy(assets = it.assets.filterNot { a -> a.name.endsWith(".apk") }) }
         assertEquals(v("0.2.0"), choose(listOf(noApk, noChecksum, published("v0.2.0")), "0.1.0")!!.version)
         assertNull(choose(listOf(noApk, noChecksum), "0.1.0"))
@@ -96,7 +96,7 @@ class ReleaseChoiceTest {
             assets = listOf(
                 ReleaseAsset(1, "other.apk", 10),
                 ReleaseAsset(2, "Typegrain-0.2.0.apk", 10),
-                ReleaseAsset(3, "Typegrain-0.2.0.apk.sha256", 10),
+                ReleaseAsset(3, "Typegrain-0.2.0.apk.sha256sum", 10),
             ),
         )
         val offer = choose(listOf(release), "0.1.0")!!
@@ -141,6 +141,29 @@ class ReleaseChoiceTest {
         assertEquals(offer, ReleaseChoice.stillOffered(offer, v("0.2.0"), betas = false))
         assertNull(ReleaseChoice.stillOffered(offer, v("0.3.0"), betas = false))
         assertNull(ReleaseChoice.stillOffered(null, v("0.2.0"), betas = true))
+    }
+
+    /** A release of the old application id (#456): its checksum is `<apk>.sha256`, as the bridge's is. */
+    private fun oldId(tag: String): Release {
+        val apk = "Typegrain-${tag.removePrefix("v")}.apk"
+        return Release(tag, prerelease = false, draft = false, notes = "",
+            assets = listOf(ReleaseAsset(nextId++, apk, 1000), ReleaseAsset(nextId++, "$apk.sha256", 90)))
+    }
+
+    @Test
+    fun `a release of the old application id is never offered`() {
+        // The bridge (#456) and the releases before it: another app, which these builds cannot install over.
+        assertNull(choose(listOf(oldId("v0.9.0")), "0.1.0"))
+        assertEquals(v("0.2.0"), choose(listOf(oldId("v0.9.0"), published("v0.2.0")), "0.1.0")!!.version)
+    }
+
+    @Test
+    fun `the bridge installs the new id's newest release, whatever its version`() {
+        val releases = listOf(oldId("v0.9.0"), published("v0.3.0"), published("v0.2.0"), published("v0.4.0-beta.1"))
+        assertEquals(v("0.3.0"), ReleaseChoice.moveTarget(releases, prereleases = false)!!.version)
+        assertEquals(v("0.4.0-beta.1"), ReleaseChoice.moveTarget(releases, prereleases = true)!!.version)
+        assertEquals("Typegrain-0.3.0.apk.sha256sum", ReleaseChoice.moveTarget(releases, prereleases = false)!!.checksum.name)
+        assertNull(ReleaseChoice.moveTarget(listOf(oldId("v0.9.0"), published("v1.0.0", draft = true)), prereleases = true))
     }
 
     @Test

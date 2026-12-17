@@ -9,10 +9,10 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 ## 1. Download and install
 
 1. On the phone, open the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page. Under the newest release, in **Assets**, tap `Typegrain-<version>.apk`, for example `Typegrain-0.2.0.apk`.
-2. Optional: check the file. Next to the APK is `Typegrain-<version>.apk.sha256` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256` file.
+2. Optional: check the file. Next to the APK is `Typegrain-<version>.apk.sha256sum` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
+   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256sum` file.
 
    If they differ, do not install the file. Download it again.
 3. Open the downloaded file, from the browser's downloads or from the Files app.
@@ -26,7 +26,7 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 4. Back in Typegrain, tap **Switch keyboard** and pick **Typegrain**. In other apps, switch keyboards with the keyboard icon in the navigation bar.
 5. Type in the **Try typing here** field to try it.
 
-**What Typegrain does with your typing:** typing, autocorrect and learning run on the phone. There is no account. What you type is not sent anywhere, and nothing is learned in password fields. The app goes online only for what you start yourself, such as a translation pack, the on-device AI model or a report. Details: [Privacy](../README.md#privacy) and the draft [Privacy Policy](legal/privacy-policy.md).
+**What Typegrain does with your typing:** typing, autocorrect and learning run on the phone. There is no account. What you type is not sent anywhere unless you send feedback, or turn on Debug mode or Also send corrected words, and nothing is learned in password fields. The app goes online only for what you start or turn on yourself, such as a translation pack, the on-device AI model or a report, plus a daily update check in builds from GitHub. Details: [Privacy](../README.md#privacy) and the draft [Privacy Policy](legal/privacy-policy.md).
 
 ## 3. The first run: crash reports
 

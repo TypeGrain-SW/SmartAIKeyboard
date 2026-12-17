@@ -1,7 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -33,6 +35,15 @@ class FullBuildTest {
         assertEquals(SettingsPage.TOKEN_GUIDE, SettingsPage.byName(SettingsPage.TOKEN_GUIDE.name))
         Class.forName("com.github.dm17ryk.smartaikeyboard.debug.DebugSync")
         Class.forName("com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates")
+    }
+
+    @Test
+    fun `this build may install and remove apps`() {
+        // The updaters install (#335, #338); the new app asks to remove the old one after a move (#456).
+        @Suppress("DEPRECATION")
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
+        assertTrue(asked.toString(), Manifest.permission.REQUEST_INSTALL_PACKAGES in asked)
+        assertTrue(asked.toString(), Manifest.permission.REQUEST_DELETE_PACKAGES in asked)
     }
 
     @Test

@@ -52,6 +52,20 @@
     <string name="menu_close">Close</string>
     <string name="menu_close_desc">Close the list</string>
 
+    <!-- ABC on the panels shown in place of the keys (#462); values-ru and values-iw have them too.
+         The label is "ABC" in every language for now. -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">Back to letters</string>
+
+    <!-- The tools panel's note and pins (#463); values-ru and values-iw have them too. %1$s: a tool's name -->
+    <string name="tools_how_to">Tap a tool to use it. Touch and hold to pin it to the bar or take it off.</string>
+    <string name="tools_bar_full">The bar is full: take a tool off first (touch and hold it).</string>
+    <string name="tools_on_bar">%1$s is on the bar.</string>
+    <string name="tools_off_bar">%1$s is off the bar.</string>
+    <string name="tools_pinned_left_out">%1$s is pinned; this window is too narrow to show it on the bar, so it is here, in All tools.</string>
+    <!-- A pinned tool's tile, read out, when the bar has no room for it: %1$s is the tool's description -->
+    <string name="tools_tile_left_out">%1$s, pinned; the window is too narrow to show it on the bar</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289); values-ru and values-iw have them too -->
     <string name="tool_fix_errors">Fix errors</string>
     <string name="tool_fix_errors_desc">Fix errors in the text</string>
@@ -146,7 +160,6 @@
     <string name="help_us_turn_on_note">Shows you the switch in Settings. Nothing is sent until you tap the switch and agree.</string>
     <string name="help_us_already_on">Crash reports are on. Thank you!</string>
     <string name="help_us_feedback_section">Tell us what you think</string>
-    <string name="help_us_feedback_note">Report a bug, ask for a feature, share an idea or ask a question. These open GitHub and need a GitHub account.</string>
 
     <!-- Help & feedback's links (#172), shared with the first-run step (#260) -->
     <string name="feedback_bug">Report a bug</string>
@@ -160,6 +173,8 @@
 
     <!-- The feedback form (#278), in builds with the crash relay: no GitHub account needed; values-ru and values-iw have it too -->
     <string name="feedback_rows_note_form">Report a bug, ask for a feature, share an idea or ask a question. No GitHub account needed: your message goes privately to the developer.</string>
+    <!-- The same note in builds without the crash relay (FeedbackTarget.GITHUB, #432): only there do the rows open GitHub -->
+    <string name="feedback_rows_note_github">Report a bug, ask for a feature, share an idea or ask a question. These open GitHub and need a GitHub account.</string>
     <string name="feedback_bug_desc_form">Something works wrong: tell the developer, privately</string>
     <string name="feedback_idea_desc_form">An idea for Typegrain, sent privately</string>
     <string name="feedback_question_desc_form">Ask the developer, privately</string>
@@ -227,6 +242,12 @@
     <string name="comma_key_switch">Comma key</string>
     <string name="period_key_switch">Period key</string>
     <string name="space_keys_note">Turn one off and the space bar grows into its place. The comma and the period stay on the 123 page, with the symbols on their long press.</string>
+    <!-- The spaces the keyboard adds by itself (#40), on Typing; values-ru and values-iw have them too -->
+    <string name="auto_space_section">Automatic space</string>
+    <string name="auto_space_comma">After a comma, ! and ?</string>
+    <string name="auto_space_period">After a period</string>
+    <string name="auto_space_pick">After a picked suggestion</string>
+    <string name="auto_space_note">After punctuation the space comes with your next letter, so 3.5 and 1,000 stay whole; a semicolon goes with the comma. With the period on, a web address typed in a message gets a space too. With the last switch off, a picked word goes in alone, ready for a comma or a period. Password, e-mail and link fields never get one.</string>
     <!-- Resizing the keyboard (#25): the height slider and Responsive keys on Keys & look, and the
          toolbar's grabber; values-ru and values-iw have them too -->
     <string name="resize_height_slider">Keyboard height</string>
@@ -234,7 +255,7 @@
     <string name="responsive_keys_note">On: the keys grow and shrink with the keyboard\'s height; above 100% their letters and icons grow too, and on a wide screen the keys get wider. Off: they keep their size, and a taller keyboard leaves room below them; a lower one still makes them shorter. To change the height as you type, drag the dots at the left of the toolbar.</string>
     <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
     <string name="low_vision_switch">Large keys for low vision</string>
-    <string name="low_vision_note">A layout with bigger, wider keys and large letters, for easier reading: four rows of fewer keys. It sets the height, Responsive keys and the letter size below; turned off, they go back to how they were, except the ones you changed meanwhile. On a phone held upright only; turned sideways or on a tablet the usual layout stays.</string>
+    <string name="low_vision_switch_note">A layout with bigger, wider keys and large letters, for easier reading: four rows of fewer keys. It sets the height, Responsive keys and the letter size below; turned off, they go back to how they were, except the ones you changed meanwhile. On a phone held upright only; turned sideways or on a tablet the usual layout stays.</string>
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
@@ -252,6 +273,27 @@
     <string name="long_press_by_use">Most picked long-press option first</string>
     <string name="long_press_by_use_note">On a long press, the letter or symbol you pick most often on that key sits right above your finger, once you have picked it twice. Counted on this phone only, never in incognito, in private fields or while learning from typing is off. Forget everything learned, in Dictionary &amp; learning, clears the counts too. Off: every key keeps its own order.</string>
 
+    <!-- How long a key is held before it counts as a long press (#39), on the Typing page; values-ru and values-iw have it too -->
+    <string name="long_press_time">Long-press time</string>
+    <!-- After the number on the slider's caption: "Long-press time: 300 ms" -->
+    <string name="long_press_time_unit">ms</string>
+    <string name="long_press_time_note">How long to hold a key before its other characters pop up, and before a held space bar moves the cursor. Shorter opens them sooner; longer keeps them from opening by mistake. Usual: 300 ms.</string>
+
+    <!-- The 123 page's currency key (#41), on the Typing page; values-ru and values-iw have it too -->
+    <string name="currency_key_section">Currency key</string>
+    <string name="currency_key_automatic">Automatic</string>
+    <string name="currency_key_fixed">One sign</string>
+    <!-- %1$s: each keyboard language with its sign, such as "English $ · Русский ₽ · עברית ₪" -->
+    <string name="currency_key_automatic_note">The language you type in picks the sign: its currency in your phone\'s region for that language, or else where it is most spoken. Now: %1$s.</string>
+    <string name="currency_key_fixed_note">The key shows the sign picked below, in every language.</string>
+    <string name="currency_key_note">The currency key is on the 123 page, between # and _. Hold it for the other currency signs.</string>
+
+    <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
+    <string name="capitalize_names">Capitalize names</string>
+    <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>
+    <string name="faster_delete">Faster delete while holding</string>
+    <string name="faster_delete_note">Hold Delete: it deletes letters, then whole words, then sentences. Off: it keeps deleting letters. Slide left on Delete to pick words, or up to pick sentences.</string>
+
     <!-- Typing logs through the crash relay (#336): Debug mode's full log, "Anonymous typing stats" and "Also send corrected words"; values-ru and values-iw have them too -->
     <string name="logs_section">Typing logs</string>
     <string name="logs_intro">Help the keyboard learn from real typing. These logs go to the developer through the crash relay once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number. Both switches are off until you turn them on.</string>
@@ -261,15 +303,25 @@
     <string name="logs_stats_consent_title">Send anonymous typing stats?</string>
     <string name="logs_stats_consent_text">Typegrain keeps a log of how you type and sends it to the developer once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id.\n\nNo words or text ever leave the phone, only key timings, touch positions and correction counts. For each key: whether it was a letter, a space or another key, where you touched it and for how long, and which row it is in, never which letter. For each correction or undo: its kind, where in the word, and the word\'s length. Password fields and incognito are never logged.\n\nTurning it off deletes the logs not sent yet.</string>
     <string name="logs_words_switch">Also send corrected words</string>
-    <string name="logs_words_note">Adds the word you typed and what it became, only when the keyboard corrected it or you undid it, with up to three other words it considered for a correction; only common dictionary words. Off unless you turn it on; turning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_note">Adds words in four cases only: the keyboard corrected a word, you undid a correction, you later changed a word back or fixed it yourself, or you picked a suggestion. A correction also adds up to three words the keyboard considered, usually including the one it chose. Only common dictionary words; if any word of that case, apart from those the keyboard only considered, has a capital letter, every word of that case goes as its length only. Off unless you turn it on; turning it off deletes the logs not sent yet.</string>
     <string name="logs_words_consent_title">Also send corrected words?</string>
-    <string name="logs_words_consent_text">This helps the most: from them, the engine-debugging script finds which slips the keyboard fixed and where it got them wrong.\n\nOn top of the anonymous typing stats, the logs then hold the word you typed and what it became, only when the keyboard corrected it or you undid it, and only common dictionary words. For a correction they also hold up to three other common words the keyboard considered for it. Any other word, a word with a capital letter, a number, an address or a name is sent as its length only. Nothing else you type is sent: not the words around it, not the text of the field, not the clipboard, not the app.\n\nTurning it off deletes the logs not sent yet.</string>
+    <string name="logs_words_consent_text">This helps the most: from them, the engine-debugging script finds which slips the keyboard fixed and where it got them wrong.\n\nOn top of the anonymous typing stats, the logs then hold words in these four cases only:\n• the keyboard corrected a word: the word(s) you typed and what they became, with up to three words it considered (usually including the one it chose)\n• you undid a correction: the word it made and the word you got back\n• you later changed a corrected word back, or fixed a word yourself: the word you typed, what the keyboard made of it and what you changed it to\n• you picked a suggestion: the word you typed and the one you picked\n\nOnly common dictionary words are sent. Any other word, a number, an address or a name is sent as its length only. If any word of one of these cases, apart from those the keyboard only considered, has a capital letter, every word of that case is sent as its length only, those too. Nothing else you type is sent: not the words around it, not the text of the field, not the clipboard, not the app.\n\nTurning it off deletes the logs not sent yet.</string>
     <string name="logs_words_yes">Send them too</string>
     <string name="logs_words_no">No, thanks</string>
+    <string name="logs_words_reask_title">Keep sending corrected words?</string>
+    <string name="logs_words_reask_intro">Also send corrected words is on. What it says now names every case in which words are sent, so it asks you once more. Until you agree, no words are sent: the logs hold their lengths only.</string>
+    <string name="logs_words_keep">Keep it on</string>
+    <string name="logs_words_turn_off">Turn it off</string>
     <string name="logs_turn_on">Turn on</string>
     <string name="logs_cancel">Cancel</string>
     <string name="logs_install_id">Logs go under the random install id %1$s.</string>
     <string name="logs_access">Logs are checked automatically by Typegrain\'s engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.</string>
+    <!-- The typing logs' first-run step, right after the help step (#455); its Turn on asks logs_stats_consent_text, then logs_words_consent_text; first_logs_on and first_logs_later show as it closes -->
+    <string name="first_logs_intro">Help the keyboard learn from real typing. Typing logs show where it slips, so its corrections get better for everyone. They go to the developer once a day, on Wi-Fi or another unmetered network, under a random install id, never your name or phone number.</string>
+    <string name="first_logs_not_now">Not now</string>
+    <string name="first_logs_turn_on_note">Turn on shows everything each log sends and asks you to agree first. Nothing is sent until you do.</string>
+    <string name="first_logs_on">Typing logs are on. Thank you! You can turn them off any time in Help &amp; feedback, under Typing logs.</string>
+    <string name="first_logs_later">Nothing was turned on. You can turn typing logs on any time in Help &amp; feedback, under Typing logs.</string>
     <string name="debug_consent_title">Turn on Debug mode?</string>
     <string name="debug_consent_text">While Debug mode is on, the keyboard keeps a full log on this phone of:\n• the keys you press, with where you touched them\n• the words and text you type, and the suggestions and corrections it shows\n• the name of the app you type in, and the kind of field\n• the text of fields where it may learn, when you close the keyboard\n\nIt never records password, e-mail or web address fields, fields that ask not to be learned from, incognito fields, or anything while learning from typing is off.\n\nTurning Debug mode on is your consent to send this full log, which includes the words and text you type, to the developer: once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id. Share logs also sends it to an app you pick.\n\nYou can turn Debug mode off at any time. Turning it off deletes the logs not sent yet.</string>
     <!-- Asked on the Debug page of an install that had Debug mode on before it sent logs through the relay (#336); then debug_consent_text and logs_access -->
@@ -309,6 +361,11 @@
     <string name="logs_send_limit">%1$s: the relay\'s limit for today is reached, the rest go later</string>
     <string name="logs_send_failed" translatable="false">%1$s: %2$s</string>
 
+    <!-- Under the home page's "Try typing here" field, in Debug mode only (#85); values-ru and values-iw have them too -->
+    <string name="try_done">Done</string>
+    <string name="try_send_logs">Send logs</string>
+    <string name="try_buttons_note">Debug mode: Done takes the text as a sent message: the keyboard logs it and learns from it, and the field empties. Send logs sends the logs now, as on the Debug page.</string>
+
     <!-- Updates for release builds, on About and in a notification (#335); values-ru and values-iw have them too -->
     <string name="updates_title">Updates</string>
     <string name="updates_available">Typegrain %1$s is out</string>
@@ -337,7 +394,7 @@
     <string name="backup_intro">Save your settings, your saved words and what the keyboard learned from your typing to one file. Keep it where you like, and restore it on this phone or a new one.</string>
     <string name="backup_save_section">Back up</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words and what the keyboard learned from your typing.</string>
+    <string name="backup_save_note">The file holds the keyboard\'s look, sound and vibration, typing and autocorrect settings, the toolbar, recent emoji, your saved words, your Never suggest words and what the keyboard learned from your typing.</string>
     <string name="backup_restore_section">Restore</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_note">Restoring replaces your current settings and words with the ones in the file. The whole file is checked first: if any part of it is wrong, nothing changes.</string>
@@ -372,4 +429,125 @@
     <string name="backup_error_newer">This backup was made by a newer version of Typegrain. Update the app, then restore it. Nothing was changed.</string>
     <string name="backup_error_not_written">The restore could not be written, so everything was put back as it was.</string>
     <string name="backup_error_read">Could not read the file. Nothing was changed.</string>
+
+    <!-- Settings > Dictionary & learning > Never suggest (#45); values-ru and values-iw have them too -->
+    <string name="never_suggest_title">Never suggest</string>
+    <string name="never_suggest_desc">Words the keyboard never offers or puts in for you</string>
+    <string name="never_suggest_section_note">Words the keyboard never offers, puts in or learns, in any language. You can still type them yourself.</string>
+    <string name="never_suggest_summary_none">No words yet. Add the ones you never want offered.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">%d word, in every language</item>
+        <item quantity="other">%d words, in every language</item>
+    </plurals>
+    <string name="never_suggest_intro">The keyboard never offers these words in the suggestions, never puts them in for you (a correction, a completion, two words joined) and never learns them, in any language. You can still type them: a word typed in full stays as you typed it.</string>
+    <string name="never_suggest_add">Add a word</string>
+    <string name="never_suggest_add_title">Never suggest a word</string>
+    <string name="never_suggest_word_hint">Word</string>
+    <string name="never_suggest_add_action">Add</string>
+    <string name="never_suggest_cancel">Cancel</string>
+    <string name="never_suggest_not_one_word">Type one word, without spaces.</string>
+    <string name="never_suggest_already">“%1$s” is already on the list.</string>
+    <string name="never_suggest_no_letters">Type a word with at least one letter or digit.</string>
+    <string name="never_suggest_too_long">A word can be at most %1$d characters long.</string>
+    <string name="never_suggest_full">The list is full. Remove a word to add another.</string>
+    <string name="never_suggest_words_section">Words</string>
+    <string name="never_suggest_empty">No words yet.</string>
+    <string name="never_suggest_remove">Remove</string>
+    <string name="never_suggest_remove_desc">Remove %1$s from the list</string>
+    <string name="never_suggest_removed">Removed. The keyboard may offer it again.</string>
+    <string name="never_suggest_kept_note">The list stays on this phone and goes into your backup file. Forget everything learned leaves it as it is.</string>
+    <!-- Learned words: a word's actions and its row (#45) -->
+    <string name="learned_never_suggest">Never suggest</string>
+    <string name="learned_suggest_again">Suggest again</string>
+    <string name="learned_never_suggest_done">It will never be suggested. Remove it under Never suggest to have it offered again.</string>
+    <string name="learned_never_suggested_tag">never suggested</string>
+    <!-- Round keys (Typewriter, Antique) on Keys & look: the corner symbols note (#434) and the rim's metal and finish (#435); values-ru and values-iw have them too -->
+    <string name="round_keys_hints_note">Fully round keys show the letter only. Lower Corner rounding to give them corners for the symbols; the symbol is still on a long press.</string>
+    <string name="rim_color_heading">Rim color</string>
+    <string name="rim_finish_heading">Rim finish</string>
+    <string name="rim_note">The metal around round keys and under them. Theme keeps the theme\'s own.</string>
+    <string name="rim_theme">Theme</string>
+    <string name="rim_gold">Gold</string>
+    <string name="rim_silver">Silver</string>
+    <string name="rim_copper">Copper</string>
+    <string name="rim_brass">Brass</string>
+    <string name="rim_rose_gold">Rose gold</string>
+    <string name="rim_black_chrome">Black chrome</string>
+    <string name="rim_bronze">Bronze</string>
+    <string name="rim_pewter">Pewter</string>
+    <string name="rim_glossy">Glossy</string>
+    <string name="rim_matte">Matte</string>
+    <string name="rim_worn">Worn</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Key letters</string>
+    <string name="letters_note">The styles draw each letter anew from its strokes. Symbols, long-press letters and key previews keep the font.</string>
+    <string name="letters_normal">Normal</string>
+    <string name="letters_dial">Dial</string>
+    <string name="letters_blade">Blade</string>
+    <string name="letters_block">Block</string>
+    <string name="letters_circuit">Circuit</string>
+    <string name="letters_organic">Organic</string>
+    <string name="letters_rings">Glyphs</string>
+    <!-- Skins (#494): a whole look in one tap. -->
+    <string name="skins_heading">Skins</string>
+    <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
+    <string name="skins_decor">Key decorations</string>
+    <string name="skins_deck">Skin background</string>
+    <string name="skin_space_mission">Space mission</string>
+    <string name="skin_hazard_lab">Hazard lab</string>
+    <string name="skin_industrial">Industrial</string>
+    <string name="skin_holo_hud">Hologram HUD</string>
+    <string name="skin_laser">Laser</string>
+    <string name="skin_phosphor">Phosphor terminal</string>
+    <string name="skin_alien_crystal">Crystal shards</string>
+    <string name="skin_alien_glyphs">Alien glyphs</string>
+    <string name="skin_alien_membrane">Bio-membrane</string>
+    <string name="skin_smoked_amber">Smoked glass</string>
+    <string name="skin_pink_crystal">Pink crystal</string>
+    <string name="skin_teal_jelly">Teal jelly</string>
+    <string name="skin_sweet_candy">Candy pink</string>
+    <string name="skin_sweet_mix">Bubblegum mix</string>
+    <string name="skin_sweet_glow">Pink glow night</string>
+    <string name="skin_honey_light">Honeycomb light</string>
+    <string name="skin_honey_dark">Honeycomb dark</string>
+    <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_calligraphy">Calligraphy</string>
+    <string name="skin_parchment">Parchment</string>
+    <string name="skin_carved_stone">Carved stone</string>
+    <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
+    <string name="skin_caption_shift">SHIFT</string>
+    <string name="skin_caption_symbols">SYM</string>
+    <!-- Typewriter skins (#112) and bubble skins (#122). -->
+    <string name="skin_tw_mint_chrome">Mint and chrome</string>
+    <string name="skin_tw_vintage">Walnut and brass</string>
+    <string name="skin_tw_black_chrome">Black chrome</string>
+    <string name="skin_bubble_pastel">Pastel bubbles</string>
+    <string name="skin_bubble_soap">Soap bubbles</string>
+    <string name="skin_bubble_sculpted">Sculpted rows</string>
+
+    <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
+    <string name="move_title">Typegrain moves to its new name</string>
+    <string name="move_text">This is the last version of Typegrain under its old name. Move to the new Typegrain now: your saved and learned words, your Never suggest words and your settings go with you. Android asks you to install the new app, to turn its keyboard on, and then to remove this old one.</string>
+    <string name="move_button">Move now</string>
+    <string name="move_downloading">Downloading and checking the new Typegrain…</string>
+    <string name="move_installing">Install the new Typegrain when Android asks.</string>
+    <string name="move_handing_over">The new Typegrain is installed. Moving your words and settings…</string>
+    <string name="move_handed_over">Your words and settings went to the new Typegrain. It asks you to remove this old one.</string>
+    <string name="move_failed">The move stopped: %1$s Tap Move now to try again.</string>
+    <string name="move_failed_not_found">no new Typegrain was found to install.</string>
+    <string name="move_failed_check">the downloaded app did not pass its check, so it was deleted.</string>
+    <string name="move_failed_download">the download failed (%1$s).</string>
+    <string name="move_failed_install">Android did not install it (%1$s).</string>
+    <string name="move_failed_hand_over">the words and settings could not be handed over (%1$s).</string>
+    <string name="move_failed_no_pins">this version cannot check the new app.</string>
+    <string name="move_failed_signer">the Typegrain installed under the new name is not signed with Typegrain\'s own key, so nothing was handed to it. Remove that app first.</string>
+    <string name="move_failed_not_taken">the new Typegrain did not take your words and settings.</string>
+    <string name="move_already_moved">The new Typegrain already took your words and settings in an earlier move, so they were not copied over again. Words you typed here since then stay here.</string>
+    <string name="move_new_app_in_use">The new Typegrain already has words of its own, so nothing was copied over them. To move anyway, clear the new Typegrain\'s storage in Android\'s settings, then tap Move now.</string>
+    <string name="move_notice_text">Tap to move your words and settings to the new Typegrain</string>
+    <string name="move_done">Your words and settings moved. Now turn on the new Typegrain keyboard.</string>
+    <string name="move_in_failed">The words and settings of the old Typegrain could not be moved. Tap Move now in the old app to try again.</string>
+    <string name="move_in_already">This Typegrain already took the old app\'s words and settings, so they were not copied over again.</string>
+    <string name="move_in_has_words">This Typegrain already has words of its own, so the old app\'s words were not copied over them. To move them anyway, clear this app\'s storage in Android\'s settings, then tap Move now in the old app.</string>
+    <string name="move_remove_old">Now remove the old Typegrain: tap OK.</string>
 </resources>

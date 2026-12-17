@@ -62,6 +62,36 @@ test('latest answers latest.json as CI wrote it, cached a minute', async () => {
   assert.equal(body.size, APK.byteLength);
 });
 
+test('each application id has its own latest; the old id keeps /v1/dev/latest (#456)', async () => {
+  const { env, publish, get } = setup();
+  await publish(29951445); // the old id's
+  await env.DEV.put('dev/29951446.apk', APK);
+  await env.DEV.put('dev/latest-com.typegrain.keyboard.json', latestJson(29951446));
+  assert.equal((await (await get('/v1/dev/latest')).json()).versionCode, 29951445);
+  const own = await get('/v1/dev/latest-com.typegrain.keyboard');
+  assert.equal(own.status, 200);
+  assert.equal(own.headers.get('cache-control'), 'public, max-age=60');
+  assert.equal((await own.json()).versionCode, 29951446);
+  const none = await get('/v1/dev/latest-com.example.other');
+  assert.equal(none.status, 404);
+  assert.equal((await none.json()).error, 'no dev build published');
+  for (const path of ['/v1/dev/latest-', '/v1/dev/latest-Com.Typegrain', '/v1/dev/latest-typegrain', '/v1/dev/latest-a..b', '/v1/dev/latest-a.b/c']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+});
+
+test('the cron keeps the build every latest names (#456)', async () => {
+  const { env, publish, cron } = setup();
+  await publish(29940000);
+  await env.DEV.put('dev/29940001.apk', APK);
+  await env.DEV.put('dev/latest-com.typegrain.keyboard.json', latestJson(29940001));
+  for (let i = 1; i <= DEV_KEEP + 2; i++) await publish(29950000 + i, { latest: false });
+  await cron();
+  assert.ok(env.DEV.objects.has('dev/29940000.apk'));
+  assert.ok(env.DEV.objects.has('dev/29940001.apk'));
+  assert.ok(!env.DEV.objects.has('dev/29950001.apk'));
+});
+
 test('with no build published, or no bucket, latest is a 404: the app falls back', async () => {
   const empty = await setup().get('/v1/dev/latest');
   assert.equal(empty.status, 404);

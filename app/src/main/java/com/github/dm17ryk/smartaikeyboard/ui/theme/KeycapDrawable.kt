@@ -2,12 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme
 
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -17,13 +14,24 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlintPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Honeycomb
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * A keycap drawn in code: a shadow, the side (skirt) and the top surface shaded by [KeyShape.surface].
@@ -46,13 +54,76 @@ class KeycapDrawable(
      * a long keystroke and a small bounce when the switch springs back.
      */
     private val mechanical: Boolean = false,
-    /** Rim and wall of a [KeyShape.rimmed] keycap. */
+    /** Rim and wall of a [KeyShape.rimmed] keycap (see [KeyboardStyle.metal]). */
     private val metal: Metal = Metal.CHROME,
-    /** Corner share of the shorter side; the user may set it (see [KeyboardStyle.cornerRatio]). */
-    private val cornerRatio: Float = shape.cornerRatio,
-    /** Height of the side under the top surface; the user may set it (see [KeyboardStyle.depthDp]). */
-    private val depthDp: Float = shape.depthDp,
+    /**
+     * Corner share of the shorter side; the user may set it (see [KeyboardStyle.cornerRatio]). On a
+     * rimmed key, fully round (0.5) is a round cap and less is a rounded square in the same rim (#434).
+     */
+    private var cornerRatio: Float = shape.cornerRatio,
+    /** Height of the side under the top surface, or a rimmed key's metal wall; the user may set it (see [KeyboardStyle.depthDp]). */
+    private var depthDp: Float = shape.depthDp,
+    /** How the rim and wall of a [KeyShape.rimmed] keycap are finished (#435, see [KeyboardStyle.rimFinish]). */
+    private val finish: RimFinish = RimFinish.THEME,
+    /**
+     * A skin's look for this key (#494): its outline, cap effects and decorations. Null draws the keycap
+     * exactly as before skins.
+     */
+    private val look: CapLook? = null,
 ) : Drawable() {
+
+    /** Paints a rimmed key's metal; made only for those keys. */
+    private val rimPainter: RimPainter? = if (shape.rimmed) RimPainter(metal, finish, density) else null
+
+    /** Draws a skin's cap as a path (an outline or cap effects, #494): only on the plain keycap. */
+    private val skinCap: SkinCapPainter? =
+        look?.takeIf { it.pathCap && !morph && !shape.rimmed && !mechanical }?.let { SkinCapPainter(it, density) }
+
+    /** A skin's outline other than the rounded rectangle, on this keycap; null keeps the rounded one. */
+    private val outline: KeyOutline? = look?.outline?.takeIf { skinCap != null && it != KeyOutline.ROUNDED }
+
+    /** A skin's decorations on the face (#494), kept inside its outline. */
+    private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
+        ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
+    private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
+
+    /** A skin's glints on a rimmed key's face (#494). */
+    private val roundGlint: GlintPainter? = look?.takeIf { shape.rimmed }?.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+
+    /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
+    @VisibleForTesting
+    internal val skinBuilds: Int get() = (skinCap?.outline?.builds ?: 0) + (decor?.builds ?: 0)
+
+    /**
+     * Which key this is (its label or key code): a worn rim (#435) takes its patina from it, so a key keeps
+     * its own marks on every redraw while its neighbours look different.
+     */
+    var wearSeed: Int
+        get() = rimPainter?.seed ?: 0
+        set(value) {
+            val painter = rimPainter ?: return
+            if (painter.seed == value) return
+            painter.seed = value
+            // Only a worn rim draws the seed; the other finishes look the same for every key.
+            if (finish == RimFinish.WORN) invalidateSelf()
+        }
+
+    /**
+     * Takes a new corner setting and 3D height (a slider moved, #434) and redraws in place, so a preview
+     * follows the slider without new drawables.
+     */
+    fun setShapeSize(cornerRatio: Float, depthDp: Float) {
+        if (this.cornerRatio == cornerRatio && this.depthDp == depthDp) return
+        this.cornerRatio = cornerRatio
+        this.depthDp = depthDp
+        shading.reset()
+        rimPainter?.reset()
+        skinCap?.outline?.reset()
+        reportFace()
+        invalidateSelf()
+    }
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -105,67 +176,162 @@ class KeycapDrawable(
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    /** Paints light with a ramp shader colored by the paint (see [drawRamp]). */
-    private val ramp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private var washShader: Shader? = null
-    private var glowShader: Shader? = null
-    private val rampMatrix = Matrix()
-    private val rampValues = FloatArray(9)
+    /** The face's shading from the shape, and the light washed over it (see KeycapFace.kt). */
+    private val shading = FaceShading(shape, palette, density)
+    private val ramps = FaceRamps()
+    /** Fills or strokes the face as it is now: the rounded rectangle or a skin's outline. */
+    private val facePart = FacePart { c, p -> part(c, CapOutline.FACE, face, radius(face), p) }
     private val rect = RectF()
     private val face = RectF()
     private val body = RectF()
     private val bodyPath = Path()
     private val wallShape = Path()
 
-    // The face overlay (see surfaceShader), built for one face size and moved with the press by a matrix.
-    private var surface: Shader? = null
-    private var surfaceLeft = Float.NaN
-    private var surfaceW = 0f
-    private var surfaceH = 0f
-    private var surfaceTop = 0f
-    private val surfaceBase = Matrix()
-    private val surfaceMatrix = Matrix()
+    /**
+     * A skin's row profile (#494) for this key: its side, the room above its face and its lip, as shares of
+     * the key's height. Only on the plain keycap; null keeps the shape's own depth and inset.
+     */
+    private val sculpt: SculptRow? = look?.sculpt?.takeIf { !morph && !shape.rimmed && !mechanical }
 
-    private val depth get() = depthDp * density
-    private val inset get() = shape.insetDp * density
-    private val shadow get() = if (depthDp > 0f) SHADOW_DP * density else 0f
+    private val depth get() = sculpt?.let { it.lip * capBox().height() } ?: (depthDp * density)
+    private val inset get() = sculpt?.let { it.side * capBox().height() } ?: (shape.insetDp * density)
+    /** The room between the top of the key and its face at rest. */
+    private val topInset get() = sculpt?.let { it.top * capBox().height() } ?: (inset * 0.5f)
+
+    private val capRect = android.graphics.Rect()
+
+    /**
+     * A honeycomb's interlock for this key (#482, see [Honeycomb]): its cap draws staggered and reaching past
+     * its cell into the gaps between the rows; null keeps it in its cell. Only the drawing moves.
+     */
+    var interlock: Honeycomb.Interlock? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            onBoundsChange(bounds)
+            invalidateSelf()
+        }
+
+    /** Called with how far the center of the face is across from the center of the bounds (a honeycomb's stagger). */
+    var onFaceShifted: ((dx: Float) -> Unit)? = null
+
+    private val reachPx = FloatArray(4)
+
+    /**
+     * The plain cap's box: the bounds, less the room a skin's halo glows in round the key (#494), moved and
+     * stretched by a honeycomb's [interlock] (#482).
+     */
+    private fun capBox(): android.graphics.Rect {
+        capRect.set(bounds)
+        val halo = skinCap?.haloPx ?: 0
+        if (halo > 0) capRect.inset(halo, halo)
+        val lock = interlock
+        if (lock != null && skinCap != null && !capRect.isEmpty) {
+            Honeycomb.reach(lock, capRect.width().toFloat(), capRect.height().toFloat(), reachPx)
+            capRect.set(
+                capRect.left + reachPx[0].roundToInt(), capRect.top - reachPx[1].roundToInt(),
+                capRect.right + reachPx[2].roundToInt(), capRect.bottom + reachPx[3].roundToInt(),
+            )
+        }
+        return capRect
+    }
+
+    /**
+     * How far a honeycomb's [interlock] moves the center of the face at rest (#482), across and down, written
+     * to [out]; both 0 without one.
+     */
+    fun interlockShift(out: FloatArray) {
+        out[0] = 0f
+        out[1] = 0f
+        if (interlock == null || skinCap == null || bounds.isEmpty) return
+        capBox()
+        out[0] = (reachPx[0] + reachPx[2]) / 2f
+        out[1] = (reachPx[3] - reachPx[1]) / 2f
+    }
+
+    private val shiftOut = FloatArray(2)
+    private val shadow get() = if (depthDp > 0f || sculpt != null) SHADOW_DP * density else 0f
+
+    /**
+     * Whether a label view on this key must be moved to sit on its face (a skin's sculpted row, #494) or
+     * above its caption; see [legendOffset].
+     */
+    val movesLegend: Boolean get() = sculpt != null || (decor?.lift ?: 0f) != 0f
+
+    /**
+     * Where a function key's legend belongs at rest, from the center of the bounds: on the face, lifted
+     * over a skin's caption (#494).
+     */
+    fun legendOffset(): Float {
+        val dy = restingFaceOffset()
+        val lift = decor?.lift ?: 0f
+        if (lift == 0f) return dy
+        restingFace(liftFace, keepToCurve = false)
+        return dy - lift * liftFace.height()
+    }
+
+    private val liftFace = RectF()
 
     override fun draw(canvas: Canvas) {
-        val b = bounds
-        if (b.isEmpty) return
+        if (bounds.isEmpty) return
         if (morph) { drawMorph(canvas); return }
         if (shape.rimmed) { drawTypewriter(canvas); return }
         if (mechanical) { drawMechanical(canvas); return }
+        val b = capBox()
         val shift = depth * PRESS_TRAVEL * press
         val skirtBottom = b.bottom - shadow
 
+        val skin = skinCap
+        if (skin != null) {
+            // A light under the whole key, round its outline (#494).
+            rect.set(b.left.toFloat(), b.top + shift, b.right.toFloat(), skirtBottom)
+            skin.drawBehind(canvas, skin.outline.at(CapOutline.SIDE, rect, cornerRatio))
+        }
         if (shadow > 0f) {
             rect.set(b.left + density, b.top + shift + shadow, b.right - density, b.bottom.toFloat())
             fill.shader = null
-            fill.color = if (darkTheme) 0x66000000 else 0x33000000
-            canvas.drawRoundRect(rect, radius(rect), radius(rect), fill)
+            fill.color = faded(if (darkTheme) 0x66000000 else 0x33000000)
+            part(canvas, CapOutline.SHADOW, rect, radius(rect), fill)
         }
         if (depth > 0f) {
             rect.set(b.left.toFloat(), b.top + shift, b.right.toFloat(), skirtBottom)
-            fill.color = palette.side
-            canvas.drawRoundRect(rect, radius(rect), radius(rect), fill)
+            fill.color = faded(palette.side)
+            part(canvas, CapOutline.SIDE, rect, radius(rect), fill)
             // The front of the skirt, under the face, catches light from the row below.
             val front = tint(reflected[Reflections.BOTTOM], WALL_SHARE)
-            if (front != 0) { fill.color = front; canvas.drawRoundRect(rect, radius(rect), radius(rect), fill) }
+            if (front != 0) { fill.color = front; part(canvas, CapOutline.SIDE, rect, radius(rect), fill) }
         }
 
-        face.set(b.left + inset, b.top + shift + inset * 0.5f, b.right - inset, skirtBottom - (depth - shift))
+        face.set(b.left + inset, b.top + shift + topInset, b.right - inset, skirtBottom - (depth - shift))
         val r = radius(face)
-        fill.color = ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press)
-        canvas.drawRoundRect(face, r, r, fill)
+        skin?.drawUnder(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio))
+        fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press))
+        part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
+        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
+        decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 
-        lip.strokeWidth = density
-        lip.color = if (darkTheme) 0x1AFFFFFF else 0x80FFFFFF.toInt()
-        canvas.drawRoundRect(face, r, r, lip)
+        if (skin?.ownEdge != true) {
+            lip.strokeWidth = density
+            lip.color = if (darkTheme) 0x1AFFFFFF else 0x80FFFFFF.toInt()
+            part(canvas, CapOutline.FACE, face, r, lip)
+        }
+        skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
         drawLight(canvas, r)
         drawLed(canvas)
+    }
+
+    /** [color] as a skin's clear cap draws it (#494); as it is otherwise. */
+    private fun faded(color: Int): Int = skinCap?.faded(color) ?: color
+
+    /**
+     * Fills or strokes part [slot] of the cap in [r]: the rounded rectangle with corners [rad] as always, or a
+     * skin's outline (#494).
+     */
+    private fun part(canvas: Canvas, slot: Int, r: RectF, rad: Float, paint: Paint) {
+        val skin = skinCap
+        if (skin == null) canvas.drawRoundRect(r, rad, rad, paint) else canvas.drawPath(skin.outline.at(slot, r, cornerRatio), paint)
     }
 
     /**
@@ -184,48 +350,60 @@ class KeycapDrawable(
         } else if (mechanical) {
             mechanicalGeometry()
         } else {
-            val b = bounds
-            face.set(b.left + inset, b.top + inset * 0.5f, b.right - inset, b.bottom - shadow - depth)
+            val b = capBox()
+            face.set(b.left + inset, b.top + topInset, b.right - inset, b.bottom - shadow - depth)
         }
         out.set(face)
-        if (keepToCurve) {
+        val o = outline
+        if (keepToCurve && o != null) {
+            // A skin's outline (#494): the box inside it, where a legend and a corner symbol stay on the key.
+            OutlineGeometry.innerBox(o, face.left, face.top, face.right, face.bottom, innerBox, look?.seed ?: 0)
+            out.set(innerBox[0], innerBox[1], innerBox[2], innerBox[3])
+        } else if (keepToCurve) {
             // Rounded corners: keep to the rectangle whose corners touch the curve (the point at 45 degrees),
             // so a corner hint stays on the key. On a pill or round key the rectangle's own corner is outside it.
-            val r = if (shape.rimmed) face.height() / 2f else radius(face)
+            val r = if (shape.rimmed) face.height() / 2f * roundness() else radius(face)
             val k = r * (1f - SQRT_HALF)
             out.inset(k, k)
         }
         press = saved
     }
 
+    private val innerBox = FloatArray(4)
     private val cap = RectF()
     /** Where the metal wall of a rimmed key meets the plate. */
     private var foot = 0f
-    private val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var wallShader: Shader? = null
-    private var wallLeft = Float.NaN
-    private var wallW = 0f
-    private var rimShader: Shader? = null
-    private var rimLeft = Float.NaN
-    private var rimW = 0f
-    private var rimH = 0f
-    /** Where the cap's top was when [rimShader] was built: the shader follows the press by a matrix. */
-    private var rimTop = 0f
-    private val rimMatrix = Matrix()
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var haloRgb = -1
+
+    /**
+     * How round a rimmed key's cap is, 0 (square) to 1 (round, or a pill on a wide key): the corner
+     * setting over fully round (#434). Exactly 1 at the shapes' own 0.5, so they draw as they always did.
+     */
+    private fun roundness() = (cornerRatio / FULL_ROUND).coerceIn(0f, 1f)
+
+    /** The corner radius of a rimmed key's cap, wall and shadow. */
+    private fun capRadius() = cap.height() / 2f * roundness()
+
+    /**
+     * The metal wall of a rimmed key: the 3D height (#434), or, as realistic mechanical keycaps, a taller
+     * stem like a real typewriter key's; either way kept to a share of the key's height.
+     */
+    private val rimWall: Float
+        get() = min(if (mechanical) max(depthDp, MIN_WALL_DP) * density * WALL_SCALE else depth, bounds.height() * MAX_WALL_SHARE)
 
     /** Lays out [cap] (the outside of the rim), [face] (the top inside the rim) and [foot] for the current press. */
     private fun typewriterGeometry() {
         val b = bounds
         val m = TYPE_MARGIN_DP * density
         val width = b.width() - 2 * m
+        val wall = rimWall
         // Round on keys taller than wide; wide keys keep the full height and become pills.
-        val d = min(width, b.height() - 2 * m - depth - SHADOW_DP * density).coerceAtLeast(density)
-        val top = b.exactCenterY() - (d + depth) / 2f
-        val sink = depth * TYPE_TRAVEL * press.coerceAtLeast(-0.3f)
+        val d = min(width, b.height() - 2 * m - wall - SHADOW_DP * density).coerceAtLeast(density)
+        val top = b.exactCenterY() - (d + wall) / 2f
+        val sink = wall * TYPE_TRAVEL * press.coerceAtLeast(-0.3f)
         cap.set(b.exactCenterX() - width / 2f, top + sink, b.exactCenterX() + width / 2f, top + sink + d)
-        foot = top + d + depth
+        foot = top + d + wall
         // At most 30% of the cap, so a very small key (e.g. while the keyboard collapses) keeps a face.
         val rim = min(max(RIM_MIN_DP * density, d * RIM_SHARE), d * 0.3f)
         face.set(cap)
@@ -238,63 +416,46 @@ class KeycapDrawable(
      */
     private fun drawTypewriter(canvas: Canvas) {
         typewriterGeometry()
+        val painter = rimPainter ?: return
         val p = press.coerceIn(0f, 1f)
-        val r = cap.height() / 2f
-        drawHalo(canvas, r)
+        // The glow keeps to the key's size; only the metal takes the corner setting (#434).
+        val half = cap.height() / 2f
+        val r = capRadius()
+        drawHalo(canvas, half)
 
         fill.shader = null
         fill.color = ColorUtils.setAlphaComponent(0xFF000000.toInt(), ((if (darkTheme) 0x88 else 0x44) * (1f - p * 0.4f)).toInt())
         // The shadow and the wall start at the cap's top, so they are at least as tall as the cap and
-        // their bottom corners are the same half circle as the cap's (a shorter rect would get its radii scaled down).
+        // their bottom corners are the same curve as the cap's (a shorter rect would get its radii scaled down).
         rect.set(cap.left + density, cap.top, cap.right - density, foot + SHADOW_DP * density)
         canvas.drawRoundRect(rect, r, r, fill)
 
-        // The wall: a cylinder lit from the upper left, so the shine runs down its left third.
+        // The wall, then the rim, in the chosen metal and finish (#435).
         rect.set(cap.left, cap.top, cap.right, foot)
-        if (moved(cap.left, wallLeft) || moved(cap.width(), wallW)) {
-            wallLeft = cap.left
-            wallW = cap.width()
-            // Three stops at most: gradients with more stops crashed the Android emulator's renderer
-            // when the keyboard started (cold) with these keys.
-            wallShader = LinearGradient(cap.left, 0f, cap.right, 0f,
-                intArrayOf(metal.dark, metal.light, metal.dark), floatArrayOf(0f, 0.34f, 1f), Shader.TileMode.CLAMP)
-        }
-        metalPaint.shader = wallShader
-        canvas.drawRoundRect(rect, r, r, metalPaint)
-
-        // The rim: polished metal catching the light on its upper-left edge.
-        val rim = rimShader.takeUnless { moved(cap.left, rimLeft) || moved(cap.width(), rimW) || moved(cap.height(), rimH) }
-            ?: LinearGradient(cap.left, cap.top, cap.left + r, cap.bottom,
-                intArrayOf(metal.light, metal.mid, metal.dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP).also {
-                rimShader = it
-                rimLeft = cap.left
-                rimW = cap.width()
-                rimH = cap.height()
-                rimTop = cap.top
-            }
-        rimMatrix.setTranslate(0f, cap.top - rimTop)
-        rim.setLocalMatrix(rimMatrix)
-        metalPaint.shader = rim
-        canvas.drawRoundRect(cap, r, r, metalPaint)
+        painter.drawWall(canvas, rect, r)
+        painter.drawRim(canvas, cap, r, half)
 
         val fr = radius(face)
         fill.color = palette.rimmedFace(PRESS_DARKEN * p)
         canvas.drawRoundRect(face, fr, fr, fill)
         drawSurface(canvas, fr)
+        decor?.draw(canvas, face, fr)
         if (shape.surface == Surface.GLASS && !palette.glass) drawGlass(canvas)
+        roundGlint?.draw(canvas, face)
         drawReflections(canvas, fr)
         lip.strokeWidth = density
-        lip.color = ColorUtils.setAlphaComponent(metal.dark, 0x99)
+        lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
         canvas.drawRoundRect(face, fr, fr, lip)
         drawLight(canvas, fr)
         drawLed(canvas)
     }
 
-    /** The key light spilling onto the plate around the foot of a rimmed key. */
+    /** The key light (or, while it is dark, a skin's light, #494) spilling onto the plate around the foot of a rimmed key. */
     private fun drawHalo(canvas: Canvas, r: Float) {
-        val a = light ushr 24
+        val glow = if (light ushr 24 != 0) light else roundLight
+        val a = glow ushr 24
         if (a == 0) return
-        val rgb = light and 0x00FFFFFF
+        val rgb = glow and 0x00FFFFFF
         if (rgb != haloRgb) {
             // A unit circle at full strength, built once per colour; the paint's alpha carries the intensity
             // and the canvas scales it to the key on each draw.
@@ -388,6 +549,7 @@ class KeycapDrawable(
         fill.color = ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press.coerceIn(0f, 1f))
         canvas.drawRoundRect(face, r, r, fill)
         drawSurface(canvas, r)
+        decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
         lip.strokeWidth = density
         lip.color = if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt()
@@ -405,11 +567,10 @@ class KeycapDrawable(
     /** The light shines up through the bottom of the face and outlines its edge. */
     private fun drawLight(canvas: Canvas, r: Float) {
         if (light ushr 24 == 0) return
-        val shader = glowShader ?: BitmapShader(GLOW_RAMP, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { glowShader = it }
-        drawRamp(canvas, shader, Reflections.BOTTOM, face.height(), light, r)
+        ramps.draw(canvas, ramps.glow, Reflections.BOTTOM, face.height(), light, face, facePart)
         lip.strokeWidth = 1.5f * density
         lip.color = light
-        canvas.drawRoundRect(face, r, r, lip)
+        part(canvas, CapOutline.FACE, face, r, lip)
     }
 
     /**
@@ -418,14 +579,18 @@ class KeycapDrawable(
      */
     private fun drawReflections(canvas: Canvas, r: Float) {
         if (!reflectedAny) return
-        val shader = washShader ?: BitmapShader(WASH_RAMP, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { washShader = it }
+        val shader = ramps.wash
         for (s in 0..3) {
             val c = reflected[s]
             if (c ushr 24 == 0) continue
             // Across a wide key (the space bar) the wash keeps to about a key's height from the edge.
-            drawRamp(canvas, shader, s, Reflections.washReach(s, face.width(), face.height()), c, r)
+            ramps.draw(canvas, shader, s, Reflections.washReach(s, face.width(), face.height()), c, face, facePart)
         }
     }
+
+    /** The shape's shading and gloss over the face (see [FaceShading]); [r] is the face's corner radius. */
+    private fun drawSurface(canvas: Canvas, r: Float) =
+        shading.draw(canvas, face, r, facePart, skinCap?.outline?.at(CapOutline.FACE, face, cornerRatio), fill.alpha)
 
     /**
      * How much of each side's wash (left, top, right, bottom) reaches a symbol in the box [l], [t], [r], [b] on
@@ -444,6 +609,32 @@ class KeycapDrawable(
 
     private val washFace = RectF()
 
+    /** The face at rest of this key drawn [w] x [h] px from 0, 0: where a skin's light under the key lies (#479). */
+    fun restingFaceIn(w: Int, h: Int, out: RectF) {
+        val bd = bounds
+        val saved = android.graphics.Rect(bd)
+        bd.set(0, 0, w, h)
+        restingFace(out, keepToCurve = false)
+        bd.set(saved)
+    }
+
+    /**
+     * A skin's halo drawn by the deck under all keys (#478, [SkinCapPainter.haloUnder]): the light round this
+     * key's outline at rest, the key drawn [w] x [h] px from 0, 0. Nothing for a key without one.
+     */
+    fun drawHaloUnder(canvas: Canvas, w: Int, h: Int) {
+        val skin = skinCap?.takeIf { it.haloUnder } ?: return
+        val bd = bounds
+        val saved = android.graphics.Rect(bd)
+        bd.set(0, 0, w, h) // a drawable gets its bounds only when drawn: lay the key out for this size
+        val b = capBox()
+        haloKey.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom - shadow)
+        skin.drawHaloUnder(canvas, skin.outline.at(CapOutline.SIDE, haloKey, cornerRatio))
+        bd.set(saved)
+    }
+
+    private val haloKey = RectF()
+
     /** A mechanical keycap's wall facing [side] (the current [wallShape]) in that side's reflected color. */
     private fun tintWall(canvas: Canvas, side: Int) {
         val c = tint(reflected[side], WALL_SHARE)
@@ -456,30 +647,6 @@ class KeycapDrawable(
     private fun tint(color: Int, share: Float): Int {
         val a = ((color ushr 24) * share).toInt()
         return if (a == 0) 0 else (color and 0x00FFFFFF) or (a shl 24)
-    }
-
-    /**
-     * Fills the face with [color] through a ramp [shader] (an alpha-only bitmap, so the paint gives the
-     * color) running from the [side] edge inwards over [reach] px. Nothing is allocated: the shader is
-     * placed by a matrix.
-     */
-    private fun drawRamp(canvas: Canvas, shader: Shader, side: Int, reach: Float, color: Int, r: Float) {
-        val k = reach / RAMP_PX
-        val v = rampValues
-        v.fill(0f)
-        v[Matrix.MPERSP_2] = 1f
-        // The ramp runs along the bitmap's x; its single row is stretched across the face.
-        when (side) {
-            Reflections.LEFT -> { v[Matrix.MSCALE_X] = k; v[Matrix.MTRANS_X] = face.left; v[Matrix.MSCALE_Y] = face.height(); v[Matrix.MTRANS_Y] = face.top }
-            Reflections.RIGHT -> { v[Matrix.MSCALE_X] = -k; v[Matrix.MTRANS_X] = face.right; v[Matrix.MSCALE_Y] = face.height(); v[Matrix.MTRANS_Y] = face.top }
-            Reflections.TOP -> { v[Matrix.MSKEW_X] = face.width(); v[Matrix.MTRANS_X] = face.left; v[Matrix.MSKEW_Y] = k; v[Matrix.MTRANS_Y] = face.top }
-            else -> { v[Matrix.MSKEW_X] = face.width(); v[Matrix.MTRANS_X] = face.left; v[Matrix.MSKEW_Y] = -k; v[Matrix.MTRANS_Y] = face.bottom }
-        }
-        rampMatrix.setValues(v)
-        shader.setLocalMatrix(rampMatrix)
-        ramp.shader = shader
-        ramp.color = color
-        canvas.drawRoundRect(face, r, r, ramp)
     }
 
     private fun drawLed(canvas: Canvas) {
@@ -522,6 +689,7 @@ class KeycapDrawable(
                 ColorUtils.setAlphaComponent(palette.side, (0x60 * press).toInt()), 0, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(face, r, r, shade)
         }
+        decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
         drawLight(canvas, r)
         drawLed(canvas)
@@ -529,77 +697,17 @@ class KeycapDrawable(
 
     private fun radius(r: RectF) = cornerRatio * min(r.width(), r.height())
 
-    /**
-     * A translucent overlay over the face. It is built once per face size; a press only moves the face,
-     * so the shader follows it with a translation instead of being rebuilt on every frame.
-     */
-    private fun surfaceShader(): Shader? {
-        if (moved(face.left, surfaceLeft) || moved(face.width(), surfaceW) || moved(face.height(), surfaceH)) {
-            surfaceLeft = face.left
-            surfaceW = face.width()
-            surfaceH = face.height()
-            surfaceTop = face.top
-            surfaceBase.reset()
-            surface = buildSurface()
-        }
-        val s = surface ?: return null
-        surfaceMatrix.set(surfaceBase)
-        surfaceMatrix.postTranslate(0f, face.top - surfaceTop)
-        s.setLocalMatrix(surfaceMatrix)
-        return s
-    }
-
-    /** True when a cached size no longer fits: more than half a pixel off (rounding during a press is not a change), or never set (NaN). */
-    private fun moved(now: Float, cached: Float) = !(abs(now - cached) < 0.5f)
-
-    private fun buildSurface(): Shader? {
-        val dark = ColorUtils.setAlphaComponent(palette.side, 0x50)
-        val clear = ColorUtils.setAlphaComponent(palette.top, 0)
-        val light = 0x33FFFFFF
-        return when (shape.surface) {
-            Surface.FLAT, Surface.GLOSS -> null
-            Surface.GLASS -> {
-                // An ellipse fitted to the face, so a pill-shaped dome darkens all round its edge.
-                surfaceBase.setScale(1f, face.height() / face.width(), face.centerX(), face.centerY())
-                RadialGradient(face.centerX(), face.centerY(), face.width() * 0.55f,
-                    intArrayOf(clear, clear, dark), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
-            }
-            Surface.CYLINDRICAL ->
-                LinearGradient(0f, face.top, 0f, face.bottom, intArrayOf(dark, clear, clear), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-            Surface.SPHERICAL ->
-                RadialGradient(face.centerX(), face.centerY(), max(face.width(), face.height()) * 0.6f,
-                    intArrayOf(dark, clear), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-            Surface.CONVEX ->
-                LinearGradient(0f, face.top, 0f, face.bottom, intArrayOf(light, clear, dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        }
-    }
-
-    /**
-     * The shape's shading and gloss over the face. None on a background's glass keys (see
-     * [KeyPalette.glass]): their legends are made readable on the glass alone.
-     */
-    private fun drawSurface(canvas: Canvas, r: Float) {
-        if (palette.glass) return
-        surfaceShader()?.let { shade.shader = it; canvas.drawRoundRect(face, r, r, shade) }
-        if (shape.surface == Surface.GLOSS) drawGloss(canvas, r)
-    }
-
-    private fun drawGloss(canvas: Canvas, r: Float) {
-        rect.set(face.left + density, face.top + density, face.right - density, face.top + face.height() * 0.5f)
-        fill.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, 0x73FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(rect, r, r, fill)
-        fill.shader = null
-    }
-
     override fun onBoundsChange(bounds: android.graphics.Rect) {
-        surfaceLeft = Float.NaN
-        wallLeft = Float.NaN
-        rimLeft = Float.NaN
+        shading.reset()
+        rimPainter?.reset()
+        skinCap?.outline?.reset()
         reportFace()
     }
 
     private fun reportFace() {
         faceOffset()?.let { onFaceMoved?.invoke(it) }
+        val shifted = onFaceShifted
+        if (interlock != null && shifted != null) { interlockShift(shiftOut); shifted(shiftOut[0]) }
     }
 
     /** How far the center of the top surface is from the center of the bounds now; null without bounds. */
@@ -609,9 +717,10 @@ class KeycapDrawable(
         if (morph) return press * density
         if (shape.rimmed) { typewriterGeometry(); return face.centerY() - b.exactCenterY() }
         if (mechanical) { mechanicalGeometry(); return face.centerY() - b.exactCenterY() }
+        val c = capBox()
         val shift = depth * PRESS_TRAVEL * press
-        val top = b.top + shift + inset * 0.5f
-        val bottom = b.bottom - shadow - (depth - shift)
+        val top = c.top + shift + topInset
+        val bottom = c.bottom - shadow - (depth - shift)
         return (top + bottom) / 2f - b.exactCenterY()
     }
 
@@ -625,6 +734,21 @@ class KeycapDrawable(
         val offset = faceOffset() ?: 0f
         press = saved
         return offset
+    }
+
+    /**
+     * A rimmed key at rest as it is drawn: the corner radius of its cap and the height of its metal wall
+     * under the cap, in px (#434). Null for the other shapes or without bounds.
+     */
+    @VisibleForTesting
+    internal fun restingRim(): Pair<Float, Float>? {
+        if (!shape.rimmed || morph || bounds.isEmpty) return null
+        val saved = press
+        press = 0f
+        typewriterGeometry()
+        val rim = capRadius() to foot - cap.bottom
+        press = saved
+        return rim
     }
 
     override fun isStateful() = true
@@ -689,6 +813,8 @@ class KeycapDrawable(
         /** Share of the wall height a rimmed key travels down when pressed. */
         const val TYPE_TRAVEL = 0.7f
         const val RIM_MIN_DP = 1.5f
+        /** A corner share that is fully round (see [roundness]). */
+        const val FULL_ROUND = 0.5f
         /** Rim width as a share of the cap height. */
         const val RIM_SHARE = 0.085f
         /** How far the light around a rimmed key reaches, in cap radii from its center. */
@@ -696,21 +822,5 @@ class KeycapDrawable(
         const val SQRT_HALF = 0.70710677f
         /** Walls and the skirt face the neighbour: they take this share of its reflection (more than the face's edge). */
         const val WALL_SHARE = 0.9f
-        const val RAMP_PX = 64
-
-        /** Reflection profile ([Reflections.wash]), which the corner symbols' colors count on. */
-        val WASH_RAMP: Bitmap by lazy { ramp(Reflections::wash) }
-        /** Key light profile ([KeyLights.glow]), which the legend colors count on. */
-        val GLOW_RAMP: Bitmap by lazy { ramp(KeyLights::glow) }
-
-        /** A [RAMP_PX] x 1 alpha-only bitmap of [profile] (0..1 along it); drawn, it takes the paint's color. */
-        fun ramp(profile: (Float) -> Float): Bitmap {
-            val px = IntArray(RAMP_PX) { i ->
-                val a = (profile(i / (RAMP_PX - 1f)).coerceIn(0f, 1f) * 255).toInt()
-                (a shl 24) or 0x00FFFFFF
-            }
-            val argb = Bitmap.createBitmap(px, RAMP_PX, 1, Bitmap.Config.ARGB_8888)
-            return argb.extractAlpha().also { argb.recycle() }
-        }
     }
 }

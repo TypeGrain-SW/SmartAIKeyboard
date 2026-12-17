@@ -94,18 +94,18 @@ class ToolbarStateTest {
     }
 
     @Test
-    fun `the default row shows Fix & style, Translate, Fix errors, Punctuation and More (#289)`() {
+    fun `the default row shows Fix & style, Translate, Fix errors, Punctuation, Clipboard and More (#289, #463)`() {
         val row = ToolbarState().tapGrid().items(Tools.DEFAULT_PINNED, aiVisible = true)
         assertEquals(
             listOf(
                 BarItem.Close, BarItem.Pin(Tool.STYLE), BarItem.Pin(Tool.TRANSLATE), BarItem.Pin(Tool.FIX_ERRORS),
-                BarItem.Pin(Tool.PUNCTUATION), BarItem.More, BarItem.Fill, BarItem.Hide,
+                BarItem.Pin(Tool.PUNCTUATION), BarItem.Pin(Tool.CLIPBOARD), BarItem.More, BarItem.Fill, BarItem.Hide,
             ),
             row,
         )
-        // In a password field the AI tools all leave: only X, More and Hide are left.
+        // In a password field the AI tools all leave: X, Clipboard, More and Hide are left.
         assertEquals(
-            listOf(BarItem.Close, BarItem.More, BarItem.Fill, BarItem.Hide),
+            listOf(BarItem.Close, BarItem.Pin(Tool.CLIPBOARD), BarItem.More, BarItem.Fill, BarItem.Hide),
             ToolbarState().tapGrid().items(Tools.DEFAULT_PINNED, aiVisible = false),
         )
     }

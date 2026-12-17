@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.text.TextUtils
@@ -30,6 +31,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 /**
  * How often a key reads the editor (#345): each read is a call into the app, about 15 ms in Telegram
@@ -97,6 +100,94 @@ class KeyEditorReadsTest {
         val others = reads.filter { (key, _) -> !key.single().isLetter() }
         val over = others.filter { (_, n) -> n > MAX_READS_PER_KEY }
         assertTrue("space or punctuation keys with more than $MAX_READS_PER_KEY editor reads: $over", over.isEmpty())
+    }
+
+    @Test
+    fun `a letter right after a space, before the space is reported or read, reads the editor at most twice`() {
+        type("Hello there")
+        val counted = ArrayList<Pair<String, Int>>()
+        for (c in " my") {
+            // Back to back: no report and no pause between the keys, so the read due after the space is still to run.
+            editor.reads = 0
+            call("timedKey", keyFor(c))
+            counted.add(c.toString() to editor.reads)
+        }
+        assertTrue("keys with more than $MAX_READS_PER_KEY editor reads: $counted", counted.all { (_, n) -> n <= MAX_READS_PER_KEY })
+        idle()
+        assertEquals("Hello there my", field.text.toString())
+    }
+
+    @Test
+    fun `a digit right after a space, before the space is reported or read, reads the editor at most twice`() {
+        type("Hello there")
+        val counted = ArrayList<Pair<String, Int>>()
+        for (c in " 1") {
+            editor.reads = 0
+            call("timedKey", keyFor(c))
+            counted.add(c.toString() to editor.reads)
+        }
+        assertTrue("keys with more than $MAX_READS_PER_KEY editor reads: $counted", counted.all { (_, n) -> n <= MAX_READS_PER_KEY })
+        idle()
+        assertEquals("Hello there 1", field.text.toString())
+    }
+
+    @Test
+    fun `a letter typed over a selection reads the editor at most twice`() {
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('w'))
+        val reads = editor.reads
+        idle()
+        assertEquals("Hello w", field.text.toString())
+        assertTrue("$reads editor reads", reads <= MAX_READS_PER_KEY)
+    }
+
+    @Test
+    fun `a digit typed over a selection reads the editor once`() {
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('1'))
+        val reads = editor.reads
+        idle()
+        assertEquals("Hello 1", field.text.toString())
+        assertEquals("one read takes the selected text and both sides of it", 1, reads)
+    }
+
+    @Test
+    fun `a digit typed over a selection in an editor that gives no surrounding text reads the editor at most twice`() {
+        editor.surrounding = false
+        // A field of another app: what the last one gave is not taken for this one's.
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            packageName = "org.example.notes"
+        }
+        serviceField("mInputEditorInfo", info)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        idle()
+        type("Hello there")
+        field.setSelection(6, 11)
+        report()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400)) // the keyboard has read the selection
+        idle()
+        editor.reads = 0
+        call("timedKey", keyFor('1'))
+        val reads = editor.reads
+        val kinds = editor.kinds.toList()
+        idle()
+        assertEquals("Hello 1", field.text.toString())
+        assertTrue("reads: $kinds", reads <= MAX_READS_PER_KEY)
     }
 
     @Test
@@ -196,6 +287,74 @@ class KeyEditorReadsTest {
     }
 
     @Test
+    fun `a letter on a word being typed reads the editor once`() {
+        val text = "Hello there my friend"
+        val reads = type(text)
+        // Every letter but the first of a word: the check that the word is still there (#392) is that read.
+        val onWord = reads.filterIndexed { i, (key, _) -> key.single().isLetter() && i > 0 && text[i - 1].isLetter() }
+        assertTrue("no letters typed on a word", onWord.size > 10)
+        val over = onWord.filter { (_, n) -> n > 1 }
+        assertTrue("letters typed on a word with more than one editor read: $over", over.isEmpty())
+    }
+
+    @Test
+    fun `a letter right after the app's send, before its report, does not bring the sent word back`() {
+        type("glorp")
+        // The app's Send: it sends the message and empties the field; its report has not come yet (#392).
+        appSets("", report = false)
+        press(keyFor('x'))
+        assertEquals("x", field.text.toString())
+        assertEquals("x", session().currentWord)
+    }
+
+    @Test
+    fun `a letter right after the app's send, reported, does not bring the sent word back`() {
+        type("glorp")
+        appSets("")
+        type("x")
+        assertEquals("x", field.text.toString())
+    }
+
+    @Test
+    fun `a space or a comma right after the app's send, before its report, does not bring the sent word back`() {
+        type("glorp")
+        appSets("", report = false)
+        press(keyFor(' '))
+        assertFalse("the sent word came back: \"${field.text}\"", field.text.contains("glorp"))
+
+        type("Hello glorp")
+        appSets("", report = false)
+        press(keyFor(','))
+        assertFalse("the sent word came back: \"${field.text}\"", field.text.contains("glorp"))
+    }
+
+    @Test
+    fun `late reports of the keyboard's own edits keep the word being typed`() {
+        type("say ")
+        // Each key's report comes only after the next key: the editor is behind, not changed by the app.
+        val sent = ArrayList<IntArray>()
+        for (c in "glorp") {
+            call("timedKey", keyFor(c))
+            idle()
+            sent.add(fieldReport())
+            if (sent.size >= 2) report(sent[sent.size - 2])
+            assertEquals("the word was dropped at \"$c\"", "glorp".substring(0, sent.size), session().currentWord)
+        }
+        report(sent.last())
+        assertEquals("say glorp", field.text.toString())
+        type(" ")
+        assertEquals("glorp", words.last()["typed"])
+    }
+
+    @Test
+    fun `a letter after a tap still to be reported goes where the cursor went`() {
+        type("one two")
+        field.setSelection(3) // after "one": the user taps there; the report has not come yet
+        press(keyFor('s'))
+        assertEquals("ones two", field.text.toString())
+    }
+
+    @Test
     fun `caps mode read from the text matches the editor's`() {
         val modes = listOf(
             TextUtils.CAP_MODE_SENTENCES,
@@ -247,17 +406,26 @@ class KeyEditorReadsTest {
     }
 
     /** What the editor tells the keyboard after a change: the selection and the composing region. */
-    private fun report() {
+    private fun report() = report(fieldReport())
+
+    /** The field's selection and composing region now, as [report] tells them. */
+    private fun fieldReport(): IntArray {
         val text = field.text
-        val start = Selection.getSelectionStart(text)
-        val end = Selection.getSelectionEnd(text)
-        service.onUpdateSelection(
-            reportedStart, reportedEnd, start, end,
+        return intArrayOf(
+            Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
             BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text),
         )
+    }
+
+    /** A report of [state] ([fieldReport]), maybe one taken earlier: a report that comes late. */
+    private fun report(state: IntArray) {
+        val (start, end, composingStart, composingEnd) = state
+        service.onUpdateSelection(reportedStart, reportedEnd, start, end, composingStart, composingEnd)
         reportedStart = start
         reportedEnd = end
     }
+
+    private fun session() = field("session") as AutocorrectSession
 
     private fun shiftOn(): Boolean {
         val keys = field("dyn") as DynamicKeyboardView
@@ -283,15 +451,29 @@ class KeyEditorReadsTest {
     /** The editor's InputConnection, with every read counted. */
     class CountingConnection(target: InputConnection) : InputConnectionWrapper(target, true) {
         var reads = 0
+            set(value) {
+                field = value
+                if (value == 0) kinds.clear()
+            }
+        /** What was read, in order, since [reads] was last set to 0. */
+        val kinds = ArrayList<String>()
 
-        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextBeforeCursor(n, flags) }
-        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { reads++; return super.getTextAfterCursor(n, flags) }
-        override fun getSelectedText(flags: Int): CharSequence? { reads++; return super.getSelectedText(flags) }
-        override fun getCursorCapsMode(reqModes: Int): Int { reads++; return super.getCursorCapsMode(reqModes) }
-        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? { reads++; return super.getExtractedText(request, flags) }
-        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+        private fun count(kind: String) {
             reads++
-            return super.getSurroundingText(beforeLength, afterLength, flags)
+            kinds.add(kind)
+        }
+
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? { count("before"); return super.getTextBeforeCursor(n, flags) }
+        override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? { count("after"); return super.getTextAfterCursor(n, flags) }
+        override fun getSelectedText(flags: Int): CharSequence? { count("selected"); return super.getSelectedText(flags) }
+        override fun getCursorCapsMode(reqModes: Int): Int { count("caps"); return super.getCursorCapsMode(reqModes) }
+        override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? { count("extracted"); return super.getExtractedText(request, flags) }
+        /** False for an editor that gives no getSurroundingText (it answers null). */
+        var surrounding = true
+
+        override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+            count("surrounding")
+            return if (surrounding) super.getSurroundingText(beforeLength, afterLength, flags) else null
         }
     }
 

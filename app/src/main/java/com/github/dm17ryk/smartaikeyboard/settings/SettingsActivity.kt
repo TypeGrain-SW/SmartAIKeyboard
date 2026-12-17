@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -22,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
@@ -48,6 +51,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         private set
 
     private lateinit var back: TextView
+    /** The app's launcher icon before the title on the home list (#433); hidden on the other pages. */
+    private lateinit var homeIcon: ImageView
     private lateinit var heading: TextView
     /** The open page's header buttons ([PageContent.actions]), at the header's end side. */
     private lateinit var actions: LinearLayout
@@ -82,6 +87,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     /** Back from a page to the page it was opened from, or to the home list. */
     private fun goBack() {
+        // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
+        if (page == SettingsPage.HELP_US && stepFromHome && FirstRunHelp.shouldOpenLogs(this)) {
+            show(SettingsPage.LOGS_STEP)
+            return
+        }
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)
@@ -111,13 +121,18 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     /**
      * The first-run step (#260) opens by itself, once, when the home list is on screen with the
      * keyboard turned on and chosen: back from the system's keyboard settings, or after the keyboard
-     * picker closed (it is a dialog over this window, so only the focus tells).
+     * picker closed (it is a dialog over this window, so only the focus tells). The typing logs' step
+     * (#455) follows it when it is left; if it was left another way (Home, or opened from Help &
+     * feedback), that step opens here by itself, the same way, once.
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && page == null && FirstRunHelp.shouldOpen(this)) {
+        if (!hasFocus || page != null) return
+        if (FirstRunHelp.shouldOpen(this)) {
             show(SettingsPage.HELP_US)
             stepFromHome = true
+        } else if (FirstRunHelp.shouldOpenLogs(this)) {
+            show(SettingsPage.LOGS_STEP)
         }
     }
 
@@ -244,6 +259,27 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         started = true
     }
 
+    /**
+     * The move to the new application id (#456), in the full builds: the bridge hands its backup to the
+     * new app once that is installed; the new app asks to remove the old one.
+     */
+    override fun onResume() {
+        super.onResume()
+        Distribution.onSettingsResumed(this)
+    }
+
+    /**
+     * The bridge's hand-over (#456) is started with startActivityForResult, so that Android names the
+     * bridge to the new app (getCallingPackage), which the Activity Result API does not offer; its answer
+     * comes here. The registered contracts are dispatched by super first.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Distribution.onActivityResult(this, requestCode, resultCode)
+    }
+
     override fun onStop() {
         previewKeyboard.pauseLights()
         previewKeyboard.finishEntrance()
@@ -273,12 +309,20 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             setBackgroundResource(ripple.resourceId)
             setOnClickListener { goBack() }
         }
+        // Decorative: the title next to it already says the name.
+        homeIcon = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         heading = TextView(this).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(4), dp(12), dp(16), dp(4))
             addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
+            // At the title's start: left of it, right of it on a right-to-left screen.
+            addView(homeIcon, LinearLayout.LayoutParams(0, 0).apply { marginStart = dp(HOME_ICON_START_DP) })
             addView(heading, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
             actions = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -342,10 +386,28 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             else -> target.title
         }
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (target == null) 26f else 22f)
-        heading.setPaddingRelative(if (target == null) dp(12) else 0, 0, 0, 0)
+        // Home: the icon takes the title's place at the start, the title follows after a small gap.
+        heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
+        showHomeIcon(target == null)
         placePreview(onTop = target?.previewOnTop == true)
         setPreviewShown(target?.preview == true)
         backToHome.isEnabled = target != null
+    }
+
+    /**
+     * The icon before the home list's title (#433), as tall as the title's line: it follows the title's
+     * size, also with a larger font. The header centres it on the title.
+     */
+    private fun showHomeIcon(shown: Boolean) {
+        homeIcon.visibility = if (shown) View.VISIBLE else View.GONE
+        if (!shown) return
+        val size = heading.lineHeight
+        val lp = homeIcon.layoutParams
+        if (lp.width != size || lp.height != size) {
+            lp.width = size
+            lp.height = size
+            homeIcon.layoutParams = lp
+        }
     }
 
     /** Pins the live keyboard above the scrolling page or under it (see [SettingsPage.previewOnTop]). */
@@ -402,6 +464,10 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         private const val KEY_FEEDBACK_FROM_STEP_HOME = "feedback_from_step_home"
         /** The tallest preview (keys at 140%) is about 380dp; this leaves room for the options. */
         private const val MIN_HEIGHT_FOR_PREVIEW_DP = 640
+        /** The home icon's start margin: where the title began before it had the icon (#433). */
+        private const val HOME_ICON_START_DP = 16
+        /** Between the home icon and the title. */
+        private const val HOME_ICON_GAP_DP = 10
 
         /** The settings screen on show, if any (main thread only). */
         private var shown: WeakReference<SettingsActivity>? = null

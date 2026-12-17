@@ -10,6 +10,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -46,11 +47,11 @@ fun debugPage(host: SettingsHost): PageContent {
         ctx.runOnUiThread { token.hint = hint }
     }
     // The token's and Check for update's results, under Check for update.
-    val status = statusLine(ctx, prefs.status)
+    val status = ctx.statusLine(prefs.status)
     fun show(msg: String) = ctx.runOnUiThread { status.text = msg }
     // The logs' own line, right under Send logs now (#368): what it sent, and what the log buttons above it
     // did. Hidden until there is something to say.
-    val logStatus = statusLine(ctx, prefs.logStatus).apply { isVisible = text.isNotEmpty() }
+    val logStatus = ctx.statusLine(prefs.logStatus).apply { isVisible = text.isNotEmpty() }
     fun showLog(msg: String) = ctx.runOnUiThread {
         logStatus.text = msg
         logStatus.isVisible = true
@@ -100,10 +101,7 @@ fun debugPage(host: SettingsHost): PageContent {
                 showLog(if (renewed == null) "There is no install id yet: it is made when logs are turned on" else "New install id saved")
             },
         ))
-        addView(ctx.button("Send logs now") {
-            showLog(ctx.getString(R.string.logs_send_sending))
-            RelayLogs.uploadNow(ctx) { showLog(it) }
-        })
+        addView(ctx.button("Send logs now") { ctx.sendLogsNow(::showLog) })
         addView(logStatus)
         addView(ctx.section("Dev builds"))
         addView(ctx.note(texts.devBuilds))
@@ -165,11 +163,10 @@ fun debugPage(host: SettingsHost): PageContent {
     // An install that had Debug mode on before it sent logs through the relay (#336) is asked for that
     // consent each time the page opens, until it agrees; until then its full log stays on the phone.
     fun askFullConsent() {
-        if (ctx.isFinishing || ctx.isDestroyed || !RelayLogs.needsFullConsent(ctx)) return
-        ctx.confirmFullConsent {
-            RelayLogs.acceptFullConsent(ctx)
+        if (Distribution.moveAsksConsents(ctx)) return // right after a move its own round asks (#474)
+        ctx.askFullConsentIfPending(accepted = {
             showLog("Debug mode's logs are sent from now on; those recorded before stay on this phone")
-        }
+        })
     }
     // Asked once the page shows, and again when the app comes back to it.
     root.post(::askFullConsent)
@@ -206,13 +203,6 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
         if (on) ctx.confirmDebugOn(apply) else ctx.confirmDebugOff(apply)
     }
     return switch
-}
-
-/** A small line under a button saying what it did, starting with [text] (the last result kept). */
-private fun statusLine(ctx: Activity, text: String) = TextView(ctx).apply {
-    this.text = text
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-    setPadding(0, ctx.dp(6), 0, 0)
 }
 
 /** Reads and saves of the debug token (Keystore work), in order and off the main thread. */

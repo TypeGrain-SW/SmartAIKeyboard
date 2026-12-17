@@ -22,6 +22,9 @@ class BigramModel private constructor(
 ) {
     private val startId get() = lexicon.size
 
+    /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
+    private val endings = Endings.build(lexicon, pairs, followerTotal)
+
     /** Context id for [previous] ([START] at a sentence start); null when the word is unknown. */
     fun contextId(previous: String): Int? =
         if (previous == START) startId else lexicon.rank(previous.lowercase())
@@ -34,8 +37,43 @@ class BigramModel private constructor(
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 
+    /**
+     * [logProb] of a word as one of the forms a word may take after [contextId] (#416): the share
+     * left for words never seen after the context goes to each word by how common it is and by how
+     * common its ending is there ([Endings.logRatio]). After "без" a noun the pair data never saw
+     * there scores higher in "ов" (genitive plural) than in "ом" (instrumental), whichever form is
+     * the more common one; a pair the data has keeps its own count.
+     */
+    fun formLogProb(contextId: Int, id: Int): Double {
+        val unseen = lexicon.logProb(id) + endings.logRatio(contextId, id)
+        val total = followerTotal[contextId]
+        if (total == 0) return unseen
+        val types = followerTypes[contextId]
+        val count = pairs[key(contextId, id)]
+        return ln((count + types * exp(unseen)) / (total + types))
+    }
+
+    /** [Endings.logRatio] of [word] (lower case, perhaps no dictionary word) after [contextId]. */
+    fun endingLogRatio(contextId: Int, word: String): Double = endings.logRatio(contextId, word)
+
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
     fun hasPair(contextId: Int, id: Int): Boolean = pairs[key(contextId, id)] > 0
+
+    /**
+     * The pairs of two words ([START] left out) that make up at least [minShare] of the count of
+     * all such pairs, each as (first word id, second word id, count) (#414).
+     */
+    fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
+        var total = 0L
+        for (contextId in 0 until startId) total += followerTotal[contextId]
+        val minCount = minShare * total
+        val out = ArrayList<Triple<Int, Int, Int>>()
+        pairs.forEach { key, count ->
+            val first = (key ushr 32).toInt()
+            if (first != startId && count >= minCount) out += Triple(first, key.toInt(), count)
+        }
+        return out
+    }
 
     /**
      * [logProb] with the pair count lowered by [share] of the context's pairs. The word pair data

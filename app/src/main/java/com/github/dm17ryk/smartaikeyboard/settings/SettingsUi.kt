@@ -71,6 +71,13 @@ internal fun Context.note(text: String) = TextView(this).apply {
     setPadding(0, dp(2), 0, dp(8))
 }
 
+/** A small line under a button saying what it did, starting with [text] (the last result kept). */
+internal fun Context.statusLine(text: String) = TextView(this).apply {
+    this.text = text
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+    setPadding(0, dp(6), 0, 0)
+}
+
 internal fun Context.row(vararg views: View) = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     views.forEach { addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }) }
@@ -87,14 +94,15 @@ internal fun Context.switch(label: String, checked: Boolean, onChange: (Boolean)
     setOnCheckedChangeListener { _, c -> onChange(c) }
 }
 
-internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, onChange: (Int) -> Unit): View {
+/** A captioned slider over [range]; [step] must divide the range, and [value] be on a step. */
+internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, step: Int = 1, onChange: (Int) -> Unit): View {
     val caption = TextView(this)
     fun show(v: Int) { caption.text = "$label: $v$unit" }
     show(value)
     val slider = Slider(this).apply {
         valueFrom = range.first.toFloat()
         valueTo = range.last.toFloat()
-        stepSize = 1f
+        stepSize = step.toFloat()
         this.value = value.toFloat()
         addOnChangeListener { _, v, fromUser -> show(v.toInt()); if (fromUser) onChange(v.toInt()) }
     }

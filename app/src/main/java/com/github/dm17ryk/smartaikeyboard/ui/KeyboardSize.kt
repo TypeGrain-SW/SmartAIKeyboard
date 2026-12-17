@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -23,8 +25,14 @@ object KeyboardSize {
     /** [dp] in px rounded as Android rounds a layout's dp size or padding. */
     private fun layoutPx(dp: Int, density: Float) = (dp * density + 0.5f).toInt()
 
-    /** The case frame's thickness on each side of the keys (#160), as [DynamicKeyboardView] pads them. */
-    fun caseFramePx(style: KeyboardStyle, density: Float): Int = px(style.case.frameDp, density)
+    /**
+     * The case frame's thickness on each side of the keys (#160), as [DynamicKeyboardView] pads them; with no
+     * case and no photo, a skin deck's frame margin (#478) instead, so its frame shows round the keys.
+     */
+    fun caseFramePx(style: KeyboardStyle, density: Float): Int = px(style.case.frameDp + deckMarginDp(style), density)
+
+    private fun deckMarginDp(style: KeyboardStyle): Int =
+        if (style.case == KeyboardCase.NONE && style.backdrop == Backdrop.NONE) style.deck?.frame?.marginDp ?: 0 else 0
 
     /**
      * The case's bottom edge in an area from [top] to [bottom] whose lowest [bottomInsetPx] lie behind

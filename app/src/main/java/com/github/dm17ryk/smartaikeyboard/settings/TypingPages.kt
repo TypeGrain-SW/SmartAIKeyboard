@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import android.text.BidiFormatter
 import android.view.View
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
@@ -9,7 +10,9 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.google.android.material.button.MaterialButton
 
 // Pages about how typing feels and behaves: sound and vibration, typing helpers, autocorrect.
 
@@ -38,9 +41,9 @@ fun vibrationPage(host: SettingsHost): PageContent {
 
         addView(ctx.section("Ticks"))
         addView(ctx.switch("Tick while moving the cursor", style.cursorTicks) { host.update(host.style.copy(cursorTicks = it)) })
-        addView(ctx.note("Hold the space bar and slide: a light tick for each letter the cursor moves."))
+        addView(ctx.note("Hold the space bar and slide to feel a light tick for each character or line the cursor moves."))
         addView(ctx.switch("Tick while deleting", style.deleteTicks) { host.update(host.style.copy(deleteTicks = it)) })
-        addView(ctx.note("Hold Delete, or slide left on it to select words to delete. With Shift on, Delete deletes forward."))
+        addView(ctx.note("Hold Delete, or slide left on it to select words to delete, or up for sentences. With Shift on, Delete deletes forward."))
     }
     return PageContent(root)
 }
@@ -51,11 +54,16 @@ fun typingPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.section("Typing"))
         addView(ctx.switch("Capitalize the start of sentences", style.autoCaps) { host.update(host.style.copy(autoCaps = it)) })
+        addCapitalizeNames(ctx)
         addView(ctx.switch("Double space types a period", style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
         addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
+        addFasterDelete(host)
         addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
         addLongPressByUse(ctx)
+        addLongPressTime(host)
         addSpaceKeys(host)
+        addAutoSpace(ctx)
+        addCurrencyKey(ctx)
         addStartLanguage(ctx)
         addOneHanded(ctx)
         addIncognito(ctx)
@@ -65,11 +73,37 @@ fun typingPage(host: SettingsHost): PageContent {
     return PageContent(root)
 }
 
+/** A held Delete speeds up from letters to words to sentences (#407); the keyboard reads it at each press. */
+private fun LinearLayout.addFasterDelete(host: SettingsHost) {
+    val ctx = host.activity
+    addView(ctx.switch(ctx.getString(R.string.faster_delete), host.style.fasterDelete) { host.update(host.style.copy(fasterDelete = it)) })
+    addView(ctx.note(ctx.getString(R.string.faster_delete_note)))
+}
+
+/** Proper nouns get their capital letter (#370); the keyboard reads it each time it shows. */
+private fun LinearLayout.addCapitalizeNames(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    addView(ctx.switch(ctx.getString(R.string.capitalize_names), prefs.capitalizeNames) { prefs.capitalizeNames = it })
+    addView(ctx.note(ctx.getString(R.string.capitalize_names_note)))
+}
+
 /** The long-press option picked most comes first (#120); the keyboard reads it at each long press. */
 private fun LinearLayout.addLongPressByUse(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     addView(ctx.switch(ctx.getString(R.string.long_press_by_use), prefs.longPressByUse) { prefs.longPressByUse = it })
     addView(ctx.note(ctx.getString(R.string.long_press_by_use_note)))
+}
+
+/**
+ * How long a key is held before it counts as a long press (#39): the letters' pop-up and the space bar's
+ * cursor hold. The keyboard reads it at each press, so the live keyboard below follows at once.
+ */
+private fun LinearLayout.addLongPressTime(host: SettingsHost) {
+    val ctx = host.activity
+    val unit = " " + ctx.getString(R.string.long_press_time_unit)
+    addView(ctx.slider(ctx.getString(R.string.long_press_time), KeyboardStyle.LONG_PRESS_RANGE, host.style.longPressMs, unit,
+        step = KeyboardStyle.LONG_PRESS_STEP) { host.update(host.style.copy(longPressMs = it)) })
+    addView(ctx.note(ctx.getString(R.string.long_press_time_note)))
 }
 
 /** The comma and period keys beside the space bar (#119): each on or off; the live keyboard below shows it. */
@@ -79,6 +113,62 @@ private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
     addView(ctx.switch(ctx.getString(R.string.comma_key_switch), host.style.commaKey) { host.update(host.style.copy(commaKey = it)) })
     addView(ctx.switch(ctx.getString(R.string.period_key_switch), host.style.periodKey) { host.update(host.style.copy(periodKey = it)) })
     addView(ctx.note(ctx.getString(R.string.space_keys_note)))
+}
+
+/**
+ * The spaces the keyboard adds by itself (#40): after a comma (with ; ! ?), after a period, after a picked
+ * suggestion. The keyboard reads them each time it shows.
+ */
+private fun LinearLayout.addAutoSpace(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    addView(ctx.section(ctx.getString(R.string.auto_space_section)))
+    addView(ctx.switch(ctx.getString(R.string.auto_space_comma), prefs.spaceAfterComma) { prefs.spaceAfterComma = it })
+    addView(ctx.switch(ctx.getString(R.string.auto_space_period), prefs.spaceAfterPeriod) { prefs.spaceAfterPeriod = it })
+    addView(ctx.switch(ctx.getString(R.string.auto_space_pick), prefs.spaceAfterPick) { prefs.spaceAfterPick = it })
+    addView(ctx.note(ctx.getString(R.string.auto_space_note)))
+}
+
+/**
+ * The 123 page's currency key (#41): Automatic, the keyboard language picks the sign, or One sign, a
+ * sign picked from [CurrencyKey.CHOICES]. The keyboard reads it each time it builds the 123 page.
+ */
+private fun LinearLayout.addCurrencyKey(ctx: Context) {
+    val prefs = TypingPrefs(ctx)
+    val kept = prefs.currencyKey
+    // Each keyboard language with the sign Automatic gives it on this phone. Each name is wrapped for the
+    // page's direction, so the sign after it stays after it (a Hebrew name in an English note too).
+    val bidi = BidiFormatter.getInstance()
+    val bySign = KeyboardLanguage.all(ctx).joinToString(" · ") { lang ->
+        bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.code)
+    }
+    val automaticNote = ctx.getString(R.string.currency_key_automatic_note, bySign)
+    val fixedNote = ctx.getString(R.string.currency_key_fixed_note)
+    val explain = ctx.note(if (kept == null) automaticNote else fixedNote)
+    // Shown picked before one is kept: the sign the phone's own language gives.
+    val shown = kept ?: CurrencyKey.sign(ctx, null, ctx.resources.configuration.locales[0].language)
+    val signs = CurrencyKey.CHOICES
+    val signRow = ctx.choiceRow(signs, signs.indexOf(shown).coerceAtLeast(0)) { i -> prefs.currencyKey = signs[i] }.apply {
+        // Seven one-sign buttons share the row: no button's least width or side padding pushes it off the page.
+        for (i in 0 until childCount) {
+            (getChildAt(i) as? MaterialButton)?.apply {
+                minWidth = 0
+                minimumWidth = 0
+                setPaddingRelative(0, paddingTop, 0, paddingBottom)
+            }
+        }
+        visibility = if (kept != null) View.VISIBLE else View.GONE
+    }
+    val modes = listOf(R.string.currency_key_automatic, R.string.currency_key_fixed).map(ctx::getString)
+    addView(ctx.section(ctx.getString(R.string.currency_key_section)))
+    addView(ctx.choiceRow(modes, if (kept == null) 0 else 1) { i ->
+        val fixed = i == 1
+        prefs.currencyKey = if (fixed) signs[signRow.indexOfChild(signRow.findViewById(signRow.checkedButtonId)).coerceAtLeast(0)] else null
+        explain.text = if (fixed) fixedNote else automaticNote
+        signRow.visibility = if (fixed) View.VISIBLE else View.GONE
+    })
+    addView(explain)
+    addView(signRow)
+    addView(ctx.note(ctx.getString(R.string.currency_key_note)))
 }
 
 /** Incognito (#36): the same switch as the Incognito tool on the keyboard. */

@@ -16,8 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
  *
  * The same allowlist makes the debug logs that leave the phone through the crash relay (#336):
  * "Anonymous typing stats" are events through [event] ([Mode.ANON]); "Also send corrected words" adds,
- * through [Mode.WORDS], the typed and corrected words of a correction or an undo, each only when it
- * is a common word of the language's own dictionary ([CommonWords]).
+ * through [Mode.WORDS], the words of a correction, an undo, a learned word taken back or fixed, and a
+ * picked suggestion ([WORD_FIELDS]), each only when it is a common word of the language's own
+ * dictionary ([CommonWords]).
  *
  * Pure logic, so it is tested on the JVM; it reads JSON with its own small reader, as org.json is
  * not there in JVM tests.
@@ -106,7 +107,13 @@ object DumpScrubber {
         "phrase" to mapOf(LANG),
         // A suggestion picked (#336): the typed word's length and how far the pick is from it. n: the
         // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
-        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the pick was learned as no fix, a name (a completion, #488).
+        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
+        // Candidates shown for the word the cursor was put in (#385): where the cursor was in it (start,
+        // middle, end), the word's length, and whether the middle one is a correction; never the words.
+        "cursor_word" to mapOf("at" to ID, "len" to N, "corrected" to B, LANG),
+        // One of them picked: as "pick", the word's length and how far the pick is from it.
+        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
         // A key's long-press options shown in another order (#120): only that it happened, never the key or the options.
         "long_press_first" to emptyMap(),
@@ -147,19 +154,32 @@ object DumpScrubber {
             "typedScore" to N, "candidates" to Kind.COUNT, "ms" to N,
             // The kind of slip a correction fixed and where in the word (debug.WordFree, #336).
             "slip" to ID, "slipAt" to N, "n" to N, LANG,
+            // Put in as a proper noun, with its capitals (#370): a flag, never the word.
+            "capitalized" to B,
             // A word finished while the corrector loaded, checked once it came (#285): fixed, kept, changed.
             "late" to ID,
         ),
+        // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
+        "name_lowered" to mapOf("n" to N, LANG),
+        // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.
+        "word_lost" to mapOf("len" to N),
+        // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
+        "address_kept" to mapOf("n" to N, LANG),
         // How long the keyboard typed without the language's corrector, and whether one came (#285).
         "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
-        "learn_undo" to mapOf(LANG),
+        // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
+        "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
+        "learn_pick_skipped" to mapOf("skipped" to ID, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
-        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "added" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the edit was learned as no typo, a name (#475).
+        "learn_fix" to mapOf(
+            "corrected" to B, "forgotten" to B, "added" to B, "skipped" to ID, "missed" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG,
+        ),
         // The app version the file was written by: it is sent with the file, perhaps after an update.
         "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
         "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),
@@ -187,6 +207,7 @@ object DumpScrubber {
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
         "learn_fix" to mapOf("typed" to W, "committed" to W, "final" to W),
         "pick" to mapOf("typed" to W, "picked" to W),
+        "cursor_pick" to mapOf("typed" to W, "picked" to W),
     )
 
     /** A word event keeps its words only when it was corrected; the other events of [WORD_FIELDS] always. */
@@ -196,11 +217,21 @@ object DumpScrubber {
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(
         "ChangeLog", "ClipStore", "CorrectorRepository", "CrashCatcher", "CrashRelay", "DebugLog",
-        "DebugSync", "KeySounds", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore", "TypegrainLlm",
+        "DebugSync", "KeySounds", "LateTasks", "LlmKeyboardService", "LogSharing", "OpenSource", "RelayLogs", "TokenStore",
+        "TypegrainLlm",
     )
 
     /** The classes a key is reported as, besides the names of the keyboard's own keys. */
     private val KEY_CLASSES = setOf("letter", "digit", "space", "delete", "shift", "enter", "symbol")
+
+    /**
+     * The field a key event gives its key's class in when its `k` is hidden (a star, #45): the class
+     * the event's `k` is reported as. A real "*" key has no such field and stays a symbol.
+     */
+    const val KEY_CLASS_FIELD = "kc"
+
+    /** The classes [KEY_CLASS_FIELD] may give: a hidden key types a letter or a digit. */
+    private val HIDDEN_KEY_CLASSES = setOf("letter", "digit")
 
     private val SPECIAL_KEYS = DynamicKeyboardView.SpecialKey.entries.associate { it.name to specialClass(it) }
 
@@ -209,7 +240,9 @@ object DumpScrubber {
         DynamicKeyboardView.SpecialKey.SHIFT -> "shift"
         DynamicKeyboardView.SpecialKey.ENTER -> "enter"
         DynamicKeyboardView.SpecialKey.DELETE, DynamicKeyboardView.SpecialKey.DELETE_WORD,
-        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS -> "delete"
+        DynamicKeyboardView.SpecialKey.DELETE_FORWARD, DynamicKeyboardView.SpecialKey.SELECT_WORDS,
+        DynamicKeyboardView.SpecialKey.SELECT_SENTENCES, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE,
+        DynamicKeyboardView.SpecialKey.DELETE_WORD_FORWARD, DynamicKeyboardView.SpecialKey.DELETE_SENTENCE_FORWARD -> "delete"
         else -> key.name
     }
 
@@ -250,12 +283,15 @@ object DumpScrubber {
         val flagged = fields["capital"]?.let { (it as? JsonLine.Value.Raw)?.token != "false" } == true
         val capital = wordFields.any { (key, kind) -> fields[key]?.let { capitalIn(kind, it) } == true }
         val words = if (flagged || capital) CommonWords.NONE else common
+        // A hidden key's class, given beside its star (#45).
+        val givenClass = (fields[KEY_CLASS_FIELD] as? JsonLine.Value.Text)?.text?.takeIf { it in HIDDEN_KEY_CLASSES }
         return buildString {
             append('{')
             (fields["t"] as? JsonLine.Value.Raw)?.takeIf { NUMBER.matches(it.token) }?.let { append("\"t\":").append(it.token).append(',') }
             append("\"e\":\"").append(name).append('"')
             fields.forEach { (key, value) ->
                 val kept = wordFields[key]?.let { keepWords(it, value, lang, words) }
+                    ?: givenClass?.takeIf { allowed[key] == Kind.KEY }?.let { "\"$it\"" }
                     ?: allowed[key]?.let { keep(it, value) }
                     ?: return@forEach
                 append(",\"").append(key).append("\":").append(kept)
@@ -504,12 +540,16 @@ object DumpScrubber {
             "clipboard history not read; trying again next time",
             "clipboard history not saved",
             // CorrectorRepository
+            "request $lang ready=$bool loading=$bool large=$bool rows=$n stretchPct=$n",
+            "discard load $lang closed=$bool superseded=$bool gen=$n/$n",
             "cannot load corrector for $lang",
             "corrector $lang: $n words, $n learned, $n removed, context $bool, in $n ms",
             "cannot save the learned words of $lang",
             "cannot read what was learned for $lang",
             "cannot replace the saved model of $lang",
             "cannot save what was learned",
+            // LateTasks
+            "a task was dropped: its worker has stopped",
             // LlmKeyboardService
             "emoji list not loaded",
             "cannot read the phrase list of $lang",

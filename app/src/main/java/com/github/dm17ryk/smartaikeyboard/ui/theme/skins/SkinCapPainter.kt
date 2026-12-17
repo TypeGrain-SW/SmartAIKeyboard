@@ -1,0 +1,365 @@
+package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
+
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
+import androidx.core.graphics.ColorUtils
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.pow
+
+/** [shape] as an Android path, into [into] (reset first). */
+internal fun OutlineShape.toPath(into: Path) {
+    into.reset()
+    when (this) {
+        is OutlineShape.RoundBox -> into.addRoundRect(left, top, right, bottom, rx, ry, Path.Direction.CW)
+        is OutlineShape.Polygon -> {
+            val p = points
+            val n = p.size / 2
+            if (n < 3) return
+            if (!smooth) {
+                into.moveTo(p[0], p[1])
+                for (i in 1 until n) into.lineTo(p[2 * i], p[2 * i + 1])
+            } else {
+                // A curve through the edges' midpoints with the points as control points: it stays inside the polygon.
+                into.moveTo((p[2 * n - 2] + p[0]) / 2f, (p[2 * n - 1] + p[1]) / 2f)
+                for (i in 0 until n) {
+                    val j = (i + 1) % n
+                    into.quadTo(p[2 * i], p[2 * i + 1], (p[2 * i] + p[2 * j]) / 2f, (p[2 * i + 1] + p[2 * j + 1]) / 2f)
+                }
+            }
+            into.close()
+        }
+    }
+}
+
+/**
+ * The outline of a skin's keycap (#494) for each part of the cap ([SHADOW], [SIDE], [FACE]): built once for
+ * the key's size, then moved and stretched onto the rectangle the part is drawn in (a press moves the face
+ * and shortens the side), so drawing allocates nothing.
+ */
+internal class CapOutline(private val outline: KeyOutline, private val seed: Int) {
+    private val base = Array(SLOTS) { Path() }
+    private val baseW = FloatArray(SLOTS) { -1f }
+    private val baseH = FloatArray(SLOTS)
+    private val now = Array(SLOTS) { Path() }
+    private val last = Array(SLOTS) { RectF() }
+    private val lastValid = BooleanArray(SLOTS)
+    private val matrix = Matrix()
+
+    /** How many outlines were built (a test counts them: never per frame). */
+    var builds = 0
+        private set
+
+    /** A new size or corner: built again on the next draw. */
+    fun reset() {
+        baseW.fill(-1f)
+        lastValid.fill(false)
+    }
+
+    /** The outline of part [slot] laid on [r]; [cornerRatio] rounds a [KeyOutline.ROUNDED] one as the keycap does. */
+    fun at(slot: Int, r: RectF, cornerRatio: Float): Path {
+        if (baseW[slot] < 0f) {
+            OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
+            baseW[slot] = r.width().coerceAtLeast(1f)
+            baseH[slot] = r.height().coerceAtLeast(1f)
+            lastValid[slot] = false
+            builds++
+        }
+        if (lastValid[slot] && last[slot] == r) return now[slot]
+        matrix.setScale(r.width() / baseW[slot], r.height() / baseH[slot])
+        matrix.postTranslate(r.left, r.top)
+        base[slot].transform(matrix, now[slot])
+        last[slot].set(r)
+        lastValid[slot] = true
+        return now[slot]
+    }
+
+    companion object {
+        const val SHADOW = 0
+        const val SIDE = 1
+        const val FACE = 2
+        private const val SLOTS = 3
+    }
+}
+
+/**
+ * Draws a skin's cap effects (#494, [CapEffect]) round and over a keycap's face path: a light under the key,
+ * a neon glow outline, a clear cap's gloss and the light under it, a metal or pearl rim, a gloss, a bevel, a
+ * line inside the edge, a soap film and a shaded face. Its shaders and paths are made once per face size
+ * and placed by a matrix or a translation, so drawing allocates nothing.
+ */
+internal class SkinCapPainter(look: CapLook, private val density: Float) {
+    val outline = CapOutline(look.outline, look.seed)
+    private val glow = look.cap<CapEffect.GlowOutline>()
+    private val clear = look.cap<CapEffect.Translucent>()
+    private val rim = look.cap<CapEffect.Rim>()
+    private val gloss = look.cap<CapEffect.Gloss>()
+    private val bevel = look.cap<CapEffect.Bevel>()
+    private val halo = look.cap<CapEffect.Halo>()
+    private val inner = look.cap<CapEffect.InnerLine>()
+    private val film = look.cap<CapEffect.Iridescent>()
+    private val shade = look.cap<CapEffect.FaceShade>()
+    private val glint =look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+    /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
+    private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
+    /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
+    private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
+    private val spot = look.cap<CapEffect.Spot>()
+    /** A spot's light as a circle of radius 1, laid on the face by the canvas (#479). */
+    private val spotPaint = spot?.let { s ->
+        val r = s.widthDp / 2f + s.softDp
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(0f, 0f, 1f, intArrayOf(s.color, s.color, s.color and 0x00FFFFFF),
+                floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
+        }
+    }
+    private val texture = look.cap<CapEffect.Texture>()
+    private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
+    /** Where this key's part of the texture starts: its own, from its seed. */
+    private val textureAt: Pair<Float, Float> = SeededRandom(look.seed * 17 + 5).let { r -> r.next() to r.next() }
+
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+    private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val underPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val filmPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val filmEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val local = Matrix()
+    private val turned = Matrix()
+    private val shine = RectF()
+    /** The bevel's light and dark bands and the inner line, at 0, 0 for the face's size. */
+    private val lit = Path()
+    private val dark = Path()
+    private val line = Path()
+    private val moved = Path()
+    private var shaderW = -1f
+    private var shaderH = -1f
+
+    /** How much of the face and side is drawn (a clear cap shows the deck through it). */
+    val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
+
+    /** Whether it draws its own edge, so the keycap's light lip would be in the way. */
+    val ownEdge: Boolean get() = glow != null || rim != null || bevel != null
+
+    /** The room the halo glows in round the key, in px: the cap is drawn that much inside its bounds. */
+    val haloPx: Int get() = halo?.takeUnless { it.under }?.let { ceil(it.spreadDp * density).toInt() } ?: 0
+
+    /** Whether the deck draws this key's halo under all the keys ([CapEffect.Halo.under]). */
+    val haloUnder: Boolean get() = halo?.under == true
+
+    /** A halo drawn under the keys: a near, bright light and a wide, soft one, both only outside the outline. */
+    private val underNear = halo?.takeIf { it.under }?.let { blurredOut(it.color, it.spreadDp * NEAR_SHARE) }
+    private val underWide = halo?.takeIf { it.under }?.let { blurredOut(it.color, it.spreadDp) }
+
+    private fun blurredOut(color: Int, dp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        maskFilter = BlurMaskFilter((dp * density).coerceAtLeast(1f), BlurMaskFilter.Blur.OUTER)
+    }
+
+    /** [color] at this cap's [alpha]. */
+    fun faded(color: Int): Int = if (clear == null) color else ColorUtils.setAlphaComponent(color, ((color ushr 24) * alpha).toInt())
+
+    /**
+     * Under all the keys, drawn by the deck into its own image (a software canvas, which blurs): this key's
+     * halo round [key], its side's outline at rest, spreading past the key's cell (#478).
+     */
+    fun drawHaloUnder(canvas: Canvas, key: Path) {
+        val wide = underWide ?: return
+        canvas.drawPath(key, wide)
+        underNear?.let { canvas.drawPath(key, it) }
+    }
+
+    /** Behind the whole key ([key], its side's outline): a soft light round it, inside the key's cell. */
+    fun drawBehind(canvas: Canvas, key: Path) {
+        val h = halo?.takeUnless { it.under } ?: return
+        val a = h.color ushr 24
+        for (i in HALO_STEPS downTo 1) {
+            stroke.strokeWidth = h.spreadDp * density * 2f * i / HALO_STEPS
+            stroke.color = ColorUtils.setAlphaComponent(h.color, (a * HALO_ALPHA * (HALO_STEPS + 1 - i) / HALO_STEPS).toInt())
+            canvas.drawPath(key, stroke)
+        }
+    }
+
+    /** Under the face: the glow spreading out round the outline. */
+    fun drawUnder(canvas: Canvas, face: Path) {
+        val g = glow ?: return
+        for (i in GLOW_STEPS downTo 1) {
+            stroke.strokeWidth = (g.widthDp + g.glowDp * 2f * i / GLOW_STEPS) * density
+            val a = (g.color ushr 24) * GLOW_ALPHA * g.strength * (GLOW_STEPS + 1 - i) / GLOW_STEPS
+            stroke.color = ColorUtils.setAlphaComponent(g.color, a.toInt().coerceIn(0, 255))
+            canvas.drawPath(face, stroke)
+        }
+    }
+
+    /**
+     * On the face, after its shading and before the decorations: the texture, the facets and a pressed key's
+     * hatching ([press] 0..1), the shaded face and the soap film.
+     */
+    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f) {
+        texturePaint?.let { p ->
+            local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
+            p.shader?.setLocalMatrix(local)
+            canvas.drawPath(face, p)
+        }
+        extras?.drawFace(canvas, face, box, press)
+        if (shade == null && film == null) return
+        build(face, box)
+        local.setTranslate(box.left, box.top)
+        if (shade != null) { shadePaint.shader?.setLocalMatrix(local); canvas.drawPath(face, shadePaint) }
+        film?.let { f ->
+            // The hues turned round the face's middle, then moved with the face.
+            turned.setRotate(filmTurn * 360f, box.width() / 2f, box.height() / 2f)
+            turned.postTranslate(box.left, box.top)
+            filmPaint.shader?.setLocalMatrix(turned)
+            filmPaint.alpha = (f.midAlpha.coerceIn(0f, 1f) * 255).toInt()
+            canvas.drawPath(face, filmPaint)
+            filmEdge.shader?.setLocalMatrix(turned)
+            val edge = f.edgeDp * density
+            val a = f.edgeAlpha.coerceIn(0f, 1f)
+            canvas.save()
+            canvas.clipPath(face)
+            if (f.fade) {
+                // Bands from the whole depth down to the edge: the more of them over a spot, the brighter it
+                // is, so the film is [edgeAlpha] at the edge and fades to nothing [edgeDp] in.
+                filmEdge.alpha = ((1f - (1f - a).pow(1f / FILM_FADE_STEPS)) * 255).toInt()
+                for (i in FILM_FADE_STEPS downTo 1) {
+                    filmEdge.strokeWidth = edge * 2f * i / FILM_FADE_STEPS
+                    canvas.drawPath(face, filmEdge)
+                }
+            } else {
+                filmEdge.alpha = (a * 255).toInt()
+                filmEdge.strokeWidth = edge * 2f
+                canvas.drawPath(face, filmEdge)
+            }
+            canvas.restore()
+        }
+    }
+
+    /** Over the face, after its shading: the gloss, the bevel, the inner line, the clear cap's light, the glowing line, the rim, the glints. */
+    fun drawOver(canvas: Canvas, face: Path, box: RectF) {
+        build(face, box)
+        local.setTranslate(box.left, box.top)
+        clear?.let { c ->
+            if (c.gloss) { glossPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, glossPaint) }
+            if (c.underLight ushr 24 != 0) { underPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, underPaint) }
+        }
+        gloss?.let { g -> drawGloss(canvas, face, box, g) }
+        if (bevel != null || inner != null) {
+            canvas.save()
+            canvas.translate(box.left, box.top)
+            bevel?.let { b ->
+                flat.color = b.light; canvas.drawPath(lit, flat)
+                flat.color = b.dark; canvas.drawPath(dark, flat)
+            }
+            inner?.let { l ->
+                stroke.strokeWidth = l.widthDp * density
+                stroke.color = l.color
+                canvas.drawPath(line, stroke)
+            }
+            canvas.restore()
+        }
+        glow?.let { g ->
+            stroke.strokeWidth = g.widthDp * density
+            stroke.color = g.color
+            canvas.drawPath(face, stroke)
+        }
+        rim?.let { r ->
+            rimPaint.shader?.setLocalMatrix(local)
+            rimPaint.strokeWidth = r.widthDp * density
+            canvas.drawPath(face, rimPaint)
+        }
+        val p = spotPaint
+        if (spot != null && p != null) {
+            val s = spot
+            // An oval of light, as wide and tall as the spot and its soft edge.
+            canvas.save()
+            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
+            canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
+            canvas.drawCircle(0f, 0f, 1f, p)
+            canvas.restore()
+        }
+        glint?.draw(canvas, box)
+        extras?.drawOver(canvas, face, box)
+    }
+
+    private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {
+        val inset = g.insetDp * density
+        shine.set(box.left + inset, box.top + inset, box.right - inset, box.top + box.height() * g.share)
+        if (shine.height() <= 0f || shine.width() <= 0f) return
+        shinePaint.shader?.setLocalMatrix(local)
+        val r = shine.height() / 2f
+        canvas.save()
+        canvas.clipPath(face)
+        canvas.drawRoundRect(shine, r, r, shinePaint)
+        canvas.restore()
+    }
+
+    /** The shaders and paths for a face of [box]'s size; nothing when the size is the same. */
+    private fun build(face: Path, box: RectF) {
+        val w = box.width()
+        val h = box.height()
+        if (abs(w - shaderW) < 0.5f && abs(h - shaderH) < 0.5f) return
+        shaderW = w
+        shaderH = h
+        clear?.let { c ->
+            glossPaint.shader = LinearGradient(0f, 0f, 0f, h * GLOSS_SHARE, GLOSS, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            val u = c.underLight
+            underPaint.shader = LinearGradient(0f, h, 0f, h * (1f - UNDER_SHARE), u, u and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        }
+        rim?.let { r ->
+            rimPaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(r.light, r.mid, r.dark), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        }
+        gloss?.let { g ->
+            val a = (g.alpha.coerceIn(0f, 1f) * 255).toInt()
+            shinePaint.shader = LinearGradient(0f, 0f, 0f, h * g.share, (a shl 24) or 0xFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        }
+        shade?.let { s -> shadePaint.shader = LinearGradient(0f, 0f, 0f, h, s.top, s.bottom, Shader.TileMode.CLAMP) }
+        if (film != null) {
+            filmPaint.shader = SweepGradient(w / 2f, h / 2f, FILM_HUES, null)
+            filmEdge.shader = SweepGradient(w / 2f, h / 2f, FILM_HUES, null)
+        }
+        // The bevel's bands and the inner line, from the face's own outline moved to 0, 0.
+        moved.set(face)
+        moved.offset(-box.left, -box.top)
+        bevel?.let { b ->
+            val d = b.widthDp * density
+            lit.set(moved); dark.set(moved)
+            val other = Path(moved)
+            other.offset(d, d); lit.op(other, Path.Op.DIFFERENCE)
+            other.set(moved); other.offset(-d, -d); dark.op(other, Path.Op.DIFFERENCE)
+        }
+        inner?.let { l ->
+            val i = l.insetDp * density
+            val m = Matrix()
+            m.setScale(((w - 2 * i) / w).coerceAtLeast(0f), ((h - 2 * i) / h).coerceAtLeast(0f), w / 2f, h / 2f)
+            moved.transform(m, line)
+        }
+    }
+
+    private companion object {
+        const val GLOW_STEPS = 3
+        const val GLOW_ALPHA = 0.16f
+        const val HALO_STEPS = 4
+        const val HALO_ALPHA = 0.22f
+        /** A halo under the keys: its near light's blur as a share of its spread. */
+        const val NEAR_SHARE = 0.35f
+        const val GLOSS = 0x5CFFFFFF
+        const val GLOSS_SHARE = 0.5f
+        const val UNDER_SHARE = 0.6f
+        const val FILM_FADE_STEPS = 10
+        /** A soap film's hues: every hue round the edge, pale (as the mockups' bubbles). */
+        val FILM_HUES: IntArray = IntArray(7) { i -> Color.HSVToColor(floatArrayOf(i * 60f % 360f, 0.55f, 1f)) }
+    }
+}

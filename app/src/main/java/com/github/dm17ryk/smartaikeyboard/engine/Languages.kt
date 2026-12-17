@@ -1,40 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
-/** Per-language rules and the one place where a [Corrector] gets assembled (app and tests). */
+/** The one place where a [Corrector] gets assembled (app and tests); per-language rules are [LanguageRules]. */
 object Languages {
-
-    /**
-     * Hebrew attaches prepositions, the article and conjunctions to the next word
-     * (ו+ה+בית = "והבית"). A known word behind such a prefix is a valid word.
-     */
-    private val HEBREW_PREFIXES = listOf(
-        "ו", "ה", "ב", "כ", "ל", "מ", "ש",
-        "וה", "וב", "וכ", "ול", "ומ", "וש", "שה", "שב", "שכ", "של", "שמ", "כש", "מה",
-        "וכש", "ושה", "כשה", "ומה", "ושב", "ושל",
-    )
-
-    fun wordPrefixes(lang: String): List<String> = when (lang) {
-        "he" -> HEBREW_PREFIXES
-        else -> emptyList()
-    }
-
-    /** Hebrew letters with a separate final form; the regular form never ends a word. */
-    private const val HEBREW_NON_FINAL = "כמנפצ"
-
-    fun isPlausibleSpelling(lang: String, word: String): Boolean = when (lang) {
-        "he" -> word.isEmpty() || word.last() !in HEBREW_NON_FINAL
-        else -> true
-    }
-
-    /** Russian indefinite particles: "кто-то", "где-либо", "что-нибудь", "кое-что" (#177). */
-    private val RUSSIAN_PARTICLES = HyphenParticles(suffixes = listOf("то", "либо", "нибудь"), prefixes = listOf("кое"))
-
-    /** Hyphen particles of [lang]; null for a language whose hyphens are not put back (Hebrew: no maqaf for now). */
-    fun hyphenParticles(lang: String): HyphenParticles? = when (lang) {
-        "ru" -> RUSSIAN_PARTICLES
-        "he" -> null
-        else -> HyphenParticles.NONE
-    }
 
     /**
      * The letter model of a dictionary: trained on its words and on the misspellings left out of it,
@@ -45,7 +12,8 @@ object Languages {
         CharModel.train(lexicon.words() + misspellings.words)
 
     fun buildCorrector(
-        lang: String,
+        /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
+        rules: LanguageRules,
         lexicon: Lexicon,
         letterRows: List<List<String>>,
         /** Whether the layout's letter page shows Shift ([KeyGeometry]); false where letters have no case. */
@@ -57,6 +25,8 @@ object Languages {
         abbreviations: Abbreviations = Abbreviations.EMPTY,
         /** Known misspellings; [lexicon] must be loaded without them ([Lexicon.load]). */
         misspellings: Misspellings = Misspellings.EMPTY,
+        /** Proper nouns and their written forms (#370); [ProperNouns.EMPTY] for a language without case. */
+        properNouns: ProperNouns = ProperNouns.EMPTY,
         /** Where the letters are; null: the standard layout of [letterRows]. */
         geometry: KeyGeometry? = null,
     ): Corrector = Corrector(
@@ -64,11 +34,12 @@ object Languages {
         geometry = geometry ?: KeyGeometry(letterRows, shiftKey),
         config = config,
         charModel = charModel ?: charModel(lexicon, misspellings),
-        wordPrefixes = wordPrefixes(lang),
-        isPlausibleSpelling = { isPlausibleSpelling(lang, it) },
+        wordPrefixes = rules.wordPrefixes,
+        isPlausibleSpelling = rules::isPlausibleSpelling,
         bigrams = bigrams,
         abbreviations = abbreviations,
-        hyphenParticles = hyphenParticles(lang),
+        hyphenParticles = rules.hyphenParticles,
         misspellings = misspellings,
+        properNouns = properNouns,
     )
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The typing logs' step's words box (#455): with an id, Android keeps its tick across a rotation -->
+    <item name="logs_step_words" type="id" />
+    <!-- ABC on the panels shown in place of the keys (#462): tests find it by this id, in any language -->
+    <item name="abc" type="id" />
+</resources>

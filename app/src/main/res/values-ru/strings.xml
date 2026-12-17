@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Only the first-run step (#260), the feedback links it shares with Help & feedback, the
      feedback form (#278), the emoticons (#288), the one-tap fixes (#289), the typing logs (#336),
-     the updates (#335), Backup and restore (#58) and resizing (#25) are translated so far;
+     the updates (#335), Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far;
      every other string falls back to values/strings.xml. -->
 <resources>
     <string name="help_us_title">Помогите сделать Typegrain лучше</string>
@@ -25,7 +25,6 @@
     <string name="help_us_turn_on_note">Покажет нужный переключатель в настройках. Ничего не отправится, пока вы не нажмёте на него и не согласитесь.</string>
     <string name="help_us_already_on">Отчёты о сбоях включены. Спасибо!</string>
     <string name="help_us_feedback_section">Расскажите, что вы думаете</string>
-    <string name="help_us_feedback_note">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Всё это открывается на GitHub, и для этого нужен аккаунт GitHub.</string>
 
     <string name="feedback_bug">Сообщить об ошибке</string>
     <string name="feedback_bug_desc">Что-то работает не так: форма ошибки, где уже указаны сборка и телефон</string>
@@ -35,6 +34,18 @@
     <string name="feedback_idea_desc">Новое обсуждение в разделе Ideas</string>
     <string name="feedback_question">Задать вопрос</string>
     <string name="feedback_question_desc">Новое обсуждение в разделе Q&amp;A</string>
+
+    <!-- ABC on the panels shown in place of the keys (#462) -->
+    <string name="abc_label">ABC</string>
+    <string name="abc_desc">Назад к буквам</string>
+
+    <!-- The tools panel's note and pins (#463) -->
+    <string name="tools_how_to">Нажмите на инструмент, чтобы открыть его. Нажмите и удерживайте, чтобы закрепить его на панели инструментов или убрать с неё.</string>
+    <string name="tools_bar_full">На панели инструментов нет места: сначала уберите с неё инструмент (нажмите и удерживайте его).</string>
+    <string name="tools_on_bar">Инструмент «%1$s» теперь на панели инструментов.</string>
+    <string name="tools_off_bar">Инструмент «%1$s» убран с панели инструментов.</string>
+    <string name="tools_pinned_left_out">Инструмент «%1$s» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».</string>
+    <string name="tools_tile_left_out">%1$s, закреплён; окно слишком узкое, чтобы показать его на панели инструментов</string>
 
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">Исправить ошибки</string>
@@ -69,6 +80,8 @@
 
     <!-- Форма обратной связи (#278), в сборках с crash relay: аккаунт GitHub не нужен -->
     <string name="feedback_rows_note_form">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Аккаунт GitHub не нужен: сообщение уходит разработчику лично.</string>
+    <!-- То же примечание в сборках без crash relay (#432): только там строки открывают GitHub -->
+    <string name="feedback_rows_note_github">Сообщите об ошибке, попросите новую функцию, поделитесь идеей или задайте вопрос. Всё это открывается на GitHub, и для этого нужен аккаунт GitHub.</string>
     <string name="feedback_bug_desc_form">Что-то работает не так: напишите разработчику лично</string>
     <string name="feedback_idea_desc_form">Идея для Typegrain, лично разработчику</string>
     <string name="feedback_question_desc_form">Спросите разработчика лично</string>
@@ -142,12 +155,17 @@
     <string name="comma_key_switch">Клавиша с запятой</string>
     <string name="period_key_switch">Клавиша с точкой</string>
     <string name="space_keys_note">Если выключить клавишу, пробел станет шире и займёт её место. Запятая и точка остаются на странице 123 вместе с символами по долгому нажатию.</string>
+    <string name="auto_space_section">Автоматический пробел</string>
+    <string name="auto_space_comma">После запятой, ! и ?</string>
+    <string name="auto_space_period">После точки</string>
+    <string name="auto_space_pick">После выбранной подсказки</string>
+    <string name="auto_space_note">После знака препинания пробел появляется вместе со следующей буквой, поэтому 3.5 и 1,000 не разрываются; точка с запятой ведёт себя как запятая. Если включить точку, адрес сайта в сообщении тоже получит пробел. Если выключить последний переключатель, выбранное слово вставляется без пробела, и сразу можно поставить запятую или точку. В полях для паролей, почты и ссылок пробел не добавляется.</string>
     <string name="resize_height_slider">Высота клавиатуры</string>
     <string name="responsive_keys_switch">Клавиши по высоте</string>
     <string name="responsive_keys_note">Включено: клавиши растут и уменьшаются вместе с высотой клавиатуры; выше 100% растут и буквы со значками, а на широком экране клавиши становятся шире. Выключено: клавиши сохраняют свой размер, и у более высокой клавиатуры под ними остаётся место; у более низкой они всё равно становятся меньше. Чтобы менять высоту прямо при наборе, потяните точки слева на панели над клавишами.</string>
     <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
     <string name="low_vision_switch">Крупные клавиши для слабого зрения</string>
-    <string name="low_vision_note">Раскладка с крупными, более широкими клавишами и большими буквами, чтобы легче читать: четыре ряда из меньшего числа клавиш. Ставит высоту, «Клавиши по высоте» и размер букв ниже; при выключении они возвращаются как были, кроме тех, что вы успели поменять. Только на телефоне в вертикальном положении; повёрнутым или на планшете остаётся обычная раскладка.</string>
+    <string name="low_vision_switch_note">Раскладка с крупными, более широкими клавишами и большими буквами, чтобы легче читать: четыре ряда из меньшего числа клавиш. Ставит высоту, «Клавиши по высоте» и размер букв ниже; при выключении они возвращаются как были, кроме тех, что вы успели поменять. Только на телефоне в вертикальном положении; повёрнутым или на планшете остаётся обычная раскладка.</string>
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Ряд цифр</string>
     <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
@@ -161,6 +179,25 @@
     <string name="long_press_by_use">Частый выбор первым при долгом нажатии</string>
     <string name="long_press_by_use_note">При долгом нажатии буква или символ, которые вы чаще всего выбираете на этой клавише, встают прямо над пальцем, когда вы выбрали их дважды. Считается только на этом телефоне и никогда в режиме инкогнито, в закрытых полях или когда обучение на наборе выключено. Счёт стирается вместе со всем изученным в разделе «Словарь и обучение». Выключено: у каждой клавиши свой обычный порядок.</string>
 
+    <!-- Время долгого нажатия (#39), на странице Typing -->
+    <string name="long_press_time">Время долгого нажатия</string>
+    <string name="long_press_time_unit">мс</string>
+    <string name="long_press_time_note">Сколько держать клавишу, пока не появятся её другие символы и пока удерживаемый пробел не начнёт двигать курсор. Короче — они появляются быстрее; длиннее — реже открываются случайно. Обычно: 300 мс.</string>
+
+    <!-- Клавиша валюты на странице 123 (#41), на странице Typing -->
+    <string name="currency_key_section">Клавиша валюты</string>
+    <string name="currency_key_automatic">Автоматически</string>
+    <string name="currency_key_fixed">Один знак</string>
+    <string name="currency_key_automatic_note">Знак выбирает язык, на котором вы пишете: валюта региона, заданного в телефоне для этого языка, а если его нет — страны, где на нём больше всего говорят. Сейчас: %1$s.</string>
+    <string name="currency_key_fixed_note">На клавише знак, выбранный ниже, на всех языках.</string>
+    <string name="currency_key_note">Клавиша валюты — на странице 123, между # и _. Удерживайте её, чтобы выбрать другие знаки валют.</string>
+
+    <!-- Имена собственные с заглавной буквы (#370), на странице Typing -->
+    <string name="capitalize_names">Имена с заглавной буквы</string>
+    <string name="capitalize_names_note">Имена, набранные строчными, получают заглавную букву: страны, города, компании, имена людей. Слово, которое бывает и обычным словом, как «роза», только предлагается над клавишами. Нажмите клавишу удаления сразу после, чтобы оставить слово строчными; клавиатура это запомнит.</string>
+    <string name="faster_delete">Стирание с ускорением при удержании</string>
+    <string name="faster_delete_note">Удерживайте клавишу удаления: она стирает буквы, затем целые слова, затем предложения. Выключено: только буквы. Сдвиньте палец с клавиши влево, чтобы выбрать слова, или вверх, чтобы выбрать предложения.</string>
+
     <!-- Логи набора через сервис отчётов о сбоях (#336) -->
     <string name="logs_section">Логи набора</string>
     <string name="logs_intro">Помогите клавиатуре учиться на настоящем наборе. Эти логи раз в день уходят разработчику через сервис отчётов о сбоях, по Wi-Fi или другой безлимитной сети, под случайным идентификатором установки, а не под вашим именем или номером телефона. Оба переключателя выключены, пока вы их не включите.</string>
@@ -170,15 +207,25 @@
     <string name="logs_stats_consent_title">Отправлять анонимную статистику набора?</string>
     <string name="logs_stats_consent_text">Typegrain ведёт лог того, как вы печатаете, и раз в день отправляет его разработчику по Wi-Fi или другой безлимитной сети, через сервис отчётов о сбоях разработчика, под случайным идентификатором установки.\n\nНикакие слова и текст не покидают телефон, только время нажатий, точки касаний и число исправлений. Для каждой клавиши: буква это, пробел или другая клавиша, куда и как долго вы нажали, в каком она ряду, но никогда не какая это буква. Для каждого исправления или отмены: его вид, место в слове и длина слова. Поля паролей и режим инкогнито не записываются никогда.\n\nВыключение удаляет ещё не отправленные логи.</string>
     <string name="logs_words_switch">Отправлять и исправленные слова</string>
-    <string name="logs_words_note">Добавляет слово, которое вы набрали, и то, во что оно превратилось, только когда клавиатура его исправила или вы отменили исправление, и до трёх других слов, которые она рассматривала для исправления; только частые слова из словаря. Выключено, пока вы не включите; выключение удаляет ещё не отправленные логи.</string>
+    <string name="logs_words_note">Добавляет слова только в четырёх случаях: клавиатура исправила слово, вы отменили исправление, вы позже вернули слово обратно или исправили его сами, или вы выбрали подсказку. Исправление добавляет и до трёх слов, которые рассматривала клавиатура, обычно вместе с выбранным. Только частые слова из словаря; если в этом случае любое слово, кроме тех, что клавиатура лишь рассматривала, написано с заглавной буквы, все слова этого случая отправляются только как их длины. Выключено, пока вы не включите; выключение удаляет ещё не отправленные логи.</string>
     <string name="logs_words_consent_title">Отправлять и исправленные слова?</string>
-    <string name="logs_words_consent_text">Это помогает больше всего: по ним скрипт отладки движка находит, какие опечатки клавиатура исправила, а где ошиблась.\n\nВ дополнение к анонимной статистике логи будут содержать слово, которое вы набрали, и то, во что оно превратилось, только когда клавиатура его исправила или вы отменили исправление, и только частые слова из словаря. Для исправления в них также будут до трёх других частых слов, которые клавиатура для него рассматривала. Любое другое слово, слово с заглавной буквой, число, адрес или имя отправляется только как его длина. Ничего другого из набранного не отправляется: ни соседние слова, ни текст поля, ни буфер обмена, ни приложение.\n\nВыключение удаляет ещё не отправленные логи.</string>
+    <string name="logs_words_consent_text">Это помогает больше всего: по ним скрипт отладки движка находит, какие опечатки клавиатура исправила, а где ошиблась.\n\nВ дополнение к анонимной статистике логи будут содержать слова только в этих четырёх случаях:\n• клавиатура исправила слово: слово, которое вы набрали (или несколько слов), то, во что оно превратилось, и до трёх слов, которые она рассматривала (обычно среди них и выбранное)\n• вы отменили исправление: слово, которое она поставила, и слово, которое вернулось\n• вы позже вернули исправленное слово обратно или сами исправили слово: слово, которое вы набрали, то, что из него сделала клавиатура, и то, на что вы его заменили\n• вы выбрали подсказку: слово, которое вы набрали, и выбранное\n\nОтправляются только частые слова из словаря. Любое другое слово, число, адрес или имя отправляется только как его длина. Если в одном из этих случаев любое слово, кроме тех, что клавиатура лишь рассматривала, написано с заглавной буквы, все слова этого случая отправляются только как их длины, и они тоже. Ничего другого из набранного не отправляется: ни соседние слова, ни текст поля, ни буфер обмена, ни приложение.\n\nВыключение удаляет ещё не отправленные логи.</string>
     <string name="logs_words_yes">Отправлять и их</string>
     <string name="logs_words_no">Нет, спасибо</string>
+    <string name="logs_words_reask_title">Продолжать отправлять исправленные слова?</string>
+    <string name="logs_words_reask_intro">«Отправлять и исправленные слова» включено. Его описание теперь называет все случаи, когда отправляются слова, поэтому оно спрашивает вас ещё раз. Пока вы не согласитесь, слова не отправляются: в логах только их длины.</string>
+    <string name="logs_words_keep">Оставить включённым</string>
+    <string name="logs_words_turn_off">Выключить</string>
     <string name="logs_turn_on">Включить</string>
     <string name="logs_cancel">Отмена</string>
     <string name="logs_install_id">Логи идут под случайным идентификатором установки %1$s.</string>
     <string name="logs_access">Логи автоматически проверяет скрипт Typegrain для отладки движка. Разработчик их не читает. Только когда скрипт находит ошибку набора или исправления, ИИ-агент смотрит записи лога рядом с этой ошибкой, чтобы найти её причину. Логи никогда не передаются другим, не продаются и не используются для рекламы, и удаляются через 30 дней.</string>
+    <!-- Шаг логов набора при первом запуске, сразу после шага помощи (#455) -->
+    <string name="first_logs_intro">Помогите клавиатуре учиться на настоящем наборе. Логи набора показывают, где она ошибается, чтобы её исправления становились лучше для всех. Они уходят разработчику раз в день, по Wi-Fi или другой безлимитной сети, под случайным идентификатором установки, а не под вашим именем или номером телефона.</string>
+    <string name="first_logs_not_now">Не сейчас</string>
+    <string name="first_logs_turn_on_note">«Включить» покажет всё, что отправляет каждый лог, и сначала спросит вашего согласия. Ничего не отправится, пока вы не согласитесь.</string>
+    <string name="first_logs_on">Логи набора включены. Спасибо! Выключить их можно в любой момент в разделе «Помощь и отзывы», в части «Логи набора».</string>
+    <string name="first_logs_later">Ничего не включено. Включить логи набора можно в любой момент в разделе «Помощь и отзывы», в части «Логи набора».</string>
     <string name="debug_consent_title">Включить режим отладки?</string>
     <string name="debug_consent_text">Пока включён режим отладки, клавиатура ведёт на этом телефоне полный лог:\n• клавиш, которые вы нажимаете, с местом касания\n• слов и текста, которые вы набираете, и подсказок и исправлений, которые она показывает\n• названия приложения, в котором вы печатаете, и вида поля\n• текста полей, на которых она может учиться, когда вы закрываете клавиатуру\n\nОна никогда не записывает поля паролей, адресов почты и сайтов, поля, которые просят не учиться на них, поля инкогнито и вообще ничего, пока обучение на наборе выключено.\n\nВключая режим отладки, вы соглашаетесь отправлять этот полный лог, в котором есть слова и текст, которые вы набираете, разработчику: раз в день, по Wi-Fi или другой безлимитной сети, через сервис отчётов о сбоях разработчика, под случайным идентификатором установки. Кнопка Share logs также отправляет его в выбранное вами приложение.\n\nРежим отладки можно выключить в любой момент. Выключение удаляет ещё не отправленные логи.</string>
     <string name="debug_relay_consent_title">Отправлять логи режима отладки?</string>
@@ -221,6 +268,11 @@
     <string name="logs_send_turned_off">%1$s: логи тем временем выключили</string>
     <string name="logs_send_limit">%1$s: дневной лимит сервиса исчерпан, остальные уйдут позже</string>
 
+    <!-- Под полем «Try typing here» на главной странице, только в режиме отладки (#85) -->
+    <string name="try_done">Готово</string>
+    <string name="try_send_logs">Отправить логи</string>
+    <string name="try_buttons_note">Режим отладки: «Готово» считает текст отправленным сообщением: клавиатура записывает его в лог и учится на нём, а поле очищается. «Отправить логи» отправляет логи сразу, как на странице Debug.</string>
+
     <!-- Обновления релизных сборок (#335) -->
     <string name="updates_title">Обновления</string>
     <string name="updates_available">Вышел Typegrain %1$s</string>
@@ -249,7 +301,7 @@
     <string name="backup_intro">Сохраните в один файл ваши настройки, сохранённые слова и то, чему клавиатура научилась, пока вы печатали. Храните его где удобно и восстановите на этом телефоне или на новом.</string>
     <string name="backup_save_section">Сохранить</string>
     <string name="backup_save">Сохранить в файл</string>
-    <string name="backup_save_note">В файле: вид клавиатуры, звук и вибрация, настройки ввода и автоисправления, панель инструментов, недавние эмодзи, ваши сохранённые слова и то, чему клавиатура научилась.</string>
+    <string name="backup_save_note">В файле: вид клавиатуры, звук и вибрация, настройки ввода и автоисправления, панель инструментов, недавние эмодзи, ваши сохранённые слова, список «Не предлагать» и то, чему клавиатура научилась.</string>
     <string name="backup_restore_section">Восстановить</string>
     <string name="backup_restore">Восстановить из файла</string>
     <string name="backup_restore_note">Восстановление заменяет ваши текущие настройки и слова теми, что в файле. Сначала проверяется весь файл: если хоть что-то в нём не так, ничего не меняется.</string>
@@ -284,4 +336,124 @@
     <string name="backup_error_newer">Эта копия создана более новой версией Typegrain. Обновите приложение и восстановите её. Ничего не изменилось.</string>
     <string name="backup_error_not_written">Восстановление не удалось записать, поэтому всё вернулось как было.</string>
     <string name="backup_error_read">Не удалось прочитать файл. Ничего не изменилось.</string>
+
+    <!-- Словарь и обучение > Не предлагать (#45) -->
+    <string name="never_suggest_title">Не предлагать</string>
+    <string name="never_suggest_desc">Слова, которые клавиатура никогда не предлагает и не вставляет за вас</string>
+    <string name="never_suggest_section_note">Слова, которые клавиатура никогда не предлагает, не вставляет и не запоминает, на любом языке. Набирать их сами вы по-прежнему можете.</string>
+    <string name="never_suggest_summary_none">Слов пока нет. Добавьте те, которые не хотите видеть в подсказках.</string>
+    <plurals name="never_suggest_summary">
+        <item quantity="one">%d слово, на всех языках</item>
+        <item quantity="few">%d слова, на всех языках</item>
+        <item quantity="many">%d слов, на всех языках</item>
+        <item quantity="other">%d слова, на всех языках</item>
+    </plurals>
+    <string name="never_suggest_intro">Клавиатура никогда не предлагает эти слова в подсказках, не вставляет их за вас (исправлением, дополнением, склеив два слова) и не запоминает их, на любом языке. Набирать их можно: слово, набранное целиком, остаётся таким, как вы его набрали.</string>
+    <string name="never_suggest_add">Добавить слово</string>
+    <string name="never_suggest_add_title">Никогда не предлагать слово</string>
+    <string name="never_suggest_word_hint">Слово</string>
+    <string name="never_suggest_add_action">Добавить</string>
+    <string name="never_suggest_cancel">Отмена</string>
+    <string name="never_suggest_not_one_word">Наберите одно слово, без пробелов.</string>
+    <string name="never_suggest_already">«%1$s» уже в списке.</string>
+    <string name="never_suggest_no_letters">Наберите слово, в котором есть хотя бы одна буква или цифра.</string>
+    <string name="never_suggest_too_long">Слово может быть не длиннее %1$d символов.</string>
+    <string name="never_suggest_full">Список заполнен. Уберите слово, чтобы добавить другое.</string>
+    <string name="never_suggest_words_section">Слова</string>
+    <string name="never_suggest_empty">Слов пока нет.</string>
+    <string name="never_suggest_remove">Убрать</string>
+    <string name="never_suggest_remove_desc">Убрать %1$s из списка</string>
+    <string name="never_suggest_removed">Убрано. Клавиатура может снова его предлагать.</string>
+    <string name="never_suggest_kept_note">Список хранится на этом телефоне и попадает в файл резервной копии. «Забыть всё изученное» его не трогает.</string>
+    <!-- Изученные слова: действия со словом и его строка (#45) -->
+    <string name="learned_never_suggest">Не предлагать</string>
+    <string name="learned_suggest_again">Снова предлагать</string>
+    <string name="learned_never_suggest_done">Оно больше не будет предлагаться. Чтобы его снова предлагали, уберите его в «Не предлагать».</string>
+    <string name="learned_never_suggested_tag">не предлагается</string>
+    <!-- Круглые клавиши (#434, #435) -->
+    <string name="round_keys_hints_note">На совсем круглых клавишах только буква. Уменьшите скругление углов, и для символов появятся углы; символ по-прежнему доступен долгим нажатием.</string>
+    <string name="rim_color_heading">Цвет ободка</string>
+    <string name="rim_finish_heading">Отделка</string>
+    <string name="rim_note">Металл вокруг круглых клавиш и под ними. «Как в теме» оставляет металл темы.</string>
+    <string name="rim_theme">Как в теме</string>
+    <string name="rim_gold">Золото</string>
+    <string name="rim_silver">Серебро</string>
+    <string name="rim_copper">Медь</string>
+    <string name="rim_brass">Латунь</string>
+    <string name="rim_rose_gold">Розовое золото</string>
+    <string name="rim_black_chrome">Чёрный хром</string>
+    <string name="rim_bronze">Бронза</string>
+    <string name="rim_pewter">Олово</string>
+    <string name="rim_glossy">Глянцевый</string>
+    <string name="rim_matte">Матовый</string>
+    <string name="rim_worn">Старый</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Буквы на клавишах</string>
+    <string name="letters_note">Стили заново рисуют каждую букву по её штрихам. Символы, буквы долгого нажатия и всплывающие клавиши остаются в шрифте.</string>
+    <string name="letters_normal">Обычные</string>
+    <string name="letters_dial">Циферблат</string>
+    <string name="letters_blade">Клинок</string>
+    <string name="letters_block">Блок</string>
+    <string name="letters_circuit">Схема</string>
+    <string name="letters_organic">Органика</string>
+    <string name="letters_rings">Глифы</string>
+    <string name="skins_heading">Скины</string>
+    <string name="skins_note">Скин задаёт сразу цвета, форму клавиш, украшения, фон и буквы. Любую часть потом можно поменять.</string>
+    <string name="skins_decor">Украшения клавиш</string>
+    <string name="skins_deck">Фон скина</string>
+    <string name="skin_space_mission">Космическая миссия</string>
+    <string name="skin_hazard_lab">Опасная лаборатория</string>
+    <string name="skin_industrial">Индустриальный</string>
+    <string name="skin_holo_hud">Голограмма</string>
+    <string name="skin_laser">Лазер</string>
+    <string name="skin_phosphor">Фосфорный терминал</string>
+    <string name="skin_alien_crystal">Кристаллы</string>
+    <string name="skin_alien_glyphs">Инопланетные глифы</string>
+    <string name="skin_alien_membrane">Биомембрана</string>
+    <string name="skin_smoked_amber">Дымчатое стекло</string>
+    <string name="skin_pink_crystal">Розовый кристалл</string>
+    <string name="skin_teal_jelly">Бирюзовое желе</string>
+    <string name="skin_sweet_candy">Розовая карамель</string>
+    <string name="skin_sweet_mix">Конфетный микс</string>
+    <string name="skin_sweet_glow">Розовая ночь</string>
+    <string name="skin_honey_light">Соты, светлые</string>
+    <string name="skin_honey_dark">Соты, тёмные</string>
+    <string name="skin_blueprint">Чертёж</string>
+    <string name="skin_calligraphy">Каллиграфия</string>
+    <string name="skin_parchment">Пергамент</string>
+    <string name="skin_carved_stone">Резной камень</string>
+    <string name="skin_caption_shift">РЕГ.</string>
+    <string name="skin_caption_symbols">СИМВ</string>
+    <string name="skin_tw_mint_chrome">Мята и хром</string>
+    <string name="skin_tw_vintage">Орех и латунь</string>
+    <string name="skin_tw_black_chrome">Чёрный хром</string>
+    <string name="skin_bubble_pastel">Пастельные пузыри</string>
+    <string name="skin_bubble_soap">Мыльные пузыри</string>
+    <string name="skin_bubble_sculpted">Ступенчатые ряды</string>
+
+    <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
+    <string name="move_title">Typegrain переезжает на новое имя</string>
+    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новый Typegrain сейчас: сохранённые и выученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить это старое.</string>
+    <string name="move_button">Переехать</string>
+    <string name="move_downloading">Скачиваю и проверяю новый Typegrain…</string>
+    <string name="move_installing">Установите новый Typegrain, когда Android попросит.</string>
+    <string name="move_handing_over">Новый Typegrain установлен. Переношу слова и настройки…</string>
+    <string name="move_handed_over">Слова и настройки перенесены в новый Typegrain. Он попросит удалить это старое приложение.</string>
+    <string name="move_failed">Переезд остановился: %1$s Нажмите «Переехать», чтобы попробовать снова.</string>
+    <string name="move_failed_not_found">новый Typegrain для установки не найден.</string>
+    <string name="move_failed_check">скачанное приложение не прошло проверку и удалено.</string>
+    <string name="move_failed_download">скачать не удалось (%1$s).</string>
+    <string name="move_failed_install">Android его не установил (%1$s).</string>
+    <string name="move_failed_hand_over">слова и настройки не удалось передать (%1$s).</string>
+    <string name="move_failed_no_pins">эта версия не может проверить новое приложение.</string>
+    <string name="move_failed_signer">Typegrain под новым именем подписан не ключом Typegrain, поэтому ему ничего не передано. Сначала удалите это приложение.</string>
+    <string name="move_failed_not_taken">новый Typegrain не принял слова и настройки.</string>
+    <string name="move_already_moved">Новый Typegrain уже получил ваши слова и настройки при прошлом переезде, поэтому они не скопированы повторно. Слова, набранные здесь с тех пор, остаются здесь.</string>
+    <string name="move_new_app_in_use">В новом Typegrain уже есть свои слова, поэтому поверх них ничего не скопировано. Чтобы всё же переехать, очистите хранилище нового Typegrain в настройках Android и нажмите «Переехать».</string>
+    <string name="move_notice_text">Нажмите, чтобы перенести слова и настройки в новый Typegrain</string>
+    <string name="move_done">Слова и настройки перенесены. Теперь включите клавиатуру нового Typegrain.</string>
+    <string name="move_in_failed">Не удалось перенести слова и настройки старого Typegrain. Нажмите «Переехать» в старом приложении, чтобы попробовать снова.</string>
+    <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
+    <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
+    <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
 </resources>

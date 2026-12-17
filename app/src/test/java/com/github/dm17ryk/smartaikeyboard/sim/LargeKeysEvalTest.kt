@@ -1,10 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
-import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
-import com.github.dm17ryk.smartaikeyboard.engine.CharModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
-import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.Typos
 import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
@@ -76,19 +73,8 @@ class LargeKeysEvalTest {
 
     private fun widest(rows: List<List<String>>) = rows.maxOf { row -> row.count { it.length == 1 } }.toDouble()
 
-    private val charModels = HashMap<String, CharModel>()
-
-    private fun corrector(lang: String, geometry: KeyGeometry, withContext: Boolean) = Corrector(
-        lexicon = TestData.lexicon(lang),
-        geometry = geometry,
-        charModel = charModels.getOrPut(lang) { Languages.charModel(TestData.lexicon(lang), TestData.misspellings(lang)) },
-        wordPrefixes = Languages.wordPrefixes(lang),
-        isPlausibleSpelling = { Languages.isPlausibleSpelling(lang, it) },
-        bigrams = if (withContext) TestData.bigrams(lang) else null,
-        abbreviations = Abbreviations.EMPTY,
-        hyphenParticles = Languages.hyphenParticles(lang),
-        misspellings = TestData.misspellings(lang),
-    )
+    private fun corrector(lang: String, geometry: KeyGeometry, withContext: Boolean) =
+        TestData.corrector(lang, withContext = withContext).apply { useGeometry(geometry) }
 
     /** CorrectorEvalTest's evaluate, on [geometry]: fixed %, wrong %, harm %. */
     private fun evaluate(lang: String, geometry: KeyGeometry, corrector: Corrector): DoubleArray {

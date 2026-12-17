@@ -5,7 +5,7 @@ import org.junit.Test
 
 class InstallSourceTest {
 
-    private val own = "com.github.dm17ryk.smartaikeyboard"
+    private val own = "com.typegrain.keyboard"
 
     private fun label(installing: String?, initiating: String? = null) = InstallSource.label(installing, initiating, own)
 

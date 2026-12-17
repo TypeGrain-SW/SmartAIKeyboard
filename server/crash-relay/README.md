@@ -97,9 +97,10 @@ installs (30 builds of about 64 MB: about 2 GB).
   `?level=<anon|words|full>&installId=<id>&appVersion=<version>&day=<yyyy-mm-dd>&file=<name>.jsonl.gz`.
   Every debug log goes this way, at the level the phone wrote it at: `full` is Debug mode's whole log
   (words and text included), `anon` is "Anonymous typing stats" (no words: numbers, yes/no values and
-  fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and corrected
-  word of a correction or an undo, and up to three other words considered for a correction, common
-  dictionary words only). The app scrubs a file before it
+  fixed names only), `words` is `anon` plus "Also send corrected words" (the typed and resulting
+  words of a correction, an undo, a learned word taken back or fixed, or a picked suggestion, and up to
+  three words considered for a correction, usually including the one chosen; common dictionary words
+  only, and every word of an event as its length when any word in it but the candidates has a capital). The app scrubs a file before it
   sends it; the relay never reads what a file says. No GitHub token.
 - **Stored in R2** (binding `LOGS`, bucket `typegrain-logs`) as `logs/<level>/<installId>/<day>/<file>`,
   so each level has its own prefix, with the app version, the arrival time and the file's SHA-256 as
@@ -156,6 +157,12 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
 
   `url` is a path on the relay. With no build published, or no `DEV` binding, it is a `404`: a phone
   in Debug mode then falls back to the GitHub token, if it has one.
+- **One newest build per application id (#456).** `GET /v1/dev/latest` (`dev/latest.json`) is the old
+  id's, `com.github.dm17ryk.smartaikeyboard`: the installs made before the move read only that one, so
+  it only ever names old-id builds (at the end, the dev bridge). Any other id has
+  `GET /v1/dev/latest-<id>` (`dev/latest-<id>.json`), e.g. `/v1/dev/latest-com.typegrain.keyboard`.
+  `latest.json` also names the build's id (`"package"`), and the app never installs another id's
+  build. The build files share one numbering, so both live side by side under `dev/`.
 - **`GET /v1/dev/<versionCode>.apk`** streams the APK from R2 (`application/vnd.android.package-archive`,
   cached a year: a build never changes); **`GET /v1/dev/<versionCode>.apk.sha256`** its checksum line.
   Both answer an ETag, a `304` to a matching `If-None-Match`, and `HEAD`.
@@ -163,7 +170,7 @@ Answers of `POST /v1/logs`: `202 {"key": "logs/..."}` when stored; every error i
   app checks the SHA-256 of `latest.json` before it installs. APK downloads are limited to 10 a
   minute per address (`DEV_LIMITER`, `429 rate_limited` with `Retry-After: 60`); the limiter gets a
   SHA-256 of the address, never the address, and nothing of a download is stored.
-- **Kept:** the 30 newest builds by versionCode, and always the one `latest.json` names. The daily
+- **Kept:** the 30 newest builds by versionCode, and always the ones the `latest` files name. The daily
   cron trigger deletes the APKs and checksums of older ones.
 
 ## Privacy

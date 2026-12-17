@@ -8,7 +8,9 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | event | use | what it means for the walk |
  * |---|---|---|
  * | `key` | KEY | a key press: see [keyUse] |
- * | `word` | CLAIM | a word finished; a correction of it is a claim. With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
+ * | `word` | CLAIM | a word finished; a correction of it is a claim, except one that only gives a name its capitals (`capitalized`, #370: no letter changed, no slip). With `late`, a word finished while the corrector loaded and checked once it came (#285): the word's first event counted it, so only a correction made then is claimed, like a `contraction`'s |
+ * | `name_lowered` | IGNORED | a name's capitals taken back because a letter came right after its period ("I.e" -> "i.e", #370): case only, no letter slip |
+ * | `address_kept` | TAKE_BACK | a word corrected at a period or colon put back as typed because the text went on as an address or a link ("name." + "x@", "http:" + "/", #411): the claim of its number is taken back |
  * | `contraction` | CLAIM | a correction made only when the ending after an apostrophe came ("o'm" to "i'm"): claims "o" to "i" |
  * | `merge` | CLAIM | two typed parts joined: a space in the word; also takes back the corrections of the earlier parts |
  * | `pick` | CLAIM | a suggestion tapped for the word being typed; the word ends |
@@ -21,6 +23,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `text` | RESET | the field's text read when it is hidden, finished or sent; the learner checks and empties its journal right after, so it also closes the claims before it (see [SlipFit]) |
  * | `log_start` | IGNORED | the first line of every file; which files make one log is [TypistFitter.readLogs]'s call (a file cut at the size limit goes on in the next, even mid-word) |
  * | `clip_paste`, `clip_history_paste` | RESET | text pasted where the word was being typed |
+ * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
  * | `emoticon` | RESET | an emoticon offered its emoji or an emoji its text form (#288), or one was tapped or undone: emoticons are not words, so the word being typed (the "D" of ":D") is dropped, not judged |
@@ -29,11 +32,13 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `tool_*` | RESET | a toolbar tool used (style, translate, clipboard...; `tool_fix_errors` and `tool_punctuation` run a fix at once, #289): it may change the text |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
+ * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
  * | `colon_unglue` | IGNORED | a letter right after a colon gives back the spaces the colon took ("so :rose"): spaces only, logged after the key of that letter, which stays the first of the word |
- * | `learn_word`, `suggest` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]) |
+ * | `learn_pick_skipped` | IGNORED | why a pick taught no typo (#502). The pick itself already accounts for the text change. |
+ * | `learn_word`, `suggest`, `cursor_word` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385) |
  * | `gap`, `slow_key` | IGNORED | timing, counted by [TypistFitter]; the steps of a slow key and the phone's state on the first one (#292: `wait`, `ic_read`, `commit`, `session`, `suggest`, `draw`, `log`, `rest`, `ic_reads`, `ic_writes`, `ic_max`, `thermal`, `powerSave`, `importance`, `foreground`) are app health, not typing |
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
@@ -45,6 +50,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
  * | `backup_saved`, `backup_restored` | IGNORED | a backup file saved or restored in Settings (#58), outside any text field; after a restore the keyboard reads its words again |
+ * | `app_move` | IGNORED | the move to the new application id (#456): its steps in the old app, and the backup taken in the new one, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285): app health; the late checks of the words typed meanwhile are their own `word` events |
  * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
@@ -74,19 +80,20 @@ internal object SlipEvents {
     val EVENTS: Map<String, Use> = buildMap {
         put("key", Use.KEY)
         listOf("word", "contraction", "merge", "pick").forEach { put(it, Use.CLAIM) }
-        listOf("undo", "pick_up", "learn_undo", "learn_revert").forEach { put(it, Use.TAKE_BACK) }
+        listOf("undo", "pick_up", "learn_undo", "learn_revert", "address_kept").forEach { put(it, Use.TAKE_BACK) }
         put("learn_fix", Use.CHANGE)
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
         ).forEach { put(it, Use.RESET) }
         listOf(
-            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "suggest",
+            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
             "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
-            "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "long_press_first",
+            "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
+            "name_lowered",
         ).forEach { put(it, Use.IGNORED) }
     }
 
@@ -120,7 +127,10 @@ internal object SlipEvents {
         "DELETE" to KeyUse.DELETE,
         "LANG" to KeyUse.RESET, "LANG_PREV" to KeyUse.RESET, "LANG_NEXT" to KeyUse.RESET,
         "CURSOR_LEFT" to KeyUse.RESET, "CURSOR_RIGHT" to KeyUse.RESET, "DELETE_WORD" to KeyUse.RESET,
+        "CURSOR_UP" to KeyUse.RESET, "CURSOR_DOWN" to KeyUse.RESET,
         "DELETE_FORWARD" to KeyUse.RESET, "SELECT_WORDS" to KeyUse.RESET, "EMOJI" to KeyUse.RESET,
+        "SELECT_SENTENCES" to KeyUse.RESET, "DELETE_SENTENCE" to KeyUse.RESET,
+        "DELETE_WORD_FORWARD" to KeyUse.RESET, "DELETE_SENTENCE_FORWARD" to KeyUse.RESET,
     )
 
     /**

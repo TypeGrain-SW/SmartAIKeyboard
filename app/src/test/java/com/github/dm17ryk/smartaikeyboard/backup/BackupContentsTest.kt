@@ -11,7 +11,11 @@ import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.debug.InstallId
+import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -21,9 +25,12 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -70,6 +77,53 @@ class BackupContentsTest {
         assertEquals(keyConstants(StylePanelController::class.java) - StylePanelController.KEY_OWN_RECENT, classified(StylePanelController.PREFS))
         assertEquals(keyConstants(TranslatePanelController::class.java) + MlKitStart.KEY_EVER, classified(TranslatePanelController.PREFS))
         assertEquals(KeyboardStyle().toMap().keys, classified(StylePrefs.FILE))
+        assertEquals(keyConstants(NeverSuggest::class.java), classified(NeverSuggest.FILE))
+    }
+
+    @Test
+    fun `an app has words of its own once it saved, learned or blocked any (#456)`() {
+        val store = AppBackupStore(ctx)
+        // A fresh install: settings of its first start, no word.
+        TypingPrefs(ctx).markDictionaryChanged()
+        assertFalse(BackupContents.hasOwnWords(store))
+
+        UserWords.save(ctx.filesDir, "en", LearnedWords.parse("learned-words v1\nw\thello\tt\t3\t1\t2\t0\n"))
+        assertTrue("a saved word", BackupContents.hasOwnWords(store))
+        wipe()
+
+        File(ctx.filesDir, BackupContents.LEARNED_DIR).apply { mkdirs() }.resolve("en.txt").writeText("personal-model v1\nb\t1.0\nw\thello\t2.0\n")
+        assertTrue("a learned word", BackupContents.hasOwnWords(store))
+        wipe()
+
+        NeverSuggest(ctx).add("literally")
+        assertTrue("a Never suggest word", BackupContents.hasOwnWords(store))
+    }
+
+    @Test
+    fun `the Never suggest words go into a backup and come back whole (#45)`() {
+        listOf("literally", "Типа", "כאילו").forEach { NeverSuggest(ctx).add(it) }
+        val before = NeverSuggest(ctx).blocked()
+        val bytes = BackupFile.write(AppBackupStore.collect(ctx), null)
+        NeverSuggest(ctx).apply { remove("literally"); add("other") }
+
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(bytes, null, BackupContents.schema)))
+
+        assertEquals(before, NeverSuggest(ctx).blocked())
+        assertEquals(setOf("literally", "типа", "כאילו"), NeverSuggest(ctx).words().toSet())
+    }
+
+    @Test
+    fun `the round keys' corner, height, rim color and rim finish are in the backup (#434, #435)`() {
+        val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
+        for (k in listOf(KeyboardStyle.CORNER, KeyboardStyle.DEPTH, KeyboardStyle.RIM_COLOR, KeyboardStyle.RIM_FINISH)) {
+            assertTrue(k, k in keys)
+        }
+    }
+
+    @Test
+    fun `the key letters style is in the backup (#487)`() {
+        val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
+        assertTrue(KeyboardStyle.LETTER_STYLE in keys)
     }
 
     @Test
@@ -84,6 +138,46 @@ class BackupContentsTest {
         listOf("ghp_secret_token", "com.chat.app", "copied secret", "make it shorter").forEach {
             assertTrue("$it leaked", it !in text)
         }
+    }
+
+    @Test
+    fun `the move's extras are files a backup leaves out, with no token (#456)`() {
+        BackupContents.moveExtras.keys.forEach { assertTrue(it, BackupContents.files.getValue(it) is Leave) }
+        // The switches go along; not the time of the next upload, and not the consents to send words or
+        // Debug mode's full log, which the new app asks for again.
+        assertEquals(
+            keyConstants(RelayPrefs::class.java) - setOf("logs_next_upload", RelayPrefs.KEY_LOGS_WORDS_CONSENT, RelayPrefs.KEY_LOGS_FULL_CONSENT),
+            BackupContents.moveExtras.getValue(RelayPrefs.FILE).keys.keys,
+        )
+        assertEquals(setOf(DebugPrefs.KEY_ENABLED), BackupContents.moveExtras.getValue(DebugPrefs.FILE).keys.keys)
+        // Every first-run step's answer goes along (#260, #455): a friend who moves in is not asked again.
+        assertEquals(keyConstants(FirstRunPrefs::class.java), BackupContents.moveExtras.getValue(FirstRunPrefs.FILE).keys.keys)
+        listOf(ModelStore.PREFS, SettingsReset.APP_MOVE_FILE).forEach { assertFalse(it, it in BackupContents.moveExtras) }
+    }
+
+    @Test
+    fun `a file restore skips the move's extras, the move restores them (#456)`() {
+        fillPhone()
+        prefs(DebugPrefs.FILE).edit().putBoolean(DebugPrefs.KEY_ENABLED, true).commit()
+        prefs(RelayPrefs.FILE).edit().putBoolean(RelayPrefs.KEY_CONSENT, true).putLong("logs_next_upload", 5L).commit()
+        val id = InstallId.of(ctx).getOrCreate()
+        val file = BackupFile.write(AppBackupStore.collect(ctx), null)
+        val move = BackupFile.write(AppBackupStore.collect(ctx, move = true), null)
+        // A backup file does not carry them, and a move's backup read as a file restores none of them.
+        assertTrue(BackupFile.read(file, null, BackupContents.moveSchema).settings.keys.none { it in BackupContents.moveExtras })
+        wipe()
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(move, null, BackupContents.schema)))
+        assertEquals(null, InstallId.of(ctx).current())
+        assertEquals(false, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
+
+        wipe()
+        AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(move, null, BackupContents.moveSchema), move = true))
+        assertEquals(id, InstallId.of(ctx).current())
+        assertEquals(true, prefs(DebugPrefs.FILE).getBoolean(DebugPrefs.KEY_ENABLED, false))
+        assertEquals(true, prefs(RelayPrefs.FILE).getBoolean(RelayPrefs.KEY_CONSENT, false))
+        assertFalse(prefs(RelayPrefs.FILE).contains("logs_next_upload"))
+        assertEquals(null, prefs(DebugPrefs.FILE).getString("token", null))
+        assertEquals(setOf("literally", "блин"), NeverSuggest(ctx).words().toSet())
     }
 
     @Test
@@ -262,7 +356,8 @@ class BackupContentsTest {
 
     /** Settings in every kind of file, words, what was learned, and private data that must not travel. */
     private fun fillPhone() {
-        StylePrefs.save(ctx, KeyboardStyle(shape = KeyShape.entries.first { it != KeyboardStyle().shape }, heightPct = 130, hapticPct = 15))
+        StylePrefs.save(ctx, KeyboardStyle(shape = KeyShape.entries.first { it != KeyboardStyle().shape }, heightPct = 130, hapticPct = 15,
+            cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN))
         prefs(SoundPrefs.FILE).edit().putString(SoundPrefs.KEY_PROFILE, "TYPEWRITER").putInt(SoundPrefs.KEY_VOLUME, 30)
             .putBoolean(SoundPrefs.KEY_MUTE_SILENT, false).commit()
         prefs(LlmKeyboardService.TOOL_PREFS).edit().putString(LlmKeyboardService.KEY_PINNED, "STYLE,TRANSLATE")
@@ -270,12 +365,15 @@ class BackupContentsTest {
         prefs(TypingPrefs.FILE).edit()
             .putString(TypingPrefs.KEY_AUTOCORRECT, "STRONG").putBoolean(TypingPrefs.KEY_LEARN, false)
             .putBoolean(TypingPrefs.KEY_EMOJI, false).putString(TypingPrefs.KEY_FIXED_LANGUAGE, "he")
+            .putString(TypingPrefs.KEY_CURRENCY_KEY, "₪")
             .putString(TypingPrefs.KEY_CLIPBOARD_KEEP, "MIN_15").putBoolean(TypingPrefs.KEY_INCOGNITO, true)
-            .putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 11L).commit()
+            .putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 11L)
+            .putBoolean(TypingPrefs.KEY_SPACE_AFTER_PERIOD, true).putBoolean(TypingPrefs.KEY_SPACE_AFTER_PICK, false).commit()
         prefs(StylePanelController.PREFS).edit().putString(StylePanelController.KEY_TARGET, "ru").commit()
         prefs(TranslatePanelController.PREFS).edit().putString(TranslatePanelController.KEY_PAIR, "en>he")
             .putBoolean(TranslatePanelController.KEY_WIFI_ONLY, false).putBoolean(MlKitStart.KEY_EVER, true).commit()
         prefs(EmojiPrefs.FILE).edit().putString(EmojiPrefs.RECENT, "🙂 👍").commit()
+        listOf("literally", "блин").forEach { NeverSuggest(ctx).add(it) }
         // Never in a backup.
         prefs(DebugPrefs.FILE).edit().putString("token", "ghp_secret_token").commit()
         prefs(AppLanguages.FILE).edit().putString("app:com.chat.app", "he").commit()
@@ -296,6 +394,8 @@ class BackupContentsTest {
         prefs(TypingPrefs.FILE).edit().clear().putString(TypingPrefs.KEY_ONE_HANDED, "left")
             .putBoolean(TypingPrefs.KEY_INCOGNITO, false).putLong(TypingPrefs.KEY_INCOGNITO_ENDED_AT, 99L).commit()
         prefs(TranslatePanelController.PREFS).edit().clear().putBoolean(MlKitStart.KEY_EVER, false).commit()
+        prefs(NeverSuggest.FILE).edit().clear().commit()
+        NeverSuggest(ctx).add("other")
         prefs(DebugPrefs.FILE).edit().putString("token", "ghp_other").commit()
         prefs(AppLanguages.FILE).edit().clear().putString("app:org.other", "ru").commit()
         File(ctx.filesDir, "clipboard/history").writeText("other copy")
@@ -351,7 +451,7 @@ class BackupContentsTest {
     private companion object {
         val INCLUDED_FILES = setOf(
             StylePrefs.FILE, SoundPrefs.FILE, LlmKeyboardService.TOOL_PREFS, TypingPrefs.FILE,
-            StylePanelController.PREFS, TranslatePanelController.PREFS, EmojiPrefs.FILE,
+            StylePanelController.PREFS, TranslatePanelController.PREFS, EmojiPrefs.FILE, NeverSuggest.FILE,
         )
     }
 }

@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 
 /**
  * Key legends and the system font size (#266). The keys are sized in dp from the screen and the Key
@@ -170,22 +171,36 @@ internal class KeyLegend(
         val paint = Paint(main.paint).apply { textSize = fullPx }
         val metrics = paint.fontMetrics
         val drop = capitalDrop(paint, r)
-        val letters = forms.map { form ->
-            paint.getTextBounds(form, 0, form.length, r)
+        val lineHeight = metrics.descent - metrics.ascent
+        // Gravity CENTER, no font padding: the line (ascent to descent) is centred, so its baseline is here.
+        val centredBaseline = -lineHeight / 2 - metrics.ascent
+        // A letter drawn in a letter style (#487) keeps the style's proportions whatever the font is: it is
+        // measured by its own paths, centred across its view on the text's baseline, not by the font.
+        val styled = main as? StyledLegendView
+        val inks = forms.map { form -> styled?.pathsAt(form, fullPx)?.bounds }
+        val letters = forms.mapIndexed { i, form ->
             val padding = if (isCapital(form)) 2f * drop else 0f
-            // Gravity CENTER, no font padding: the line (ascent to descent) is centred under the top padding.
-            val baseline = padding / 2 - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
-            KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
+            // The line is centred under the top padding.
+            val baseline = padding / 2 + centredBaseline
+            val ink = inks[i] ?: run {
+                paint.getTextBounds(form, 0, form.length, r)
+                return@mapIndexed KeyFit.Letters(right = r.right - paint.measureText(form) / 2, top = baseline + r.top)
+            }
+            KeyFit.Letters(right = ink.right, top = baseline + ink.top)
         }
         // Each form's line, as the label's view lays it out: its width and its height. A capital's padding
         // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
-        val lineHeight = metrics.descent - metrics.ascent
-        val lines = forms.map { form ->
-            // A label drawn lower (#387) is held to its letters' own height: as far above and below its centre as
-            // they reach, a capital moved down by its drop included (it may not reach into the key's lip).
-            val lower = if (isCapital(form)) drop.toFloat() else 0f
-            val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
-            paint.measureText(form) to height
+        val lines = forms.mapIndexed { i, form ->
+            // Lowered labels have less room below the centre. Include the capital's shift in their ink bounds.
+            val lower = if (labelDrop > 0f && isCapital(form)) drop.toFloat() else 0f
+            val ink = inks[i] ?: run {
+                val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
+                return@mapIndexed paint.measureText(form) to height
+            }
+            val baseline = centredBaseline + lower
+            val inkHeight = 2f * maxOf(-(baseline + ink.top), baseline + ink.bottom)
+            val height = if (labelDrop > 0f) inkHeight else maxOf(lineHeight, inkHeight)
+            2f * maxOf(ink.right, -ink.left) to height
         }
         val centered = KeyFit(
             centerX = w / 2f, centerY = h / 2f + faceDy + labelDrop, letters = letters, anchorX = null, gap = gap,

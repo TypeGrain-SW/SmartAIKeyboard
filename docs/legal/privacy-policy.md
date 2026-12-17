@@ -24,11 +24,11 @@ A keyboard sees everything you type, including passwords and private messages. Y
 
 ## What happens to what you type
 
-- Autocorrect, suggestions and learning run on your phone. The text goes nowhere.
+- Autocorrect, suggestions and learning run on your phone. The text goes nowhere, unless you turn on **Also send corrected words** or Debug mode (see [Typing logs](#typing-logs)).
 - In **password fields** and in fields that ask for privacy (for example a browser's incognito mode), the keyboard does not learn and does not store anything. The AI features are switched off there.
 - The **on-device AI** (styles and AI translation) runs on your phone. Text you give it stays in the phone's memory while it works and is not saved.
 - **Translate with Google ML Kit** also translates on your phone. Google says ML Kit does not send the text or the translation to Google.
-- The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent, and only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
+- The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
 
 ## What is kept on your phone
 
@@ -59,12 +59,12 @@ The keyboard works without the internet. It goes online only in the cases below.
 
 - **What:** the Gemma 4 E4B language model, about 4.8 GB.
 - **From whom:** Hugging Face (`huggingface.co`), a public site that hosts AI models.
-- **What is sent:** an ordinary download request. Like any website, Hugging Face can see your IP address and the time. Nothing about you or your typing is sent.
+- **What is sent:** an ordinary download request. Like any website, Hugging Face can see your IP address and the time. Nothing you type is sent. If you saved your own Hugging Face token for gated models, it is sent with the model list, model details and download requests to Hugging Face.
 - **When:** only when you tap **Download** in Settings > On-device AI. Android shows the download in a notification.
 
 #### Other models from Hugging Face
 
-- **The list of models.** Settings > On-device AI > Models shows public models from Hugging Face (`huggingface.co`). The app asks Hugging Face for that list when you open the page and the list saved on your phone is more than a day old, or when you tap Refresh. Opening a model's page asks for its files. These requests are the same for everyone: they name the kind of models wanted, or the model you opened. **Nothing personal is sent**: no text you typed, no settings, no identifier. Like any website, Hugging Face can see your IP address and the time. Offline, the app shows the list it saved and says so.
+- **The list of models.** Settings > On-device AI > Models (opened with **Change model**) shows public models from Hugging Face (`huggingface.co`). The app asks Hugging Face for that list when you open the page and the list saved on your phone is more than a day old, or when you tap Refresh. Opening a model's page asks for its files. These requests name only the kind of models wanted, or the model you opened. No text you typed and no settings are sent. If you saved a Hugging Face token for gated models, it goes with these requests to huggingface.co. Like any website, Hugging Face can see your IP address and the time. Offline, the app shows the list it saved and says so.
 - **Downloading a model.** Only when you tap **Download** (or paste a download link under Add your own). The file comes from Hugging Face or from the site of your link, over an encrypted (https) connection. A notification shows the download; by default it waits for Wi-Fi, unless you turn on **Use mobile data** on the Downloads page. Before a downloaded model is listed, the app checks it on your phone; nothing about it is sent.
 - **Your Hugging Face token (optional).** Some models need you to accept their maker's terms on Hugging Face. For those you can save a Hugging Face token on the Downloads page. It is kept encrypted on your phone, never shown again or written to any log, and sent only to `huggingface.co`, never to another site. **Delete the token** removes it.
 
@@ -91,7 +91,7 @@ When you pick a key font that is not on your phone yet, the app asks **Google Pl
 
 ### 4. Reporting a crash on GitHub (only when you choose to)
 
-If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a test build, which can share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
+If the app crashed, Settings can show a crash card with the report. For GitHub's form, the app makes no network request itself. (Two exceptions: the crash relay in section 5, and Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), which can share crash reports with its logs; see [Test builds with Debug mode](#test-builds-with-debug-mode).) If you tap **Report on GitHub** (called **Open on GitHub** in builds with the crash relay), the app gives the report to your web browser, inside a link to a new issue on the project's GitHub page. Two things happen at two different moments:
 
 - **Opening the page sends the report to GitHub.** The report text is part of the web address that your browser loads, so GitHub receives it as soon as the page opens, even if you then close the page without posting. We do not receive it at that point.
 - **Posting makes it public.** Only when you submit the issue from your own GitHub account does the report appear on the project's public issue list, where we and everyone else can read it.
@@ -151,12 +151,14 @@ The Google Play version has no Debug mode and does not update itself. It sends n
 
 ## Typing logs
 
-`[RELEASE CONDITION: like section 5, this applies only to builds made with a crash relay address. Without one, the app has no typing-log switches and sends no logs.]`
+`[RELEASE CONDITION: like section 5, this applies only to builds made with a crash relay address. Without one, the app has no typing-log switches, does not offer them at first run, and sends no logs.]`
 
 To make its corrections better, and to tune the typing simulator the developer tests the keyboard with, Typegrain can send logs of how you type to the developer. There are three levels. Each is **off** until you turn it on, and each asks first, saying what it sends and who sees it.
 
+The switches are in Settings > Help & feedback. When you set up the app for the first time, a short step right after "Help make Typegrain better" also offers the first two levels, once: **Anonymous typing stats** and, as an option, **Also send corrected words** (not ticked). They are **off** there too. **Turn on** asks the same questions as the switches before anything is turned on, and the corrected words only if you ticked them. **Not now**, or Back, turns nothing on. The step does not come back; you can change your choice any time with the switches.
+
 - **Anonymous typing stats** (Settings > Help & feedback). **No words or text ever leave the phone, only key timings, touch positions and correction counts.** A key press is logged as its kind (letter, space, delete, symbol and so on), where on the key you touched it and for how long, and, for a letter, which row it is in (top, middle or bottom), never which letter or where in the row. A correction, a picked suggestion or an undo is logged as its kind (a neighbouring key hit, a letter lost or doubled, two letters swapped, a space typed or lost), where in the word it was, the word's length and how many letters changed. Other events keep only numbers, yes/no values and short names chosen by the app, such as the keyboard language. Each log file starts with your phone's maker, its Android version and the app version.
-- **Also send corrected words**, on top of the stats. It is off by default; the app suggests it when you turn the stats on. It adds **the word you typed and what it became, only when the keyboard corrected it or you undid it, and only common dictionary words**: a word is kept only when it is all lower-case letters and among the 20,000 most frequent words of that language's built-in dictionary. For a correction it also adds **up to three other common words the keyboard considered for it**, kept by the same rule. Any other word, a word with a capital letter, a word with digits or @, an address or a name, is sent as its length only. It never adds the words around it, the text of the field, the clipboard, phrases or the app you type in.
+- **Also send corrected words**, on top of the stats. It is off by default; the app suggests it when you turn the stats on. It adds **the word or words you typed and what they became, only when the keyboard corrected a word, you undid a correction, a learned word was taken back or fixed, or you picked a suggestion, and only common dictionary words**: a word is kept only when it is all lower-case letters and among the 20,000 most frequent words of that language's built-in dictionary. For a correction it also adds **up to three common words the keyboard considered for it, usually including the one it chose**, kept by the same rule. Any other word, a word with digits or @, an address or a name, is sent as its length only. If any word of one of these cases, apart from those the keyboard only considered, has a capital letter, **every word of that case is sent as its length only**, those too. It never adds the words around it, the text of the field, the clipboard, phrases or the app you type in.
 - **Debug mode**, in test builds only ([Test builds with Debug mode](#test-builds-with-debug-mode)): the full log, which **includes the words and text you type**.
 
 At no level is anything logged from password, e-mail, web address or private (incognito) fields, from fields that ask not to be learned from, or while **learning from typing** is off.
@@ -165,7 +167,7 @@ At no level is anything logged from password, e-mail, web address or private (in
 
 **Who sees them.** Logs are checked automatically by Typegrain's engine-debugging script. The developer does not read them. Only when the script finds a typing or correction mistake does an AI agent look at the log entries around that mistake, to find its cause. The AI agent is Claude, by Anthropic, working for the developer. Logs are never shared, sold or used for advertising, and they are deleted after 30 days.
 
-**Your controls.** Turning a level off stops it and deletes the logs not sent yet; turning the stats off also turns the corrected words off. Logs already sent are deleted by the relay 30 days after they arrived. To have them deleted sooner, ask the developer through the contact channel below, quoting the install id.
+**Your controls.** Turning a level off stops it and deletes the logs not sent yet; turning the stats off also turns the corrected words off. When the explanation of what corrected words sends changes, the app asks you again, once, on Help & feedback: until you tap **Keep it on**, no words are sent; **Turn it off** turns it off and deletes its logs not sent yet. Logs already sent are deleted by the relay 30 days after they arrived. To have them deleted sooner, ask the developer through the contact channel below, quoting the install id.
 
 ## What we do not do
 

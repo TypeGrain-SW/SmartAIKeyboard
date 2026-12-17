@@ -1,8 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -23,10 +26,16 @@ class CorrectorGeometryTest {
 
     @Test
     fun `the costs follow the keys' new places`() {
+        val model = PersonalModel("en")
+        corrector.personal = model
+        assertTrue(corrector.areNeighbourKeys('r', 't'))
         val near = corrector.correct("rhe").suggestions.map { it.text to it.cost }
         // R and T at the two ends of the top row: typing R for T is no longer a neighbour's slip.
         val far = listOf("tqweyuiopr", "asdfghjkl", "zxcvbnm").map { r -> r.map { it.toString() } }
         corrector.useGeometry(KeyGeometry(far, shiftKey = true))
+        assertFalse(corrector.areNeighbourKeys('r', 't'))
+        model.learnFix("rhe", "the")
+        assertEquals(1.0, model.confusionFactor('t', 'r'), 0.0)
         assertNotEquals(near, corrector.correct("rhe").suggestions.map { it.text to it.cost })
     }
 }

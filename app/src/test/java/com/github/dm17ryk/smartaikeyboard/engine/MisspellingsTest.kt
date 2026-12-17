@@ -143,6 +143,80 @@ class MisspellingsTest {
         }
     }
 
+    /** "через" offered the misspelling "черезвычайно" as its completion (#445). */
+    @Test
+    fun `a word never offers a misspelling as its completion`() {
+        for (previous in listOf(null, BigramModel.START, "это")) {
+            for (input in listOf("через", "Через", "черезв", "черезвыч")) {
+                val offered = ru.correct(input, previous).suggestions.map { it.text.lowercase() }
+                assertFalse("$input after $previous offers $offered", "черезвычайно" in offered)
+            }
+        }
+        assertEquals("чрезвычайно", ru.correct("черезвычайно").autoCorrection)
+    }
+
+    /**
+     * Misspellings found in the word lists for #445, one of each kind: none is a known word, none is
+     * offered while it is typed, and each becomes its right form.
+     */
+    @Test
+    fun `the misspellings found for 445 are put right`() {
+        val cases = listOf(
+            ru to ("черезвычайно" to "чрезвычайно"),
+            ru to ("обьяснить" to "объяснить"),
+            ru to ("сьесть" to "съесть"),
+            ru to ("серъезно" to "серьезно"),
+            ru to ("удасться" to "удастся"),
+            ru to ("пытаеться" to "пытается"),
+            ru to ("расслабтесь" to "расслабьтесь"),
+            ru to ("предпологаю" to "предполагаю"),
+            ru to ("одинадцать" to "одиннадцать"),
+            en to ("remeber" to "remember"),
+            en to ("eveything" to "everything"),
+            en to ("definetly" to "definitely"),
+            en to ("dissapointed" to "disappointed"),
+            en to ("strenght" to "strength"),
+        )
+        for ((c, case) in cases) {
+            val (wrong, right) = case
+            assertFalse("$wrong is a known word", c.isKnown(wrong))
+            assertEquals(wrong, right, c.correct(wrong).autoCorrection)
+            for (n in 3 until wrong.length) {
+                val offered = c.correct(wrong.take(n)).suggestions.map { it.text.lowercase() }
+                assertFalse("${wrong.take(n)} offers $wrong", wrong in offered)
+            }
+        }
+    }
+
+    /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
+    @Test
+    fun `a misspelling with a slip on top becomes its right form`() {
+        // "Аобщем": "вобщем" with а (next to в) for в, at the start of a sentence, as on the phone.
+        val start = ru.correct("Аобщем", BigramModel.START)
+        assertEquals("В общем", start.autoCorrection)
+        assertEquals("В общем", start.suggestions.first().text)
+        assertEquals("в общем", ru.correct("аобщем", BigramModel.START).autoCorrection)
+        // "recueve": "recieve" with u (next to i) for i.
+        assertEquals("receive", en.correct("recueve").autoCorrection)
+    }
+
+    @Test
+    fun `a misspelling with a slip on top is never offered itself`() {
+        for ((c, input) in listOf(ru to "аобщем", en to "recueve")) {
+            val offered = c.correct(input).suggestions.map { it.text.lowercase() }
+            assertFalse("$input offers $offered", offered.any { it == "вобщем" || it == "recieve" })
+        }
+    }
+
+    /** A dictionary word one slip from a misspelling ("slot": "alot") is a word of its own (#404). */
+    @Test
+    fun `a dictionary word one slip from a misspelling stays as typed`() {
+        assertNull(en.correct("slot").autoCorrection)
+        assertNull(en.correct("slot", BigramModel.START).autoCorrection)
+        assertNull(ru.correct("тесно").autoCorrection)
+        assertNull(ru.correct("тесно", BigramModel.START).autoCorrection)
+    }
+
     @Test
     fun `halves of a misspelling split by a space make its right word`() {
         assertEquals("действительно", ru.tryMerge("дес", "твительно"))
@@ -192,7 +266,7 @@ class MisspellingsTest {
     @Test
     fun `without a table nothing changes`() {
         val lexicon = TestData.rawLexicon("ru")
-        val c = Languages.buildCorrector("ru", lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
+        val c = Languages.buildCorrector(LanguageRules.RUSSIAN, lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
         assertTrue(c.isKnown("вобщем"))
         assertNull(c.correct("вобщем").autoCorrection)
     }

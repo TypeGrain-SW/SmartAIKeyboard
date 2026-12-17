@@ -1,15 +1,19 @@
-"""Checks that an APK is the Google Play build (#180): no install permission, no Debug mode, no updater.
+"""Checks that an APK is the Google Play build (#180): no package permission, no Debug mode, no updater.
 
 The Play build leaves out Debug mode, the dev self-update (#338) and the release updater (#335): their
 code is in app/src/full, which only the debug and release builds compile. This script fails when
 anything of it reached the APK:
 
-- either install permission (REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION) in the
-  APK's manifest;
+- an install or delete permission (REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION, and
+  REQUEST_DELETE_PACKAGES of the move to the new application id, #456) in the APK's manifest;
 - a class of app/src/full in the manifest (the install result receiver) or in the dex files.
 
+It also fails when the Play APK requests the advertising ID permission (AD_ID), which a Google library
+can add through manifest merging: the Play Console's "Advertising ID" answer is No
+(docs/play-listing/console-checklist.md). If one does, remove it in app/src/play/AndroidManifest.xml.
+
 The class list is read from app/src/full, so a file added there is checked without changing this
-script. With --expect-full it checks the opposite on a debug or release APK: both permissions and
+script. With --expect-full it checks the opposite on a debug or release APK: all three permissions and
 every one of those classes are there. CI runs it that way too, so a check that finds nothing because
 it looks in the wrong place fails.
 
@@ -28,10 +32,14 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FULL_SOURCES = os.path.join(ROOT, 'app', 'src', 'full', 'java')
-INSTALL_PERMISSIONS = [
+PACKAGE_PERMISSIONS = [
     'android.permission.REQUEST_INSTALL_PACKAGES',
     'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+    # The new app asks to remove the old one after the move (#456): full builds only.
+    'android.permission.REQUEST_DELETE_PACKAGES',
 ]
+# Play Console's "Advertising ID" answer is No: the Play build must not request it.
+AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
 # The facade both builds have, each its own (src/full and src/play).
 SHARED = {'Distribution.kt'}
 DECLARATION = re.compile(
@@ -109,7 +117,8 @@ def main():
     args = parser.parse_args()
 
     tool = aapt2()
-    permissions = set(re.findall(r"uses-permission: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
+    # uses-permission-sdk-23 asks for a permission too (on Android 6 and later), so it counts the same.
+    permissions = set(re.findall(r"uses-permission(?:-sdk-23)?: name='([^']+)'", run(tool, 'dump', 'permissions', args.apk)))
     manifest = run(tool, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', args.apk)
     classes = full_classes()
     base = 'com/github/dm17ryk/smartaikeyboard/'
@@ -118,14 +127,16 @@ def main():
 
     problems = []
     if args.expect_full:
-        problems += [f'permission missing: {p}' for p in INSTALL_PERMISSIONS if p not in permissions]
+        problems += [f'permission missing: {p}' for p in PACKAGE_PERMISSIONS if p not in permissions]
         missing = sorted(c[len(base):] for c in classes if c not in {d.split('$')[0] for d in in_dex}
                          and not c.endswith('Kt'))
         problems += [f'class missing from the dex: {c}' for c in missing]
         if not in_manifest:
             problems.append('no src/full component in the manifest (the install result receiver)')
     else:
-        problems += [f'install permission in the Play build: {p}' for p in INSTALL_PERMISSIONS if p in permissions]
+        problems += [f'package permission in the Play build: {p}' for p in PACKAGE_PERMISSIONS if p in permissions]
+        if AD_ID_PERMISSION in permissions:
+            problems.append(f'advertising ID permission in the Play build: {AD_ID_PERMISSION}')
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
         # One line per source class: its nested and synthetic classes ($...) say nothing more.
         problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted({d.split('$')[0] for d in in_dex})]

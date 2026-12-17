@@ -65,26 +65,100 @@ class LogChoiceTest {
     fun `Debug mode's full log is sent only once its relay consent of this version was accepted`() {
         // An install upgraded from before #336 with Debug mode on accepted no relay consent (0): its full
         // log is kept on the phone, not sent. The stats' logs, which had their own dialog, still go.
-        assertEquals(emptySet<LogLevel>(), LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = 0))
+        val words = LogChoice.WORDS_CONSENT_VERSION
+        assertEquals(emptySet<LogLevel>(), LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = 0, wordsConsent = words))
         assertEquals(setOf(LogLevel.FULL), LogChoice.kept(debugMode = true, stats = false, words = false, relay = true))
-        assertEquals(setOf(LogLevel.ANON, LogLevel.WORDS), LogChoice.sent(debugMode = true, stats = true, words = true, relay = true, fullConsent = 0))
+        assertEquals(
+            setOf(LogLevel.ANON, LogLevel.WORDS),
+            LogChoice.sent(debugMode = true, stats = true, words = true, relay = true, fullConsent = 0, wordsConsent = words),
+        )
         assertEquals(
             setOf(LogLevel.FULL),
-            LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = LogChoice.FULL_CONSENT_VERSION),
+            LogChoice.sent(debugMode = true, stats = false, words = false, relay = true, fullConsent = LogChoice.FULL_CONSENT_VERSION, wordsConsent = words),
         )
         // A newer consent text asks again: an older acceptance does not cover it.
         assertFalse(LogChoice.fullConsented(LogChoice.FULL_CONSENT_VERSION - 1))
         assertTrue(LogChoice.fullConsented(LogChoice.FULL_CONSENT_VERSION))
         // Never more than is kept.
         for (d in listOf(true, false)) for (s in listOf(true, false)) for (w in listOf(true, false)) for (r in listOf(true, false)) {
-            for (c in listOf(0, LogChoice.FULL_CONSENT_VERSION)) assertTrue(LogChoice.kept(d, s, w, r).containsAll(LogChoice.sent(d, s, w, r, c)))
+            for (c in listOf(0, LogChoice.FULL_CONSENT_VERSION)) for (wc in listOf(0, words)) {
+                assertTrue(LogChoice.kept(d, s, w, r).containsAll(LogChoice.sent(d, s, w, r, c, wc)))
+            }
         }
+    }
+
+    @Test
+    fun `an upgrade with the words on and no consent version sends no words, and the consent is pending`() {
+        // Turned on before #437: the switch is on, no version stored (0).
+        val consent = 0
+        assertTrue(LogChoice.wordsConsentPending(stats = true, words = true, relay = true, wordsConsent = consent))
+        // Recorded as if the switch were off: lengths only.
+        assertFalse(LogChoice.wordsRecorded(words = true, wordsConsent = consent))
+        val recorded = LogChoice.level(debugMode = false, stats = true, words = LogChoice.wordsRecorded(true, consent), relay = true)
+        assertEquals(LogLevel.ANON, recorded)
+        // Its words logs from before wait on the phone (kept), and are not sent (held) until it agrees.
+        assertTrue(LogLevel.WORDS in LogChoice.kept(debugMode = false, stats = true, words = true, relay = true))
+        assertEquals(setOf(LogLevel.ANON), LogChoice.sent(debugMode = false, stats = true, words = true, relay = true, fullConsent = 0, wordsConsent = consent))
+        // An older version than this one asks again too.
+        assertFalse(LogChoice.wordsConsented(LogChoice.WORDS_CONSENT_VERSION - 1))
+        assertTrue(LogChoice.wordsConsented(LogChoice.WORDS_CONSENT_VERSION))
+        // Nothing to ask without the words, without the stats or without a relay, nor once agreed.
+        assertFalse(LogChoice.wordsConsentPending(stats = true, words = false, relay = true, wordsConsent = 0))
+        assertFalse(LogChoice.wordsConsentPending(stats = false, words = true, relay = true, wordsConsent = 0))
+        assertFalse(LogChoice.wordsConsentPending(stats = true, words = true, relay = false, wordsConsent = 0))
+        assertFalse(LogChoice.wordsConsentPending(stats = true, words = true, relay = true, wordsConsent = LogChoice.WORDS_CONSENT_VERSION))
+    }
+
+    @Test
+    fun `agreeing again stores the version, and the words are recorded and sent again`() {
+        val store = Memory(autoSend = true, words = true, wordsConsent = 0)
+        var refreshed = 0
+        RelayLogSwitch(store, InstallId(Slot())) { refreshed++ }.turnWordsOn()
+        assertTrue(store.words)
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, store.wordsConsent)
+        assertEquals(1, refreshed)
+        assertFalse(LogChoice.wordsConsentPending(store.autoSend, store.words, relay = true, wordsConsent = store.wordsConsent))
+        assertEquals(LogLevel.WORDS, LogChoice.level(false, store.autoSend, LogChoice.wordsRecorded(store.words, store.wordsConsent), relay = true))
+        // The words logs waiting since go too.
+        assertEquals(
+            setOf(LogLevel.ANON, LogLevel.WORDS),
+            LogChoice.sent(false, store.autoSend, store.words, relay = true, fullConsent = 0, wordsConsent = store.wordsConsent),
+        )
+    }
+
+    @Test
+    fun `declining turns the switch off, and its waiting logs are no longer kept`() {
+        val store = Memory(autoSend = true, words = true, wordsConsent = 0)
+        var refreshed = 0
+        RelayLogSwitch(store, InstallId(Slot())) { refreshed++ }.turnWordsOff()
+        assertFalse(store.words)
+        assertEquals(0, store.wordsConsent)
+        // The refresh deletes the levels no longer kept: the words', not the stats'.
+        assertEquals(1, refreshed)
+        assertTrue(store.autoSend)
+        assertEquals(setOf(LogLevel.ANON), LogChoice.kept(false, store.autoSend, store.words, relay = true))
+        assertFalse(LogChoice.wordsConsentPending(store.autoSend, store.words, relay = true, wordsConsent = store.wordsConsent))
+    }
+
+    @Test
+    fun `a fresh opt-in stores the current consent version`() {
+        val store = Memory()
+        val switch = RelayLogSwitch(store, InstallId(Slot()) { "11111111-2222-3333-4444-555555555555" }) {}
+        switch.turnOn(now = 0L)
+        assertEquals(0, store.wordsConsent)
+        switch.turnWordsOn()
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, store.wordsConsent)
+        // Turned off with the stats, the version goes too: turned on again later, the words ask again.
+        switch.turnOff()
+        assertFalse(store.words)
+        assertEquals(0, store.wordsConsent)
     }
 
     /** The switch's choices, in memory. */
     private class Memory(
         override var autoSend: Boolean = false,
         override var words: Boolean = false,
+        override var wordsConsent: Int = 0,
         override var nextUploadAt: Long = 0L,
     ) : LogUploadStore
 

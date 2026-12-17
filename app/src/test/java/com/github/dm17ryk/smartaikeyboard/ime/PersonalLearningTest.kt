@@ -24,6 +24,49 @@ class PersonalLearningTest {
         learner.onCommitted(CommittedWord(typed, committed, corrected, touches = null))
 
     @Test
+    fun `one retyped word confirms only the last deletion and a new message confirms again (#501)`() {
+        repeat(2) { message ->
+            listOf("тв", "тв", "ты").forEach { commit(it) }
+            learner.finish("ты")
+            assertEquals(message + 1.0, model.fixCount("тв", "ты"), 0.0)
+            assertEquals(message + 1.0, model.wordCount("ты"), 0.0)
+        }
+    }
+
+    @Test
+    fun `different deleted spellings cannot claim the same final occurrence (#501)`() {
+        listOf("превет", "привкт", "привет").forEach { commit(it) }
+        learner.finish("привет")
+        assertEquals(0.0, model.fixCount("превет", "привет"), 0.0)
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+    }
+
+    @Test
+    fun `two replacements in one message count once even with two surviving words (#501)`() {
+        commit("коччит")
+        commit("коччит")
+        learner.finish("косячит косячит")
+        assertEquals(1.0, model.fixCount("коччит", "косячит"), 0.0)
+        assertEquals(2.0, model.wordCount("косячит"), 0.0)
+    }
+
+    @Test
+    fun `a repeated unknown typo of a Russian dictionary word becomes automatic (#498)`() {
+        // Two slips outside the usual automatic cost limit, in the shipped Russian layout.
+        val typo = "прювкт"
+        assertFalse(ru.inDictionary(typo))
+        assertTrue(ru.inDictionary("привет"))
+        assertNull(ru.correct(typo).autoCorrection)
+        repeat(2) { message ->
+            commit(typo)
+            learner.finish("привет")
+            assertEquals(message == 1, ru.trustedFix(typo, "привет"))
+            if (message == 0) assertNull(ru.correct(typo).autoCorrection)
+        }
+        assertEquals("привет", ru.correct(typo).autoCorrection)
+    }
+
+    @Test
     fun `a typo the user fixed by hand twice is corrected on its own afterwards`() {
         assertNull(ru.correct("коччит", "не").autoCorrection) // too far for the defaults
         repeat(2) {
@@ -41,7 +84,7 @@ class PersonalLearningTest {
         commit("косячит") // the typo was deleted, the word typed again with this keyboard
         learner.finish("Не косячит")
         assertEquals(setOf("косячит"), model.fixesOf("коччит"))
-        assertTrue(model.boldness > 0)
+        assertEquals("no candidate was recorded", 0.0, model.boldness, 0.0)
         assertEquals(1.0, model.wordCount("косячит"), 0.0) // counted once
     }
 
@@ -53,10 +96,47 @@ class PersonalLearningTest {
     }
 
     @Test
-    fun `a missed typo makes auto-correction bolder`() {
-        commit("неного")
-        learner.finish("немного")
-        assertTrue(model.boldness > 0)
+    fun `only a dictionary candidate actually held back can raise boldness (#502)`() {
+        ru.strength = -100.0 // deliberately keep the typo despite an available correction
+        val editor = object : TextTarget {
+            override fun setComposing(text: CharSequence) {}
+            override fun commit(text: CharSequence) {}
+            override fun finishComposing() {}
+            override fun deleteBefore(count: Int) {}
+            override fun textBefore(count: Int): CharSequence = ""
+        }
+        val session = AutocorrectSession(editor) { ru }
+        session.onCommitted = learner::onCommitted
+        for (enabled in listOf(false, true)) {
+            session.autoCorrectEnabled = enabled
+            "привкт".forEach { session.onLetter(it.toString()) }
+            session.onSpace()
+            session.autoCorrectEnabled = !enabled // the setting at commit time is what counts
+            learner.finish("привет")
+            assertEquals(enabled, model.boldness > 0)
+        }
+    }
+
+    @Test
+    fun `an edit to a different word from the held candidate is no miss (#502)`() {
+        learner.onCommitted(CommittedWord("привкт", "привкт", false, null, heldBack = setOf("привет")))
+        learner.finish("привки")
+        assertEquals(0.0, model.boldness, 0.0)
+    }
+
+    @Test
+    fun `undo removes exactly this fix's confusions even after saving (#502)`() {
+        model.learnFix("привкт", "привет")
+        val before = model.confusionFactor('е', 'к')
+        assertTrue(before < 1.0)
+        repeat(2) { model.learnFix("ккк", "еек") }
+        assertTrue(model.confusionFactor('е', 'к') < before)
+        ru.personal = PersonalModel.load("ru", buildString { model.save(this) }.reader().buffered())
+        commit("ккк", "еек", corrected = true)
+        learner.onUndone("ккк")
+        assertEquals(before, model.confusionFactor('е', 'к'), 0.0)
+        model.learnRejectedCorrection("привкт", "привет")
+        assertEquals(1.0, model.confusionFactor('е', 'к'), 0.0)
     }
 
     @Test
@@ -75,6 +155,174 @@ class PersonalLearningTest {
         commit("привкт", "привет", corrected = true)
         learner.onUndone("привкт")
         assertTrue(model.boldness < 0)
+    }
+
+    /** What the keyboard journals when the user picks [picked] for [typed] after picking up the text an undo restored. */
+    private fun pickOverUndone(typed: String, picked: String, learned: Boolean = false) =
+        learner.onCommitted(CommittedWord(typed, picked, corrected = false, touches = null, picked = true, replaces = 1, pickLearned = learned))
+
+    @Test
+    fun `picking the typed word back over an undone correction rejects it, as an undo kept does (#410)`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        model.learnFix("привкт", "привет") // a habit of the fix
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(model.boldness < 0)
+        assertTrue(model.fixesOf("привкт").isEmpty()) // the habit is forgotten
+        assertEquals(listOf("learn_undo"), events.map { it.first })
+        assertEquals("привкт", events.single().second["restored"])
+        assertNull(events.single().second["learned"])
+        assertEquals(1, learner.pending) // the pick took the correction's place
+    }
+
+    @Test
+    fun `the learn_undo of a pick back names the word the pick added`() {
+        val events = ArrayList<Pair<String, Map<String, Any?>>>()
+        learner.trace = { e, fields -> events += e to fields.toMap() }
+        commit("кот", "кит", corrected = true)
+        pickOverUndone("кот", "кот", learned = true)
+        assertEquals("кот", events.single { it.first == "learn_undo" }.second["learned"])
+    }
+
+    @Test
+    fun `picking a third word over an undone correction learns the fix and rejects the correction (#410)`() {
+        model.learnFix("тв", "та") // a habit of the fix the keyboard made
+        commit("тв", "та", corrected = true)
+        pickOverUndone("тв", "ты")
+        assertEquals(setOf("ты"), model.fixesOf("тв"))
+        assertTrue(model.boldness < 0)
+    }
+
+    @Test
+    fun `an accepted correction is not taken for a rejected one (#410)`() {
+        model.learnFix("привкт", "привет")
+        val events = ArrayList<String>()
+        learner.trace = { e, _ -> events += e }
+        // Kept, with the next word typed or picked after it.
+        commit("привкт", "привет", corrected = true)
+        commit("клод")
+        learner.onCommitted(CommittedWord("ты", "ты", corrected = false, touches = null, picked = true))
+        // Undone, then the correction itself picked in the strip.
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "Привет")
+        learner.finish("привет клод ты Привет")
+        assertEquals(0.0, model.boldness, 0.0)
+        assertEquals(setOf("привет"), model.fixesOf("привкт"))
+        assertFalse("learn_undo" in events)
+        assertFalse("learn_revert" in events)
+    }
+
+    @Test
+    fun `a rejected correction is blocked until the field closes, an accepted one never (#410)`() {
+        commit("привкт", "Привет", corrected = true)
+        learner.onUndone("привкт")
+        commit("тв", "та", corrected = true)
+        pickOverUndone("тв", "ты") // a third word
+        commit("клод", "кот", corrected = true)
+        pickOverUndone("клод", "кот") // the correction itself
+        assertTrue(learner.rejectedHere("Привкт", "привет"))
+        assertTrue(learner.rejectedHere("тв", "та"))
+        assertFalse(learner.rejectedHere("клод", "кот"))
+        assertFalse(learner.rejectedHere("тв", "ты"))
+        learner.finish("привкт ты кот") // a message sent: still the same field
+        assertTrue(learner.rejectedHere("привкт", "привет"))
+        learner.newField()
+        assertFalse(learner.rejectedHere("привкт", "привет"))
+        assertFalse(learner.rejectedHere("тв", "та"))
+    }
+
+    @Test
+    fun `nothing is blocked or counted while learning is off (#410)`() {
+        commit("привкт", "привет", corrected = true)
+        learner.enabled = false
+        learner.onUndone("привкт")
+        assertFalse(learner.rejectedHere("привкт", "привет"))
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
+    }
+
+    @Test
+    fun `the typed word kept over its correction counts once a field, and joins the user's words in the third (#410)`() {
+        val saved = ArrayList<PersonalModel>()
+        learner.onModelChanged = { saved += it }
+        repeat(FinalEditLearner.KEPT_FIELDS_TO_LEARN.toInt() - 1) {
+            commit("привкт", "привет", corrected = true)
+            learner.onUndone("привкт")
+            commit("привкт", "привет", corrected = true)
+            pickOverUndone("привкт", "привкт") // again in the same field
+            learner.finish(null)
+            learner.newField()
+        }
+        assertEquals(2.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        assertFalse(ru.isKnown("привкт"))
+        assertTrue(saved.isNotEmpty()) // saved at once, whatever happens to the message
+        val events = ArrayList<Map<String, Any?>>()
+        learner.trace = { e, fields -> if (e == "learn_undo") events += fields.toMap() }
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(ru.isKnown("привкт"))
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        assertEquals(3.0, events.single()["kept"])
+        assertEquals(true, events.single()["added"])
+    }
+
+    /** Two fields whose text could not be read, each with the correction of "привкт" undone and kept. */
+    private fun keptInTwoUnreadFields() = repeat(2) {
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт")
+        learner.finish(null)
+        learner.newField()
+    }
+
+    @Test
+    fun `a word an undo learned by its count of kept fields is forgotten when the user fixes it after all (#410)`() {
+        keptInTwoUnreadFields()
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт", learned = null) // the session did not add it: no earlier message confirmed it
+        assertTrue(ru.isKnown("привкт")) // the third field added it
+        learner.finish("привет") // the restored typo fixed by hand
+        assertFalse(ru.isKnown("привкт"))
+    }
+
+    @Test
+    fun `a word a pick back learned by its count of kept fields is forgotten when the user fixes it after all (#410)`() {
+        keptInTwoUnreadFields()
+        commit("привкт", "привет", corrected = true)
+        pickOverUndone("привкт", "привкт")
+        assertTrue(ru.isKnown("привкт"))
+        learner.finish("привет")
+        assertFalse(ru.isKnown("привкт"))
+    }
+
+    @Test
+    fun `a merge or a dash join put back is not counted as a kept word (#410)`() {
+        repeat(3) {
+            commit("пр ивет", "привет", corrected = true)
+            learner.onUndone("пр ивет")
+            assertTrue(learner.rejectedHere("пр ивет", "привет"))
+            learner.newField()
+        }
+        assertEquals(0.0, model.keptOverCorrectionCount("пр ивет"), 0.0)
+    }
+
+    @Test
+    fun `a third word picked over a correction is not counted as keeping the typed word (#410)`() {
+        repeat(4) {
+            commit("тв", "та", corrected = true)
+            pickOverUndone("тв", "ты")
+            learner.newField()
+        }
+        assertEquals(0.0, model.keptOverCorrectionCount("тв"), 0.0)
+        assertFalse("тв" in ru.learnedWords())
+    }
+
+    @Test
+    fun `fixing the typed word by hand starts its count of kept fields again (#410)`() {
+        commit("привкт", "привет", corrected = true)
+        learner.onUndone("привкт")
+        assertEquals(1.0, model.keptOverCorrectionCount("привкт"), 0.0)
+        learner.finish("привет") // the restored word edited after all
+        assertEquals(0.0, model.keptOverCorrectionCount("привкт"), 0.0)
     }
 
     @Test
@@ -362,6 +610,7 @@ class PersonalLearningTest {
         model.learnWord("клод", "ты")
         model.learnFix("тв", "ты")
         model.learnRejectedCorrection()
+        model.learnKeptOverCorrection("привкт")
         repeat(20) { model.learnTouch('т', Touch(0.2f, -0.1f)) }
         val text = StringBuilder().also { model.save(it) }.toString()
         val loaded = PersonalModel.load("ru", text.reader().buffered())
@@ -369,6 +618,7 @@ class PersonalLearningTest {
         assertTrue(loaded.pairBonus("клод", "ты") > 0)
         assertEquals(setOf("ты"), loaded.fixesOf("тв"))
         assertEquals(model.boldness, loaded.boldness, 0.0)
+        assertEquals(1.0, loaded.keptOverCorrectionCount("привкт"), 0.0)
         assertEquals(0.2, loaded.touchOffset('т')!!.first, 0.001)
         assertNotEquals(1.0, loaded.confusionFactor('ы', 'в'))
     }
@@ -467,8 +717,12 @@ class PersonalLearningTest {
         }
         val session = AutocorrectSession(editor) { ru }
         session.autoCorrectEnabled = false
+        session.onCommitted = learner::onCommitted
         "привкт".forEach { session.onLetter(it.toString()) }
         session.onSpace()
         assertEquals("привкт ", editor.text.toString())
+        learner.finish("привет")
+        assertEquals(1.0, model.fixCount("привкт", "привет"), 0.0)
+        assertEquals(0.0, model.boldness, 0.0)
     }
 }

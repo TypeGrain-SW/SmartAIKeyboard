@@ -23,15 +23,33 @@ internal fun Activity.confirmDebugOn(onYes: () -> Unit) {
 /**
  * Asks an install that had Debug mode on before it sent logs through the relay (#336) for that
  * consent, on the Debug page: [onYes] only when the user agrees. Not now keeps its logs on the phone,
- * unsent, and the page asks again next time.
+ * unsent, and the page asks again next time. [onNotNow] runs when it is not agreed to (Not now, or the
+ * dialog closed).
  */
-internal fun Activity.confirmFullConsent(onYes: () -> Unit) {
+internal fun Activity.confirmFullConsent(onNotNow: () -> Unit = {}, onYes: () -> Unit) {
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.debug_relay_consent_title)
         .setMessage(getString(R.string.debug_relay_consent_intro) + "\n\n" + withLogAccess(R.string.debug_consent_text))
         .setPositiveButton(R.string.debug_relay_consent_yes) { _, _ -> onYes() }
-        .setNegativeButton(R.string.debug_relay_consent_no, null)
+        .setNegativeButton(R.string.debug_relay_consent_no) { _, _ -> onNotNow() }
+        .setOnCancelListener { onNotNow() }
         .show()
+}
+
+/**
+ * Asks Debug mode's relay consent when it is waiting ([RelayLogs.needsFullConsent]) and this screen is
+ * still there. Agreeing accepts it ([RelayLogs.acceptFullConsent]), then runs [accepted]; [done] runs
+ * after any answer. True when the dialog was shown, false when nothing is asked and neither runs. Used by
+ * the Debug page and, once after a move to the new app id (#474).
+ */
+internal fun Activity.askFullConsentIfPending(accepted: () -> Unit = {}, done: () -> Unit = {}): Boolean {
+    if (isFinishing || isDestroyed || !RelayLogs.needsFullConsent(this)) return false
+    confirmFullConsent(onNotNow = done) {
+        RelayLogs.acceptFullConsent(this)
+        accepted()
+        done()
+    }
+    return true
 }
 
 /**
@@ -50,7 +68,8 @@ internal fun debugOffText(statsOn: Boolean, wordsOn: Boolean): List<Int> = listO
 
 /** Asks before Debug mode stops and deletes its waiting logs; [onYes] only when the user agrees. */
 internal fun Activity.confirmDebugOff(onYes: () -> Unit) {
-    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsOn(this)).joinToString(" ") { getString(it) }
+    // Words waiting for their consent to be asked again (#437) are not sent: then only the stats go on.
+    val text = debugOffText(RelayLogs.statsOn(this), RelayLogs.wordsSent(this)).joinToString(" ") { getString(it) }
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.debug_off_title)
         .setMessage(text)

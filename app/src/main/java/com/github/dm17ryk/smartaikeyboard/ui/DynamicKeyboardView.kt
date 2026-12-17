@@ -7,8 +7,11 @@ import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -41,6 +44,15 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.hintLegend
@@ -68,11 +80,34 @@ class DynamicKeyboardView(
          * the ones the release deletes; 0 puts the cursor back where the slide started.
          */
         SELECT_WORDS,
+        /**
+         * Sliding up from Delete (#406): shows the [KeyEvent.count] sentences before the cursor selected,
+         * the ones the release deletes; 0 puts the cursor back where the slide started, as for [SELECT_WORDS].
+         */
+        SELECT_SENTENCES,
+        /**
+         * Deletes [KeyEvent.count] sentences before the cursor (#406, #407): the ones a slide shows
+         * selected, or, with no slide shown, one at a time (a hold of Delete).
+         */
+        DELETE_SENTENCE,
+        /** A hold of Delete with Shift on (#407): the word, or the sentence, after the cursor. */
+        DELETE_WORD_FORWARD, DELETE_SENTENCE_FORWARD,
+        /** Sliding vertically after holding Space (#402). */
+        CURSOR_UP, CURSOR_DOWN,
+        ;
+
+        /**
+         * Which marks this key's worn rim takes (#435): from its name, so they stay while its icon changes
+         * (Shift, Enter) and from one build of the app to the next.
+         */
+        val wearSeed: Int get() = name.hashCode()
     }
     /**
-     * [touch]: where a letter key was hit, relative to its centre in key widths (for the corrector);
-     * [holdMs]: how long it was held, from down to up (debug log); [count]: how many words
-     * [SpecialKey.DELETE_WORD] deletes or [SpecialKey.SELECT_WORDS] selects; [upAt]: when the finger
+     * [touch]: where a letter key was hit, relative to its centre in key widths (for the corrector), or
+     * where a plain tap hit the space bar, relative to the bar's centre in letter-key widths (#304);
+     * [holdMs]: how long it was held, from down to up (debug log); [count]: how many words or sentences
+     * [SpecialKey.DELETE_WORD] and [SpecialKey.DELETE_SENTENCE] delete or [SpecialKey.SELECT_WORDS] and
+     * [SpecialKey.SELECT_SENTENCES] select; [upAt]: when the finger
      * left a tapped letter (SystemClock.uptimeMillis), to tell how long the key waited (#292).
      */
     data class KeyEvent(
@@ -108,6 +143,13 @@ class DynamicKeyboardView(
     private val lights = KeyLightAnimator()
 
     /**
+     * The row of the keys being built, from the top of the page, and the page's rows, -1 and 0 outside a
+     * build: a skin's sculpted caps and its marks on chosen keys follow them (#494).
+     */
+    private var buildRow = -1
+    private var buildRows = 0
+
+    /**
      * A keycap; unless [lit] is false it is registered for lights here (letters register with their label),
      * with [onLegend] taking its legend color as the light changes it ([function] keys keep their legend strength).
      * [sound] is the kind of key it sounds like when pressed (#20).
@@ -118,12 +160,22 @@ class DynamicKeyboardView(
         isSpaceBar: Boolean = false,
         sound: KeySound = KeySound.LETTER,
         function: Boolean = false,
+        /**
+         * Which key it is, set once here: a worn rim's marks follow it (#435), the same on every redraw and
+         * whatever icon or label the key shows later.
+         */
+        seed: Int,
+        /** What the key is for: a skin's outline, effects and decorations follow it (#494). */
+        role: KeyRole = KeyRole.LETTER,
+        /** Which letter of its row the key is (Shift not counted), -1 for the other keys: a skin's mark on a chosen key (#494). */
+        col: Int = -1,
         onLegend: ((Int) -> Unit)? = null,
-    ) = KeycapDrawable(
-        palette, style.shape, style.theme.dark, context.resources.displayMetrics.density,
-        KeyboardStyle.releaseMs(style.springPct), style.theme.morph, style.mechanical, style.theme.metal,
-        cornerRatio = style.cornerRatio, depthDp = style.depthDp,
+    ) = style.keycap(
+        palette, context.resources.displayMetrics.density, role, seed,
+        spot = if (buildRow >= 0) KeySpot(buildRow, col) else null, rows = buildRows,
+        text = { context.getString(it) },
     ).also { cap ->
+        cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
@@ -185,6 +237,12 @@ class DynamicKeyboardView(
      */
     var rowFit: Float = 1f
 
+    /**
+     * The field has lines to move between (#402): after holding Space, a vertical slide moves the
+     * cursor up or down. Read when the hold starts, so it needs no rebuild.
+     */
+    var cursorLines: Boolean = true
+
     /** The width of one letter's cell in a full row of keys. */
     private fun letterCellPx(): Int = rowWidthPx() / KeyboardSize.LETTERS_PER_ROW
 
@@ -203,11 +261,16 @@ class DynamicKeyboardView(
      */
     fun letterPage(standard: KeyboardSpec): KeyboardSpec {
         if (!standard.digitRow || standard.rows.size < 2) return standard
-        if (style.largeKeysLayout) {
-            val large = LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = style.numberRowShown(large = true))
-            if (fitsLargeKeys(LargeKeysLayout.keysAcross(large))) return large
+        val large = if (style.largeKeysLayout) {
+            LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = style.numberRowShown(large = true))
+                .takeIf { fitsLargeKeys(LargeKeysLayout.keysAcross(it)) }
+        } else null
+        val page = large ?: if (style.numberRowShown(large = false)) standard else LargeKeysLayout.withoutDigitRow(standard)
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "letterPage requestedLarge=${style.largeKeysLayout} large=${page.largeKeys} " +
+                "digits=${page.digitRow} rows=${page.rows.size} width=${rowWidthPx()} fit=$rowFit skin=${style.skin}")
         }
-        return if (style.numberRowShown(large = false)) standard else LargeKeysLayout.withoutDigitRow(standard)
+        return page
     }
 
     /**
@@ -242,10 +305,14 @@ class DynamicKeyboardView(
         }
         val frame = caseFramePx()
         container.setPadding(base[0] + frame, base[1] + frame, base[2] + frame, bottomInsetPx + frame)
+        // Halos drawn under all the keys (#478) need a layer under them, with or without the skin's deck.
+        val halos = haloBed(style.effects)
         when {
-            style.backdrop != Backdrop.NONE ->
-                container.background = BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE)
-            style.case == KeyboardCase.NONE -> container.setBackgroundColor(style.theme.deck)
+            style.backdrop != Backdrop.NONE -> container.background =
+                BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE).withBed(halos, container, density, style.cornerRatio)
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
+                ?: halos?.let { container.background = ColorDrawable(style.theme.deck).withBed(it, container, density, style.cornerRatio) }
+                ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)
                     .also { it.bottomInsetPx = bottomInsetPx }
@@ -267,8 +334,13 @@ class DynamicKeyboardView(
     private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        // No glow clears one left from an earlier style, so the legend always matches the current one.
-        if (color != 0) tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color) else tv.setShadowLayer(0f, 0f, 0f, 0)
+        // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
+        val own = style.effects.legendGlow
+        when {
+            color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
+            own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
+            else -> tv.setShadowLayer(0f, 0f, 0f, 0)
+        }
     }
 
     /**
@@ -446,8 +518,12 @@ class DynamicKeyboardView(
         // The large keys layout (#387): its fewer, wider letters take their size from the key.
         val large = if (spec.largeKeys) largeLegend(keyH) else null
 
+        // The spec's rows and the bottom row.
+        buildRows = spec.rows.size + 1
+
         // Ряд 0 (цифры) — как в текущей логике проекта: это spec.rows.first()
         if (spec.digitRow && spec.rows.isNotEmpty()) {
+            buildRow = 0
             val numbers = spec.rows.first()
             val row0 = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH)
@@ -455,7 +531,7 @@ class DynamicKeyboardView(
                 gravity = Gravity.CENTER
             }
             numbers.keys.forEachIndexed { i, k ->
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()))
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()), col = i)
                 val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                     leftMargin = halfGap; rightMargin = halfGap
                 }
@@ -501,7 +577,9 @@ class DynamicKeyboardView(
         val (rowTop, halfGap) = rowMetrics()
         // Equal rows that fill the letter page's height: a digit row, three letter rows and a slightly taller bottom row.
         val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size)
+        buildRows = spec.rows.size
         spec.rows.forEachIndexed { r, row ->
+            buildRow = r
             val rowView = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, padH[r])
                     .apply { if (r > 0) topMargin = rowTop }
@@ -521,14 +599,14 @@ class DynamicKeyboardView(
         when (k.special) {
             PAD_DELETE -> addDeleteColumn(row, halfGap)
             PAD_ENTER -> {
-                val b = iconButton(style.theme.accent, KeySound.ENTER).apply {
+                val b = iconButton(SpecialKey.ENTER, style.theme.accent, KeySound.ENTER).apply {
                     setKeyIcon(enterIcon(enterAction))
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.ENTER)) }
                 }
                 row.addView(b, weighted); specialIconButtons[SpecialKey.ENTER] = b
             }
             PAD_SPACE -> {
-                val b = iconButton(style.theme.function, KeySound.SPACE).apply {
+                val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
                     setKeyIcon(R.drawable.ic_key_space)
                     contentDescription = "Space"
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
@@ -536,12 +614,12 @@ class DynamicKeyboardView(
                 row.addView(b, weighted)
             }
             PAD_ABC -> {
-                val b = textFunctionButton(k.label.ifEmpty { "ABC" })
+                val b = textFunctionButton(SpecialKey.MODE_ALPHA, k.label.ifEmpty { "ABC" })
                 b.setOnClickListener { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
                 row.addView(b, weighted); specialTextButtons[SpecialKey.MODE_ALPHA] = b
             }
             else -> {
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP)
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i)
                 row.addView(cell.root, weighted); letterViews.add(cell)
             }
         }
@@ -561,7 +639,12 @@ class DynamicKeyboardView(
     }
 
     private fun finishBuild(container: LinearLayout) {
+        buildRow = -1
+        buildRows = 0
         fillGaps(container)
+        // Hexagon keys that interlock (#482): only their drawing moves, past their cells, every key keeps its
+        // cell. A glow that spreads past a key is a halo drawn under all the keys (CapEffect.Halo.under).
+        if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container) else container.clipChildren = true
         addSpaceBelow(container)
         refreshLabels()
         container.post { lights.start() }
@@ -609,8 +692,9 @@ class DynamicKeyboardView(
         // Without a digit row (#387) the first letter row takes its place, at the top, without the gap above.
         val firstRow = if (spec.digitRow) 1 else 0
         letterRows.forEachIndexed { idx, row ->
+            buildRow = idx + firstRow
             val isLastRow = (idx == letterRows.lastIndex)
-            val gapAbove = if (idx + firstRow > 0) rowTop else 0
+            val gapAbove = if (buildRow > 0) rowTop else 0
             val rowView = LinearLayout(context).apply {
                 layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH).apply { topMargin = gapAbove }
                 orientation = LinearLayout.HORIZONTAL
@@ -629,8 +713,8 @@ class DynamicKeyboardView(
                 }
                 row.keys.forEachIndexed { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
-                    val palette = letterPalette(idx + firstRow, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large)
+                    val palette = letterPalette(buildRow, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -639,8 +723,8 @@ class DynamicKeyboardView(
                 addDeleteColumn(rowView, halfGap)
             } else {
                 row.keys.forEachIndexed { i, k ->
-                    val palette = letterPalette(idx + firstRow, i + 0.5f, row.keys.size.toFloat())
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large)
+                    val palette = letterPalette(buildRow, i + 0.5f, row.keys.size.toFloat())
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -653,6 +737,7 @@ class DynamicKeyboardView(
 
     private fun buildBottomRow(container: LinearLayout, rowTop: Int, halfGap: Int, rowH: Int) {
         // Нижний ряд: [ 123/ABC ] [ emoji ] [ , ] [ SPACE ] [ . ] [ ENTER ]
+        buildRow = buildRows - 1
         val bottom = LinearLayout(context).apply {
             layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH).apply { topMargin = rowTop }
             orientation = LinearLayout.HORIZONTAL
@@ -733,15 +818,20 @@ class DynamicKeyboardView(
     private fun makeKeyCell(
         k: KeySpec,
         singlePreviewDurationMs: Long,
-        palette: KeyPalette = style.theme.letter,
+        given: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
         legendSp: Float = LETTER_LEGEND_SP,
         large: LargeLegend? = null,
+        /** Which letter of its row it is (see [keycap]). */
+        col: Int = -1,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
 
-        val cap = keycap(palette, lit = false)
+        // A skin may color digits and the punctuation keys apart from the letters (#494).
+        val role = KeyRole.ofLabel(k.label)
+        val palette = style.theme.paletteFor(role, given)
+        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col)
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
@@ -749,14 +839,15 @@ class DynamicKeyboardView(
         val hint = style.hintLegend(palette, themeHint)
         val fullPx = large?.labelPx ?: legendPx(legendSp)
         val hintFullPx = large?.hintPx ?: hintPx(HINT_LEGEND_SP)
-        val tvMain = TextView(context).apply {
+        val tvMain = labelView().apply {
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
             glow(this, palette, legend)
         }
-        // A round typewriter cap has no free corner: like the real ones, it carries the letter only.
-        val corners = !style.shape.rimmed
+        // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
+        // Rounded less (#434), it has corners like the other shapes.
+        val corners = style.cornerHints
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
                 setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintFullPx)
@@ -821,7 +912,6 @@ class DynamicKeyboardView(
             }
         }
 
-        val longPressDelay = 300L
         var longTriggered = false
         var options: List<String> = emptyList()
         // The key's own options in the order shown, as written (before Shift); empty for a key without any.
@@ -853,7 +943,8 @@ class DynamicKeyboardView(
                     handler.removeCallbacks(hidePopupRunnable)
                     longTriggered = false; options = emptyList()
                     if (style.keyPreview) popup.showSingle(cell, labelForTap())
-                    handler.postDelayed(longPressRunnable, longPressDelay)
+                    // The long-press time as set now (#39): a change in Settings needs no rebuild of the keys.
+                    handler.postDelayed(longPressRunnable, style.longPressMs.toLong())
                 }
                 MotionEvent.ACTION_MOVE -> { if (longTriggered && options.isNotEmpty()) popup.selectByTouch(ev.rawX, ev.rawY) }
                 MotionEvent.ACTION_UP -> {
@@ -890,7 +981,7 @@ class DynamicKeyboardView(
     // ---------- спец‑клавиши ----------
     @SuppressLint("ClickableViewAccessibility")
     private fun addShiftColumn(row: LinearLayout, halfGap: Int) {
-        val b = iconButton(editPalette)
+        val b = iconButton(SpecialKey.SHIFT, editPalette)
         applyShiftVisual(b)
         val longDelay = 250L
         var pressed = false; var longFired = false
@@ -920,7 +1011,7 @@ class DynamicKeyboardView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeEdgeButton(row: LinearLayout, halfGap: Int, which: SpecialKey, label: String) {
-        val b = textFunctionButton(label)
+        val b = textFunctionButton(which, label)
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -935,12 +1026,13 @@ class DynamicKeyboardView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addDeleteColumn(row: LinearLayout, halfGap: Int) {
-        val b = iconButton(editPalette, KeySound.DELETE).apply { setKeyIcon(R.drawable.ic_key_backspace) }
-        val initialDelay = 350L; val repeatDelay = 60L
+        val b = iconButton(SpecialKey.DELETE, editPalette, KeySound.DELETE).apply { setKeyIcon(R.drawable.ic_key_backspace) }
         var isDown = false
-        // Slide left on Backspace to delete whole words: one more word per WORD_STEP_DP.
-        var downX = 0f
-        var words = 0
+        // Slide left on Backspace to delete whole words, up for sentences (#38, #406); see DeleteSlide.
+        var slide = DeleteSlide(0f, 0f, 1, 1, 1)
+        var picked = DeleteSlide.Pick.NONE
+        // Holding without a slide repeats, faster as it goes on (#407); see DeleteHold.
+        var hold = DeleteHold(faster = false, downAt = 0L)
         // A tap deletes on release, so a slide that turns into word delete has not removed a letter first.
         var repeated = false
         // Set once the slide reached word delete: coming back below the threshold cancels, it never taps.
@@ -948,54 +1040,67 @@ class DynamicKeyboardView(
         // Shift + Delete (#38): a Shift the user turned on (not the sentence-start one) makes this press
         // delete forward, every repeat of it too.
         var forward = false
-        // One delete of this press; a forward one uses up a one-shot Shift, as a letter does.
-        fun deleteOnce() {
+        // One delete of this press, of a letter, a word or a sentence; a forward one uses up a one-shot
+        // Shift, as a letter does.
+        fun deleteOnce(unit: DeleteUnit = DeleteUnit.LETTER) {
             if (forward) consumeOneShot()
-            onKey(KeyEvent(special = if (forward) SpecialKey.DELETE_FORWARD else SpecialKey.DELETE))
+            val key = when (unit) {
+                DeleteUnit.LETTER -> if (forward) SpecialKey.DELETE_FORWARD else SpecialKey.DELETE
+                DeleteUnit.WORD -> if (forward) SpecialKey.DELETE_WORD_FORWARD else SpecialKey.DELETE_WORD
+                DeleteUnit.SENTENCE -> if (forward) SpecialKey.DELETE_SENTENCE_FORWARD else SpecialKey.DELETE_SENTENCE
+            }
+            onKey(KeyEvent(special = key))
         }
         val repeatRunnable = object : Runnable {
             override fun run() {
                 if (!isDown) return
                 repeated = true
+                val step = hold.next(SystemClock.uptimeMillis())
                 sounds.play(KeySound.DELETE, SoundRules.REPEAT_GAIN)
-                if (vibrates() && style.deleteTicks) haptics.tick()
-                deleteOnce()
-                handler.postDelayed(this, repeatDelay)
+                // A firmer tick where the repeats move on to words, then sentences.
+                if (vibrates() && style.deleteTicks) { if (step.newStage) haptics.stageTick() else haptics.tick() }
+                deleteOnce(step.unit)
+                handler.postDelayed(this, step.delayMs)
             }
         }
         b.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    b.isPressed = true; isDown = true; downX = ev.rawX; words = 0; repeated = false; slid = false
+                    b.isPressed = true; isDown = true; picked = DeleteSlide.Pick.NONE; repeated = false; slid = false
+                    slide = DeleteSlide(ev.rawX, ev.rawY, dp(WORD_START_DP), dp(WORD_STEP_DP), KeyboardSize.keyRowPx(style, density, rowFit))
+                    hold = DeleteHold(style.fasterDelete, ev.eventTime)
                     // Only with a Shift on screen: a page without one (Hebrew, digits) never deletes forward
                     // because of a Shift left on from another page.
                     forward = SpecialKey.SHIFT in specialIconButtons && isShiftActive() && !autoShifted
-                    handler.postDelayed(repeatRunnable, initialDelay)
+                    handler.postDelayed(repeatRunnable, DeleteHold.INITIAL_DELAY_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val pulled = downX - ev.rawX
-                    // Back on Delete, or up off the keys: no words, so the release deletes nothing.
-                    val now = if (pulled >= dp(WORD_START_DP) && !aboveKeys(ev.rawY)) {
-                        1 + ((pulled - dp(WORD_START_DP)) / dp(WORD_STEP_DP)).toInt()
-                    } else 0
-                    if (now > 0) { handler.removeCallbacks(repeatRunnable); isDown = false; slid = true }
-                    if (now != words) {
-                        words = now
+                    // Back on Delete, or up off the keys: nothing, so the release deletes nothing.
+                    val now = slide.at(ev.rawX, ev.rawY, aboveKeys(ev.rawY))
+                    // The slide takes over: the repeats stop.
+                    if (now.count > 0) { handler.removeCallbacks(repeatRunnable); isDown = false; slid = true }
+                    if (now != picked) {
+                        picked = now
                         sounds.play(KeySound.DELETE, SoundRules.REPEAT_GAIN)
                         if (vibrates() && style.deleteTicks) haptics.tick()
-                        // The editor shows the words the release will delete (#38).
-                        onKey(KeyEvent(special = SpecialKey.SELECT_WORDS, count = words))
+                        // The editor shows the words or sentences the release will delete (#38, #406).
+                        val select = if (now.unit == DeleteUnit.SENTENCE) SpecialKey.SELECT_SENTENCES else SpecialKey.SELECT_WORDS
+                        onKey(KeyEvent(special = select, count = now.count))
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     b.isPressed = false; isDown = false; handler.removeCallbacks(repeatRunnable)
-                    if (words > 0) onKey(KeyEvent(special = SpecialKey.DELETE_WORD, count = words))
-                    else if (!repeated && !slid) deleteOnce()
+                    if (picked.count > 0) {
+                        val delete = if (picked.unit == DeleteUnit.SENTENCE) SpecialKey.DELETE_SENTENCE else SpecialKey.DELETE_WORD
+                        onKey(KeyEvent(special = delete, count = picked.count))
+                    } else if (!repeated && !slid) {
+                        deleteOnce()
+                    }
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     b.isPressed = false; isDown = false; handler.removeCallbacks(repeatRunnable)
                     // Nothing is deleted: the cursor goes back where the slide started.
-                    if (words > 0) { words = 0; onKey(KeyEvent(special = SpecialKey.SELECT_WORDS, count = 0)) }
+                    if (picked.count > 0) { picked = DeleteSlide.Pick.NONE; onKey(KeyEvent(special = SpecialKey.SELECT_WORDS, count = 0)) }
                 }
             }; true
         }
@@ -1018,11 +1123,12 @@ class DynamicKeyboardView(
         spaceBar = null
         spaceBar = SpaceBarView(context).also {
             it.setLanguageName(langLabel)
-            val letter = style.theme.letter
+            // The letter colors, or a skin's own for the space bar (#494).
+            val space = style.theme.paletteFor(KeyRole.SPACE, style.theme.letter)
             it.applyKeycap(
-                keycap(letter, isSpaceBar = true, sound = KeySound.SPACE, onLegend = it::setLegendColor),
-                style.letterLegend(letter),
-                style.hintLegend(letter, style.theme.hint),
+                keycap(space, isSpaceBar = true, sound = KeySound.SPACE, seed = SpecialKey.SPACE.wearSeed, role = KeyRole.SPACE, onLegend = it::setLegendColor),
+                style.letterLegend(space),
+                style.hintLegend(space, style.theme.hintFor(space)),
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
@@ -1039,17 +1145,20 @@ class DynamicKeyboardView(
                     else -> Unit
                 }
             },
-            onSendSpace = { onKey(KeyEvent(special = SpecialKey.SPACE)) },
+            // A plain tap says where it landed, for the merge of accidental spaces (#304).
+            onSendSpace = { touch, holdMs -> onKey(KeyEvent(special = SpecialKey.SPACE, touch = touch, holdMs = holdMs)) },
+            letterWidthPx = ::letterCellPx,
             // Space bar gestures follow the space bar's strength; CLOCK_TICK is a cursor step, with its own switch.
             feedback = { view, kind ->
                 if (vibrates() && style.spaceGestureVibrates(cursorStep = kind == HapticFeedbackConstants.CLOCK_TICK)) {
                     view.performHapticFeedback(kind)
                 }
             },
-            onMoveCursor = if (style.spaceCursor) { steps ->
-                val key = if (steps < 0) SpecialKey.CURSOR_LEFT else SpecialKey.CURSOR_RIGHT
-                repeat(kotlin.math.abs(steps)) { onKey(KeyEvent(special = key)) }
-            } else null,
+            onMoveCursor = if (style.spaceCursor) { key -> onKey(KeyEvent(special = key)) } else null,
+            // The same long-press time as the letters (#39), read at each press.
+            longPressMs = { style.longPressMs.toLong() },
+            cursorLinePx = KeyboardSize.keyRowPx(style, density, rowFit),
+            cursorLines = { cursorLines },
             onSpaceLabelOffset = { /* dx -> spaceBar?.offsetLabel(dx) */ },    // <-- float
             onSpaceLabelReset  = { /* spaceBar?.resetOffset() */ }
         )
@@ -1067,7 +1176,7 @@ class DynamicKeyboardView(
     @SuppressLint("ClickableViewAccessibility")
     private fun addSpecialFixedIcon(parent: LinearLayout, which: SpecialKey, resId: Int, fixedDp: Int, leftM: Int, rightM: Int) {
         val enter = which == SpecialKey.ENTER
-        val b = iconButton(if (enter) style.theme.accent else style.theme.function, if (enter) KeySound.ENTER else KeySound.FUNCTION).apply {
+        val b = iconButton(which, if (enter) style.theme.accent else style.theme.function, if (enter) KeySound.ENTER else KeySound.FUNCTION).apply {
             setKeyIcon(resId)
             setOnClickListener { onKey(KeyEvent(special = which)) }
             setOnTouchListener { v, ev ->
@@ -1083,7 +1192,7 @@ class DynamicKeyboardView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addModeBottomButton(parent: LinearLayout, which: SpecialKey, label: String, fixedDp: Int, leftM: Int, rightM: Int) {
-        val b = textFunctionButton(label)
+        val b = textFunctionButton(which, label)
         b.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { v.isPressed = true }
@@ -1209,16 +1318,43 @@ class DynamicKeyboardView(
     }
 
     // ---------- виджеты ----------
-    /** A function key with an icon; [palette] is the function or the accent (Enter) palette, [sound] its kind of key sound. */
-    private fun iconButton(palette: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = AppCompatImageButton(context).apply {
+    /**
+     * A function key with an icon for [which]; [palette] is the function or the accent (Enter) palette,
+     * [sound] its kind of key sound. Its worn rim (#435) follows [which], so it stays when the icon changes.
+     */
+    private fun iconButton(which: SpecialKey, given: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = AppCompatImageButton(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val role = roleOf(which)
+        // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
+        val palette = if (style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)) given else style.theme.paletteFor(role, given)
         // The light retints the icon, kept readable on the lit face (#48).
-        background = keycap(palette, sound = sound, function = true) { imageTintList = ColorStateList.valueOf(it) }
+        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
+        background = cap
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false
         imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
         setPadding(dp(6), dp(6), dp(6), dp(6))
         setKeyIcon(R.drawable.ic_key_shift)
+        followFace(cap)
+    }
+
+    /**
+     * A skin's sculpted cap or caption (#494) moves a function key's legend onto its face and above the
+     * caption, by the key's padding: its icon or text is drawn in the middle of what the padding leaves.
+     */
+    private fun View.followFace(cap: KeycapDrawable) {
+        if (!cap.movesLegend) return
+        val top = paddingTop
+        val bottom = paddingBottom
+        addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
+            val dy = measuredAt(cap, r - l, b - t) { cap.legendOffset() }.roundToInt()
+            val pt = top + maxOf(0, 2 * dy)
+            val pb = bottom + maxOf(0, -2 * dy)
+            if (v.paddingTop == pt && v.paddingBottom == pb) return@addOnLayoutChangeListener
+            v.setPadding(v.paddingLeft, pt, v.paddingRight, pb)
+            // An icon is fitted into the padding only when its drawable or frame changes: set it again.
+            (v as? ImageView)?.drawable?.let { d -> v.setImageDrawable(null); v.setImageDrawable(d) }
+        }
     }
 
     /**
@@ -1240,23 +1376,48 @@ class DynamicKeyboardView(
         else -> R.drawable.ic_key_enter
     }
 
-    /** A function key with a text label (mode switches such as "123"), as large as its key allows (#386). */
-    private fun textFunctionButton(label: String): Button = FittedButton(context).apply {
+    /**
+     * A function key with a text label (mode switches such as "123") for [which], as large as its key
+     * allows (#386); its worn rim (#435) follows [which].
+     */
+    private fun textFunctionButton(which: SpecialKey, label: String): Button = FittedButton(context).apply {
+        val role = roleOf(which)
+        val palette = style.theme.paletteFor(role, style.theme.function)
         text = label
-        setTextColor(style.functionLegend(style.theme.function))
+        setTextColor(style.functionLegend(palette))
         fullPx = legendPx(14f)
         typeface = legendFont()
         isAllCaps = false
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
-        background = keycap(style.theme.function, sound = KeySound.FUNCTION, function = true) { setTextColor(it) }
+        val cap = keycap(palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role) { setTextColor(it) }
+        background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
+        followFace(cap)
     }
 
-    private fun legendFont(): Typeface = LegendTypefaces.get(context, style.font, style.legendWeight)
+    /** What a special key is for, as a skin colors and decorates it (#494). */
+    private fun roleOf(which: SpecialKey): KeyRole = when (which) {
+        SpecialKey.SHIFT -> KeyRole.SHIFT
+        SpecialKey.DELETE -> KeyRole.DELETE
+        SpecialKey.ENTER -> KeyRole.ENTER
+        SpecialKey.SPACE -> KeyRole.SPACE
+        SpecialKey.EMOJI -> KeyRole.EMOJI
+        else -> KeyRole.MODE
+    }
+
+    private fun legendFont(): Typeface = LegendTypefaces.get(context, style.font, style.legendWeight, style.legendItalic)
+
+    /**
+     * The view of a key's label: plain text in the legend font, or the letter drawn in the chosen letter
+     * style (#487). Popups and corner symbols stay in the font.
+     */
+    private fun labelView(): TextView =
+        if (style.letterStyle == LetterStyle.NORMAL) TextView(context) else StyledLegendView(context, style.letterStyle)
 
     private companion object {
+        const val TAG = "DynamicKeyboardView"
         const val LED_ON = 0xFF3BE36B.toInt()
         const val LED_LOCK = 0xFFFFB020.toInt()
         /** How far to slide left on Backspace before it deletes words, and how much more per word. */

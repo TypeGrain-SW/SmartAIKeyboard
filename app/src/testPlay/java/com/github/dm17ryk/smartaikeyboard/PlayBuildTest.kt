@@ -1,19 +1,30 @@
 package com.github.dm17ryk.smartaikeyboard
 
+import android.Manifest
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.widget.Button
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
+import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
+import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
+import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.google.android.material.checkbox.MaterialCheckBox
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * The Google Play build (#180): no Debug mode, no dev self-update (#338) and no release updater (#335),
@@ -52,6 +64,16 @@ class PlayBuildTest {
         assertFalse(Distribution.DEBUG_MODE)
         assertFalse(BuildConfig.RELEASE_UPDATES)
         assertFalse(BuildConfig.DEBUG)
+    }
+
+    @Test
+    fun `the Play build asks for no package permission`() {
+        // Neither installs nor removes apps (#335, #456): tools/check_play_build.py checks the APK too.
+        @Suppress("DEPRECATION")
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
+        assertTrue("no permission read: $asked", Manifest.permission.INTERNET in asked)
+        assertFalse(Manifest.permission.REQUEST_INSTALL_PACKAGES in asked)
+        assertFalse(Manifest.permission.REQUEST_DELETE_PACKAGES in asked)
     }
 
     @Test
@@ -105,7 +127,20 @@ class PlayBuildTest {
         relay.logsAutoSend = true
         assertEquals(LogLevel.ANON, RelayLogs.level(app))
         relay.logsWords = true
+        // Turned on before its consent named every case (#437): lengths only until agreed again.
+        assertEquals(LogLevel.ANON, RelayLogs.level(app))
+        assertTrue(RelayLogs.needsWordsConsent(app))
+        // Its words logs wait on the phone (kept, so not deleted), unsent; Turn off Debug mode does not say they go on.
+        assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
+        assertFalse(LogLevel.WORDS in RelayLogs.sentLevels(app))
+        assertFalse(RelayLogs.wordsSent(app))
+        RelayLogs.setWords(app, true)
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
         assertEquals(LogLevel.WORDS, RelayLogs.level(app))
+        assertFalse(RelayLogs.needsWordsConsent(app))
+        assertTrue(LogLevel.WORDS in RelayLogs.keptLevels(app))
+        assertTrue(LogLevel.WORDS in RelayLogs.sentLevels(app))
+        assertTrue(RelayLogs.wordsSent(app))
         assertFalse(LogLevel.FULL in RelayLogs.keptLevels(app))
         assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
         assertFalse(RelayLogs.needsFullConsent(app))
@@ -142,6 +177,57 @@ class PlayBuildTest {
         assertFalse(SettingsPage.DEBUG.description in texts)
         assertTrue(app.getString(R.string.logs_stats_switch) in texts)
         assertTrue(app.getString(R.string.logs_words_switch) in texts)
+    }
+
+    @Test
+    fun `first run goes on to the typing logs' step (#455), with their consents, and nothing about Debug mode`() {
+        FirstRunPrefs(app).apply {
+            state = HelpStep.State.PENDING
+            logsOffer = LogsOffer.State.PENDING
+        }
+        FirstRunHelp.keyboardReadyForTests = true
+        try {
+            firstRunLogsStep()
+        } finally {
+            FirstRunHelp.keyboardReadyForTests = null
+        }
+        val relay = RelayPrefs(app)
+        assertTrue(relay.logsAutoSend)
+        assertTrue(relay.logsWords)
+        assertEquals(LogChoice.WORDS_CONSENT_VERSION, relay.logsWordsConsent)
+        assertEquals(LogLevel.WORDS, RelayLogs.level(app))
+        assertFalse(LogLevel.FULL in RelayLogs.sentLevels(app))
+        assertEquals(LogsOffer.State.DONE, FirstRunPrefs(app).logsOffer)
+    }
+
+    /** The help step opens by itself, Skip leads to the logs step: Turn on with the words ticked, both consents agreed. */
+    private fun firstRunLogsStep() {
+        Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            activity.onWindowFocusChanged(true)
+            idle()
+            val skip = app.getString(R.string.help_us_skip)
+            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == skip }.performClick()
+            idle()
+            val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
+            assertTrue("no logs step: $texts", app.getString(R.string.first_logs_intro) in texts)
+            assertTrue(app.getString(R.string.logs_stats_switch) in texts)
+            assertTrue(app.getString(R.string.logs_words_switch) in texts)
+            assertFalse(texts.any { "Debug" in it })
+            assertNull(RelayLogs.level(app))
+
+            // Turn on with the words ticked: both consents, then the same prefs as Settings' switches.
+            descendants(activity.window.decorView).filterIsInstance<MaterialCheckBox>().single().isChecked = true
+            val turnOn = app.getString(R.string.logs_turn_on)
+            descendants(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == turnOn }.performClick()
+            idle()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+        }
+        idle()
     }
 
     /** The texts of the Settings page [page] opens (null: the home page). */

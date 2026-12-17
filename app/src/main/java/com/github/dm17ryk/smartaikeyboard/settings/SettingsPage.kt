@@ -46,6 +46,11 @@ enum class SettingsPage(
     WHATS_NEW("🆕", "What's new", "Every change, by day, newest first", false, parent = ABOUT),
     TEST_GUIDE("🧪", "Test guide", "What to try in this build, untried first", false, parent = ABOUT),
     LEARNED_WORDS("📝", "Learned words", "See, edit and delete the words the keyboard learned", false, parent = DICTIONARY),
+    /** The words the keyboard never offers, puts in or learns, in any language (#45); opened from Dictionary & learning. */
+    NEVER_SUGGEST(
+        "🚫", "Never suggest", "Words the keyboard never offers or puts in for you", false, parent = DICTIONARY,
+        titleRes = R.string.never_suggest_title, descriptionRes = R.string.never_suggest_desc,
+    ),
     /** The models the keyboard can run (#327): the default, the user's own, which one is used; opened from On-device AI. */
     MODELS("🧩", "Models", "The default model, your own, and which one the panel uses", false, parent = AI),
     /** One catalogue model's page (#327): its files, license and link; opened from Models. */
@@ -58,6 +63,14 @@ enum class SettingsPage(
     HELP_US(
         "🌱", "Help make Typegrain better", "Crash reports and feedback", false, parent = HELP,
         titleRes = R.string.help_us_title,
+    ),
+    /**
+     * The typing logs' first-run step (#455): opened only by itself, right after the help step
+     * ([LogsOffer]); never from a link ([linkable]) or a list. Back goes home ([backFrom]).
+     */
+    LOGS_STEP(
+        "📊", "Typing logs", "Anonymous typing stats and corrected words, offered once", false, parent = HELP_US,
+        titleRes = R.string.logs_section,
     ),
     /** The emoticons and their emoji, both ways (#288), opened from Help & feedback. */
     EMOTICONS(
@@ -79,6 +92,12 @@ enum class SettingsPage(
      */
     val available: Boolean get() = Distribution.DEBUG_MODE || (this != DEBUG && parent != DEBUG)
 
+    /**
+     * Whether a link (the intent's page name) may open this page. The typing logs' step (#455) opens
+     * only by itself, during first run; restoring the screen it was on still brings it back.
+     */
+    val linkable: Boolean get() = this != LOGS_STEP
+
     companion object {
         fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
 
@@ -90,10 +109,12 @@ enum class SettingsPage(
 /**
  * Where Back goes from [page]: from the first-run step opened by itself ([stepFromHome]), the home
  * list; from the feedback form opened on the first-run step ([feedbackFrom]), back to the step
- * (#278); else the page's parent (the home list for a page without one).
+ * (#278); from the typing logs' step (#455), the home list; else the page's parent (the home list for
+ * a page without one).
  */
 internal fun backFrom(page: SettingsPage?, stepFromHome: Boolean, feedbackFrom: SettingsPage?): SettingsPage? = when {
     page == SettingsPage.HELP_US && stepFromHome -> null
+    page == SettingsPage.LOGS_STEP -> null
     page == SettingsPage.FEEDBACK && feedbackFrom == SettingsPage.HELP_US -> SettingsPage.HELP_US
     else -> page?.parent
 }
@@ -159,10 +180,12 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.OPEN_SOURCE -> openSourcePage(host)
     SettingsPage.ABOUT -> aboutPage(host)
     SettingsPage.LEARNED_WORDS -> learnedWordsPage(host)
+    SettingsPage.NEVER_SUGGEST -> neverSuggestPage(host)
     SettingsPage.MODELS -> modelsPage(host)
     SettingsPage.MODEL -> modelPage(host)
     SettingsPage.DOWNLOADS -> downloadsPage(host)
     SettingsPage.HELP_US -> helpUsPage(host)
+    SettingsPage.LOGS_STEP -> logsStepPage(host)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)
 }

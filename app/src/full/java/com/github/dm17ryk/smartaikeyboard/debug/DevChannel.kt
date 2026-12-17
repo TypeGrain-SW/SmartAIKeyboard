@@ -12,6 +12,11 @@ import java.net.URL
 // GET /v1/dev/latest (latest.json) and GET /v1/dev/<versionCode>.apk with no token. Debug mode on is
 // the dev channel on. The GitHub token (#307) is asked only when the relay has no dev build. Pure
 // logic, tested on the JVM; DebugSync is the Android side.
+//
+// One newest build per application id (#456): /v1/dev/latest is the old id's (installs made before the
+// move read only that one, so it holds only old-id builds, at the end the dev bridge), and
+// /v1/dev/latest-<id> any other id's. latest.json names its build's id too, and a build of another id is
+// never installed.
 
 /** One dev build as the relay's latest.json names it. */
 data class DevBuild(
@@ -25,6 +30,8 @@ data class DevBuild(
     val size: Long,
     /** Where the APK is: a path on the relay, `/v1/dev/<versionCode>.apk`. */
     val url: String,
+    /** The APK's application id (#456); "" in a latest.json written before it was named. */
+    val packageName: String = "",
 )
 
 /** What the relay's dev channel says. */
@@ -64,11 +71,16 @@ object DevChannel {
 
     private val HASH = Regex("[0-9a-fA-F]{64}")
 
-    /** The dev channel's address for the crash relay at [crashUrl] (it ends in /v1/crash). Empty when there is no relay. */
-    fun latestUrl(crashUrl: String): String {
+    /**
+     * The dev channel's address of [packageName]'s newest build, for the crash relay at [crashUrl] (it
+     * ends in /v1/crash): [LATEST_PATH] for the old application id [oldAppId], `/v1/dev/latest-<id>` for
+     * any other. Empty when there is no relay.
+     */
+    fun latestUrl(crashUrl: String, packageName: String, oldAppId: String): String {
         val base = crashUrl.trim()
         if (base.isEmpty()) return ""
-        return base.removeSuffix(CRASH_PATH).trimEnd('/') + LATEST_PATH
+        val slot = if (packageName == oldAppId) LATEST_PATH else "$LATEST_PATH-$packageName"
+        return base.removeSuffix(CRASH_PATH).trimEnd('/') + slot
     }
 
     /**
@@ -101,6 +113,7 @@ object DevChannel {
                 sha256 = sha.lowercase(),
                 size = size,
                 url = url,
+                packageName = text(o, "package"),
             )
         }
     } catch (e: JSONException) {
@@ -118,12 +131,17 @@ object DevChannel {
     }
 
     /**
-     * Relay first: its build when it is newer than [installed]. The token path only when the relay
-     * has no dev build, or the channel is off, and a token is saved ([hasToken]). A failed relay is
-     * never a reason to fall back: the next check asks it again.
+     * Relay first: its build when it is newer than [installed] and of this app's id [packageName] (a
+     * build that names another id is never installed; "" checks nothing). The token path only when the
+     * relay has no dev build, or the channel is off, and a token is saved ([hasToken]). A failed relay
+     * is never a reason to fall back: the next check asks it again.
      */
-    fun plan(relay: DevLatest, installed: Long, hasToken: Boolean): DevPlan = when (relay) {
-        is DevLatest.Found -> if (relay.build.versionCode > installed) DevPlan.Install(relay.build) else DevPlan.UpToDate(installed)
+    fun plan(relay: DevLatest, installed: Long, hasToken: Boolean, packageName: String = ""): DevPlan = when (relay) {
+        is DevLatest.Found -> when {
+            !isFor(relay.build, packageName) -> DevPlan.Stop("The relay's newest dev build is for ${relay.build.packageName}, not this app")
+            relay.build.versionCode > installed -> DevPlan.Install(relay.build)
+            else -> DevPlan.UpToDate(installed)
+        }
         is DevLatest.Failed -> DevPlan.Stop("Update check failed: ${relay.reason}")
         DevLatest.None -> if (hasToken) DevPlan.GithubToken else DevPlan.Stop("No dev build on the relay yet")
         is DevLatest.Off -> if (hasToken) DevPlan.GithubToken else DevPlan.Stop(relay.why)
@@ -151,6 +169,10 @@ object DevChannel {
         return if (sameOrigin && inChannel) apk.toString() else null
     }
 
+    /** Whether [build] may install as [packageName]: it names no id, or that one ("" checks nothing). */
+    fun isFor(build: DevBuild, packageName: String): Boolean =
+        packageName.isEmpty() || build.packageName.isEmpty() || build.packageName == packageName
+
     /** The downloaded [apk] checked against [build]: its size, then its SHA-256 ([ApkChecksum]). */
     fun verify(apk: File, build: DevBuild): ApkChecksum.Verdict =
         if (apk.length() != build.size) ApkChecksum.Verdict.MISMATCH
@@ -173,7 +195,7 @@ class DevCheck(
      * newer build into [apk] once its size and SHA-256 match latest.json, or falls back to the token
      * path. Returns the status line for the Debug page. A download that does not match is deleted.
      */
-    fun run(latestUrl: String, offReason: String?, installed: Long, hasToken: Boolean, apk: File): String {
+    fun run(latestUrl: String, offReason: String?, installed: Long, hasToken: Boolean, apk: File, packageName: String = ""): String {
         val relay = when {
             offReason != null -> DevLatest.Off(offReason)
             latestUrl.isEmpty() -> DevLatest.Off("This build has no crash relay")
@@ -184,7 +206,7 @@ class DevCheck(
                 DevLatest.Failed(e.message ?: e.javaClass.simpleName)
             }
         }
-        return when (val plan = DevChannel.plan(relay, installed, hasToken)) {
+        return when (val plan = DevChannel.plan(relay, installed, hasToken, packageName)) {
             is DevPlan.Install -> installBuild(latestUrl, plan.build, apk)
             is DevPlan.UpToDate -> "Up to date (build ${plan.installed})"
             DevPlan.GithubToken -> githubCheck()

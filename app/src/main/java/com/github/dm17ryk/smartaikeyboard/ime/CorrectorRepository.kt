@@ -6,14 +6,18 @@ import android.os.Looper
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
+import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -22,8 +26,8 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Loads the corrector of the active language in the background (dictionary and word pairs from
- * assets/dict, letter model trained on the dictionary). Only one language is kept in memory at a time.
+ * Loads the corrector of the active language in the background (dictionary, word pairs and the other
+ * files from its [BuiltInLanguages] source, letter model trained on the dictionary). Only one language is kept in memory at a time.
  * The user's own words are saved per language in files/userdict/<lang>.txt (a [LearnedWords] list:
  * where each word came from, its uses, the words removed) and loaded with the language, so they
  * survive restarts and updates. Changes are kept in memory at once and written in the background.
@@ -34,8 +38,11 @@ class CorrectorRepository(
     private val changeStamp: () -> Long,
 ) {
 
+    /** Loads and saves, in order. Saves queued before [shutdown] are still written. */
     private val worker: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "corrector-loader") }
     private val main = Handler(Looper.getMainLooper())
+    /** Set by [shutdown]: loads still queued return at once, and nothing more is reported. */
+    @Volatile private var closed = false
     private val clock: () -> Long = System::currentTimeMillis
 
     @Volatile private var loadedLang: String? = null
@@ -54,34 +61,55 @@ class CorrectorRepository(
     @Volatile private var strength = 0.0
     /** False: suggest from the built-in dictionary only, ignoring what was learned about the user. */
     @Volatile private var usePersonal = true
+    /** False: proper nouns stay in the case typed (the user's "Capitalize names" setting, #370). */
+    @Volatile private var capitalizeNames = true
     /** The stamp of the last change to the saved words seen by this keyboard; null before the first look. */
     @Volatile private var dictionaryStamp: Long? = null
+    /** The user's Never suggest words (#45), for every language. */
+    @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
+        private set
 
     /**
      * Queues a write of the saved files. It is dropped if the settings change the files before it
-     * runs (a word removed, everything forgotten), so it cannot bring deleted data back.
+     * runs (a word removed, everything forgotten), so it cannot bring deleted data back. One queued
+     * after [shutdown] is dropped with a warning (#400): it can no longer be written.
      */
     private fun queueWrite(always: () -> Unit = {}, write: () -> Unit) {
         val queuedAt = dictionaryStamp ?: changeStamp()
-        worker.execute {
+        val queued = worker.executeOrDrop {
             always() // runs even when the write is dropped
             UserWords.writeIfUnchanged(queuedAt, changeStamp, write)
         }
+        if (!queued) always()
     }
 
     /** The corrector for [lang] if it is ready, otherwise null (the keyboard then types plainly). */
     fun get(lang: String): Corrector? = if (loadedLang == lang) corrector else null
 
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
-    fun configure(strength: Double, usePersonal: Boolean) {
+    fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true) {
         this.strength = strength
         this.usePersonal = usePersonal
+        this.capitalizeNames = capitalizeNames
         corrector?.let(::applySettings)
     }
 
     private fun applySettings(c: Corrector) {
         c.strength = strength
         c.usePersonal = usePersonal
+        c.capitalizeNames = capitalizeNames
+        // Set after the learned words were added: a learned word the user blocked stays a word, typed as it is.
+        c.blocked = blocked
+    }
+
+    /**
+     * The user's Never suggest words changed (#45): the loaded corrector and every model learned so far
+     * (a word typed before a language switch may still be learned into its model) follow at once.
+     */
+    fun block(words: BlockedWords) {
+        blocked = words
+        personalModels.values.forEach { it.blocked = words }
+        corrector?.blocked = words
     }
 
     /**
@@ -145,25 +173,41 @@ class CorrectorRepository(
      * moves its keys there (the large keys layout turned on or off, #387): the language is not read again.
      */
     fun request(lang: String, wanted: Keys) {
-        val (_, geometry) = keysFor(wanted)
-        corrector?.takeIf { loadedLang == lang }?.let { useKeys(it, geometry, wanted.large) }
-        if (requestedLang == lang) return
-        requestedLang = lang
+        synchronized(cacheLock) {
+            val (_, geometry) = keysFor(wanted)
+            val ready = get(lang)
+            if (Log.isLoggable(TAG, Log.DEBUG)) {
+                Log.d(TAG, "request $lang ready=${ready != null} loading=${isLoading(lang)} " +
+                    "large=${wanted.large} rows=${wanted.letterRows.size} stretchPct=${(100 * wanted.rowStretch).roundToInt()}")
+            }
+            ready?.let { useKeys(it, geometry, wanted.large) }
+            if (requestedLang == lang) return
+            requestedLang = lang
+        }
         val requestedAt = System.nanoTime()
-        worker.execute {
-            if (requestedLang != lang) return@execute // a newer request superseded this one
+        worker.executeOrDrop {
+            // A newer request superseded this one, or the keyboard is gone: only its saves still run.
+            if (closed || requestedLang != lang) return@executeOrDrop
             val gen = generation
             val result = runCatching { load(lang, wanted, gen) }
                 .onFailure { Log.e(TAG, "cannot load corrector for $lang", it) }
                 .getOrNull()
-            // The settings changed the files while they were read: the request after the change loads again.
-            if (requestedLang != lang || generation != gen) return@execute
-            // The keys may have moved while it loaded.
-            keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
-            corrector = result
-            loadedLang = lang
+            // A layout change either reaches this load here or moves the published corrector in request().
+            synchronized(cacheLock) {
+                if (closed || requestedLang != lang || generation != gen) {
+                    if (Log.isLoggable(TAG, Log.DEBUG)) {
+                        Log.d(TAG, "discard load $lang closed=$closed superseded=${requestedLang != lang} gen=$gen/$generation")
+                    }
+                    return@executeOrDrop
+                }
+                keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
+                corrector = result
+                // A concurrent block() reaches the published corrector here or in block() itself.
+                result?.let { if (it.blocked != blocked) it.blocked = blocked }
+                loadedLang = lang
+            }
             val ms = (System.nanoTime() - requestedAt) / NANOS_PER_MS
-            main.post { onLoaded(lang, result, ms) }
+            main.post { if (!closed) onLoaded(lang, result, ms) }
         }
     }
 
@@ -174,30 +218,28 @@ class CorrectorRepository(
     }
 
     private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
-        val path = "dict/$lang.txt"
-        val files = context.assets.list("dict").orEmpty()
-        if ("$lang.txt" !in files) return null
+        // Every file of the language is read through its source (#476): today the app's assets.
+        val language = BuiltInLanguages.source(context.assets, lang)
+        val words = language.open(LanguageEntry.WORDS) ?: return null
         val started = System.currentTimeMillis()
         corrector = null // let the previous language be collected before building the next one
-        val misspellings = "$lang.txt".takeIf { it in context.assets.list(MISSPELL_DIR).orEmpty() }?.let { name ->
-            context.assets.open("$MISSPELL_DIR/$name").bufferedReader(Charsets.UTF_8).use { Misspellings.load(it) }
-        } ?: Misspellings.EMPTY
-        // The misspellings are left out of the dictionary: never suggested, always put right.
-        val lexicon = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { Lexicon.load(it, misspellings.words) }
-        val bigrams = "$lang.bigrams.txt".takeIf { it in files }?.let { name ->
-            context.assets.open("dict/$name").bufferedReader(Charsets.UTF_8).use { BigramModel.load(it, lexicon) }
+        val (misspellings, lexicon) = words.use { reader ->
+            val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
+            // The misspellings are left out of the dictionary: never suggested, always put right.
+            misspellings to Lexicon.load(reader, misspellings.words)
         }
-        val abbreviations = "$lang.txt".takeIf { it in context.assets.list(ABBREV_DIR).orEmpty() }?.let { name ->
-            context.assets.open("$ABBREV_DIR/$name").bufferedReader(Charsets.UTF_8).use { Abbreviations.load(it) }
-        } ?: Abbreviations.EMPTY
+        val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
+        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
+        val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
         val built = Languages.buildCorrector(
-            lang, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
-            misspellings = misspellings, geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
+            language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
+            misspellings = misspellings, properNouns = properNouns,
+            geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         val personal = loadPersonal(lang, gen)
         personal.largeKeys = wanted.large
         val learned = loadLearned(lang, personal, gen)
-        learned.list().forEach { built.addUserWord(it.word) }
+        learned.list().forEach { built.addUserWord(it.word, if (!it.kept && it.source == WordSource.TYPED) WordSource.TYPED else WordSource.UNKNOWN) }
         // Set after loading: only what changes from now on is saved.
         built.onWordLearned = { word, source, inUse ->
             // Its uses so far (a word typed often was counted before it joined), plus the one being
@@ -253,6 +295,7 @@ class CorrectorRepository(
      * language's list, when it is loaded.
      */
     fun noteUsed(lang: String, word: String) {
+        if (word in blocked) return
         val learned = learnedWords[lang] ?: return
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }
@@ -282,7 +325,8 @@ class CorrectorRepository(
      */
     private val personalModels = java.util.concurrent.ConcurrentHashMap<String, PersonalModel>()
 
-    private fun loadPersonal(lang: String, gen: Long): PersonalModel = cached(personalModels, lang, gen) { readPersonal(lang) }
+    private fun loadPersonal(lang: String, gen: Long): PersonalModel =
+        cached(personalModels, lang, gen) { readPersonal(lang) }.also { it.blocked = blocked }
 
     private fun readPersonal(lang: String): PersonalModel {
         val file = personalFile(lang)
@@ -311,14 +355,17 @@ class CorrectorRepository(
         }
     }
 
-    fun shutdown() = worker.shutdownNow()
+    /**
+     * Stops the worker once the saves queued so far are written (#400); dictionary loads still queued
+     * return at once. Never waits: it is called on the main thread. Saves queued after it are dropped.
+     */
+    fun shutdown() {
+        closed = true
+        worker.shutdown()
+    }
 
     private companion object {
         const val TAG = "CorrectorRepository"
         const val NANOS_PER_MS = 1_000_000L
-        /** Known abbreviations per language: assets/abbrev/<lang>.txt (see [Abbreviations]). */
-        const val ABBREV_DIR = "abbrev"
-        /** Known misspellings per language: assets/misspell/<lang>.txt (see [Misspellings]). */
-        const val MISSPELL_DIR = "misspell"
     }
 }

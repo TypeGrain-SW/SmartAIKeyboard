@@ -69,11 +69,13 @@ object DebugSync {
         )
         return try {
             val status = check.run(
-                latestUrl = DevChannel.latestUrl(CrashRelay.url),
+                // This app's id's own newest build (#456): never another id's, which could not install.
+                latestUrl = DevChannel.latestUrl(CrashRelay.url, context.packageName, BuildConfig.OLD_APP_ID),
                 offReason = offReason(prefs),
                 installed = installedCode(context),
                 hasToken = prefs.hasToken,
                 apk = File(context.cacheDir, APK_FILE),
+                packageName = context.packageName,
             )
             report(prefs, status)
         } catch (e: IOException) {
