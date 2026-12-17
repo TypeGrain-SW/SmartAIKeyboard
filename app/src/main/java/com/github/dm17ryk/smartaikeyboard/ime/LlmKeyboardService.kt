@@ -2317,9 +2317,10 @@ class LlmKeyboardService : InputMethodService() {
         val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
         val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
         // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        correctors.request(code, CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown)))
-        // Where letter keys sit, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, shown.cased) }.getOrNull()
+        val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        correctors.request(code, keys)
+        // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
+        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)

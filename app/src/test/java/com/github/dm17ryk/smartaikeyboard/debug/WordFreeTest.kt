@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.debug
 
+import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,6 +28,22 @@ class WordFreeTest {
             val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
             letters.groupBy { layout.row(it.toString()) }.forEach { (row, inRow) -> assertTrue("$lang $row", inRow.size >= 7) }
         }
+    }
+
+    @Test
+    fun `with large keys a slip is told by the keys as drawn`() {
+        val rows = TestData.letterRows("en")
+        val large = WordFree.Layout(rows, KeyGeometry.large(rows, TestData.shiftKey("en"), rows.maxOf { it.size }))
+        // Some pair of letters is near on the standard keys and apart on the wider large keys (#387, #514 review);
+        // a slip between them is a neighbour's only where the keys are drawn that way.
+        val letters = rows.flatten().mapNotNull { it.singleOrNull()?.lowercaseChar() }.filter(Char::isLetter)
+        val pair = letters.flatMap { a -> letters.map { b -> a to b } }.first { (a, b) ->
+            a != b && en.geometry.distance(a, b)!! <= WordFree.NEIGHBOUR_DISTANCE &&
+                large.geometry.distance(a, b)!! > WordFree.NEIGHBOUR_DISTANCE
+        }
+        val (meant, typed) = pair
+        assertEquals(WordFree.Slip(WordFree.NEIGHBOUR, 0), WordFree.slip("${typed}xx", "${meant}xx", en.geometry))
+        assertEquals(WordFree.Slip(WordFree.OTHER_SUBSTITUTION, 0), WordFree.slip("${typed}xx", "${meant}xx", large.geometry))
     }
 
     @Test
