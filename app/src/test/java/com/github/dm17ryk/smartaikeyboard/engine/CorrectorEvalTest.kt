@@ -34,6 +34,7 @@ class CorrectorEvalTest {
         for (r in reports) {
             assertTrue("${r.lang}: fixed ${r.fixedPct}", r.fixedPct >= MIN_FIXED_PCT)
             assertTrue("${r.lang}: harm ${r.harmPct}", r.harmPct <= MAX_HARM_PCT)
+            assertTrue("${r.lang}: wrong ${r.wrongPct}", r.wrongPct <= MAX_WRONG_PCT.getValue(r.lang)) // #506
         }
     }
 
@@ -394,6 +395,8 @@ class CorrectorEvalTest {
         // Regression guards, a few points around the tuned baseline (alpha 3, oov prior 4).
         const val MIN_FIXED_PCT = 45.0
         const val MAX_HARM_PCT = 20.0
+        /** Wrong fixes (a typo turned into another word than the meant one), per language (#506; 2026-12-17: en 4.0, ru 3.0, he 7.2). */
+        val MAX_WRONG_PCT = mapOf("en" to 6.0, "ru" to 5.0, "he" to 9.5)
         // After a word in another script fewer English typos are fixed by design (2026-12-10: 52%)
         // and far fewer rare words changed (6.0%).
         const val MIN_FIXED_OTHER_SCRIPT_PCT = 40.0
