@@ -1761,6 +1761,30 @@ class UndoRedoTest {
     }
 
     @Test
+    fun menuCaseKeepsTheCursorInsideTheWord() {
+        start(separate = false)
+        openField(InputType.TYPE_CLASS_TEXT, "say hello now")
+        field.setSelection(6)
+        settle()
+        choose("Case")
+        assertEquals("say Hello now", text())
+        assertEquals(6, field.selectionStart)
+        assertEquals(6, field.selectionEnd)
+    }
+
+    @Test
+    fun menuLeavesRedoToTheSeparateButton() {
+        start(separate = true)
+        type("one two ")
+        tapUndo()
+        assertEquals("one ", text())
+        assertTrue(redoButton().isEnabled)
+        val rows = menuRows().map { it.text.toString() }
+        assertTrue("the menu still opens with text in the field", rows.isNotEmpty())
+        assertFalse(rows.contains("Redo"))
+    }
+
+    @Test
     fun menuClipboardAndCase() {
         start(separate = false)
         clip("word")

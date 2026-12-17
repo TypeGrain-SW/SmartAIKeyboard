@@ -1445,7 +1445,9 @@ class LlmKeyboardService : InputMethodService() {
             val item = clip.getItemAt(it)
             !item.text.isNullOrEmpty() || item.uri != null || item.intent != null
         }
-        val menu = UndoMenu(field, historyAllowed && history.canRedo, paste, correction != null)
+        // With the separate Redo button on, Redo already has its own key and is not repeated here.
+        val redo = historyAllowed && history.canRedo && !typingPrefs.separateRedo
+        val menu = UndoMenu(field, redo, paste, correction != null)
         return menu.items.map { item ->
             val title = getString(item.label)
             val label = if (item == UndoItem.UNDO_FIX && correction != null) {
@@ -1458,9 +1460,11 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun chooseEdit(menu: UndoMenu, item: UndoItem) {
         DebugLog.event("undo_menu", "item" to item.name.lowercase())
-        val ic = connection ?: return
+        // Check for a changed field on the raw connection first: the `connection` getter marks the history
+        // for an edit, which must not happen when the choice is dropped.
         val field = menu.field
-        if (field != null && field != readField(ic)) return
+        if (field != null && field != readField(currentInputConnection ?: return)) return
+        val ic = connection ?: return
         when (item) {
             UndoItem.REDO -> redoEdit()
             // A stale correction must never fall through to undoing an unrelated edit.
@@ -1489,8 +1493,14 @@ class LlmKeyboardService : InputMethodService() {
                     if (!menu.selected && !ic.setSelection(start, end)) return
                     if (item == UndoItem.CASE && selected(ic, field.text, start, end)) {
                         val replacement = menu.nextCase()
-                        if (ic.commitText(replacement, 1) && menu.selected) {
-                            ic.setSelection(start, start + replacement.length)
+                        if (ic.commitText(replacement, 1)) {
+                            if (menu.selected) {
+                                ic.setSelection(start, start + replacement.length)
+                            } else {
+                                // Keep the cursor where it was inside the word (ß -> SS can change the length).
+                                val cursor = start + (field.selStart - start).coerceIn(0, replacement.length)
+                                ic.setSelection(cursor, cursor)
+                            }
                         }
                     }
                 } finally {

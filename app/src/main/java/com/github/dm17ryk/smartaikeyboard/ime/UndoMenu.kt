@@ -54,9 +54,16 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
         val lower = text.lowercase()
         val upper = text.uppercase()
         if (text == upper) return lower
-        val first = lower.indexOfFirst { it.isLowerCase() }
-        if (first < 0) return lower
-        val capitalized = lower.replaceRange(first, first + 1, lower[first].titlecase())
+        // Step by code point: letters such as Deseret or Adlam are two chars each.
+        var first = 0
+        while (first < lower.length && !Character.isLowerCase(lower.codePointAt(first))) {
+            first += Character.charCount(lower.codePointAt(first))
+        }
+        if (first >= lower.length) return lower
+        val cp = lower.codePointAt(first)
+        val size = Character.charCount(cp)
+        val title = if (size == 1) lower[first].titlecase() else String(Character.toChars(Character.toTitleCase(cp)))
+        val capitalized = lower.replaceRange(first, first + size, title)
         return when (text) {
             lower -> capitalized
             capitalized -> upper

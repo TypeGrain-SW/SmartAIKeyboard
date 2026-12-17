@@ -50,4 +50,17 @@ class UndoMenuTest {
         }
         assertEquals("«Hello there»", menu("«hello there»", 0, 13).nextCase())
     }
+
+    @Test
+    fun caseCycleOutsideTheBasicPlane() {
+        // Deseret and Adlam letters are two chars each; the cycle must step by code point, never split one.
+        for ((lower, capital, upper) in listOf(
+            Triple("𐐨𐐩", "𐐀𐐩", "𐐀𐐁"),
+            Triple("𞤢𞤣", "𞤀𞤣", "𞤀𞤁"),
+        )) {
+            assertEquals(capital, menu(lower, 0, lower.length).nextCase())
+            assertEquals(upper, menu(capital, 0, capital.length).nextCase())
+            assertEquals(lower, menu(upper, 0, upper.length).nextCase())
+        }
+    }
 }
