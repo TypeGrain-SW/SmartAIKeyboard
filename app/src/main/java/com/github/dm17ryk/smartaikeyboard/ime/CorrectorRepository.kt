@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.SpellingSlips
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.settings.UserWords
 import java.io.File
@@ -231,9 +232,10 @@ class CorrectorRepository(
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
         val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
+        val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
         val built = Languages.buildCorrector(
             language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
-            misspellings = misspellings, properNouns = properNouns,
+            misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips,
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         val personal = loadPersonal(lang, gen)

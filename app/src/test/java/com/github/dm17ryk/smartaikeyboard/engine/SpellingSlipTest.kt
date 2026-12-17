@@ -1,0 +1,187 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The spelling channel (#497): letters a language's writers put for others by their sound
+ * ([SpellingSlips], assets/spelling), next to the keyboard's distances. "дезайнер" for "дизайнер"
+ * cost as much as a far slip of the finger, so it was never put right.
+ *
+ * The correctors here have no misspellings table: what puts a word right is the spelling channel,
+ * not a reviewed table entry ("дезайнер", "seperate" and "independant" are in the tables too).
+ */
+class SpellingSlipTest {
+
+    private val ru = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
+    private val en = TestData.corrector("en", misspellings = Misspellings.EMPTY)
+
+    /** The same, without the spelling channel: as before #497. */
+    private val ruKeysOnly = TestData.corrector("ru", misspellings = Misspellings.EMPTY, slips = SpellingSlips.EMPTY)
+    private val enKeysOnly = TestData.corrector("en", misspellings = Misspellings.EMPTY, slips = SpellingSlips.EMPTY)
+
+    // ------------------------------------------------------------ the data
+
+    @Test
+    fun `a slips file loads its lines and skips comments and broken lines`() {
+        val slips = SpellingSlips.load(
+            """
+            # a comment
+            е	и	1.3
+            И	Е	1.5   # case does not matter
+            о	а
+            оо	а	1.0
+            а	о	nope
+            ь	ь	1.0
+            ъ	ь	0
+            ь	ъ	9.0
+            1	2	1.0
+            """.trimIndent().reader().buffered(),
+        )
+        assertEquals(2, slips.size)
+        assertEquals(1.3, slips.cost(meant = 'и', typed = 'е')!!, 1e-9)
+        assertEquals(1.5, slips.cost(meant = 'е', typed = 'и')!!, 1e-9)
+        assertNull("one direction is not the other", slips.cost(meant = 'о', typed = 'а'))
+        assertEquals(listOf('и' to 1.3), slips.meantFor('е'))
+        assertTrue(slips.meantFor('ю').isEmpty())
+        assertTrue(SpellingSlips.EMPTY.isEmpty)
+    }
+
+    @Test
+    fun `the bundled slips load, are letters of their language, and hebrew has none`() {
+        for (lang in listOf("en", "ru")) {
+            val slips = TestData.spellingSlips(lang)
+            assertTrue(lang, slips.size >= 4)
+            // A letter may sit behind a long press (Russian ъ), but the dictionary has words with it.
+            val letters = TestData.lexicon(lang).words().flatMapTo(HashSet()) { it.toList() }
+            for (typed in letters) for ((meant, cost) in slips.meantFor(typed)) {
+                assertTrue("$lang $typed for $meant", meant in letters)
+                assertTrue("$lang $typed for $meant costs $cost", cost > 0.0 && cost < Corrector.Config().farSubCost)
+            }
+            var listed = 0
+            for (typed in letters) listed += slips.meantFor(typed).size
+            assertEquals("$lang: every slip is of the language's letters", slips.size, listed)
+        }
+        // א/ע and the like make real words of each other ("אם", "עם"): Hebrew has no slips yet.
+        assertTrue(TestData.spellingSlips("he").isEmpty)
+    }
+
+    // ------------------------------------------------------------ the issue
+
+    @Test
+    fun `an unstressed vowel written by its sound is put right (the issue)`() {
+        assertNull("as before #497", ruKeysOnly.correct("дезайнер").autoCorrection)
+        assertEquals("дизайнер", ru.correct("дезайнер").autoCorrection)
+        assertEquals("Дизайнер", ru.correct("Дезайнер", BigramModel.START).autoCorrection)
+        assertEquals("дизайнер", ru.correct("дезайнер", "хороший").autoCorrection)
+        // A clean tap in the middle of е: no slip of the finger, but a slip of spelling still.
+        val clean = List("дезайнер".length) { Touch(0f, 0f) }
+        assertEquals("дизайнер", ru.correct("дезайнер", BigramModel.START, clean).autoCorrection)
+    }
+
+    @Test
+    fun `a word one spelling slip away costs the slip, not the keys' distance`() {
+        val r = ru.correct("дезайнер")
+        val word = r.suggestions.first()
+        assertEquals(r.suggestions.toString(), "дизайнер", word.text)
+        assertEquals(TestData.spellingSlips("ru").cost(meant = 'и', typed = 'е')!!, word.cost, 1e-9)
+        // By the keys alone it cost the far key's cap.
+        val before = ruKeysOnly.correct("дезайнер").suggestions.first { it.text == "дизайнер" }
+        assertEquals(Corrector.Config().farSubCost, before.cost, 1e-9)
+    }
+
+    @Test
+    fun `other russian spelling slips are put right`() {
+        for ((typed, meant) in listOf("спосибо" to "спасибо", "каторый" to "который", "извени" to "извини")) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
+            assertEquals(typed, meant, ru.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+        }
+    }
+
+    @Test
+    fun `english spelling slips are put right`() {
+        for ((typed, meant) in listOf(
+            "seperate" to "separate",
+            "independant" to "independent",
+            "existance" to "existence",
+            "definetly" to "definitely",
+        )) {
+            assertTrue("$typed is a known word", !en.isKnown(typed))
+            assertEquals(typed, meant, en.correct(typed).autoCorrection)
+            assertEquals(typed, meant, en.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+        }
+    }
+
+    // ------------------------------------------------------------ harm
+
+    /** A real word a vowel away from another is meant as typed: context alone may change it, as before. */
+    @Test
+    fun `a dictionary word a spelling slip from another stays as typed`() {
+        val cases = listOf(
+            ru to listOf("мера", "мира", "село", "сила", "лесной", "тело", "пила", "пела", "рад", "род", "сало"),
+            en to listOf("better", "bitter", "sell", "sill", "bed", "bad", "letter", "litter", "pen", "pin", "lend", "land"),
+        )
+        for ((c, words) in cases) {
+            val keysOnly = if (c === ru) ruKeysOnly else enKeysOnly
+            for (w in words) {
+                assertTrue(w, c.isKnown(w))
+                for (previous in listOf(null, BigramModel.START)) {
+                    assertEquals("$w after $previous", keysOnly.correct(w, previous).autoCorrection, c.correct(w, previous).autoCorrection)
+                }
+            }
+        }
+    }
+
+    /** A capitalised word inside a sentence may be a name: offered, never put in by a spelling slip. */
+    @Test
+    fun `a likely name stays as typed`() {
+        val r = ru.correct("Дезайнер", "наш")
+        assertNull(r.autoCorrection)
+        assertEquals(r.suggestions.toString(), "Дизайнер", r.suggestions.first().text)
+        assertNull(en.correct("Seperate", "the").autoCorrection)
+    }
+
+    @Test
+    fun `a word the user kept stays`() {
+        val c = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
+        assertTrue(c.addUserWord("дезайнер"))
+        assertNull(c.correct("дезайнер").autoCorrection)
+    }
+
+    @Test
+    fun `a never suggest word is not put in`() {
+        val c = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
+        c.blocked = BlockedWords.of(listOf("дизайнер"))
+        val r = c.correct("дезайнер")
+        assertTrue(r.autoCorrection != "дизайнер")
+        assertTrue(r.suggestions.none { it.text == "дизайнер" })
+    }
+
+    @Test
+    fun `a latin word after another script is only offered`() {
+        val r = en.correct("seperate", "про")
+        assertNull(r.autoCorrection)
+        assertNotNull(r.suggestions.firstOrNull { it.text == "separate" })
+    }
+
+    @Test
+    fun `a gentle setting keeps a slip that only just leads`() {
+        val c = TestData.corrector("ru", misspellings = Misspellings.EMPTY)
+        c.strength = -20.0
+        assertNull(c.correct("дезайнер").autoCorrection)
+        assertEquals("дизайнер", c.correct("дезайнер").suggestions.first().text)
+    }
+
+    /** A language without slips (Hebrew) corrects exactly as before. */
+    @Test
+    fun `without slips nothing changes`() {
+        val he = TestData.corrector("he")
+        val heKeysOnly = TestData.corrector("he", slips = SpellingSlips.EMPTY)
+        for (w in listOf("עם", "אם", "עוהב", "אוהב", "שלומ", "תודה")) {
+            assertEquals(w, heKeysOnly.correct(w), he.correct(w))
+        }
+    }
+}

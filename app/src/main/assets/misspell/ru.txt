@@ -172,6 +172,10 @@
 отдолжение	одолжение
 имено	именно
 
+# Reported misspellings the dictionary does not have (#497): reviewed by hand like the rest. The
+# spelling slips (assets/spelling) put such words right too; a word listed here needs no lead.
+дезайнер	дизайнер
+
 # More spelling mistakes (#445), found the same way: "черезвычайно" was offered as the
 # completion of "через". Words one edit from a far more common word are mostly real words
 # ("нисколько", "учесть", "заочно", "цвести", "огород"), so each one here was checked by hand.
