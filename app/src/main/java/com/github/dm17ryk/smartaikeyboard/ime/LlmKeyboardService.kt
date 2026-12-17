@@ -1280,10 +1280,10 @@ class LlmKeyboardService : InputMethodService() {
         // which is empty with all of it selected: the field is empty only when nothing is selected either.
         val window = state?.let(::learnerWindow) ?: FieldWindow.of(before, after, FIELD_TEXT_CHARS)
         val empty = state?.text?.isBlank() ?: (window.text.isBlank() && selStart == selEnd)
-        if (empty && learner.pending > 0) {
-            // Sent (or cleared): learn from the last text seen; with none, drop the journal so it
-            // does not carry over into the next message.
-            logFieldText("sent")
+        if (empty) {
+            // A pick in pasted text can confirm a fix without a journal entry (#501).
+            // End the message even then, but only log sent text for journaled words.
+            if (learner.pending > 0) logFieldText("sent")
             learner.finish(fieldText?.takeIf { it.isNotBlank() })
         }
         fieldWindow = window
