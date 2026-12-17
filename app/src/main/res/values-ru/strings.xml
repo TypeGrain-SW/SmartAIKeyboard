@@ -465,4 +465,8 @@
     <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
     <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
     <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
+    <string name="clip_picture_desc">Изображение, %1$d на %2$d</string>
+    <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
+    <string name="clip_picture_copy">Скопировать изображение</string>
+    <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
 </resources>

@@ -466,4 +466,8 @@
     <string name="move_in_already">Typegrain הזו כבר קיבלה את המילים וההגדרות של האפליקציה הישנה, ולכן הן לא הועתקו שוב.</string>
     <string name="move_in_has_words">ב־Typegrain הזו כבר יש מילים משלה, ולכן המילים של האפליקציה הישנה לא הועתקו מעליהן. כדי להעביר אותן בכל זאת, נקו את האחסון של האפליקציה הזו בהגדרות Android, ואז הקישו על „מעבר עכשיו” באפליקציה הישנה.</string>
     <string name="move_remove_old">עכשיו הסירו את Typegrain הישנה: הקישו על „אישור”.</string>
+    <string name="clip_picture_desc">תמונה, %1$d על %2$d</string>
+    <string name="clip_picture_unsupported">האפליקציה הזו לא מקבלת תמונות</string>
+    <string name="clip_picture_copy">העתקת התמונה</string>
+    <string name="clip_picture_copy_failed">לא ניתן להעתיק את התמונה</string>
 </resources>
