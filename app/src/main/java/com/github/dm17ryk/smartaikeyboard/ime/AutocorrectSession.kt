@@ -1164,7 +1164,8 @@ class AutocorrectSession(
                 atFieldStart = before.length < CONTEXT_CHARS + expected.length,
             )
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
-            val merged = c.tryMerge(parts.map { it.typed } + typed, context) ?: continue
+            // And what went in: "ро" corrected to "по", then "ом", is "потом", not "ромом" (#507).
+            val merged = c.tryMerge(parts.map { it.typed } + typed, context, parts.map { it.committed } + typed) ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
