@@ -12,6 +12,7 @@ import android.graphics.SweepGradient
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.pow
 
 /** [shape] as an Android path, into [into] (reset first). */
 internal fun OutlineShape.toPath(into: Path) {
@@ -105,6 +106,9 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val inner = look.cap<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
+    private val glint = look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+    /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
+    private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -167,22 +171,34 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         if (shade != null) { shadePaint.shader?.setLocalMatrix(local); canvas.drawPath(face, shadePaint) }
         film?.let { f ->
             // The hues turned round the face's middle, then moved with the face.
-            turned.setRotate(f.turn * 360f, box.width() / 2f, box.height() / 2f)
+            turned.setRotate(filmTurn * 360f, box.width() / 2f, box.height() / 2f)
             turned.postTranslate(box.left, box.top)
             filmPaint.shader?.setLocalMatrix(turned)
             filmPaint.alpha = (f.midAlpha.coerceIn(0f, 1f) * 255).toInt()
             canvas.drawPath(face, filmPaint)
             filmEdge.shader?.setLocalMatrix(turned)
-            filmEdge.alpha = (f.edgeAlpha.coerceIn(0f, 1f) * 255).toInt()
-            filmEdge.strokeWidth = FILM_EDGE_DP * density * 2f
+            val edge = f.edgeDp * density
+            val a = f.edgeAlpha.coerceIn(0f, 1f)
             canvas.save()
             canvas.clipPath(face)
-            canvas.drawPath(face, filmEdge)
+            if (f.fade) {
+                // Bands from the whole depth down to the edge: the more of them over a spot, the brighter it
+                // is, so the film is [edgeAlpha] at the edge and fades to nothing [edgeDp] in.
+                filmEdge.alpha = ((1f - (1f - a).pow(1f / FILM_FADE_STEPS)) * 255).toInt()
+                for (i in FILM_FADE_STEPS downTo 1) {
+                    filmEdge.strokeWidth = edge * 2f * i / FILM_FADE_STEPS
+                    canvas.drawPath(face, filmEdge)
+                }
+            } else {
+                filmEdge.alpha = (a * 255).toInt()
+                filmEdge.strokeWidth = edge * 2f
+                canvas.drawPath(face, filmEdge)
+            }
             canvas.restore()
         }
     }
 
-    /** Over the face, after its shading: the gloss, the bevel, the inner line, the clear cap's light, the glowing line, the rim. */
+    /** Over the face, after its shading: the gloss, the bevel, the inner line, the clear cap's light, the glowing line, the rim, the glints. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {
         build(face, box)
         local.setTranslate(box.left, box.top)
@@ -215,6 +231,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
         }
+        glint?.draw(canvas, box)
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {
@@ -279,7 +296,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         const val GLOSS = 0x5CFFFFFF
         const val GLOSS_SHARE = 0.5f
         const val UNDER_SHARE = 0.6f
-        const val FILM_EDGE_DP = 3f
+        const val FILM_FADE_STEPS = 10
         /** A soap film's hues: every hue round the edge, pale (as the mockups' bubbles). */
         val FILM_HUES: IntArray = IntArray(7) { i -> Color.HSVToColor(floatArrayOf(i * 60f % 360f, 0.55f, 1f)) }
     }

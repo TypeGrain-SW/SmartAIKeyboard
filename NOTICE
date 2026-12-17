@@ -89,6 +89,9 @@ Key legend fonts (not in the APK; used from the phone)
   The screenshot tests draw the skins in their own fonts from copies in
   app/src/test/resources/skin_fonts/ (not in the APK): Oswald, Copyright 2016 The
   Oswald Project Authors, SIL Open Font License 1.1, whose text is beside it.
+  Also Cousine (Copyright The Cousine Project Authors), PT Serif (Copyright 2010
+  ParaType Ltd.) and Nunito (Copyright 2014 The Nunito Project Authors), each
+  SIL Open Font License 1.1, its text beside it.
 
 Key letter skeletons (app/src/main/assets/glyphs/skeletons.txt, #487)
   The letters' centre lines, traced from Noto Sans Regular (Version 2.015) and

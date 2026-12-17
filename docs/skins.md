@@ -11,9 +11,10 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Colors per key | `KeyboardTheme.roles`, `Spread.SCATTER` | a palette per `KeyRole` (letter, digit, punct, space, shift, delete, mode, emoji, enter); letters in mixed colors scattered over the rows |
 | Shape | `Skin.shape`, `Skin.corner` | any `KeyShape`, with the mockup's own corner (a share of the shorter side) |
 | Sculpted rows | `Skin.sculpt`, `CapSculpt` | each row its own cap: side, room above the face and lip, as shares of the key height |
-| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others |
-| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top) |
-| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
+| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, oval with a pill space bar (`OVAL_PILL`), blob and the others |
+| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film, turned per key with `perKey`, fading inward over `edgeDp` with `fade`), `FaceShade` (face lighter at the top), `Glint` (a bubble's arc of light and dot) |
+| Round keys | `KeyShape.TYPEWRITER`, `ANTIQUE` | their own rim, wall and glass dome in the theme's `Metal`; of the cap effects they take only `Halo` (the light on the plate round the key; with `pool`, also pooled right under its foot) and `Glint` |
+| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated), `LightBar` (a glowing strip across the key) |
 | Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy) |
 | Strip | `KeyboardTheme.stripText`, `stripDivider` | the suggestion text and divider colors |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
@@ -31,8 +32,8 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
 | #483 Alien membrane, crystal, glyphs | blob outline, glow outline, cloud deck with layers and glow, wavy frame | a script of made-up glyphs (needs our own font) |
 | #484 Parchment, Carved stone, Elven calligraphy | parchment and noise decks, bevel, inner line, serif font | Palatino-like serif and calligraphic script: EB Garamond and Marck Script (both OFL, Latin and Cyrillic) are to be added to the downloadable fonts |
-| #112 Typewriter: black chrome, mint chrome, vintage | round keys with metal rims (existing typewriter shape), wood deck | |
-| #122 Pastel bubbles, Sculpted, Soap | pill and bubble outlines, scattered pastel letters, gloss, sculpted rows, iridescent film | |
+| #112 Typewriter: black chrome, mint chrome, vintage | all: built. Round keys in chrome or gold rims, the light on the plate pooling under each key (`Halo` with `pool`), the dome's glint, the space bar's light strip, brushed and wood decks | the light keeps to each key's cell, so the pool under a key is a thin oval rather than the mockups' wide band under the row |
+| #122 Pastel bubbles, Sculpted, Soap | all: built. Scattered pastels with gloss, a face deepening downward and bevel, oval soap bubbles with a jelly-candy body (a fading per-key film from the rim inward, a sheen, a rim, a bold highlight arc and a soft glow), rows that tilt (`CapSculpt` of the mockup's profile) | the mockups' frosted blur behind a soap bubble and the soft glow round its legend; Pastel and Sculpted Enter take a dark legend (the mockups' white is 2.3:1) |
 | #124 Sweet candy, Glow, Mix | circle and pill outlines, gloss, hearts and sparkle marks, hearts and glitter decks, halo | |
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,

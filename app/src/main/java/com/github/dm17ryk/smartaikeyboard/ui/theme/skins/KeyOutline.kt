@@ -31,7 +31,9 @@ enum class KeyOutline {
     /** A soft irregular blob, its own for every key and fixed for that key. */
     BLOB,
     /** An irregular shard with straight edges, its own for every key and fixed for that key. */
-    SHARD;
+    SHARD,
+    /** An ellipse filling the cell, as a soap bubble; a wide key (the space bar) gets a pill. */
+    OVAL_PILL;
 
     /** Whether each key gets its own outline from its seed (the key's id). */
     val seeded: Boolean get() = this == BLOB || this == SHARD
@@ -68,7 +70,7 @@ object OutlineGeometry {
     private const val HEX_SIDE_SHARE = 0.29f
     /** A bubble's corner as a share of its height. */
     private const val BUBBLE_CORNER = 0.42f
-    /** Above this width-to-height ratio, a circle key becomes a pill: wide keys keep their width. */
+    /** Above this width-to-height ratio, a circle or oval-pill key becomes a pill: wide keys keep their width. */
     private const val CIRCLE_MAX_ASPECT = 1.4f
     /** The most a legend may use of a seeded outline's box, then less in steps until it fits the key's own outline. */
     private const val SEEDED_INNER = 0.7f
@@ -100,6 +102,7 @@ object OutlineGeometry {
             }
             KeyOutline.PILL -> pill(l, t, r, b)
             KeyOutline.OVAL -> OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
+            KeyOutline.OVAL_PILL -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
             KeyOutline.BUBBLE -> OutlineShape.RoundBox(l, t, r, b, w / 2f, min(h * BUBBLE_CORNER, w / 2f).coerceAtMost(h / 2f))
             KeyOutline.HEX_POINTY -> OutlineShape.Polygon(
                 floatArrayOf(cx, t, r, t + h / 4f, r, b - h / 4f, cx, b, l, b - h / 4f, l, t + h / 4f), smooth = false,
@@ -132,7 +135,7 @@ object OutlineGeometry {
         fun set(x0: Float, y0: Float, x1: Float, y1: Float) { out[0] = x0; out[1] = y0; out[2] = x1; out[3] = y1 }
         when (outline) {
             KeyOutline.ROUNDED -> set(l, t, r, b)
-            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE -> {
+            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE, KeyOutline.OVAL_PILL -> {
                 // The square inside a circle, the rectangle inside an ellipse (corners at 45 degrees).
                 val box = shape(outline, l, t, r, b, 0f, 0) as OutlineShape.RoundBox
                 val kx = box.rx * (1f - SQRT_HALF)

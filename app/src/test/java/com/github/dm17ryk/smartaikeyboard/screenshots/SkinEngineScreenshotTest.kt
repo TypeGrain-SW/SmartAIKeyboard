@@ -91,6 +91,21 @@ class SkinEngineScreenshotTest {
         ))))
     }
 
+    /** The round skins' effects (#112, #122): bubbles' film and glints, a light bar, and round keys' light and glint. */
+    @Test
+    fun roundEffects() = sheet("keyboard/skins/engine_round_effects.png") { sheet ->
+        val bar = KeyDecor.LightBar(setOf(KeyRole.SPACE), ink = 0xFFFFFFFF.toInt())
+        row(sheet, "OVAL_PILL + IRIDESCENT PER KEY + GLINT", base.copy(outline = KeyOutline.OVAL_PILL,
+            effects = KeyEffects(caps = listOf(CapEffect.Iridescent(perKey = true), CapEffect.Glint()))))
+        row(sheet, "IRIDESCENT FADE", base.copy(outline = KeyOutline.OVAL_PILL,
+            effects = KeyEffects(caps = listOf(CapEffect.Iridescent(edgeDp = 7f, fade = true, perKey = true)))))
+        row(sheet, "LIGHT BAR", base.copy(effects = KeyEffects(decor = listOf(bar))))
+        row(sheet, "TYPEWRITER + HALO POOL + GLINT + LIGHT BAR", base.withShape(KeyShape.TYPEWRITER).copy(effects = KeyEffects(
+            caps = listOf(CapEffect.Halo(0xCCFFFFFF.toInt(), pool = true), CapEffect.Glint(arc = 0, dot = 0xE6FFFFFF.toInt(), dotX = 0.28f, dotY = 0.22f)),
+            decor = listOf(bar),
+        )))
+    }
+
     /** Deck layers, a glow and every frame style. */
     @Test
     fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->

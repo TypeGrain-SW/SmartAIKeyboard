@@ -30,6 +30,8 @@ internal class DecorPainter(look: CapLook, private val outline: KeyOutline, priv
             })
             // A caption is text, drawn on its own (see draw).
             is KeyDecor.Caption -> Layer(fill(0)) to Layer(fill(0))
+            // Its glow (a shader made in build, so an opaque paint) under the bar.
+            is KeyDecor.LightBar -> Layer(fill(0xFF000000.toInt())) to Layer(fill(d.ink))
         }
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -82,6 +84,7 @@ internal class DecorPainter(look: CapLook, private val outline: KeyOutline, priv
                     b.paint.strokeWidth = it
                 }
                 is KeyDecor.Caption -> text.textSize = h * d.size
+                is KeyDecor.LightBar -> LightBars.build(d, w, h, density, a.path, a.paint, b.path)
             }
         }
     }

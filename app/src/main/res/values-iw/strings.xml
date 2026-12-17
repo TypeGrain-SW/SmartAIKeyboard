@@ -403,6 +403,12 @@
     <string name="skin_industrial">תעשייתי</string>
     <string name="skin_caption_shift">שיפט</string>
     <string name="skin_caption_symbols">סמלים</string>
+    <string name="skin_tw_mint_chrome">מנטה וכרום</string>
+    <string name="skin_tw_vintage">אגוז ופליז</string>
+    <string name="skin_tw_black_chrome">כרום שחור</string>
+    <string name="skin_bubble_pastel">בועות פסטל</string>
+    <string name="skin_bubble_soap">בועות סבון</string>
+    <string name="skin_bubble_sculpted">שורות מפוסלות</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>

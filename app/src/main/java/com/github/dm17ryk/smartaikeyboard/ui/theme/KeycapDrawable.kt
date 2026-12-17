@@ -16,9 +16,11 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlintPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
@@ -81,6 +83,15 @@ class KeycapDrawable(
     /** A skin's decorations on the face (#494), kept inside its outline. */
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
+    private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
+
+    /** A skin's light pooling on the plate under a rimmed key's foot ([CapEffect.Halo.pool]); 0 for none. */
+    private val roundPool: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.takeIf { it.pool }?.color ?: 0
+
+    /** A skin's glints on a rimmed key's face (#494). */
+    private val roundGlint: GlintPainter? = look?.takeIf { shape.rimmed }?.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
 
     /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
     @VisibleForTesting
@@ -376,6 +387,7 @@ class KeycapDrawable(
         // their bottom corners are the same curve as the cap's (a shorter rect would get its radii scaled down).
         rect.set(cap.left + density, cap.top, cap.right - density, foot + SHADOW_DP * density)
         canvas.drawRoundRect(rect, r, r, fill)
+        drawPool(canvas)
 
         // The wall, then the rim, in the chosen metal and finish (#435).
         rect.set(cap.left, cap.top, cap.right, foot)
@@ -388,6 +400,7 @@ class KeycapDrawable(
         drawSurface(canvas, fr)
         decor?.draw(canvas, face, fr)
         if (shape.surface == Surface.GLASS && !palette.glass) drawGlass(canvas)
+        roundGlint?.draw(canvas, face)
         drawReflections(canvas, fr)
         lip.strokeWidth = density
         lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
@@ -396,19 +409,12 @@ class KeycapDrawable(
         drawLed(canvas)
     }
 
-    /** The key light spilling onto the plate around the foot of a rimmed key. */
+    /** The key light (or, while it is dark, a skin's light, #494) spilling onto the plate around the foot of a rimmed key. */
     private fun drawHalo(canvas: Canvas, r: Float) {
-        val a = light ushr 24
+        val glow = if (light ushr 24 != 0) light else roundLight
+        val a = glow ushr 24
         if (a == 0) return
-        val rgb = light and 0x00FFFFFF
-        if (rgb != haloRgb) {
-            // A unit circle at full strength, built once per colour; the paint's alpha carries the intensity
-            // and the canvas scales it to the key on each draw.
-            haloRgb = rgb
-            haloPaint.shader = RadialGradient(0f, 0f, 1f,
-                intArrayOf(rgb or (0xCC shl 24), rgb or (0x59 shl 24), rgb),
-                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
-        }
+        haloShader(glow and 0x00FFFFFF)
         haloPaint.alpha = a
         val b = bounds
         val cx = cap.centerX()
@@ -424,6 +430,45 @@ class KeycapDrawable(
         canvas.drawCircle(0f, 0f, 1f, haloPaint)
         canvas.restore()
     }
+
+    /** The halo's glow in [rgb]: a unit circle at full strength, built once per colour; the paint's alpha carries the intensity. */
+    private fun haloShader(rgb: Int) {
+        if (rgb == haloRgb) return
+        haloRgb = rgb
+        haloPaint.shader = RadialGradient(0f, 0f, 1f,
+            intArrayOf(rgb or (0xCC shl 24), rgb or (0x59 shl 24), rgb),
+            floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+    }
+
+    /**
+     * A skin's light pooling on the plate right under a rimmed key's foot, over its shadow (#112): an oval as
+     * wide as the cap centred on the foot, fading out at the bottom of the key's cell; the wall hides its top half.
+     */
+    private fun drawPool(canvas: Canvas) {
+        val a = roundPool ushr 24
+        if (a == 0) return
+        val b = bounds
+        val cx = cap.centerX()
+        val rx = min(cap.width() / 2f * POOL_WIDTH, min(cx - b.left, b.right - cx))
+        val ry = b.bottom - foot
+        if (rx <= 0f || ry <= 0f) return
+        val paint = poolPaint ?: Paint(Paint.ANTI_ALIAS_FLAG).also { p ->
+            // Bright right under the foot, since only a thin band of plate shows below it.
+            val rgb = roundPool and 0x00FFFFFF
+            p.shader = RadialGradient(0f, 0f, 1f, intArrayOf(rgb or (0xFF shl 24), rgb or (0xB0 shl 24), rgb),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            poolPaint = p
+        }
+        paint.alpha = a
+        canvas.save()
+        canvas.translate(cx, foot)
+        canvas.scale(rx, ry)
+        canvas.drawCircle(0f, 0f, 1f, paint)
+        canvas.restore()
+    }
+
+    /** The light pool's paint, made on its first draw. */
+    private var poolPaint: Paint? = null
 
     /** A reflection on a glass dome: a soft bright crescent across the upper part of the face. */
     private fun drawGlass(canvas: Canvas) {
@@ -736,6 +781,8 @@ class KeycapDrawable(
         const val RIM_SHARE = 0.085f
         /** How far the light around a rimmed key reaches, in cap radii from its center. */
         const val HALO_REACH = 1.45f
+        /** How wide a skin's light pool under a rimmed key is, against the cap. */
+        const val POOL_WIDTH = 1.12f
         const val SQRT_HALF = 0.70710677f
         /** Walls and the skirt face the neighbour: they take this share of its reflection (more than the face's edge). */
         const val WALL_SHARE = 0.9f

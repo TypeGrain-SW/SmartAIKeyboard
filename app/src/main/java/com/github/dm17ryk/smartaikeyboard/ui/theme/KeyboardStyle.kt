@@ -192,7 +192,7 @@ data class KeyboardStyle(
         palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
         cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
         look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
-            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows)),
+            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
     )
 
     /**
