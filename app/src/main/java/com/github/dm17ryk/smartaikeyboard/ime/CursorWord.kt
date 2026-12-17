@@ -167,13 +167,14 @@ data class CursorWord(
 
         /** The character at [i] of [text] belongs to a word: a letter or mark, or a joiner between two. */
         private fun inWord(text: String, i: Int): Boolean {
-            val c = text[i]
-            // Half of a letter outside the basic plane (Deseret, Adlam): the pair's code point decides.
-            if (c.isSurrogate()) return wordCodePoint(text, i)
-            if (AutocorrectSession.isWordChar(c)) return true
-            return c in JOINERS && i > 0 && i < text.lastIndex &&
-                AutocorrectSession.isWordChar(text[i - 1]) && AutocorrectSession.isWordChar(text[i + 1])
+            if (letterOrMarkAt(text, i)) return true
+            return text[i] in JOINERS && i > 0 && i < text.lastIndex &&
+                letterOrMarkAt(text, i - 1) && letterOrMarkAt(text, i + 1)
         }
+
+        /** The char at [i] is a letter or mark, or half of one outside the basic plane (Deseret, Adlam). */
+        private fun letterOrMarkAt(text: String, i: Int): Boolean =
+            if (text[i].isSurrogate()) wordCodePoint(text, i) else AutocorrectSession.isWordChar(text[i])
 
         /** Whether the surrogate at [i] is half of a whole pair that is a letter or a mark. */
         private fun wordCodePoint(text: String, i: Int): Boolean {

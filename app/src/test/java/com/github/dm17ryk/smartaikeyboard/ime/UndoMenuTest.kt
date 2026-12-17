@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.ime.UndoItem.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class UndoMenuTest {
@@ -76,10 +77,30 @@ class UndoMenuTest {
     }
 
     @Test
+    fun wordOutsideTheBasicPlaneAtTheTextsEndsAndAcrossAJoiner() {
+        val word = "𐐨𐐩"
+        // The cursor at the very start and the very end of the text.
+        assertEquals(0 until word.length, menu(word, 0).target)
+        assertEquals(0 until word.length, menu(word, word.length).target)
+        // A hyphen or apostrophe between two such letters joins them, as between basic letters.
+        for (joined in listOf("𐐨-𐐩", "𞤢'𞤣")) {
+            assertEquals(2 until 2 + joined.length, menu("a $joined b", 5).target)
+        }
+        // A lone half of a pair is no letter: it ends the word.
+        assertEquals(0..1, menu("ab\uD801 c", 1).target)
+    }
+
+    @Test
     fun caseCycleSkipsLettersWithoutACapital() {
         // ª counts as lower case but has no capital: Case moves on to the next letter instead of changing nothing.
         assertEquals("ªBc", menu("ªbc", 0, 3).nextCase())
         assertEquals("ªBC", menu("ªBc", 0, 3).nextCase())
         assertEquals("ªbc", menu("ªBC", 0, 3).nextCase())
+        // ß and ǆ have a title case of their own.
+        assertEquals("Ssx", menu("ßx", 0, 2).nextCase())
+        assertEquals("ǅa", menu("ǆa", 0, 2).nextCase())
+        assertEquals("ǄA", menu("ǅa", 0, 2).nextCase())
+        // Nothing to cycle: no Case at all.
+        for (none in listOf("ĸ", "ª")) assertFalse(none, menu(none, 0, none.length).items.contains(CASE))
     }
 }

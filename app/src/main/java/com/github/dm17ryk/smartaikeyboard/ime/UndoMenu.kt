@@ -39,7 +39,8 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
         } else if (target != null) {
             add(UndoItem.SELECT_WORD)
         }
-        if (LetterCase.hasCase(text)) add(UndoItem.CASE)
+        // Only when Case changes something: a lone letter with no capital (ĸ) has nothing to cycle.
+        if (LetterCase.hasCase(text) && nextCase() != text) add(UndoItem.CASE)
         if (selected) {
             add(UndoItem.TRANSLATE)
             add(UndoItem.REWRITE)
