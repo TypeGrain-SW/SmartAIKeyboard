@@ -29,8 +29,12 @@ class NeuralSuggestions(
         val completions: Int = 2,
         /** Re-check (#495): weight of the model's evidence over the corrector's own context score. */
         val recheckWeight: Double = 0.75,
-        /** Re-check: how far the model's evidence must lead before the strip offers the other word. */
-        val recheckMargin: Double = 3.0,
+        /**
+         * Re-check: how far the model's evidence must lead before the strip offers the other word.
+         * NeuralEvalTest's sweep on 1000 sentences a language with one typo each (useful / on a right
+         * word per 1000 words), 3 -> 5: en 10.4/1.7 -> 7.6/0.6, ru 8.2/2.9 -> 5.4/1.4, he 40.9/7.4 -> 30.6/4.7.
+         */
+        val recheckMargin: Double = 5.0,
         /** Re-check: candidates per word. */
         val recheckCandidates: Int = 6,
         /** Re-check: an option scored this much below the committed word by the corrector is not tried. */
