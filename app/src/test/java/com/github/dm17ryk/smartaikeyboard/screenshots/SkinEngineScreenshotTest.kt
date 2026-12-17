@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
 import android.app.Activity
+import android.os.Looper
 import android.graphics.Color
 import android.util.TypedValue
 import android.view.Gravity
@@ -10,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -21,6 +23,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckGlow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLayer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FaceScanlines
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Facets
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyDecor
@@ -29,7 +33,10 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkKind
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkPlace
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.PressHatch
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins112
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SparkEdge
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -37,13 +44,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Robolectric
+import org.robolectric.Shadows
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 
 /**
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
- * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png` and
- * `engine_deck_frames.png`.
+ * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
+ * `engine_deck_frames.png` and, for #478 and #483, `engine_scifi.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,7 +66,9 @@ class SkinEngineScreenshotTest {
     /** Each outline on plain keys. */
     @Test
     fun outlines() = sheet("keyboard/skins/engine_outlines.png") { sheet ->
-        for (o in KeyOutline.entries) row(sheet, o.name, base.copy(outline = o))
+        // The outlines of #494 and #122; those of #478 and #483 are on engine_scifi.png, so this image stays as it was.
+        val sciFi = setOf(KeyOutline.ORB, KeyOutline.CUT, KeyOutline.NOTCHES)
+        for (o in KeyOutline.entries - sciFi) row(sheet, o.name, base.copy(outline = o))
     }
 
     /** The cap effects and decorations, on a few outlines. */
@@ -72,7 +83,7 @@ class SkinEngineScreenshotTest {
         row(sheet, "STRIPES + MARKS", base.copy(effects = KeyEffects(decor = listOf(
             KeyDecor.Stripes(setOf(KeyRole.SPACE), DecorArea.ENDS, 0.2f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
             KeyDecor.Stripes(setOf(KeyRole.ENTER), DecorArea.BOTTOM_BAND, 0.25f, ink = 0xFF111111.toInt(), ground = 0xFFFAC814.toInt()),
-            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries - MarkKind.CHEVRONS - MarkKind.CHEVRON, ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
+            KeyDecor.Marks(setOf(KeyRole.LETTER), MarkKind.entries.filter { it <= MarkKind.PLUS } - MarkKind.CHEVRONS - MarkKind.CHEVRON, ink = 0xFF8CB4FF.toInt(), sizeDp = 10f, place = MarkPlace.BOTTOM_END),
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.CHEVRONS), ink = 0xFFFF8C28.toInt(), sizeDp = 12f, place = MarkPlace.FLANKS),
         ))))
         row(sheet, "GLOSS + SHADE + INNER LINE", base.copy(effects = KeyEffects(caps = listOf(
@@ -147,7 +158,7 @@ class SkinEngineScreenshotTest {
     @Test
     fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->
         val density = sheet.resources.displayMetrics.density
-        for (f in FrameStyle.entries) {
+        for (f in FrameStyle.entries.filter { it <= FrameStyle.WAVY }) {
             val look = DeckLook(0xFF101826.toInt(), 0xFF080C14.toInt(), DeckTexture.NOISE, ink = 0xFF283C64.toInt(), scaleDp = 30f, amount = 0.8f,
                 seed = 5, layers = listOf(DeckLayer(DeckTexture.STARS, 0xFFE6F0FF.toInt(), scaleDp = 8f, amount = 0.7f, seed = 9)),
                 glow = DeckGlow(0x806E3CFF.toInt(),x = 0.7f, y = 0.3f, radius = 0.5f),
@@ -166,7 +177,7 @@ class SkinEngineScreenshotTest {
     @Test
     fun decks() = sheet("keyboard/skins/engine_decks.png") { sheet ->
         val density = sheet.resources.displayMetrics.density
-        for (t in DeckTexture.entries) {
+        for (t in DeckTexture.entries.filter { it <= DeckTexture.HEART_GRID }) {
             val look = DeckLook(0xFF20304A.toInt(), 0xFF101826.toInt(), t, ink = 0xFFB4C8F0.toInt(), scaleDp = 8f, amount = 0.6f, seed = 7)
             sheet.addView(TextView(sheet.context).apply {
                 text = t.name
@@ -178,7 +189,55 @@ class SkinEngineScreenshotTest {
         }
     }
 
-    private fun sheet(image: String, fill: (LinearLayout) -> Unit) {
+    /**
+     * The sci-fi and alien pieces (#478, #483): the orb, cut and notched outlines, sparks, a halo drawn under
+     * all the keys (over the gaps), facets, ring marks, scanlines and a pressed key's hatching, the HUD frame
+     * round the suggestion strip and the bubbles deck.
+     */
+    @Test
+    fun sciFi() = sheet("keyboard/skins/engine_scifi.png", settleMs = PRESS_SETTLE_MS) { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val red = 0xFFFF2E24.toInt()
+        val density = sheet.resources.displayMetrics.density
+        // The halo drawn by the deck under all the keys, past each key's cell onto the gaps and its neighbours.
+        val orb = flat.copy(outline = KeyOutline.ORB, effects = KeyEffects(caps = listOf(
+            CapEffect.Halo(0xDCFF2E24.toInt(), spreadDp = 6f, under = true), CapEffect.GlowOutline(red, widthDp = 1.3f, glowDp = 2f),
+            SparkEdge(0xC8FFBEAA.toInt()),
+        )))
+        val orbBox = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL }
+        sheet.addView(orbBox)
+        row(orbBox, "ORB + SPARKS + HALO UNDER", orb)
+        orbBox.background = DeckDrawable(DeckLook(base.theme.deck), density).withBed(haloBed(orb.effects), orbBox, density, orb.cornerRatio)
+        row(sheet, "CUT + FACETS", flat.copy(outline = KeyOutline.CUT, effects = KeyEffects(caps = listOf(
+            Facets(0xF03C60A0.toInt(), line = 0x2DC8EBFF), CapEffect.Rim(0xFFD7F0FF.toInt(), 0xFFD7F0FF.toInt(), 0xFFB4D2F0.toInt(), widthDp = 0.75f),
+        ))))
+        row(sheet, "NOTCHES + RING MARKS", flat.copy(outline = KeyOutline.NOTCHES, effects = KeyEffects(
+            caps = listOf(CapEffect.GlowOutline(0xFFFFC446.toInt(), widthDp = 0.8f, glowDp = 1.1f)),
+            decor = listOf(KeyDecor.Marks(KeyRole.ALL, listOf(MarkKind.RING), ink = 0xC878FFAA.toInt(), sizeDp = 4f, place = MarkPlace.CORNERS)),
+        )))
+        // The first key held down: its face lights up under the hatching.
+        val pressed = row(sheet, "SCANLINES + PRESSED HATCH", flat.copy(effects = KeyEffects(caps = listOf(
+            CapEffect.GlowOutline(0xFF46FF82.toInt(), widthDp = 1.1f, glowDp = 1.3f),
+            PressHatch(ground = 0xFF14643A.toInt(), ink = 0xC846FF82.toInt()),
+            FaceScanlines(0x46000000),
+        ))))
+        pressed.getChildAt(0).isPressed = true
+        sheet.addView(SuggestionStripView(sheet.context).apply {
+            applyTheme(Themes.GRAPHITE, DeckFrame(FrameStyle.HUD, 0xE63CE1FF.toInt(), widthDp = 0.75f, insetDp = 3f, glowDp = 2f))
+            show(listOf(SuggestionStripView.Item("hello"), SuggestionStripView.Item("help", highlighted = true), SuggestionStripView.Item("helmet")))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, (44 * density).toInt()))
+        val bubbles = DeckLook(0xFF12061C.toInt(), 0xFF040C12.toInt(), DeckTexture.BUBBLES, ink = 0xFF78FFC8.toInt(), scaleDp = 15f, amount = 0.4f, seed = 3,
+            frame = DeckFrame(FrameStyle.HUD, 0xFF39E6FF.toInt(), widthDp = 1f, insetDp = 4f, glowDp = 2f))
+        sheet.addView(TextView(sheet.context).apply {
+            text = "BUBBLES + HUD"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(32, 24, 32, 8)
+            background = DeckDrawable(bubbles, density)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, (120 * density).toInt()))
+    }
+
+    private fun sheet(image: String, settleMs: Long = 0L, fill: (LinearLayout) -> Unit) {
         applyScreen(Device.PHONE, Look.DARK)
         Robolectric.buildActivity(Activity::class.java).use { controller ->
             val activity = controller.setup().get()
@@ -186,13 +245,15 @@ class SkinEngineScreenshotTest {
             activity.setContentView(FrameLayout(activity).apply { addView(sheet, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
             fill(sheet)
             idle()
+            // A pressed key's animation, run to its end.
+            if (settleMs > 0L) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(settleMs))
             sheet.captureRoboImage(image, screenshotOptions)
         }
         idle()
     }
 
     /** A labelled row: three letters, a wide space bar and Enter, as [style] draws them. */
-    private fun row(sheet: LinearLayout, label: String, style: KeyboardStyle) {
+    private fun row(sheet: LinearLayout, label: String, style: KeyboardStyle): LinearLayout {
         val ctx = sheet.context
         val density = ctx.resources.displayMetrics.density
         val t = style.theme
@@ -217,5 +278,11 @@ class SkinEngineScreenshotTest {
         key("space", KeyRole.SPACE, 3f)
         key("↵", KeyRole.ENTER, 1.4f)
         sheet.addView(keys)
+        return keys
+    }
+
+    private companion object {
+        /** Longer than a key's press animation. */
+        const val PRESS_SETTLE_MS = 300L
     }
 }

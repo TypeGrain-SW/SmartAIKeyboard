@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -110,6 +111,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val glint = look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
     /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
+    /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
+    private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
     private val spot = look.cap<CapEffect.Spot>()
     /** A spot's light as a circle of radius 1, laid on the face by the canvas (#479). */
     private val spotPaint = spot?.let { s ->
@@ -147,14 +150,36 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     val ownEdge: Boolean get() = glow != null || rim != null || bevel != null
 
     /** The room the halo glows in round the key, in px: the cap is drawn that much inside its bounds. */
-    val haloPx: Int get() = halo?.let { ceil(it.spreadDp * density).toInt() } ?: 0
+    val haloPx: Int get() = halo?.takeUnless { it.under }?.let { ceil(it.spreadDp * density).toInt() } ?: 0
+
+    /** Whether the deck draws this key's halo under all the keys ([CapEffect.Halo.under]). */
+    val haloUnder: Boolean get() = halo?.under == true
+
+    /** A halo drawn under the keys: a near, bright light and a wide, soft one, both only outside the outline. */
+    private val underNear = halo?.takeIf { it.under }?.let { blurredOut(it.color, it.spreadDp * NEAR_SHARE) }
+    private val underWide = halo?.takeIf { it.under }?.let { blurredOut(it.color, it.spreadDp) }
+
+    private fun blurredOut(color: Int, dp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        maskFilter = BlurMaskFilter((dp * density).coerceAtLeast(1f), BlurMaskFilter.Blur.OUTER)
+    }
 
     /** [color] at this cap's [alpha]. */
     fun faded(color: Int): Int = if (clear == null) color else ColorUtils.setAlphaComponent(color, ((color ushr 24) * alpha).toInt())
 
-    /** Behind the whole key ([key], its side's outline): a soft light round it. */
+    /**
+     * Under all the keys, drawn by the deck into its own image (a software canvas, which blurs): this key's
+     * halo round [key], its side's outline at rest, spreading past the key's cell (#478).
+     */
+    fun drawHaloUnder(canvas: Canvas, key: Path) {
+        val wide = underWide ?: return
+        canvas.drawPath(key, wide)
+        underNear?.let { canvas.drawPath(key, it) }
+    }
+
+    /** Behind the whole key ([key], its side's outline): a soft light round it, inside the key's cell. */
     fun drawBehind(canvas: Canvas, key: Path) {
-        val h = halo ?: return
+        val h = halo?.takeUnless { it.under } ?: return
         val a = h.color ushr 24
         for (i in HALO_STEPS downTo 1) {
             stroke.strokeWidth = h.spreadDp * density * 2f * i / HALO_STEPS
@@ -173,8 +198,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         }
     }
 
-    /** On the face, after its shading and before the decorations: the shaded face and the soap film. */
-    fun drawFace(canvas: Canvas, face: Path, box: RectF) {
+    /**
+     * On the face, after its shading and before the decorations: the facets and a pressed key's hatching
+     * ([press] 0..1), the shaded face and the soap film.
+     */
+    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f) {
+        extras?.drawFace(canvas, face, box, press)
         if (shade == null && film == null) return
         build(face, box)
         local.setTranslate(box.left, box.top)
@@ -252,6 +281,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             canvas.restore()
         }
         glint?.draw(canvas, box)
+        extras?.drawOver(canvas, face, box)
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {
@@ -313,6 +343,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         const val GLOW_ALPHA = 0.16f
         const val HALO_STEPS = 4
         const val HALO_ALPHA = 0.22f
+        /** A halo under the keys: its near light's blur as a share of its spread. */
+        const val NEAR_SHARE = 0.35f
         const val GLOSS = 0x5CFFFFFF
         const val GLOSS_SHARE = 0.5f
         const val UNDER_SHARE = 0.6f

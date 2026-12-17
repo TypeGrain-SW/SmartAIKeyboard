@@ -66,7 +66,8 @@ class GlyphSkeletonsTest {
     fun `every style draws every letter of the asset`() {
         val empty = mutableListOf<String>()
         for ((letter, sk) in asset) {
-            for (style in LetterStyle.entries - LetterStyle.NORMAL) {
+            // The ring glyphs (#483) are made up for letters only, not drawn from a centre line: see RingGlyphsTest.
+            for (style in LetterStyle.entries - LetterStyle.NORMAL - LetterStyle.RINGS) {
                 val shape = LetterShapes.of(sk, style, letter)
                 assertNotNull("$letter $style", shape)
                 if (shape!!.fills.isEmpty() && shape.discs.isEmpty() && shape.lines.isEmpty()) empty += "$letter $style"

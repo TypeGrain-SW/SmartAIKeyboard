@@ -19,7 +19,12 @@ enum class LetterStyle(@StringRes val label: Int) {
     /** Thin traces with round pads at the ends, like a circuit board. */
     CIRCUIT(R.string.letters_circuit),
     /** Soft wavy strokes of varying width. */
-    ORGANIC(R.string.letters_organic);
+    ORGANIC(R.string.letters_organic),
+    /**
+     * Our own made-up glyphs (#483): each letter a ring of marks of its own, the real letter small in the
+     * key's corner (see [com.github.dm17ryk.smartaikeyboard.ui.letters.RingGlyphs]). Needs no centre line.
+     */
+    RINGS(R.string.letters_rings);
 
     companion object {
         /** Unknown or missing (saved before #487, or by a newer version): the normal letters. */

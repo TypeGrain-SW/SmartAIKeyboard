@@ -20,6 +20,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -83,7 +85,8 @@ internal class SkinGallery(private val host: SettingsHost) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(ctx.dp(6), ctx.dp(8), ctx.dp(6), ctx.dp(8))
-            background = skin.deck?.let { DeckDrawable(it, density) } ?: android.graphics.drawable.ColorDrawable(t.deck)
+            background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
+                ?: android.graphics.drawable.ColorDrawable(t.deck)
             // The keys are only a sample: the card's description speaks for them.
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }

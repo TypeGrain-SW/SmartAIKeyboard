@@ -393,6 +393,7 @@
     <string name="letters_block">Блок</string>
     <string name="letters_circuit">Схема</string>
     <string name="letters_organic">Органика</string>
+    <string name="letters_rings">Глифы</string>
     <string name="skins_heading">Скины</string>
     <string name="skins_note">Скин задаёт сразу цвета, форму клавиш, украшения, фон и буквы. Любую часть потом можно поменять.</string>
     <string name="skins_decor">Украшения клавиш</string>
@@ -400,6 +401,12 @@
     <string name="skin_space_mission">Космическая миссия</string>
     <string name="skin_hazard_lab">Опасная лаборатория</string>
     <string name="skin_industrial">Индустриальный</string>
+    <string name="skin_holo_hud">Голограмма</string>
+    <string name="skin_laser">Лазер</string>
+    <string name="skin_phosphor">Фосфорный терминал</string>
+    <string name="skin_alien_crystal">Кристаллы</string>
+    <string name="skin_alien_glyphs">Инопланетные глифы</string>
+    <string name="skin_alien_membrane">Биомембрана</string>
     <string name="skin_smoked_amber">Дымчатое стекло</string>
     <string name="skin_pink_crystal">Розовый кристалл</string>
     <string name="skin_teal_jelly">Бирюзовое желе</string>

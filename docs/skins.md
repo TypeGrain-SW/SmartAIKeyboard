@@ -11,13 +11,13 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Colors per key | `KeyboardTheme.roles`, `Spread.SCATTER` | a palette per `KeyRole` (letter, digit, punct, space, shift, delete, mode, emoji, enter); letters in mixed colors scattered over the rows |
 | Shape | `Skin.shape`, `Skin.corner` | any `KeyShape`, with the mockup's own corner (a share of the shorter side) |
 | Sculpted rows | `Skin.sculpt`, `CapSculpt` | each row its own cap: side, room above the face and lip, as shares of the key height |
-| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, oval with a pill space bar (`OVAL_PILL`), blob and the others |
-| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film, turned per key with `perKey`, fading inward over `edgeDp` with `fade`), `FaceShade` (face lighter at the top), `Spot` (a soft spot of light low on the cap), `Glint` (a bubble's arc of light and dot) |
+| Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, oval with a pill space bar (`OVAL_PILL`), blob and the others; orb (a circle, an oval on wide keys), cut (crystal facets) and notches, each key its own |
+| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo` (in the key's cell, or `under` all the keys: blurred, over the gaps and the keys next to it, the cap at full size), `InnerLine`, `Iridescent` (soap film, turned per key with `perKey`, fading inward over `edgeDp` with `fade`), `FaceShade` (face lighter at the top), `Spot` (a soft spot of light low on the cap), `Glint` (a bubble's arc of light and dot), `SparkEdge` (a laser's sparks along the outline), `Facets` (a crystal lit from the top left), `FaceScanlines`, `PressHatch` (a pressed key lights up under hatching); `KeyEffects.legendGlow` (neon legends, or a drop shadow) |
 | Round keys | `KeyShape.TYPEWRITER`, `ANTIQUE` | their own rim, wall and glass dome in the theme's `Metal`; of the cap effects they take only `Halo` (the light on the plate round the key) and `Glint`; a light under them is the deck's `bed` |
-| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus; in a corner, splashed at the corners, at the ends, round the label in pairs (outer larger with `FLANK_PAIRS_OUT`); on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated), `LightBar` (a glowing strip across the key) |
-| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, heart grid, glitter, brushed, wood, parchment), more `layers`, a `glow`, a `frame` (line, chamfer, notched, brackets, wavy) and a `bed` |
-| Under the keys | `DeckLook.bed`, `KeyBed` | drawn by the deck where the keys are (`KeyBedDrawable`, redrawn only when they move): a blurred light that spills past each key onto the deck and the keys next to it and shows through clear caps, with a hot core; an outer glow from under flat keys; the switch seen through a clear cap |
-| Strip | `KeyboardTheme.stripText`, `stripDivider` | the suggestion text and divider colors |
+| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, ring; in a corner, splashed at the corners, at the ends, round the label in pairs (outer larger with `FLANK_PAIRS_OUT`); on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated), `LightBar` (a glowing strip across the key) |
+| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, heart grid, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow`, a `frame` (line, chamfer, notched, brackets, wavy, HUD), which can tint a plate inside it (`fill`) and keep room round the keys (`marginDp`) so it shows, and a `bed` |
+| Under the keys | `DeckLook.bed`, `KeyBed` | drawn by the deck where the keys are (`KeyBedDrawable`, redrawn only when they move or change): a blurred light that spills past each key onto the deck and the keys next to it and shows through clear caps, with a hot core; an outer glow from under flat keys; the switch seen through a clear cap; the keys' own halos marked `under` (an empty bed is made for them, with or without a deck): the one way for a glow to spread past a key's cell, drawn before any key so no key paints over another's glow |
+| Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
 
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
@@ -28,10 +28,10 @@ none of the new paths, and all non-skin screenshots stay the same.
 | Mockups | Covered | Not yet |
 |---|---|---|
 | #480 Space mission, Hazard lab, Industrial | all: built | the mockups' soft drop shadow is the cap's side |
-| #478 Hologram HUD, Laser, Phosphor | glow outline, translucency, scanlines/grid deck, HUD frame (notched, brackets), strip colors | a frame round the strip alone |
+| #478 Hologram HUD, Laser, Phosphor | all: built (orb outline, sparks, wide halos, legend glow, HUD strip frame, framed decks with room round the keys, scanlines and hatching on the keys) | the pixel-style letters (a thin monospace stands in) and a dark legend on the pressed phosphor key; the gaps between keys are narrower than the mockups', so the halos meet in them |
 | #479 Smoked amber, Teal jelly, Pink crystal | all: built (translucent caps, light and switches under the keys, spot of light, wavy frame, circuit deck) | frosted blur behind the caps; the legends' soft glow |
 | #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
-| #483 Alien membrane, crystal, glyphs | blob outline, glow outline, cloud deck with layers and glow, wavy frame | a script of made-up glyphs (needs our own font) |
+| #483 Alien membrane, crystal, glyphs | all: built (cut and notched outlines, facets, ring marks, bubbles deck, the `RINGS` glyph script) | the membrane's and glyphs' soft drop shadow |
 | #484 Parchment, Carved stone, Elven calligraphy | parchment and noise decks, bevel, inner line, serif font | Palatino-like serif and calligraphic script: EB Garamond and Marck Script (both OFL, Latin and Cyrillic) are to be added to the downloadable fonts |
 | #112 Typewriter: black chrome, mint chrome, vintage | all: built. Round keys in chrome or gold rims, the light on the plate round each key (`Halo`) and a wide soft band of it under each row (the deck's `bed`), the dome's glint, the space bar's light strip, brushed and wood decks | |
 | #122 Pastel bubbles, Sculpted, Soap | all: built. Scattered pastels with gloss, a face deepening downward and bevel, oval soap bubbles with a jelly-candy body (a fading per-key film from the rim inward, a sheen, a rim, a bold highlight arc and a soft glow), rows that tilt (`CapSculpt` of the mockup's profile) | the mockups' frosted blur behind a soap bubble and the soft glow round its legend; Pastel and Sculpted Enter take a dark legend (the mockups' white is 2.3:1) |
@@ -50,13 +50,13 @@ Hebrew from the system fallback):
 |---|---|
 | condensed technical sans (Hazard lab, HUD) | Oswald (downloaded) |
 | plain bold sans (Space mission, Industrial) | Sans |
-| programmer's monospace (Phosphor, Blueprint) | JetBrains Mono |
+| programmer's monospace (Blueprint) | JetBrains Mono |
 | bold typewriter monospace (Typewriter) | Cousine |
 | book serif (Walnut and brass) | PT Serif |
 | old-style book serif (Parchment, Carved stone) | EB Garamond (to add) |
 | calligraphic script (Elven calligraphy) | Marck Script (to add) |
 | soft rounded sans (Bubbles, Candy) | Nunito |
-| pixel font | Press Start 2P |
+| thin terminal monospace (Phosphor) | Cousine (downloaded; Press Start 2P is too heavy at key size) |
 
 The skin screenshots put the font file from `app/src/test/resources/skin_fonts/` on the test phone, so they
 show the skin's real font (see NOTICE for its license).
@@ -77,4 +77,4 @@ show the skin's real font (see NOTICE for its license).
    downloadable font, add its file and license text to `app/src/test/resources/skin_fonts/` and NOTICE.
 6. Put the mockup and the golden side by side and check the colors, marks and font.
 7. A look the engine cannot draw is a new `CapEffect`, `KeyDecor`, `MarkKind` or `DeckTexture` entry: add
-   it to `SkinEngineScreenshotTest` too.
+   it to `SkinEngineScreenshotTest` too, on a sheet of its own (the older sheets keep the entries they had, so their images do not change).

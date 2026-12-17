@@ -394,6 +394,7 @@
     <string name="letters_block">בלוק</string>
     <string name="letters_circuit">מעגל</string>
     <string name="letters_organic">אורגני</string>
+    <string name="letters_rings">גליפים</string>
     <string name="skins_heading">סקינים</string>
     <string name="skins_note">סקין קובע בבת אחת את הצבעים, צורת המקשים, הקישוטים, הרקע והאותיות. אפשר לשנות כל אחד מהם אחר כך.</string>
     <string name="skins_decor">קישוטי מקשים</string>
@@ -401,6 +402,12 @@
     <string name="skin_space_mission">משימת חלל</string>
     <string name="skin_hazard_lab">מעבדה מסוכנת</string>
     <string name="skin_industrial">תעשייתי</string>
+    <string name="skin_holo_hud">הולוגרמה</string>
+    <string name="skin_laser">לייזר</string>
+    <string name="skin_phosphor">מסוף זרחני</string>
+    <string name="skin_alien_crystal">גבישים</string>
+    <string name="skin_alien_glyphs">גליפים חייזריים</string>
+    <string name="skin_alien_membrane">ביו־קרום</string>
     <string name="skin_smoked_amber">זכוכית מעושנת</string>
     <string name="skin_pink_crystal">קריסטל ורוד</string>
     <string name="skin_teal_jelly">ג׳לי טורקיז</string>

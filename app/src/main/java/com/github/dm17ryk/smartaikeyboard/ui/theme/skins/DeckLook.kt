@@ -25,6 +25,8 @@ data class DeckLook(
     val glow: DeckGlow? = null,
     val frame: DeckFrame? = null,
     val bed: KeyBed? = null,
+    /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
+    val stripFrame: DeckFrame? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)
@@ -57,11 +59,15 @@ enum class FrameStyle {
     BRACKETS,
     /** A gently waving line, as a living membrane's edge. */
     WAVY,
+    /** A faint chamfered line with ruler ticks along its bottom and bright corner brackets: a HUD readout (#478). */
+    HUD,
 }
 
 /**
  * A line of [color] round the deck, [insetDp] in from its edge and [widthDp] wide, glowing [glowDp] out when
- * more than 0: a screen's or a panel's frame.
+ * more than 0: a screen's or a panel's frame. [fill] (ARGB, 0 for none) tints the deck inside a closed frame,
+ * a lighter plate in its housing (#478); [marginDp] is room kept between the deck's edge and the keys, so the
+ * frame shows round them instead of behind them.
  */
 data class DeckFrame(
     val style: FrameStyle,
@@ -69,6 +75,8 @@ data class DeckFrame(
     val widthDp: Float = 1.5f,
     val insetDp: Float = 4f,
     val glowDp: Float = 0f,
+    val fill: Int = 0,
+    val marginDp: Int = 0,
 )
 
 /**
@@ -290,6 +298,11 @@ enum class DeckTexture {
                 row++
             }
         }
+    },
+
+    /** Thin rings of [DeckLook.ink] up to [DeckLook.scaleDp] across, scattered by the seed: bubbles in a membrane (#483). */
+    BUBBLES {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = DeckExtras.bubbles(px, w, h, look, scalePx)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

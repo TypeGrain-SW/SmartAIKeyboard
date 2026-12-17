@@ -41,6 +41,15 @@ data class KeyBed(
     val switchDropDp: Float = 0f,
 )
 
+/**
+ * What [deck] shows under the keys of a style with [effects]: its own [DeckLook.bed], or an empty one when a
+ * halo of the keys is drawn under them ([CapEffect.Halo.under], #478); null for none.
+ */
+fun bedUnder(deck: DeckLook, effects: KeyEffects): KeyBed? = deck.bed ?: haloBed(effects)
+
+/** An empty bed, only for the halos of keys with [effects] drawn under them ([CapEffect.Halo.under]); null for none. */
+fun haloBed(effects: KeyEffects): KeyBed? = KeyBed().takeIf { effects.caps.any { it is CapEffect.Halo && it.under } }
+
 /** This deck with [bed] under the keys in [keys] (see [KeyBedDrawable]); the deck alone without one. */
 fun Drawable.withBed(bed: KeyBed?, keys: ViewGroup, density: Float, corner: Float): Drawable =
     bed?.let { KeyBedDrawable(this, it, keys, density, corner) } ?: this
@@ -57,7 +66,14 @@ class KeyBedDrawable(
     private val keys: ViewGroup,
     private val density: Float,
     private val corner: Float,
-) : Drawable() {
+) : Drawable(), Drawable.Callback {
+    // A background that redraws itself (a picture that loads later) redraws the whole.
+    init { deck.callback = this }
+
+    override fun invalidateDrawable(who: Drawable) = invalidateSelf()
+    override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) = scheduleSelf(what, `when`)
+    override fun unscheduleDrawable(who: Drawable, what: Runnable) = unscheduleSelf(what)
+
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var image: Bitmap? = null
     /** The keys found on this draw (left, top, right, bottom of each, in [keys]) and their keycaps. */
@@ -85,13 +101,19 @@ class KeyBedDrawable(
         if (image == null || !sameKeys()) {
             image = render(b.width(), b.height())
             drawnFor = where.copyOf(caps.size * 4)
+            drawnCaps.clear()
+            drawnCaps.addAll(caps)
         }
         image?.let { canvas.drawBitmap(it, b.left.toFloat(), b.top.toFloat(), paint) }
     }
 
+    /** The keycaps the image was drawn for: a new page's keys in the same places (with other halos) draw it again. */
+    private val drawnCaps = ArrayList<KeycapDrawable>()
+
     private fun sameKeys(): Boolean {
         if (drawnFor.size != caps.size * 4) return false
         for (i in drawnFor.indices) if (drawnFor[i] != where[i]) return false
+        for (i in caps.indices) if (caps[i] !== drawnCaps[i]) return false
         return true
     }
 
@@ -126,6 +148,11 @@ class KeyBedDrawable(
         val box = RectF()
         caps.forEachIndexed { i, cap ->
             box.set(where[4 * i], where[4 * i + 1], where[4 * i + 2], where[4 * i + 3])
+            // A halo of the key's own, under everything else here (#478).
+            c.save()
+            c.translate(box.left, box.top)
+            cap.drawHaloUnder(c, box.width().toInt(), box.height().toInt())
+            c.restore()
             if (bed.switchInk ushr 24 != 0) switch(c, box, stroke)
             if (bed.light ushr 24 == 0) return@forEachIndexed
             cap.restingFaceIn(box.width().toInt(), box.height().toInt(), face)

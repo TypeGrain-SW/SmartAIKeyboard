@@ -42,6 +42,8 @@ class LetterPaths(val fill: Path, val lines: Path?, val lineWidth: Float) {
             cache.get(key)?.let { return it }
             val shapeKey = "${style.name}|$letter"
             val shape = shapes.get(shapeKey) ?: run {
+                // The ring glyphs are made up, not drawn from the letter's centre line.
+                if (style == LetterStyle.RINGS) return@run RingGlyphs.shape(letter)?.also { shapes.put(shapeKey, it) } ?: return null
                 val skeleton = GlyphSkeletons.of(context, letter) ?: return null
                 LetterShapes.of(skeleton, style, letter)?.also { shapes.put(shapeKey, it) } ?: return null
             }

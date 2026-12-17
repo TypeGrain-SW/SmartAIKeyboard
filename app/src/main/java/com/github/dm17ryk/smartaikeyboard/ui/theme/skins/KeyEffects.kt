@@ -7,7 +7,12 @@ import androidx.annotation.StringRes
  * once per key size (see [com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable]). [caps] change
  * how the whole cap is drawn; [decor] is drawn on the face, under the legend.
  */
-data class KeyEffects(val caps: List<CapEffect> = emptyList(), val decor: List<KeyDecor> = emptyList()) {
+data class KeyEffects(
+    val caps: List<CapEffect> = emptyList(),
+    val decor: List<KeyDecor> = emptyList(),
+    /** A glow round the legends when the backlight gives them none (#478): neon and laser light. */
+    val legendGlow: LegendGlow? = null,
+) {
     /** The cap effects that apply to a key of [role]. */
     fun capsFor(role: KeyRole): List<CapEffect> = caps.filter { role in it.roles }
 
@@ -17,12 +22,15 @@ data class KeyEffects(val caps: List<CapEffect> = emptyList(), val decor: List<K
     /** The small word a key of [role] carries under its legend (see [KeyDecor.Caption]); null for none. */
     fun captionFor(role: KeyRole): KeyDecor.Caption? = decor.firstOrNull { it is KeyDecor.Caption && role in it.roles } as KeyDecor.Caption?
 
-    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty()
+    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null
 
     companion object {
         val NONE = KeyEffects()
     }
 }
+
+/** A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark). */
+data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f)
 
 /**
  * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical
@@ -86,13 +94,17 @@ sealed interface CapEffect {
     ) : CapEffect
 
     /**
-     * A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. On a round
-     * (typewriter) key it is the light on the plate round its foot, as the key light draws it.
+     * A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. By default it
+     * glows inside the key's own cell (the cap is drawn that much smaller). [under] draws it instead with the
+     * deck, under all the keys at once (see [KeyBedDrawable]): blurred, as wide as it likes, over the gaps and
+     * under the keys next to it, and the cap keeps its full size (#478). On a round (typewriter) key it is the
+     * light on the plate round its foot, as the key light draws it.
      */
     data class Halo(
         val color: Int,
         val spreadDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val under: Boolean = false,
     ) : CapEffect
 
     /** A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. */
@@ -173,7 +185,11 @@ enum class DecorArea {
 }
 
 /** A small mark drawn on a key. */
-enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS }
+enum class MarkKind {
+    STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS,
+    /** A thin ring: a bubble in a membrane (#483). */
+    RING,
+}
 
 /** Where marks go on the face. */
 enum class MarkPlace {
