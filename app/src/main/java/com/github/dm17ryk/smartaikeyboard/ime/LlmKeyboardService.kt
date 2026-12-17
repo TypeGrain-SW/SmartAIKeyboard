@@ -642,6 +642,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        strip?.dismissList()
         windowShown = false // the next show opens the keyboard again, with its entrance
         cursorWord = null
         session.reset() // the word being typed stays as typed and joins the journal
@@ -1156,7 +1157,10 @@ class LlmKeyboardService : InputMethodService() {
     private fun applyStyle(style: KeyboardStyle) {
         dyn.style = style
         inputRoot?.setBackgroundColor(style.theme.deck)
-        strip?.applyTheme(style.theme, style.deck?.stripFrame)
+        strip?.applyTheme(
+            style.theme, style.deck?.stripFrame, style.longPressMs,
+            textScale = style.legendPct / 100f * KeyboardSize.legendScale(style),
+        )
         toolbar?.applyTheme(style.theme)
         emojiPanel?.applyTheme(style.theme, style)
         stylePanel?.applyTheme(style.theme, style)
@@ -1267,6 +1271,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        strip?.dismissList()
         if (finishingInput) { takeFieldSnapshot(); logFieldText("finish") }
         super.onFinishInputView(finishingInput)
     }
@@ -2515,17 +2520,25 @@ class LlmKeyboardService : InputMethodService() {
         val auto = session.correctionOnSpace(result)
         // Space commits the word in one alphabet when it was typed in two (#245).
         val onSpace = auto ?: result.typed
-        val others = result.suggestions.map { it.text }.filter { it != onSpace && it != word }
+        val others = result.suggestions.map { it.text }.filter { it != onSpace && it != word }.iterator()
         val empty = SuggestionStripView.Item("", "")
+        fun nextWord() = if (others.hasNext()) SuggestionStripView.Item(others.next()) else empty
         val left = if (auto != null) {
             SuggestionStripView.Item(word, label = "\u00AB$word\u00BB")
         } else {
-            others.getOrNull(0)?.let { SuggestionStripView.Item(it) } ?: empty
+            nextWord()
         }
-        val right = phrase?.let { SuggestionStripView.Item(it, phrase = true) }
-            ?: others.getOrNull(if (auto != null) 0 else 1)?.let { SuggestionStripView.Item(it) } ?: empty
+        val right = phrase?.let { SuggestionStripView.Item(it, phrase = true) } ?: nextWord()
         val middle = SuggestionStripView.Item(onSpace, highlighted = auto != null)
-        strip?.show(listOf(left, middle, right))
+        // Space's choice leads the strip (#511). Keep the other slots (including a phrase),
+        // then the remaining results in the order the corrector supplied them.
+        val ranked = buildList {
+            add(middle)
+            add(left)
+            add(right)
+            while (others.hasNext()) add(nextWord())
+        }
+        strip?.show(listOf(left, middle, right), ranked)
         suggestionsWord = word
         logStrip(word, listOf(left.text, middle.text, right.text), auto, phrase)
     }
@@ -2596,7 +2609,8 @@ class LlmKeyboardService : InputMethodService() {
         }
         s.showEmoji(null)
         toolbar?.showEmoji(null)
-        s.show(items)
+        val extra = offer.extra.map { SuggestionStripView.Item(it, atCursor = true) }
+        s.show(items, listOf(items[1], items[0], items[2]) + extra)
         toolbar?.setTyping(true)
         suggestionsWord = ""
         cursorWordShown = true
@@ -3398,6 +3412,7 @@ class LlmKeyboardService : InputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
             val menu = when {
+                strip?.listShowing == true -> BackCloses.SUGGESTIONS
                 (styleOpen || styleSearching) && stylePanel?.canGoBack == true -> BackCloses.STYLE_MENU
                 artOpen && artPanel?.canGoBack == true -> BackCloses.ART_MENU
                 else -> null
@@ -3416,6 +3431,7 @@ class LlmKeyboardService : InputMethodService() {
         if (keyCode == KeyEvent.KEYCODE_BACK && menu != null) {
             backCloses = null
             if (!event.isCanceled) when (menu) {
+                BackCloses.SUGGESTIONS -> strip?.dismissList()
                 BackCloses.STYLE_MENU -> stylePanel?.back()
                 BackCloses.ART_MENU -> artPanel?.back()
             }
@@ -3425,7 +3441,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** What the Back key's up closes, after its down was taken. */
-    private enum class BackCloses { STYLE_MENU, ART_MENU }
+    private enum class BackCloses { SUGGESTIONS, STYLE_MENU, ART_MENU }
 
     private inner class StyleHost : StylePanelController.Host {
         override val inputConnection get() = connection

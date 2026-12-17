@@ -244,7 +244,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 |---|---|---|---|---|---|---|
 | 1 | Autocorrect on/off + strength (Off/Moderate/Aggressive) | yes (3 levels) | on/off | have (Off/Gentle/Normal/Strong) | - | H |
 | 2 | Undo autocorrect on backspace | implicit | toggle | have | - | H |
-| 3 | Suggestion strip | toggle + size 4 steps | yes + compact mode | have (no toggle/size) | S | M |
+| 3 | Suggestion strip | toggle + size 4 steps | yes + compact mode | have, hold for full words (#511), no toggle/size | S | M |
 | 4 | Space after picked suggestion toggle | yes | auto space | have (#40, Typing > Automatic space) | - | M |
 | 5 | Quick prediction insert (space inserts middle prediction) | no | yes | missing | S | L |
 | 6 | Auto-capitalization | yes | yes | have | - | H |

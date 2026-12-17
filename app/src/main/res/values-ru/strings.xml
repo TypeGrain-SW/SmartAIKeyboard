@@ -73,6 +73,7 @@
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
+    <string name="show_full_suggestions">Показать подсказки целиком</string>
     <string name="toolbar_undo_desc">Отменить</string>
     <string name="toolbar_undo_none_desc">Отменить: нечего отменять</string>
     <string name="toolbar_redo_desc">Повторить</string>

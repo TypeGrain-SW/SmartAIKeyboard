@@ -2,12 +2,21 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Bundle
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 
 /**
  * Three suggestion slots above the keys. The highlighted slot is what the space key will commit.
@@ -47,9 +56,47 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     private var accent = ACCENT
     private var accentText = 0xFF000000.toInt()
     private var lastItems: List<Item> = emptyList()
+    private var rankedItems: List<Item> = emptyList()
+    private var theme = Themes.GRAPHITE
+    private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
+    private var textScale = 1f
+    private val popup = SuggestionPopup(this)
+    internal val listShowing get() = popup.showing
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var tracking = false
+    private var held = false
+    private val hold = Runnable {
+        if (tracking && popup.show(rankedItems, theme, textScale)) {
+            held = true
+            // End the ordinary slot tap. Its UP now belongs exclusively to the list.
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+    }
+
+    // Expose the named action on each spoken word, without enabling a second long-press timer.
+    private val listAction = object : AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            if (rankedItems.isNotEmpty() && (host === this@SuggestionStripView || host.isClickable)) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                    AccessibilityNodeInfo.ACTION_LONG_CLICK, context.getString(R.string.show_full_suggestions),
+                ))
+            }
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) popup.show(rankedItems, theme, textScale)
+            else super.performAccessibilityAction(host, action, args)
+    }
 
     init {
         orientation = HORIZONTAL
+        accessibilityDelegate = listAction
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(BACKGROUND)
         slots = (0 until SLOTS).map { i ->
@@ -62,6 +109,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+                accessibilityDelegate = listAction
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setPadding(dp(4), 0, dp(4), 0)
                 isFocusable = false
@@ -91,10 +139,16 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
 
     /** Colors from the keyboard theme: the strip sits on the keyboard deck, the space-bar pick is an accent pill. */
     fun applyTheme(
-        theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme,
+        theme: KeyboardTheme,
         /** A skin's frame round the strip (#478); null for none. */
         frame: com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame? = null,
+        longPressMs: Int = KeyboardStyle.DEFAULT_LONG_PRESS_MS,
+        textScale: Float = 1f,
     ) {
+        dismissList()
+        this.theme = theme
+        this.longPressMs = longPressMs
+        this.textScale = textScale
         if (frame == null) setBackgroundColor(theme.deck)
         else background = com.github.dm17ryk.smartaikeyboard.ui.theme.skins.StripFrameDrawable(theme.deck, frame, resources.displayMetrics.density)
         text = theme.stripText
@@ -105,11 +159,16 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val divider = if (theme.stripDivider != 0) theme.stripDivider else theme.letter.side
         dividers.forEach { it.setBackgroundColor(divider) }
         emojiDivider.setBackgroundColor(divider)
-        show(lastItems)
+        show(lastItems, rankedItems)
     }
 
-    fun show(items: List<Item>) {
+    /** [items] are the physical slots. [ranked] starts with the first choice and can contain more words. */
+    fun show(items: List<Item>, ranked: List<Item> = items) {
+        val words = ranked.filter { it.text.isNotEmpty() && !it.emoji && it.replaces == null }
+            .distinctBy { it.text }.take(MAX_ROWS)
+        if (words != rankedItems) dismissList()
         lastItems = items
+        rankedItems = words
         slots.forEachIndexed { i, tv ->
             val item = items.getOrNull(i)
             tv.text = item?.label ?: ""
@@ -129,7 +188,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     /** A single informational line in the middle of the strip (not clickable). */
     fun showStatus(text: String) {
         showEmoji(null)
-        slots.forEach { it.text = ""; it.setOnClickListener(null); it.isClickable = false }
+        show(emptyList())
         slots[1].text = text
         slots[1].setTextColor(status)
         slots[1].background = null
@@ -137,10 +196,61 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         dividers.forEach { it.visibility = INVISIBLE }
     }
 
+    /** Observe the whole words area, including gaps and vacant slots, but leave the emoji alone. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            removeCallbacks(hold)
+            held = false
+            downX = event.x
+            downY = event.y
+            tracking = rankedItems.isNotEmpty() &&
+                (emojiSlot.visibility != VISIBLE || downX < emojiSlot.left || downX >= emojiSlot.right)
+            if (tracking) postDelayed(hold, longPressMs.toLong())
+        }
+        if (held) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> popup.slide(event.rawX, event.rawY, release = false)
+                MotionEvent.ACTION_UP -> {
+                    held = false
+                    tracking = false
+                    popup.slide(event.rawX, event.rawY, release = true)
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                    held = false
+                    dismissList()
+                }
+            }
+            return true
+        }
+        val wasTracking = tracking
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
+                removeCallbacks(hold)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                removeCallbacks(hold)
+                tracking = false
+            }
+        }
+        return super.dispatchTouchEvent(event) || wasTracking
+    }
+
+    internal fun dismissList() {
+        removeCallbacks(hold)
+        tracking = false
+        popup.dismiss()
+    }
+
+    override fun onDetachedFromWindow() {
+        dismissList()
+        super.onDetachedFromWindow()
+    }
+
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     private companion object {
         const val SLOTS = 3
+        const val MAX_ROWS = 6
         const val EMOJI_SLOT_DP = 48
         const val BACKGROUND = 0xFF161616.toInt()
         const val DIVIDER = 0xFF3A3A3A.toInt()
