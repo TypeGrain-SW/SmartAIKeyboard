@@ -1155,6 +1155,42 @@ class CorrectorTest {
         assertEquals("hello", en.tryMerge(listOf("he", "l", "lo")))
     }
 
+    @Test
+    fun `a space typed for a letter is merged when the word has one more slip (#499)`() {
+        // A space for "и", and "у" for its neighbour "ц".
+        assertEquals("анимация", ru.tryMerge("ан", "мауия"))
+        // A space for "т", and "о" for its neighbour "р".
+        assertEquals("работает", ru.tryMerge("оабо", "ает"))
+        // A long word may need two slips more: a space for "ь", "р" for "о" and "п" for "а".
+        assertEquals("пользователя", ru.tryMerge("пол", "зрвптеля"))
+    }
+
+    @Test
+    fun `merges with nothing else wrong are made as before (#499)`() {
+        assertEquals("всегда", ru.tryMerge("в", "егда"))
+        assertEquals("открытия", ru.tryMerge("о", "крытия"))
+        assertEquals("шрифты", ru.tryMerge("шр", "фты"))
+        assertEquals("привет", ru.tryMerge("пр", "ивет"))
+    }
+
+    @Test
+    fun `two real words are not merged into a word a slip away (#499)`() {
+        for ((left, right) in listOf("мама" to "мыла", "на" to "столе", "он" to "сказал", "не" to "знаю")) {
+            assertNull("$left $right", ru.tryMerge(left, right))
+        }
+        for ((left, right) in listOf("in" to "the", "on" to "time", "it" to "was", "to" to "be")) {
+            assertNull("$left $right", en.tryMerge(left, right))
+        }
+    }
+
+    @Test
+    fun `a merge reads a piece already corrected as corrected (#507)`() {
+        // "ро" went in as "по"; the space was pressed for "т".
+        assertEquals("потом", ru.tryMerge(listOf("ро", "ом"), "но", committed = listOf("по", "ом")))
+        // A piece left as typed merges as before.
+        assertEquals("всегда", ru.tryMerge(listOf("в", "егда"), committed = listOf("в", "егда")))
+    }
+
     // ------------------------------------------------------------ personal words
 
     @Test
