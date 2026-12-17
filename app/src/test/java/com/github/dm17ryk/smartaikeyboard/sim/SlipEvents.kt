@@ -23,6 +23,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `text` | RESET | the field's text read when it is hidden, finished or sent; the learner checks and empties its journal right after, so it also closes the claims before it (see [SlipFit]) |
  * | `log_start` | IGNORED | the first line of every file; which files make one log is [TypistFitter.readLogs]'s call (a file cut at the size limit goes on in the next, even mid-word) |
  * | `clip_paste`, `clip_history_paste` | RESET | text pasted where the word was being typed |
+ * | `image_clip` | IGNORED | copied picture dimensions and size, no edit |
  * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
@@ -93,7 +94,7 @@ internal object SlipEvents {
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered",
+            "name_lowered", "image_clip",
         ).forEach { put(it, Use.IGNORED) }
     }
 

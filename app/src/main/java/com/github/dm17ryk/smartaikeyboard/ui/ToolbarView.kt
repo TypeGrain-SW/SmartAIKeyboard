@@ -20,6 +20,7 @@ import android.widget.Space
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.BarItem
+import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
@@ -45,6 +46,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onHide: () -> Unit = {}
     /** The clipboard chip was tapped: paste the last copied text. */
     var onPasteClip: () -> Unit = {}
+    var onPastePicture: () -> Unit = {}
+    var onOpenClipboard: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
@@ -122,11 +125,45 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         isFocusable = false
         visibility = INVISIBLE
         setOnClickListener { feedback(it); onPasteClip() }
+        setOnLongClickListener { feedback(it); onOpenClipboard(); true }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         } else {
             accessibilityDelegate = LabelHidden
         }
+    }
+
+    private val picture = ClipThumbnail(context).apply {
+        visibility = GONE
+        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setOnClickListener { feedback(it); onPastePicture() }
+        setOnLongClickListener { feedback(it); onOpenClipboard(); true }
+    }
+
+    // Give the message and action the whole strip, even with pinned tools or suggestions showing.
+    private val copyPicture = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        text = context.getString(R.string.clip_picture_unsupported) + "\n" + context.getString(R.string.clip_picture_copy)
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private var copyAction: (() -> Unit)? = null
+    private val endCopyAction = Runnable { offerPictureCopy(null) }
+
+    fun offerPictureCopy(action: (() -> Unit)?) {
+        removeCallbacks(endCopyAction)
+        if (action == null && copyAction == null) return
+        copyAction = action
+        if (action != null) {
+            copyPicture.setOnClickListener {
+                feedback(it)
+                val copy = copyAction
+                offerPictureCopy(null)
+                copy?.invoke()
+            }
+            postDelayed(endCopyAction, 8000L)
+        }
+        relayout()
     }
 
     /** The emoji for the word just typed (#42), before Hide; one tap puts it after the word. Gone when there is none. */
@@ -239,10 +276,20 @@ class ToolbarView(context: Context) : LinearLayout(context) {
      * Shows the clipboard chip with [label], read as [description] (which never holds the copied text,
      * see [com.github.dm17ryk.smartaikeyboard.ime.ClipChip.describe]), or hides it when [label] is null.
      */
-    fun showClip(label: String?, description: String?) {
+    fun showClip(label: String?, description: String?, image: ClipImage? = null) {
         clip.text = label.orEmpty()
         clip.contentDescription = description.takeIf { label != null }
-        clip.visibility = if (label == null) INVISIBLE else VISIBLE
+        clip.visibility = when {
+            label != null -> VISIBLE
+            image != null -> GONE
+            else -> INVISIBLE
+        }
+        picture.show(image)
+        val visible = image != null
+        if (visible != (picture.visibility == VISIBLE)) {
+            picture.visibility = if (visible) VISIBLE else GONE
+            relayout()
+        }
     }
 
     /** Shows a one-tap tool's notice [text], read as [description], or takes it away when [text] is null. */
@@ -265,6 +312,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** Puts the items [state] asks for in its order; the views themselves are kept. */
     private fun relayout() {
         removeAllViews()
+        if (copyAction != null) {
+            addView(copyPicture, flexParams())
+            refresh()
+            return
+        }
         // Not one of the state's items: always first, whatever the bar shows.
         addView(grabber, LayoutParams(dp(GRABBER_DP), LayoutParams.MATCH_PARENT))
         for (item in state.items(pinned, aiVisible)) {
@@ -273,7 +325,10 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Close -> addButton(close)
                 is BarItem.Pin -> pinButtons[item.tool]?.let { addButton(it) }
                 BarItem.More -> addButton(more)
-                BarItem.Clip -> addView(clip, flexParams())
+                BarItem.Clip -> {
+                    if (picture.visibility == VISIBLE) addView(picture, flexParams())
+                    addView(clip, flexParams())
+                }
                 BarItem.Notice -> addView(notice, flexParams())
                 BarItem.Emoji -> addButton(emoji)
                 BarItem.Suggestions -> suggestions?.let { addView(it, flexParams()) }
@@ -289,6 +344,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     private fun refresh() {
+        copyPicture.setTextColor(iconColor)
+        copyPicture.setBackgroundColor((iconColor and 0x00FFFFFF) or 0x1A000000)
         for (chip in listOf(clip, notice)) {
             chip.setTextColor(iconColor)
             chip.background = InsetDrawable(

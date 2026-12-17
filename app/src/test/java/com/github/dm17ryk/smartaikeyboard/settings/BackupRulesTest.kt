@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
+import com.github.dm17ryk.smartaikeyboard.ime.ClipPictures
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
@@ -50,6 +51,7 @@ class BackupRulesTest {
         "sharedpref:${RelayPrefs.FILE}.xml",
         // Copied texts (#22).
         "file:${ClipStore.DIR}",
+        "file:${ClipPictures.DIR}",
         // Feedback messages waiting to be sent, and the form's random id (#278).
         "file:${FeedbackOutbox.DIR}",
         "sharedpref:${FeedbackPrefs.FILE}.xml",

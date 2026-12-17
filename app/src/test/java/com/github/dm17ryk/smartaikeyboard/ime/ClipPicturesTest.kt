@@ -1,0 +1,189 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.os.PersistableBundle
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputContentInfo
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.InputStream
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ClipPicturesTest {
+    private val app = ApplicationProvider.getApplicationContext<Context>()
+    private val uri = ClipPictureFixture.uri
+
+    @After
+    fun resetHistory() {
+        ClipStore::class.java.getDeclaredField("book").apply { isAccessible = true }.set(null, null)
+    }
+
+    @Test
+    fun `text, image, mixed and private copies never coerce a URI to text`() {
+        assertEquals(PrimaryCopy("caption", null, false), PrimaryCopy.read(ClipData.newPlainText("", "caption")))
+        val clip = ClipData("", arrayOf("image/png", "text/plain"), ClipData.Item(uri))
+        assertEquals(PrimaryCopy(null, uri, false), PrimaryCopy.read(clip))
+        clip.addItem(ClipData.Item("caption"))
+        assertEquals(PrimaryCopy("caption", uri, false), PrimaryCopy.read(clip))
+        val mixed = ClipData("", arrayOf("image/*"), ClipData.Item("caption", null, uri))
+        assertEquals(PrimaryCopy("caption", uri, false), PrimaryCopy.read(mixed))
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        assertEquals(PrimaryCopy("caption", null, true), PrimaryCopy.read(clip))
+        assertNull(PrimaryCopy.read(ClipData.newRawUri("", uri)).picture)
+        assertNull(PrimaryCopy.read(ClipData("", arrayOf("image/png"), ClipData.Item(Uri.parse("file:///test")))).picture)
+    }
+
+    private fun capture(at: Long = 1): ClipImage {
+        shadowOf(app.contentResolver).registerInputStream(uri, ClipPictureFixture.png().inputStream())
+        val result = ClipPictures.capture(app, uri, at)
+        val files = File(app.filesDir, ClipPictures.DIR).listFiles().orEmpty()
+        return checkNotNull(result) { "Import failed, ${files.size} files left, temporary=${files.count { it.extension == "part" }}" }
+    }
+
+    @Test
+    fun `copy preserves bytes and limits the preview to 256 pixels`() {
+        val image = capture()
+        assertEquals(960, image.width)
+        assertEquals(640, image.height)
+        assertEquals("image/png", image.mime)
+        assertEquals(256, ClipPictures.cached(image)!!.width)
+        val original = ClipPictures.file(app, image)
+        assertEquals(File(app.filesDir, "clips"), original.parentFile)
+        assertEquals(original.length(), image.bytes)
+        assertArrayEquals(ClipPictureFixture.png(), original.readBytes())
+    }
+
+    @Test
+    fun `oversize, corrupt and revoked streams leave no files`() {
+        val resolver = shadowOf(app.contentResolver)
+        val large = ByteArray(ClipImage.MAX_BYTES.toInt() + 1)
+        ClipPictureFixture.png().copyInto(large)
+        for (stream in listOf(large.inputStream(), "broken".byteInputStream(), object : InputStream() {
+            override fun read(): Int = throw SecurityException()
+        })) {
+            resolver.registerInputStream(uri, stream)
+            assertNull(ClipPictures.capture(app, uri, 1))
+            val remaining = File(app.filesDir, ClipPictures.DIR).listFiles().orEmpty()
+            assertTrue("left ${remaining.size} files after ${stream.javaClass.simpleName}", remaining.isEmpty())
+        }
+    }
+
+    @Test
+    fun `oldest unpinned picture goes first even with pinned pictures and older text`() {
+        fun image(i: Int) = ClipImage(i.toString().padStart(32, '0'), "image/png", 10, 20, ClipImage.MAX_BYTES, i.toLong())
+        var cards = listOf(ClipItem("old", 0))
+        for (i in 1..5) cards = ClipHistory.add(cards, image(i))
+        cards = ClipHistory.setPin(cards, cards.first { it.image == image(1) }, true, 6)
+        cards = ClipHistory.add(cards, image(6))
+        assertEquals(listOf(6L, 5L, 4L, 3L, 1L), cards.mapNotNull { it.image?.copiedAt })
+        assertEquals("old", cards.last().text)
+        assertTrue(cards.single { it.pinned }.image == image(1))
+        val pinned = cards.map { it.copy(pinned = true) }
+        assertEquals(pinned, ClipHistory.add(pinned, image(7)))
+        assertEquals(cards, ClipHistory.add(cards, image(7).copy(bytes = ClipImage.MAX_BYTES + 1)))
+    }
+
+    @Test
+    fun `pins survive clear and expiry, unpin restarts the clock, delete removes just one file`() {
+        resetHistory()
+        ClipStore.items(app)
+        val images = (1L..4L).map { capture(it) }
+        ClipStore.update(app) { images.fold(it, ClipHistory::add) }
+        val first = ClipStore.items(app).single { it.image == images[0] }
+        ClipStore.update(app) { ClipHistory.setPin(it, first, true, 5) }
+        ClipStore.prune(app, 12, 10)
+        fun gone(index: Int) = !ClipPictures.file(app, images[index]).exists()
+        idleUntil("expired picture removed") { gone(1) }
+        assertFalse(gone(0))
+        assertFalse(gone(2))
+        ClipStore.update(app) { ClipHistory.delete(it, it.first { item -> item.image == images[2] }) }
+        idleUntil("deleted picture removed") { gone(2) }
+        assertFalse(gone(3))
+        ClipStore.clear(app)
+        idleUntil("cleared picture removed") { gone(3) }
+        assertFalse(gone(0))
+        ClipStore.update(app) { ClipHistory.setPin(it, first, false, 50) }
+        ClipStore.prune(app, 59, 10)
+        assertEquals(1, ClipStore.items(app).size)
+        ClipStore.prune(app, 60, 10)
+        idleUntil("unpinned picture expired") { gone(0) }
+    }
+
+    @Test
+    fun `legacy store loads and a missing image drops only that card`() {
+        val file = File(app.filesDir, "clipboard/history")
+        file.parentFile!!.mkdirs()
+        val old = "@42:4\n!42:4\n42\t1\ttext\n"
+        file.writeText(old)
+        resetHistory()
+        val text = ClipItem("text", 42, true)
+        assertEquals(listOf(text), ClipStore.items(app))
+        val image = capture()
+        val card = ClipItem("", 1, image = image)
+        file.writeText(old + ClipHistory.encode(listOf(card)))
+        resetHistory()
+        assertEquals(listOf(text, card), ClipStore.items(app))
+        assertEquals("42:4", ClipStore.dismissed(app))
+        ClipPictures.file(app, image).delete()
+        resetHistory()
+        assertEquals(listOf(text), ClipStore.items(app))
+        assertTrue(ClipHistory.decode(ClipHistory.encode(listOf(card)).replace(image.id, "../other")).isEmpty())
+    }
+
+    @Test
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `exact or wildcard editors get a private read grant and fallback republishes only on request`() {
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        val image = capture()
+        val info = EditorInfo()
+        val received = mutableListOf<InputContentInfo>()
+        var accept = true
+        val connection = object : BaseInputConnection(View(app), true) {
+            override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean {
+                assertEquals(InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, flags)
+                received.add(inputContentInfo)
+                return accept
+            }
+        }
+        for (mime in listOf("image/*", "image/png")) {
+            EditorInfoCompat.setContentMimeTypes(info, arrayOf(mime))
+            assertTrue(ClipPictures.commit(app, image, info, connection))
+            val content = received.last()
+            assertEquals(app.packageName + ".clips", content.contentUri.authority)
+            assertTrue(content.description.hasMimeType("image/png"))
+            assertNotEquals(uri, content.contentUri)
+        }
+        accept = false
+        assertFalse(ClipPictures.commit(app, image, info, connection))
+        EditorInfoCompat.setContentMimeTypes(info, arrayOf("image/jpeg"))
+        assertFalse(ClipPictures.commit(app, image, info, connection))
+        assertEquals(3, received.size)
+        assertTrue(ClipPictures.copy(app, image))
+        val clip = app.getSystemService(ClipboardManager::class.java).primaryClip!!
+        assertEquals(received.first().contentUri, clip.getItemAt(0).uri)
+        assertTrue(clip.description.hasMimeType("image/png"))
+        ClipPictures.delete(app, image)
+        assertFalse(ClipPictures.copy(app, image))
+        assertFalse(ClipPictures.commit(app, image, EditorInfo().apply { contentMimeTypes = arrayOf("image/*") }, connection))
+    }
+}

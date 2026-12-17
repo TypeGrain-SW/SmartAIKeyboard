@@ -91,6 +91,16 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <provider
+            android:name="com.github.dm17ryk.smartaikeyboard.ime.ClipPictureProvider"
+            android:authorities="${applicationId}.clips"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/clip_paths" />
+        </provider>
+
         <!-- Share logs (#231): hands the debug log zip to the app picked in the share sheet, with a
              one-time read grant. Serves only cache/shared_logs (res/xml/shared_logs_paths.xml). -->
         <provider

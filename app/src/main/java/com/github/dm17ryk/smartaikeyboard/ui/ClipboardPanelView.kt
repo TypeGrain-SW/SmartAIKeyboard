@@ -15,9 +15,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipChip
 import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
+import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
+import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
@@ -125,14 +128,25 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         // description never carries the copied text. The preview is left out of the default accessibility
         // tree; on Android 14 and later it is also marked sensitive, so only accessibility tools (screen
         // readers and the like) can see it even when a service asks for views that are not important.
-        contentDescription = ClipCard.describe(item)
+        val image = item.image
+        contentDescription = image?.description(context) ?: ClipCard.describe(item)
         setOnClickListener { feedback(it); onPaste(item) }
+        if (image != null) {
+            addView(ClipThumbnail(context).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                show(image)
+            }, LayoutParams(dp(72), dp(52)).apply {
+                marginStart = dp(14)
+                topMargin = dp(10)
+                bottomMargin = dp(10)
+            })
+        }
         addView(TextView(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
             }
-            text = ClipCard.preview(item.text)
+            text = if (image == null) ClipCard.preview(item.text) else "${image.width} × ${image.height}"
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -170,12 +184,41 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
     companion object {
         const val HOW_TO = "Tap a card to paste it. Pinned cards stay until you delete them."
-        const val EMPTY = "Nothing copied yet. Copy text in any app and it shows here."
+        const val EMPTY = "Nothing copied yet. Copy text or a picture in any app and it shows here."
         const val OFF = "The clipboard history is off. Turn it on in Settings > Typing."
         private const val ICON_DP = 44
         private const val BAR_DP = 44
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+    }
+}
+
+private fun ClipImage.description(context: Context) = context.getString(R.string.clip_picture_desc, width, height)
+
+/** A delayed disk preview must never replace a newer copy on the strip. */
+internal class ClipThumbnail(context: Context) : ImageView(context) {
+    private var current: ClipImage? = null
+
+    init {
+        scaleType = ScaleType.FIT_CENTER
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+        }
+    }
+
+    fun show(image: ClipImage?) {
+        if (current == image) return
+        current = image
+        setImageDrawable(null)
+        contentDescription = image?.description(context)
+        if (image == null) return
+        ClipStore.preview(context, image) { bitmap ->
+            if (current == image) {
+                setImageDrawable(RoundedBitmapDrawableFactory.create(resources, bitmap).apply {
+                    cornerRadius = minOf(intrinsicWidth, intrinsicHeight) * 0.16f
+                })
+            }
+        }
     }
 }
 

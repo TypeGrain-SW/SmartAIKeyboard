@@ -547,4 +547,8 @@
     <string name="move_in_already">This Typegrain already took the old app\'s words and settings, so they were not copied over again.</string>
     <string name="move_in_has_words">This Typegrain already has words of its own, so the old app\'s words were not copied over them. To move them anyway, clear this app\'s storage in Android\'s settings, then tap Move now in the old app.</string>
     <string name="move_remove_old">Now remove the old Typegrain: tap OK.</string>
+    <string name="clip_picture_desc">Picture, %1$d by %2$d</string>
+    <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
+    <string name="clip_picture_copy">Copy picture</string>
+    <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
 </resources>

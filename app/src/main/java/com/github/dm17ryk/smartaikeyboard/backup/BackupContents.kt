@@ -49,7 +49,7 @@ data class Leave(val why: String) : BackupPolicy
  * Every SharedPreferences file of the app is classified in [files], as SettingsReset classifies them
  * (BackupContentsTest checks both lists hold the same files, and SettingsResetTest checks those are all
  * the files the code opens). On disk, only the saved words ([WORDS_DIR]) and what was learned from
- * typing ([LEARNED_DIR]) go in. Never: the clipboard history (private copies), the background photo
+ * typing ([LEARNED_DIR]) go in. Never: the clipboard history (text and pictures), the background photo
  * (a personal picture, and large), crash reports, debug logs, the feedback outbox, downloaded models,
  * fonts and language packs (large, and downloaded again), caches. These follow the Android auto-backup
  * rules (backup_rules.xml), with one difference made on purpose: the words and what was learned, kept
