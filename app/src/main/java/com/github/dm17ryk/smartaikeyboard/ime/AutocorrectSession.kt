@@ -578,11 +578,11 @@ class AutocorrectSession(
      * cursor: an editor that ignores deletes cannot get the typed text next to the corrected one. False,
      * and nothing changed, when there is none.
      */
-    fun undoCorrection(): Boolean {
+    fun undoCorrection(logWords: Boolean = true): Boolean {
         if (!canTakeBack) return false
         spaceDue = false
         colonTook = 0
-        return takeBack(selected = true)
+        return takeBack(selected = true, logWords = logWords)
     }
 
     /**
@@ -598,7 +598,7 @@ class AutocorrectSession(
      * Puts back what the last correction, merge or swap replaced, if it is still right before the cursor;
      * [selected]: it is selected already, and the original replaces the selection.
      */
-    private fun takeBack(selected: Boolean = false): Boolean {
+    private fun takeBack(selected: Boolean = false, logWords: Boolean = true): Boolean {
         // The toolbar takes back the whole late correction ([Undo.whole]); Backspace only the last word's.
         val u = undo?.let { if (selected) it.whole ?: it else it.takeIf { it.byBackspace } }
         undo = null
@@ -609,10 +609,10 @@ class AutocorrectSession(
             target.commit(u.original)
             if (u.swap != null) {
                 // An emoticon or emoji put back (#288): no correction was made, so none is taken back.
-                trace("emoticon", u.swap + ("taken" to true) + ("undone" to true))
+                if (logWords) trace("emoticon", u.swap + ("taken" to true) + ("undone" to true))
                 return true
             }
-            trace("undo", listOf(
+            if (logWords) trace("undo", listOf(
                 "committed" to u.committed, "restored" to u.original, "learnsIfKept" to u.learnWord,
                 // Word-free, for "Anonymous typing stats" (#336): the restored length. How far the correction
                 // went (edits) is worked out by WordFree.extra, only when the event is recorded.

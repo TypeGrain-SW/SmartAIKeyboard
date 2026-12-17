@@ -75,6 +75,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_SPACE_AFTER_PICK to "false",
             TypingPrefs.KEY_CURRENCY_KEY to "€",
             TypingPrefs.KEY_GROUP_TOOLS to "false",
+            TypingPrefs.KEY_SEPARATE_REDO to "true",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",
         )
