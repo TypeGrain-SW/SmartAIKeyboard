@@ -39,10 +39,7 @@ class KeyPopup(private val context: Context) {
         selectedColor = selected
     }
 
-    private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
-        cornerRadius = dp(radiusDp).toFloat()
-        setColor(color)
-    }
+    private fun rounded(color: Int, radiusDp: Int) = popupTile(color, dp(radiusDp))
 
     // ---- state ----
     private var popup: PopupWindow? = null
@@ -218,11 +215,12 @@ class KeyPopup(private val context: Context) {
     }
 }
 
-/**
- * The width of one cell in the long-press grid: as wide as the key (at least [minCell]), but narrow
- * enough for [columns] cells to fit in [available] pixels. Wide keys, such as the digit pad's, would
- * otherwise push the last columns off the screen.
- */
+/** The bubble and its rounded selection, shared by key variants and the suggestion list. */
+internal fun popupTile(color: Int, radiusPx: Int) = GradientDrawable().apply {
+    cornerRadius = radiusPx.toFloat()
+    setColor(color)
+}
+
 /**
  * Where a bubble [width] pixels wide goes over a key: centred on it, but kept between [screenLeft] and
  * [screenRight]. The preview of a key at the screen's edge is wider than the key once the legends grow
@@ -231,5 +229,6 @@ class KeyPopup(private val context: Context) {
 internal fun bubbleLeft(keyLeft: Int, keyWidth: Int, width: Int, screenLeft: Int, screenRight: Int): Int =
     (keyLeft + (keyWidth - width) / 2).coerceIn(screenLeft, maxOf(screenLeft, screenRight - width))
 
+/** Fit the requested number of cells in the room available, even on a short landscape screen. */
 internal fun popupCellWidth(keyWidth: Int, minCell: Int, available: Int, columns: Int): Int =
     minOf(maxOf(minCell, keyWidth), maxOf(1, available / maxOf(1, columns)))
