@@ -572,26 +572,12 @@ class DynamicKeyboardView(
         buildRow = -1
         buildRows = 0
         fillGaps(container)
-        // Hexagon keys that interlock (#482): only their drawing moves, every key keeps its cell.
-        when {
-            style.outline == KeyOutline.HONEYCOMB -> HoneycombRows.lay(container)
-            // Glowing keys (#482): the glow spills into the gaps and round the edge, unclipped.
-            style.effects.glows -> unclip(container)
-            else -> container.clipChildren = true
-        }
+        // Hexagon keys that interlock (#482): only their drawing moves, past their cells, every key keeps its
+        // cell. A glow that spreads past a key is a halo drawn under all the keys (CapEffect.Halo.under).
+        if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container) else container.clipChildren = true
         addSpaceBelow(container)
         refreshLabels()
         container.post { lights.start() }
-    }
-
-    /** Lets every key of [container] draw past its cell: the page, its rows and the letters' cells clip nothing. */
-    private fun unclip(container: LinearLayout) {
-        container.clipChildren = false
-        for (i in 0 until container.childCount) {
-            val row = container.getChildAt(i) as? ViewGroup ?: continue
-            row.clipChildren = false
-            for (k in 0 until row.childCount) ((row.getChildAt(k) as? GapFrame)?.getChildAt(0) as? ViewGroup)?.clipChildren = false
-        }
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */

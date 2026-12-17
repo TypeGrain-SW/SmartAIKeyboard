@@ -45,10 +45,12 @@ internal object Skins482 {
         effects = KeyEffects(
             caps = listOf(
                 CapEffect.FaceShade(top = 0x00FFFFFF, bottom = 0x0E283050),
-                // Shift glows orange round its line, Enter (filled orange) glows strongly; the other keys
-                // have a thin light edge.
-                CapEffect.GlowOutline(ORANGE, widthDp = 1.2f, glowDp = 5f, roles = setOf(KeyRole.SHIFT), strength = 1.6f),
-                CapEffect.GlowOutline(ORANGE, widthDp = 1f, glowDp = 7f, roles = setOf(KeyRole.ENTER), strength = 1.8f),
+                // Shift glows orange round its line, Enter (filled orange) glows strongly: the line on the key,
+                // its light under all the keys, over the gaps (#478's halo). The other keys have a thin light edge.
+                CapEffect.GlowOutline(ORANGE, widthDp = 1.2f, glowDp = 1.5f, roles = setOf(KeyRole.SHIFT), strength = 1.6f),
+                CapEffect.GlowOutline(ORANGE, widthDp = 1f, glowDp = 1.5f, roles = setOf(KeyRole.ENTER), strength = 1.8f),
+                CapEffect.Halo(0xC8FF8A24.toInt(), spreadDp = 5f, roles = setOf(KeyRole.SHIFT), under = true),
+                CapEffect.Halo(0xF0FF8A24.toInt(), spreadDp = 7f, roles = setOf(KeyRole.ENTER), under = true),
                 CapEffect.Rim(0xFFFFFFFF.toInt(), 0xFFF2F3F6.toInt(), 0xFFD4D6DE.toInt(), widthDp = 0.6f,
                     roles = KeyRole.ALL - KeyRole.SHIFT - KeyRole.ENTER),
             ),
