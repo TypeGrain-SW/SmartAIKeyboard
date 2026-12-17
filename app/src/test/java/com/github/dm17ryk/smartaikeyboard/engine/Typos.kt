@@ -41,6 +41,33 @@ internal object Typos {
         return sb.toString()
     }
 
+    /**
+     * [word] with [count] in-word errors ([IN_WORD_WEIGHTS]) and the touch of each typed letter, as
+     * on a phone (#543): a letter typed in place of its neighbour was touched on the border between
+     * the two keys, the others at their centres (null). Null when an error cannot be applied.
+     */
+    fun slipsWithTouches(word: String, count: Int, g: KeyGeometry, letters: List<Char>, rnd: Random): Pair<String, List<Touch?>>? {
+        var typed = word
+        var touches = MutableList<Touch?>(word.length) { null }
+        repeat(count) {
+            val before = typed
+            typed = typo(before, pickOp(rnd, IN_WORD_WEIGHTS), g, letters, rnd) ?: return null
+            val at = before.indices.firstOrNull { it >= typed.length || before[it] != typed[it] } ?: before.length
+            when (typed.length - before.length) {
+                1 -> touches.add(at, null)
+                -1 -> touches.removeAt(at)
+                else -> if (before.indices.count { before[it] != typed[it] } == 1) {
+                    val (tx, ty) = g.center(typed[at]) ?: return null
+                    val (mx, my) = g.center(before[at]) ?: return null
+                    touches[at] = Touch(((mx - tx) / 2).toFloat(), ((my - ty) / 2).toFloat())
+                } else {
+                    touches = touches.toMutableList().also { it[at] = touches[at + 1]; it[at + 1] = touches[at] }
+                }
+            }
+        }
+        return typed to touches
+    }
+
     /** A key near [ch], more likely the closer it is. */
     private fun neighbour(ch: Char, g: KeyGeometry, letters: List<Char>, rnd: Random): Char? {
         val near = letters.mapNotNull { other ->

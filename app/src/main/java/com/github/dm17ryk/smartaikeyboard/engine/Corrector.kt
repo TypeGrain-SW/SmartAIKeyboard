@@ -180,6 +180,32 @@ class Corrector(
          */
         val longWordLead: Double = 5.0,
         /**
+         * Slips ([slipCount]: letters typed in place of others, left out, added or swapped, whatever
+         * the keys) a correction may be from the typed word and replace it with no lead of its own
+         * ([farSlipLead], #543): the near fixes.
+         */
+        val nearSlips: Int = 2,
+        /**
+         * Score lead over the next different candidate and over keeping the typed word that a
+         * correction needs for each slip past [nearSlips] before it replaces the word on its own;
+         * with less it is only offered (#543). Touches on the edges of keys make each slip cheap,
+         * so the cost alone let a word five slips away in on the phone: "песпттание" ->
+         * "печатаете" (3.0, [autoMaxCost]) and "ьаблерлне" -> "таблеток", and both times the word
+         * meant was one the dictionary lacks. With such touches (CorrectorTest) they cost 3.0 and
+         * 3.4 and lead by 6.8 and 7.1. 2.5 (7.5 for five slips) is the
+         * least round step that keeps both (2 lets both in). Typed that way, with the touches on
+         * the key borders (CorrectorEvalTest, several slips), common words with three and four
+         * slips and rare words with one to three, it holds back 217 (en), 230 (ru) and 228 (he)
+         * right corrections and 139, 178 and 191 wrong ones: 54 to 61% right, under the two in
+         * three above which holding back costs more than it spares, as a wrong word costs an undo
+         * and the word typed again and a right one held back a tap in the strip. 3 holds back a
+         * larger share of right ones, and a lead only from four slips on (3.75 or 5 each, enough
+         * for the two phone words) held back mostly right ones (85 to 92%). With one slip no
+         * figure of the corrector and context evals moves; in the typing simulator the fitted
+         * typist fixes 0.3 (ru) and 0.7 (he) points fewer typos.
+         */
+        val farSlipLead: Double = 2.5,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -350,7 +376,10 @@ class Corrector(
     enum class Kept(val tag: String) {
         /** No candidate could replace it. */
         NO_CANDIDATE("none"),
-        /** The best correction is too far from what was typed. */
+        /**
+         * The best correction is too far from what was typed: it costs too much, or it needs more
+         * slips than its lead covers ([Config.farSlipLead], #543).
+         */
         COST("cost"),
         /** A Latin word after another script, and the correction's lead is not clear ([Config.otherScriptLead]). */
         OTHER_SCRIPT("otherScript"),
@@ -1616,6 +1645,7 @@ class Corrector(
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) return Pick(null, Kept.COST)
+        if (!habit && top.kind != Kind.SPLIT && lead < farSlipsLead(typed, top.text)) return Pick(null, Kept.COST)
         val scriptNext = if (top.text in noRival) next else pool.firstOrNull {
             it !== top && spellingKey(it.text) != topKey && it.text !in noRival
         }
@@ -1803,6 +1833,15 @@ class Corrector(
         val extraLetters = length - config.autoMaxCostLetters
         if (extraLetters <= 0 || lead < config.longWordLead) return config.autoMaxCost
         return config.autoMaxCost + config.autoMaxCostPerLetter * extraLetters
+    }
+
+    /**
+     * The lead [word] needs to replace [typed] on its own for its number of slips: none up to
+     * [Config.nearSlips], then [Config.farSlipLead] for each slip more (#543).
+     */
+    private fun farSlipsLead(typed: String, word: String): Double {
+        val past = slipCount(typed, word) - config.nearSlips
+        return if (past <= 0) Double.NEGATIVE_INFINITY else config.farSlipLead * past
     }
 
     /**
@@ -2744,6 +2783,27 @@ class Corrector(
             if (typed.length != word.length) return false
             val diff = typed.indices.filter { typed[it] != word[it] }
             return diff.size == 2 && diff[1] == diff[0] + 1 && typed[diff[0]] == word[diff[1]] && typed[diff[1]] == word[diff[0]]
+        }
+
+        /**
+         * How many slips turn [word] into [typed], whatever the keys: letters typed in place of
+         * others, left out or added, and two neighbouring letters swapped, each one slip (#543).
+         */
+        internal fun slipCount(typed: String, word: String): Int {
+            var before = IntArray(word.length + 1) // the row for typed[..i-2]
+            var prev = IntArray(word.length + 1) { it } // the row for typed[..i-1]
+            for (i in 1..typed.length) {
+                val row = IntArray(word.length + 1)
+                row[0] = i
+                for (j in 1..word.length) {
+                    val same = if (typed[i - 1] == word[j - 1]) 0 else 1
+                    var v = minOf(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + same)
+                    if (i > 1 && j > 1 && typed[i - 1] == word[j - 2] && typed[i - 2] == word[j - 1]) v = minOf(v, before[j - 2] + 1)
+                    row[j] = v
+                }
+                before = prev; prev = row
+            }
+            return prev[word.length]
         }
 
         /** Whether [typed] is written in capitals only, two letters or more: an acronym ("GOP", #108). */

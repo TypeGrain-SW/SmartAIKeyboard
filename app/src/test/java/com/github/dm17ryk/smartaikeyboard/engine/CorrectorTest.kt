@@ -183,6 +183,74 @@ class CorrectorTest {
         assertNull(r.suggestions.toString(), r.autoCorrection)
     }
 
+    /**
+     * Touches of [typed] on the border of each key [meant] names (index to the letter meant), half
+     * way to that letter's key, as on the phone of #543; the other letters hit at their centres.
+     */
+    private fun towards(lang: String, typed: String, meant: Map<Int, Char>): List<Touch?> {
+        val g = TestData.geometry(lang)
+        return typed.indices.map { i ->
+            val m = meant[i] ?: return@map null
+            val (tx, ty) = g.center(typed[i])!!
+            val (mx, my) = g.center(m)!!
+            Touch(((mx - tx) / 2).toFloat(), ((my - ty) / 2).toFloat())
+        }
+    }
+
+    @Test
+    fun `a word five slips away is offered, not put in, with touches on the key edges (#543)`() {
+        // Seen on the phone: a word the dictionary lacks typed with slips, its touches on the edges of
+        // the keys, so each slip costs little ("печатание" and a made-up word were meant). The word
+        // in the strip is five slips away, costs about autoMaxCost (3.0 and 3.4) and leads every
+        // other reading by about 7: under farSlipLead for each slip past nearSlips.
+        val config = Corrector.Config()
+        val cases = listOf(
+            Triple("песпттание", mapOf(2 to 'ч', 3 to 'а', 7 to 'е', 8 to 'т'), "печатаете"),
+            Triple("ьаблерлне", mapOf(0 to 'т', 5 to 'т', 6 to 'о', 8 to 'к'), "таблеток"),
+        )
+        val bold = TestData.corrector("ru", Corrector.Config(farSlipLead = 0.0))
+        for ((typed, meant, word) in cases) {
+            val touches = towards("ru", typed, meant)
+            for (previous in listOf(null, BigramModel.START)) {
+                val r = ru.correct(typed, previous, touches)
+                val top = r.suggestions.first()
+                assertEquals("$typed: ${r.suggestions}", word, top.text)
+                assertEquals(5, Corrector.slipCount(typed, word))
+                assertTrue("$typed: cost ${top.cost}", top.cost <= config.autoMaxCost + 0.5)
+                assertNull("$typed: ${r.suggestions}", r.autoCorrection)
+                assertEquals(Corrector.Kept.COST, r.kept)
+                // Without the lead per slip it went in, as on the phone.
+                assertEquals("$typed without farSlipLead", word, bold.correct(typed, previous, touches).autoCorrection)
+            }
+        }
+    }
+
+    @Test
+    fun `long words a slip or two away are still corrected (#543)`() {
+        assertEquals("пожалуйста", ru.correct("пожлуйста").autoCorrection)
+        assertEquals("достопримечательность", ru.correct("достопримечательость").autoCorrection)
+        assertEquals("информация", ru.correct("информацыя").autoCorrection)
+        assertEquals("accommodation", en.correct("acommodation").autoCorrection)
+        // Two slips: x for c and u for i.
+        assertEquals(2, Corrector.slipCount("rexommendatuon", "recommendation"))
+        assertEquals("recommendation", en.correct("rexommendatuon").autoCorrection)
+        // Three slips with a lead far over farSlipLead (#194).
+        assertEquals("Пользователь", ru.correct("Пользоапль", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `slips are counted whatever the keys (#543)`() {
+        assertEquals(0, Corrector.slipCount("word", "word"))
+        assertEquals(1, Corrector.slipCount("wprd", "word")) // a letter for another
+        assertEquals(1, Corrector.slipCount("wrd", "word")) // left out
+        assertEquals(1, Corrector.slipCount("worrd", "word")) // added
+        assertEquals(1, Corrector.slipCount("wrod", "word")) // swapped
+        assertEquals(3, Corrector.slipCount("пользоапль", "пользователь"))
+        assertEquals(2, Corrector.slipCount("שלמו", "שלום")) // מ for ו and ו for ם: no swap
+        assertEquals(4, Corrector.slipCount("", "word"))
+        assertEquals(4, Corrector.slipCount("word", ""))
+    }
+
     // ------------------------------------------------------------ a word in another script (#195)
 
     @Test
