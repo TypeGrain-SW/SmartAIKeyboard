@@ -214,6 +214,10 @@ a dismissable tip card, **Search settings** box.
 
 ## 3. SmartAIKeyboard (ours) - current state (from code)
 
+Keys & look → Skins includes eight stone and metal finishes (#516). Red brick, Jerusalem stone,
+megalith, forged steel, forged copper, verdigris, bronze and brass use procedural textures.
+The skin changes key appearance while keeping the layout, touch targets and letter size.
+
 Settings (`settings/`): a home page with Enable / Switch keyboard buttons and a test field, then pages
 (Themes, Keys & look, Lights, Vibration, Typing, Autocorrect & suggestions, Dictionary & learning, Debug, About),
 the look and feel pages with the live keyboard pinned below; Theme catalog (swatches, incl. DynamicTheme / Material-like);

@@ -69,7 +69,7 @@ class SkinEngineScreenshotTest {
         // The outlines of #494 and #122; those of #478 and #483 are on engine_scifi.png and those of #482 and
         // #484 on engine_craft.png, so this image stays as it was.
         val elsewhere = setOf(KeyOutline.ORB, KeyOutline.CUT, KeyOutline.NOTCHES) +
-            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED)
+            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE)
         for (o in KeyOutline.entries - elsewhere) row(sheet, o.name, base.copy(outline = o))
     }
 
