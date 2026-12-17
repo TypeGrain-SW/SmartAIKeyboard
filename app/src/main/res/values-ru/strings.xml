@@ -74,6 +74,17 @@
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
     <string name="show_full_suggestions">Показать подсказки целиком</string>
+    <string name="undo_menu_more">Другие действия с текстом</string>
+    <string name="separate_redo">Отдельная кнопка «Повторить»</string>
+    <string name="undo_menu_select_all">Выделить всё</string>
+    <string name="undo_menu_select_word">Выделить слово</string>
+    <string name="undo_menu_copy">Копировать</string>
+    <string name="undo_menu_cut">Вырезать</string>
+    <string name="undo_menu_paste">Вставить</string>
+    <string name="undo_menu_case">Регистр</string>
+    <string name="undo_menu_translate">Перевести</string>
+    <string name="undo_menu_rewrite">Переписать</string>
+    <string name="undo_menu_undo_fix">Отменить исправление</string>
     <string name="toolbar_undo_desc">Отменить</string>
     <string name="toolbar_undo_none_desc">Отменить: нечего отменять</string>
     <string name="toolbar_redo_desc">Повторить</string>

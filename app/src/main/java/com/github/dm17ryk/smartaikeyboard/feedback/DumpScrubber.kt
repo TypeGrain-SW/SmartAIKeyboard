@@ -96,6 +96,7 @@ object DumpScrubber {
         "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
         // The toolbar's Undo and Redo (#367): what was taken back (history, correction, none) and the steps left; never text.
+        "undo_menu" to mapOf("item" to ID),
         "undo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
         "redo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
         "clip_history_paste" to mapOf("chars" to N, "pinned" to B),

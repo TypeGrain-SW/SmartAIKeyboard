@@ -3,34 +3,44 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.Layout
 import android.text.TextDirectionHeuristics
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView.Item
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import kotlin.math.ceil
 
 /** A key-style bubble that can also take taps after the original finger has gone up (#511). */
-internal class SuggestionPopup(private val strip: SuggestionStripView) {
-    private val context get() = strip.context
-    private fun dp(value: Int) = (value * strip.resources.displayMetrics.density).toInt()
+internal class HoldPopup(private val host: View) {
+    class Row(
+        val label: String,
+        val highlighted: Boolean = false,
+        val icon: Int? = null,
+        val description: String = label,
+        val pick: () -> Unit,
+    )
+
+    private val context get() = host.context
+    private fun dp(value: Int) = (value * host.resources.displayMetrics.density).toInt()
     private var window: PopupWindow? = null
     private var hovered: TextView? = null
     val showing get() = window?.isShowing == true
 
-    fun show(items: List<Item>, theme: KeyboardTheme, scale: Float): Boolean {
-        if (items.isEmpty() || !strip.isShown || strip.windowToken == null) return false
+    fun show(items: List<Row>, theme: KeyboardTheme, scale: Float): Boolean {
+        if (items.isEmpty() || !host.isShown || host.windowToken == null) return false
         if (showing) return true
-        val keyboard = strip.rootView.findViewById<View>(R.id.keyboard_body) ?: strip.rootView
-        val screen = Rect().also { strip.getWindowVisibleDisplayFrame(it) }
-        val anchor = IntArray(2).also { strip.getLocationOnScreen(it) }
+        val keyboard = host.rootView.findViewById<View>(R.id.keyboard_body) ?: host.rootView
+        val screen = Rect().also { host.getWindowVisibleDisplayFrame(it) }
+        val anchor = IntArray(2).also { host.getLocationOnScreen(it) }
         val body = IntArray(2).also { keyboard.getLocationOnScreen(it) }
         val pad = dp(6)
         val inset = dp(12)
@@ -45,7 +55,7 @@ internal class SuggestionPopup(private val strip: SuggestionStripView) {
         val rows = items.map { item ->
             TextView(context).apply {
                 text = item.label
-                contentDescription = item.label
+                contentDescription = item.description
                 typeface = if (item.highlighted) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (item.highlighted) theme.accent.legend else theme.popupText)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * scale)
@@ -53,7 +63,11 @@ internal class SuggestionPopup(private val strip: SuggestionStripView) {
                 maxLines = 1
                 // The keyboard language can differ from the phone's. Look through the quotes.
                 val rtl = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length)
-                layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                layoutDirection = when {
+                    item.icon != null -> host.layoutDirection
+                    rtl -> View.LAYOUT_DIRECTION_RTL
+                    else -> View.LAYOUT_DIRECTION_LTR
+                }
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 val normal = if (item.highlighted) theme.accent.top else theme.popup
                 background = popupTile(normal, dp(10)).apply {
@@ -67,20 +81,32 @@ internal class SuggestionPopup(private val strip: SuggestionStripView) {
                 setOnClickListener {
                     if (showing) {
                         dismiss()
-                        strip.onPick(item)
+                        item.pick()
                     }
                 }
             }
         }
-        val width = minOf(limit, rows.maxOf { ceil(Layout.getDesiredWidth(it.text, it.paint)).toInt() } + 2 * inset + dp(2))
+        val iconSpace = if (items.any { it.icon != null }) dp(32) else 0
+        val desired = rows.maxOf { ceil(Layout.getDesiredWidth(it.text, it.paint)).toInt() }
+        val width = minOf(limit, desired + iconSpace + 2 * inset + dp(2))
+        if (width <= 2 * inset + iconSpace) return false
         val height = popupCellWidth(rows.maxOf { it.lineHeight } + dp(12), dp(48), room, rows.size)
-        rows.forEach { row ->
-            fit(row, width - 2 * inset, height)
+        rows.forEachIndexed { index, row ->
+            items[index].icon?.let { res ->
+                val size = minOf(dp(22), height)
+                val icon = context.getDrawable(res)?.mutate()?.apply {
+                    setTint(row.currentTextColor)
+                    setBounds(0, 0, size, size)
+                }
+                row.compoundDrawablePadding = iconSpace - size
+                row.setCompoundDrawablesRelative(icon, null, null, null)
+            }
+            fit(row, width - 2 * inset - iconSpace, height)
             box.addView(row, LinearLayout.LayoutParams(width, height))
         }
         val w = width + 2 * pad
         val h = rows.size * height + 2 * pad
-        val left = bubbleLeft(anchor[0], strip.width, w, body[0], body[0] + keyboard.width)
+        val left = bubbleLeft(anchor[0], host.width, w, body[0], body[0] + keyboard.width)
         // Focusable and touch-modal: Back and an outside tap dismiss without typing the key below.
         window = PopupWindow(box, w, h, true).apply {
             isClippingEnabled = false
@@ -92,7 +118,7 @@ internal class SuggestionPopup(private val strip: SuggestionStripView) {
                 window = null
                 Log.d(TAG, "Dismissed")
             }
-            showAsDropDown(strip, left - anchor[0], -(strip.height + h), Gravity.LEFT)
+            showAsDropDown(host, left - anchor[0], -(host.height + h), Gravity.LEFT)
         }
         Log.d(TAG, "Opened rows=${rows.size} width=$w height=$h")
         return true
@@ -134,6 +160,75 @@ internal class SuggestionPopup(private val strip: SuggestionStripView) {
     fun dismiss() { window?.dismiss() }
 
     private companion object {
-        const val TAG = "SuggestionPopup"
+        const val TAG = "HoldPopup"
+    }
+}
+
+/** Observe taps until the hold succeeds, then cancel the tap and route the remaining touch to the rows. */
+internal class HoldGesture(
+    private val host: View,
+    private val popup: HoldPopup,
+    private val delay: () -> Int,
+    private val open: () -> Boolean,
+    private val dispatchTap: (MotionEvent) -> Boolean,
+    private val canHold: (Float) -> Boolean = { true },
+) {
+    private val slop = ViewConfiguration.get(host.context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var tracking = false
+    private var held = false
+    private val hold = Runnable {
+        if (tracking && open()) {
+            held = true
+            // End the ordinary tap. Its UP now belongs exclusively to the list.
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
+            dispatchTap(cancel)
+            cancel.recycle()
+        }
+    }
+
+    fun dispatch(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            host.removeCallbacks(hold)
+            held = false
+            downX = event.x
+            downY = event.y
+            tracking = canHold(downX)
+            if (tracking) host.postDelayed(hold, delay().toLong())
+        }
+        if (held) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> popup.slide(event.rawX, event.rawY, release = false)
+                MotionEvent.ACTION_UP -> {
+                    held = false
+                    tracking = false
+                    popup.slide(event.rawX, event.rawY, release = true)
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                    held = false
+                    dismiss()
+                }
+            }
+            return true
+        }
+        val wasTracking = tracking
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
+                host.removeCallbacks(hold)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                host.removeCallbacks(hold)
+                tracking = false
+            }
+        }
+        return dispatchTap(event) || wasTracking
+    }
+
+    internal fun dismiss() {
+        host.removeCallbacks(hold)
+        tracking = false
+        popup.dismiss()
     }
 }

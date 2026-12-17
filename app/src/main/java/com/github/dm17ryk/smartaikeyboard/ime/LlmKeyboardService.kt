@@ -29,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EditPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
+import com.github.dm17ryk.smartaikeyboard.ui.HoldPopup
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
@@ -168,7 +169,13 @@ class LlmKeyboardService : InputMethodService() {
         get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText) }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
-    private fun pasteText(): String? = pastedText(clipboard?.primaryClip)
+    private fun pasteText(): String? = pastedText(primaryClip())
+
+    private fun primaryClip() = try {
+        clipboard?.primaryClip
+    } catch (e: RuntimeException) {
+        null // not the active keyboard (SecurityException), or a clip too big to pass over
+    }
 
     /** The field's own undo history (#367), for the toolbar's Undo and Redo; see [EditHistory]. */
     private val history = EditHistory()
@@ -643,6 +650,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onWindowHidden() {
         strip?.dismissList()
+        toolbar?.dismissMenu()
         windowShown = false // the next show opens the keyboard again, with its entrance
         cursorWord = null
         session.reset() // the word being typed stays as typed and joins the journal
@@ -688,6 +696,7 @@ class LlmKeyboardService : InputMethodService() {
         if (restarting && !rememberAllowed(info)) artPanel?.stopRemembering()
         toolbar?.setAiVisible(!noAi)
         toolbar?.setGrouped(typingPrefs.groupTools)
+        toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
         toolbar?.setSwitchedOn(switchedOnTools())
         if (toolsOpen) refreshToolsPanel()
@@ -836,11 +845,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun refreshClipChip(copied: Boolean = false) {
         mainHandler.removeCallbacks(clipExpiry)
-        val clip = try {
-            clipboard?.primaryClip
-        } catch (e: RuntimeException) {
-            null // not the active keyboard (SecurityException), or a clip too big to pass over
-        }
+        val clip = primaryClip()
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
         pruneClipStore() // also when the clipboard is empty
         val now = System.currentTimeMillis()
@@ -911,12 +916,16 @@ class LlmKeyboardService : InputMethodService() {
     private fun pasteClip() {
         refreshClipChip() // the copy may have changed or expired since the chip was drawn
         val text = clipText ?: return
+        pasteToolbarText(text)
+        DebugLog.event("clip_paste", "chars" to text.length)
+    }
+
+    private fun pasteToolbarText(text: CharSequence) {
         val ic = connection ?: return
         session.reset()
         ic.commitText(text, 1)
         hideClipChip()
         lastSpaceAt = 0L
-        DebugLog.event("clip_paste", "chars" to text.length)
         updateAutoCaps()
         emojiInserted() // a pasted emoji offers its text form (#288)
     }
@@ -1132,7 +1141,7 @@ class LlmKeyboardService : InputMethodService() {
             style.theme, style.deck?.stripFrame, style.longPressMs,
             textScale = style.legendPct / 100f * KeyboardSize.legendScale(style),
         )
-        toolbar?.applyTheme(style.theme)
+        toolbar?.applyTheme(style.theme, style.longPressMs, style.legendPct / 100f * KeyboardSize.legendScale(style))
         emojiPanel?.applyTheme(style.theme, style)
         stylePanel?.applyTheme(style.theme, style)
         translatePanel?.applyTheme(style.theme, style)
@@ -1243,6 +1252,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         strip?.dismissList()
+        toolbar?.dismissMenu()
         if (finishingInput) { takeFieldSnapshot(); logFieldText("finish") }
         super.onFinishInputView(finishingInput)
     }
@@ -1316,6 +1326,7 @@ class LlmKeyboardService : InputMethodService() {
      * once it has started, as the state Undo goes back to.
      */
     private fun startHistory(info: EditorInfo?, restarting: Boolean) {
+        toolbar?.dismissMenu()
         historyAllowed = info != null && FieldPrivacy.of(info).aiTools
         if (restarting && historyAllowed) history.fieldReplaced() else history.clear()
         historyBehind = false
@@ -1422,9 +1433,88 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event("undo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
 
+    /** Read only on demand. Password fields never supply a word or selection to the popup. */
+    private fun editingActions(): List<HoldPopup.Row> {
+        val ic = connection ?: return emptyList()
+        val field = if (historyAllowed) readField(ic) else null
+        val correction = session.correctionToTakeBack?.takeIf {
+            field != null && field == correctionField && session.correctionToken === boundCorrection && !composingNotOurs
+        }
+        val clip = primaryClip()
+        val paste = clip != null && (0 until clip.itemCount).any {
+            val item = clip.getItemAt(it)
+            !item.text.isNullOrEmpty() || item.uri != null || item.intent != null
+        }
+        // With the separate Redo button on, Redo already has its own key and is not repeated here.
+        val redo = historyAllowed && history.canRedo && !typingPrefs.separateRedo
+        val menu = UndoMenu(field, redo, paste, correction != null)
+        return menu.items.map { item ->
+            val title = getString(item.label)
+            val label = if (item == UndoItem.UNDO_FIX && correction != null) {
+                val (committed, original) = correction
+                "$title  ${committed.trim()} → ${original.trim()}"
+            } else title
+            HoldPopup.Row(label, icon = item.icon) { chooseEdit(menu, item) }
+        }
+    }
+
+    private fun chooseEdit(menu: UndoMenu, item: UndoItem) {
+        DebugLog.event("undo_menu", "item" to item.name.lowercase())
+        // Check for a changed field on the raw connection first: the `connection` getter marks the history
+        // for an edit, which must not happen when the choice is dropped.
+        val field = menu.field
+        if (field != null && field != readField(currentInputConnection ?: return)) return
+        val ic = connection ?: return
+        when (item) {
+            UndoItem.REDO -> redoEdit()
+            // A stale correction must never fall through to undoing an unrelated edit.
+            UndoItem.UNDO_FIX -> historyTap { takeBackCorrection(it, fromMenu = true) ?: "none" }
+            UndoItem.SELECT_ALL -> editAction(EditAction.SELECT_ALL)
+            UndoItem.COPY -> editAction(EditAction.COPY)
+            UndoItem.CUT -> editAction(EditAction.CUT)
+            UndoItem.PASTE -> {
+                // A dismissed or expired chip does not mean the system clipboard is empty.
+                val clip = primaryClip() ?: return
+                val text = if (clip.itemCount == 1) clip.getItemAt(0).text else null
+                if (!text.isNullOrEmpty()) pasteToolbarText(text) else editAction(EditAction.PASTE)
+            }
+            UndoItem.TRANSLATE -> useTool(Tool.TRANSLATE)
+            UndoItem.REWRITE -> useTool(Tool.STYLE)
+            UndoItem.SELECT_WORD, UndoItem.CASE -> {
+                val range = menu.target ?: return
+                if (field == null || composingNotOurs) return
+                val start = range.first
+                val end = range.last + 1
+                ic.beginBatchEdit()
+                try {
+                    ic.finishComposingText()
+                    session.reset()
+                    lastSpaceAt = 0L
+                    if (!menu.selected && !ic.setSelection(start, end)) return
+                    if (item == UndoItem.CASE && selected(ic, field.text, start, end)) {
+                        val replacement = menu.nextCase()
+                        if (ic.commitText(replacement, 1)) {
+                            if (menu.selected) {
+                                ic.setSelection(start, start + replacement.length)
+                            } else {
+                                // Keep the cursor where it was inside the word (ß -> SS can change the length).
+                                val cursor = start + (field.selStart - start).coerceIn(0, replacement.length)
+                                ic.setSelection(cursor, cursor)
+                            }
+                        }
+                    }
+                } finally {
+                    ic.endBatchEdit()
+                }
+            }
+        }
+    }
+
+    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.redo()) }
+
     /** The toolbar's Redo: puts back what Undo took back. */
     private fun redoTap() {
-        val what = historyTap { ic -> stepTo(ic, history.redo()) } ?: return
+        val what = redoEdit() ?: return
         DebugLog.event("redo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
 
@@ -1477,7 +1567,7 @@ class LlmKeyboardService : InputMethodService() {
      * is read back before Redo and the learning count on it. Null when there is no correction to take
      * back here: the tap is then an ordinary undo.
      */
-    private fun takeBackCorrection(ic: InputConnection): String? {
+    private fun takeBackCorrection(ic: InputConnection, fromMenu: Boolean = false): String? {
         val (committed, original) = session.correctionToTakeBack ?: return null
         // Only where it was made: the field just as the correction left it ([bindCorrection]). A tap
         // whose report is still to come may have put the cursor after the same word elsewhere.
@@ -1498,7 +1588,7 @@ class LlmKeyboardService : InputMethodService() {
         sessionEdit(ic) {
             // The text to replace, named outright; see [stepTo]. An editor that refuses gets nothing written.
             named = ic.setComposingRegion(start, end)
-            if (named) taken = session.undoCorrection()
+            if (named) taken = session.undoCorrection(logWords = !fromMenu)
             if (!taken) ic.finishComposingText()
         }
         if (!named) {
@@ -1754,6 +1844,8 @@ class LlmKeyboardService : InputMethodService() {
             t.onPasteClip = { pasteClip() }
             t.onEmoji = { e -> addEmojiAfterWord(e) }
             t.onNotice = { quickFix?.tapNotice() }
+            t.setSeparateRedo(typingPrefs.separateRedo)
+            t.editingActions = ::editingActions
             t.onUndo = { undoTap() }
             t.onRedo = { redoTap() }
             t.feedback = { v -> tapFeedback(v) }
@@ -3350,6 +3442,7 @@ class LlmKeyboardService : InputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
             val menu = when {
+                toolbar?.menuShowing == true -> BackCloses.UNDO_MENU
                 strip?.listShowing == true -> BackCloses.SUGGESTIONS
                 (styleOpen || styleSearching) && stylePanel?.canGoBack == true -> BackCloses.STYLE_MENU
                 artOpen && artPanel?.canGoBack == true -> BackCloses.ART_MENU
@@ -3369,6 +3462,7 @@ class LlmKeyboardService : InputMethodService() {
         if (keyCode == KeyEvent.KEYCODE_BACK && menu != null) {
             backCloses = null
             if (!event.isCanceled) when (menu) {
+                BackCloses.UNDO_MENU -> toolbar?.dismissMenu()
                 BackCloses.SUGGESTIONS -> strip?.dismissList()
                 BackCloses.STYLE_MENU -> stylePanel?.back()
                 BackCloses.ART_MENU -> artPanel?.back()
@@ -3379,7 +3473,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** What the Back key's up closes, after its down was taken. */
-    private enum class BackCloses { SUGGESTIONS, STYLE_MENU, ART_MENU }
+    private enum class BackCloses { UNDO_MENU, SUGGESTIONS, STYLE_MENU, ART_MENU }
 
     private inner class StyleHost : StylePanelController.Host {
         override val inputConnection get() = connection

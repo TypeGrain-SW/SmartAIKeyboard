@@ -258,7 +258,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 16 | GIF / stickers search (online) | space-bar stickers only | GIF + stickers | missing | L | L |
 | 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | missing | M | H |
 | 18 | Quick-paste last copied item in strip | no | yes | missing | S (after 17) | H |
-| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (fixed toolbar) | M | H |
+| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (grouping, pins, optional separate Redo, hold Undo for contextual editing including Case and undoing a fix, #517) | M | H |
 | 20 | Editing panel (arrows, select, copy/cut/paste, undo/redo) | yes | arrow-keys toggle | missing | M | M |
 | 21 | Long-press letter shortcuts (A/C/X/V/Z/Y) | yes | no | missing | S | M |
 | 22 | Cursor control via space bar | yes | yes | have | - | H |
