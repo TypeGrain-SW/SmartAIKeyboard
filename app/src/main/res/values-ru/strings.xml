@@ -407,6 +407,12 @@
     <string name="skin_alien_crystal">Кристаллы</string>
     <string name="skin_alien_glyphs">Инопланетные глифы</string>
     <string name="skin_alien_membrane">Биомембрана</string>
+    <string name="skin_smoked_amber">Дымчатое стекло</string>
+    <string name="skin_pink_crystal">Розовый кристалл</string>
+    <string name="skin_teal_jelly">Бирюзовое желе</string>
+    <string name="skin_sweet_candy">Розовая карамель</string>
+    <string name="skin_sweet_mix">Конфетный микс</string>
+    <string name="skin_sweet_glow">Розовая ночь</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
 

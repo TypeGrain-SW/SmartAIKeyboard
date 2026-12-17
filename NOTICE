@@ -88,7 +88,8 @@ Key legend fonts (not in the APK; used from the phone)
   Settings > Open source.
   The screenshot tests draw the skins in their own fonts from copies in
   app/src/test/resources/skin_fonts/ (not in the APK): Oswald, Copyright 2016 The
-  Oswald Project Authors, SIL Open Font License 1.1, whose text is beside it.
+  Oswald Project Authors, and Nunito, Copyright 2014 The Nunito Project Authors,
+  both SIL Open Font License 1.1, whose texts are beside them.
   Also Cousine (Copyright The Cousine Project Authors), SIL Open Font License
   1.1, its text beside it.
 

@@ -26,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FaceScanlines
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Facets
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyDecor
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
@@ -34,6 +35,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkKind
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkPlace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.PressHatch
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SparkEdge
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -47,8 +49,8 @@ import java.time.Duration
 /**
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
- * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_decks.png`, `engine_deck_frames.png` and,
- * for #478 and #483, `engine_scifi.png`.
+ * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
+ * `engine_deck_frames.png` and, for #478 and #483, `engine_scifi.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -101,6 +103,31 @@ class SkinEngineScreenshotTest {
         ))))
     }
 
+    /**
+     * What a deck shows under its keys (#479): a light that spills onto the deck and the next keys and rises
+     * through clear caps, the switches seen through them, a glow out from under flat keys; and a spot of light
+     * on a clear cap and hearts round a label (#124). In `keyboard/skins/engine_bed.png`.
+     */
+    @Test
+    fun bed() = sheet("keyboard/skins/engine_bed.png") { sheet ->
+        val density = sheet.resources.displayMetrics.density
+        fun bedded(label: String, style: KeyboardStyle, bed: KeyBed) {
+            val box = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL }
+            sheet.addView(box)
+            row(box, label, style)
+            box.background = DeckDrawable(DeckLook(0xFF1A1616.toInt()), density).withBed(bed, box, density, style.cornerRatio)
+        }
+        val clear = KeyEffects(caps = listOf(CapEffect.Translucent(alpha = 0.45f, gloss = false)))
+        bedded("LIGHT + SWITCH + CLEAR", base.copy(shape = KeyShape.CHICLET, effects = clear), KeyBed(light = 0xFFFF8C1E.toInt(),
+            oval = true, top = 0.6f, belowDp = 8f, core = 0xFFFFDC96.toInt(), switchInk = 0x50FFBE78))
+        bedded("GLOW UNDER", base.copy(shape = KeyShape.FLAT), KeyBed(light = 0xE6FF50AA.toInt(), sideDp = 1f, belowDp = 1f))
+        row(sheet, "SPOT + PAIRS OUT", base.copy(effects = KeyEffects(
+            caps = listOf(CapEffect.Spot(0xEBFFFFFF.toInt())),
+            decor = listOf(KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.HEART), ink = 0xFFFF78BE.toInt(), sizeDp = 6f,
+                place = MarkPlace.FLANK_PAIRS_OUT)),
+        )))
+    }
+
     /** Deck layers, a glow and every frame style. */
     @Test
     fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->
@@ -124,7 +151,7 @@ class SkinEngineScreenshotTest {
     @Test
     fun decks() = sheet("keyboard/skins/engine_decks.png") { sheet ->
         val density = sheet.resources.displayMetrics.density
-        for (t in DeckTexture.entries.filter { it <= DeckTexture.PARCHMENT }) {
+        for (t in DeckTexture.entries.filter { it <= DeckTexture.HEART_GRID }) {
             val look = DeckLook(0xFF20304A.toInt(), 0xFF101826.toInt(), t, ink = 0xFFB4C8F0.toInt(), scaleDp = 8f, amount = 0.6f, seed = 7)
             sheet.addView(TextView(sheet.context).apply {
                 text = t.name

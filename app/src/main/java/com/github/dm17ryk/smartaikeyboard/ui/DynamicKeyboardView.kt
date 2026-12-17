@@ -43,6 +43,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
@@ -261,7 +262,7 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE ->
                 container.background = BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE)
-            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density) }
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(it.bed, container, density, style.cornerRatio) }
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)

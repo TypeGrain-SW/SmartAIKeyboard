@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
@@ -107,6 +108,15 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val shade = look.cap<CapEffect.FaceShade>()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
     private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
+    private val spot = look.cap<CapEffect.Spot>()
+    /** A spot's light as a circle of radius 1, laid on the face by the canvas (#479). */
+    private val spotPaint = spot?.let { s ->
+        val r = s.widthDp / 2f + s.softDp
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(0f, 0f, 1f, intArrayOf(s.color, s.color, s.color and 0x00FFFFFF),
+                floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
+        }
+    }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -220,6 +230,16 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.shader?.setLocalMatrix(local)
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
+        }
+        val p = spotPaint
+        if (spot != null && p != null) {
+            val s = spot
+            // An oval of light, as wide and tall as the spot and its soft edge.
+            canvas.save()
+            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
+            canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
+            canvas.drawCircle(0f, 0f, 1f, p)
+            canvas.restore()
         }
         extras?.drawOver(canvas, face, box)
     }

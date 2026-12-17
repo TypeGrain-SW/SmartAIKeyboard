@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * solid deck) with a [texture] in [ink] over it. [scaleDp] is the texture's size (line spacing, cell or
  * star spacing), [amount] (0..1) how strong it is, and [seed] picks a grain's or a starfield's own pattern.
  * [layers] are more textures over the first, in order (stars over a nebula); [glow] a soft light on the deck
- * and [frame] a line round it.
+ * and [frame] a line round it. [bed] is what it shows under each key, where the keys are (see [KeyBedDrawable]).
  */
 data class DeckLook(
     val top: Int,
@@ -24,6 +24,7 @@ data class DeckLook(
     val layers: List<DeckLayer> = emptyList(),
     val glow: DeckGlow? = null,
     val frame: DeckFrame? = null,
+    val bed: KeyBed? = null,
     /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
     val stripFrame: DeckFrame? = null,
 ) {
@@ -284,6 +285,21 @@ enum class DeckTexture {
         }
     },
 
+    /** Small hearts of [DeckLook.ink] in a staggered grid, [DeckLook.scaleDp] apart: a pattern of hearts (#124). */
+    HEART_GRID {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
+            val p = max(4f, scalePx)
+            var row = 0
+            var y = p * GRID_START
+            while (y < h + p) {
+                var x = p * GRID_START + if (row and 1 == 1) p / 2f else 0f
+                while (x < w + p) { DeckTextures.heart(px, w, h, x, y, p * HEART_SHARE, look.ink, look.amount); x += p }
+                y += p
+                row++
+            }
+        }
+    },
+
     /** Thin rings of [DeckLook.ink] up to [DeckLook.scaleDp] across, scattered by the seed: bubbles in a membrane (#483). */
     BUBBLES {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = DeckExtras.bubbles(px, w, h, look, scalePx)
@@ -311,5 +327,8 @@ enum class DeckTexture {
         private const val STREAK = 40f
         private const val BURN_DEPTH = 4f
         private const val STAIN_SHARE = 0.45f
+        /** A grid heart's size and the first one's place, as shares of the spacing. */
+        private const val HEART_SHARE = 0.21f
+        private const val GRID_START = 0.3f
     }
 }

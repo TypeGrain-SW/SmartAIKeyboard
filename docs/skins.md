@@ -12,9 +12,10 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Shape | `Skin.shape`, `Skin.corner` | any `KeyShape`, with the mockup's own corner (a share of the shorter side) |
 | Sculpted rows | `Skin.sculpt`, `CapSculpt` | each row its own cap: side, room above the face and lip, as shares of the key height |
 | Outline | `KeyOutline` | rounded, pill, circle, hexagons, bubble, blob and the others; orb (a circle, an oval on wide keys), cut (crystal facets) and notches, each key its own |
-| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top), `SparkEdge` (a laser's sparks along the outline), `Facets` (a crystal lit from the top left), `FaceScanlines`, `PressHatch` (a pressed key lights up under hatching); `KeyEffects.legendGlow` (neon legends, or a drop shadow) |
-| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, ring; in a corner, splashed at the corners, at the ends, round the label; on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
-| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow` and a `frame` (line, chamfer, notched, brackets, wavy, HUD), which can tint a plate inside it (`fill`) and keep room round the keys (`marginDp`) so it shows |
+| Cap effects | `CapEffect` | `GlowOutline` (neon), `Translucent` (clear cap, under-light), `Rim` (metal ring), `Gloss`, `Bevel`, `Halo`, `InnerLine`, `Iridescent` (soap film), `FaceShade` (face lighter at the top), `Spot` (a soft spot of light low on the cap), `SparkEdge` (a laser's sparks along the outline), `Facets` (a crystal lit from the top left), `FaceScanlines`, `PressHatch` (a pressed key lights up under hatching); `KeyEffects.legendGlow` (neon legends, or a drop shadow) |
+| Decorations | `KeyDecor` | `Stripes` (hazard tape: left, ends, bottom band), `Marks` (star, planet, moon, dot, splatter, chevrons, heart, sparkle, plus, ring; in a corner, splashed at the corners, at the ends, round the label in pairs (outer larger with `FLANK_PAIRS_OUT`); on the mockup's chosen keys by `KeySpot`), `Caption` (a small word under the legend, translated) |
+| Deck | `DeckLook` | a blend with a texture (scanlines, grid, honeycomb, grain, stars, noise, dots, circuit, hearts, heart grid, glitter, brushed, wood, parchment, bubbles), more `layers`, a `glow`, a `frame` (line, chamfer, notched, brackets, wavy, HUD), which can tint a plate inside it (`fill`) and keep room round the keys (`marginDp`) so it shows, and a `bed` |
+| Under the keys | `DeckLook.bed`, `KeyBed` | drawn by the deck where the keys are (`KeyBedDrawable`, redrawn only when they move): a blurred light that spills past each key onto the deck and the keys next to it and shows through clear caps, with a hot core; an outer glow from under flat keys; the switch seen through a clear cap |
 | Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
 
@@ -27,13 +28,13 @@ none of the new paths, and all non-skin screenshots stay the same.
 |---|---|---|
 | #480 Space mission, Hazard lab, Industrial | all: built | the mockups' soft drop shadow is the cap's side |
 | #478 Hologram HUD, Laser, Phosphor | all: built (orb outline, sparks, wide halos, legend glow, HUD strip frame, framed decks with room round the keys, scanlines and hatching on the keys) | the pixel-style letters (a thin monospace stands in), a dark legend on the pressed phosphor key, and a halo only as wide as the gap between keys |
-| #479 Smoked amber, Teal jelly, Pink crystal | translucent caps with under-light, gloss, halo | light that spills from one key onto the next |
+| #479 Smoked amber, Teal jelly, Pink crystal | all: built (translucent caps, light and switches under the keys, spot of light, wavy frame, circuit deck) | frosted blur behind the caps; the legends' soft glow |
 | #482 Dark/light honeycomb, Blueprint | hexagon outlines, honeycomb and grid decks, frame | keys that interlock in a honeycomb (rows offset by half a key) |
 | #483 Alien membrane, crystal, glyphs | all: built (cut and notched outlines, facets, ring marks, bubbles deck, the `RINGS` glyph script) | the membrane's and glyphs' soft drop shadow |
 | #484 Parchment, Carved stone, Elven calligraphy | parchment and noise decks, bevel, inner line, serif font | Palatino-like serif and calligraphic script: EB Garamond and Marck Script (both OFL, Latin and Cyrillic) are to be added to the downloadable fonts |
 | #112 Typewriter: black chrome, mint chrome, vintage | round keys with metal rims (existing typewriter shape), wood deck | |
 | #122 Pastel bubbles, Sculpted, Soap | pill and bubble outlines, scattered pastel letters, gloss, sculpted rows, iridescent film | |
-| #124 Sweet candy, Glow, Mix | circle and pill outlines, gloss, hearts and sparkle marks, hearts and glitter decks, halo | |
+| #124 Sweet candy, Glow, Mix | all: built (gloss and white rim, rose-gold rims, hearts and sparkles, heart-grid deck with pink light under the keys, outer glow) | the legends' drop shadow and glow |
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,
 which the mockups do not draw). The keyboard keeps the user's own setting.
