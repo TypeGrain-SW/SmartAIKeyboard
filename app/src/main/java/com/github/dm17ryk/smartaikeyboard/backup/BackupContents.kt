@@ -92,6 +92,7 @@ object BackupContents {
                 TypingPrefs.KEY_CAPITALIZE_NAMES to BOOLEAN,
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
+                TypingPrefs.KEY_NEURAL to BOOLEAN,
                 TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,

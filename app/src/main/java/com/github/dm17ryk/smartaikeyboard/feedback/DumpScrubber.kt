@@ -554,6 +554,10 @@ object DumpScrubber {
             "emoji list not loaded",
             "cannot read the phrase list of $lang",
             "cannot read the emoji list of $lang",
+            // neural predictions (#489): no text in them, only the language
+            "cannot read the neural model of $lang",
+            "neural order failed",
+            "neural predictions failed",
             // TypegrainLlm
             "Stopping request $n: thermal status $thermal",
             "Released the model",

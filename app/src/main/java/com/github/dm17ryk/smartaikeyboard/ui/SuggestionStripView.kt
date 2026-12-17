@@ -27,6 +27,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [emoji]: [text] is an emoji found for the code being typed (":rose", #42).
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
      * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
+     * [prediction]: [text] is a next word the neural model predicted, no word being typed (#489).
+     * [recheck]: [text] replaces an earlier word of the sentence just finished (#495).
      */
     data class Item(
         val text: String,
@@ -36,6 +38,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val emoji: Boolean = false,
         val replaces: String? = null,
         val atCursor: Boolean = false,
+        val prediction: Boolean = false,
+        val recheck: Boolean = false,
     )
 
     var onPick: (Item) -> Unit = {}

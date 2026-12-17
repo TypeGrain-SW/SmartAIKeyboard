@@ -24,6 +24,10 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralModel
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralPredictor
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralSuggestions
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralText
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
@@ -452,7 +456,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
-        session.onCommitted = { learner.onCommitted(it) }
+        session.onCommitted = { learner.onCommitted(it); noteRecentWord(it) }
         session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
         session.rejectedHere = learner::rejectedHere
         // Before the first dictionary loads, so it never offers one of them (#45).
@@ -538,6 +542,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(keysCheck)
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
+            neuralWorker.shutdownNow() // neural predictions only (#489)
             correctors.shutdown() // the saves queued so far are still written
             stylePanel?.destroy()
             quickFix?.destroy()
@@ -1338,6 +1343,7 @@ class LlmKeyboardService : InputMethodService() {
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
+        recentWords.clear() // what the sentence re-check knew of this field (#495)
         fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
@@ -2270,6 +2276,7 @@ class LlmKeyboardService : InputMethodService() {
         session.autoSpace = typingPrefs.autoSpace
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
+        neuralOn = typingPrefs.neuralPredictions
         correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
         reloadDictionaryIfChanged()
     }
@@ -2578,7 +2585,12 @@ class LlmKeyboardService : InputMethodService() {
                 loggedStrip = null
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
-            corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
+            corrector == null || word.isEmpty() -> {
+                s.show(emptyList())
+                loggedStrip = null
+                // The next word (#489), never over a panel.
+                if (corrector != null && neuralOn && !panelOpen && !emojiOpen && !clipOpen && !artOpen) showPredictions(corrector, generation)
+            }
             else -> {
                 // Read the editor on the main thread.
                 val context = session.contextWord()
@@ -2588,6 +2600,9 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
+                // The text before the word, for the neural model's order of the strip (#489).
+                val neuralBefore = if (neuralOn) textBeforeWord(word) else null
+                val learning = session.learningEnabled
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
@@ -2596,6 +2611,15 @@ class LlmKeyboardService : InputMethodService() {
                     val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
+                    }
+                    // The neural order follows on its own thread: the strip never waits for it.
+                    if (neuralBefore != null) neuralWorker.executeOrDrop {
+                        if (suggestionGeneration.get() != generation) return@executeOrDrop
+                        val ranked = neuralRerank(lang, corrector, neuralBefore, result, learning)?.takeIf { it != result }
+                            ?: return@executeOrDrop
+                        mainHandler.post {
+                            if (suggestionGeneration.get() == generation) renderSuggestions(word, ranked, emoji, phrase)
+                        }
                     }
                 }
             }
@@ -2663,6 +2687,212 @@ class LlmKeyboardService : InputMethodService() {
             "fragment" to session.continuesText,
             "lang" to currentLangCode(),
         )
+    }
+
+    // ------------------------------------------------------------------ neural predictions (#489, #495)
+
+    /** The user's switch (Settings > Autocorrect > Neural predictions), read with the other typing settings. */
+    private var neuralOn = false
+
+    /**
+     * The neural model's thread: slower than the corrector, so the strip shows the corrector's
+     * answer first and the model's order when it is ready. Every use of a model runs here.
+     */
+    private val neuralWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "neural") }
+
+    /** Neural models per language, read on [neuralWorker] on first use; empty: that language has none. */
+    private val neural = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<NeuralSuggestions>>()
+
+    private fun neuralFor(lang: String): NeuralSuggestions? = neural.getOrPut(lang) {
+        val model = try {
+            BuiltInLanguages.source(assets, lang).openNeuralModel()?.use { NeuralModel.read(it) }
+        } catch (e: java.io.IOException) {
+            android.util.Log.w(TAG, "cannot read the neural model of $lang", e)
+            null
+        }
+        java.util.Optional.ofNullable(model?.let { NeuralSuggestions(NeuralPredictor(it)) })
+    }.orElse(null)
+
+    /** The words the model may put on the strip: known to the corrector, none of the Never suggest words. */
+    private fun neuralAccepts(corrector: Corrector): (String) -> Boolean = { w -> corrector.isKnown(w) && w !in corrector.blocked }
+
+    /** The personal layer reads what the corrector uses of the user's words (nothing when that is off). */
+    private fun usePersonal(nlm: NeuralSuggestions, corrector: Corrector) {
+        nlm.personal.update(corrector.personal.takeIf { corrector.usePersonal })
+    }
+
+    /** The text before [word], the word being typed, read from the editor; null when it cannot be told. */
+    private fun textBeforeWord(word: String): String? {
+        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS + word.length, 0)?.toString() ?: return null
+        return if (before.endsWith(word)) before.dropLast(word.length) else null
+    }
+
+    /**
+     * On [neuralWorker]: [result]'s alternatives in the neural model's order, with its completions
+     * (#489); null when [lang] has no model or it failed. What Space commits never changes.
+     */
+    private fun neuralRerank(lang: String, corrector: Corrector, before: String, result: Corrector.Result, learning: Boolean): Corrector.Result? {
+        val nlm = neuralFor(lang) ?: return null
+        return try {
+            usePersonal(nlm, corrector)
+            if (!learning) nlm.personal.noteMessage(emptyList())
+            nlm.rerank(before, result, neuralAccepts(corrector))
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "neural order failed", e)
+            null
+        }
+    }
+
+    /** The words put in lately, as the journal has them, for the sentence re-check (#495); memory only. */
+    private val recentWords = ArrayDeque<CommittedWord>()
+
+    private fun noteRecentWord(word: CommittedWord) {
+        recentWords.addLast(word)
+        while (recentWords.size > RECENT_WORDS) recentWords.removeFirst()
+    }
+
+    /**
+     * The sentence [before] just finished, for the re-check: [tail] is the text from its first word to
+     * the cursor, [words] its words where they are in [tail], [typed] what was typed for each (from the
+     * journal, or the word itself), [picked] those the user chose from the strip, [previous] the word
+     * before the sentence.
+     */
+    private class FinishedSentence(
+        val tail: String,
+        val words: List<MatchResult>,
+        val typed: List<String>,
+        val picked: List<Boolean>,
+    )
+
+    private fun finishedSentence(before: String): FinishedSentence? {
+        var end = before.length
+        while (end > 0 && (before[end - 1].isWhitespace() || before[end - 1] in SENTENCE_MARKS)) end--
+        if (end == 0) return null
+        val body = before.substring(0, end)
+        val start = body.length - NeuralText.currentSentence(body).length
+        val tail = before.substring(start)
+        val words = WORD_IN_TEXT.findAll(tail).toList()
+        if (words.size < 2 || words.size > MAX_RECHECK_WORDS) return null
+        val typed = ArrayList<String>(words.size)
+        val picked = ArrayList<Boolean>(words.size)
+        var j = recentWords.size - 1
+        for (i in words.indices.reversed()) {
+            val entry = recentWords.getOrNull(j)
+            if (entry != null && entry.committed == words[i].value && ' ' !in entry.typed) {
+                typed += entry.typed
+                picked += entry.picked
+                j--
+            } else {
+                typed += words[i].value
+                picked += false
+            }
+        }
+        return FinishedSentence(tail, words, typed.reversed(), picked.reversed())
+    }
+
+    /** The re-check's offer (#495): [word] for one of the sentence's, which turns [oldTail], before the cursor, into [newTail]. */
+    private class RecheckEdit(val word: String, val oldTail: String, val newTail: String)
+
+    /** On [neuralWorker]: the re-check of [s], or null when it offers nothing. */
+    private fun recheckOffer(nlm: NeuralSuggestions, corrector: Corrector, s: FinishedSentence): RecheckEdit? {
+        val checked = s.words.indices.map { i ->
+            val previous = if (i == 0) com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START else s.words[i - 1].value
+            val result = corrector.correct(s.typed[i], previous)
+            val c = NeuralSuggestions.checked(corrector, s.typed[i], previous, result, committed = s.words[i].value)
+            if (s.picked[i]) c.copy(options = emptyList()) else c
+        }
+        val offer = nlm.recheck(checked) ?: return null
+        return RecheckEdit(offer.to, s.tail, s.tail.replaceRange(s.words[offer.index].range, offer.to))
+    }
+
+    /** The re-check offer the strip shows, if any. */
+    private var recheckEdit: RecheckEdit? = null
+
+    /**
+     * No word is being typed: the neural model's next words (#489), and at the end of a sentence the
+     * re-check's offer (#495), worked out on [neuralWorker]. Only where a word may start: after a
+     * space, at the start of the field or a line, or where a space is due after a comma.
+     */
+    private fun showPredictions(corrector: Corrector, generation: Int) {
+        recheckEdit = null
+        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS, 0)?.toString() ?: return
+        val last = before.lastOrNull()
+        if (last != null && !last.isWhitespace() && !session.spacePending) return
+        val lang = currentLangCode()
+        val learning = session.learningEnabled
+        val sentence = if (NeuralText.endsSentence(before) && before.isNotBlank()) finishedSentence(before) else null
+        val upper = dyn.capsLocked
+        val capital = dyn.shiftOn
+        neuralWorker.executeOrDrop {
+            if (suggestionGeneration.get() != generation) return@executeOrDrop
+            val nlm = neuralFor(lang) ?: return@executeOrDrop
+            val started = System.nanoTime()
+            val (words, offer) = try {
+                usePersonal(nlm, corrector)
+                val next = nlm.nextWords(before, PREDICTIONS, learning, neuralAccepts(corrector))
+                next to sentence?.let { recheckOffer(nlm, corrector, it) }
+            } catch (e: RuntimeException) {
+                android.util.Log.w(TAG, "neural predictions failed", e)
+                return@executeOrDrop
+            }
+            val ms = (System.nanoTime() - started) / 1_000_000
+            val cased = words.map { w ->
+                when {
+                    upper -> w.uppercase()
+                    capital -> w.replaceFirstChar { it.titlecase() }
+                    else -> w
+                }
+            }
+            mainHandler.post {
+                if (suggestionGeneration.get() == generation && session.currentWord.isEmpty()) renderPredictions(cased, offer, ms)
+            }
+        }
+    }
+
+    /** Predictions in the strip: the best in the middle; a re-check offer, if any, on the left. */
+    private fun renderPredictions(words: List<String>, offer: RecheckEdit?, ms: Long) {
+        val s = strip ?: return
+        if (words.isEmpty() && offer == null) return
+        val empty = SuggestionStripView.Item("", "")
+        val items = words.map { SuggestionStripView.Item(it, prediction = true) }
+        // The offer shows the word it puts in; tapping it changes the earlier word, checked again then.
+        val fix = offer?.let { SuggestionStripView.Item(it.word, label = "\u21BA ${it.word}", highlighted = true, recheck = true) }
+        recheckEdit = offer
+        val left = fix ?: items.getOrNull(1) ?: empty
+        val middle = items.getOrNull(0) ?: empty
+        val right = (if (fix != null) items.getOrNull(1) else items.getOrNull(2)) ?: empty
+        val ranked = listOfNotNull(fix) + items
+        s.show(listOf(left, middle, right), ranked)
+        toolbar?.setTyping(true)
+        suggestionsWord = ""
+        loggedStrip = null
+        DebugLog.event("nlm_predict", "shown" to items.size, "offer" to (fix != null), "ms" to ms, "lang" to currentLangCode())
+    }
+
+    /** A tapped prediction goes in as a whole word, with the space after it; typing learns it as a pick. */
+    private fun pickPrediction(item: SuggestionStripView.Item) {
+        val ic = connection ?: return
+        lastSpaceAt = 0L
+        recheckEdit = null
+        val id = session.takeWordId()
+        // Word-free: only the word's length and number.
+        DebugLog.event("nlm_pick", "len" to item.text.length, "n" to id, "lang" to currentLangCode())
+        sessionEdit(ic) { session.pickPrediction(item.text, id) }
+    }
+
+    /**
+     * A tapped re-check offer (#495) changes the word in the sentence just finished, if the text before
+     * the cursor is still what it was worked out for; otherwise nothing changes.
+     */
+    private fun pickRecheck(item: SuggestionStripView.Item) {
+        val ic = connection ?: return
+        val edit = recheckEdit?.takeIf { it.word == item.text } ?: return
+        recheckEdit = null
+        lastSpaceAt = 0L
+        var done = false
+        sessionEdit(ic) { done = session.replaceBefore(edit.oldTail, edit.newTail) }
+        DebugLog.event("nlm_recheck", "applied" to done, "lang" to currentLangCode())
+        if (!done) showSuggestions(session.currentWord)
     }
 
     // ------------------------------------------------------------------ the word at the cursor (#385)
@@ -2772,6 +3002,8 @@ class LlmKeyboardService : InputMethodService() {
         val typed = session.currentWord
         // A tap on suggestions computed for an older word would replace letters typed since.
         if (suggestionsWord != typed) return
+        if (item.prediction) return pickPrediction(item)
+        if (item.recheck) return pickRecheck(item)
         if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
         if (item.emoji) {
@@ -3775,6 +4007,18 @@ class LlmKeyboardService : InputMethodService() {
 
     companion object {
         private const val TAG = "LlmKeyboardService"
+        /** How much text before the cursor the neural model reads (#489): it uses the last sentence of it. */
+        private const val NEURAL_CONTEXT_CHARS = 300
+        /** How many words put in lately are kept for the sentence re-check (#495). */
+        private const val RECENT_WORDS = 40
+        /** Next words on the strip when no word is being typed. */
+        private const val PREDICTIONS = 3
+        /** A longer sentence is not re-checked: too slow for the strip. */
+        private const val MAX_RECHECK_WORDS = 20
+        /** The marks that end a sentence, for the re-check. */
+        private const val SENTENCE_MARKS = ".!?\u2026"
+        /** A word in the text, with an apostrophe inside it ("don't"). */
+        private val WORD_IN_TEXT = Regex("\\p{L}+(?:['\u2019]\\p{L}+)*")
         /** A key handled this slowly holds up the next touch noticeably (debug mode logs it). */
         private const val SLOW_KEY_MS = 50L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */

@@ -68,6 +68,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_CAPITALIZE_NAMES to "false",
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
+            TypingPrefs.KEY_NEURAL to "false",
             TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",
             // The automatic spaces (#40).
             TypingPrefs.KEY_SPACE_AFTER_COMMA to "false",
