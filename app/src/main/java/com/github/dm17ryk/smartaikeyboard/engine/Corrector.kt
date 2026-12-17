@@ -310,6 +310,20 @@ class Corrector(
          * letter under the same rule; at 0.5 that changed no figure but one Russian pair, kept now.)
          */
         val shortSplitLead: Double = 0.5,
+        /**
+         * Below this frequency (log share of all words), a dictionary word read before a word of two
+         * letters ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs evidence for the pair before the split is
+         * made ([shortTail], #503): the word pair data has the two together, or the user has made
+         * that split by hand. Without it the split is only offered. A long word the dictionary lacks
+         * that ends in letters making a very common short word ("из", "is") reads as a rare word and
+         * that short word, and the common word's frequency lifts the split far above any lead
+         * ([shortSplitLead]): "долбоеб из" led keeping the word by 4.6. One in a million, as for a
+         * rare split half ([minSplitLogProb]); "долбоеб" is 0.54 in a million. In the corrector eval
+         * (#503) this leaves 1 English glued pair of 500 whole ("decreases in") and splits 1 fewer
+         * rare word in English and in Russian; 3 in a million leaves 2 (en), 1 (ru) and 3 (he) whole,
+         * and below 0.3 in a million moves nothing but the English rare word.
+         */
+        val shortTailLogProb: Double = ln(1e-6),
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -347,6 +361,8 @@ class Corrector(
         RARE_SPLIT("rareSplit"),
         /** A split with a word of two letters, no pair evidence and no clear lead ([splitPick], #384). */
         SHORT_SPLIT("shortSplit"),
+        /** A rare word and a word of two letters after it, with no evidence for the pair ([splitPick], #503). */
+        SHORT_TAIL("shortTail"),
         /** The correction is a word the user never wants suggested ([blocked], #45). */
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
@@ -1269,6 +1285,10 @@ class Corrector(
      * typed word ([lead], over [Config.unknownWordLead]) by [Config.shortSplitLead] (#384): a long
      * word the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan
      * ow"). A word of one letter is left out ([MIN_SHORT_HALF]).
+     *
+     * Whatever its lead, a split of a rare word and a word of two letters after it with no recorded
+     * pair is only offered ([shortTail], #503): "долбоебиз" is no "долбоеб из". A word of two letters
+     * first ("не хватало") and a word of one letter ("в доме") are not affected.
      */
     private fun splitPick(typed: String, text: String, lead: Double): Pick {
         val space = text.indexOf(' ')
@@ -1280,6 +1300,7 @@ class Corrector(
         val shortest = minOf(letterCount(left), letterCount(right))
         if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
+        if (shortTail(leftId, right)) return Pick(null, Kept.SHORT_TAIL)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
         // with a slip in one half ([slipSplits]) is always a missed space.
         val letterForSpace = text.length == typed.length && typed.startsWith(left) && typed.endsWith(right)
@@ -1287,6 +1308,17 @@ class Corrector(
             return Pick(null, Kept.PREFIXED)
         }
         return Pick(text)
+    }
+
+    /**
+     * Whether a split reads a rare dictionary word (rank [leftId], below [Config.shortTailLogProb])
+     * and a word of two letters [right] after it (#503). [splitPick] asks this only when the word pair
+     * data lacks the pair; a split the user has made by hand never gets here. A word known only to
+     * the user has no corpus count and is the user's own evidence.
+     */
+    private fun shortTail(leftId: Int?, right: String): Boolean {
+        if (leftId == null || letterCount(right) !in MIN_SHORT_HALF..MAX_SHORT_HALF) return false
+        return lexicon.logProb(leftId) < config.shortTailLogProb
     }
 
     /**
