@@ -188,6 +188,70 @@ class EntranceAnimatorTest {
         assertEquals(1, stalls.size)
     }
 
+    /**
+     * #544: the first update hides the keys, then no frame comes for a while: the keyboard's window is
+     * not on screen yet, so nothing is drawn and the animator is not pulsed. That is not a stall: once
+     * frames come, the entrance plays from its start and ends by itself. It used to be cut at 100 ms
+     * and logged as `noSecondFrame` on almost every show.
+     */
+    @Test
+    fun `frames that come late after the first update still play the entrance`() {
+        val usual = ShadowChoreographer.getFrameDelay()
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(VSYNC_GAP_MS))
+        try {
+            entrance.play(keys, Color.GRAY) // asks for a frame: the next vsync is a gap away
+            keys.viewTreeObserver.dispatchOnPreDraw()
+        } finally {
+            ShadowChoreographer.setFrameDelay(usual) // once frames come, they come at the usual pace
+        }
+        assertTrue(keyViews().any { it.alpha < 1f })
+
+        idleFor(VSYNC_GAP_MS - FRAME_MS)
+        assertTrue("ended before any frame came: ${state()}", entrance.playing)
+        assertTrue("stall logged with no frame drawn: $stalls", stalls.isEmpty())
+
+        idleFor(FIRST_FRAMES_MS)
+        assertTrue("the entrance did not play once frames came: ${state()}", entrance.playing && keyViews().any { it.alpha < 1f })
+
+        idleFor(SETTLE_MS)
+        assertEnded(ends = 1)
+    }
+
+    /** #544: frames come but the animator stays silent: that is a stall, ended within a few frames. */
+    @Test
+    fun `an animator silent while frames come is ended within a few frames`() {
+        entrance.play(keys, Color.GRAY)
+        keys.viewTreeObserver.dispatchOnPreDraw()
+        animator().pause()
+
+        idleFor(4 * FRAME_MS)
+        assertFalse("still waiting for a second frame: ${state()}", entrance.playing)
+        assertKeysWhole()
+        val stall = stalls.single()
+        assertEquals("noSecondFrame", stall.phase)
+        assertTrue("no frames counted: $stall", stall.vsyncs > 0)
+        assertEquals(1, stall.played)
+    }
+
+    /** #544: no frame at all for longer than the limit: ended there, and the log says no frame came. */
+    @Test
+    fun `no frame at all after the first update is ended by the limit`() {
+        val usual = ShadowChoreographer.getFrameDelay()
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(SETTLE_MS))
+        try {
+            entrance.play(keys, Color.GRAY)
+            keys.viewTreeObserver.dispatchOnPreDraw()
+            idleFor(EntranceAnimator.limitMs(EntranceTiming.totalMs(ROWS), 1f))
+        } finally {
+            ShadowChoreographer.setFrameDelay(usual)
+        }
+        assertFalse("still waiting: ${state()}", entrance.playing)
+        assertKeysWhole()
+        val stall = stalls.single()
+        assertEquals("noSecondFrame", stall.phase)
+        assertEquals(0, stall.vsyncs)
+    }
+
     @Test
     fun `a sync barrier before pre-draw still lets the hard limit end the entrance`() {
         screen.removeView(keys)
@@ -335,5 +399,7 @@ class EntranceAnimatorTest {
         const val SETTLE_MS = 5_000L
         /** Later than the 1 s the limit allows a first frame, and long enough to be cut short by the old limit. */
         const val LATE_FIRST_FRAME_MS = 1_200L
+        /** No frame after the first update: longer than the old 100 ms check, shorter than the 1 s margin. */
+        const val VSYNC_GAP_MS = 400L
     }
 }

@@ -130,7 +130,7 @@ class DumpScrubberTest {
     fun `every field of an entrance stall is kept`() {
         val stall = EntranceAnimator.Stall(
             phase = "noFrame", keys = 36, started = false, running = false, attached = true, shown = false,
-            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, lateMs = 3L,
+            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, vsyncs = 4, lateMs = 3L, played = 7,
         )
         val fields = stall.fields().joinToString(",") { (key, value) ->
             "\"$key\":" + if (value is String) "\"$value\"" else value.toString()
