@@ -11,6 +11,8 @@ enum class LanguageEntry {
     BIGRAMS,
     /** `wrong<TAB>right` ([Misspellings]). */
     MISSPELLINGS,
+    /** `typed<TAB>meant<TAB>cost` ([SpellingSlips], #497): letters written for others by their sound. */
+    SPELLING,
     /** [Abbreviations]. */
     ABBREVIATIONS,
     /** [ProperNouns] (#370). */
@@ -59,6 +61,7 @@ class AssetSource(
         LanguageEntry.WORDS -> DICT_DIR to "$id.txt"
         LanguageEntry.BIGRAMS -> DICT_DIR to "$id.bigrams.txt"
         LanguageEntry.MISSPELLINGS -> "misspell" to "$id.txt"
+        LanguageEntry.SPELLING -> "spelling" to "$id.txt"
         LanguageEntry.ABBREVIATIONS -> "abbrev" to "$id.txt"
         LanguageEntry.NAMES -> "names" to "$id.txt"
         LanguageEntry.PHRASES -> "phrases" to "$id.txt"

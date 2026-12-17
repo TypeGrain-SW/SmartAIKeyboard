@@ -6,10 +6,11 @@ object Languages {
     /**
      * The letter model of a dictionary: trained on its words and on the misspellings left out of it,
      * which keep the shape of real words ("вобщем"). The model then stays the one of the whole word
-     * list, and no unknown word is judged differently because the table took words out (#205).
+     * list, and no unknown word is judged differently because the table took words out (#205). A
+     * table word the list never had ("дезайнер", #497) is no word the model learns from.
      */
     fun charModel(lexicon: Lexicon, misspellings: Misspellings = Misspellings.EMPTY): CharModel =
-        CharModel.train(lexicon.words() + misspellings.words)
+        CharModel.train(lexicon.words() + misspellings.words.filter { it in lexicon.leftOut })
 
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
@@ -27,6 +28,8 @@ object Languages {
         misspellings: Misspellings = Misspellings.EMPTY,
         /** Proper nouns and their written forms (#370); [ProperNouns.EMPTY] for a language without case. */
         properNouns: ProperNouns = ProperNouns.EMPTY,
+        /** Letters written for others by their sound (#497); [SpellingSlips.EMPTY] for a language without a file. */
+        spellingSlips: SpellingSlips = SpellingSlips.EMPTY,
     ): Corrector = Corrector(
         lexicon = lexicon,
         geometry = KeyGeometry(letterRows, shiftKey),
@@ -39,5 +42,6 @@ object Languages {
         hyphenParticles = rules.hyphenParticles,
         misspellings = misspellings,
         properNouns = properNouns,
+        spellingSlips = spellingSlips,
     )
 }

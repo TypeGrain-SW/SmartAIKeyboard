@@ -16,7 +16,8 @@ import kotlin.math.ln
  * typingCost is a weighted edit distance where the weights come from the keyboard geometry:
  * hitting a neighbouring key is cheap, a key further away dearer, up to [Config.farSubCost]. Space errors are
  * handled separately: a missing space ([correct] splits a glued word) and an extra space or a
- * space hit instead of a nearby letter ([tryMerge] joins two tokens).
+ * space hit instead of a nearby letter ([tryMerge] joins two tokens). Letters written for others
+ * by their sound make a second channel, from the language's data ([SpellingSlips], #497).
  */
 class Corrector(
     private val lexicon: Lexicon,
@@ -44,6 +45,11 @@ class Corrector(
     private val misspellings: Misspellings = Misspellings.EMPTY,
     /** Proper nouns and their written forms ("paris" -> "Paris", #370), given to every result ([named]). */
     private val properNouns: ProperNouns = ProperNouns.EMPTY,
+    /**
+     * Letters this language's writers put for others by their sound ("дезайнер" for "дизайнер",
+     * #497): the spelling channel, next to the keys' distances ([spellingSlipWords]).
+     */
+    private val spellingSlips: SpellingSlips = SpellingSlips.EMPTY,
 ) {
     data class Config(
         val alpha: Double = 3.0,
@@ -203,6 +209,16 @@ class Corrector(
          * changed 3 and 6 more of 2000 rare words.
          */
         val farSubLead: Double = 7.5,
+        /**
+         * Score lead over every other reading and over keeping the typed word that a word one
+         * spelling slip from an unknown typed word ([SpellingSlips], [spellingSlipPick], #497) needs
+         * to replace it at the slip's cost; with less it is only offered. In a sweep (#497: 1500
+         * common words with one slip of assets/spelling each, 2000 held-out rare words, slips
+         * costing 0.8 to 1.2) every lead from 0.5 to 1.5 changed 1 to 3 more rare words of 2000 than
+         * the keys alone and left the typos of the keys as they were; each 0.5 more fixed about 4
+         * points fewer slips. "Дезайнер" at a sentence start leads by 0.83 at the slip's cost (1.0).
+         */
+        val spellingSlipLead: Double = 0.8,
         /** Cost of an intended letter that was never registered. */
         val missCost: Double = 1.4,
         /** Cost of an extra letter with no neighbouring key to explain it. */
@@ -777,6 +793,15 @@ class Corrector(
         val ranked = byWordBefore(best.values, context, lower).sortedByDescending { it.score }.let { byScore ->
             if (lead == null) byScore else listOf(lead) + byScore.filter { it.text != lead.text }
         }
+        // The words one spelling slip from an unknown word (#497) at the slip's cost: the strip ranks
+        // them by it, and only [spellingSlipPick] puts one in; every other rule below judges
+        // [ranked], the keys alone. A dictionary word typed is meant as typed: its strip stays.
+        val slipped = if (known || lead != null || spellingSlips.isEmpty) emptyList()
+        else spellingSlipWords(lower, touches, ranked, ::lp, ::personalBonus)
+        val slippedRanked = if (slipped.isEmpty()) ranked else {
+            val texts = slipped.mapTo(HashSet()) { it.text }
+            (ranked.filter { it.text !in texts } + slipped).sortedByDescending { it.score }
+        }
         val typedScore = maxOf(outOfDictionaryScore(lower) + unseenContext, typedAsForm)
         val boldness = (me?.boldness ?: 0.0) + strength
         // A word only the user's dictionary has (perhaps learned on its own after being kept a few
@@ -817,12 +842,19 @@ class Corrector(
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
-                slip?.let {
+                val byKeys = slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
                     pickAutoCorrection(lower, pickable, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
+                // Where the keys keep the typed word, a word one spelling slip away that clearly leads
+                // every reading at the slip's cost (#497). Never for a likely name, after another
+                // script, or where the user has fixed this word by hand. A gentle setting raises the
+                // bar; a bold one never lowers it.
+                val bySpelling = if (byKeys.text != null || known || nameLike || afterOtherScript || learned.isNotEmpty()) null
+                else spellingSlipPick(lower, slipped, slippedRanked, typedScore + maxOf(config.unknownWordLead, -boldness))
+                bySpelling?.let { Pick(it.text) } ?: byKeys
             }
             // A learned swap alone is never context for changing a real word.
             context != null && lower !in keptWords -> {
@@ -859,7 +891,8 @@ class Corrector(
         }
         val auto = pick.text
         // The doubled-letter word comes before the readings that step aside for it (#490).
-        val forStrip = if (me == null || learned.size == trusted.size) ranked else ranked.map { s ->
+        // A word one spelling slip away ranks there at the slip's cost (#497).
+        val forStrip = if (me == null || learned.size == trusted.size) slippedRanked else slippedRanked.map { s ->
             if (s.text !in learned || s.text in trusted) s else s.copy(score = s.score + me.fixBonus(lower, s.text))
         }.sortedByDescending { it.score }
         val inStrip = firstLetterOut?.let { ahead(forStrip, it) } ?: forStrip
@@ -1067,6 +1100,76 @@ class Corrector(
         val best = slips.firstOrNull() ?: return null
         val next = slips.firstOrNull { spellingKey(it.text) != spellingKey(best.text) }
         return best.takeIf { next == null || best.score - next.score >= config.oneSlipLead }
+    }
+
+    /**
+     * The dictionary words one spelling slip from [typed] ([SpellingSlips], #497): [typed] with one
+     * letter put back for the one its writer wrote by sound, each at its typing cost with the
+     * spelling channel ([Typing] with the slips; [touches] as typed). A word [ranked] already has is
+     * given again with the lower cost and its score raised by as much (the word before weighed in on
+     * it as on any word there); one the slip does not make cheaper is left out, and so is a word the
+     * user never wants suggested ([blocked], #45).
+     *
+     * The keys alone ([Config.farSubCost], [byKeyDistance]) cost "дизайнер" for "дезайнер" 2.5, and 3.6
+     * by distance: е and и are two rows apart. The letter model scored the typed word higher, so the
+     * typo stayed, and the strip ranked the word below rarer ones nearer by keys. A slip of spelling
+     * knows no distance, and a clean tap on the key typed is no evidence against it.
+     *
+     * Only one slip, a letter for a letter: the search keeps costing every word by the keys, so the
+     * slips cost no search time and change no other word's cost.
+     */
+    private fun spellingSlipWords(
+        typed: String,
+        touches: List<Touch?>?,
+        ranked: List<Suggestion>,
+        lp: (Int) -> Double,
+        bonus: (String) -> Double,
+    ): List<Suggestion> {
+        val typing by lazy { Typing(typed, touches?.takeIf { it.size == typed.length }, slips = spellingSlips) }
+        val byText = ranked.associateBy { it.text }
+        val never = blocked
+        val out = LinkedHashMap<String, Suggestion>()
+        for (i in typed.indices) {
+            for ((meant, _) in spellingSlips.meantFor(typed[i])) {
+                val word = typed.substring(0, i) + meant + typed.substring(i + 1)
+                if (word in out) continue
+                val id = lexicon.rank(word) ?: continue
+                if (hyphens.isDominated(word) || (!never.isEmpty && never.hits(word))) continue
+                val cost = weightedCost(word, typing)
+                val old = byText[word]
+                out[word] = when {
+                    old == null -> Suggestion(word, lp(id) - config.alpha * cost + bonus(word), cost, Kind.CORRECTION)
+                    old.kind != Kind.CORRECTION || cost >= old.cost - COST_EPSILON -> continue
+                    else -> old.copy(score = old.score + config.alpha * (old.cost - cost), cost = cost)
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
+    /**
+     * The word one spelling slip from the unknown word [typed] ([spellingSlipWords]) that replaces it
+     * on its own (#497); null when there is none. [slipped] are those words, [pool] every reading
+     * with them at the slip's cost, best first; [keepScore] is what keeping the typed word scores.
+     *
+     * A first, careful policy (the review of #497): the word must lead the readings that may stand
+     * for what was typed ([readsTyped], a split included) and keeping the typed word by
+     * [Config.spellingSlipLead], be one of the [COMMON_WORDS] (a slip of spelling turns a word into
+     * a well-known one, not into a rare one that happens to be a vowel away), and the typed word must
+     * have [MIN_SPELLING_SLIP] letters or more. Its cost is the slip's: [byKeyDistance] does not put
+     * the keys' distance back on it. The caller asks only where the keys alone keep the typed word
+     * (a word they put in stays theirs: "адвокато" after "без" is "адвокатов", a lost last letter,
+     * though "адвоката" is one slip away too), and leaves out a likely name, a Latin word after
+     * another script, and a word the user has fixed by hand; a word known as typed never gets here.
+     */
+    private fun spellingSlipPick(typed: String, slipped: List<Suggestion>, pool: List<Suggestion>, keepScore: Double): Suggestion? {
+        if (slipped.isEmpty() || typed.length < MIN_SPELLING_SLIP) return null
+        val eligible = pool.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated = true) }
+        val top = eligible.firstOrNull() ?: return null
+        if (slipped.none { it === top } || !isCommon(top.text)) return null
+        val next = eligible.firstOrNull { !isSameWord(it, top, eligible) }
+        val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, keepScore)
+        return top.takeIf { lead >= config.spellingSlipLead }
     }
 
     /**
@@ -2220,6 +2323,9 @@ class Corrector(
      * What was typed: the letters, where each key was hit, and the user's habits, which together
      * set the cost of each letter standing for another one. [farCap]: the most a letter typed in
      * place of another may cost ([Config.farSubCost]; [MAX_SUB_COST] for the cost by distance alone).
+     * [slips]: the spelling channel as well (#497): a letter the language's writers put for another
+     * by its sound costs no more than its [SpellingSlips.cost], wherever its key is and however
+     * cleanly it was hit. Null: the keys alone, as the search costs every word.
      *
      * [t] may hold spaces: the parts of a merge typed apart ([slipJoin], #499). A space is an extra
      * press ([Config.mergeCost]) or a press meant for a letter near the space bar ([spaceSubCost]),
@@ -2230,6 +2336,7 @@ class Corrector(
         val t: String,
         private val touches: List<Touch?>?,
         private val farCap: Double = config.farSubCost,
+        private val slips: SpellingSlips? = null,
         val freeSpaces: Boolean = false,
     ) {
         private val me = habits
@@ -2261,7 +2368,9 @@ class Corrector(
             if (intended == typedCh) return 0.0
             if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
-            return if (me == null) base else base * me.confusionFactor(intended, typedCh)
+            val byKeys = if (me == null) base else base * me.confusionFactor(intended, typedCh)
+            val bySound = slips?.cost(intended, typedCh) ?: return byKeys
+            return minOf(byKeys, bySound)
         }
 
         /**
@@ -2452,6 +2561,8 @@ class Corrector(
          * slip away ([Corrector.unknownWordCap]): one or two letters are one slip from many words.
          */
         private const val MIN_ONE_SLIP = 3
+        /** Shortest unknown word a spelling slip may put right on its own ([spellingSlipPick], #497). */
+        private const val MIN_SPELLING_SLIP = 4
         /** Shortest abbreviation recognised after a Hebrew prefix ("בצהל"). */
         private const val MIN_ABBREVIATION = 2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */

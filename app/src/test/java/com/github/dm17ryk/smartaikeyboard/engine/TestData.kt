@@ -47,6 +47,10 @@ object TestData {
     fun misspellings(lang: String): Misspellings =
         source(lang).open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
 
+    /** The app's spelling slips of [lang] (assets/spelling, #497); empty for a language without them. */
+    fun spellingSlips(lang: String): SpellingSlips =
+        source(lang).open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
+
     /** The app's dictionary of [lang] as the file has it, misspellings included. */
     fun rawLexicon(lang: String): Lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it) }
 
@@ -105,13 +109,16 @@ object TestData {
         withAbbreviations: Boolean = false,
         withNames: Boolean = false,
         names: ProperNouns = if (withNames) properNouns(lang) else ProperNouns.EMPTY,
+        misspellings: Misspellings = misspellings(lang),
+        slips: SpellingSlips = spellingSlips(lang),
     ): Corrector =
         Languages.buildCorrector(
             source(lang).rules, lexicon(lang), letterRows(lang), shiftKey(lang), config,
             charModels.getOrPut(lang) { Languages.charModel(lexicon(lang), misspellings(lang)) },
             if (withContext) bigrams(lang) else null,
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,
-            misspellings(lang),
+            misspellings,
             names,
+            slips,
         )
 }

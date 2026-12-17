@@ -1,0 +1,15 @@
+# English spelling slips (#497): letters written for others by their sound, not by where the
+# finger lands. One "typed<TAB>meant<TAB>cost" line per slip; each direction is its own slip.
+# The cost is a typing cost: a key next door costs about 1.0, a far key 2.5 at most, an extra
+# letter 2.2 (Corrector.Config). A slip here is never dearer than the keys make it.
+#
+# A word one slip away is offered at this cost, and replaces an unknown typed word only when the
+# keys alone keep it, the word is a common one, and it clearly leads every other reading
+# (Corrector.spellingSlipPick). A typed word the dictionary has is never replaced for a slip here.
+#
+# Unstressed vowels: "e" for "a" (seperate), "a" for "e" (independant), "e" for "i" (definetly)
+# and "i" for "e" (existince). No data tells the two directions apart yet: they cost the same.
+e	a	1.0
+a	e	1.0
+e	i	1.0
+i	e	1.0
