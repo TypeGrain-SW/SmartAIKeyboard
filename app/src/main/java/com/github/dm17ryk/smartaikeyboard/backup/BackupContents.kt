@@ -104,6 +104,7 @@ object BackupContents {
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,
                 TypingPrefs.KEY_CLIPBOARD_KEEP to STRING,
                 TypingPrefs.KEY_GROUP_TOOLS to BOOLEAN,
+                TypingPrefs.KEY_SEPARATE_REDO to BOOLEAN,
             ),
             stays = mapOf(
                 TypingPrefs.KEY_INCOGNITO to "incognito is a mode of the moment: a restore neither starts nor ends it",

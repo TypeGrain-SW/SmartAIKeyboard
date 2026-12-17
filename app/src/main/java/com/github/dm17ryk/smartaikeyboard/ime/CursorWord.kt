@@ -133,11 +133,9 @@ data class CursorWord(
         ): CursorWord? {
             val text = before.toString() + after
             val cursor = before.length
-            var start = cursor
-            while (start > 0 && inWord(text, start - 1)) start--
-            var end = cursor
-            while (end < text.length && inWord(text, end)) end++
-            if (start == end) return null
+            val range = rangeAt(text, cursor) ?: return null
+            val start = range.first
+            val end = range.last + 1
             if ((start == 0 && !beforeWhole) || (end == text.length && !afterWhole)) return null // may be cut off
             val word = text.substring(start, end)
             if (word.length > MAX_LENGTH || word.none(Char::isLetter) || word.any(AutocorrectSession::isMark)) return null
@@ -155,6 +153,16 @@ data class CursorWord(
             val textBefore = text.substring(0, start)
             val context = AutocorrectSession.previousWordOf(textBefore, atFieldStart = beforeWhole)
             return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole)
+        }
+
+        /** Editing uses the same boundaries, including marks, without the corrector's exclusions. */
+        internal fun rangeAt(text: String, cursor: Int): IntRange? {
+            var start = cursor
+            while (start > 0 && inWord(text, start - 1)) start--
+            var end = cursor
+            while (end < text.length && inWord(text, end)) end++
+            if (start == end) return null
+            return start until end
         }
 
         /** The character at [i] of [text] belongs to a word: a letter or mark, or a joiner between two. */

@@ -2,9 +2,12 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
+import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,7 +25,9 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.BarItem
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import kotlin.math.abs
 
 /**
@@ -32,7 +37,7 @@ import kotlin.math.abs
  * With the tools not grouped, the pinned tools are always on the bar and the strip takes the whole row.
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
- * Undo and Redo (#367) end the row in every state, after what [ToolbarState] lists, so they are always
+ * Undo and the optional separate Redo (#367, #517) end the row in every state, after what [ToolbarState] lists, so they are always
  * in the same place; right to left they end it on the left. With Hide, and the grid while the tools are
  * grouped, they are compact (#388, #395), close together.
  */
@@ -87,7 +92,63 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onRedo: () -> Unit = {}
     private var canUndo = false
     private var canRedo = false
-    private val undo = button(R.drawable.ic_tb_undo, context.getString(R.string.toolbar_undo_none_desc)) { if (canUndo) onUndo() }
+    private var separateRedo = false
+    private var theme = Themes.GRAPHITE
+    private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
+    private var textScale = 1f
+    internal var editingActions: () -> List<HoldPopup.Row> = { emptyList() }
+    private val undo = UndoButton()
+    internal val menuShowing get() = undo.popup.showing
+    internal fun dismissMenu() = undo.hold.dismiss()
+
+    private inner class UndoButton : ImageView(this@ToolbarView.context) {
+        val popup = HoldPopup(this)
+        // Holding must never turn into Undo, even when there is no action or no room for a popup.
+        val hold = HoldGesture(this, popup, { longPressMs }, { openMenu(); true }, { super.dispatchTouchEvent(it) })
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            setImageResource(R.drawable.ic_tb_undo)
+            scaleType = ScaleType.CENTER_INSIDE
+            setOnClickListener { if (canUndo) { feedback(it); onUndo() } }
+        }
+
+        private fun openMenu() = popup.show(editingActions(), theme, textScale)
+
+        override fun dispatchTouchEvent(event: MotionEvent) = hold.dispatch(event)
+
+        override fun onDetachedFromWindow() {
+            hold.dismiss()
+            super.onDetachedFromWindow()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (canRedo && !separateRedo) {
+                dot.color = accent
+                val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) dp(6) else width - dp(6)
+                canvas.drawCircle(x.toFloat(), height / 2f - dp(10), dp(3).toFloat(), dot)
+            }
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.addAction(AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, context.getString(R.string.undo_menu_more),
+            ))
+        }
+
+        override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) openMenu()
+            else super.performAccessibilityAction(action, arguments)
+    }
+
+    fun setSeparateRedo(separate: Boolean) {
+        if (separateRedo == separate) return
+        separateRedo = separate
+        relayout()
+    }
+
     private val redo = button(R.drawable.ic_tb_redo, context.getString(R.string.toolbar_redo_none_desc)) { if (canRedo) onRedo() }
 
     /**
@@ -227,7 +288,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         relayout()
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, longPressMs: Int = KeyboardStyle.DEFAULT_LONG_PRESS_MS, textScale: Float = 1f) {
+        dismissMenu()
+        this.theme = theme
+        this.longPressMs = longPressMs
+        this.textScale = textScale
         setBackgroundColor(theme.deck)
         iconColor = theme.stripText
         accent = theme.accent.top
@@ -283,7 +348,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         }
         // Outside the state's items: the same place in every state, the bar's far end (#367).
         addButton(undo)
-        addButton(redo)
+        if (separateRedo) addButton(redo)
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }
@@ -305,6 +370,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         paint(hide, false)
         paint(grabber, false)
         paintHistory(undo, canUndo, R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+        undo.invalidate()
         paintHistory(redo, canRedo, R.string.toolbar_redo_desc, R.string.toolbar_redo_none_desc)
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
@@ -325,11 +391,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Undo or Redo: the icon color when [able], else greyed out and disabled, so TalkBack says "disabled"
-     * after the description, which says there is nothing to take back ([noneDesc]).
+     * Dim unavailable taps. The single Undo still accepts a hold and the named accessibility action
+     * when there is nothing to take back (for example Paste in a new field).
      */
     private fun paintHistory(b: ImageView, able: Boolean, desc: Int, noneDesc: Int) {
-        b.isEnabled = able
+        b.isEnabled = able || (b === undo && !separateRedo)
         b.imageTintList = ColorStateList.valueOf(if (able) iconColor else greyed(iconColor))
         b.background = null
         b.contentDescription = context.getString(if (able) desc else noneDesc)
@@ -408,7 +474,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Emoji -> emoji.takeIf { it.visibility != GONE }
                 else -> null
             }
-        } + listOf(undo, redo)
+        } + if (separateRedo) listOf(undo, redo) else listOf(undo)
         val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Suggestions }
         return pins.drop(pinsFitting(others, pins.size, buttonRoom(width, needsRoom)))
     }

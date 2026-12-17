@@ -1,0 +1,53 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import com.github.dm17ryk.smartaikeyboard.ime.UndoItem.*
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class UndoMenuTest {
+    private fun menu(
+        text: String, start: Int = text.length, end: Int = start,
+        redo: Boolean = false, paste: Boolean = false, fix: Boolean = false,
+    ) = UndoMenu(FieldState(text, start, end), redo, paste, fix)
+
+    @Test
+    fun selection() {
+        assertEquals(listOf(REDO, COPY, CUT, PASTE, CASE, TRANSLATE, REWRITE, SELECT_ALL),
+            menu("the word", 4, 8, redo = true, paste = true).items)
+        assertEquals(listOf(COPY, CUT, TRANSLATE, REWRITE, SELECT_ALL), menu("שָׁלוֹם", 0, 6).items)
+    }
+
+    @Test
+    fun wordAndCorrection() {
+        for (at in 3..5) {
+            val menu = menu("a cat!", at, paste = true)
+            assertEquals(2..4, menu.target)
+            assertEquals(listOf(SELECT_WORD, CASE, PASTE, SELECT_ALL), menu.items)
+        }
+        assertEquals(listOf(SELECT_WORD, SELECT_ALL), menu("שָׁלוֹם").items)
+        assertEquals(listOf(REDO, UNDO_FIX, SELECT_ALL), menu("ехал ", redo = true, fix = true).items)
+        assertEquals(listOf(SELECT_ALL), menu("two  words", 4).items)
+    }
+
+    @Test
+    fun emptyField() {
+        assertEquals(emptyList<UndoItem>(), menu("").items)
+        assertEquals(listOf(PASTE), menu("", paste = true).items)
+        assertEquals(listOf(REDO), menu("", redo = true).items)
+    }
+
+    @Test
+    fun caseCycle() {
+        for ((lower, capital, upper) in listOf(
+            Triple("е́хал", "Е́хал", "Е́ХАЛ"),
+            Triple("dón't", "Dón't", "DÓN'T"),
+            Triple("ёж", "Ёж", "ЁЖ"),
+            Triple("i", "I", "I"),
+        )) {
+            assertEquals(capital, menu(lower).nextCase())
+            if (capital != upper) assertEquals(upper, menu(capital).nextCase())
+            assertEquals(lower, menu(upper).nextCase())
+        }
+        assertEquals("«Hello there»", menu("«hello there»", 0, 13).nextCase())
+    }
+}
