@@ -7,11 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The clipboard history (#22) on the phone: one list for the whole app (the keyboard and the settings
@@ -129,21 +130,22 @@ object ClipStore {
         if (!book.markPicture(at) || !keepable) return
         val started = generation
         // Until its result is in the history (or dropped), a sweep must not take this capture's files.
-        capturing.incrementAndGet()
+        val id = ClipPictures.newId()
+        settling.add(id)
         capturer.execute {
             // A read that failed for a passing reason is tried once more, the next time the keyboard opens:
             // a source that stays broken (its grant gone) must not be opened on every open. Not after a
             // Clear or Forget: the picture the user cleared must not come back.
             val image = try {
-                ClipPictures.capture(app, uri, at, failed = {
+                ClipPictures.capture(app, uri, at, id, failed = {
                     main.post { if (generation == started && retried.add(at)) book.unmarkPicture(at) }
                 })
             } catch (e: Throwable) {
-                main.post { capturing.decrementAndGet() }
+                settling.remove(id) // its copy is deleted already
                 throw e
             }
             if (image == null) {
-                main.post { capturing.decrementAndGet() }
+                settling.remove(id)
                 return@execute
             }
             main.post {
@@ -152,14 +154,24 @@ object ClipStore {
                     if (book.items().any { it.image == image }) ready(image)
                     else saver.execute { ClipPictures.delete(app, image) }
                 } finally {
-                    capturing.decrementAndGet()
+                    // Through the save thread: a sweep queued before this add still sees the picture as
+                    // settling; one asked for after it finds the picture in the history it was given.
+                    saver.execute { settling.remove(id) }
                 }
             }
         }
     }
 
-    /** Captures not yet settled in the history; a sweep leaves every picture file alone meanwhile. */
-    private val capturing = AtomicInteger()
+    /**
+     * The pictures whose capture has not settled in the history yet. A sweep leaves their files alone;
+     * a stuck provider holds back only its own copy.
+     */
+    @VisibleForTesting
+    internal val settling: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Waits until the save thread has run everything queued so far, twice for work it queues itself. */
+    @VisibleForTesting
+    internal fun drainSaves() = repeat(2) { saver.submit {}.get() }
 
     /** Gives [show] the preview of [image], or null when it cannot be read now. */
     internal fun preview(context: Context, image: ClipImage, show: (Bitmap?) -> Unit) {
@@ -188,13 +200,13 @@ object ClipStore {
         override fun sweep(images: List<ClipImage>) {
             val asked = System.currentTimeMillis() - MTIME_SLACK_MS
             saver.execute {
-                // A capture started before a late sweep (its first load failed) may still be copying.
-                // Its files may be older than [asked]; they wait for the next sweep.
-                if (capturing.get() > 0) return@execute
                 val kept = images.map { it.filename }.toSet()
                 pictures.listFiles()?.forEach { file ->
                     val picture = file.name.removeSuffix(ClipPictures.HANDED_OUT)
                     if (picture in kept || file.lastModified() >= asked) return@forEach
+                    // A capture started before a late sweep (its first load failed) may still be copying:
+                    // its files can be older than [asked].
+                    if (ClipPictures.idOf(file) in settling) return@forEach
                     if (picture != file.name) {
                         // A hand-out mark: it goes by itself once its grace is over.
                         ClipPictures.graceLeft(File(pictures, picture))

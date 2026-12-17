@@ -73,6 +73,8 @@ internal object ClipPictures {
             temp.writeText(SystemClock.elapsedRealtime().toString())
             // Its card was deleted meanwhile: no mark for a picture that is gone.
             if (!picture.exists() || !temp.renameTo(mark)) temp.delete()
+            // Deleted between the check and the rename (the delete takes the picture, then its mark).
+            else if (!picture.exists()) mark.delete()
         } catch (_: java.io.IOException) {
             // Without the mark the file just goes with its card, as before the grace.
             temp.delete()
@@ -102,8 +104,7 @@ internal object ClipPictures {
      * [failed] runs when the read failed for a reason that may pass (an I/O or permission error), so the
      * copy can be tried again; a copy that is too big, not a picture or too large to decode is not kept.
      */
-    fun capture(context: Context, uri: Uri, at: Long, failed: () -> Unit = {}): ClipImage? {
-        val id = UUID.randomUUID().toString().replace("-", "")
+    fun capture(context: Context, uri: Uri, at: Long, id: String = newId(), failed: () -> Unit = {}): ClipImage? {
         val dir = File(context.filesDir, DIR)
         val temp = File(dir, "$id.part")
         try {
@@ -142,6 +143,12 @@ internal object ClipPictures {
             temp.delete()
         }
     }
+
+    /** The name of a picture's files before the extension: `<id>.part` while copying, then `<id>.png`. */
+    fun newId(): String = UUID.randomUUID().toString().replace("-", "")
+
+    /** The [newId] a picture file or its hand-out mark belongs to. */
+    fun idOf(file: File): String = file.name.substringBefore('.')
 
     private fun decode(file: File, image: ClipImage): Bitmap? {
         val options = BitmapFactory.Options().apply { inSampleSize = 1 }

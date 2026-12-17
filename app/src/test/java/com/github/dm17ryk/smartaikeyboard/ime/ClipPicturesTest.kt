@@ -40,6 +40,8 @@ class ClipPicturesTest {
     @After
     fun resetHistory() {
         ClipStore::class.java.getDeclaredField("book").apply { isAccessible = true }.set(null, null)
+        // Each retry test uses its own copy time, so the once-per-process retry set needs no reset.
+        ClipStore.settling.clear()
     }
 
     @Test
@@ -123,12 +125,17 @@ class ClipPicturesTest {
         return reads
     }
 
-    /** Asks the store to capture [at], then waits until the source was read [expected] times in all. */
+    /** Waits until every capture has settled, then runs what they posted to the main thread. */
+    private fun settle() {
+        idleUntil("captures settled") { ClipStore.settling.isEmpty() }
+        ClipStore.drainSaves()
+        idle()
+    }
+
+    /** Asks the store to capture [at], then checks the source was read [expected] times in all. */
     private fun attempt(at: Long, reads: AtomicInteger, expected: Int) {
         ClipStore.capture(app, uri, at, keepable = true) {}
-        idleUntil("read $expected times") { reads.get() >= expected }
-        Thread.sleep(200)
-        idle()
+        settle()
         assertEquals(expected, reads.get())
     }
 
@@ -149,9 +156,8 @@ class ClipPicturesTest {
         ClipStore.items(app)
         ClipStore.capture(app, uri, 801, keepable = true) {}
         ClipStore.clear(app)
-        idleUntil("read once") { reads.get() >= 1 }
-        Thread.sleep(200)
-        idle()
+        settle()
+        assertEquals(1, reads.get())
         attempt(801, reads, 1)
     }
 
@@ -182,7 +188,7 @@ class ClipPicturesTest {
         assertTrue(ClipPictures.graceLeft(picture) > 0)
         ClipStore.update(app) { ClipHistory.delete(it, it.single { item -> item.image == image }) }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
-        Thread.sleep(200)
+        ClipStore.drainSaves()
         assertTrue("the app may still read it", ClipPictures.file(app, image).exists())
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ClipPictures.GRACE_MS))
         idleUntil("handed-out picture removed after the grace time") { !ClipPictures.file(app, image).exists() }
@@ -200,11 +206,18 @@ class ClipPicturesTest {
         // Old enough that the next load's sweep counts it as left over, and not in the saved history.
         picture.setLastModified(System.currentTimeMillis() - 60_000)
         File(picture.path + ClipPictures.HANDED_OUT).setLastModified(System.currentTimeMillis() - 60_000)
+        // Left over the same way but never handed out: the same sweep takes it, so the sweep did run.
+        val other = File(picture.parentFile, "4".repeat(32) + ".png").apply {
+            writeText("x")
+            setLastModified(System.currentTimeMillis() - 60_000)
+        }
         resetHistory() // a new process: nothing in memory
         ClipStore.items(app)
+        ClipStore.drainSaves()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
-        Thread.sleep(200)
+        ClipStore.drainSaves()
         idle()
+        assertFalse("the sweep ran", other.exists())
         assertTrue("the app that got it may still read it", picture.exists())
     }
 
@@ -215,12 +228,24 @@ class ClipPicturesTest {
         val interrupted = File(dir, "1".repeat(32) + ".part").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 60_000) }
         // Written just now, as a copy in progress is when the sweep is asked for: its file time is new.
         val copying = File(dir, "2".repeat(32) + ".part").apply { writeText("x") }
+        // An older copy whose capture has not settled yet (a late sweep, after a failed first load).
+        val settling = "5".repeat(32)
+        val unsettled = File(dir, "$settling.png").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 60_000) }
         resetHistory()
-        ClipStore.items(app) // loads the history and asks for a sweep
-        idleUntil("left-over files removed") { !leftover.exists() && !interrupted.exists() }
-        Thread.sleep(200)
-        assertTrue("a copy in progress is not swept", copying.exists())
-        copying.delete()
+        ClipStore.settling.add(settling)
+        try {
+            ClipStore.items(app) // loads the history and asks for a sweep
+            ClipStore.drainSaves()
+            idle()
+            assertFalse("a left-over picture is swept", leftover.exists())
+            assertFalse("an interrupted copy is swept", interrupted.exists())
+            assertTrue("a copy in progress is not swept", copying.exists())
+            assertTrue("a capture not yet in the history is not swept", unsettled.exists())
+        } finally {
+            ClipStore.settling.remove(settling)
+            copying.delete()
+            unsettled.delete()
+        }
     }
 
     @Test
