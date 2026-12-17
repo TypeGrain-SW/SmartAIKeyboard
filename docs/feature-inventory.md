@@ -228,7 +228,9 @@ long-press accent grid (fixed 300 ms), toolbar (emoji / settings / hide), emoji 
 tones, vibration strength + release tick, autocorrect levels Off/Gentle/Normal/Strong, saved-words manager with
 forget-all, learning from final edits and touch points, no learning in password or no-personalized-learning
 fields, password/email/URL fields typed verbatim, opt-in Debug mode (logs + dev-build updates).
-Not present: clipboard, configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
+- Clipboard (#22, #513) keeps text and pictures for 15 minutes, 1 hour or 6 hours. Pinned items stay until removed. Tap a preview to paste or hold to open Clipboard. If an editor declines a picture, copy it back for the app's Paste command. Pictures stay out of backups.
+
+Not present: configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
 
 Note: the brief said "no auto-caps, no cursor control yet" - the code now has both (`autoCaps`, `spaceCursor`).
 
@@ -256,9 +258,9 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 14 | Emoji size / skin tone default / pinned emojis | yes | font choice | missing | S (after 13) | L |
 | 15 | Kaomoji panel | yes | no | missing | S | L |
 | 16 | GIF / stickers search (online) | space-bar stickers only | GIF + stickers | missing | L | L |
-| 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | missing | M | H |
+| 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | have (#22, #513) | M | H |
 | 18 | Quick-paste last copied item in strip | no | yes | missing | S (after 17) | H |
-| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (fixed toolbar) | M | H |
+| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (grouping, pins, optional separate Redo, hold Undo for contextual editing including Case and undoing a fix, #517) | M | H |
 | 20 | Editing panel (arrows, select, copy/cut/paste, undo/redo) | yes | arrow-keys toggle | missing | M | M |
 | 21 | Long-press letter shortcuts (A/C/X/V/Z/Y) | yes | no | missing | S | M |
 | 22 | Cursor control via space bar | yes | yes | have | - | H |
@@ -326,7 +328,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 
 ## 5. Top 30 missing/partial features ranked by value/effort
 
-1. Clipboard history with pin + expiry (17) - M/H
+1. Clipboard history with pin, expiry and pictures (17) — shipped in #22 and #513
 2. Quick-paste last copied item in suggestion strip (18) - S/H (after 1)
 3. ~~Autocorrect level (1)~~ - done in #16
 4. Incognito toggle (manual) + respect IME_FLAG_NO_PERSONALIZED_LEARNING (73) - S/H

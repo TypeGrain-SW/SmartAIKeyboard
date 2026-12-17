@@ -74,6 +74,17 @@
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
     <string name="show_full_suggestions">Показать подсказки целиком</string>
+    <string name="undo_menu_more">Другие действия с текстом</string>
+    <string name="separate_redo">Отдельная кнопка «Повторить»</string>
+    <string name="undo_menu_select_all">Выделить всё</string>
+    <string name="undo_menu_select_word">Выделить слово</string>
+    <string name="undo_menu_copy">Копировать</string>
+    <string name="undo_menu_cut">Вырезать</string>
+    <string name="undo_menu_paste">Вставить</string>
+    <string name="undo_menu_case">Регистр</string>
+    <string name="undo_menu_translate">Перевести</string>
+    <string name="undo_menu_rewrite">Переписать</string>
+    <string name="undo_menu_undo_fix">Отменить исправление</string>
     <string name="toolbar_undo_desc">Отменить</string>
     <string name="toolbar_undo_none_desc">Отменить: нечего отменять</string>
     <string name="toolbar_redo_desc">Повторить</string>
@@ -454,6 +465,10 @@
     <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
     <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
     <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
+    <string name="clip_picture_desc">Изображение, %1$d на %2$d</string>
+    <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
+    <string name="clip_picture_copy">Скопировать изображение</string>
+    <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
 
     <!-- Sticker maker (#541) -->
     <string name="sticker_page_title">Мои стикеры</string>

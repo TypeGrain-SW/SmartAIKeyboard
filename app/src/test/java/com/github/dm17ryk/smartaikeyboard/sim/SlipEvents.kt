@@ -23,6 +23,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `text` | RESET | the field's text read when it is hidden, finished or sent; the learner checks and empties its journal right after, so it also closes the claims before it (see [SlipFit]) |
  * | `log_start` | IGNORED | the first line of every file; which files make one log is [TypistFitter.readLogs]'s call (a file cut at the size limit goes on in the next, even mid-word) |
  * | `clip_paste`, `clip_history_paste` | RESET | text pasted where the word was being typed |
+ * | `image_clip` | IGNORED | copied picture dimensions and size, no edit |
  * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
@@ -30,6 +31,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `emoji_after`, `keys_back`, `translate`, `picture_art`, `draw_me` | RESET | text put in or panels used between keys |
  * | `keys_empty` | RESET | the keys were shown empty after a show and were built again (#286): what came before was typed blind |
  * | `tool_*` | RESET | a toolbar tool used (style, translate, clipboard...; `tool_fix_errors` and `tool_punctuation` run a fix at once, #289): it may change the text |
+ * | `undo_menu` | RESET | an editing action chosen between keys (#517) |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
  * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
@@ -85,7 +87,7 @@ internal object SlipEvents {
         listOf(
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
-            "quick_fix", "quick_fix_undo", "llm_result", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
+            "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
@@ -93,7 +95,7 @@ internal object SlipEvents {
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered",
+            "name_lowered", "image_clip",
         ).forEach { put(it, Use.IGNORED) }
     }
 

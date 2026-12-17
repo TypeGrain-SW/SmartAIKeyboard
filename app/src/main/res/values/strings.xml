@@ -93,6 +93,17 @@
 
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
     <string name="show_full_suggestions">Show full suggestions</string>
+    <string name="undo_menu_more">More editing actions</string>
+    <string name="separate_redo">Separate Redo button</string>
+    <string name="undo_menu_select_all">Select all</string>
+    <string name="undo_menu_select_word">Select word</string>
+    <string name="undo_menu_copy">Copy</string>
+    <string name="undo_menu_cut">Cut</string>
+    <string name="undo_menu_paste">Paste</string>
+    <string name="undo_menu_case">Case</string>
+    <string name="undo_menu_translate">Translate</string>
+    <string name="undo_menu_rewrite">Rewrite</string>
+    <string name="undo_menu_undo_fix">Undo the fix</string>
     <string name="toolbar_undo_desc">Undo</string>
     <string name="toolbar_undo_none_desc">Undo: nothing to undo</string>
     <string name="toolbar_redo_desc">Redo</string>
@@ -548,6 +559,10 @@
     <string name="move_in_already">This Typegrain already took the old app\'s words and settings, so they were not copied over again.</string>
     <string name="move_in_has_words">This Typegrain already has words of its own, so the old app\'s words were not copied over them. To move them anyway, clear this app\'s storage in Android\'s settings, then tap Move now in the old app.</string>
     <string name="move_remove_old">Now remove the old Typegrain: tap OK.</string>
+    <string name="clip_picture_desc">Picture, %1$d by %2$d</string>
+    <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
+    <string name="clip_picture_copy">Copy picture</string>
+    <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
 
     <!-- Sticker maker (#541) -->
     <string name="sticker_page_title">My stickers</string>

@@ -15,6 +15,8 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.URLSpan
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
@@ -24,7 +26,9 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import org.json.JSONObject
@@ -32,6 +36,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
@@ -64,9 +69,11 @@ class UndoRedoTest {
     private fun start(
         language: String = "en",
         corrects: Boolean = false,
+        separate: Boolean = true,
         inputType: Int = InputType.TYPE_CLASS_TEXT or (if (corrects) 0 else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS),
     ) {
         applyScreen(Device.PHONE, Look.LIGHT)
+        TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = separate
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start(language)
         service = keyboard.service
@@ -1699,6 +1706,184 @@ class UndoRedoTest {
     // ------------------------------------------------------------------ helpers
 
     /** The debug events logged while [action] runs. */
+    // #517 uses the same real editor, history, dictionary and selection reports as the taps above.
+    private fun menuRows(): List<TextView> {
+        assertTrue(undoButton().performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+        idle()
+        val popup = shadowOf(keyboard.window.application).latestPopupWindow!!
+        return descendants(popup.contentView).filterIsInstance<TextView>().toList().also { rows ->
+            assertTrue(rows.all { it.text == it.contentDescription && it.compoundDrawablesRelative[0] != null })
+        }
+    }
+
+    private fun choose(label: String) {
+        menuRows().single { it.text == label }.performClick()
+        settle()
+    }
+
+    @Test
+    fun menuSettingReloadsOnFieldStart() {
+        val prefs = TypingPrefs(ApplicationProvider.getApplicationContext())
+        assertFalse(prefs.separateRedo)
+        start(separate = false)
+        val bar = keyboard.toolbar
+        fun last() = bar.getChildAt(bar.childCount - 1)
+        assertEquals(undoButton(), last())
+        prefs.separateRedo = true
+        openField(InputType.TYPE_CLASS_TEXT)
+        assertEquals(redoButton(), last())
+        prefs.separateRedo = false
+        openField(InputType.TYPE_CLASS_TEXT)
+        assertEquals(undoButton(), last())
+    }
+
+    @Test
+    fun menuSelectionAndHistory() {
+        start(separate = false)
+        openField(InputType.TYPE_CLASS_TEXT, "a е́хал!")
+        field.setSelection(4)
+        settle()
+        choose("Select word")
+        assertEquals("е́хал", selected())
+        choose("Case")
+        assertEquals("Е́хал", selected())
+        choose("Case")
+        assertEquals("Е́ХАЛ", selected())
+        tapUndo()
+        assertEquals("a Е́хал!", text())
+        val rows = menuRows()
+        assertEquals("Redo", rows.first().text)
+        rows.first().performClick()
+        settle()
+        assertEquals("a Е́ХАЛ!", text())
+        choose("Select all")
+        assertEquals(text(), selected())
+    }
+
+    @Test
+    fun menuCaseKeepsTheCursorInsideTheWord() {
+        start(separate = false)
+        openField(InputType.TYPE_CLASS_TEXT, "say hello now")
+        field.setSelection(6)
+        settle()
+        choose("Case")
+        assertEquals("say Hello now", text())
+        assertEquals(6, field.selectionStart)
+        assertEquals(6, field.selectionEnd)
+    }
+
+    @Test
+    fun menuLeavesRedoToTheSeparateButton() {
+        start(separate = true)
+        type("one two ")
+        tapUndo()
+        assertEquals("one ", text())
+        assertTrue(redoButton().isEnabled)
+        val rows = menuRows().map { it.text.toString() }
+        assertTrue("the menu still opens with text in the field", rows.isNotEmpty())
+        assertFalse(rows.contains("Redo"))
+    }
+
+    @Test
+    fun menuClipboardAndCase() {
+        start(separate = false)
+        clip("word")
+        assertEquals(listOf("Paste"), menuRows().map { it.text })
+        keyboard.toolbar.dismissMenu()
+        choose("Paste")
+        assertEquals("word", text())
+        choose("Case")
+        assertEquals("Word", text())
+        tapUndo()
+        assertEquals("word", text())
+        choose("Select all")
+        clip("another")
+        choose("Copy")
+        val clipboard = service.getSystemService(ClipboardManager::class.java)
+        assertEquals("word", clipboard.primaryClip!!.getItemAt(0).text.toString())
+        choose("Select all")
+        choose("Cut")
+        assertEquals("", text())
+        tapUndo()
+        assertEquals("word", text())
+        choose("Select all")
+        clip("other")
+        choose("Paste")
+        assertEquals("other", text())
+        tapUndo()
+        assertEquals("word", text())
+    }
+
+    @Test
+    fun menuOpensPanelsOnSelection() {
+        start(separate = false)
+        openField(InputType.TYPE_CLASS_TEXT, "two words")
+        field.setSelection(4, 9)
+        settle()
+        choose("Translate")
+        assertEquals(true, field("translateOpen"))
+        assertTrue(descendants(keyboard.keysContainer).filterIsInstance<TextView>().any { it.text.toString() == "words" })
+        assertEquals("words", selected())
+        choose("Rewrite")
+        assertEquals(true, field("styleOpen"))
+        assertEquals(false, field("translateOpen"))
+        assertTrue(descendants(keyboard.keysContainer).filterIsInstance<TextView>().any { it.text.toString() == "words" })
+        assertEquals("words", selected())
+    }
+
+    @Test
+    fun menuLearnsWhenRestoredWordIsKept() {
+        start(corrects = true, separate = false)
+        type("a fsr ")
+        choose("Undo the fix  far → fsr")
+        val learner = field("learner") as FinalEditLearner
+        assertFalse(learner.rejectedHere("fsr", "far"))
+        type(" ")
+        assertEquals("a fsr ", text())
+        assertTrue(learner.rejectedHere("fsr", "far"))
+    }
+
+    @Test
+    fun menuFixAndRedo() {
+        start(corrects = true, separate = false)
+        type("a fsr ")
+        assertEquals("a far ", text())
+        val debug = com.github.dm17ryk.smartaikeyboard.Distribution.DEBUG_MODE
+        if (debug) DebugLog.setEnabled(service, true)
+        try {
+            val events = eventsDuring { choose("Undo the fix  far → fsr") }
+            assertEquals("a fsr", text())
+            if (debug) {
+                val event = events.single { it.getString("e") == "undo_menu" }
+                assertEquals("undo_fix", event.getString("item"))
+                assertEquals(setOf("e", "t", "item"), event.keys().asSequence().toSet())
+                assertFalse(events.any { "far" in it.toString() || "fsr" in it.toString() })
+                assertTrue(DumpScrubber.event(event.toString())!!.contains("undo_fix"))
+            }
+        } finally {
+            if (debug) DebugLog.setEnabled(service, false)
+        }
+        choose("Redo")
+        assertEquals("a far ", text())
+    }
+
+    @Test
+    fun menuDoesNotActOnChangedTextAndBackDismisses() {
+        start(separate = false)
+        openField(InputType.TYPE_CLASS_TEXT, "first")
+        val rows = menuRows()
+        field.setText("another")
+        rows.single { it.text == "Case" }.performClick()
+        settle()
+        assertEquals("another", text())
+        menuRows()
+        val back = KeyEvent.KEYCODE_BACK
+        assertTrue(service.onKeyDown(back, KeyEvent(KeyEvent.ACTION_DOWN, back)))
+        assertTrue(service.onKeyUp(back, KeyEvent(KeyEvent.ACTION_UP, back)))
+        assertFalse(keyboard.toolbar.menuShowing)
+        assertEquals("another", text())
+    }
+
     private fun eventsDuring(action: () -> Unit): List<JSONObject> {
         val before = DebugLog.recentEvents().toSet()
         action()

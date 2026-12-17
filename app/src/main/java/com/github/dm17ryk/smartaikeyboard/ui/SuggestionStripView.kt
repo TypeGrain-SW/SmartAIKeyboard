@@ -3,13 +3,11 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -60,23 +58,15 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     private var theme = Themes.GRAPHITE
     private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
     private var textScale = 1f
-    private val popup = SuggestionPopup(this)
+    private val popup = HoldPopup(this)
     internal val listShowing get() = popup.showing
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private var downX = 0f
-    private var downY = 0f
-    private var tracking = false
-    private var held = false
-    private val hold = Runnable {
-        if (tracking && popup.show(rankedItems, theme, textScale)) {
-            held = true
-            // End the ordinary slot tap. Its UP now belongs exclusively to the list.
-            val now = SystemClock.uptimeMillis()
-            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
-            super.dispatchTouchEvent(cancel)
-            cancel.recycle()
-        }
+    private val hold = HoldGesture(this, popup, { longPressMs }, ::openList, { super.dispatchTouchEvent(it) }) { x ->
+        rankedItems.isNotEmpty() && (emojiSlot.visibility != VISIBLE || x < emojiSlot.left || x >= emojiSlot.right)
     }
+
+    private fun openList() = popup.show(rankedItems.map { item ->
+        HoldPopup.Row(item.label, item.highlighted) { onPick(item) }
+    }, theme, textScale)
 
     // Expose the named action on each spoken word, without enabling a second long-press timer.
     private val listAction = object : AccessibilityDelegate() {
@@ -90,7 +80,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
-            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) popup.show(rankedItems, theme, textScale)
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) openList()
             else super.performAccessibilityAction(host, action, args)
     }
 
@@ -197,49 +187,9 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     /** Observe the whole words area, including gaps and vacant slots, but leave the emoji alone. */
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            removeCallbacks(hold)
-            held = false
-            downX = event.x
-            downY = event.y
-            tracking = rankedItems.isNotEmpty() &&
-                (emojiSlot.visibility != VISIBLE || downX < emojiSlot.left || downX >= emojiSlot.right)
-            if (tracking) postDelayed(hold, longPressMs.toLong())
-        }
-        if (held) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> popup.slide(event.rawX, event.rawY, release = false)
-                MotionEvent.ACTION_UP -> {
-                    held = false
-                    tracking = false
-                    popup.slide(event.rawX, event.rawY, release = true)
-                }
-                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                    held = false
-                    dismissList()
-                }
-            }
-            return true
-        }
-        val wasTracking = tracking
-        when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
-                removeCallbacks(hold)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                removeCallbacks(hold)
-                tracking = false
-            }
-        }
-        return super.dispatchTouchEvent(event) || wasTracking
-    }
+    override fun dispatchTouchEvent(event: MotionEvent) = hold.dispatch(event)
 
-    internal fun dismissList() {
-        removeCallbacks(hold)
-        tracking = false
-        popup.dismiss()
-    }
+    internal fun dismissList() = hold.dismiss()
 
     override fun onDetachedFromWindow() {
         dismissList()

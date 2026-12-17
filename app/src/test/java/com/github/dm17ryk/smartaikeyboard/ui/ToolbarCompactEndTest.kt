@@ -27,6 +27,7 @@ class ToolbarCompactEndTest {
     private val density = context.resources.displayMetrics.density
     private val suggestions = TextView(context)
     private val toolbar = ToolbarView(context).apply {
+        setSeparateRedo(true)
         setSuggestions(suggestions)
         setPinned(Tools.DEFAULT_PINNED)
     }
