@@ -1,0 +1,22 @@
+Credits (the app's Open source page shows these blocks; every file here must be in one):
+
+Name: Neural word models
+Files: en.nlm ru.nlm he.nlm
+By: Tatoeba contributors and Wikipedia contributors
+License: CC BY-SA 4.0
+License link: https://creativecommons.org/licenses/by-sa/4.0/
+Link: https://tatoeba.org/
+Note: Small neural language models (#489) trained for Typegrain on Tatoeba sentences (CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/) and Wikipedia sentences (CC BY-SA 4.0, https://dumps.wikimedia.org/), lower-cased and split into words. The models are shared under CC BY-SA 4.0. Debug builds only for now.
+
+Neural word models (en.nlm, ru.nlm, he.nlm)
+
+Sources: the Tatoeba sentence collection, https://tatoeba.org/, Creative Commons
+Attribution 2.0 France (CC BY 2.0 FR); and sentences from the Wikipedia dumps,
+https://dumps.wikimedia.org/, Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0).
+Every 50th Tatoeba sentence (by id) was held out for evaluation and not trained on.
+The Hebrew model was trained with the Tatoeba sentences given six times the weight
+of the Wikipedia ones, since typing is closer to conversation than to articles.
+
+Format: Typegrain's own "TGNLM" file (tools/nlm/export_nlm.py): the word-piece
+vocabulary and a 4-layer transformer with 8-bit weights. Read by Typegrain's own
+code (engine/nlm); no third-party runtime is used.

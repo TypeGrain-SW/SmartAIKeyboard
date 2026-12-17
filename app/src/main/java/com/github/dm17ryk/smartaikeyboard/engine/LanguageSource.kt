@@ -33,6 +33,12 @@ interface LanguageSource {
 
     /** A UTF-8 reader of [entry], or null when this language has none. The caller closes it. */
     fun open(entry: LanguageEntry): BufferedReader?
+
+    /**
+     * The language's neural model for predictions (#489), a binary file engine/nlm/NeuralModel
+     * reads; null when the language has none. The caller closes it.
+     */
+    fun openNeuralModel(): InputStream? = null
 }
 
 /**
@@ -54,6 +60,12 @@ class AssetSource(
         return openAsset("$folder/$name").bufferedReader(Charsets.UTF_8)
     }
 
+    override fun openNeuralModel(): InputStream? {
+        val name = "$id.nlm"
+        if (name !in list(NEURAL_DIR).orEmpty()) return null
+        return openAsset("$NEURAL_DIR/$name")
+    }
+
     /** The assets folder and file name of [entry] for this language. */
     fun path(entry: LanguageEntry): Pair<String, String> = when (entry) {
         LanguageEntry.WORDS -> DICT_DIR to "$id.txt"
@@ -68,5 +80,8 @@ class AssetSource(
     private companion object {
         /** Dictionaries and word pairs: assets/dict/<lang>.txt and <lang>.bigrams.txt. */
         const val DICT_DIR = "dict"
+
+        /** Neural models (#489): assets/nlm/<lang>.nlm, bundled in debug builds only for now. */
+        const val NEURAL_DIR = "nlm"
     }
 }
