@@ -15,6 +15,7 @@ import android.view.inputmethod.InputContentInfo
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import org.junit.After
 import org.junit.Assert.*
@@ -118,15 +119,49 @@ class ClipPicturesTest {
         val image = capture()
         ClipStore.update(app) { ClipHistory.add(it, image) }
         assertTrue(ClipPictures.copy(app, image))
-        val name = ClipPictures.file(app, image).name
-        assertTrue(ClipPictures.graceLeft(name) > 0)
+        val picture = ClipPictures.file(app, image)
+        assertTrue(ClipPictures.graceLeft(picture) > 0)
         ClipStore.update(app) { ClipHistory.delete(it, it.single { item -> item.image == image }) }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
         Thread.sleep(200)
         assertTrue("the app may still read it", ClipPictures.file(app, image).exists())
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ClipPictures.GRACE_MS))
         idleUntil("handed-out picture removed after the grace time") { !ClipPictures.file(app, image).exists() }
-        assertEquals(0L, ClipPictures.graceLeft(name))
+        assertEquals(0L, ClipPictures.graceLeft(picture))
+        assertFalse("the hand-out mark goes too", File(picture.path + ClipPictures.HANDED_OUT).exists())
+    }
+
+    @Test
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `the grace outlives the keyboard being stopped`() {
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        val image = capture()
+        assertTrue(ClipPictures.copy(app, image))
+        val picture = ClipPictures.file(app, image)
+        // Old enough that the next load's sweep counts it as left over, and not in the saved history.
+        picture.setLastModified(System.currentTimeMillis() - 60_000)
+        File(picture.path + ClipPictures.HANDED_OUT).setLastModified(System.currentTimeMillis() - 60_000)
+        resetHistory() // a new process: nothing in memory
+        ClipStore.items(app)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        Thread.sleep(200)
+        idle()
+        assertTrue("the app that got it may still read it", picture.exists())
+    }
+
+    @Test
+    fun `a load's sweep removes left-over files but never a picture being copied`() {
+        val dir = File(app.filesDir, ClipPictures.DIR).apply { mkdirs() }
+        val leftover = File(dir, "0".repeat(32) + ".png").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 60_000) }
+        val interrupted = File(dir, "1".repeat(32) + ".part").apply { writeText("x"); setLastModified(System.currentTimeMillis() - 60_000) }
+        // Written just now, as a copy in progress is when the sweep is asked for: its file time is new.
+        val copying = File(dir, "2".repeat(32) + ".part").apply { writeText("x") }
+        resetHistory()
+        ClipStore.items(app) // loads the history and asks for a sweep
+        idleUntil("left-over files removed") { !leftover.exists() && !interrupted.exists() }
+        Thread.sleep(200)
+        assertTrue("a copy in progress is not swept", copying.exists())
+        copying.delete()
     }
 
     @Test

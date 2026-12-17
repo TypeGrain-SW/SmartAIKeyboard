@@ -18,7 +18,6 @@ import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** A separate provider keeps the picture grant independent of the log-sharing provider. */
 class ClipPictureProvider : FileProvider()
@@ -51,27 +50,47 @@ internal object ClipPictures {
      * its file after its card is deleted or expires: the app may read the URI only when it sends.
      */
     const val GRACE_MS = 15 * 60_000L
-    private val handedOut = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Beside a picture handed to an app, a small file holds when it was handed out (the time since the
+     * phone started), so the grace survives the keyboard's process being stopped.
+     */
+    const val HANDED_OUT = ".out"
 
     fun file(context: Context, image: ClipImage) = File(File(context.filesDir, DIR), image.filename)
 
-    private fun handedOut(image: ClipImage) {
-        handedOut[image.filename] = SystemClock.elapsedRealtime()
+    private fun marker(picture: File) = File(picture.parentFile, picture.name + HANDED_OUT)
+
+    private fun handedOut(context: Context, image: ClipImage) {
+        try {
+            marker(file(context, image)).writeText(SystemClock.elapsedRealtime().toString())
+        } catch (_: java.io.IOException) {
+            // Without the mark the file just goes with its card, as before the grace.
+        }
     }
 
-    /** How long the file [name] must still be kept for an app that got it ([GRACE_MS]); 0 when it may go now. */
-    fun graceLeft(name: String, now: Long = SystemClock.elapsedRealtime()): Long {
-        val at = handedOut[name] ?: return 0L
-        val left = at + GRACE_MS - now
+    /**
+     * How long [picture] must still be kept for an app that got it ([GRACE_MS]); 0 when it may go now,
+     * and then its mark goes too. Reads a file: call off the main thread.
+     */
+    fun graceLeft(picture: File, now: Long = SystemClock.elapsedRealtime()): Long {
+        val mark = marker(picture)
+        val at = try {
+            mark.readText().trim().toLongOrNull()
+        } catch (_: java.io.IOException) {
+            null
+        } ?: return 0L
+        // A time after now: the phone restarted since, and the app that got it with it.
+        val left = if (at > now) 0L else at + GRACE_MS - now
         if (left > 0) return left
-        handedOut.remove(name)
+        mark.delete()
         return 0L
     }
 
     /**
      * On the capture worker. A provider may report no length, lie about it or lose its grant mid-read.
      * [failed] runs when the read failed for a reason that may pass (an I/O or permission error), so the
-     * copy can be tried again; a copy that is too big or not a picture is simply not kept.
+     * copy can be tried again; a copy that is too big, not a picture or too large to decode is not kept.
      */
     fun capture(context: Context, uri: Uri, at: Long, failed: () -> Unit = {}): ClipImage? {
         val id = UUID.randomUUID().toString().replace("-", "")
@@ -107,6 +126,7 @@ internal object ClipPictures {
             return null
         } catch (_: OutOfMemoryError) {
             // A hostile picture can defeat the sampling; losing one preview must not end the keyboard.
+            // Not tried again: the same picture would run out of memory each time the keyboard opens.
             return null
         } finally {
             temp.delete()
@@ -137,7 +157,9 @@ internal object ClipPictures {
 
     fun delete(context: Context, image: ClipImage) {
         previews.remove(image.id)
-        file(context, image).delete()
+        val picture = file(context, image)
+        picture.delete()
+        marker(picture).delete()
     }
 
     fun authority(context: Context) = context.packageName + ".clips"
@@ -158,7 +180,7 @@ internal object ClipPictures {
             connection.finishComposingText()
             InputConnectionCompat.commitContent(
                 connection, editor, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null,
-            ).also { if (it) handedOut(image) }
+            ).also { if (it) handedOut(context, image) }
         } catch (_: RuntimeException) {
             false
         }
@@ -168,7 +190,7 @@ internal object ClipPictures {
     fun copy(context: Context, image: ClipImage): Boolean = try {
         val data = ClipData.newUri(context.contentResolver, "", uri(context, image))
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(data)
-        handedOut(image)
+        handedOut(context, image)
         true
     } catch (_: RuntimeException) {
         false

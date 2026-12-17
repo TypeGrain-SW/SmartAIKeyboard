@@ -201,6 +201,8 @@ private fun ClipImage.description(context: Context) = context.getString(R.string
 @SuppressLint("AppCompatCustomView")
 internal class ClipThumbnail(context: Context) : ImageView(context) {
     private var current: ClipImage? = null
+    /** The picture whose preview was asked for and has not come back yet: it is not asked for twice. */
+    private var pending: ClipImage? = null
 
     init {
         scaleType = ScaleType.FIT_CENTER
@@ -210,14 +212,16 @@ internal class ClipThumbnail(context: Context) : ImageView(context) {
     }
 
     fun show(image: ClipImage?) {
-        // The same picture with no preview yet (a failed decode) is asked for again.
-        if (current == image && (image == null || drawable != null)) return
+        // The same picture with no preview yet (a failed decode) is asked for again, once its last ask is back.
+        if (current == image && (image == null || drawable != null || pending == image)) return
         current = image
         setImageDrawable(null)
         contentDescription = image?.description(context)
         if (image == null) return
+        pending = image
         ClipStore.preview(context, image) { bitmap ->
-            if (current == image) {
+            if (pending == image) pending = null
+            if (current == image && bitmap != null) {
                 setImageDrawable(RoundedBitmapDrawableFactory.create(resources, bitmap).apply {
                     cornerRadius = minOf(intrinsicWidth, intrinsicHeight) * 0.16f
                 })

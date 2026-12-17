@@ -29,11 +29,19 @@ object ClipStore {
     private val capturer =
         Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-picture").apply { isDaemon = true } }
 
-    /** Deletes [file] now, or once an app that got it has had [ClipPictures.GRACE_MS] to read it. */
+    /**
+     * Deletes [file] now, or once an app that got it has had [ClipPictures.GRACE_MS] to read it. The
+     * check reads the hand-out mark, so it runs on the background thread too.
+     */
     private fun deleteWhenFree(file: File, delete: () -> Unit) {
-        val left = ClipPictures.graceLeft(file.name)
-        if (left == 0L) saver.execute(delete) else main.postDelayed({ deleteWhenFree(file, delete) }, left)
+        saver.execute {
+            val left = ClipPictures.graceLeft(file)
+            if (left == 0L) delete() else main.postDelayed({ deleteWhenFree(file, delete) }, left)
+        }
     }
+
+    /** The copies whose failed read was given its one more try ([capture]); main thread only. */
+    private val retried = HashSet<Long>()
 
     private fun book(context: Context): ClipBook = book ?: ClipBook(
         FileStorage(context.applicationContext),
@@ -73,6 +81,9 @@ object ClipStore {
 
     /** How long a failed read ahead of time waits before it is tried again ([preload]). */
     private const val RETRY_MS = 30_000L
+
+    /** File times may be rounded to a few seconds: a sweep leaves alone what is this close to its start. */
+    private const val MTIME_SLACK_MS = 3_000L
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
@@ -117,8 +128,9 @@ object ClipStore {
         if (!book.markPicture(at) || !keepable) return
         val started = generation
         capturer.execute {
-            // A read that failed for a passing reason may be tried again the next time the keyboard opens.
-            val image = ClipPictures.capture(app, uri, at, failed = { main.post { book.unmarkPicture(at) } })
+            // A read that failed for a passing reason is tried once more, the next time the keyboard opens:
+            // a source that stays broken (its grant gone) must not be opened on every open.
+            val image = ClipPictures.capture(app, uri, at, failed = { main.post { if (retried.add(at)) book.unmarkPicture(at) } })
                 ?: return@execute
             main.post {
                 if (generation == started) book.update { ClipHistory.add(it, image) }
@@ -128,11 +140,12 @@ object ClipStore {
         }
     }
 
-    internal fun preview(context: Context, image: ClipImage, show: (Bitmap) -> Unit) {
+    /** Gives [show] the preview of [image], or null when it cannot be read now. */
+    internal fun preview(context: Context, image: ClipImage, show: (Bitmap?) -> Unit) {
         val app = context.applicationContext
         val cached = ClipPictures.cached(image)
         if (cached != null) show(cached) else saver.execute {
-            val bitmap = ClipPictures.preview(app, image) ?: return@execute
+            val bitmap = ClipPictures.preview(app, image)
             main.post { show(bitmap) }
         }
     }
@@ -149,11 +162,22 @@ object ClipStore {
 
         // Run once after loading, before the first import, to clean up an interrupted copy or save.
         // Also run after the history is turned off; a picture just handed to an app is then kept a while.
-        override fun sweep(images: List<ClipImage>) = saver.execute {
-            val kept = images.map { it.filename }.toSet()
-            pictures.listFiles()?.filter { it.name !in kept }?.forEach { file ->
-                if (ClipPictures.graceLeft(file.name) == 0L) file.delete()
-                else main.post { deleteWhenFree(file) { file.delete() } }
+        // Only files from before the sweep was asked for are left over: a picture being copied now, or
+        // copied but not yet in the history, is newer, and its capture keeps or deletes it itself.
+        override fun sweep(images: List<ClipImage>) {
+            val asked = System.currentTimeMillis() - MTIME_SLACK_MS
+            saver.execute {
+                val kept = images.map { it.filename }.toSet()
+                pictures.listFiles()?.forEach { file ->
+                    val picture = file.name.removeSuffix(ClipPictures.HANDED_OUT)
+                    if (picture in kept || file.lastModified() >= asked) return@forEach
+                    if (picture != file.name) {
+                        // A hand-out mark: it goes by itself once its grace is over.
+                        ClipPictures.graceLeft(File(pictures, picture))
+                        return@forEach
+                    }
+                    deleteWhenFree(file) { file.delete() }
+                }
             }
         }
 
