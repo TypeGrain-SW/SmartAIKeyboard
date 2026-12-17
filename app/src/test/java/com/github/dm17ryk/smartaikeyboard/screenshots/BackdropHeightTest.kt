@@ -42,7 +42,7 @@ class BackdropHeightTest(private val case: BackdropCase) {
             val inset = keys.paddingBottom - frame
             // The window is the keyboard's, as the settings page (an activity) gets it.
             val window = KeyboardWindow.area(keyboard.window)
-            val expected = KeyboardSize.backdropHeightPx(case.style, metrics.density, window.heightPx, inset)
+            val expected = KeyboardSize.backdropHeightPx(case.style, metrics.density, window.copy(navBottomPx = inset), inset)
             assertEquals("$case: the frame's height against the keys'", expected, keys.height)
             // On a turned screen the keys are narrower than the row and in its middle (#264): so is the frame.
             assertEquals("$case: the frame's width against the keys'", KeyboardSize.backdropWidthPx(case.style, metrics.density, window), keys.width)
@@ -58,7 +58,11 @@ class BackdropHeightTest(private val case: BackdropCase) {
                 "tall_wood" to KeyboardStyle(heightPct = 130, gapDp = 8, case = CaseLook.WOOD),
             )
             val devices = listOf(Device.PHONE, Device.PHONE_LAND, Device.TABLET7_LAND, Device.TABLET10, Device.TABLET10_LAND, Device.SPLIT)
-            return devices.flatMap { d -> styles.map { (id, s) -> BackdropCase(d, id, s) } }
+            val largeWithDigits = KeyboardStyle().withLargeKeys().withNumberRow(true)
+            return devices.flatMap { d -> styles.map { (id, s) -> BackdropCase(d, id, s) } } + listOf(
+                BackdropCase(Device.PHONE, "large_digits", largeWithDigits),
+                BackdropCase(Device.PHONE_LAND, "large_digits", largeWithDigits),
+            )
         }
     }
 }

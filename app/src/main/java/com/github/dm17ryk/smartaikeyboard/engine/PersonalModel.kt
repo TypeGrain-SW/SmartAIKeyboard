@@ -42,7 +42,7 @@ class PersonalModel(val lang: String) {
             changes.incrementAndGet() // a result computed with the other layout's touches is not reused
         }
 
-    private val touches get() = if (largeKeys) largeTouches else standardTouches
+    private fun touches(large: Boolean) = if (large) largeTouches else standardTouches
     /** Typed word -> in how many fields the user kept it over the keyboard's correction of it (#410). */
     private val keptOverCorrection = ConcurrentHashMap<String, Double>()
 
@@ -123,7 +123,7 @@ class PersonalModel(val lang: String) {
 
     /** Mean landing point of the user's finger on [ch], relative to the key centre; null until known. */
     fun touchOffset(ch: Char): Pair<Double, Double>? {
-        val a = touches[ch] ?: return null
+        val a = touches(largeKeys)[ch] ?: return null
         if (a[0] < MIN_TOUCHES) return null
         return a[1] / a[0] to a[2] / a[0]
     }
@@ -199,9 +199,9 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** A touch on the key of [ch] for a letter the user meant. */
-    fun learnTouch(ch: Char, touch: Touch) = changing {
-        val table = touches
+    /** A touch on [ch] in the layout used at commit, which may have changed by the time the text is final. */
+    fun learnTouch(ch: Char, touch: Touch, large: Boolean = largeKeys) = changing {
+        val table = touches(large)
         val old = table[ch] ?: doubleArrayOf(0.0, 0.0, 0.0)
         // A moving average: once there are many touches, older ones weigh less.
         val keep = if (old[0] >= MAX_TOUCHES) (MAX_TOUCHES - 1) / old[0] else 1.0

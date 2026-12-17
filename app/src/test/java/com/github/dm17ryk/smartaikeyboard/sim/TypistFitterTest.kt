@@ -90,6 +90,21 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `large keys do not enter a standard fit or join the moves on either side`() {
+        val log = LogWriter()
+        repeat(TypistFitter.MIN_LEVEL) {
+            log.event("""{"e":"key","k":"a","row":"middle","mode":"ALPHA","dx":0.1,"dy":0.2,"hold":80}""")
+            log.event("""{"e":"key","k":"s","row":"middle","mode":"ALPHA","large":true,"dx":-0.3,"dy":0.4,"hold":120}""")
+        }
+        for (lines in listOf(log.lines, log.lines.mapNotNull { DumpScrubber.event(it) })) {
+            val model = fitOf(lines)
+            assertEquals(TypistFitter.MIN_LEVEL, model.source["touchPoints"])
+            assertEquals(TypistFitter.MIN_LEVEL, model.source["letterPresses"])
+            assertEquals(0, model.interval.getValue("all").n)
+        }
+    }
+
+    @Test
     fun `the fit finds the synthetic typist's offsets, slips and lost-press gap`() {
         val (dir, log) = syntheticLogs()
         val model = TypistFitter(layouts).fit(TypistFitter.readLogs(dir))

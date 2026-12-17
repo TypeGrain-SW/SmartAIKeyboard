@@ -136,6 +136,10 @@ class DynamicKeyboardView(
     /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
     private var pageName = ""
 
+    /** The page actually on screen, including a fallback to standard keys on wide windows. */
+    var largeKeysShown = false
+        private set
+
     /** Look and feel of the keys; takes effect on the next [buildInto]. */
     var style: KeyboardStyle = KeyboardStyle()
 
@@ -670,6 +674,7 @@ class DynamicKeyboardView(
         specialIconButtons.clear()
         spaceBar = null
         cased = spec.cased
+        largeKeysShown = spec.largeKeys
         pageName = spec.name.ifEmpty { spec.label }
 
         applyCase(container)

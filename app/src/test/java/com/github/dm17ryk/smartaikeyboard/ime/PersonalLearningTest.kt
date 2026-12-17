@@ -551,6 +551,21 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `deferred touches follow each word's layout even when the same field changes layout`() {
+        repeat(20) {
+            model.largeKeys = false
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0.2f, 0f), null)))
+            model.largeKeys = true
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(-0.3f, 0f), null)))
+            learner.finish("ты ты")
+            assertTrue(model.largeKeys)
+        }
+        assertEquals(-0.3, model.touchOffset('т')!!.first, 0.001)
+        model.largeKeys = false
+        assertEquals(0.2, model.touchOffset('т')!!.first, 0.001)
+    }
+
+    @Test
     fun `a touch near the edge of a key makes its neighbour on that side cheaper`() {
         val en = TestData.corrector("en")
         fun scoreOfThe(dx: Float): Double = en.correct("thw", touches = listOf(null, null, Touch(dx, 0f)))

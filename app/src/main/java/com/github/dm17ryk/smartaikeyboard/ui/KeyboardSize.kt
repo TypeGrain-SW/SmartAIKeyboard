@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -100,13 +101,13 @@ object KeyboardSize {
         if (style.responsiveKeys) style else style.copy(responsiveKeys = true)
 
     /**
-     * A page of keys: a digit row, three letter rows and the bottom row, with a gap above all but the
-     * first; [fit] as for [keyRowPx] (the gaps keep their size). Without responsive keys (#25) the
+     * A page with [keyRows] rows above the bottom row and a gap above all but the first. Shorter
+     * pages stretch to four rows' height ([pageRows]). Without responsive keys (#25) the
      * keyboard may be taller than its keys: [spaceBelowPx] has the rest.
      */
-    fun pageHeightPx(style: KeyboardStyle, density: Float, fit: Float = 1f): Int =
-        LETTER_PAGE_KEY_ROWS * keyRowPx(style, density, fit) + bottomRowPx(style, density, fit) +
-            LETTER_PAGE_KEY_ROWS * rowGapPx(style, density)
+    fun pageHeightPx(style: KeyboardStyle, density: Float, fit: Float = 1f, keyRows: Int = LETTER_PAGE_KEY_ROWS): Int =
+        maxOf(LETTER_PAGE_KEY_ROWS, keyRows) * (keyRowPx(style, density, fit) + rowGapPx(style, density)) +
+            bottomRowPx(style, density, fit)
 
     /**
      * The room below the keys (#25): what the keyboard's height leaves under keys that keep their size
@@ -293,20 +294,38 @@ object KeyboardSize {
      * Height of the area behind the keys (the suggestion strip above it is not part of it) in a window
      * [windowPx] high: the page with its rows fitted to the window as the keyboard fits them
      * ([windowFit]) and any room below them ([spaceBelowPx]), the case frame above and below, and the
-     * room kept for a navigation bar [bottomInsetPx] high.
+     * room kept for a navigation bar [bottomInsetPx] high. [large] says which page fits. Without a
+     * window width, assume the requested layout fits.
      */
-    fun backdropHeightPx(style: KeyboardStyle, density: Float, windowPx: Int, bottomInsetPx: Int): Int {
+    fun backdropHeightPx(
+        style: KeyboardStyle, density: Float, windowPx: Int, bottomInsetPx: Int, large: Boolean = style.largeKeysLayout,
+    ): Int {
         val fit = windowFit(style, density, windowPx)
-        return pageHeightPx(style, density, fit) + spaceBelowPx(style, density, fit) + 2 * caseFramePx(style, density) + bottomInsetPx
+        val rows = if (large && style.numberRowShown(large = true)) LargeKeysLayout.LETTER_ROWS + 1 else LETTER_PAGE_KEY_ROWS
+        return pageHeightPx(style, density, fit, rows) + spaceBelowPx(style, density, fit) + 2 * caseFramePx(style, density) + bottomInsetPx
     }
+
+    /** The settings preview uses English (seven across) when no language has been selected. */
+    private const val PREVIEW_KEYS_ACROSS = 7
 
     /**
      * Height of the area behind the keys in the keyboard's [window] ([KeyboardWindow.area]): with the
      * room for the navigation bar at the display's bottom, where the keyboard is, or [ownNavBottomPx]
      * (the caller's own window's) where the display's is not known.
      */
-    fun backdropHeightPx(style: KeyboardStyle, density: Float, window: KeyboardWindow.Area, ownNavBottomPx: Int): Int =
-        backdropHeightPx(style, density, window.heightPx, window.navBottomPx ?: ownNavBottomPx)
+    fun backdropHeightPx(
+        style: KeyboardStyle, density: Float, window: KeyboardWindow.Area, ownNavBottomPx: Int,
+        oneHanded: OneHandedMode = OneHandedMode.OFF, largeKeysAcross: Int = PREVIEW_KEYS_ACROSS,
+    ): Int {
+        val large = if (style.largeKeysLayout && style.largeNumberRow) {
+            val fit = windowFit(style, density, window.heightPx)
+            // Match OneHandedController and DynamicKeyboardView: an unconstrained row uses the display width.
+            val split = OneHanded.split(oneHanded, window.widthPx - 2 * sidePaddingPx(density), density, maxKeysWidthPx(style, density, fit))
+            val width = split.keysWidthPx.takeIf { it > 0 } ?: window.widthPx
+            largeKeysFit(style, density, fit, width, largeKeysAcross)
+        } else false
+        return backdropHeightPx(style, density, window.heightPx, window.navBottomPx ?: ownNavBottomPx, large)
+    }
 
     /** Width over height of the area behind the keys in the keyboard's [window]; [ownNavBottomPx] as for [backdropHeightPx]. */
     fun backdropAspect(
@@ -315,8 +334,9 @@ object KeyboardSize {
         density: Float,
         ownNavBottomPx: Int,
         oneHanded: OneHandedMode = OneHandedMode.OFF,
+        largeKeysAcross: Int = PREVIEW_KEYS_ACROSS,
     ): Float = backdropWidthPx(style, density, window, oneHanded) /
-        backdropHeightPx(style, density, window, ownNavBottomPx).toFloat()
+        backdropHeightPx(style, density, window, ownNavBottomPx, oneHanded, largeKeysAcross).toFloat()
 
     /** The share of the screen's height the whole keyboard takes while the art panel is taller (#236). */
     const val TALLER_SCREEN_SHARE = 0.7f

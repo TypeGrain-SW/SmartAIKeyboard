@@ -49,6 +49,13 @@ class KeyLogFieldsTest {
     }
 
     @Test
+    fun `the large layout marker survives hiding a key without revealing its letter or row`() {
+        val letter = KeyEvent(text = "ש")
+        val fields = LlmKeyboardService.keyLogFields(letter, "ALPHA", row = "middle", hidden = true, large = true)
+        assertEquals(mapOf("k" to "*", "kc" to "letter", "mode" to "ALPHA", "large" to true), fields.toMap())
+    }
+
+    @Test
     fun `a space without a touch logs the key alone`() {
         assertEquals(
             listOf("k" to "SPACE", "mode" to "ALPHA"),

@@ -2095,7 +2095,7 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev)).toTypedArray())
+            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown).toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -3845,14 +3845,18 @@ class LlmKeyboardService : InputMethodService() {
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
          * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
+         * [large]: mark the reflowed page only. Older logs and standard keys have no marker.
          */
-        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
+        fun keyLogFields(
+            ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false, large: Boolean = false,
+        ): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
-            if (hidden) return listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
-            return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            val fields = if (hidden) listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
+            else listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            return if (large) fields + ("large" to true) else fields
         }
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */

@@ -32,6 +32,25 @@ class KeyboardSizeTest {
         assertEquals("rows lowered in a short window", false, KeyboardSize.largeKeysFit(s, 1f, 0.6f, widthPx = 567, keysAcross = 7))
     }
 
+    @Test
+    fun `the photo frame includes a fifth row only when large keys with digits fit`() {
+        val style = KeyboardStyle(heightPct = 100, gapDp = 4, largeKeysLayout = true, largeNumberRow = true)
+        val phone = KeyboardWindow.Area(411, 891, 18)
+        val tablet = phone.copy(widthPx = 800)
+        val five = 5 * (48 + 6) + 50 + 18
+        val four = 4 * (48 + 6) + 50 + 18
+        assertEquals(five, KeyboardSize.backdropHeightPx(style, 1f, phone, 0))
+        assertEquals(four, KeyboardSize.backdropHeightPx(style.withNumberRow(false), 1f, phone, 0))
+        assertEquals(four, KeyboardSize.backdropHeightPx(style, 1f, tablet, 0))
+        val medium = phone.copy(widthPx = 620)
+        assertEquals(four, KeyboardSize.backdropHeightPx(style, 1f, medium, 0, largeKeysAcross = 7))
+        assertEquals(five, KeyboardSize.backdropHeightPx(style, 1f, medium, 0, largeKeysAcross = 8))
+        assertEquals(five, KeyboardSize.backdropHeightPx(style, 1f, medium, 0, largeKeysAcross = 9))
+        val side = OneHandedMode.RIGHT
+        val narrow = KeyboardSize.backdropWidthPx(style, 1f, tablet, side)
+        assertEquals(narrow / five.toFloat(), KeyboardSize.backdropAspect(style, tablet, 1f, 0, side), 0.0001f)
+    }
+
     // ------------------------------------------------------------ every page as tall as the letters (#265)
 
     /** A page's height: [keyRows] rows of keys, the bottom row, and a gap above every row but the first. */
