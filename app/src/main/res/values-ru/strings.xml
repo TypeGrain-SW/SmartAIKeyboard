@@ -454,4 +454,41 @@
     <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
     <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
     <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
+
+    <!-- Sticker maker (#541) -->
+    <string name="sticker_page_title">Мои стикеры</string>
+    <string name="sticker_page_desc">Вырежьте что угодно из своих картинок: эмблему, питомца, лицо</string>
+    <string name="sticker_new">Новый стикер</string>
+    <string name="sticker_empty">Стикеров пока нет. Выберите картинку и вырежьте, что нравится.</string>
+    <string name="sticker_private">Ваши стикеры остаются на этом телефоне. Их нет в резервной копии Android, и они никуда не отправляются.</string>
+    <string name="sticker_delete_title">Удалить этот стикер?</string>
+    <string name="sticker_delete">Удалить</string>
+    <string name="sticker_item">Стикер %1$d</string>
+    <string name="sticker_cut_title">Вырежьте</string>
+    <string name="sticker_style_title">Сделайте стикер</string>
+    <string name="sticker_tool_lasso">Лассо</string>
+    <string name="sticker_tool_erase">Стереть</string>
+    <string name="sticker_tool_restore">Вернуть</string>
+    <string name="sticker_tool_color">Цвет</string>
+    <string name="sticker_hint_lasso">Обведите то, что хотите оставить.</string>
+    <string name="sticker_hint_erase">Сотрите лишнее.</string>
+    <string name="sticker_hint_restore">Верните то, что вырезали по ошибке.</string>
+    <string name="sticker_hint_color">Нажмите на фон: его цвет уйдёт.</string>
+    <string name="sticker_hint_zoom">Двумя пальцами можно приблизить края.</string>
+    <string name="sticker_brush">Размер кисти</string>
+    <string name="sticker_undo">Отменить</string>
+    <string name="sticker_redo">Повторить</string>
+    <string name="sticker_start_over">Сначала</string>
+    <string name="sticker_next">Далее</string>
+    <string name="sticker_edge">Обводка</string>
+    <string name="sticker_edge_none">Нет</string>
+    <string name="sticker_edge_white">Белая</string>
+    <string name="sticker_edge_color">Цветная</string>
+    <string name="sticker_edge_width">Ширина обводки</string>
+    <string name="sticker_shadow">Тень</string>
+    <string name="sticker_save">Сохранить в мои стикеры</string>
+    <string name="sticker_saved">Стикер сохранён.</string>
+    <string name="sticker_save_failed">Не удалось сохранить стикер.</string>
+    <string name="sticker_nothing_kept">Ничего не осталось. Отмените или начните сначала.</string>
+    <string name="sticker_unreadable">Не удалось прочитать эту картинку.</string>
 </resources>

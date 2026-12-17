@@ -79,6 +79,13 @@
                 android:resource="@xml/method" />
         </service>
 
+        <!-- Sticker maker (#541): opened from My stickers in Settings. It keeps its picture and cut in
+             memory only, so a turn of the screen must not rebuild it. -->
+        <activity
+            android:name="com.github.dm17ryk.smartaikeyboard.sticker.StickerMakerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="false" />
+
         <!-- Picture to art (#217): a see-through screen that opens the system photo picker for the keyboard
              and closes when a picture is picked. Its own task, out of Recents, so the app being typed in
              comes back after it. It shows nothing, so it is never rebuilt for a turn of the screen: a rebuilt

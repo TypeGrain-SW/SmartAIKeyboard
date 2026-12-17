@@ -4,7 +4,8 @@
    What the keyboard learns from typing (with the long-press options picked most, #120), the debug logs, the debug token and the install id never leave the phone.
    The on-device model (gigabytes, far over the backup quota) and its download state stay out too,
    and so do crash reports waiting to be offered, and the crash relay choices (a new phone asks again).
-   So does the user's own background photo: a personal picture stays on the phone, and so do
+   So do the user's own background photo and stickers (#541, cut from their own pictures, faces
+   included): a personal picture stays on the phone, and so do
    feedback messages waiting to be sent, the feedback form's random id (#278) and the own instructions
    typed in Fix & style (#328). The release updater's state (its last check, the version it found and
    Beta versions) stays on this phone too (#363); only builds with the updater write it. The user's
@@ -27,6 +28,7 @@
         <exclude domain="sharedpref" path="app_languages.xml" />
         <exclude domain="sharedpref" path="app_art.xml" />
         <exclude domain="file" path="backdrop" />
+        <exclude domain="file" path="stickers" />
         <exclude domain="file" path="crashes" />
         <exclude domain="sharedpref" path="crash_relay.xml" />
         <exclude domain="file" path="clipboard" />
@@ -51,6 +53,7 @@
         <exclude domain="sharedpref" path="app_languages.xml" />
         <exclude domain="sharedpref" path="app_art.xml" />
         <exclude domain="file" path="backdrop" />
+        <exclude domain="file" path="stickers" />
         <exclude domain="file" path="crashes" />
         <exclude domain="sharedpref" path="crash_relay.xml" />
         <exclude domain="file" path="clipboard" />
