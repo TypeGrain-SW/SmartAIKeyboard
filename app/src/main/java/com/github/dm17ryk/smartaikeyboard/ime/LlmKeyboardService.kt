@@ -916,6 +916,12 @@ class LlmKeyboardService : InputMethodService() {
         clipKey = key.takeIf { shown }
         clipEventKey = eventKey.takeIf { shown }
         toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null, clipPicture)
+        // A new copy takes the toolbar back from the neural predictions (#489).
+        if (shown && predictionsShown) {
+            predictionsShown = false
+            strip?.show(emptyList())
+            toolbar?.setTyping(false)
+        }
         if (shown) mainHandler.postDelayed(clipExpiry, window - (now - copiedAt))
     }
 
@@ -2560,6 +2566,7 @@ class LlmKeyboardService : InputMethodService() {
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
         val cursorWordWasShown = cursorWordShown
         cursorWordShown = false
+        predictionsShown = false
         val s = strip ?: return
         val offer = swapOfferFor(word)
         noteSwapOffer(offer)
@@ -2808,6 +2815,9 @@ class LlmKeyboardService : InputMethodService() {
     /** The re-check offer the strip shows, if any. */
     private var recheckEdit: RecheckEdit? = null
 
+    /** The strip shows neural predictions ([renderPredictions]) until the next suggestions replace them. */
+    private var predictionsShown = false
+
     /**
      * No word is being typed: the neural model's next words (#489), and at the end of a sentence the
      * re-check's offer (#495), worked out on [neuralWorker]. Only where a word may start: after a
@@ -2853,6 +2863,8 @@ class LlmKeyboardService : InputMethodService() {
     private fun renderPredictions(words: List<String>, offer: RecheckEdit?, ms: Long) {
         val s = strip ?: return
         if (words.isEmpty() && offer == null) return
+        // A copy just made stays on offer in the toolbar: the predictions wait for the next word.
+        if (toolbar?.clipShown == true) return
         val empty = SuggestionStripView.Item("", "")
         val items = words.map { SuggestionStripView.Item(it, prediction = true) }
         // The offer shows the word it puts in; tapping it changes the earlier word, checked again then.
@@ -2864,6 +2876,7 @@ class LlmKeyboardService : InputMethodService() {
         val ranked = listOfNotNull(fix) + items
         s.show(listOf(left, middle, right), ranked)
         toolbar?.setTyping(true)
+        predictionsShown = true
         suggestionsWord = ""
         loggedStrip = null
         DebugLog.event("nlm_predict", "shown" to items.size, "offer" to (fix != null), "ms" to ms, "lang" to currentLangCode())

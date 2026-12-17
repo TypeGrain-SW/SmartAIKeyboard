@@ -360,6 +360,9 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         }
     }
 
+    /** Whether the clipboard chip or picture is shown ([showClip]): neural predictions leave it in view (#489). */
+    val clipShown: Boolean get() = clip.visibility == VISIBLE || picture.visibility == VISIBLE
+
     /** Shows a one-tap tool's notice [text], read as [description], or takes it away when [text] is null. */
     fun showNotice(text: String?, description: String?) {
         notice.text = text.orEmpty()
