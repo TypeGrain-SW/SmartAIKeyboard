@@ -21,9 +21,17 @@ internal object DecorMarks {
      * the keys there get one.
      */
     fun add(d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, spot: KeySpot?, fill: Path, stroke: Path): Float {
-        val s = min(d.sizeDp * density, min(w, h) * MAX_SHARE)
+        val swash = d.kinds.isNotEmpty() && d.kinds.all { it == MarkKind.SWASH }
+        // A seal in the middle may fill most of the face; a swash is a thin curve, as long as a share of it.
+        val most = when {
+            d.place == MarkPlace.CENTER -> min(w, h) * CENTER_SHARE
+            swash -> w * SWASH_SHARE
+            else -> min(w, h) * MAX_SHARE
+        }
+        val s = min(d.sizeDp * density, most)
         val chevron = d.kinds.isNotEmpty() && d.kinds.all { it == MarkKind.CHEVRON }
-        val width = max(density * 0.5f, s * if (chevron) CHEVRON_STROKE else 0.1f)
+        val thin = d.kinds.isNotEmpty() && d.kinds.all { it in THIN }
+        val width = if (thin) max(density * THIN_MIN_DP, s * THIN_STROKE) else max(density * 0.5f, s * if (chevron) CHEVRON_STROKE else 0.1f)
         val kind = if (d.at.isNotEmpty()) {
             d.at[spot] ?: return width
         } else {
@@ -37,7 +45,16 @@ internal object DecorMarks {
             MarkPlace.BOTTOM_START -> mark(kind, m, h - m, s, true, rng, fill, stroke)
             MarkPlace.CORNER -> {
                 val c = (rng.next() * 4).toInt()
-                mark(kind, if (c and 1 == 0) m else w - m, if (c < 2) m else h - m, s, c and 1 == 0, rng, fill, stroke)
+                mark(kind, if (c and 1 == 0) m else w - m, if (c < 2) m else h - m, s, c and 1 == 0, rng, fill, stroke, up = c < 2)
+            }
+            MarkPlace.CENTER -> mark(kind, w / 2f, h / 2f, s, false, rng, fill, stroke)
+            MarkPlace.FOUR_CORNERS -> {
+                val e = s * FOUR_IN
+                for (c in 0 until 4) {
+                    val left = c and 1 == 0
+                    val up = c < 2
+                    mark(kind, if (left) e else w - e, if (up) e else h - e, s, left, rng, fill, stroke, up = up)
+                }
             }
             MarkPlace.CORNERS -> corners(d, kind, w, h, s, rng, fill, stroke)
             MarkPlace.ENDS -> {
@@ -85,8 +102,11 @@ internal object DecorMarks {
         }
     }
 
-    private fun mark(kind: MarkKind, cx: Float, cy: Float, s: Float, toLeft: Boolean, rng: SeededRandom, fill: Path, stroke: Path) {
+    /** Mark [kind] [s] across round [cx], [cy]; [toLeft] and [up] say which corner or side it faces. */
+    private fun mark(kind: MarkKind, cx: Float, cy: Float, s: Float, toLeft: Boolean, rng: SeededRandom, fill: Path, stroke: Path, up: Boolean = false) {
         when (kind) {
+            MarkKind.SWASH, MarkKind.RUNE, MarkKind.TICK, MarkKind.SEAL, MarkKind.RING, MarkKind.CRACK ->
+                CraftMarks.mark(kind, cx, cy, s, toLeft, up, rng, fill, stroke)
             MarkKind.STAR -> star(cx, cy, s / 2f, s * STAR_INNER, 5, fill)
             MarkKind.PLANET -> {
                 fill.addCircle(cx, cy, s * 0.3f, Path.Direction.CW)
@@ -125,7 +145,7 @@ internal object DecorMarks {
             }
             MarkKind.HEART -> heart(cx, cy, s, fill)
             MarkKind.SPARKLE -> star(cx, cy, s / 2f, s / 2f * SPARKLE_WAIST, 4, fill)
-            MarkKind.RING -> stroke.addCircle(cx, cy, s / 2f, Path.Direction.CW)
+            MarkKind.THIN_RING -> stroke.addCircle(cx, cy, s / 2f, Path.Direction.CW)
             MarkKind.PLUS -> {
                 val t = s * PLUS_BAR / 2f
                 fill.addRect(cx - s / 2f, cy - t, cx + s / 2f, cy + t, Path.Direction.CW)
@@ -183,5 +203,14 @@ internal object DecorMarks {
     private const val HEART_WIDTH = 32f
     private const val HEART_STEPS = 40
     private const val SPLATTER_DROPS = 4
+    /** The most of the face's shorter side a mark in the middle may take, and of its width a swash. */
+    private const val CENTER_SHARE = 0.8f
+    private const val SWASH_SHARE = 0.25f
+    /** How far a mark in each corner is from the edges, in marks. */
+    private const val FOUR_IN = 1.2f
+    /** Marks drawn as a hairline: their stroke, as a share of the mark, and at least this many dp. */
+    private val THIN = setOf(MarkKind.SWASH, MarkKind.CRACK)
+    private const val THIN_STROKE = 0.03f
+    private const val THIN_MIN_DP = 0.6f
     private const val TAU = (2 * PI).toFloat()
 }

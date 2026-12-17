@@ -24,6 +24,9 @@ data class KeyEffects(
 
     val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null
 
+    /** Whether some keys glow ([CapEffect.GlowOutline]): their glow spills past their cells, so nothing clips it. */
+    val glows: Boolean get() = caps.any { it is CapEffect.GlowOutline }
+
     companion object {
         val NONE = KeyEffects()
     }
@@ -42,13 +45,16 @@ sealed interface CapEffect {
 
     /**
      * A bright [color] outline with a soft glow around it, [widthDp] wide and glowing [glowDp] out, like a
-     * neon tube; the face is the palette's (dark) top.
+     * neon tube; the face is the palette's (dark) top. [strength] scales how bright the glow is (1: as
+     * before). A skin whose keys glow lets the glow spill past each key's cell, into the gaps and round the
+     * keyboard's edge (the rows do not clip it).
      */
     data class GlowOutline(
         val color: Int,
         val widthDp: Float = 1.5f,
         val glowDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val strength: Float = 1f,
     ) : CapEffect
 
     /**
@@ -172,6 +178,17 @@ sealed interface CapEffect {
         val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
+
+    /**
+     * Cloudy blotches of [ink] over the face (#484), up to [amount] (0..1) of it, [scaleDp] across with finer
+     * ones in them, a part of the pattern of its own for every key: stone, marble.
+     */
+    data class Texture(
+        val ink: Int,
+        val scaleDp: Float = 6f,
+        val amount: Float = 0.5f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
 }
 
 /** Where on the face a decoration lies. */
@@ -184,12 +201,13 @@ enum class DecorArea {
     BOTTOM_BAND,
 }
 
-/** A small mark drawn on a key. */
-enum class MarkKind {
-    STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS,
-    /** A thin ring: a bubble in a membrane (#483). */
-    RING,
-}
+/**
+ * A small mark drawn on a key. The later ones (#484): a pen's [SWASH] (one curve, as wide as the mark; the
+ * right one of a pair turns the other way), a [RUNE] (a stave crossed once), a [TICK] (a short stroke
+ * toward the corner it is in), a wax [SEAL] (a disc with an uneven edge), a [RING] and a [CRACK] in stone;
+ * and a [THIN_RING] drawn with the marks' line, a bubble in a membrane (#483).
+ */
+enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK, THIN_RING }
 
 /** Where marks go on the face. */
 enum class MarkPlace {
@@ -211,6 +229,10 @@ enum class MarkPlace {
     BOTTOM_START,
     /** Two pairs close round the middle, the outer ones larger: hearts round a space bar's label (#124). */
     FLANK_PAIRS_OUT,
+    /** One mark in the middle of the face, under the legend, up to most of the face's height: a seal. */
+    CENTER,
+    /** One mark in each of the four corners, each turned toward its corner. */
+    FOUR_CORNERS,
 }
 
 /**

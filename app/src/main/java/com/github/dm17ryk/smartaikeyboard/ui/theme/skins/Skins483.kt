@@ -131,8 +131,8 @@ internal object Skins483 {
             ),
             decor = listOf(
                 // A few small bubbles caught near the corners of each key.
-                KeyDecor.Marks(REST, listOf(MarkKind.RING), ink = 0x6E78FFAA, sizeDp = 2.6f, place = MarkPlace.CORNERS),
-                KeyDecor.Marks(ENTER, listOf(MarkKind.RING), ink = 0x6EFF50C8, sizeDp = 2.6f, place = MarkPlace.CORNERS),
+                KeyDecor.Marks(REST, listOf(MarkKind.THIN_RING), ink = 0x6E78FFAA, sizeDp = 2.6f, place = MarkPlace.CORNERS),
+                KeyDecor.Marks(ENTER, listOf(MarkKind.THIN_RING), ink = 0x6EFF50C8, sizeDp = 2.6f, place = MarkPlace.CORNERS),
             ),
             legendGlow = LegendGlow(0xC878FFAA.toInt(), radiusDp = 1.9f),
         ),

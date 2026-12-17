@@ -88,6 +88,32 @@ internal object DeckFrames {
         stroke.strokeWidth = f.widthDp * density
         stroke.color = f.color
         canvas.drawPath(path, stroke)
+        if (f.style == FrameStyle.BEADED) canvas.drawPath(beads(f, w, h, density), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f.color })
+    }
+
+    /** A [FrameStyle.BEADED] line's height above its middle at [x] px along it. */
+    private fun beadWave(x: Float, density: Float): Float = sin(x / (BEAD_WAVE_DP * density) * 2 * PI).toFloat() * BEAD_AMP_DP * density
+
+    /** The beads on a [FrameStyle.BEADED] frame: an oval on every crest and in every trough of its wave. */
+    private fun beads(f: DeckFrame, w: Float, h: Float, density: Float): Path {
+        val i = f.insetDp * density + BEAD_RY_DP * density + BEAD_AMP_DP * density
+        val rx = BEAD_RX_DP * density
+        val ry = BEAD_RY_DP * density
+        val step = BEAD_WAVE_DP * density / 2f
+        val p = Path()
+        var k = 0
+        var x = step / 2f // the first crest: a quarter of a wave in
+        while (x < w) {
+            // Up on a crest, down in a trough: each bead sits on the outer side of the line there.
+            val dir = if (k % 2 == 0) -1f else 1f
+            for (y in floatArrayOf(i, h - i)) {
+                val cy = y - beadWave(x, density) + dir * ry
+                p.addOval(x - rx, cy - ry, x + rx, cy + ry, Path.Direction.CW)
+            }
+            x += step
+            k++
+        }
+        return p
     }
 
     private fun path(f: DeckFrame, w: Float, h: Float, density: Float): Path {
@@ -128,6 +154,15 @@ internal object DeckFrames {
                 for (k in 1..steps) p.lineTo(l + wave(k), b - (b - t) * k / steps)
                 p.close()
             }
+            FrameStyle.BEADED -> {
+                // As far in as the beads need: the line runs through their middle row.
+                val y0 = f.insetDp * density + (BEAD_RY_DP + BEAD_AMP_DP) * density
+                val n = (w / density).toInt().coerceAtLeast(2)
+                for (y in floatArrayOf(y0, h - y0)) {
+                    p.moveTo(0f, y - beadWave(0f, density))
+                    for (k in 1..n) { val x = w * k / n; p.lineTo(x, y - beadWave(x, density)) }
+                }
+            }
         }
         return p
     }
@@ -139,4 +174,9 @@ internal object DeckFrames {
     private const val WAVE_TURNS = 6
     private const val GLOW_STEPS = 3
     private const val GLOW_ALPHA = 0.18f
+    /** A beaded line's wavelength and height, and its beads' half width and half height. */
+    private const val BEAD_WAVE_DP = 40f
+    private const val BEAD_AMP_DP = 1.2f
+    private const val BEAD_RX_DP = 1.9f
+    private const val BEAD_RY_DP = 1.2f
 }

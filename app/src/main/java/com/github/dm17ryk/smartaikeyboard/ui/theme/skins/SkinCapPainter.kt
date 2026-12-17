@@ -108,7 +108,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val inner = look.cap<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
-    private val glint = look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
+    private val glint =look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
     /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
@@ -122,6 +122,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
                 floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
         }
     }
+    private val texture = look.cap<CapEffect.Texture>()
+    private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
+    /** Where this key's part of the texture starts: its own, from its seed. */
+    private val textureAt: Pair<Float, Float> = SeededRandom(look.seed * 17 + 5).let { r -> r.next() to r.next() }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val flat = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -193,16 +197,22 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         val g = glow ?: return
         for (i in GLOW_STEPS downTo 1) {
             stroke.strokeWidth = (g.widthDp + g.glowDp * 2f * i / GLOW_STEPS) * density
-            stroke.color = ColorUtils.setAlphaComponent(g.color, ((g.color ushr 24) * GLOW_ALPHA * (GLOW_STEPS + 1 - i) / GLOW_STEPS).toInt())
+            val a = (g.color ushr 24) * GLOW_ALPHA * g.strength * (GLOW_STEPS + 1 - i) / GLOW_STEPS
+            stroke.color = ColorUtils.setAlphaComponent(g.color, a.toInt().coerceIn(0, 255))
             canvas.drawPath(face, stroke)
         }
     }
 
     /**
-     * On the face, after its shading and before the decorations: the facets and a pressed key's hatching
-     * ([press] 0..1), the shaded face and the soap film.
+     * On the face, after its shading and before the decorations: the texture, the facets and a pressed key's
+     * hatching ([press] 0..1), the shaded face and the soap film.
      */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f) {
+        texturePaint?.let { p ->
+            local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
+            p.shader?.setLocalMatrix(local)
+            canvas.drawPath(face, p)
+        }
         extras?.drawFace(canvas, face, box, press)
         if (shade == null && film == null) return
         build(face, box)

@@ -39,10 +39,38 @@ enum class KeyOutline {
     /** A circuit-like plate: some corners cut and small notches in its edges, fixed for every key (#483). */
     NOTCHES,
     /** An ellipse filling the cell, as a soap bubble; a wide key (the space bar) gets a pill. */
-    OVAL_PILL;
+    OVAL_PILL,
+    /**
+     * A hexagon key (#482): pointed at the top and bottom, the points a share of its width, so the sides
+     * stay long; a wide key (the space bar) is a long hexagon pointed at its ends.
+     */
+    HEX_KEY,
+    /**
+     * [HEX_KEY] in a honeycomb: the keyboard staggers the rows by half a key and lets the points reach into
+     * the gaps between the rows, so the keys interlock (see [Honeycomb]). Only the drawing interlocks: every
+     * key keeps its own cell to touch.
+     */
+    HONEYCOMB,
+    /** A frame drawn by hand: a rounded rectangle whose edges wander a little, its own for every key. */
+    ROUGH,
+    /** A stone block: its corners chipped off, each by its own amount, its own for every key. */
+    CHIPPED;
 
     /** Whether each key gets its own outline from its seed (the key's id). */
-    val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES
+    val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES || this == ROUGH || this == CHIPPED
+
+    /**
+     * The number a seeded outline mixes into its key's seed. Fixed for every entry, so a new outline in
+     * the list never moves another's shapes: the families were made apart, each counting from [SHARD].
+     */
+    internal val salt: Int get() = when (this) {
+        BLOB -> 8
+        SHARD -> 9
+        CUT -> 11
+        NOTCHES, ROUGH -> 12
+        CHIPPED -> 13
+        else -> ordinal
+    }
 
     companion object {
         /** Unknown or missing (saved by a newer version): the rounded rectangle. */
@@ -125,14 +153,16 @@ object OutlineGeometry {
                     floatArrayOf(l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c), smooth = false,
                 )
             }
-            KeyOutline.BLOB -> irregular(BLOB, l, t, r, b, seed * 31 + outline.ordinal)
-            KeyOutline.SHARD -> irregular(SHARD, l, t, r, b, seed * 31 + outline.ordinal)
+            KeyOutline.BLOB -> irregular(BLOB, l, t, r, b, seed * 31 + outline.salt)
+            KeyOutline.SHARD -> irregular(SHARD, l, t, r, b, seed * 31 + outline.salt)
             KeyOutline.ORB -> if (w > h * ORB_MAX_ASPECT) OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f) else {
                 val d = min(w, h) / 2f
                 OutlineShape.RoundBox(cx - d, cy - d, cx + d, cy + d, d, d)
             }
-            KeyOutline.CUT -> OutlineCuts.cut(l, t, r, b, seed * 31 + outline.ordinal)
-            KeyOutline.NOTCHES -> OutlineCuts.notches(l, t, r, b, seed * 31 + outline.ordinal)
+            KeyOutline.CUT -> OutlineCuts.cut(l, t, r, b, seed * 31 + outline.salt)
+            KeyOutline.NOTCHES -> OutlineCuts.notches(l, t, r, b, seed * 31 + outline.salt)
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+                CraftOutlines.shape(outline, l, t, r, b, seed * 31 + outline.salt)
         }
     }
 
@@ -167,6 +197,8 @@ object OutlineGeometry {
                 while (k > SEEDED_MIN && !boxInside(poly.points, mids, cx, cy, w / 2f * k, h / 2f * k)) k -= SEEDED_STEP
                 set(cx - w / 2f * k, cy - h / 2f * k, cx + w / 2f * k, cy + h / 2f * k)
             }
+            KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED ->
+                CraftOutlines.innerBox(outline, l, t, r, b, out, seed * 31 + outline.salt)
         }
     }
 

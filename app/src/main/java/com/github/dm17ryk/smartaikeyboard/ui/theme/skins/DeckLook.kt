@@ -61,6 +61,11 @@ enum class FrameStyle {
     WAVY,
     /** A faint chamfered line with ruler ticks along its bottom and bright corner brackets: a HUD readout (#478). */
     HUD,
+    /**
+     * A gently waving line along the top and the bottom only, beads strung on it, one on each crest and in
+     * each trough: a calligrapher's border (#484).
+     */
+    BEADED,
 }
 
 /**
