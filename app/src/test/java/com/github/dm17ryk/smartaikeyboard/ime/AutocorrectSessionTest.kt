@@ -684,6 +684,31 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `a space typed for a letter is merged when the word has one more slip, and undone to the pieces typed (#499)`() {
+        type("ан мауия ")
+        assertEquals("анимация ", editor.toString())
+        backspace()
+        assertEquals("ан мауия", editor.toString())
+    }
+
+    @Test
+    fun `merges with nothing else wrong still work (#499)`() {
+        type("в егда о крытия шр фты ")
+        assertEquals("всегда открытия шрифты ", editor.toString())
+    }
+
+    @Test
+    fun `a merge starts from the correction already made to its first piece (#507)`() {
+        type("Но ро")
+        type(" ")
+        assertEquals("the first piece is corrected on its own", "Но по ", editor.toString())
+        type("ом ")
+        assertEquals("Но потом ", editor.toString())
+        backspace()
+        assertEquals("undo puts back the pieces as typed", "Но ро ом", editor.toString())
+    }
+
+    @Test
     fun `a word stays apart from the fragments after it that make a word of their own (#109)`() {
         val en = TestData.corrector("en")
         val english = FakeEditor()

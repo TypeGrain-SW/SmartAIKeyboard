@@ -827,10 +827,11 @@ class AutocorrectSession(
         val c = if (correctable) corrector() else null
         if (!correctable) previousWords = emptyList()
 
+        // The merges tried first search the dictionary too (#499): their time counts in "ms" as well.
+        val started = System.nanoTime()
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val started = System.nanoTime()
         val result = if (address) null else c?.correct(typed, context, touched)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
@@ -859,7 +860,8 @@ class AutocorrectSession(
             "known" to result?.typedIsKnown,
             "typedScore" to result?.typedScore,
             "candidates" to result?.suggestions?.map { listOf(it.text, it.kind.name, it.score, it.cost) },
-            // Time the space bar waited for the corrector (0 when the suggestions already had it).
+            // Time the space bar waited for the corrector, the merges tried first included (0 when
+            // the suggestions already had the word and no merge searched).
             "ms" to correctMs,
         ))
         target.commit(out + trailing)
@@ -1164,7 +1166,8 @@ class AutocorrectSession(
                 atFieldStart = before.length < CONTEXT_CHARS + expected.length,
             )
             // Judge what was typed: "пр ивет" is "привет" even if "пр" was already corrected to "по".
-            val merged = c.tryMerge(parts.map { it.typed } + typed, context) ?: continue
+            // And what went in: "ро" corrected to "по", then "ом", is "потом", not "ромом" (#507).
+            val merged = c.tryMerge(parts.map { it.typed } + typed, context, parts.map { it.committed } + typed) ?: continue
             // The user undid this very merge in this field (#410): the words stay apart.
             if (rejectedHere(parts.joinToString(" ") { it.typed } + " " + typed, merged)) continue
             val id = takeWordId()
