@@ -400,8 +400,20 @@
     <string name="skin_space_mission">Космическая миссия</string>
     <string name="skin_hazard_lab">Опасная лаборатория</string>
     <string name="skin_industrial">Индустриальный</string>
+    <string name="skin_smoked_amber">Дымчатое стекло</string>
+    <string name="skin_pink_crystal">Розовый кристалл</string>
+    <string name="skin_teal_jelly">Бирюзовое желе</string>
+    <string name="skin_sweet_candy">Розовая карамель</string>
+    <string name="skin_sweet_mix">Конфетный микс</string>
+    <string name="skin_sweet_glow">Розовая ночь</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
+    <string name="skin_tw_mint_chrome">Мята и хром</string>
+    <string name="skin_tw_vintage">Орех и латунь</string>
+    <string name="skin_tw_black_chrome">Чёрный хром</string>
+    <string name="skin_bubble_pastel">Пастельные пузыри</string>
+    <string name="skin_bubble_soap">Мыльные пузыри</string>
+    <string name="skin_bubble_sculpted">Ступенчатые ряды</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>

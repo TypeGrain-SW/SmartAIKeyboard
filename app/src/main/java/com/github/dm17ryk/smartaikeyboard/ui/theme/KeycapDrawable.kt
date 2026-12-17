@@ -16,9 +16,11 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlintPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
@@ -81,6 +83,12 @@ class KeycapDrawable(
     /** A skin's decorations on the face (#494), kept inside its outline. */
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
+    private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
+
+    /** A skin's glints on a rimmed key's face (#494). */
+    private val roundGlint: GlintPainter? = look?.takeIf { shape.rimmed }?.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
 
     /** How many times this key built its skin's outline and decorations: once per size, never per frame. */
     @VisibleForTesting
@@ -388,6 +396,7 @@ class KeycapDrawable(
         drawSurface(canvas, fr)
         decor?.draw(canvas, face, fr)
         if (shape.surface == Surface.GLASS && !palette.glass) drawGlass(canvas)
+        roundGlint?.draw(canvas, face)
         drawReflections(canvas, fr)
         lip.strokeWidth = density
         lip.color = ColorUtils.setAlphaComponent(painter.dark, 0x99)
@@ -396,11 +405,12 @@ class KeycapDrawable(
         drawLed(canvas)
     }
 
-    /** The key light spilling onto the plate around the foot of a rimmed key. */
+    /** The key light (or, while it is dark, a skin's light, #494) spilling onto the plate around the foot of a rimmed key. */
     private fun drawHalo(canvas: Canvas, r: Float) {
-        val a = light ushr 24
+        val glow = if (light ushr 24 != 0) light else roundLight
+        val a = glow ushr 24
         if (a == 0) return
-        val rgb = light and 0x00FFFFFF
+        val rgb = glow and 0x00FFFFFF
         if (rgb != haloRgb) {
             // A unit circle at full strength, built once per colour; the paint's alpha carries the intensity
             // and the canvas scales it to the key on each draw.
@@ -553,6 +563,15 @@ class KeycapDrawable(
     }
 
     private val washFace = RectF()
+
+    /** The face at rest of this key drawn [w] x [h] px from 0, 0: where a skin's light under the key lies (#479). */
+    fun restingFaceIn(w: Int, h: Int, out: RectF) {
+        val bd = bounds
+        val saved = android.graphics.Rect(bd)
+        bd.set(0, 0, w, h)
+        restingFace(out, keepToCurve = false)
+        bd.set(saved)
+    }
 
     /** A mechanical keycap's wall facing [side] (the current [wallShape]) in that side's reflected color. */
     private fun tintWall(canvas: Canvas, side: Int) {

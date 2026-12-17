@@ -492,9 +492,22 @@
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>
+    <string name="skin_smoked_amber">Smoked glass</string>
+    <string name="skin_pink_crystal">Pink crystal</string>
+    <string name="skin_teal_jelly">Teal jelly</string>
+    <string name="skin_sweet_candy">Candy pink</string>
+    <string name="skin_sweet_mix">Bubblegum mix</string>
+    <string name="skin_sweet_glow">Pink glow night</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>
+    <!-- Typewriter skins (#112) and bubble skins (#122). -->
+    <string name="skin_tw_mint_chrome">Mint and chrome</string>
+    <string name="skin_tw_vintage">Walnut and brass</string>
+    <string name="skin_tw_black_chrome">Black chrome</string>
+    <string name="skin_bubble_pastel">Pastel bubbles</string>
+    <string name="skin_bubble_soap">Soap bubbles</string>
+    <string name="skin_bubble_sculpted">Sculpted rows</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>

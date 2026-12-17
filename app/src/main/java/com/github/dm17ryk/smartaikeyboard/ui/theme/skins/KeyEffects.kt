@@ -24,7 +24,10 @@ data class KeyEffects(val caps: List<CapEffect> = emptyList(), val decor: List<K
     }
 }
 
-/** A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical keys). */
+/**
+ * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical
+ * keys), except that round (typewriter) keys take a [Halo] and a [Glint] round their own cap.
+ */
 sealed interface CapEffect {
     /** The keys it applies to. */
     val roles: Set<KeyRole>
@@ -82,7 +85,10 @@ sealed interface CapEffect {
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
-    /** A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. */
+    /**
+     * A soft [color] glow under the whole key, [spreadDp] past its edge: a light under the key. On a round
+     * (typewriter) key it is the light on the plate round its foot, as the key light draws it.
+     */
     data class Halo(
         val color: Int,
         val spreadDp: Float = 4f,
@@ -99,12 +105,36 @@ sealed interface CapEffect {
 
     /**
      * A soap film's rainbow round the face: every hue round the edge at [edgeAlpha] (0..1), fading to
-     * [midAlpha] in the middle; [turn] (0..1) turns the hues, so keys may differ.
+     * [midAlpha] in the middle; [turn] (0..1) turns the hues, so keys may differ, and with [perKey] each key
+     * turns them further by its seed, as no two bubbles catch the light alike. The edge band is [edgeDp] deep;
+     * with [fade] it fades from the edge inward over that depth instead of ending sharp, a film filling the bubble.
      */
     data class Iridescent(
         val edgeAlpha: Float = 0.9f,
         val midAlpha: Float = 0.1f,
         val turn: Float = 0f,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+        val perKey: Boolean = false,
+        val edgeDp: Float = 3f,
+        val fade: Boolean = false,
+    ) : CapEffect
+
+    /**
+     * Glints on a glossy round cap: a thin arc of light in [arc] (ARGB, 0 for none) round the face, from
+     * [arcFrom] to [arcTo] degrees clockwise from its right, [arcInset] of the face in from its edge and
+     * [arcDp] wide, and a dot of [dot] (0 for none), [dotDp] across, at [dotX], [dotY] (shares of the face):
+     * the reflections on a soap bubble or a glass dome.
+     */
+    data class Glint(
+        val arc: Int = 0xDCFFFFFF.toInt(),
+        val dot: Int = 0xAAFFFFFF.toInt(),
+        val arcFrom: Float = 200f,
+        val arcTo: Float = 250f,
+        val arcInset: Float = 0.09f,
+        val arcDp: Float = 1f,
+        val dotX: Float = 0.72f,
+        val dotY: Float = 0.8f,
+        val dotDp: Float = 2.4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
@@ -115,6 +145,19 @@ sealed interface CapEffect {
     data class FaceShade(
         val top: Int,
         val bottom: Int,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
+    /**
+     * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
+     * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     */
+    data class Spot(
+        val color: Int,
+        val widthDp: Float = 12f,
+        val heightDp: Float = 8f,
+        val softDp: Float = 2f,
+        val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 }
@@ -150,6 +193,8 @@ enum class MarkPlace {
     TOP_END,
     /** One mark in the bottom corner at the start of the line (bottom left). */
     BOTTOM_START,
+    /** Two pairs close round the middle, the outer ones larger: hearts round a space bar's label (#124). */
+    FLANK_PAIRS_OUT,
 }
 
 /**
@@ -205,6 +250,19 @@ sealed interface KeyDecor {
         val baseline: Float = 0.2f,
         val lift: Float = 0.05f,
     ) : KeyDecor
+
+    /**
+     * A bar of light across the face in [ink], [heightDp] tall and glowing [glowDp] round it, [inset] of the
+     * face's width in from each end, its middle [y] of the face's height down: a light strip in the key.
+     */
+    data class LightBar(
+        override val roles: Set<KeyRole>,
+        val ink: Int,
+        val y: Float = 0.78f,
+        val inset: Float = 0.13f,
+        val heightDp: Float = 2f,
+        val glowDp: Float = 2.5f,
+    ) : KeyDecor
 }
 
 /**
@@ -231,7 +289,8 @@ class CapLook(
          * The look of a key of [role] for [outline] and [effects]; null when it has nothing of its own, so
          * the keycap draws exactly as it did before skins. [plainCap] is false for round, soft and mechanical
          * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
-         * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only).
+         * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
+         * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint].
          */
         fun of(
             outline: KeyOutline,
@@ -242,9 +301,14 @@ class CapLook(
             spot: KeySpot? = null,
             text: ((Int) -> String)? = null,
             sculpt: SculptRow? = null,
+            roundCap: Boolean = false,
         ): CapLook? {
             val o = if (plainCap) outline else KeyOutline.ROUNDED
-            val caps = if (plainCap) effects.capsFor(role) else emptyList()
+            val caps = when {
+                plainCap -> effects.capsFor(role)
+                roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }
+                else -> emptyList()
+            }
             val decor = effects.decorFor(role)
             val shaped = sculpt?.takeIf { plainCap }
             if (o == KeyOutline.ROUNDED && caps.isEmpty() && decor.isEmpty() && shaped == null) return null

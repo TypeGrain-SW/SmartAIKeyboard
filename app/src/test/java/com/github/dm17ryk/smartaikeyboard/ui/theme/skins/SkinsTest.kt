@@ -147,6 +147,14 @@ class SkinsTest {
         val glow = KeyEffects(caps = listOf(CapEffect.GlowOutline(0xFF00FFFF.toInt())))
         assertNull(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = false))
         assertTrue(CapLook.of(KeyOutline.HEX_FLAT, glow, KeyRole.LETTER, 0, plainCap = true)!!.pathCap)
+        // Round (typewriter) keys keep their own outline and take only the light under them and the glints.
+        val halo = CapEffect.Halo(0xFFFFFFFF.toInt())
+        val glint = CapEffect.Glint()
+        val round = CapLook.of(KeyOutline.HEX_FLAT, KeyEffects(caps = listOf(halo, glint, CapEffect.Gloss())), KeyRole.LETTER, 0,
+            plainCap = false, roundCap = true)!!
+        assertEquals(KeyOutline.ROUNDED, round.outline)
+        assertEquals(listOf(halo, glint), round.caps)
+        assertNull(CapLook.of(KeyOutline.ROUNDED, KeyEffects(caps = listOf(CapEffect.Gloss())), KeyRole.LETTER, 0, plainCap = false, roundCap = true))
     }
 
     @Test

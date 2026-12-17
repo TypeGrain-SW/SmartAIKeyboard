@@ -22,12 +22,15 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckGlow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLayer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyDecor
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkKind
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkPlace
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins112
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +42,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
- * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_decks.png` and `engine_deck_frames.png`.
+ * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png` and
+ * `engine_deck_frames.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,6 +93,54 @@ class SkinEngineScreenshotTest {
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.CHEVRON), ink = 0xFFFF8C28.toInt(), sizeDp = 8f, place = MarkPlace.ENDS),
             KeyDecor.Caption(setOf(KeyRole.ENTER), R.string.skin_caption_symbols, ink = 0xFF111111.toInt()),
         ))))
+    }
+
+    /**
+     * The round skins' effects (#112, #122): bubbles' film and glints, a light bar, and round keys' light and
+     * glint, with the light pooled under each round key by the deck's bed.
+     */
+    @Test
+    fun roundEffects() = sheet("keyboard/skins/engine_round_effects.png") { sheet ->
+        val density = sheet.resources.displayMetrics.density
+        val bar = KeyDecor.LightBar(setOf(KeyRole.SPACE), ink = 0xFFFFFFFF.toInt())
+        row(sheet, "OVAL_PILL + IRIDESCENT PER KEY + GLINT", base.copy(outline = KeyOutline.OVAL_PILL,
+            effects = KeyEffects(caps = listOf(CapEffect.Iridescent(perKey = true), CapEffect.Glint()))))
+        row(sheet, "IRIDESCENT FADE", base.copy(outline = KeyOutline.OVAL_PILL,
+            effects = KeyEffects(caps = listOf(CapEffect.Iridescent(edgeDp = 7f, fade = true, perKey = true)))))
+        row(sheet, "LIGHT BAR", base.copy(effects = KeyEffects(decor = listOf(bar))))
+        val round = base.withShape(KeyShape.TYPEWRITER).copy(effects = KeyEffects(
+            caps = listOf(CapEffect.Halo(0xCCFFFFFF.toInt()), CapEffect.Glint(arc = 0, dot = 0xE6FFFFFF.toInt(), dotX = 0.28f, dotY = 0.22f)),
+            decor = listOf(bar),
+        ))
+        val box = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL }
+        sheet.addView(box)
+        row(box, "TYPEWRITER + HALO + GLINT + LIGHT BAR + BED POOL", round)
+        box.background = DeckDrawable(DeckLook(0xFF18181B.toInt()), density).withBed(Skins112.POOL_BED, box, density, round.cornerRatio)
+    }
+
+    /**
+     * What a deck shows under its keys (#479): a light that spills onto the deck and the next keys and rises
+     * through clear caps, the switches seen through them, a glow out from under flat keys; and a spot of light
+     * on a clear cap and hearts round a label (#124). In `keyboard/skins/engine_bed.png`.
+     */
+    @Test
+    fun bed() = sheet("keyboard/skins/engine_bed.png") { sheet ->
+        val density = sheet.resources.displayMetrics.density
+        fun bedded(label: String, style: KeyboardStyle, bed: KeyBed) {
+            val box = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL }
+            sheet.addView(box)
+            row(box, label, style)
+            box.background = DeckDrawable(DeckLook(0xFF1A1616.toInt()), density).withBed(bed, box, density, style.cornerRatio)
+        }
+        val clear = KeyEffects(caps = listOf(CapEffect.Translucent(alpha = 0.45f, gloss = false)))
+        bedded("LIGHT + SWITCH + CLEAR", base.copy(shape = KeyShape.CHICLET, effects = clear), KeyBed(light = 0xFFFF8C1E.toInt(),
+            oval = true, top = 0.6f, belowDp = 8f, core = 0xFFFFDC96.toInt(), switchInk = 0x50FFBE78))
+        bedded("GLOW UNDER", base.copy(shape = KeyShape.FLAT), KeyBed(light = 0xE6FF50AA.toInt(), sideDp = 1f, belowDp = 1f))
+        row(sheet, "SPOT + PAIRS OUT", base.copy(effects = KeyEffects(
+            caps = listOf(CapEffect.Spot(0xEBFFFFFF.toInt())),
+            decor = listOf(KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.HEART), ink = 0xFFFF78BE.toInt(), sizeDp = 6f,
+                place = MarkPlace.FLANK_PAIRS_OUT)),
+        )))
     }
 
     /** Deck layers, a glow and every frame style. */
