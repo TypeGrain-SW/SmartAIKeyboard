@@ -113,6 +113,8 @@ internal class SimKeyboard(
     }
     private fun keyWidth(r: Int) = when {
         !isLast(r) -> width / rows[r].size
+        // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
+        shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)
         shiftKey -> (width - 2 * EDGE_KEYS_WIDTH) / rows[r].size
         else -> width / (rows[r].size + 1) // Delete is one more key of the same width
     }
