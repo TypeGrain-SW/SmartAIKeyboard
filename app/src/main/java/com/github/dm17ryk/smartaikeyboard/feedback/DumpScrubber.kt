@@ -144,6 +144,8 @@ object DumpScrubber {
         "entrance_stall" to mapOf(
             "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
             "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+            // Frames that came while it waited, and entrances played: stalls per show (#544).
+            "vsyncs" to N, "played" to N,
         ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
