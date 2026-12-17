@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -46,6 +47,34 @@ class CorrectorSpeedTest {
         val worst = times.maxOf { it.second }
         println("SPEED worst %.2f ms, total %.2f ms".format(worst, times.sumOf { it.second }))
         assertTrue("slowest word took $worst ms", worst < MAX_MS)
+    }
+
+    /**
+     * A space after a long unknown word (a name) between common words: the keyboard asks for a merge
+     * of the last three parts, then of the last two (#499 review). Each search runs once: one per
+     * unknown part, one per grouping of two or more parts read with a slip; asked again, none.
+     */
+    @Test
+    fun mergesSearchEachGroupingOnce() {
+        val corrector = TestData.corrector("ru")
+        corrector.personal = learnedModel()
+        val parts = listOf("вчера", "ковальчукевич", "сказал")
+        assertEquals("a name between two common words", listOf(true, false, true), parts.map(corrector::isKnown))
+        repeat(WARMUP) { TestData.corrector("ru").tryMerge(parts, CONTEXT) }
+        val before = corrector.mergeSearchCount.get()
+        val t0 = System.nanoTime()
+        corrector.tryMerge(parts, CONTEXT)
+        corrector.tryMerge(parts.drop(1), parts[0])
+        val ms = (System.nanoTime() - t0) / 1e6
+        val searches = corrector.mergeSearchCount.get() - before
+        println("SPEED merges of %s: %d searches, %.2f ms".format(parts, searches, ms))
+        // At most the unknown name alone and the three groupings with it, (1-3), (1-2) and (2-3); here
+        // 2, as no grouping makes a word and the parts are then never read apart.
+        assertTrue("searches: $searches", searches <= MAX_MERGE_SEARCHES)
+        assertTrue("merges took $ms ms", ms < MAX_MS)
+        corrector.tryMerge(parts, CONTEXT)
+        corrector.tryMerge(parts.drop(1), parts[0])
+        assertEquals("the same parts again", searches, corrector.mergeSearchCount.get() - before)
     }
 
     @Test
@@ -95,6 +124,8 @@ class CorrectorSpeedTest {
         const val TOUCHES_PER_KEY = 20
         /** Regression guard on a desktop JVM (about 5 ms now, 31 ms before the cost table), with room for slow CI machines. */
         const val MAX_MS = 250.0
+        /** One search for the unknown part alone, one for each grouping of parts read with a slip. */
+        const val MAX_MERGE_SEARCHES = 4L
         const val ALPHABET = "йцукенгшщзхъфывапролджэячсмитьбюё"
         val WORDS = listOf(
             "прислушивпются", "тысячилетия", "подкмать", "билиберду", "нлситель", "представь",

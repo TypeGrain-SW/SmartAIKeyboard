@@ -98,6 +98,25 @@ class Corrector(
          * accidental space: "бол шое" is two fragments of one word far more often than two new words.
          */
         val mergeUnknownPenalty: Double = 3.0,
+        /**
+         * Typing cost added to a merge whose word needs a slip more than the spaces ([slipJoin],
+         * #499) for being two errors rather than one: the cost of a whole near-key slip, as for
+         * [slipSplitCost].
+         */
+        val mergeSlipCost: Double = 1.0,
+        /**
+         * Most the slips of such a merge may cost, the spaces aside ([slipJoin], #499): one slip, a
+         * neighbouring key (1.0), a diagonal one or a press that never registered (1.4), as
+         * [oneSlipCost]. A far key (up to [farSubCost]) is no slip of the finger next to a space.
+         */
+        val mergeSlipMaxCost: Double = 1.6,
+        /**
+         * Score lead such a merge needs over every other word a slip away from the parts ([slipJoin],
+         * #499). In the accidental-space eval (a space for a letter and one more slip), against
+         * [autoMargin] (0.7), 2.5 merges 0.7 (en), 1.5 (ru) and 1.0 (he) points fewer right and 0.4,
+         * 0.5 and 1.1 fewer wrong; 4.0 gives up about as many right ones again for fewer wrong ones.
+         */
+        val mergeSlipLead: Double = 2.5,
         val completionPenalty: Double = 1.5,
         val userWordLogProb: Double = -11.0,
         /** log P(the user meant a word that is not in the dictionary). */
@@ -292,6 +311,20 @@ class Corrector(
          * letter under the same rule; at 0.5 that changed no figure but one Russian pair, kept now.)
          */
         val shortSplitLead: Double = 0.5,
+        /**
+         * Below this frequency (log share of all words), a dictionary word read before a word of two
+         * letters ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs evidence for the pair before the split is
+         * made ([shortTail], #503): the word pair data has the two together, or the user has made
+         * that split by hand. Without it the split is only offered. A long word the dictionary lacks
+         * that ends in letters making a very common short word ("из", "is") reads as a rare word and
+         * that short word, and the common word's frequency lifts the split far above any lead
+         * ([shortSplitLead]): "долбоеб из" led keeping the word by 4.6. One in a million, as for a
+         * rare split half ([minSplitLogProb]); "долбоеб" is 0.54 in a million. In the corrector eval
+         * (#503) this leaves 1 English glued pair of 500 whole ("decreases in") and splits 1 fewer
+         * rare word in English and in Russian; 3 in a million leaves 2 (en), 1 (ru) and 3 (he) whole,
+         * and below 0.3 in a million moves nothing but the English rare word.
+         */
+        val shortTailLogProb: Double = ln(1e-6),
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -329,6 +362,8 @@ class Corrector(
         RARE_SPLIT("rareSplit"),
         /** A split with a word of two letters, no pair evidence and no clear lead ([splitPick], #384). */
         SHORT_SPLIT("shortSplit"),
+        /** A rare word and a word of two letters after it, with no evidence for the pair ([splitPick], #503). */
+        SHORT_TAIL("shortTail"),
         /** The correction is a word the user never wants suggested ([blocked], #45). */
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
@@ -1250,6 +1285,10 @@ class Corrector(
      * typed word ([lead], over [Config.unknownWordLead]) by [Config.shortSplitLead] (#384): a long
      * word the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan
      * ow"). A word of one letter is left out ([MIN_SHORT_HALF]).
+     *
+     * Whatever its lead, a split of a rare word and a word of two letters after it with no recorded
+     * pair is only offered ([shortTail], #503): "долбоебиз" is no "долбоеб из". A word of two letters
+     * first ("не хватало") and a word of one letter ("в доме") are not affected.
      */
     private fun splitPick(typed: String, text: String, lead: Double): Pick {
         val space = text.indexOf(' ')
@@ -1261,6 +1300,7 @@ class Corrector(
         val shortest = minOf(letterCount(left), letterCount(right))
         if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
+        if (shortTail(leftId, right)) return Pick(null, Kept.SHORT_TAIL)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
         // with a slip in one half ([slipSplits]) is always a missed space.
         val letterForSpace = text.length == typed.length && typed.startsWith(left) && typed.endsWith(right)
@@ -1268,6 +1308,17 @@ class Corrector(
             return Pick(null, Kept.PREFIXED)
         }
         return Pick(text)
+    }
+
+    /**
+     * Whether a split reads a rare dictionary word (rank [leftId], below [Config.shortTailLogProb])
+     * and a word of two letters [right] after it (#503). [splitPick] asks this only when the word pair
+     * data lacks the pair; a split the user has made by hand never gets here. A word known only to
+     * the user has no corpus count and is the user's own evidence.
+     */
+    private fun shortTail(leftId: Int?, right: String): Boolean {
+        if (leftId == null || letterCount(right) !in MIN_SHORT_HALF..MAX_SHORT_HALF) return false
+        return lexicon.logProb(leftId) < config.shortTailLogProb
     }
 
     /**
@@ -1691,60 +1742,178 @@ class Corrector(
 
     /**
      * Same for several tokens split by accidental spaces ("при в ет"). Every space is either an
-     * extra press (the halves just join) or a press meant for a letter right above the space bar.
-     * The joined word must also beat joining only some of the tokens ([apart]).
+     * extra press (the halves just join) or a press meant for a letter right above the space bar;
+     * the word may need one more slip as well ([slipJoin], #499). The joined word must also beat
+     * joining only some of the tokens ([apart]). [committed]: what went into the editor for each
+     * part, when a part was corrected on its own ("ро" went in as "по"): the merge reads each such
+     * part both ways and prefers the correction on a tie (#507). Null: every part as typed.
      */
-    fun tryMerge(parts: List<String>, context: String? = null): String? =
-        merged(parts, context)?.takeUnless(blocked::hits) // never into a Never suggest word (#45)
+    fun tryMerge(parts: List<String>, context: String? = null, committed: List<String>? = null): String? =
+        merged(parts, context, committed)?.takeUnless(blocked::hits) // never into a Never suggest word (#45)
 
-    private fun merged(parts: List<String>, context: String?): String? {
+    private fun merged(parts: List<String>, context: String?, committed: List<String>?): String? {
         if (parts.size < 2 || parts.any { it.isEmpty() }) return null
         val lower = parts.map { it.lowercase() }
         val start = context?.let { bigrams?.contextId(it) }
         hyphenMerge(lower, start)?.let { return matchCase(parts.joinToString(""), it) }
-        val joined = bestJoin(lower, start) ?: return null
-        return if (joined.score > apart(lower, 0, start) + config.mergeMargin) matchCase(parts[0], joined.word) else null
+        val tokens = lower.mapIndexed { i, typed ->
+            // A correction of one word that is a word of letters ("по", not a split "привет как").
+            val fixed = committed?.getOrNull(i)?.lowercase()
+                ?.takeIf { it != typed && it.isNotEmpty() && it.all(Char::isLetter) }
+            Token(typed, listOfNotNull(fixed, typed))
+        }
+        val joined = bestJoin(tokens, start) ?: return null
+        return if (joined.score > apart(tokens, 0, start) + joined.margin) matchCase(parts[0], joined.word) else null
     }
 
-    /** A reading of some tokens: the word they stand for and its score in context. */
-    private data class Reading(val word: String, val score: Double)
+    /**
+     * A part of a merge: the letters [typed], and the words it may stand for, the correction it went
+     * in as first ([tryMerge], #507), then [typed] itself.
+     */
+    private class Token(val typed: String, val readings: List<String>)
+
+    /**
+     * A reading of some tokens: the word they stand for and its score in context. [margin]: the lead
+     * it needs over the other readings of the tokens ([apart]) to be the merge.
+     */
+    private data class Reading(val word: String, val score: Double, val margin: Double = 0.0)
 
     /** The best word [tokens] make together, every space between them an accident, in [context]. */
-    private fun bestJoin(tokens: List<String>, context: Int?): Reading? {
+    private fun bestJoin(tokens: List<Token>, context: Int?): Reading? {
         var best: Reading? = null
         // Halves of a known misspelling ("дес твительно") make its right word, if that is one word.
         // Not when every half is a word: "will be live" must not become "believe" (#209 review).
-        val fixMisspelling = !tokens.all(::isKnown)
+        val fixMisspelling = !tokens.all { isKnown(it.typed) }
         fun consider(joined: String, cost: Double) {
             if (hyphens.isDominated(joined)) return
             val fix = if (fixMisspelling && joined !in userWords) misspellings.fixOf(joined) else null
             val word = fix?.takeIf { ' ' !in it } ?: joined
             val lp = logProbInContext(context, word) ?: return
             val score = lp - config.alpha * cost
-            if (score > (best?.score ?: Double.NEGATIVE_INFINITY)) best = Reading(word, score)
+            // Strictly better: on a tie the reading of a corrected part, tried first, stays (#507).
+            if (score > (best?.score ?: Double.NEGATIVE_INFINITY)) best = Reading(word, score, config.mergeMargin)
         }
         fun join(i: Int, acc: String, cost: Double) {
             if (i == tokens.size) { consider(acc, cost); return }
-            join(i + 1, acc + tokens[i], cost + config.mergeCost)
-            for (x in lettersNearSpace) join(i + 1, acc + x + tokens[i], cost + spaceSubCost(x))
+            for (part in tokens[i].readings) {
+                join(i + 1, acc + part, cost + config.mergeCost)
+                for (x in lettersNearSpace) join(i + 1, acc + x + part, cost + spaceSubCost(x))
+            }
         }
-        join(1, tokens[0], 0.0)
-        return best
+        for (part in tokens[0].readings) join(1, part, 0.0)
+        // A word the parts make as they are is the merge, as before (#499): a word a slip further
+        // took it over far more often wrongly ("алге ре" -> "лагере", "e abled" -> "enables").
+        return best ?: slipJoin(tokens, context)
     }
+
+    /**
+     * The best word [tokens], as typed, make with a slip more than the spaces, when they make none
+     * without (#499): "ан мауия" is "анимация", a space for "и" and "у" for its neighbour "ц". One
+     * search of the dictionary reads
+     * each space as nothing or as any letter near the space bar ([Typing.spaceSlips]), the same costs
+     * as the exact join. The slips must cost at most [Config.mergeSlipMaxCost], twice that in a word
+     * of [MIN_TWO_SLIP_MERGE] letters or more with a lead of [Config.longWordLead] (as a long word
+     * corrected alone, [autoMaxCostFor]), and the word must lead every other word found by
+     * [Config.mergeSlipLead] (by [Config.longWordLead] with two slips). A word found alone needs no
+     * such lead; like every merge, it still needs its lead over the parts read apart ([merged],
+     * [apart]), where each unknown part is read as its best correction. Never when every part is a
+     * word: two real words typed apart are far more often meant than a word two errors away. Null
+     * when no word does.
+     */
+    private fun slipJoin(tokens: List<Token>, context: Int?): Reading? {
+        if (tokens.all { isKnown(it.typed) }) return null
+        val typed = tokens.joinToString(" ") { it.typed }
+        val letters = typed.length - (tokens.size - 1)
+        if (letters < MIN_SLIP_MERGE) return null
+        var best: Reading? = null
+        var bestSlips = 0.0
+        var second = Double.NEGATIVE_INFINITY
+        for ((id, slips, cost) in slipHits(typed, letters)) {
+            val word = lexicon.word(id)
+            val lp = logProbInContext(context, word) ?: continue
+            val score = lp - config.alpha * (cost + config.mergeSlipCost)
+            val top = best
+            if (top == null || score > top.score) {
+                if (top != null) second = maxOf(second, top.score)
+                best = Reading(word, score, config.mergeMargin); bestSlips = slips
+            } else {
+                second = maxOf(second, score)
+            }
+        }
+        val top = best ?: return null
+        if (bestSlips <= config.mergeSlipMaxCost) return top.takeIf { it.score > second + config.mergeSlipLead }
+        return top.copy(margin = config.longWordLead).takeIf { it.score > second + config.longWordLead }
+    }
+
+    /**
+     * The dictionary words a slip or two from the parts [typed] (joined by their spaces, [letters]
+     * letters in all), for [slipJoin], whatever the word before: each found once ([mergeSearches]).
+     * The exact join (no slip) is left out: [bestJoin] reads it itself.
+     */
+    private fun slipHits(typed: String, letters: Int): List<SlipHit> = mergeSearches().slips(typed) {
+        val maxSlips = if (letters >= MIN_TWO_SLIP_MERGE) 2 * config.mergeSlipMaxCost else config.mergeSlipMaxCost
+        // The slips alone: each space read as whatever costs nothing ([Typing.freeSpaces]).
+        val search = TrieSearch(Typing(typed, null, freeSpaces = true), maxCost = maxSlips, completionMaxCost = NO_COMPLETIONS)
+        search.run()
+        mergeSearchCount.incrementAndGet()
+        val withSpaces = Typing(typed, null)
+        search.corrections.mapNotNull { (id, slips) ->
+            if (slips < COST_EPSILON || hyphens.isDominated(lexicon.word(id))) null
+            else SlipHit(id, slips, weightedCost(lexicon.word(id), withSpaces))
+        }
+    }
+
+    /** A word [slipHits] found: its [id], what its [slips] cost alone, and its whole [cost] with the spaces. */
+    private data class SlipHit(val id: Int, val slips: Double, val cost: Double)
+
+    /**
+     * Dictionary searches of merges (#499 review): the IME asks [tryMerge] for the last two or three
+     * parts on every space, and a merge reads the same parts in several groupings and contexts
+     * ([apart]). A search depends only on the letters and what [stamp] holds, so each runs once.
+     */
+    private class MergeSearches(val stamp: List<Any?>) {
+        private val slipHits = HashMap<String, List<SlipHit>>()
+        private val corrections = HashMap<String, Map<Int, Double>>()
+
+        @Synchronized fun slips(typed: String, search: () -> List<SlipHit>): List<SlipHit> =
+            slipHits[typed] ?: search().also { trim(slipHits); slipHits[typed] = it }
+
+        @Synchronized fun corrections(word: String, search: () -> Map<Int, Double>): Map<Int, Double> =
+            corrections[word] ?: search().also { trim(corrections); corrections[word] = it }
+
+        private fun trim(map: HashMap<String, *>) { if (map.size >= MAX_MERGE_SEARCHES) map.clear() }
+    }
+
+    @Volatile private var searches: MergeSearches? = null
+
+    /**
+     * The [MergeSearches] still good for the corrector as it is now: the costs follow the user's
+     * [habits] and the keys' places ([useGeometry]).
+     */
+    private fun mergeSearches(): MergeSearches {
+        val me = habits
+        val stamp = listOf(changes.get(), me, me?.version, keys)
+        searches?.takeIf { it.stamp == stamp }?.let { return it }
+        return MergeSearches(stamp).also { searches = it }
+    }
+
+    /** How many dictionary searches merges have run ([MergeSearches]); for the tests. */
+    internal val mergeSearchCount = AtomicLong()
 
     /**
      * The best score of the other readings of [tokens] from [from] on, in [context]: each token a
      * word of its own, or some of them, but not all, one word ("No o e" is "No one", not "Noone",
-     * #109). Each word is scored in the context of the one before it.
+     * #109). Each word is scored in the context of the one before it, the word it is read as: a
+     * token the dictionary lacks is read as its best correction ([readingInContext]).
      */
-    private fun apart(tokens: List<String>, from: Int, context: Int?): Double {
+    private fun apart(tokens: List<Token>, from: Int, context: Int?): Double {
         if (from == tokens.size) return 0.0
         var best = Double.NEGATIVE_INFINITY
         for (to in from + 1..tokens.size) {
             if (from == 0 && to == tokens.size) continue // all of them one word: the merge itself
-            val reading = if (to == from + 1) Reading(tokens[from], scoreInContext(context, tokens[from]))
-            else bestJoin(tokens.subList(from, to), context) ?: continue
-            best = maxOf(best, reading.score + apart(tokens, to, bigrams?.contextId(reading.word)))
+            val readings = if (to == from + 1) tokens[from].readings.map { readingInContext(context, it) }
+            else listOfNotNull(bestJoin(tokens.subList(from, to), context))
+            for (reading in readings) best = maxOf(best, reading.score + apart(tokens, to, bigrams?.contextId(reading.word)))
         }
         return best
     }
@@ -1755,21 +1924,31 @@ class Corrector(
     }
 
     /** A token read as its own word: its probability in context if known, else its best reading. */
-    private fun scoreInContext(context: Int?, word: String): Double =
-        if (lexicon.contains(word)) logProbInContext(context, word)!! else bestScore(word, context)
+    private fun scoreInContext(context: Int?, word: String): Double = readingInContext(context, word).score
+
+    /** [scoreInContext], with the word the token is read as: itself, or its best correction. */
+    private fun readingInContext(context: Int?, word: String): Reading =
+        if (lexicon.contains(word)) Reading(word, logProbInContext(context, word)!!) else bestReading(word, context)
 
     /**
-     * Score of the most plausible reading of a single token, for comparisons. Corrections are
-     * scored in [context] like the joined word they compete with, so context is fair to both.
+     * The most plausible reading of a single token and its score, for comparisons. Corrections are
+     * scored in [context] like the joined word they compete with, so context is fair to both. The
+     * word is the token itself when it is read as a word the dictionary lacks.
      */
-    private fun bestScore(word: String, context: Int? = null): Double {
-        logProbOf(word)?.let { return it }
-        // Keys costed by distance alone: a far-key word does not make two tokens look like two words (#321).
-        val search = TrieSearch(Typing(word, null, farCap = MAX_SUB_COST)).also { it.run() }
+    private fun bestReading(word: String, context: Int? = null): Reading {
+        logProbOf(word)?.let { return Reading(word, it) }
+        val corrections = mergeSearches().corrections(word) {
+            // Keys costed by distance alone: a far-key word does not make two tokens look like two words (#321).
+            mergeSearchCount.incrementAndGet()
+            TrieSearch(Typing(word, null, farCap = MAX_SUB_COST)).also { it.run() }.corrections
+        }
         fun lp(id: Int) = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
-        val bestCorrection = search.corrections.maxOfOrNull { (id, cost) -> lp(id) - config.alpha * cost }
+        val bestCorrection = corrections.maxByOrNull { (id, cost) -> lp(id) - config.alpha * cost }
+            ?.let { (id, cost) -> Reading(lexicon.word(id), lp(id) - config.alpha * cost) }
         val unseen = context?.let { config.unseenContextWeight * bigrams!!.unseenLogWeight(it) } ?: 0.0
-        return maxOf(bestCorrection ?: UNKNOWN_WORD_SCORE, outOfDictionaryScore(word) + unseen - config.mergeUnknownPenalty)
+        val asTyped = Reading(word, outOfDictionaryScore(word) + unseen - config.mergeUnknownPenalty)
+        val corrected = bestCorrection ?: Reading(word, UNKNOWN_WORD_SCORE)
+        return if (corrected.score >= asTyped.score) corrected else asTyped
     }
 
     /**
@@ -2025,11 +2204,13 @@ class Corrector(
         val isNeighbourKey = neighbourKeys(geometry)
         val lettersNearSpace: List<Char> =
             ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+        val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
     }
 
     @Volatile private var keys = Keys(geometry)
     private val geometry: KeyGeometry get() = keys.geometry
     private val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    private val nearSpace: Set<Char> get() = keys.nearSpace
 
     /**
      * Puts the letters where [geometry] has them, as when the large keys layout (#387) is turned on or off,
@@ -2062,13 +2243,22 @@ class Corrector(
      * What was typed: the letters, where each key was hit, and the user's habits, which together
      * set the cost of each letter standing for another one. [farCap]: the most a letter typed in
      * place of another may cost ([Config.farSubCost]; [MAX_SUB_COST] for the cost by distance alone).
+     *
+     * [t] may hold spaces: the parts of a merge typed apart ([slipJoin], #499). A space is an extra
+     * press ([Config.mergeCost]) or a press meant for a letter near the space bar ([spaceSubCost]),
+     * as in [bestJoin], and never stands for any other letter. [freeSpaces]: both cost nothing, so
+     * that a cost counts only the slips beside the spaces.
      */
     private inner class Typing(
         val t: String,
         private val touches: List<Touch?>?,
         private val farCap: Double = config.farSubCost,
+        val freeSpaces: Boolean = false,
     ) {
         private val me = habits
+
+        /** Cost of each typed letter (index j, 1-based) pressed in excess ([extraCosts]). */
+        val extra: DoubleArray = extraCosts(t, freeSpaces)
 
         /** [subRow] of the letters with small char codes (Latin, Cyrillic, Hebrew, ...). */
         private val rowsByCode = arrayOfNulls<DoubleArray>(TABLE_CHARS)
@@ -2092,6 +2282,7 @@ class Corrector(
         private fun sub(intended: Char, j: Int): Double {
             val typedCh = t[j - 1]
             if (intended == typedCh) return 0.0
+            if (typedCh == ' ') return spaceSlips(intended)
             val base = touchCost(intended, typedCh, touches?.get(j - 1)) ?: subCost(intended, typedCh, farCap)
             return if (me == null) base else base * me.confusionFactor(intended, typedCh)
         }
@@ -2115,6 +2306,13 @@ class Corrector(
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
         }
 
+        /** Cost of a space typed when [intended] was meant: only a letter near the space bar may be. */
+        private fun spaceSlips(intended: Char): Double = when {
+            intended !in nearSpace -> Double.POSITIVE_INFINITY
+            freeSpaces -> 0.0
+            else -> spaceSubCost(intended)
+        }
+
         private fun sq(x: Double) = x * x
     }
 
@@ -2125,12 +2323,14 @@ class Corrector(
         else -> config.missCost
     }
 
-    private fun extraCosts(t: String): DoubleArray = DoubleArray(t.length + 1) { j ->
+    /** [Typing.extra]: [freeSpaces], a space pressed in excess costs nothing ([Typing.freeSpaces]). */
+    private fun extraCosts(t: String, freeSpaces: Boolean): DoubleArray = DoubleArray(t.length + 1) { j ->
         if (j == 0) return@DoubleArray 0.0
         val ch = t[j - 1]
         val before = t.getOrNull(j - 2)
         val after = t.getOrNull(j)
         when {
+            ch == ' ' -> if (freeSpaces) 0.0 else config.mergeCost // a space in a word typed apart (#499)
             ch == before -> 1.0 // key registered twice
             // Finger touched two keys: neighbours, in the layout's own key widths.
             listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 * geometry.keyWidth } -> 1.4
@@ -2148,7 +2348,7 @@ class Corrector(
     /** Weighted edit cost of a single [word] against what was typed (user dictionary, past fixes). */
     private fun weightedCost(word: String, typing: Typing): Double {
         val typed = typing.t
-        val extra = extraCosts(typed)
+        val extra = typing.extra
         var prev2: DoubleArray? = null
         var prev = DoubleArray(typed.length + 1)
         for (j in 1..typed.length) prev[j] = prev[j - 1] + extra[j]
@@ -2181,11 +2381,17 @@ class Corrector(
 
     // ---------------------------------------------------------------- trie search
 
-    private inner class TrieSearch(private val typing: Typing) {
+    /**
+     * The dictionary words within [maxCost] of [typing] ([corrections]), and the most frequent words
+     * that start with a prefix within [completionMaxCost] of it ([completions]; none below 0).
+     */
+    private inner class TrieSearch(
+        private val typing: Typing,
+        val maxCost: Double = maxCostFor(typing.t.length),
+        private val completionMaxCost: Double = if (typing.t.length >= 3) 1.2 else 0.0,
+    ) {
         private val t = typing.t
-        val maxCost = maxCostFor(t.length)
-        private val completionMaxCost = if (t.length >= 3) 1.2 else 0.0
-        private val extra = extraCosts(t)
+        private val extra = typing.extra
         private val rows = ArrayList<DoubleArray>()
         val corrections = HashMap<Int, Double>()
         val completions = HashMap<Int, Double>()
@@ -2301,6 +2507,20 @@ class Corrector(
         private const val MIN_PREFIXED_REST = 4
         /** Shortest glued word read as two words with a slip in one of them ([slipSplits], #293). */
         private const val MIN_SLIP_SPLIT = 5
+        /** Fewest letters of all the parts of a merge read with a slip more ([slipJoin], #499), as [MIN_SLIP_SPLIT]. */
+        private const val MIN_SLIP_MERGE = 5
+        /**
+         * Fewest letters of all the parts of a merge whose word may need two slips more ([slipJoin],
+         * #499): "пол зрвптеля" (11) is "пользователя". Fewer letters are two slips from many words.
+         */
+        private const val MIN_TWO_SLIP_MERGE = 10
+        /** [TrieSearch] without completions. */
+        private const val NO_COMPLETIONS = -1.0
+        /**
+         * Most searches of each kind [MergeSearches] keeps before it starts over: a space asks for a
+         * handful, and the parts of the last few words are all it needs.
+         */
+        private const val MAX_MERGE_SEARCHES = 64
         /** Fewest letters of the half with the slip, as typed and as meant ([slipSplits]). */
         private const val MIN_SLIPPED_HALF = 3
         /**
