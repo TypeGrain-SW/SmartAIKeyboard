@@ -32,14 +32,14 @@ The answers depend on two open decisions (see [inventory § 5](data-inventory.md
 | B | Removed | Not included | Collects nothing |
 | C | Kept | Included | Collects typing data as well. Needs a prominent disclosure with consent. **Not recommended.** |
 
-"Self-updates" means both updaters: the development one (N8, N8a) and the release one (N16), which every release build has unless it is built with `-PreleaseUpdates=false`.
+"Self-updates" means both updaters: the development one (N8, N8a) and the release one (N16), which every release build has unless it is built with `-PreleaseUpdates=false`. The release updater skips its check, and so sends nothing, in an install Obtainium made (#457, `UpdateRoute`); the Play build has no updater at all.
 
 Build A is the one the project makes (#180): the `play` build type, `./gradlew :app:bundlePlay`, which release.yml builds for every release tag with the crash relay's address. It does not compile Debug mode or either updater, so it needs no `-PreleaseUpdates` flag, and its manifest has neither install permission; CI checks each Play APK for them (`tools/check_play_build.py`). The "Help make Typegrain better" typing logs (#336) stay in it, off until the user turns them on, so the relay rows below apply. The other builds are not for Google Play:
 
 | Build | Gradle | Debug mode and dev updates | Release updater (N16) | Install permissions | Where it goes |
 |---|---|---|---|---|---|
 | Play | `bundlePlay` / `assemblePlay` | Not in the build | Not in the build | None | Google Play |
-| Release | `assembleRelease` | In the build, off by default | On | Both | GitHub Releases |
+| Release | `assembleRelease` | In the build, off by default | On; skipped in an install by Obtainium (#457) | Both | GitHub Releases |
 | Dev | `assembleDebug` | In the build, off by default | Off | Both | Testers (dev builds) |
 
 The table assumes a build **without a crash relay address**. The release build has one (`release.yml` passes `-PcrashRelayUrl`), and with it the app also has the crash relay, the feedback form and the typing-log switches. Each of those adds its own rows: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address), [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address) and [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address).

@@ -2,9 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -47,8 +45,9 @@ private const val LICENSES_TEXT =
 
 fun aboutPage(host: SettingsHost): PageContent {
     val ctx = host.activity
-    // Release builds update themselves from the published releases (#335); development builds through
-    // Debug mode. The Play build has no updater at all (#180): Distribution gives no section there.
+    // Release builds update themselves from the published releases (#335), or say that Obtainium does
+    // when it installed them (#457); development builds through Debug mode. The Play build has no
+    // updater at all (#180): Distribution gives no section there.
     val updates = Distribution.updatesSection(host)
     val root = ctx.column {
         addView(ctx.section(ctx.getString(R.string.app_name)))
@@ -239,24 +238,9 @@ private fun installedLine(info: PackageInfo): String =
     if (info.lastUpdateTime <= info.firstInstallTime) "Installed ${dateTime(info.firstInstallTime)}"
     else "Installed ${dateTime(info.firstInstallTime)}, updated ${dateTime(info.lastUpdateTime)}"
 
-/** adb, the Play Store, an APK file, Typegrain's own updater, ... (see [InstallSource.label]). */
-private fun installSource(ctx: Context): String = try {
-    val (installing, initiating) = installerPackages(ctx.packageManager, ctx.packageName)
-    InstallSource.label(installing, initiating, ctx.packageName)
-} catch (e: PackageManager.NameNotFoundException) {
-    "unknown"
-} catch (e: SecurityException) {
-    "unknown"
-}
-
-/** The package that installed this app and, on Android 11+, the one that started the install. */
-@Suppress("DEPRECATION")
-private fun installerPackages(pm: PackageManager, pkg: String): Pair<String?, String?> =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        pm.getInstallSourceInfo(pkg).let { it.installingPackageName to it.initiatingPackageName }
-    } else {
-        pm.getInstallerPackageName(pkg) to null
-    }
+/** adb, the Play Store, Obtainium, an APK file, Typegrain's own updater, ... (see [InstallSource.label]). */
+private fun installSource(ctx: Context): String =
+    InstallSource.read(ctx)?.let { InstallSource.label(it.installing, it.initiating, ctx.packageName) } ?: "unknown"
 
 private fun dateTime(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))

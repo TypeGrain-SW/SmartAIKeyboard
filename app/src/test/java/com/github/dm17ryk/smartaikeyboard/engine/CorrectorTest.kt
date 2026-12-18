@@ -805,6 +805,18 @@ class CorrectorTest {
         assertNull(c.correct("сво", "на").autoCorrection)
     }
 
+    @Test
+    fun `the user's own words complete a known short word however often both pairs were written (#523)`() {
+        // The pair bonus stops growing after some 40 uses: 100 times "на свой" and 50 times "на сво"
+        // score alike, but the user still writes the longer pair twice as often.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru")
+        repeat(100) { model.learnWord("на", "свой") }
+        repeat(50) { model.learnWord("на", "сво") }
+        c.personal = model
+        assertEquals("свой", c.correct("сво", "на").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
