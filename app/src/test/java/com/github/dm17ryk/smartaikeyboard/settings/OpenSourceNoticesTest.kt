@@ -34,10 +34,11 @@ class OpenSourceNoticesTest {
     }
 
     /**
-     * Asset files written for Typegrain, which need no credit: abbreviations, misspellings, phrases
-     * and the per-language emoji word lists. Anything else (a new dictionary, a font) needs one.
+     * Asset files written for Typegrain, which need no credit: abbreviations, misspellings, phrases,
+     * spelling slips and the per-language emoji word lists. Anything else (a new dictionary, a font)
+     * needs one.
      */
-    private val own = Regex("""(abbrev|misspell|phrases)/[^/]+\.txt|emoji/[a-z]{2,3}\.txt""")
+    private val own = Regex("""(abbrev|misspell|phrases|spelling)/[^/]+\.txt|emoji/[a-z]{2,3}\.txt""")
 
     /** The files of [files] that are neither a notice, nor credited in [credits], nor Typegrain's own. */
     private fun uncredited(files: List<String>, credits: List<Credit>): List<String> {

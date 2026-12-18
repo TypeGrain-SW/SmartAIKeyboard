@@ -11,6 +11,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
 
+/** The size settings Large keys for low vision replaces (#387), as they were before it was turned on. */
+data class SizeBefore(val heightPct: Int, val responsiveKeys: Boolean, val legendPct: Int)
+
 /**
  * Everything the user can set about how the keyboard looks and feels. Pure data: [toMap] and
  * [fromMap] are how it is stored (see StylePrefs), so stored values are checked and clamped here.
@@ -30,6 +33,18 @@ data class KeyboardStyle(
     val responsiveKeys: Boolean = true,
     /** Letter size, percent of the default. */
     val legendPct: Int = 100,
+    /**
+     * Large keys for low vision (#386, #387): the large keys layout, the letters in four rows of fewer,
+     * wider keys, only where its keys keep their shape (a phone upright); turned on with the size preset
+     * ([withLargeKeys]) and off with the sizes given back ([withoutLargeKeys]).
+     */
+    val largeKeysLayout: Boolean = false,
+    /** The Number row setting on the standard layout (#387): off, the digits are on the top keys' long press and corners. */
+    val numberRow: Boolean = true,
+    /** The Number row setting on the large keys layout (#387): on, the digit row is above its four rows of letters. */
+    val largeNumberRow: Boolean = false,
+    /** The size settings as they were when [largeKeysLayout] was turned on, given back when it is turned off. */
+    val sizeBeforeLargeKeys: SizeBefore? = null,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -245,12 +260,40 @@ data class KeyboardStyle(
     }
 
     /**
-     * This style with large keys and letters, for poor eyesight (#386): the Size page's one-tap preset.
-     * It only sets the height, responsive keys and the Letter size, as their own settings would; the
-     * letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * This style with Large keys for low vision turned on (#386, #387): the large keys layout, and the
+     * height, responsive keys and the Letter size of the preset, as their own settings would set them;
+     * the letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * The sizes it replaces are kept for [withoutLargeKeys]. Already on, the style stays as it is.
      */
-    fun withLargeKeys(): KeyboardStyle =
-        copy(heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT)
+    fun withLargeKeys(): KeyboardStyle = if (largeKeysLayout) this else copy(
+        sizeBeforeLargeKeys = SizeBefore(heightPct, responsiveKeys, legendPct),
+        heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true,
+    )
+
+    /**
+     * This style with Large keys for low vision turned off: the standard layout, and each size setting as
+     * it was before [withLargeKeys], unless the user has changed it since (then it stays as they set it).
+     * Already off, the style stays as it is.
+     */
+    fun withoutLargeKeys(): KeyboardStyle {
+        if (!largeKeysLayout) return this
+        val before = sizeBeforeLargeKeys
+        return copy(
+            largeKeysLayout = false, sizeBeforeLargeKeys = null,
+            heightPct = if (before != null && heightPct == LARGE_KEYS_HEIGHT_PCT) before.heightPct else heightPct,
+            responsiveKeys = if (before != null && responsiveKeys) before.responsiveKeys else responsiveKeys,
+            legendPct = if (before != null && legendPct == LARGE_KEYS_LEGEND_PCT) before.legendPct else legendPct,
+        )
+    }
+
+    /** The Number row setting of the layout chosen now ([largeKeysLayout] or the standard one), as its switch shows it. */
+    val numberRowSetting: Boolean get() = if (largeKeysLayout) largeNumberRow else numberRow
+
+    /** This style with the Number row setting of the layout chosen now set to [on]; the other layout keeps its own. */
+    fun withNumberRow(on: Boolean): KeyboardStyle = if (largeKeysLayout) copy(largeNumberRow = on) else copy(numberRow = on)
+
+    /** Whether the digit row is shown on the letter page drawn now: the large keys layout's ([large]) or the standard one's. */
+    fun numberRowShown(large: Boolean): Boolean = if (large) largeNumberRow else numberRow
 
     /** This style with the case [c]; a case replaces the background and a skin's deck (#494). */
     fun withCase(c: KeyboardCase): KeyboardStyle = when {
@@ -279,6 +322,13 @@ data class KeyboardStyle(
         HEIGHT to heightPct.toString(),
         RESPONSIVE_KEYS to responsiveKeys.toString(),
         LEGEND to legendPct.toString(),
+        LARGE_KEYS_LAYOUT to largeKeysLayout.toString(),
+        NUMBER_ROW to numberRow.toString(),
+        LARGE_NUMBER_ROW to largeNumberRow.toString(),
+        // Empty when there is nothing to give back, so a value kept from before does not linger.
+        BEFORE_HEIGHT to (sizeBeforeLargeKeys?.heightPct?.toString() ?: ""),
+        BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
+        BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -346,6 +396,12 @@ data class KeyboardStyle(
         const val HEIGHT = "height_pct"
         const val RESPONSIVE_KEYS = "responsive_keys"
         const val LEGEND = "legend_pct"
+        const val LARGE_KEYS_LAYOUT = "large_keys_layout"
+        const val NUMBER_ROW = "number_row"
+        const val LARGE_NUMBER_ROW = "large_number_row"
+        const val BEFORE_HEIGHT = "large_keys_before_height"
+        const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
+        const val BEFORE_LEGEND = "large_keys_before_legend"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -453,6 +509,15 @@ data class KeyboardStyle(
                 heightPct = int(HEIGHT, HEIGHT_RANGE, d.heightPct),
                 responsiveKeys = bool(RESPONSIVE_KEYS, d.responsiveKeys),
                 legendPct = int(LEGEND, LEGEND_RANGE, d.legendPct),
+                largeKeysLayout = bool(LARGE_KEYS_LAYOUT, d.largeKeysLayout),
+                numberRow = bool(NUMBER_ROW, d.numberRow),
+                largeNumberRow = bool(LARGE_NUMBER_ROW, d.largeNumberRow),
+                sizeBeforeLargeKeys = run {
+                    val height = m[BEFORE_HEIGHT]?.toIntOrNull()?.coerceIn(HEIGHT_RANGE)
+                    val responsive = m[BEFORE_RESPONSIVE]?.toBooleanStrictOrNull()
+                    val legend = m[BEFORE_LEGEND]?.toIntOrNull()?.coerceIn(LEGEND_RANGE)
+                    if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
+                },
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),

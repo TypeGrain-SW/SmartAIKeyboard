@@ -195,7 +195,7 @@ class LearnRealTyposTest {
     }
 
     @Test
-    fun `a polluted model loads without its far-apart confusions, letter swaps and completions, its words and real fixes kept (#475)`() {
+    fun `a polluted model ignores far-apart confusions and drops letter swaps and completions but keeps words and real fixes (#475)`() {
         val saved = listOf(
             "personal-model v1", "b\t1.5", "w\tпривет\t12.0", "p\tну\tпривет\t3.0",
             "f\tт\tи\t2.0", "f\tв\tи\t2.0", "f\tпривкт\tпривет\t2.0", "f\tтоль\tтолько\t6.0", "f\tну\tн\t1.0",
@@ -221,9 +221,12 @@ class LearnRealTyposTest {
         assertEquals(1.5, loaded.boldness, 0.0)
         // The tester's "Т" -> "И" (#475): a learned swap of one letter for another no longer turns one into the other.
         assertNotEquals("и", c.correct("т", BigramModel.START).autoCorrection?.lowercase())
-        // What is dropped stays dropped once saved.
+        // The keys decide which counts apply, including after a save and reload.
         val again = PersonalModel.load("ru", StringBuilder().also { loaded.save(it) }.toString().reader().buffered())
+        c.personal = again
         assertEquals(1.0, again.confusionFactor('и', 'в'), 0.0)
+        assertEquals(1.0, again.confusionFactor('и', 'ю'), 0.0)
+        assertEquals(loaded.confusionFactor('е', 'к'), again.confusionFactor('е', 'к'), 0.0)
         assertTrue(again.fixesOf("т").isEmpty())
     }
 

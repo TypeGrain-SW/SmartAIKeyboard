@@ -31,6 +31,13 @@ Word frequency lists (app/src/main/assets/dict/{en,ru,he}.txt)
   the lists when they are loaded.
   The changed lists are shared under the same license.
 
+Russian word forms (added to app/src/main/assets/dict/ru.txt)
+  Forms of the list's words that it lacked, generated from the OpenCorpora
+  dictionary, https://opencorpora.org/ (revision 417150, read with pymorphy3,
+  tools/dict_paradigms).
+  License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0); the list
+  with them is shared under CC BY-SA 4.0, a later version of that license.
+
 Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/
   License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).

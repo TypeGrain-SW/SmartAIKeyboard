@@ -84,7 +84,10 @@ object DumpScrubber {
      */
     val FIELDS: Map<String, Map<String, Kind>> = mapOf(
         // row: which row a letter key is in (debug.WordFree, #336), never which letter.
-        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID),
+        "key" to mapOf(
+            "k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID,
+            "large" to B, "stretched" to B,
+        ),
         // Where a slow key's time went, and the phone's state on the first one (#292): numbers and names only.
         "slow_key" to mapOf(
             "k" to Kind.KEY, "ms" to N, "wait" to N,
@@ -144,6 +147,8 @@ object DumpScrubber {
         "entrance_stall" to mapOf(
             "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
             "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+            // Frames that came while it waited, and entrances played: stalls per show (#544).
+            "vsyncs" to N, "played" to N,
         ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
@@ -542,6 +547,8 @@ object DumpScrubber {
             "clipboard history not read; trying again next time",
             "clipboard history not saved",
             // CorrectorRepository
+            "request $lang ready=$bool loading=$bool large=$bool rows=$n stretchPct=$n",
+            "discard load $lang closed=$bool superseded=$bool gen=$n/$n",
             "cannot load corrector for $lang",
             "corrector $lang: $n words, $n learned, $n removed, context $bool, in $n ms",
             "cannot save the learned words of $lang",

@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
@@ -52,6 +53,12 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
     private var startAt = 0L
     /** Animator updates, including the initial value delivered by start() before another draw. */
     private var frames = 0
+    /** Choreographer frames since the first update, and how many came in a row with no animator update. */
+    private var vsyncs = 0
+    private var silentVsyncs = 0
+    private var framesAtLastVsync = 0
+    /** Entrances this keyboard has played: a stall line tells how many shows it came in (#544). */
+    private var played = 0
     /** When the safety net is due, to tell how late it ran. */
     private var dueAt = 0L
 
@@ -80,14 +87,22 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         val firstFrameMs: Long?,
         /** Animator updates before the safety net ended it. */
         val frames: Int,
+        /**
+         * Frames the main thread's Choreographer ran after the first update (#544). 0: no frame came at
+         * all, so nothing could be drawn; more: frames came and the animator did not move.
+         */
+        val vsyncs: Int,
         /** How long after its due time the safety net ran: the main thread was held up that long. */
         val lateMs: Long,
+        /** Entrances this keyboard has played, this one included: stalls per show (#544). */
+        val played: Int,
     ) {
         /** The fields of the `entrance_stall` debug event; every name is allowed by DumpScrubber. */
         fun fields(): List<Pair<String, Any>> = listOfNotNull(
             "phase" to phase, "keys" to keys, "started" to started, "running" to running,
             "attached" to attached, "shown" to shown, "windowVisible" to windowVisible,
-            "scale" to scale.toDouble(), firstFrameMs?.let { "firstFrameMs" to it }, "frames" to frames, "lateMs" to lateMs,
+            "scale" to scale.toDouble(), firstFrameMs?.let { "firstFrameMs" to it }, "frames" to frames,
+            "vsyncs" to vsyncs, "lateMs" to lateMs, "played" to played,
         )
     }
 
@@ -99,6 +114,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
 
     private val main = Handler(Looper.getMainLooper())
     private val watchdog = Runnable { limitReached() }
+    private val frameWatch = Choreographer.FrameCallback { frameCame() }
 
     /** The keys leaving their window (the keyboard's view replaced, or its window gone) end the entrance. */
     private val detachWatch = object : View.OnAttachStateChangeListener {
@@ -131,6 +147,10 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         playAt = SystemClock.uptimeMillis()
         startAt = 0L
         frames = 0
+        vsyncs = 0
+        silentVsyncs = 0
+        framesAtLastVsync = 0
+        played++
         container.addOnAttachStateChangeListener(detachWatch)
         arm(limitMs(EntranceTiming.totalMs(rows.size), scale))
         // The keys may not be laid out yet: measure them just before the first frame.
@@ -159,13 +179,39 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
 
     /** The safety net: the entrance has not ended in time; it is ended now, and logged when it could be seen. */
     private fun limitReached() {
-        val h = host ?: return
+        if (host == null) return
         val now = SystemClock.uptimeMillis()
-        // Frames move the deadline forward without removing and posting a callback on every update.
+        // The first animation frame moves the deadline on without removing and posting the callback.
         if (now < dueAt) {
             postWatchdog()
             return
         }
+        stalled(lateMs = now - dueAt)
+    }
+
+    /**
+     * A frame of the main thread's Choreographer, the same pulse the animator runs on (#544). Frames that
+     * come while the animator does not move mean it is stuck: it is ended within a few of them, the keys
+     * whole on the next one. No frame at all means nothing is drawn (the keyboard's window is not on
+     * screen yet): the keys hidden by the first update cannot be seen either, so the entrance waits and
+     * then plays from its start; only the time limit ends it.
+     */
+    private fun frameCame() {
+        if (animator == null) return
+        vsyncs++
+        if (frames != framesAtLastVsync) {
+            framesAtLastVsync = frames
+            silentVsyncs = 0
+        } else if (++silentVsyncs >= SILENT_FRAMES) {
+            stalled(lateMs = 0L)
+            return
+        }
+        Choreographer.getInstance().postFrameCallback(frameWatch)
+    }
+
+    /** Ends an entrance that did not end by itself, and logs it when it could be seen. */
+    private fun stalled(lateMs: Long) {
+        val h = host ?: return
         val a = animator
         val attached = h.isAttachedToWindow
         val windowVisible = h.windowVisibility == View.VISIBLE
@@ -184,7 +230,9 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             scale = scale,
             firstFrameMs = if (startAt > 0L) startAt - playAt else null,
             frames = frames,
-            lateMs = now - dueAt,
+            vsyncs = vsyncs,
+            lateMs = lateMs,
+            played = played,
         )
         // Before its first frame the keys are not hidden yet: a first frame that never came while they
         // could not be seen (out of the window, or the keyboard hidden) hid nothing, and is not a stall.
@@ -199,7 +247,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         postWatchdog()
     }
 
-    /** A traversal barrier can outlive a missing vsync. Both deadlines must get past it (#394). */
+    /** A traversal barrier can outlive a missing vsync: the deadline must get past it (#394). */
     private fun postWatchdog() {
         val message = Message.obtain(main, watchdog)
         message.isAsynchronous = true
@@ -208,11 +256,11 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
 
     private fun start(container: LinearLayout, stemColor: Int, rowCount: Int) {
         startAt = SystemClock.uptimeMillis().coerceAtLeast(1L)
-        // The animation's own time counts from its first frame: one that came late is not a stall (#331).
-        val limitAt = startAt + limitMs(EntranceTiming.totalMs(rowCount), scale)
-        // start() can deliver the initial value and stay running without another update (#394).
-        // Once the keys are hidden, check for progress on the main handler, independent of frames.
-        arm(FRAME_TIMEOUT_MS)
+        val limit = limitMs(EntranceTiming.totalMs(rowCount), scale)
+        // start() delivers the initial value here, in the pre-draw; the animation's own time starts at its
+        // first animation frame, which may come much later (#544). The limit counts until that frame, and
+        // again from it: a first frame that came late is not a stall (#331).
+        arm(limit)
         // Hidden only now, right before the first frame draws them: bare switches on a rising plate.
         keys.forEach { it.view.alpha = 0f }
         val p = SwitchPlate(stemColor)
@@ -235,8 +283,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
             duration = total
             interpolator = LinearInterpolator()
             addUpdateListener {
-                frames++
-                dueAt = minOf(limitAt, SystemClock.uptimeMillis() + FRAME_TIMEOUT_MS)
+                if (++frames == 2) dueAt = SystemClock.uptimeMillis() + limit
                 val t = it.animatedFraction * total
                 frame(t, p, delays)
                 // One snap per frame at most, however many rows seated since the last one.
@@ -254,6 +301,9 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         // Known before it starts, so an end that comes at once is not taken for an older animator's.
         animator = a
         a.start()
+        // start() can deliver the initial value and stay running without another update (#394): watch
+        // the frames it should move on. Posted after the animator's own, so it runs after it in a frame.
+        if (animator === a) Choreographer.getInstance().postFrameCallback(frameWatch)
     }
 
     private fun frame(t: Float, p: SwitchPlate, delays: LongArray) {
@@ -269,6 +319,7 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
 
     private fun cleanUp() {
         main.removeCallbacks(watchdog)
+        Choreographer.getInstance().removeFrameCallback(frameWatch)
         keys.forEach { k ->
             k.view.alpha = 1f
             k.view.scaleX = 1f
@@ -319,8 +370,11 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         /** The snaps are softer than typing: one per row, and five rows in half a second. */
         const val SNAP_GAIN = 0.6f
 
-        /** Maximum silence between updates, regardless of the animator duration scale. */
-        private const val FRAME_TIMEOUT_MS = 100L
+        /**
+         * Choreographer frames in a row with no animator update before the entrance is taken as stuck
+         * (#394, #544): a few, since in one frame the watch may run before the animator does.
+         */
+        private const val SILENT_FRAMES = 3
 
         /**
          * How long past its own length an entrance may take before it is ended: counted once from the

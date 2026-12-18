@@ -8,6 +8,14 @@ License link: https://creativecommons.org/licenses/by-sa/4.0/
 Link: https://github.com/hermitdave/FrequencyWords
 Note: Filtered and cleaned for the keyboard. The changed lists are shared under the same license.
 
+Name: Russian word forms
+Files: ru.txt
+By: OpenCorpora contributors, read with pymorphy3
+License: CC BY-SA 3.0
+License link: https://creativecommons.org/licenses/by-sa/3.0/
+Link: https://opencorpora.org/
+Note: Forms of the list's words that the list lacked, generated from the OpenCorpora dictionary (tools/dict_paradigms). They are shared with the list under CC BY-SA 4.0 (a later version of the license).
+
 Name: Word pairs
 Files: en.bigrams.txt ru.bigrams.txt he.bigrams.txt
 By: Tatoeba contributors
@@ -35,6 +43,14 @@ Common misspellings (#205): the lists still hold common misspellings with high c
 language, ../misspell/<lang>.txt ("wrong<TAB>right"), takes them out of the dictionary when
 it is loaded: they are not known words, are never suggested, and typing one puts in its
 right form. The files here are unchanged. Hebrew has no table yet.
+
+Missing word forms (#246): ru.txt also has forms of its own words that the subtitle list lacked
+("моторики" next to "моторику", "хрустеть" next to "хрустит"), generated from the OpenCorpora
+dictionary (https://opencorpora.org/, CC BY-SA 3.0, revision 417150, read with pymorphy3) by
+tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#generated" line, each
+with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
+The corpus lines are unchanged. CC BY-SA 3.0 lets an
+adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)
 

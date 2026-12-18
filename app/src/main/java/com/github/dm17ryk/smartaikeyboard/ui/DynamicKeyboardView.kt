@@ -4,11 +4,14 @@ import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -28,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.layout.Accents
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropDrawable
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
@@ -131,6 +135,14 @@ class DynamicKeyboardView(
 
     /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
     private var pageName = ""
+
+    /** The page actually on screen, including a fallback to standard keys on wide windows. */
+    var largeKeysShown = false
+        private set
+
+    /** Whether the drawn row spacing differs from the standard geometry used by the simulator. */
+    var stretchedRowsShown = false
+        private set
 
     /** Look and feel of the keys; takes effect on the next [buildInto]. */
     var style: KeyboardStyle = KeyboardStyle()
@@ -240,8 +252,46 @@ class DynamicKeyboardView(
     var cursorLines: Boolean = true
 
     /** The width of one letter's cell in a full row of keys. */
-    private fun letterCellPx(): Int =
-        (keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) / KeyboardSize.LETTERS_PER_ROW
+    private fun letterCellPx(): Int = rowWidthPx() / KeyboardSize.LETTERS_PER_ROW
+
+    private fun rowWidthPx(): Int = keysWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
+
+    /**
+     * Whether a large keys layout (#387) with [keysAcross] keys across its rows keeps its keys' shape at
+     * the keys' width and height now ([KeyboardSize.largeKeysFit]).
+     */
+    fun fitsLargeKeys(keysAcross: Int): Boolean = KeyboardSize.largeKeysFit(style, density, rowFit, rowWidthPx(), keysAcross)
+
+    /**
+     * The letter page drawn from a layout file's [standard] page with the style now (#387): the large keys
+     * layout when Large keys for low vision is on and its keys keep their shape here (a phone upright),
+     * otherwise the standard one; each with its digit row or without it, as its Number row setting says.
+     */
+    fun letterPage(standard: KeyboardSpec): KeyboardSpec {
+        if (!standard.digitRow || standard.rows.size < 2) return standard
+        val large = if (style.largeKeysLayout) {
+            LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = style.numberRowShown(large = true))
+                .takeIf { fitsLargeKeys(LargeKeysLayout.keysAcross(it)) }
+        } else null
+        val page = large ?: if (style.numberRowShown(large = false)) standard else LargeKeysLayout.withoutDigitRow(standard)
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "letterPage requestedLarge=${style.largeKeysLayout} large=${page.largeKeys} " +
+                "digits=${page.digitRow} rows=${page.rows.size} width=${rowWidthPx()} fit=$rowFit skin=${style.skin}")
+        }
+        return page
+    }
+
+    /**
+     * How much taller than the letter page's own rows the key rows of [spec] are drawn: a page with fewer
+     * rows shares the missing ones' room ([KeyboardSize.pageRows]), so its rows are farther apart: the
+     * distance from one row's centre to the next (key and gap) against the letter page's own.
+     */
+    fun rowStretch(spec: KeyboardSpec): Double {
+        val gap = KeyboardSize.rowGapPx(style, density)
+        val own = KeyboardSize.keyRowPx(style, density, rowFit) + gap
+        val drawn = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size).keyRowPx + gap
+        return if (own > 0) drawn.toDouble() / own else 1.0
+    }
 
     /** The case frame thickness in px for the current style. */
     fun caseFramePx(): Int = KeyboardSize.caseFramePx(style, density)
@@ -419,6 +469,8 @@ class DynamicKeyboardView(
     private val letterViews = mutableListOf<LetterViews>()
     /** Every key label of the page, fitted to one size clear of the corner hints (#266). */
     private val legends = mutableListOf<KeyLegend>()
+    /** The labels of the large keys layout (#387) and how far down each capital is moved now, in px ([dropCapital]). */
+    private val capitalShift = HashMap<TextView, Int>()
     private val specialTextButtons = mutableMapOf<SpecialKey, Button>()
     private val specialIconButtons = mutableMapOf<SpecialKey, AppCompatImageButton>()
 
@@ -465,17 +517,19 @@ class DynamicKeyboardView(
     // ---------- UI build ----------
     private var spaceBar: SpaceBarView? = null
 
-    fun buildInto(container: LinearLayout, spec: KeyboardSpec) {
-        startBuild(container, spec)
-        val (rowTop, halfGap) = rowMetrics()
-        // Every page as tall as the letters page (#265): the digits and symbols pages' three rows share the room of the fourth.
-        val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size)
+    fun buildInto(container: LinearLayout, spec: KeyboardSpec, letterRows: Int = spec.rows.size) {
+        val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size, letterRows = letterRows)
         val keyH = rowsH.keyRowPx
+        startBuild(container, spec, letterRows, keyH)
+        val (rowTop, halfGap) = rowMetrics()
+        // The large keys layout (#387): its fewer, wider letters take their size from the key.
+        val large = if (spec.largeKeys) largeLegend(keyH) else null
+
         // The spec's rows and the bottom row.
         buildRows = spec.rows.size + 1
 
         // Ряд 0 (цифры) — как в текущей логике проекта: это spec.rows.first()
-        if (spec.rows.isNotEmpty()) {
+        if (spec.digitRow && spec.rows.isNotEmpty()) {
             buildRow = 0
             val numbers = spec.rows.first()
             val row0 = LinearLayout(context).apply {
@@ -492,21 +546,43 @@ class DynamicKeyboardView(
             }
             container.addView(row0)
         }
-        buildLetterRows(container, spec, rowTop, keyH, halfGap)
+        buildLetterRows(container, spec, rowTop, keyH, halfGap, large)
         buildBottomRow(container, rowTop, halfGap, rowsH.bottomRowPx)
         finishBuild(container)
     }
+
+    /**
+     * The legends of the large keys layout (#387) on keys [keyH] px high: the capitals' height
+     * [LARGE_LETTER_CAP_SHARE] of the key's, at the Letter size setting and the font size (up to
+     * [LegendFit.MAX_FONT_SCALE]). The keys' height is in [keyH] already, so [legendScale] is not applied
+     * again. [fitLegends] still keeps every label inside its key, with a margin at each side, and clear of its hint.
+     */
+    private fun largeLegend(keyH: Int): LargeLegend {
+        val paint = Paint().apply { typeface = legendFont(); textSize = MEASURE_PX }
+        val bounds = Rect().also { paint.getTextBounds("H", 0, 1, it) }
+        val capPerPx = bounds.height() / MEASURE_PX
+        val base = if (capPerPx > 0f) keyH * LARGE_LETTER_CAP_SHARE / capPerPx else legendPx(LETTER_LEGEND_SP)
+        val labelPx = base * style.legendPct / 100f * LegendFit.fontScale(systemFontScale)
+        // Never smaller than the letters of the layout with a digit row.
+        val hint = hintPx(LARGE_HINT_LEGEND_SP)
+        return LargeLegend(maxOf(labelPx, legendPx(LETTER_LEGEND_SP)), hint, hint * LARGE_LABEL_DROP)
+    }
+
+    /**
+     * The label's and the hint's size in px on a key of the large keys layout (#387), and how far below
+     * the face's centre the label sits, to leave its corner hint room.
+     */
+    private data class LargeLegend(val labelPx: Float, val hintPx: Float, val labelDropPx: Float)
 
     /**
      * Builds a digit pad (#146): every row of [spec] in equal key widths, with the function keys
      * where the page puts them ([KeySpec.special]), and no space-bar row below. The rows share the
      * height of the letter page, so the keyboard keeps its size when a pad opens.
      */
-    fun buildPadInto(container: LinearLayout, spec: KeyboardSpec) {
-        startBuild(container, spec)
+    fun buildPadInto(container: LinearLayout, spec: KeyboardSpec, letterRows: Int) {
+        val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size, letterRows = letterRows)
+        startBuild(container, spec, letterRows, padH.first())
         val (rowTop, halfGap) = rowMetrics()
-        // Equal rows that fill the letter page's height: a digit row, three letter rows and a slightly taller bottom row.
-        val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size)
         buildRows = spec.rows.size
         spec.rows.forEachIndexed { r, row ->
             buildRow = r
@@ -581,7 +657,7 @@ class DynamicKeyboardView(
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
-    private fun startBuild(container: LinearLayout, spec: KeyboardSpec) {
+    private fun startBuild(container: LinearLayout, spec: KeyboardSpec, letterRows: Int, keyHeight: Int) {
         entrance.finish() // gives back the keys' own background before the new keys are built
         container.removeAllViews()
         root = null
@@ -595,10 +671,18 @@ class DynamicKeyboardView(
         container.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         letterViews.clear()
         legends.clear()
+        capitalShift.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
         spaceBar = null
         cased = spec.cased
+        largeKeysShown = spec.largeKeys
+        val ownHeight = KeyboardSize.keyRowPx(style, density, rowFit)
+        stretchedRowsShown = keyHeight != ownHeight
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "build rows=${spec.rows.size} letterRows=$letterRows large=$largeKeysShown " +
+                "keyPx=$keyHeight ownPx=$ownHeight stretched=$stretchedRowsShown")
+        }
         pageName = spec.name.ifEmpty { spec.label }
 
         applyCase(container)
@@ -613,14 +697,19 @@ class DynamicKeyboardView(
         popup.textScale = legendScale
     }
 
-    private fun buildLetterRows(container: LinearLayout, spec: KeyboardSpec, rowTop: Int, keyH: Int, halfGap: Int) {
+    private fun buildLetterRows(
+        container: LinearLayout, spec: KeyboardSpec, rowTop: Int, keyH: Int, halfGap: Int, large: LargeLegend? = null,
+    ) {
         // Остальные ряды: последняя строка может иметь Shift или замену (leftEdgeToggle)
-        val letterRows = if (spec.rows.size > 1) spec.rows.drop(1) else emptyList()
+        val letterRows = spec.letterRows
+        // Without a digit row (#387) the first letter row takes its place, at the top, without the gap above.
+        val firstRow = if (spec.digitRow) 1 else 0
         letterRows.forEachIndexed { idx, row ->
-            buildRow = idx + 1
+            buildRow = idx + firstRow
             val isLastRow = (idx == letterRows.lastIndex)
+            val gapAbove = if (buildRow > 0) rowTop else 0
             val rowView = LinearLayout(context).apply {
-                layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH).apply { topMargin = rowTop }
+                layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keyH).apply { topMargin = gapAbove }
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
@@ -637,8 +726,8 @@ class DynamicKeyboardView(
                 }
                 row.keys.forEachIndexed { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
-                    val palette = letterPalette(idx + 1, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, col = i)
+                    val palette = letterPalette(buildRow, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -647,7 +736,8 @@ class DynamicKeyboardView(
                 addDeleteColumn(rowView, halfGap)
             } else {
                 row.keys.forEachIndexed { i, k ->
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(idx + 1, i + 0.5f, row.keys.size.toFloat()), col = i)
+                    val palette = letterPalette(buildRow, i + 0.5f, row.keys.size.toFloat())
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -744,6 +834,7 @@ class DynamicKeyboardView(
         given: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
         legendSp: Float = LETTER_LEGEND_SP,
+        large: LargeLegend? = null,
         /** Which letter of its row it is (see [keycap]). */
         col: Int = -1,
     ): LetterViews {
@@ -759,7 +850,8 @@ class DynamicKeyboardView(
         val legend = style.letterLegend(palette)
         val themeHint = style.theme.hintFor(palette)
         val hint = style.hintLegend(palette, themeHint)
-        val fullPx = legendPx(legendSp)
+        val fullPx = large?.labelPx ?: legendPx(legendSp)
+        val hintFullPx = large?.hintPx ?: hintPx(HINT_LEGEND_SP)
         val tvMain = labelView().apply {
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
@@ -771,7 +863,7 @@ class DynamicKeyboardView(
         val corners = style.cornerHints
         val tvAlt = altHint?.takeIf { style.showHints && corners }?.let {
             TextView(context).apply {
-                setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintPx(HINT_LEGEND_SP))
+                setTextColor(hint); setTextSize(TypedValue.COMPLEX_UNIT_PX, hintFullPx)
                 typeface = legendFont(); text = it
                 includeFontPadding = false
             }
@@ -795,12 +887,24 @@ class DynamicKeyboardView(
         lights.register(cap, palette, onLegend = { tvMain.setTextColor(it) }, hint = themeHint, hintShare = hintShare, onHint = onHint)
         // Labels sit on the top surface of the keycap and sink with it.
         // The corner already sits on the resting face, so it moves only by the press travel.
-        cap.onFaceMoved = { dy -> tvMain.translationY = dy; corner?.translationY = dy - cap.restingFaceOffset() }
+        // A large key's label (#387) sits a little lower, under its corner hint.
+        val labelDrop = large?.labelDropPx ?: 0f
+        tvMain.translationY = labelDrop
+        if (large != null) capitalShift[tvMain] = 0
+        cap.onFaceMoved = { dy ->
+            tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)
+            corner?.translationY = dy - cap.restingFaceOffset()
+        }
 
         // The hint as written and as Shift shows it (a letter becomes a capital).
         val hintForms = altHintRaw?.takeIf { tvAlt != null }?.let { listOf(it, toUpper(it)).distinct() }.orEmpty()
         // Every key's label takes the page's one size, also on keys with nothing in the corner.
-        val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintPx(HINT_LEGEND_SP)).also { legends.add(it) }
+        // A large key's label (#387) keeps a margin from the key's sides, so a wide letter never touches them.
+        // Its corner digit shrinks less, so it stays readable: the label gives way first.
+        val sideMargin = if (large != null) LARGE_LETTER_SIDE_MARGIN else 0f
+        val minHint = if (large != null) LARGE_MIN_HINT_SHARE else LegendFit.MIN_HINT_SHARE
+        val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintFullPx, sideMargin, minHint, labelDrop)
+            .also { legends.add(it) }
         cell.addView(buttonBg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         cell.addView(tvMain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         corner?.let { view ->
@@ -1189,7 +1293,10 @@ class DynamicKeyboardView(
     private fun dropCapital(tv: TextView) {
         val shown = tv.text.toString()
         val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
-        tv.setPadding(0, 2 * drop, 0, 0)
+        // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
+        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
+        tv.translationY += drop - shift
+        capitalShift[tv] = drop
     }
 
     /** [block] run on [cap] as if drawn [w] x [h] px: a drawable gets its bounds only when drawn. */
@@ -1323,6 +1430,7 @@ class DynamicKeyboardView(
         if (style.letterStyle == LetterStyle.NORMAL) TextView(context) else StyledLegendView(context, style.letterStyle)
 
     private companion object {
+        const val TAG = "DynamicKeyboardView"
         const val LED_ON = 0xFF3BE36B.toInt()
         const val LED_LOCK = 0xFFFFB020.toInt()
         /** How far to slide left on Backspace before it deletes words, and how much more per word. */
@@ -1353,6 +1461,18 @@ class DynamicKeyboardView(
         const val SPACE_LEGEND_SP = 14f
         /** The least room between a key's label and its corner hint. */
         const val LEGEND_GAP_DP = 1f
+        /** The large keys layout (#387): its capitals' height as a share of the key's, at Letter size 100%. */
+        const val LARGE_LETTER_CAP_SHARE = 0.6f
+        /** The share of a large key's width its label keeps clear at each side. */
+        const val LARGE_LETTER_SIDE_MARGIN = 0.06f
+        /** The large keys layout's corner hint (the digits on its top keys), a little larger to be read. */
+        const val LARGE_HINT_LEGEND_SP = 12f
+        /** The least share of its size a large key's corner hint shrinks to beside its label. */
+        const val LARGE_MIN_HINT_SHARE = 0.55f
+        /** How far a large key's label sits below the face's centre, in its hint's sizes. */
+        const val LARGE_LABEL_DROP = 0.25f
+        /** The text size the font's capital height is measured at. */
+        const val MEASURE_PX = 100f
     }
 
     // ---------- перерисовка ----------

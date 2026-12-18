@@ -34,6 +34,7 @@ class CorrectorEvalTest {
         for (r in reports) {
             assertTrue("${r.lang}: fixed ${r.fixedPct}", r.fixedPct >= MIN_FIXED_PCT)
             assertTrue("${r.lang}: harm ${r.harmPct}", r.harmPct <= MAX_HARM_PCT)
+            assertTrue("${r.lang}: wrong ${r.wrongPct}", r.wrongPct <= MAX_WRONG_PCT.getValue(r.lang)) // #506
         }
     }
 
@@ -98,6 +99,97 @@ class CorrectorEvalTest {
                 assertEquals(evaluate(lang, Corrector.Config(), verbose = false), r)
             }
         }
+    }
+
+    /**
+     * Spelling slips (#497): common words with one letter written by its sound (a slip of the
+     * language's assets/spelling, in its direction), typed with no word before and at a sentence
+     * start, and the held-out rare words, once with the keys alone (as before #497) and once with the
+     * spelling channel. The keys' own typos are counted too: the spelling channel must leave them as
+     * they were. Hebrew has no slips.
+     */
+    @Test
+    fun `spelling slips (#497)`() {
+        for (lang in listOf("en", "ru")) {
+            val slips = TestData.spellingSlips(lang)
+            val typos = spellingSlipTypos(lang, slips)
+            val keyTypos = keyTypos(lang)
+            val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
+                .filter { it.isNotBlank() && !TestData.lexicon(lang).contains(it) }.take(SPELLING_HELDOUT)
+            val runs = listOf("keys only" to SpellingSlips.EMPTY, "spelling" to slips).map { (name, s) ->
+                val c = TestData.corrector(lang, slips = s)
+                val none = tally(c, typos, null)
+                val start = tally(c, typos, BigramModel.START)
+                val keys = tally(c, keyTypos, null)
+                val harm = heldout.count { c.correct(it).autoCorrection != null }
+                val harmStart = heldout.count { c.correct(it, BigramModel.START).autoCorrection != null }
+                println("SPELLING %s %-9s slips (%d): fixed %5.1f wrong %4.1f | at a start: fixed %5.1f wrong %4.1f | key typos (%d): fixed %5.1f wrong %4.1f | rare words changed (%d): %4.1f%%, at a start %4.1f%%".format(
+                    lang, name, typos.size, none.fixedPct, none.wrongPct, start.fixedPct, start.wrongPct,
+                    keyTypos.size, keys.fixedPct, keys.wrongPct, heldout.size, 100.0 * harm / heldout.size, 100.0 * harmStart / heldout.size))
+                SpellingRun(none, start, keys, harm, harmStart)
+            }
+            val (before, after) = runs
+            assertTrue("$lang: slips fixed ${after.none.fixedPct} vs ${before.none.fixedPct}", after.none.fixedPct >= before.none.fixedPct + MIN_SPELLING_GAIN_PCT)
+            assertTrue("$lang: slips at a start fixed ${after.start.fixedPct} vs ${before.start.fixedPct}", after.start.fixedPct >= before.start.fixedPct + MIN_SPELLING_GAIN_PCT)
+            assertEquals("$lang: the keys' typos fixed", before.keys.fixed, after.keys.fixed)
+            assertTrue("$lang: rare words changed ${after.harm} vs ${before.harm}", after.harm - before.harm <= MAX_SPELLING_HARM)
+            assertTrue("$lang: rare words changed at a start ${after.harmStart} vs ${before.harmStart}", after.harmStart - before.harmStart <= MAX_SPELLING_HARM)
+        }
+    }
+
+    private class SpellingTally(var fixed: Int = 0, var wrong: Int = 0, var total: Int = 0) {
+        val fixedPct get() = 100.0 * fixed / total
+        val wrongPct get() = 100.0 * wrong / total
+    }
+
+    private class SpellingRun(val none: SpellingTally, val start: SpellingTally, val keys: SpellingTally, val harm: Int, val harmStart: Int)
+
+    /** What [c] puts in for each typo of [typos] (typed to meant) after [previous]. */
+    private fun tally(c: Corrector, typos: List<Pair<String, String>>, previous: String?) = SpellingTally().apply {
+        for ((typed, meant) in typos) {
+            total++
+            when (c.correct(typed, previous).autoCorrection?.lowercase()) {
+                meant -> fixed++
+                null -> Unit
+                else -> wrong++
+            }
+        }
+    }
+
+    /** Common words with one letter written for another by a slip of [slips], each not a dictionary word. */
+    private fun spellingSlipTypos(lang: String, slips: SpellingSlips): List<Pair<String, String>> {
+        val lexicon = TestData.lexicon(lang)
+        val alphabet = lexicon.words().flatMapTo(HashSet()) { it.toList() }
+        val typedFor = HashMap<Char, MutableList<Char>>()
+        for (typed in alphabet.sorted()) for ((meant, _) in slips.meantFor(typed)) typedFor.getOrPut(meant) { ArrayList() } += typed
+        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 4 && w.any { it in typedFor } }
+        val rnd = Random(SEED)
+        val out = ArrayList<Pair<String, String>>()
+        while (out.size < SPELLING_SAMPLES) {
+            val meant = pool[rnd.nextInt(pool.size)]
+            val at = meant.indices.filter { meant[it] in typedFor }
+            val i = at[rnd.nextInt(at.size)]
+            val options = typedFor.getValue(meant[i])
+            val typed = meant.substring(0, i) + options[rnd.nextInt(options.size)] + meant.substring(i + 1)
+            if (!lexicon.contains(typed)) out += typed to meant
+        }
+        return out
+    }
+
+    /** Typos of the keys ([Typos], in-word errors only) of common words, each not a dictionary word. */
+    private fun keyTypos(lang: String): List<Pair<String, String>> {
+        val lexicon = TestData.lexicon(lang)
+        val geometry = TestData.geometry(lang)
+        val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 3 && w.all { it in letters } }
+        val rnd = Random(SEED)
+        val out = ArrayList<Pair<String, String>>()
+        while (out.size < SPELLING_SAMPLES) {
+            val meant = pool[rnd.nextInt(pool.size)]
+            val typed = typo(meant, pickOp(rnd, Typos.IN_WORD_WEIGHTS), geometry, letters, rnd) ?: continue
+            if (!lexicon.contains(typed)) out += typed to meant
+        }
+        return out
     }
 
     /**
@@ -292,9 +384,19 @@ class CorrectorEvalTest {
         /** Word pairs per language with a word of one letter ([oneLetterPairs], #384). */
         const val ONE_LETTER_PAIRS = 300
         const val POOL_SIZE = 20000
+        /** Typos per language in [`spelling slips (#497)`], of each kind. */
+        const val SPELLING_SAMPLES = 1500
+        /** Held-out rare words per language there. */
+        const val SPELLING_HELDOUT = 2000
+        /** Regression guards (2026-12-17): the slips fixed 6 (en) and 11% (ru) with the keys alone, over 60% with the slips. */
+        const val MIN_SPELLING_GAIN_PCT = 30.0
+        /** Rare words of [SPELLING_HELDOUT] the spelling channel may change more than the keys alone (2026-12-17: 1 to 3). */
+        const val MAX_SPELLING_HARM = 6
         // Regression guards, a few points around the tuned baseline (alpha 3, oov prior 4).
         const val MIN_FIXED_PCT = 45.0
         const val MAX_HARM_PCT = 20.0
+        /** Wrong fixes (a typo turned into another word than the meant one), per language (#506; 2026-12-17: en 4.0, ru 3.0, he 7.2). */
+        val MAX_WRONG_PCT = mapOf("en" to 6.0, "ru" to 5.0, "he" to 9.5)
         // After a word in another script fewer English typos are fixed by design (2026-12-10: 52%)
         // and far fewer rare words changed (6.0%).
         const val MIN_FIXED_OTHER_SCRIPT_PCT = 40.0
