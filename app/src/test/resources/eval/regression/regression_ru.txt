@@ -21,6 +21,7 @@ ru-ee-1 | здесь | вме | fix | все | pass | #193
 ru-lost-1 | все | нлрм | fix | норм | pass | #206
 ru-lost-2 | у | теб | fix | тебя | pass | #110, a dictionary word with its last letter lost
 ru-lost-3 | тебе | понравилс | fix | понравился | pass | #110, a dictionary word with its last letter lost
+ru-ending-1 | обычных | клпвиаьур | fix | клавиатур | pass | #576, the form of the typed length, not one with an untyped ending
 ru-start-1 | ^ | Каома | fix | Карма | pass | #247
 ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowel written by its sound
 # --- left alone, with the right word on the strip
