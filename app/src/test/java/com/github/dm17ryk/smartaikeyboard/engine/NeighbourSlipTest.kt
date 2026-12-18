@@ -112,6 +112,14 @@ class NeighbourSlipTest {
     }
 
     @Test
+    fun `a vertical slip still widens the margin without the number row`() {
+        en.useGeometry(KeyGeometry.standard(TestData.letterRows("en"), shiftKey = true, rowStretch = 1.25))
+        val top = dropped.copy(text = "ct")
+        assertEquals(lead * 2.2, en.closeMargin("cqt", top, near.copy(text = "cat")), 1e-9)
+        assertEquals(autoMargin, en.closeMargin("cqt", top, near.copy(text = "cot")), 1e-9)
+    }
+
+    @Test
     fun `a key just past the neighbour distance is no neighbour`() {
         // The nearest key to м that is farther than NEIGHBOUR_KEY_DISTANCE: the boundary itself.
         val g = TestData.geometry("ru")
@@ -246,7 +254,7 @@ class NeighbourSlipTest {
         }
         assertTrue(rows.toString(), KeyGeometry(rows, TestData.shiftKey("he")).distance('כ', 'ך')!! <= 1.0)
         val corrector = Languages.buildCorrector(
-            "he", TestData.lexicon("he"), rows, TestData.shiftKey("he"),
+            LanguageRules.HEBREW, TestData.lexicon("he"), rows, TestData.shiftKey("he"),
             bigrams = TestData.bigrams("he"), misspellings = TestData.misspellings("he"),
         )
         assertEquals("תוכל", corrector.correct("תוכ", BigramModel.START).autoCorrection)

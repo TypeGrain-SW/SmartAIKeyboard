@@ -106,6 +106,8 @@ fun keysPage(host: SettingsHost): PageContent {
     // The metal of round keys (#435): shown only while such a shape is chosen.
     val rims = RimPickers(host)
     val fonts = FontGallery(host)
+    val letters = LetterStylePicker(host)
+    val skins = SkinGallery(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
         host.update(host.style.copy(heightPct = it))
@@ -113,14 +115,25 @@ fun keysPage(host: SettingsHost): PageContent {
     val responsiveSwitch = ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
         host.update(host.style.copy(responsiveKeys = it))
     }
+    // Large keys for low vision (#386, #387): on, the large keys layout and the size preset; off, the
+    // standard layout and the sizes as they were (those the user has not changed since).
+    val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
+        host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
+    }
+    // The digit row of the layout chosen now (#387): each layout keeps its own setting.
+    val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
+        host.update(host.style.withNumberRow(it))
+    }
     val legendSlider = ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
-    /** The size settings as [s] has them: the Large keys button (#386) moves them all at once. */
+    /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
     fun showSize(s: KeyboardStyle) {
         heightSlider.setSlider(s.heightPct)
         legendSlider.setSlider(s.legendPct)
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
+        if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
+        if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
     }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
@@ -130,7 +143,29 @@ fun keysPage(host: SettingsHost): PageContent {
         hintsSwitch.isEnabled = s.cornerHints
         hintsNote.visibility = if (s.cornerHints) View.GONE else View.VISIBLE
     }
+    // A skin sets capitals and clears the case (#494): these controls follow it without saving again.
+    var syncing = false
+    val caseRow = ctx.choiceRow(KeyboardCase.entries.map { it.title }, style.case.ordinal) {
+        if (!syncing) host.update(host.style.withCase(KeyboardCase.entries[it]))
+    }
+    val capitalsSwitch = ctx.switch("Capital letters on keys", style.uppercaseLegends) {
+        if (!syncing) host.update(host.style.copy(uppercaseLegends = it))
+    }
+    fun showCaseAndCapitals(s: KeyboardStyle) {
+        syncing = true
+        try {
+            val caseId = caseRow.getChildAt(s.case.ordinal).id
+            if (caseRow.checkedButtonId != caseId) caseRow.check(caseId)
+            if (capitalsSwitch.isChecked != s.uppercaseLegends) capitalsSwitch.isChecked = s.uppercaseLegends
+        } finally {
+            syncing = false
+        }
+    }
     val root = ctx.column {
+        // A whole look in one tap (#494); the sections below change its parts.
+        addView(ctx.section(ctx.getString(R.string.skins_heading)))
+        addView(skins.view)
+
         addView(ctx.section("Key shape"))
         addView(shapeGrid)
         addView(cornerSlider)
@@ -143,7 +178,7 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Entrance animation", style.entrance) { host.update(host.style.copy(entrance = it)) })
         addView(ctx.note("When the keyboard opens, the keycaps snap onto their switches, with the key sound. A touch ends it at once."))
         addView(ctx.subheading("Keyboard case"))
-        addView(ctx.choiceRow(KeyboardCase.entries.map { it.title }, style.case.ordinal) { host.update(host.style.withCase(KeyboardCase.entries[it])) })
+        addView(caseRow)
         if (style.backdrop != Backdrop.NONE) addView(ctx.note("A case takes the place of the background behind the keys."))
 
         addView(ctx.section("Accents"))
@@ -151,9 +186,11 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
         addView(ctx.section("Size"))
-        // One tap to big keys with big letters, for poor eyesight (#386): it only moves the sliders below.
-        addView(ctx.button(ctx.getString(R.string.large_keys_button)) { host.update(host.style.withLargeKeys()) })
-        addView(ctx.note(ctx.getString(R.string.large_keys_note)))
+        // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
+        addView(lowVisionSwitch)
+        addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
+        addView(numberRowSwitch)
+        addView(ctx.note(ctx.getString(R.string.number_row_note)))
         addView(heightSlider)
         addView(responsiveSwitch)
         addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))
@@ -167,7 +204,10 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(fonts.view)
         addView(hintsSwitch)
         addView(hintsNote)
-        addView(ctx.switch("Capital letters on keys", style.uppercaseLegends) { host.update(host.style.copy(uppercaseLegends = it)) })
+        addView(capitalsSwitch)
+        // How the letters are drawn (#487): the font, or one of the styles drawn from the letters' centre lines.
+        addView(ctx.subheading(ctx.getString(R.string.letters_heading)))
+        addView(letters.view)
     }
     fun renderShapes(s: KeyboardStyle) {
         shapeGrid.removeAllViews()
@@ -184,9 +224,12 @@ fun keysPage(host: SettingsHost): PageContent {
         if (changed) renderShapes(s)
         showRoundCaps(s)
         showShapeSliders(s)
+        showCaseAndCapitals(s)
         rims.onStyle(s)
         showSize(s)
         fonts.onStyle(s)
+        letters.onStyle(s)
+        skins.onStyle(s)
         drawn = s
     }
 }

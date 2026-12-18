@@ -130,7 +130,7 @@ class DumpScrubberTest {
     fun `every field of an entrance stall is kept`() {
         val stall = EntranceAnimator.Stall(
             phase = "noFrame", keys = 36, started = false, running = false, attached = true, shown = false,
-            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, lateMs = 3L,
+            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, vsyncs = 4, lateMs = 3L, played = 7,
         )
         val fields = stall.fields().joinToString(",") { (key, value) ->
             "\"$key\":" + if (value is String) "\"$value\"" else value.toString()
@@ -508,6 +508,14 @@ class DumpScrubberTest {
         assertEquals(
             """{"t":1,"e":"word","corrected":false,"candidates":1,"lang":"en"}""",
             words("""{"t":1,"e":"word","typed":"the","context":"in","committed":"the","corrected":false,"candidates":[["the","WORD",-1,0]],"lang":"en"}"""),
+        )
+    }
+
+    @Test
+    fun `image clip allows only numeric dimensions and size`() {
+        assertEquals(
+            """{"t":1,"e":"image_clip","width":800,"height":600,"bytes":3500}""",
+            DumpScrubber.event("""{"t":1,"e":"image_clip","width":800,"height":600,"bytes":3500,"uri":"private","file":"private","content":"private"}"""),
         )
     }
 

@@ -142,6 +142,10 @@ class TypingPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_GROUP_TOOLS, true)
         set(v) = prefs.edit().putBoolean(KEY_GROUP_TOOLS, v).apply()
 
+    var separateRedo: Boolean
+        get() = prefs.getBoolean(KEY_SEPARATE_REDO, false)
+        set(v) = prefs.edit().putBoolean(KEY_SEPARATE_REDO, v).apply()
+
     /**
      * When the saved words last changed in the settings (a word removed, everything forgotten;
      * epoch ms, 0 = never). The keyboard drops what it holds in memory and reloads when it changes.
@@ -188,6 +192,7 @@ class TypingPrefs(context: Context) {
         const val KEY_CLIPBOARD = "clipboard_history"
         const val KEY_CLIPBOARD_KEEP = "clipboard_keep"
         const val KEY_GROUP_TOOLS = "group_tools"
+        const val KEY_SEPARATE_REDO = "separate_redo"
         const val KEY_INCOGNITO = "incognito"
         /** When incognito was last switched off; Restore defaults keeps it (see SettingsReset). */
         const val KEY_INCOGNITO_ENDED_AT = "incognito_ended_at"

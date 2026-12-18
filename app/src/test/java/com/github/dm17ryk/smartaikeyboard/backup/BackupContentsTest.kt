@@ -113,11 +113,35 @@ class BackupContentsTest {
     }
 
     @Test
+    fun `manual backup and device move omit pictures and old backups leave pictures alone`() {
+        val original = AppBackupStore.collect(ctx, now = 1000)
+        val move = AppBackupStore.collect(ctx, now = 1000, move = true)
+        val file = File(ctx.filesDir, "clips/example.png")
+        file.parentFile!!.mkdirs()
+        file.writeText("private image fixture")
+        try {
+            assertEquals(original, AppBackupStore.collect(ctx, now = 1000))
+            assertEquals(move, AppBackupStore.collect(ctx, now = 1000, move = true))
+            val backup = BackupFile.write(original, null)
+            AppBackupStore.restore(ctx, BackupContents.plan(BackupFile.read(backup, null, BackupContents.schema)))
+            assertEquals("private image fixture", file.readText())
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun `the round keys' corner, height, rim color and rim finish are in the backup (#434, #435)`() {
         val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
         for (k in listOf(KeyboardStyle.CORNER, KeyboardStyle.DEPTH, KeyboardStyle.RIM_COLOR, KeyboardStyle.RIM_FINISH)) {
             assertTrue(k, k in keys)
         }
+    }
+
+    @Test
+    fun `the key letters style is in the backup (#487)`() {
+        val keys = (BackupContents.files.getValue(StylePrefs.FILE) as Include).keys.keys
+        assertTrue(KeyboardStyle.LETTER_STYLE in keys)
     }
 
     @Test
@@ -426,7 +450,9 @@ class BackupContentsTest {
 
     private fun wipe() {
         BackupContents.files.keys.forEach { prefs(it).edit().clear().commit() }
-        listOf("userdict", "personal", "clipboard", BackdropPhoto.DIR).forEach { File(ctx.filesDir, it).deleteRecursively() }
+        // "clips" holds the clipboard pictures (ClipPictures.DIR).
+        listOf("userdict", "personal", "clipboard", "clips", BackdropPhoto.DIR)
+            .forEach { File(ctx.filesDir, it).deleteRecursively() }
     }
 
     private fun keyConstants(owner: Class<*>): Set<String> = owner.declaredFields

@@ -92,6 +92,18 @@
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
 
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
+    <string name="show_full_suggestions">Show full suggestions</string>
+    <string name="undo_menu_more">More editing actions</string>
+    <string name="separate_redo">Separate Redo button</string>
+    <string name="undo_menu_select_all">Select all</string>
+    <string name="undo_menu_select_word">Select word</string>
+    <string name="undo_menu_copy">Copy</string>
+    <string name="undo_menu_cut">Cut</string>
+    <string name="undo_menu_paste">Paste</string>
+    <string name="undo_menu_case">Case</string>
+    <string name="undo_menu_translate">Translate</string>
+    <string name="undo_menu_rewrite">Rewrite</string>
+    <string name="undo_menu_undo_fix">Undo the fix</string>
     <string name="toolbar_undo_desc">Undo</string>
     <string name="toolbar_undo_none_desc">Undo: nothing to undo</string>
     <string name="toolbar_redo_desc">Redo</string>
@@ -253,9 +265,12 @@
     <string name="resize_height_slider">Keyboard height</string>
     <string name="responsive_keys_switch">Responsive keys</string>
     <string name="responsive_keys_note">On: the keys grow and shrink with the keyboard\'s height; above 100% their letters and icons grow too, and on a wide screen the keys get wider. Off: they keep their size, and a taller keyboard leaves room below them; a lower one still makes them shorter. To change the height as you type, drag the dots at the left of the toolbar.</string>
-    <!-- The Size section's one-tap preset (#386) -->
-    <string name="large_keys_button">Large keys</string>
-    <string name="large_keys_note">Taller keys with bigger letters, for easier reading. It sets the height, Responsive keys and the letter size below; change them from there as you like.</string>
+    <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
+    <string name="low_vision_switch">Large keys for low vision</string>
+    <string name="low_vision_switch_note">A layout with bigger, wider keys and large letters, for easier reading: four rows of fewer keys. It sets the height, Responsive keys and the letter size below; turned off, they go back to how they were, except the ones you changed meanwhile. On a phone held upright only; turned sideways or on a tablet the usual layout stays.</string>
+    <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
+    <string name="number_row_switch">Number row</string>
+    <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
@@ -476,6 +491,52 @@
     <string name="rim_glossy">Glossy</string>
     <string name="rim_matte">Matte</string>
     <string name="rim_worn">Worn</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Key letters</string>
+    <string name="letters_note">The styles draw each letter anew from its strokes. Symbols, long-press letters and key previews keep the font.</string>
+    <string name="letters_normal">Normal</string>
+    <string name="letters_dial">Dial</string>
+    <string name="letters_blade">Blade</string>
+    <string name="letters_block">Block</string>
+    <string name="letters_circuit">Circuit</string>
+    <string name="letters_organic">Organic</string>
+    <string name="letters_rings">Glyphs</string>
+    <!-- Skins (#494): a whole look in one tap. -->
+    <string name="skins_heading">Skins</string>
+    <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
+    <string name="skins_decor">Key decorations</string>
+    <string name="skins_deck">Skin background</string>
+    <string name="skin_space_mission">Space mission</string>
+    <string name="skin_hazard_lab">Hazard lab</string>
+    <string name="skin_industrial">Industrial</string>
+    <string name="skin_holo_hud">Hologram HUD</string>
+    <string name="skin_laser">Laser</string>
+    <string name="skin_phosphor">Phosphor terminal</string>
+    <string name="skin_alien_crystal">Crystal shards</string>
+    <string name="skin_alien_glyphs">Alien glyphs</string>
+    <string name="skin_alien_membrane">Bio-membrane</string>
+    <string name="skin_smoked_amber">Smoked glass</string>
+    <string name="skin_pink_crystal">Pink crystal</string>
+    <string name="skin_teal_jelly">Teal jelly</string>
+    <string name="skin_sweet_candy">Candy pink</string>
+    <string name="skin_sweet_mix">Bubblegum mix</string>
+    <string name="skin_sweet_glow">Pink glow night</string>
+    <string name="skin_honey_light">Honeycomb light</string>
+    <string name="skin_honey_dark">Honeycomb dark</string>
+    <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_calligraphy">Calligraphy</string>
+    <string name="skin_parchment">Parchment</string>
+    <string name="skin_carved_stone">Carved stone</string>
+    <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
+    <string name="skin_caption_shift">SHIFT</string>
+    <string name="skin_caption_symbols">SYM</string>
+    <!-- Typewriter skins (#112) and bubble skins (#122). -->
+    <string name="skin_tw_mint_chrome">Mint and chrome</string>
+    <string name="skin_tw_vintage">Walnut and brass</string>
+    <string name="skin_tw_black_chrome">Black chrome</string>
+    <string name="skin_bubble_pastel">Pastel bubbles</string>
+    <string name="skin_bubble_soap">Soap bubbles</string>
+    <string name="skin_bubble_sculpted">Sculpted rows</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>
@@ -502,4 +563,8 @@
     <string name="move_in_already">This Typegrain already took the old app\'s words and settings, so they were not copied over again.</string>
     <string name="move_in_has_words">This Typegrain already has words of its own, so the old app\'s words were not copied over them. To move them anyway, clear this app\'s storage in Android\'s settings, then tap Move now in the old app.</string>
     <string name="move_remove_old">Now remove the old Typegrain: tap OK.</string>
+    <string name="clip_picture_desc">Picture, %1$d by %2$d</string>
+    <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
+    <string name="clip_picture_copy">Copy picture</string>
+    <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
 </resources>

@@ -45,6 +45,8 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
 import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
@@ -183,10 +185,10 @@ enum class SettingsScreen(
     /** Typing's Currency key with € kept (#41): the row of signs to pick from. */
     TYPING_CURRENCY_ONE("typing_currency_one", SettingsPage.TYPING, atRes = R.string.currency_key_section, currencyKey = "€"),
     /**
-     * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
-     * height slider with Responsive keys under it (#25).
+     * Keys & look's Size section, with the live keyboard: the Large keys for low vision and Number row
+     * switches (#386, #387), then the Keyboard height slider with Responsive keys under it (#25).
      */
-    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
     /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
@@ -199,6 +201,10 @@ enum class SettingsScreen(
         "keys_round", SettingsPage.KEYS, at = "REALISM",
         style = KeyboardStyle(shape = KeyShape.ANTIQUE, cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN),
     ),
+    /** Keys & look's Key letters (#487): the six letter styles as cards, Dial picked, with the live keyboard. */
+    KEYS_LETTERS("keys_letters", SettingsPage.KEYS, atRes = R.string.letters_heading, style = KeyboardStyle(letterStyle = LetterStyle.DIAL)),
+    /** Keys & look's Skins (#494): the cards, Space mission worn, and its decorations and background switches. */
+    KEYS_SKINS("keys_skins", SettingsPage.KEYS, atRes = R.string.skins_heading, style = KeyboardStyle().withSkin(Skins.byId("space_mission")!!)),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -458,10 +464,14 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Typing's Currency key (#41): Automatic on the phone, light, dark and Hebrew; one sign kept, light and Hebrew.
             val currency = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY, Device.PHONE, it) } +
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY_ONE, Device.PHONE, it) }
-            // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
-            val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look's low vision and number row switches (#387): the phone, light, dark and Hebrew.
+            val size = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
+            // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
+            val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
+            // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
+            val skins = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SKINS, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
             // About of a build Obtainium installed (#457): the phone, light, dark and Hebrew, whose line is translated.
@@ -487,7 +497,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.MOVE_CARD,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE,
             )
             // Backup and restore (#58): the phone, light, dark and Hebrew.
@@ -496,7 +506,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + logsSent + homeDebug + neverSuggest + currency + move
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move
         }
     }
 }

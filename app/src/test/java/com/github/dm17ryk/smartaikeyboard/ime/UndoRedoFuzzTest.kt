@@ -19,7 +19,9 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -701,6 +703,7 @@ class UndoRedoFuzzTest {
 
     private fun start(corrects: Boolean) {
         applyScreen(Device.PHONE, Look.LIGHT)
+        TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = true
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start("en")
         service = keyboard.service

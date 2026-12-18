@@ -62,6 +62,12 @@ object Distribution {
      */
     fun onSettingsResumed(activity: Activity) = AppMove.onSettingsResumed(activity)
 
+    /**
+     * Whether the new app's round of log consents after the move (#474) is still to come or under way: a
+     * page leaves its own consent prompt to it then, and [after] runs once the round ends.
+     */
+    fun moveAsksConsents(activity: Activity, after: () -> Unit = {}): Boolean = AppMove.asksConsents(activity, after)
+
     /** Settings got an activity's answer: in the bridge, the new app's to the hand-over (#456). */
     fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) {
         AppMove.onActivityResult(activity.applicationContext, requestCode, resultCode)

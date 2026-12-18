@@ -1,6 +1,18 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapSculpt
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
+
+/** The size settings Large keys for low vision replaces (#387), as they were before it was turned on. */
+data class SizeBefore(val heightPct: Int, val responsiveKeys: Boolean, val legendPct: Int)
 
 /**
  * Everything the user can set about how the keyboard looks and feels. Pure data: [toMap] and
@@ -21,6 +33,18 @@ data class KeyboardStyle(
     val responsiveKeys: Boolean = true,
     /** Letter size, percent of the default. */
     val legendPct: Int = 100,
+    /**
+     * Large keys for low vision (#386, #387): the large keys layout, the letters in four rows of fewer,
+     * wider keys, only where its keys keep their shape (a phone upright); turned on with the size preset
+     * ([withLargeKeys]) and off with the sizes given back ([withoutLargeKeys]).
+     */
+    val largeKeysLayout: Boolean = false,
+    /** The Number row setting on the standard layout (#387): off, the digits are on the top keys' long press and corners. */
+    val numberRow: Boolean = true,
+    /** The Number row setting on the large keys layout (#387): on, the digit row is above its four rows of letters. */
+    val largeNumberRow: Boolean = false,
+    /** The size settings as they were when [largeKeysLayout] was turned on, given back when it is turned off. */
+    val sizeBeforeLargeKeys: SizeBefore? = null,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -108,6 +132,18 @@ data class KeyboardStyle(
     val rimColor: RimColor = RimColor.THEME,
     /** How that metal is finished (#435); [RimFinish.THEME] keeps the polish round keys always had. */
     val rimFinish: RimFinish = RimFinish.THEME,
+    /** How the letters on the keys are drawn (#487); [LetterStyle.NORMAL] is the legend [font]. */
+    val letterStyle: LetterStyle = LetterStyle.NORMAL,
+    /** The skin last chosen (#494, [Skin.id]); empty for none. Its parts are the fields below and the others it set. */
+    val skin: String = "",
+    /** The keys' outline (#494); [KeyOutline.ROUNDED] is the [shape]'s own rounded rectangle. */
+    val outline: KeyOutline = KeyOutline.ROUNDED,
+    /** The [skin]'s decorations and cap effects on the keys (#494); [KeyEffects.NONE] when turned off. */
+    val effects: KeyEffects = KeyEffects.NONE,
+    /** The [skin]'s deck behind the keys (#494); null draws the theme's plain deck color. */
+    val deck: DeckLook? = null,
+    /** Slanted legends, as a skin's font may ask (#494). */
+    val legendItalic: Boolean = false,
 ) {
     /**
      * The corner as a share of the shorter key side (0.5 is fully round), after the user's setting. Round
@@ -151,16 +187,53 @@ data class KeyboardStyle(
     fun shown(systemNight: Boolean): KeyboardStyle = copy(theme = ThemeModes.resolve(theme, themeMode, systemNight))
 
     /** This style with another key [shape], drawn as that shape is designed: the corner and depth settings reset. */
-    fun withShape(shape: KeyShape) = copy(shape = shape, cornerPct = OWN, depthPct = OWN)
+    fun withShape(shape: KeyShape) = copy(shape = shape, cornerPct = OWN, depthPct = OWN, outline = KeyOutline.ROUNDED)
 
     /**
      * A keycap of this style in [palette]: its shape, corner, height, mechanical body, metal and spring, as
-     * the keyboard draws its keys, and the panels their ABC key (#462).
+     * the keyboard draws its keys, and the panels their ABC key (#462). [role] and [seed] (which key it is)
+     * give it the skin's outline, effects and decorations for that kind of key (#494); [spot] (where it is,
+     * on a page of [rows] rows) its row's sculpted cap and a mark on a chosen key, and [text] a caption's words.
      */
-    fun keycap(palette: KeyPalette, density: Float): KeycapDrawable = KeycapDrawable(
+    fun keycap(
+        palette: KeyPalette,
+        density: Float,
+        role: KeyRole = KeyRole.LETTER,
+        seed: Int = 0,
+        spot: KeySpot? = null,
+        rows: Int = 0,
+        text: ((Int) -> String)? = null,
+    ): KeycapDrawable = KeycapDrawable(
         palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
         cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
+        look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
     )
+
+    /**
+     * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its
+     * height (a 3D height set by the user draws the shape's plain cap). Null otherwise.
+     */
+    val sculpt: CapSculpt?
+        get() = chosenSkin?.takeIf { depthPct == OWN && it.shape == shape && wears(it) }?.sculpt
+
+    /**
+     * This style in [skin] (#494): its theme, shape, corner, outline, effects, deck, font and letter style,
+     * all at once. A skin draws its own deck, so the case and the background go; the rim follows the theme.
+     */
+    fun withSkin(skin: Skin): KeyboardStyle = withShape(skin.shape).copy(
+        cornerPct = skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN,
+        theme = skin.theme, skin = skin.id, outline = skin.outline, effects = skin.effects, deck = skin.deck,
+        font = skin.font.font, legendWeight = skin.font.weight, legendItalic = skin.font.italic,
+        uppercaseLegends = skin.font.uppercase, letterStyle = skin.letterStyle,
+        case = KeyboardCase.NONE, backdrop = Backdrop.NONE, rimColor = RimColor.THEME, rimFinish = RimFinish.THEME,
+    )
+
+    /** The chosen skin (#494); null for none. */
+    val chosenSkin: Skin? get() = Skins.byId(skin)
+
+    /** Whether [skin] is the one in use: chosen, and its theme still on. */
+    fun wears(skin: Skin): Boolean = this.skin == skin.id && theme.id == skin.theme.id
 
     /**
      * This style with [theme]; a theme with a [KeyboardTheme.skin] also brings its key shape, font and
@@ -181,21 +254,53 @@ data class KeyboardStyle(
      */
     fun withBackdrop(b: Backdrop): KeyboardStyle = when {
         b == Backdrop.NONE -> copy(backdrop = b, theme = if (theme.id.startsWith(BackdropKeys.PREFIX)) Themes.GRAPHITE else theme)
-        b == Backdrop.PHOTO -> copy(backdrop = b, case = KeyboardCase.NONE, theme = BackdropKeys.forPhoto(photoTint, photoDimPct))
-        else -> copy(backdrop = b, case = KeyboardCase.NONE, theme = BackdropKeys.forBackdrop(b))
+        // A background replaces a skin's deck too (#494).
+        b == Backdrop.PHOTO -> copy(backdrop = b, case = KeyboardCase.NONE, deck = null, theme = BackdropKeys.forPhoto(photoTint, photoDimPct))
+        else -> copy(backdrop = b, case = KeyboardCase.NONE, deck = null, theme = BackdropKeys.forBackdrop(b))
     }
 
     /**
-     * This style with large keys and letters, for poor eyesight (#386): the Size page's one-tap preset.
-     * It only sets the height, responsive keys and the Letter size, as their own settings would; the
-     * letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * This style with Large keys for low vision turned on (#386, #387): the large keys layout, and the
+     * height, responsive keys and the Letter size of the preset, as their own settings would set them;
+     * the letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * The sizes it replaces are kept for [withoutLargeKeys]. Already on, the style stays as it is.
      */
-    fun withLargeKeys(): KeyboardStyle =
-        copy(heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT)
+    fun withLargeKeys(): KeyboardStyle = if (largeKeysLayout) this else copy(
+        sizeBeforeLargeKeys = SizeBefore(heightPct, responsiveKeys, legendPct),
+        heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true,
+    )
 
-    /** This style with the case [c]; a case replaces the background. */
-    fun withCase(c: KeyboardCase): KeyboardStyle =
-        if (c == KeyboardCase.NONE || backdrop == Backdrop.NONE) copy(case = c) else withBackdrop(Backdrop.NONE).copy(case = c)
+    /**
+     * This style with Large keys for low vision turned off: the standard layout, and each size setting as
+     * it was before [withLargeKeys], unless the user has changed it since (then it stays as they set it).
+     * Already off, the style stays as it is.
+     */
+    fun withoutLargeKeys(): KeyboardStyle {
+        if (!largeKeysLayout) return this
+        val before = sizeBeforeLargeKeys
+        return copy(
+            largeKeysLayout = false, sizeBeforeLargeKeys = null,
+            heightPct = if (before != null && heightPct == LARGE_KEYS_HEIGHT_PCT) before.heightPct else heightPct,
+            responsiveKeys = if (before != null && responsiveKeys) before.responsiveKeys else responsiveKeys,
+            legendPct = if (before != null && legendPct == LARGE_KEYS_LEGEND_PCT) before.legendPct else legendPct,
+        )
+    }
+
+    /** The Number row setting of the layout chosen now ([largeKeysLayout] or the standard one), as its switch shows it. */
+    val numberRowSetting: Boolean get() = if (largeKeysLayout) largeNumberRow else numberRow
+
+    /** This style with the Number row setting of the layout chosen now set to [on]; the other layout keeps its own. */
+    fun withNumberRow(on: Boolean): KeyboardStyle = if (largeKeysLayout) copy(largeNumberRow = on) else copy(numberRow = on)
+
+    /** Whether the digit row is shown on the letter page drawn now: the large keys layout's ([large]) or the standard one's. */
+    fun numberRowShown(large: Boolean): Boolean = if (large) largeNumberRow else numberRow
+
+    /** This style with the case [c]; a case replaces the background and a skin's deck (#494). */
+    fun withCase(c: KeyboardCase): KeyboardStyle = when {
+        c == KeyboardCase.NONE -> copy(case = c)
+        backdrop == Backdrop.NONE -> copy(case = c, deck = null)
+        else -> withBackdrop(Backdrop.NONE).copy(case = c)
+    }
 
     /**
      * This style with the photo dimmed by [dimPct]; keys that match the photo follow, so their
@@ -217,6 +322,13 @@ data class KeyboardStyle(
         HEIGHT to heightPct.toString(),
         RESPONSIVE_KEYS to responsiveKeys.toString(),
         LEGEND to legendPct.toString(),
+        LARGE_KEYS_LAYOUT to largeKeysLayout.toString(),
+        NUMBER_ROW to numberRow.toString(),
+        LARGE_NUMBER_ROW to largeNumberRow.toString(),
+        // Empty when there is nothing to give back, so a value kept from before does not linger.
+        BEFORE_HEIGHT to (sizeBeforeLargeKeys?.heightPct?.toString() ?: ""),
+        BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
+        BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -258,6 +370,13 @@ data class KeyboardStyle(
         THEME_MODE to themeMode.name,
         RIM_COLOR to rimColor.name,
         RIM_FINISH to rimFinish.name,
+        LETTER_STYLE to letterStyle.name,
+        SKIN to skin,
+        OUTLINE to outline.name,
+        // A skin's effects and deck are its own: stored as on or off, and taken from the skin when read.
+        SKIN_EFFECTS to (!effects.isEmpty).toString(),
+        SKIN_DECK to (deck != null).toString(),
+        ITALIC to legendItalic.toString(),
     ) + lighting.toMap()
 
     /** Vibration strength for a key press: the space bar may have its own. */
@@ -277,6 +396,12 @@ data class KeyboardStyle(
         const val HEIGHT = "height_pct"
         const val RESPONSIVE_KEYS = "responsive_keys"
         const val LEGEND = "legend_pct"
+        const val LARGE_KEYS_LAYOUT = "large_keys_layout"
+        const val NUMBER_ROW = "number_row"
+        const val LARGE_NUMBER_ROW = "large_number_row"
+        const val BEFORE_HEIGHT = "large_keys_before_height"
+        const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
+        const val BEFORE_LEGEND = "large_keys_before_legend"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -318,6 +443,12 @@ data class KeyboardStyle(
         const val THEME_MODE = "theme_mode"
         const val RIM_COLOR = "rim_color"
         const val RIM_FINISH = "rim_finish"
+        const val LETTER_STYLE = "letter_style"
+        const val SKIN = "skin"
+        const val OUTLINE = "key_outline"
+        const val SKIN_EFFECTS = "skin_effects"
+        const val SKIN_DECK = "skin_deck"
+        const val ITALIC = "legend_italic"
 
         /** [cornerPct] and [depthPct]: follow the key shape. */
         const val OWN = -1
@@ -371,12 +502,22 @@ data class KeyboardStyle(
             val font = LegendFont.byName(m[FONT])
             val tint = m[PHOTO_TINT]?.toLongOrNull(16)?.toInt()?.or(0xFF shl 24) ?: DEFAULT_TINT
             val dim = int(PHOTO_DIM, PHOTO_DIM_RANGE, d.photoDimPct)
+            val skin = Skins.byId(m[SKIN])
             return KeyboardStyle(
                 theme = BackdropKeys.byId(m[THEME], tint, dim) ?: Themes.byId(m[THEME]),
                 shape = KeyShape.byName(m[SHAPE]),
                 heightPct = int(HEIGHT, HEIGHT_RANGE, d.heightPct),
                 responsiveKeys = bool(RESPONSIVE_KEYS, d.responsiveKeys),
                 legendPct = int(LEGEND, LEGEND_RANGE, d.legendPct),
+                largeKeysLayout = bool(LARGE_KEYS_LAYOUT, d.largeKeysLayout),
+                numberRow = bool(NUMBER_ROW, d.numberRow),
+                largeNumberRow = bool(LARGE_NUMBER_ROW, d.largeNumberRow),
+                sizeBeforeLargeKeys = run {
+                    val height = m[BEFORE_HEIGHT]?.toIntOrNull()?.coerceIn(HEIGHT_RANGE)
+                    val responsive = m[BEFORE_RESPONSIVE]?.toBooleanStrictOrNull()
+                    val legend = m[BEFORE_LEGEND]?.toIntOrNull()?.coerceIn(LEGEND_RANGE)
+                    if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
+                },
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),
@@ -422,6 +563,13 @@ data class KeyboardStyle(
                 // Saved before #435: the theme's own rim, as round keys always had.
                 rimColor = RimColor.byName(m[RIM_COLOR]),
                 rimFinish = RimFinish.byName(m[RIM_FINISH]),
+                letterStyle = LetterStyle.byName(m[LETTER_STYLE]),
+                // An unknown skin (saved by a newer version) is none: no effects, no deck.
+                skin = skin?.id ?: "",
+                outline = KeyOutline.byName(m[OUTLINE]),
+                effects = if (skin != null && bool(SKIN_EFFECTS, false)) skin.effects else KeyEffects.NONE,
+                deck = if (skin != null && bool(SKIN_DECK, false)) skin.deck else null,
+                legendItalic = bool(ITALIC, d.legendItalic),
             )
         }
 

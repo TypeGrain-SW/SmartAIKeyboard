@@ -44,6 +44,18 @@ class LearningSourcesTest {
     ) = learner.onCommitted(CommittedWord(typed, committed, corrected, touches = null, picked = picked, pickLearned = pickLearned))
 
     @Test
+    fun `picking a word choice or expanding one letter does not teach a typo (#502)`() {
+        commit("Но", "не", picked = true)
+        commit("е", "не", picked = true)
+        learner.finish("не не")
+        val model = ru.personal!!
+        assertTrue(model.fixesOf("но").isEmpty())
+        assertTrue(model.fixesOf("е").isEmpty())
+        assertEquals(2.0, model.wordCount("не"), 0.0)
+        assertEquals(0.0, model.boldness, 0.0)
+    }
+
+    @Test
     fun `a word typed often is learned as typed often`() {
         repeat(3) {
             commit("зюзяка")

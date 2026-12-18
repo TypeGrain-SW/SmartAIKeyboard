@@ -1,0 +1,51 @@
+# Phone regression set, ru. Format and rules: RegressionSet.kt (#506).
+# Single words and typo/target pairs only; never message text.
+# version: 1
+# max-wrong: 3
+#
+# id | previous | typed | action | target | status | source
+# previous: - none, ^ sentence start, else the word before. merge: typed is "left+right".
+# action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
+# status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
+#
+# --- fixes that must stay fixed
+ru-basic-1 | - | привкт | fix | привет | pass | synthetic
+ru-basic-2 | - | пожлуйста | fix | пожалуйста | pass | synthetic
+ru-basic-3 | - | спассибо | fix | спасибо | pass | synthetic
+ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
+ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
+ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
+ru-phone-2 | - | еально | fix | реально | pass | phone session 2026-12-08
+ru-phone-3 | - | можн | fix | можно | pass | phone session 2026-12-08
+ru-ee-1 | здесь | вме | fix | все | pass | #193
+ru-lost-1 | все | нлрм | fix | норм | pass | #206
+ru-start-1 | ^ | Каома | fix | Карма | pass | #247
+ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowel written by its sound
+# --- left alone, with the right word on the strip
+ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
+# --- clean and rare valid words stay as typed
+ru-keep-1 | - | мама | keep | - | pass | dictionary word
+ru-keep-2 | - | ты | keep | - | pass | dictionary word
+ru-keep-3 | - | то | keep | - | pass | dictionary word
+ru-keep-4 | не | коччит | keep | - | pass | phone session 2026-12-08, too far from any word
+ru-rare-1 | - | аварийка | keep | - | pass | heldout_ru
+ru-rare-2 | - | автофокус | keep | - | pass | heldout_ru
+ru-rare-3 | - | айсберге | keep | - | pass | heldout_ru
+ru-rare-4 | - | активистам | keep | - | pass | heldout_ru
+ru-rare-5 | - | алмазными | keep | - | pass | heldout_ru
+# --- glued and split words
+ru-split-1 | - | нехватало | fix | не хватало | pass | #503, a good split
+ru-split-2 | - | долбоебиз | keep | - | pass | #503, an unknown word that ends in a short word
+ru-merge-1 | - | в+егда | merge | всегда | pass | #499
+ru-merge-2 | - | о+крытия | merge | открытия | pass | #499
+ru-merge-3 | - | шр+фты | merge | шрифты | pass | #499
+ru-merge-4 | - | ан+мауия | merge | анимация | pass | #499, a space for a letter and one more slip
+ru-merge-5 | - | пол+зрвптеля | merge | пользователя | pass | #499, a space for a letter and two more slips
+# --- known gaps, each with its issue
+ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
+ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
+ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
+ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
+ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
+ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
+ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+
 /**
  * Colors of one kind of key: the top surface, the side (skirt) under it and the legend.
  *
@@ -48,8 +51,18 @@ data class KeyboardTheme(
     /** Rim and wall of rimmed keycaps (see [KeyShape.rimmed]). */
     val metal: Metal = Metal.CHROME,
     /** Key shape, font and case the theme is designed for; null leaves the user's own. */
-    val skin: Skin? = null,
+    val skin: ThemeSkin? = null,
+    /**
+     * A skin's own colors for some kinds of key (#494), over [letter], [function] and [accent]; empty for
+     * every built-in theme, which draws each kind as before.
+     */
+    val roles: Map<KeyRole, KeyPalette> = emptyMap(),
+    /** The lines between the suggestions (#494); 0 draws them in the letters' side color, as every built-in theme. */
+    val stripDivider: Int = 0,
 ) {
+    /** The palette of a key of [role] that would otherwise be drawn in [default]. */
+    fun paletteFor(role: KeyRole, default: KeyPalette): KeyPalette = roles[role] ?: default
+
     enum class Spread {
         /** One palette per row, repeating. */
         ROWS,
@@ -57,6 +70,8 @@ data class KeyboardTheme(
         STRIPES,
         /** Colors flow smoothly from the left edge to the right edge. */
         GRADIENT,
+        /** Each key picks one by its place, so the colors look scattered: a jar of mixed sweets (#494). */
+        SCATTER,
     }
 
     /** Palette of a letter key in row [row] whose center is at [x] (0 = left edge, 1 = right edge). */
@@ -75,7 +90,19 @@ data class KeyboardTheme(
                 val top = ThemeColors.mix(a.top, b.top, t)
                 KeyPalette(top, ThemeColors.mix(a.side, b.side, t), ThemeColors.legendOn(top, ThemeColors.mix(a.legend, b.legend, t)))
             }
+            Spread.SCATTER -> {
+                // The same key always gets the same color; its neighbours mostly another.
+                val h = (row * SCATTER_ROW + (x.coerceIn(0f, 1f) * SCATTER_STEPS).toInt() * SCATTER_COL) and 0x7FFFFFFF
+                letters[h % n]
+            }
         }
+    }
+
+    private companion object {
+        const val SCATTER_ROW = 7
+        const val SCATTER_COL = 5
+        /** Places across a row told apart: more than any row has keys. */
+        const val SCATTER_STEPS = 40
     }
 
     /** Corner-symbol color for a key drawn with [palette]. */
@@ -155,5 +182,6 @@ object Themes {
     val COLLECTIONS: List<Pair<String, List<KeyboardTheme>>> =
         ALL.groupBy { it.collection }.toList()
 
-    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: GRAPHITE
+    /** The theme [id]: a gallery theme, a skin's own theme (#494), or Graphite. */
+    fun byId(id: String?): KeyboardTheme = ALL.firstOrNull { it.id == id } ?: Skins.themeById(id) ?: GRAPHITE
 }

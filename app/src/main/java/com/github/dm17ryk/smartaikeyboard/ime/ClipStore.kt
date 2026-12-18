@@ -1,14 +1,18 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The clipboard history (#22) on the phone: one list for the whole app (the keyboard and the settings
@@ -23,9 +27,26 @@ object ClipStore {
 
     private var book: ClipBook? = null
     private val saver = Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-save").apply { isDaemon = true } }
+    /** Its own thread: a slow or stuck provider must not hold up history saves, deletes and previews. */
+    private val capturer =
+        Executors.newSingleThreadExecutor { r -> Thread(r, "clipboard-picture").apply { isDaemon = true } }
+
+    /**
+     * Deletes [file] now, or once an app that got it has had [ClipPictures.GRACE_MS] to read it. The
+     * check reads the hand-out mark, so it runs on the background thread too.
+     */
+    private fun deleteWhenFree(file: File, delete: () -> Unit) {
+        saver.execute {
+            val left = ClipPictures.graceLeft(file)
+            if (left == 0L) delete() else main.postDelayed({ deleteWhenFree(file, delete) }, left)
+        }
+    }
+
+    /** The copies whose failed read was given its one more try ([capture]); main thread only. */
+    private val retried = HashSet<Long>()
 
     private fun book(context: Context): ClipBook = book ?: ClipBook(
-        FileStorage(AtomicFile(File(File(context.applicationContext.filesDir, DIR), FILE))),
+        FileStorage(context.applicationContext),
         // Never the clipboard text: only that the file could not be read.
         onReadError = { e -> Log.w(TAG, "clipboard history not read; trying again next time", e) },
     ).also { book = it }
@@ -63,6 +84,9 @@ object ClipStore {
     /** How long a failed read ahead of time waits before it is tried again ([preload]). */
     private const val RETRY_MS = 30_000L
 
+    /** File times may be rounded to a few seconds: a sweep leaves alone what is this close to its start. */
+    private const val MTIME_SLACK_MS = 3_000L
+
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     fun items(context: Context): List<ClipItem> = book(context).items()
@@ -86,11 +110,113 @@ object ClipStore {
     /** See [ClipBook.dismiss]. */
     fun dismiss(context: Context, key: String?) = book(context).dismiss(key)
 
-    /** See [ClipBook.forget]. */
-    fun forget(context: Context) = book(context).forget()
+    private var generation = 0
+
+    /** Clear also cancels pictures whose stream was still being copied. */
+    fun clear(context: Context) {
+        generation++
+        book(context).update(ClipHistory::clear)
+    }
+
+    fun forget(context: Context) {
+        generation++
+        book(context).forget()
+    }
+
+    /** Mark before dispatch so opening the keyboard twice never opens the same stream twice. */
+    internal fun capture(context: Context, uri: Uri, at: Long, keepable: Boolean, ready: (ClipImage) -> Unit) {
+        val app = context.applicationContext
+        val book = book(app)
+        if (!book.markPicture(at) || !keepable) return
+        val started = generation
+        // Until its result is in the history (or dropped), a sweep must not take this capture's files.
+        val id = ClipPictures.newId()
+        settling.add(id)
+        capturer.execute {
+            // A read that failed for a passing reason is tried once more, the next time the keyboard opens:
+            // a source that stays broken (its grant gone) must not be opened on every open. Not after a
+            // Clear or Forget: the picture the user cleared must not come back.
+            val image = try {
+                ClipPictures.capture(app, uri, at, id, failed = {
+                    main.post { if (generation == started && retried.add(at)) book.unmarkPicture(at) }
+                })
+            } catch (e: Throwable) {
+                settling.remove(id) // its copy is deleted already
+                throw e
+            }
+            if (image == null) {
+                settling.remove(id)
+                return@execute
+            }
+            main.post {
+                try {
+                    if (generation == started) book.update { ClipHistory.add(it, image) }
+                    if (book.items().any { it.image == image }) ready(image)
+                    else saver.execute { ClipPictures.delete(app, image) }
+                } finally {
+                    // Through the save thread: a sweep queued before this add still sees the picture as
+                    // settling; one asked for after it finds the picture in the history it was given.
+                    saver.execute { settling.remove(id) }
+                }
+            }
+        }
+    }
+
+    /**
+     * The pictures whose capture has not settled in the history yet. A sweep leaves their files alone;
+     * a stuck provider holds back only its own copy.
+     */
+    @VisibleForTesting
+    internal val settling: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Waits until the save thread has run everything queued so far, twice for work it queues itself. */
+    @VisibleForTesting
+    internal fun drainSaves() = repeat(2) { saver.submit {}.get() }
+
+    /** Gives [show] the preview of [image], or null when it cannot be read now. */
+    internal fun preview(context: Context, image: ClipImage, show: (Bitmap?) -> Unit) {
+        val app = context.applicationContext
+        val cached = ClipPictures.cached(image)
+        if (cached != null) show(cached) else saver.execute {
+            val bitmap = ClipPictures.preview(app, image)
+            main.post { show(bitmap) }
+        }
+    }
 
     /** The history file; writes and the delete run in order on one background thread. */
-    private class FileStorage(private val file: AtomicFile) : ClipStorage {
+    private class FileStorage(private val app: Context) : ClipStorage {
+        private val file = AtomicFile(File(File(app.filesDir, DIR), FILE))
+        private val pictures = File(app.filesDir, ClipPictures.DIR)
+
+        override fun exists(image: ClipImage) = ClipPictures.file(app, image).length() == image.bytes
+
+        override fun remove(image: ClipImage) =
+            deleteWhenFree(ClipPictures.file(app, image)) { ClipPictures.delete(app, image) }
+
+        // Run once after loading, before the first import, to clean up an interrupted copy or save.
+        // Also run after the history is turned off; a picture just handed to an app is then kept a while.
+        // Only files from before the sweep was asked for are left over: a picture being copied now, or
+        // copied but not yet in the history, is newer, and its capture keeps or deletes it itself.
+        override fun sweep(images: List<ClipImage>) {
+            val asked = System.currentTimeMillis() - MTIME_SLACK_MS
+            saver.execute {
+                val kept = images.map { it.filename }.toSet()
+                pictures.listFiles()?.forEach { file ->
+                    val picture = file.name.removeSuffix(ClipPictures.HANDED_OUT)
+                    if (picture in kept || file.lastModified() >= asked) return@forEach
+                    // A capture started before a late sweep (its first load failed) may still be copying:
+                    // its files can be older than [asked].
+                    if (ClipPictures.idOf(file) in settling) return@forEach
+                    if (picture != file.name) {
+                        // A hand-out mark: it goes by itself once its grace is over.
+                        ClipPictures.graceLeft(File(pictures, picture))
+                        return@forEach
+                    }
+                    deleteWhenFree(file) { file.delete() }
+                }
+            }
+        }
+
         override fun read(): String? = try {
             String(file.readFully(), Charsets.UTF_8)
         } catch (e: FileNotFoundException) {
@@ -114,7 +240,10 @@ object ClipStore {
             }
         }
 
-        override fun delete() = saver.execute { file.delete() }
+        override fun delete() {
+            saver.execute { file.delete() }
+            sweep(emptyList())
+        }
     }
 }
 
@@ -124,6 +253,9 @@ interface ClipStorage {
     fun read(): String?
     fun write(text: String)
     fun delete()
+    fun exists(image: ClipImage): Boolean = true
+    fun remove(image: ClipImage) {}
+    fun sweep(images: List<ClipImage>) {}
 }
 
 /**
@@ -140,6 +272,31 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
      * in an ordinary field. Older phones save no key at all ([ClipHistory.action]).
      */
     private var lastSeen: String? = null
+    private var pictureSeen: Long? = null
+
+    /** Independent of the text key because one primary clip can carry both. */
+    fun markPicture(at: Long): Boolean {
+        var fresh = false
+        edit {
+            fresh = pictureSeen != at
+            pictureSeen = at
+            fresh
+        }
+        return fresh
+    }
+
+    /** Forgets the picture copied at [at] after its read failed, so it can be tried again ([markPicture]). */
+    fun unmarkPicture(at: Long) = edit {
+        if (pictureSeen != at) return@edit false
+        pictureSeen = null
+        true
+    }
+
+    private fun replace(next: List<ClipItem>) {
+        val kept = next.mapNotNull { it.image }.toSet()
+        items.mapNotNull { it.image }.filterNot { it in kept }.forEach(storage::remove)
+        items = next
+    }
     /**
      * The copy whose card the user deleted or cleared, or that was pasted from the toolbar chip or its
      * card (#405), in the same form as [lastSeen] (its time and length, never its text), so the chip
@@ -178,7 +335,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
             lastSeen = key // null drops a key an earlier build saved; those phones never read it
             val next = ClipHistory.add(items, text, at)
             added = next != items
-            items = next
+            replace(next)
             true
         }
         return added
@@ -195,7 +352,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
     fun update(change: (List<ClipItem>) -> List<ClipItem>) = edit {
         val next = change(items)
         if (next == items) return@edit false
-        items = next
+        replace(next)
         true
     }
 
@@ -204,7 +361,8 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
      * file (the history was turned off).
      */
     fun forget() {
-        items = emptyList()
+        replace(emptyList())
+        pictureSeen = null
         lastSeen = null
         dismissed = null
         unsaved.clear()
@@ -220,7 +378,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
         load()
         val next = ClipHistory.prune(items, now, keepMs)
         if (next == items) return
-        items = next
+        replace(next)
         save()
     }
 
@@ -277,6 +435,7 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
         items = emptyList()
         lastSeen = null
         dismissed = null
+        var missingPicture = false
         if (saved != null) {
             val lines = saved.split('\n', limit = 3)
             if (lines[0].startsWith(SEEN)) {
@@ -285,13 +444,16 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
                 val second = lines.getOrNull(1)
                 if (second != null && second.startsWith(DISMISSED)) dismissed = second.drop(1).ifEmpty { null }
             }
-            items = ClipHistory.decode(saved)
+            pictureSeen = saved.lineSequence().firstOrNull { it.startsWith(PICTURE) }?.drop(1)?.toLongOrNull()
+            val decoded = ClipHistory.decode(saved)
+            items = decoded.filter { it.image == null || storage.exists(it.image) }
+            missingPicture = items.size != decoded.size
         }
-        if (unsaved.isEmpty()) return
         val changes = unsaved.toList()
         unsaved.clear()
         changes.forEach { it() }
-        save()
+        storage.sweep(items.mapNotNull { it.image })
+        if (changes.isNotEmpty() || missingPicture) save()
     }
 
     /**
@@ -305,12 +467,14 @@ class ClipBook(val storage: ClipStorage, private val onReadError: (IOException) 
     private fun save() {
         if (!loaded) return
         val header = "$SEEN${lastSeen.orEmpty()}\n" + dismissed?.let { "$DISMISSED$it\n" }.orEmpty()
-        storage.write(header + ClipHistory.encode(items))
+        val picture = pictureSeen?.let { "$PICTURE$it\n" }.orEmpty()
+        storage.write(header + picture + ClipHistory.encode(items))
     }
 
     private companion object {
         const val SEEN = "@"
         const val DISMISSED = "!"
+        const val PICTURE = "%"
         /** Changes kept at most while the file cannot be read ([unsaved]). */
         const val MAX_UNSAVED = 100
     }

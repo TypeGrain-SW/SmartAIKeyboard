@@ -74,6 +74,18 @@
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
 
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
+    <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
+    <string name="undo_menu_more">פעולות עריכה נוספות</string>
+    <string name="separate_redo">לחצן נפרד לביצוע חוזר</string>
+    <string name="undo_menu_select_all">בחירת הכול</string>
+    <string name="undo_menu_select_word">בחירת מילה</string>
+    <string name="undo_menu_copy">העתקה</string>
+    <string name="undo_menu_cut">גזירה</string>
+    <string name="undo_menu_paste">הדבקה</string>
+    <string name="undo_menu_case">שינוי רישיות</string>
+    <string name="undo_menu_translate">תרגום</string>
+    <string name="undo_menu_rewrite">שכתוב</string>
+    <string name="undo_menu_undo_fix">ביטול התיקון</string>
     <string name="toolbar_undo_desc">ביטול</string>
     <string name="toolbar_undo_none_desc">ביטול: אין מה לבטל</string>
     <string name="toolbar_redo_desc">ביצוע מחדש</string>
@@ -164,9 +176,12 @@
     <string name="resize_height_slider">גובה המקלדת</string>
     <string name="responsive_keys_switch">מקשים לפי הגובה</string>
     <string name="responsive_keys_note">מופעל: המקשים גדלים וקטנים יחד עם גובה המקלדת; מעל 100% גם האותיות והסמלים גדלים, ובמסך רחב המקשים נעשים רחבים יותר. כבוי: המקשים שומרים על גודלם, ובמקלדת גבוהה יותר נשאר מקום מתחתיהם; במקלדת נמוכה יותר הם עדיין קטנים. כדי לשנות את הגובה תוך כדי הקלדה, גררו את הנקודות שבצד שמאל של סרגל הכלים.</string>
-    <!-- The Size section's one-tap preset (#386) -->
-    <string name="large_keys_button">מקשים גדולים</string>
-    <string name="large_keys_note">מקשים גבוהים יותר ואותיות גדולות יותר, לקריאה קלה. הכפתור קובע את הגובה, את \"מקשים לפי הגובה\" ואת גודל האותיות שלמטה; משם אפשר לשנות אותם כרצונכם.</string>
+    <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
+    <string name="low_vision_switch">מקשים גדולים לראייה ירודה</string>
+    <string name="low_vision_switch_note">פריסה עם מקשים גדולים ורחבים יותר ואותיות גדולות, לקריאה קלה: ארבע שורות של פחות מקשים. קובע את הגובה, את \"מקשים לפי הגובה\" ואת גודל האותיות שלמטה; בכיבוי הם חוזרים למה שהיו, חוץ מאלה ששיניתם בינתיים. רק בטלפון במצב אנכי; בסיבוב או בטאבלט נשארת הפריסה הרגילה.</string>
+    <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
+    <string name="number_row_switch">שורת ספרות</string>
+    <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
     <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
@@ -386,6 +401,49 @@
     <string name="rim_glossy">מבריק</string>
     <string name="rim_matte">מט</string>
     <string name="rim_worn">ישן</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">אותיות על המקשים</string>
+    <string name="letters_note">הסגנונות מציירים כל אות מחדש לפי הקווים שלה. סמלים, אותיות של לחיצה ארוכה ותצוגת המקש נשארים בגופן.</string>
+    <string name="letters_normal">רגיל</string>
+    <string name="letters_dial">חוגה</string>
+    <string name="letters_blade">להב</string>
+    <string name="letters_block">בלוק</string>
+    <string name="letters_circuit">מעגל</string>
+    <string name="letters_organic">אורגני</string>
+    <string name="letters_rings">גליפים</string>
+    <string name="skins_heading">סקינים</string>
+    <string name="skins_note">סקין קובע בבת אחת את הצבעים, צורת המקשים, הקישוטים, הרקע והאותיות. אפשר לשנות כל אחד מהם אחר כך.</string>
+    <string name="skins_decor">קישוטי מקשים</string>
+    <string name="skins_deck">רקע הסקין</string>
+    <string name="skin_space_mission">משימת חלל</string>
+    <string name="skin_hazard_lab">מעבדה מסוכנת</string>
+    <string name="skin_industrial">תעשייתי</string>
+    <string name="skin_holo_hud">הולוגרמה</string>
+    <string name="skin_laser">לייזר</string>
+    <string name="skin_phosphor">מסוף זרחני</string>
+    <string name="skin_alien_crystal">גבישים</string>
+    <string name="skin_alien_glyphs">גליפים חייזריים</string>
+    <string name="skin_alien_membrane">ביו־קרום</string>
+    <string name="skin_smoked_amber">זכוכית מעושנת</string>
+    <string name="skin_pink_crystal">קריסטל ורוד</string>
+    <string name="skin_teal_jelly">ג׳לי טורקיז</string>
+    <string name="skin_sweet_candy">סוכריה ורודה</string>
+    <string name="skin_sweet_mix">מיקס מסטיקים</string>
+    <string name="skin_sweet_glow">לילה ורוד זוהר</string>
+    <string name="skin_honey_light">חלת דבש בהירה</string>
+    <string name="skin_honey_dark">חלת דבש כהה</string>
+    <string name="skin_blueprint">שרטוט</string>
+    <string name="skin_calligraphy">קליגרפיה</string>
+    <string name="skin_parchment">קלף</string>
+    <string name="skin_carved_stone">אבן מגולפת</string>
+    <string name="skin_caption_shift">שיפט</string>
+    <string name="skin_caption_symbols">סמלים</string>
+    <string name="skin_tw_mint_chrome">מנטה וכרום</string>
+    <string name="skin_tw_vintage">אגוז ופליז</string>
+    <string name="skin_tw_black_chrome">כרום שחור</string>
+    <string name="skin_bubble_pastel">בועות פסטל</string>
+    <string name="skin_bubble_soap">בועות סבון</string>
+    <string name="skin_bubble_sculpted">שורות מפוסלות</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>
@@ -412,4 +470,8 @@
     <string name="move_in_already">Typegrain הזו כבר קיבלה את המילים וההגדרות של האפליקציה הישנה, ולכן הן לא הועתקו שוב.</string>
     <string name="move_in_has_words">ב־Typegrain הזו כבר יש מילים משלה, ולכן המילים של האפליקציה הישנה לא הועתקו מעליהן. כדי להעביר אותן בכל זאת, נקו את האחסון של האפליקציה הזו בהגדרות Android, ואז הקישו על „מעבר עכשיו” באפליקציה הישנה.</string>
     <string name="move_remove_old">עכשיו הסירו את Typegrain הישנה: הקישו על „אישור”.</string>
+    <string name="clip_picture_desc">תמונה, %1$d על %2$d</string>
+    <string name="clip_picture_unsupported">האפליקציה הזו לא מקבלת תמונות</string>
+    <string name="clip_picture_copy">העתקת התמונה</string>
+    <string name="clip_picture_copy_failed">לא ניתן להעתיק את התמונה</string>
 </resources>

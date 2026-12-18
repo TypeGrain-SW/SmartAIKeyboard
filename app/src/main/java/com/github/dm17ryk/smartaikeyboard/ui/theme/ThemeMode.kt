@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+
 /**
  * Light or dark look of the keyboard (#46). [SYSTEM] follows the phone's dark mode; [AMOLED] is the
  * dark look with a pure black background, for OLED screens.
@@ -78,7 +80,8 @@ object ThemeModes {
      * so are the keys made for a background (#163), which is drawn instead of the black.
      */
     fun amoled(theme: KeyboardTheme): KeyboardTheme {
-        if (!theme.dark || theme.id.startsWith(BackdropKeys.PREFIX)) return theme
+        // A skin's theme (#494) keeps its own deck and keys: they are drawn together.
+        if (!theme.dark || theme.id.startsWith(BackdropKeys.PREFIX) || theme.id.startsWith(Skins.THEME_PREFIX)) return theme
         return theme.copy(
             deck = BLACK,
             letter = darker(theme.letter),

@@ -62,10 +62,10 @@ data class CursorWord(
         val kept = whole(result.typed)
         val others = result.suggestions.map { whole(it.text) }.filter { it != word && it != correction && it != kept }.distinct()
         return when {
-            correction != null -> Offer(left = word, middle = correction, right = others.firstOrNull(), corrected = true)
-            kept != word -> Offer(left = others.getOrNull(0), middle = kept, right = others.getOrNull(1), corrected = false)
+            correction != null -> Offer(word, correction, others.firstOrNull(), corrected = true, extra = others.drop(1))
+            kept != word -> Offer(others.getOrNull(0), kept, others.getOrNull(1), corrected = false, extra = others.drop(2))
             others.isEmpty() -> null
-            else -> Offer(left = others[0], middle = word, right = others.getOrNull(1), corrected = false)
+            else -> Offer(others[0], word, others.getOrNull(1), corrected = false, extra = others.drop(2))
         }
     }
 
@@ -97,7 +97,7 @@ data class CursorWord(
      * The strip's three slots, left to right; null for an empty slot. A slot with the word itself keeps
      * it as it is. [corrected]: the middle is the correction Space would make.
      */
-    data class Offer(val left: String?, val middle: String, val right: String?, val corrected: Boolean) {
+    data class Offer(val left: String?, val middle: String, val right: String?, val corrected: Boolean, val extra: List<String> = emptyList()) {
         val texts: List<String?> get() = listOf(left, middle, right)
     }
 
@@ -133,11 +133,9 @@ data class CursorWord(
         ): CursorWord? {
             val text = before.toString() + after
             val cursor = before.length
-            var start = cursor
-            while (start > 0 && inWord(text, start - 1)) start--
-            var end = cursor
-            while (end < text.length && inWord(text, end)) end++
-            if (start == end) return null
+            val range = rangeAt(text, cursor) ?: return null
+            val start = range.first
+            val end = range.last + 1
             if ((start == 0 && !beforeWhole) || (end == text.length && !afterWhole)) return null // may be cut off
             val word = text.substring(start, end)
             if (word.length > MAX_LENGTH || word.none(Char::isLetter) || word.any(AutocorrectSession::isMark)) return null
@@ -157,12 +155,40 @@ data class CursorWord(
             return CursorWord(word, cursor - start, context, ScriptNormalizer.normalize(head, script), ending, textBefore, beforeWhole)
         }
 
+        /** Editing uses the same boundaries, including marks, without the corrector's exclusions. */
+        internal fun rangeAt(text: String, cursor: Int): IntRange? {
+            var start = cursor
+            while (start > 0 && inWord(text, start - 1)) start--
+            var end = cursor
+            while (end < text.length && inWord(text, end)) end++
+            if (start == end) return null
+            return start until end
+        }
+
         /** The character at [i] of [text] belongs to a word: a letter or mark, or a joiner between two. */
         private fun inWord(text: String, i: Int): Boolean {
+            if (letterOrMarkAt(text, i)) return true
+            return text[i] in JOINERS && i > 0 && i < text.lastIndex &&
+                letterOrMarkAt(text, i - 1) && letterOrMarkAt(text, i + 1)
+        }
+
+        /** The char at [i] is a letter or mark, or half of one outside the basic plane (Deseret, Adlam). */
+        private fun letterOrMarkAt(text: String, i: Int): Boolean =
+            if (text[i].isSurrogate()) wordCodePoint(text, i) else AutocorrectSession.isWordChar(text[i])
+
+        /** Whether the surrogate at [i] is half of a whole pair that is a letter or a mark. */
+        private fun wordCodePoint(text: String, i: Int): Boolean {
             val c = text[i]
-            if (AutocorrectSession.isWordChar(c)) return true
-            return c in JOINERS && i > 0 && i < text.lastIndex &&
-                AutocorrectSession.isWordChar(text[i - 1]) && AutocorrectSession.isWordChar(text[i + 1])
+            val start = when {
+                c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate() -> i
+                c.isLowSurrogate() && i > 0 && text[i - 1].isHighSurrogate() -> i - 1
+                else -> return false
+            }
+            val cp = text.codePointAt(start)
+            return Character.isLetter(cp) || when (Character.getType(cp).toByte()) {
+                Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+                else -> false
+            }
         }
 
         /** [outside], right next to a word, and [beyond], the character past it, make the word part of something else. */

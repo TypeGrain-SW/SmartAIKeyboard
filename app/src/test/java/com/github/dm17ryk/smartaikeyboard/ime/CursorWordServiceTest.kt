@@ -12,7 +12,9 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
@@ -55,6 +57,7 @@ class CursorWordServiceTest {
         imeOptions: Int = EditorInfo.IME_ACTION_SEND,
     ) {
         applyScreen(Device.PHONE, Look.LIGHT)
+        TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = true
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start(language)
         service = keyboard.service
@@ -112,6 +115,23 @@ class CursorWordServiceTest {
         assertTrue("the pick is learned", personal().fixesOf("bronw").contains("brown"))
         assertEquals("text this message did not type is not journaled", 0, learner.pending)
         assertFalse("nothing is offered after the pick", stripInView())
+    }
+
+    @Test
+    fun `cursor picks in two pasted messages confirm the same fix twice without a journal (#501)`() {
+        start()
+        val learner = field("learner") as FinalEditLearner
+        val corrector = (field("correctors") as CorrectorRepository).get("en")!!
+        repeat(2) { message ->
+            appSets("the quick bronw fox")
+            tapAt(12)
+            pick("brown")
+            assertEquals("the quick brown fox", text())
+            assertEquals(0, learner.pending)
+            assertEquals(message + 1.0, personal().fixCount("bronw", "brown"), 0.0)
+            assertEquals(message == 1, corrector.trustedFix("bronw", "brown"))
+            appSets("") // the app clears the message after Send, keeping this editor open
+        }
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import java.io.File
 import java.util.Locale
@@ -50,8 +51,29 @@ object LegendTypefaces {
     fun isOnPhone(context: Context, font: LegendFont, wanted: LegendWeight): Boolean =
         !font.downloadable || file(context, font, font.nearest(wanted)).exists()
 
+    /** Forgets every typeface made: a test that put a font file on the phone takes it away again. */
+    @VisibleForTesting
+    internal fun forget() = cache.clear()
+
     /** The typeface if it was made already, so it can be drawn without reading a file. */
     fun cached(font: LegendFont, wanted: LegendWeight): Typeface? = cache["${font.name}-${font.nearest(wanted).name}"]
+
+    /**
+     * [font] in [wanted], slanted when [italic] (a skin's legends, #494): the font's own italic where it has
+     * one, else the system slants it, the fallback letters (Cyrillic, Hebrew) too.
+     */
+    fun get(context: Context, font: LegendFont, wanted: LegendWeight, italic: Boolean): Typeface {
+        val upright = get(context, font, wanted)
+        if (!italic) return upright
+        val weight = font.nearest(wanted)
+        val key = "${font.name}-${weight.name}-italic"
+        cache[key]?.let { return it }
+        val slanted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(upright, weight.value, true)
+        else Typeface.create(upright, if (weight == LegendWeight.BOLD) Typeface.BOLD_ITALIC else Typeface.ITALIC)
+        // An upright fallback (the font is not downloaded yet) is not kept: the next call reads the file again.
+        if (font.downloadable && cached(font, wanted) == null) return slanted
+        return cache.putIfAbsent(key, slanted) ?: slanted
+    }
 
     fun get(context: Context, font: LegendFont, wanted: LegendWeight): Typeface {
         val weight = font.nearest(wanted)

@@ -84,7 +84,10 @@ object DumpScrubber {
      */
     val FIELDS: Map<String, Map<String, Kind>> = mapOf(
         // row: which row a letter key is in (debug.WordFree, #336), never which letter.
-        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID),
+        "key" to mapOf(
+            "k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID,
+            "large" to B, "stretched" to B,
+        ),
         // Where a slow key's time went, and the phone's state on the first one (#292): numbers and names only.
         "slow_key" to mapOf(
             "k" to Kind.KEY, "ms" to N, "wait" to N,
@@ -95,7 +98,9 @@ object DumpScrubber {
         "keys_back" to mapOf("shown" to ID, "panelOpen" to B, "typing" to B),
         "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
+        "image_clip" to mapOf("width" to N, "height" to N, "bytes" to N),
         // The toolbar's Undo and Redo (#367): what was taken back (history, correction, none) and the steps left; never text.
+        "undo_menu" to mapOf("item" to ID),
         "undo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
         "redo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
         "clip_history_paste" to mapOf("chars" to N, "pinned" to B),
@@ -107,12 +112,13 @@ object DumpScrubber {
         "phrase" to mapOf(LANG),
         // A suggestion picked (#336): the typed word's length and how far the pick is from it. n: the
         // word's number, which the learner's events about it carry too (AutocorrectSession.takeWordId).
-        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the pick was learned as no fix, a name (a completion, #488).
+        "pick" to mapOf("len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
         // Candidates shown for the word the cursor was put in (#385): where the cursor was in it (start,
         // middle, end), the word's length, and whether the middle one is a correction; never the words.
         "cursor_word" to mapOf("at" to ID, "len" to N, "corrected" to B, LANG),
         // One of them picked: as "pick", the word's length and how far the pick is from it.
-        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        "cursor_pick" to mapOf("at" to ID, "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, "n" to N, "skipped" to ID, LANG),
         "emoticon" to mapOf("direction" to ID, "taken" to B, "undone" to B, LANG),
         // A key's long-press options shown in another order (#120): only that it happened, never the key or the options.
         "long_press_first" to emptyMap(),
@@ -141,6 +147,8 @@ object DumpScrubber {
         "entrance_stall" to mapOf(
             "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
             "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+            // Frames that came while it waited, and entrances played: stalls per show (#544).
+            "vsyncs" to N, "played" to N,
         ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
@@ -172,9 +180,13 @@ object DumpScrubber {
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
+        "learn_pick_skipped" to mapOf("skipped" to ID, LANG),
         // added: the word joined the user's words (#89: only once an earlier message confirmed it).
         "learn_revert" to mapOf("added" to B, "len" to N, "n" to N, LANG),
-        "learn_fix" to mapOf("corrected" to B, "forgotten" to B, "added" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
+        // skipped: why the edit was learned as no typo, a name (#475).
+        "learn_fix" to mapOf(
+            "corrected" to B, "forgotten" to B, "added" to B, "skipped" to ID, "missed" to B, "len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG,
+        ),
         // The app version the file was written by: it is sent with the file, perhaps after an update.
         "log_start" to mapOf("maker" to ID, "android" to N, "app" to Kind.VERSION),
         "log_upload" to mapOf("files" to N, "sent" to N, "dropped" to N, "stop" to ID),
@@ -535,6 +547,8 @@ object DumpScrubber {
             "clipboard history not read; trying again next time",
             "clipboard history not saved",
             // CorrectorRepository
+            "request $lang ready=$bool loading=$bool large=$bool rows=$n stretchPct=$n",
+            "discard load $lang closed=$bool superseded=$bool gen=$n/$n",
             "cannot load corrector for $lang",
             "corrector $lang: $n words, $n learned, $n removed, context $bool, in $n ms",
             "cannot save the learned words of $lang",

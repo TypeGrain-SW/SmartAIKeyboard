@@ -150,14 +150,14 @@ class HyphensTest {
         assertEquals("will", en.correct("wwill", "he").autoCorrection)
         assertTrue(ru.correct("чтоо", "думаете").suggestions.none { it.text == "что-о" })
         assertNull(Hyphens(TestData.lexicon("ru"), null).ofJoined("ктото"))
-        assertNull(Languages.hyphenParticles("he"))
+        assertNull(LanguageRules.builtIn("he").hyphenParticles)
     }
 
     @Test
     fun `the hyphen index is quick to build and to ask`() {
         for (lang in listOf("ru", "en")) {
             val lexicon = TestData.lexicon(lang)
-            val particles = Languages.hyphenParticles(lang)
+            val particles = LanguageRules.builtIn(lang).hyphenParticles
             Hyphens(lexicon, particles) // warm-up
             val t0 = System.nanoTime()
             val hyphens = Hyphens(lexicon, particles)
@@ -190,7 +190,7 @@ class HyphensTest {
             "это" to 9000L, "это-то" to 20L, "вот" to 4000L, "вот-вот" to 30L,
             "веб-сайт" to 239L, "вебсайт" to 155L,
         ))
-        val hyphens = Hyphens(lexicon, Languages.hyphenParticles("ru"))
+        val hyphens = Hyphens(lexicon, LanguageRules.builtIn("ru").hyphenParticles)
         assertEquals("кто-то", hyphens.ofJoined("ктото")) // a rare typo of a known base
         assertEquals("чьего-то", hyphens.ofJoined("чьегото"))
         assertEquals("кое-кто", hyphens.ofJoined("коекто"))

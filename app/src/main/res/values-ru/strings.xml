@@ -73,6 +73,18 @@
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
+    <string name="show_full_suggestions">Показать подсказки целиком</string>
+    <string name="undo_menu_more">Другие действия с текстом</string>
+    <string name="separate_redo">Отдельная кнопка «Повторить»</string>
+    <string name="undo_menu_select_all">Выделить всё</string>
+    <string name="undo_menu_select_word">Выделить слово</string>
+    <string name="undo_menu_copy">Копировать</string>
+    <string name="undo_menu_cut">Вырезать</string>
+    <string name="undo_menu_paste">Вставить</string>
+    <string name="undo_menu_case">Регистр</string>
+    <string name="undo_menu_translate">Перевести</string>
+    <string name="undo_menu_rewrite">Переписать</string>
+    <string name="undo_menu_undo_fix">Отменить исправление</string>
     <string name="toolbar_undo_desc">Отменить</string>
     <string name="toolbar_undo_none_desc">Отменить: нечего отменять</string>
     <string name="toolbar_redo_desc">Повторить</string>
@@ -163,9 +175,12 @@
     <string name="resize_height_slider">Высота клавиатуры</string>
     <string name="responsive_keys_switch">Клавиши по высоте</string>
     <string name="responsive_keys_note">Включено: клавиши растут и уменьшаются вместе с высотой клавиатуры; выше 100% растут и буквы со значками, а на широком экране клавиши становятся шире. Выключено: клавиши сохраняют свой размер, и у более высокой клавиатуры под ними остаётся место; у более низкой они всё равно становятся меньше. Чтобы менять высоту прямо при наборе, потяните точки слева на панели над клавишами.</string>
-    <!-- The Size section's one-tap preset (#386) -->
-    <string name="large_keys_button">Крупные клавиши</string>
-    <string name="large_keys_note">Клавиши выше, буквы крупнее, так легче читать. Кнопка ставит высоту, «Клавиши по высоте» и размер букв ниже; дальше меняйте их как удобно.</string>
+    <!-- Large keys for low vision (#386, #387): the large keys layout with the size preset, on or off -->
+    <string name="low_vision_switch">Крупные клавиши для слабого зрения</string>
+    <string name="low_vision_switch_note">Раскладка с крупными, более широкими клавишами и большими буквами, чтобы легче читать: четыре ряда из меньшего числа клавиш. Ставит высоту, «Клавиши по высоте» и размер букв ниже; при выключении они возвращаются как были, кроме тех, что вы успели поменять. Только на телефоне в вертикальном положении; повёрнутым или на планшете остаётся обычная раскладка.</string>
+    <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
+    <string name="number_row_switch">Ряд цифр</string>
+    <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
     <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>
     <string name="emoticons_intro">Наберите один из них в начале слова, и подсказки предложат его эмодзи. Вставьте одно из этих эмодзи, и подсказки предложат его текстовый вид. Нажмите, чтобы заменить, и сразу нажмите Delete, чтобы вернуть. Переключатель есть в разделе «Автоисправление и подсказки».</string>
@@ -385,6 +400,49 @@
     <string name="rim_glossy">Глянцевый</string>
     <string name="rim_matte">Матовый</string>
     <string name="rim_worn">Старый</string>
+    <!-- Keys & look: how the letters on the keys are drawn (#487). -->
+    <string name="letters_heading">Буквы на клавишах</string>
+    <string name="letters_note">Стили заново рисуют каждую букву по её штрихам. Символы, буквы долгого нажатия и всплывающие клавиши остаются в шрифте.</string>
+    <string name="letters_normal">Обычные</string>
+    <string name="letters_dial">Циферблат</string>
+    <string name="letters_blade">Клинок</string>
+    <string name="letters_block">Блок</string>
+    <string name="letters_circuit">Схема</string>
+    <string name="letters_organic">Органика</string>
+    <string name="letters_rings">Глифы</string>
+    <string name="skins_heading">Скины</string>
+    <string name="skins_note">Скин задаёт сразу цвета, форму клавиш, украшения, фон и буквы. Любую часть потом можно поменять.</string>
+    <string name="skins_decor">Украшения клавиш</string>
+    <string name="skins_deck">Фон скина</string>
+    <string name="skin_space_mission">Космическая миссия</string>
+    <string name="skin_hazard_lab">Опасная лаборатория</string>
+    <string name="skin_industrial">Индустриальный</string>
+    <string name="skin_holo_hud">Голограмма</string>
+    <string name="skin_laser">Лазер</string>
+    <string name="skin_phosphor">Фосфорный терминал</string>
+    <string name="skin_alien_crystal">Кристаллы</string>
+    <string name="skin_alien_glyphs">Инопланетные глифы</string>
+    <string name="skin_alien_membrane">Биомембрана</string>
+    <string name="skin_smoked_amber">Дымчатое стекло</string>
+    <string name="skin_pink_crystal">Розовый кристалл</string>
+    <string name="skin_teal_jelly">Бирюзовое желе</string>
+    <string name="skin_sweet_candy">Розовая карамель</string>
+    <string name="skin_sweet_mix">Конфетный микс</string>
+    <string name="skin_sweet_glow">Розовая ночь</string>
+    <string name="skin_honey_light">Соты, светлые</string>
+    <string name="skin_honey_dark">Соты, тёмные</string>
+    <string name="skin_blueprint">Чертёж</string>
+    <string name="skin_calligraphy">Каллиграфия</string>
+    <string name="skin_parchment">Пергамент</string>
+    <string name="skin_carved_stone">Резной камень</string>
+    <string name="skin_caption_shift">РЕГ.</string>
+    <string name="skin_caption_symbols">СИМВ</string>
+    <string name="skin_tw_mint_chrome">Мята и хром</string>
+    <string name="skin_tw_vintage">Орех и латунь</string>
+    <string name="skin_tw_black_chrome">Чёрный хром</string>
+    <string name="skin_bubble_pastel">Пастельные пузыри</string>
+    <string name="skin_bubble_soap">Мыльные пузыри</string>
+    <string name="skin_bubble_sculpted">Ступенчатые ряды</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>
@@ -411,4 +469,8 @@
     <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
     <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
     <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
+    <string name="clip_picture_desc">Изображение, %1$d на %2$d</string>
+    <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
+    <string name="clip_picture_copy">Скопировать изображение</string>
+    <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
 </resources>

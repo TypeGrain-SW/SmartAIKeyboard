@@ -30,7 +30,19 @@ class PersonalModel(val lang: String) {
     /** Two chars "typed intended" -> how many times that letter was typed for this one. */
     private val confusions = ConcurrentHashMap<String, Double>()
     /** Per letter: [count, sum dx, sum dy] of touches on that key when it was the intended one. */
-    private val touches = ConcurrentHashMap<Char, DoubleArray>()
+    private val standardTouches = ConcurrentHashMap<Char, DoubleArray>()
+    /** The same on the large keys layout (#387): its keys are elsewhere and wider, so the finger lands differently. */
+    private val largeTouches = ConcurrentHashMap<Char, DoubleArray>()
+
+    /** Whether the letters are on the large keys layout (#387): touches are learned and read for it apart. */
+    @Volatile var largeKeys: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            changes.incrementAndGet() // a result computed with the other layout's touches is not reused
+        }
+
+    private fun touches(large: Boolean) = if (large) largeTouches else standardTouches
     /** Typed word -> in how many fields the user kept it over the keyboard's correction of it (#410). */
     private val keptOverCorrection = ConcurrentHashMap<String, Double>()
 
@@ -48,6 +60,24 @@ class PersonalModel(val lang: String) {
      * for one of them; where the keys are touched is still learned from their letters.
      */
     @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
+
+    /**
+     * Whether two letters sit on neighbouring keys of the keyboard this language is typed on, or are
+     * forms of one key: only such letters are learned and used as confused (#475). Null until the model
+     * is given to its corrector ([useKeys]); every pair is learned and used until then.
+     */
+    @Volatile private var neighbours: ((Char, Char) -> Boolean)? = null
+
+    /**
+     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector, as the user
+     * switches layouts or the number row (#514). The confusions of letters that are not neighbours there
+     * are kept but not used ([confusionFactor]): one learned on the other layout counts again when the
+     * user is back on it, and one a model saved before #475 learned from words swapped for others and
+     * from misread edits ("в" -> "и") never makes one letter cheap to read as another far away.
+     */
+    fun useKeys(neighbours: (Char, Char) -> Boolean) = changing {
+        this.neighbours = neighbours
+    }
 
     // ---------------------------------------------------------------- reading
 
@@ -74,6 +104,10 @@ class PersonalModel(val lang: String) {
     /** Words the user has turned [typed] into before. */
     fun fixesOf(typed: String): Set<String> = fixTargets[typed].orEmpty()
 
+    /** Count alone cannot promote a short pair. Corrector also checks the source dictionary. */
+    internal fun confirmedFix(typed: String, intended: String): Boolean =
+        fixCount(typed, intended) >= TRUSTED_FIX_COUNT && !shortFix(typed, intended)
+
     /** Score bonus of reading [typed] as [intended] when the user made exactly that fix before. */
     fun fixBonus(typed: String, intended: String): Double {
         val c = fixCount(typed, intended)
@@ -81,25 +115,34 @@ class PersonalModel(val lang: String) {
         return min(MAX_FIX_BONUS, FIX_BASE + FIX_WEIGHT * ln(c))
     }
 
-    /** Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips. */
+    /**
+     * Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips.
+     * 1.0 for letters that are not neighbours on the current keys ([useKeys], #514).
+     */
     fun confusionFactor(intended: Char, typed: Char): Double {
         val c = confusions["$typed$intended"] ?: return 1.0
+        if (neighbours?.invoke(typed, intended) == false) return 1.0
         return max(MIN_CONFUSION_FACTOR, 1.0 / (1.0 + CONFUSION_WEIGHT * c))
     }
 
     /** Mean landing point of the user's finger on [ch], relative to the key centre; null until known. */
     fun touchOffset(ch: Char): Pair<Double, Double>? {
-        val a = touches[ch] ?: return null
+        val a = touches(largeKeys)[ch] ?: return null
         if (a[0] < MIN_TOUCHES) return null
         return a[1] / a[0] to a[2] / a[0]
     }
 
     // ---------------------------------------------------------------- learning
 
-    /** The user ended up with [word] after [previous] (null when unknown). */
+    /**
+     * The user ended up with [word] after [previous] (null when unknown). Each word kept also moves the
+     * [boldness] a little back toward 0 (#475): it follows how often the user has to fix or undo, not
+     * how many times they ever did, so it stays at a bound only while that keeps happening.
+     */
     fun learnWord(previous: String?, word: String) {
         if (word.isEmpty() || word in blocked) return
         changing {
+            boldness *= 1 - BOLDNESS_DRIFT
             words.merge(word, 1.0, Double::plus)
             if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
             if (words.size > MAX_WORDS) halve(words)
@@ -107,31 +150,66 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** The user turned [typed] into [intended]: remember the pair and the letters confused in it. */
+    /**
+     * The user turned [typed] into [intended]: remember the pair and the letters confused in it, those
+     * on neighbouring keys ([useKeys], #475). A letter turned into another letter ("в" -> "и") is a
+     * word chosen instead of another, and a word completed ("на" -> "нас", [isCompletion], #488) a
+     * completion: never a typo to make a habit of, nothing is learned from either.
+     */
     fun learnFix(typed: String, intended: String) {
         if (typed.isEmpty() || intended.isEmpty() || typed == intended || typed in blocked || intended in blocked) return
+        if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
             fixes.merge(pairKey(typed, intended), 1.0, Double::plus)
             fixTargets.merge(typed, setOf(intended)) { a, b -> a + b }
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
-            if (typed.length == intended.length) {
-                val diffs = typed.indices.filter { typed[it] != intended[it] }
-                if (diffs.size <= MAX_CONFUSIONS_PER_FIX) diffs.forEach { confusions.merge("${typed[it]}${intended[it]}", 1.0, Double::plus) }
-            }
-            if (fixes.size > MAX_FIXES) {
-                halve(fixes)
-                fixTargets.keys.retainAll { t -> fixTargets[t].orEmpty().any { fixes.containsKey(pairKey(t, it)) } }
+            adjustConfusions(typed, intended, 1.0)
+            if (fixes.size > MAX_FIXES) halveFixes()
+        }
+    }
+
+    /**
+     * A fix contributes its count once per differing neighbour position (#502). Derive the
+     * positions from the pair itself, also on undo and pruning, including repeated letters.
+     * Other words may contribute to exactly the same counter.
+     */
+    private fun adjustConfusions(typed: String, intended: String, delta: Double) {
+        if (typed.length != intended.length) return
+        val diffs = typed.indices.filter { typed[it] != intended[it] }
+        if (diffs.size > MAX_CONFUSIONS_PER_FIX) return
+        val near = neighbours
+        for (i in diffs) {
+            if (near != null && !near(typed[i], intended[i])) continue
+            confusions.compute("${typed[i]}${intended[i]}") { _, old ->
+                ((old ?: 0.0) + delta).takeIf { it > 0.0 }
             }
         }
     }
 
-    /** A touch on the key of [ch] for a letter the user meant. */
-    fun learnTouch(ch: Char, touch: Touch) = changing {
-        val old = touches[ch] ?: doubleArrayOf(0.0, 0.0, 0.0)
+    private fun halveFixes() {
+        fixes.forEach { (key, count) ->
+            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
+            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
+            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
+        }
+        rebuildTargets()
+    }
+
+    private fun rebuildTargets() {
+        fixTargets.clear()
+        for (key in fixes.keys) {
+            fixTargets.merge(key.substringBefore('\t'), setOf(key.substringAfter('\t'))) { a, b -> a + b }
+        }
+    }
+
+    /** A touch on [ch] in the layout used at commit, which may have changed by the time the text is final. */
+    fun learnTouch(ch: Char, touch: Touch, large: Boolean = largeKeys) = changing {
+        val table = touches(large)
+        val old = table[ch] ?: doubleArrayOf(0.0, 0.0, 0.0)
         // A moving average: once there are many touches, older ones weigh less.
         val keep = if (old[0] >= MAX_TOUCHES) (MAX_TOUCHES - 1) / old[0] else 1.0
-        touches[ch] = doubleArrayOf(old[0] * keep + 1, old[1] * keep + touch.dx, old[2] * keep + touch.dy)
+        table[ch] = doubleArrayOf(old[0] * keep + 1, old[1] * keep + touch.dx, old[2] * keep + touch.dy)
     }
 
     /**
@@ -161,7 +239,8 @@ class PersonalModel(val lang: String) {
     fun forgetKeptOverCorrection(typed: String) = changing { keptOverCorrection.remove(typed) }
 
     private fun forgetFix(typed: String, intended: String) {
-        fixes.remove(pairKey(typed, intended))
+        val count = fixes.remove(pairKey(typed, intended)) ?: return
+        adjustConfusions(typed, intended, -count)
         fixTargets.computeIfPresent(typed) { _, targets -> (targets - intended).ifEmpty { null } }
     }
 
@@ -192,8 +271,14 @@ class PersonalModel(val lang: String) {
         fixes.forEach { (k, c) -> out.append("f\t").append(k).append('\t').append(c.toString()).append('\n') }
         keptOverCorrection.forEach { (w, c) -> out.append("r\t").append(w).append('\t').append(c.toString()).append('\n') }
         confusions.forEach { (k, c) -> out.append("c\t").append(k).append('\t').append(c.toString()).append('\n') }
-        touches.forEach { (ch, a) ->
-            out.append("t\t").append(ch).append('\t').append(a[0].toString()).append('\t')
+        saveTouches(out, "t", standardTouches)
+        // Its own lines, which a keyboard without the large keys layout skips.
+        saveTouches(out, "T", largeTouches)
+    }
+
+    private fun saveTouches(out: Appendable, tag: String, table: Map<Char, DoubleArray>) {
+        table.forEach { (ch, a) ->
+            out.append(tag).append('\t').append(ch).append('\t').append(a[0].toString()).append('\t')
                 .append(a[1].toString()).append('\t').append(a[2].toString()).append('\n')
         }
     }
@@ -212,6 +297,11 @@ class PersonalModel(val lang: String) {
         private const val FIX_BASE = 2.0
         private const val FIX_WEIGHT = 1.5
         private const val MAX_FIX_BONUS = 6.0
+        private const val TRUSTED_FIX_COUNT = 2.0
+
+        // Count letters, not UTF-16 units or vowel marks. The same rule applies to every script.
+        internal fun shortFix(typed: String, intended: String) =
+            Corrector.letterCount(typed) <= 2 || Corrector.letterCount(intended) <= 2
         private const val CONFUSION_WEIGHT = 0.25
         private const val MIN_CONFUSION_FACTOR = 0.4
         private const val MAX_CONFUSIONS_PER_FIX = 2
@@ -219,6 +309,12 @@ class PersonalModel(val lang: String) {
         private const val MAX_TOUCHES = 400.0
         private const val BOLDNESS_DOWN = 0.3
         private const val BOLDNESS_UP = 0.15
+        /**
+         * The share of the boldness each kept word takes away (#475): about 230 words halve it. A user
+         * who fixes a typo the keyboard left alone in one word of 33 or more stays at [MAX_BOLDNESS]
+         * (0.15 up, 33 x 0.003 x 1.5 down); one in a hundred settles near 0.5.
+         */
+        private const val BOLDNESS_DRIFT = 0.003
         private const val MIN_BOLDNESS = -2.0
         private const val MAX_BOLDNESS = 1.5
         private const val MAX_WORDS = 20_000
@@ -229,7 +325,25 @@ class PersonalModel(val lang: String) {
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
-        /** Reads a model written by [save]; unknown or broken lines are skipped. */
+        /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
+        private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
+
+        /**
+         * [intended] is [typed] completed, both in lower case ("толь" -> "только"): a word finished, never
+         * a typo fixed (#488). Neither the learner nor [learnFix] learns it as a fix: a learned one made
+         * the typed prefix and Space turn into the long word.
+         */
+        fun isCompletion(typed: String, intended: String) =
+            typed.isNotEmpty() && intended.length > typed.length && intended.startsWith(typed)
+
+        /**
+         * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
+         * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
+         * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
+         * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
+         * Confusions of letters that are not neighbours are kept, but not used once the model is given its
+         * keys ([useKeys]).
+         */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
             val first = reader.readLine() ?: return m
@@ -240,21 +354,26 @@ class PersonalModel(val lang: String) {
                     "b" -> f.getOrNull(1)?.toDoubleOrNull()?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
                     "w" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.words[f[1]] = it }
                     "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
-                    "f" -> if (f.size == 4) f[3].toDoubleOrNull()?.let {
+                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
-                        m.fixTargets.merge(f[1], setOf(f[2])) { a, b -> a + b }
                     }
                     "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
-                    "t" -> if (f.size == 5 && f[1].length == 1) {
-                        val n = f[2].toDoubleOrNull()
-                        val x = f[3].toDoubleOrNull()
-                        val y = f[4].toDoubleOrNull()
-                        if (n != null && x != null && y != null) m.touches[f[1][0]] = doubleArrayOf(n, x, y)
-                    }
+                    "t" -> loadTouch(f, m.standardTouches)
+                    "T" -> loadTouch(f, m.largeTouches)
                 }
             }
+            m.rebuildTargets()
             return m
+        }
+
+        /** A "t" or "T" line's fields [f] (tag, letter, count, sum dx, sum dy) into [table]. */
+        private fun loadTouch(f: List<String>, table: MutableMap<Char, DoubleArray>) {
+            if (f.size != 5 || f[1].length != 1) return
+            val n = f[2].toDoubleOrNull() ?: return
+            val x = f[3].toDoubleOrNull() ?: return
+            val y = f[4].toDoubleOrNull() ?: return
+            table[f[1][0]] = doubleArrayOf(n, x, y)
         }
     }
 }

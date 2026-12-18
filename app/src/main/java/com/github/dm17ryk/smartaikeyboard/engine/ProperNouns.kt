@@ -25,6 +25,12 @@ class ProperNouns(entries: List<Entry>) {
     fun lookup(word: String): Entry? = byKey[word.lowercase()]
 
     /**
+     * Whether [word] (any case) is only ever written as a name: listed, and not also an ordinary word
+     * ([Entry.ambiguous], "Turkey" and "turkey"). Its lower-case spelling is then no word as written (#464).
+     */
+    fun isName(word: String): Boolean = lookup(word)?.ambiguous == false
+
+    /**
      * [result] with its proper nouns written as names. [kept]: whether the user keeps a word (lower
      * case) as typed, having undone its capitals before: it is then only offered.
      *
