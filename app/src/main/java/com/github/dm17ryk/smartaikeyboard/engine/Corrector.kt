@@ -917,12 +917,20 @@ class Corrector(
                 val usual = lexicon.rank(lower)?.let { id ->
                     val typedReal = lp(id) + personalBonus(lower)
                     val bar = typedReal + config.realWordMargin - boldness / 2
-                    val byContext = pickAutoCorrection(lower, otherWords, search.maxCost, bar,
-                        afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
-                    // Never below the typed word's own best reading, in context or as a word the
-                    // dictionary lacks, however bold the setting (#108).
-                    val fix = scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
-                    notCompleted(lower, prevLower, context, fix)
+                    fun byContext(pool: List<Suggestion>): Pick {
+                        val pick = pickAutoCorrection(lower, pool, search.maxCost, bar,
+                            afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+                        // Never below the typed word's own best reading, in context or as a word the
+                        // dictionary lacks, however bold the setting (#108).
+                        val fix = scoresHigher(farOff(lower, pick, pool, bar), pool, maxOf(typedReal, typedScore))
+                        return notCompleted(lower, prevLower, context, fix)
+                    }
+                    val fix = byContext(otherWords)
+                    // Where that keeps the typed word, a word with its last letter lost that the search
+                    // found as a completion counts as the correction it is (#110).
+                    if (fix.text != null) fix
+                    else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
+                        ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: Pick(null, Kept.KNOWN)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
             }
@@ -1628,6 +1636,43 @@ class Corrector(
         val askedFor = model.logProb(context, longerId) - lexicon.logProb(longerId) >= config.completionContextRatio
         return if (formFits && !askedFor) Pick(null, Kept.KNOWN) else pick
     }
+
+    /**
+     * [pool] with each word that is [typed] and one letter more ([isLostLastLetter]) read as the
+     * correction it is: [typed] with its last letter lost, at the typing cost of that press
+     * ([weightedCost]) and the score that cost gives (#110). For a dictionary word judged in
+     * context, where the usual pool keeps it.
+     *
+     * Such a word is found as a correction ([TrieSearch.corrections], a missed press) unless it is
+     * among the most frequent words [typed] begins ([Lexicon.topWords]): then it is a completion, and
+     * a completion is never read as a dictionary word typed (only [readsTyped] with a lost last
+     * letter, for an unknown word). So "the wor" became "the word", but "у теб" and "i wil" (both
+     * dictionary words, subtitle typos) never became "у тебя" and "i will": those are the commonest
+     * completions of what was typed. Read the same way as "word", they now clear the bar of a real
+     * word in context ([Config.realWordMargin]) as any correction must, and [notCompleted] (#523)
+     * still keeps a typed word that is in its place ("на сво"). The strip ranks them as before.
+     *
+     * Only where the usual pool keeps the typed word: there those completions take no part, so a
+     * correction it puts in ("the wor" -> "word") is not turned into a close call with one of them
+     * ("work"). In the context eval (#110) this fixes 1.6 (en) and 2.6 (ru) more typos that make
+     * another dictionary word and changes no more correct words. Reading an unknown word's lost
+     * last letter the same way for the word one slip away ([oneSlipWord]) was tried and dropped:
+     * it fixed 0.9 (en) and 0.6 (he) points more dropped letters but changed 0.2 to 0.3 points
+     * more rare words ("leanin", "invit", "надеемс" are rare words cut short the same way).
+     */
+    private fun withLostLastLetter(typed: String, pool: List<Suggestion>, typing: Typing): List<Suggestion> {
+        if (typed.length < MIN_TRUNCATED || pool.none { isLostLastLetter(typed, it) }) return pool
+        return pool.map { s ->
+            if (!isLostLastLetter(typed, s)) s else {
+                val cost = weightedCost(s.text, typing)
+                s.copy(score = s.score + config.completionPenalty - config.alpha * (cost - s.cost), cost = cost, kind = Kind.CORRECTION)
+            }
+        }.sortedByDescending { it.score }
+    }
+
+    /** Whether [s] is a completion that is [typed] and one letter more: [typed] with its last letter lost. */
+    private fun isLostLastLetter(typed: String, s: Suggestion): Boolean =
+        s.kind == Kind.COMPLETION && s.text.length == typed.length + 1 && s.text.startsWith(typed)
 
     /**
      * [pick] for the dictionary word [typed], unless it is the same word with an attached prefix
