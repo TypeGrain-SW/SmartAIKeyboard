@@ -1064,6 +1064,15 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a typo in a hebrew word with a prefix the dictionary lacks with it is put right (#504)`() {
+        // The dictionary has "מרגרינה" but not "במרגרינה"; the typo had no candidate at all. More in HebrewPrefixTest.
+        val r = he.correct("במרגרינב", "השתמשה")
+        assertEquals(r.suggestions.toString(), "במרגרינה", r.autoCorrection)
+        assertEquals("במרגרינה", r.suggestions.first().text)
+        assertNull(he.correct("במרגרינה", "השתמשה").autoCorrection)
+    }
+
+    @Test
     fun `one edit is one letter typed for another, left out, added, or two swapped (#108)`() {
         assertTrue(Corrector.isOneEdit("hrllo", "hello"))
         assertTrue(Corrector.isOneEdit("fur", "four"))
