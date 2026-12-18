@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import kotlin.math.ln
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +68,10 @@ class MissingFormsTest {
         // A word the corpus part has stays counted, whatever the generated part adds to it.
         assertEquals(listOf("мама", "папа"), lexicon.countedWords())
         assertEquals(3, lexicon.size)
+        // Shares of the counted words only; a generated form scores as the rarest counted word.
+        assertEquals(ln(50.0 / 85), lexicon.logProb("мама")!!, 1e-12)
+        assertEquals(lexicon.logProb("папа")!!, lexicon.logProb("мамы")!!, 1e-12)
+        assertEquals("мамы", lexicon.word(lexicon.size - 1))
         assertEquals(listOf("мама", "папа", "мамы"), Lexicon.load("мама\t50\nпапа\t30\nмамы\t19\n".reader().buffered()).countedWords())
     }
 

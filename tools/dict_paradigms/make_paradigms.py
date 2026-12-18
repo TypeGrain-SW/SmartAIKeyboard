@@ -62,9 +62,9 @@ GENERATED_MARKER = '#generated'
 MARKER_NOTE = 'word forms added by tools/dict_paradigms (#246), not counted in the corpus'
 # Least count a form must be expected to have in the corpus to be added.
 MIN_EST = 10.0
-# Lowest count a generated form is given. The corrector takes the rarest dictionary word as the
-# ceiling of any word it lacks (Corrector.floorLogProb, Inflections): kept near the corpus cut, the
-# added forms move that ceiling little (in the evals of #246, 10 changed more rare words than 15).
+# Lowest count a generated form is given. The keyboard scores every generated form as the rarest
+# corpus word (Lexicon.build keeps the corpus cut the ceiling of every word it lacks), so the counts
+# of the forms only rank them among themselves (completions, ties).
 GENERATED_MIN_COUNT = 15
 # Lexemes this often used (summed over their forms) are the ones the slot shares are counted on.
 SHARE_MIN_LEXEME_COUNT = 2000

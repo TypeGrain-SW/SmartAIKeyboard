@@ -34,6 +34,9 @@ like any other, but:
 
 - they take no share from the corpus words: a word's probability is its count over the corpus words'
   total, so every word the list had keeps the score it had;
+- each scores as the rarest corpus word, its count only ranking it among the generated forms: the
+  rarest word is the ceiling the corrector puts on every word it lacks, and lowered to the forms'
+  counts it let more rare words the script left out be changed;
 - the letter model, which judges a word the dictionary lacks, learns from the corpus words only
   (`Lexicon.countedWords`). It learns each word once, so the many forms of one stem would weigh
   that stem's letters many times over; trained on them, it judged unknown words about one log unit
@@ -49,9 +52,7 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   the same kind (an imperfective reflexive verb, an animate masculine noun, ...).
 - It is added when it is expected at least `MIN_EST` times (10 in the subtitle corpus, against the
   cut of 20), with that count, capped at 19 and raised to `GENERATED_MIN_COUNT` (15): added forms
-  rank below every corpus word, and a rarely used word adds only its common forms. The floor of 15
-  keeps the rarest dictionary word, which the corrector takes as the ceiling of every word it lacks,
-  near where it was; with 10, the evals showed more rare words changed.
+  rank below every corpus word, and a rarely used word adds only its common forms.
 - Forms many words do not use are added only when the list shows the word in such a form: the
   plural of a noun, short forms and comparatives of an adjective, participles, gerunds, the "let us"
   imperative. A form shared by two groups ("клавиатуры", singular or plural) counts for a group only

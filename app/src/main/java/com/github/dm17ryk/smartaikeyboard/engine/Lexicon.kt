@@ -117,6 +117,13 @@ class Lexicon private constructor(
             val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value.value / total) }
             val generated = BitSet(byFreq.size)
             byFreq.forEachIndexed { id, entry -> if (entry.index >= counted) generated.set(id) }
+            // A generated form scores as the rarest counted word: its count, under the cut, only
+            // ranks it among the others. The rarest word stays the corpus cut, the ceiling of every
+            // word the dictionary lacks (Corrector, Inflections); with it lowered to the forms'
+            // counts, rare words the generator left out were changed more (#246).
+            var floor = Double.NEGATIVE_INFINITY // the last counted id is the rarest counted word
+            for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
+            for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
             return TrieBuilder(words, logProbs, leftOut, generated).build()
         }
     }
