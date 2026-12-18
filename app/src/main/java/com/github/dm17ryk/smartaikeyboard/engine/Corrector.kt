@@ -881,16 +881,18 @@ class Corrector(
             asUnknownWord -> {
                 val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty()
                 val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
+                // A word that is only the start of a likelier word still being typed gets no wider margin for fewer slips (#472).
+                val prefixes = completionPrefixes(ranked)
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
-                    noRival = slipSplitTexts)
+                    noRival = slipSplitTexts, completionPrefixes = prefixes)
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 val byKeys = slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
                     pickAutoCorrection(lower, pickable, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
-                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts)
+                        farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
                 // Where the keys keep the typed word, a word one spelling slip away that clearly leads
@@ -1151,6 +1153,37 @@ class Corrector(
         val best = slips.firstOrNull() ?: return null
         val next = slips.firstOrNull { spellingKey(it.text) != spellingKey(best.text) }
         return best.takeIf { next == null || best.score - next.score >= config.oneSlipLead }
+    }
+
+    /**
+     * The corrections of [ranked] (best first) that are only the start of a word still being typed:
+     * a [Kind.COMPLETION] that starts with the correction scores higher and reads the typed letters
+     * at no more cost (#472). Against another word of the typed length, needing fewer slips gives
+     * such a correction no wider margin than [Config.autoMargin] ([fewerSlipsReading],
+     * [sameLengthMargin]): beyond a near tie it needs the lead any correction needs. The touches
+     * that make it cheap make the likelier word just as cheap, and that word is the one they point to.
+     *
+     * "ьоль" (#472), the ь hit towards т: "толь" (a rare word, 40 times in the list) cost 0.36 as
+     * "только" did, which led every reading by far but is no whole word for the typed letters;
+     * "боль" (б for ь) cost 1.43 and led "толь" by 2.7. Needing a slip fewer, "толь" won over the
+     * wider margin of #466 ([sameLengthMargin], 5 per slip) and replaced the word, though it was
+     * never in the strip.
+     *
+     * Only that margin: most words start some likelier longer word. Denying such a word every
+     * close call and the cap of a word one slip away ([oneSlipWord]) left real fixes as typed in
+     * the corrector eval ("impott" -> "import", "snif" -> "sniff"), and the wider margin against
+     * a word that drops or adds a letter too ([closeMargin], #444) put in "мог" for "мррг" ("морг").
+     */
+    private fun completionPrefixes(ranked: List<Suggestion>): Set<String> {
+        val completions = ArrayList<Suggestion>()
+        val out = HashSet<String>()
+        for (s in ranked) {
+            if (s.kind == Kind.COMPLETION) completions += s
+            else if (s.kind == Kind.CORRECTION && completions.any { c ->
+                    c.score > s.score && c.text.length > s.text.length && c.text.startsWith(s.text) && c.cost <= s.cost + COST_EPSILON
+                }) out += s.text
+        }
+        return out
     }
 
     /**
@@ -1614,6 +1647,8 @@ class Corrector(
      * lost letter, while "ללכת", ט for ת, led it by 3.9 and was first in the strip). The typed word
      * would be replaced anyway, so the pool is judged again with the far-key words one edit away at
      * their capped cost: the better word goes in, or the typed word stays when no word is clear.
+     * [completionPrefixes]: words that are only the start of a likelier word still being typed
+     * ([Corrector.completionPrefixes], #472); needing fewer slips gives them no wider margin.
      *
      * This is the only place a far-key word goes in without [Config.farSubLead]: when the pick it
      * replaces is two edits or more away. With no pick, or a pick one edit away, the lead is needed
@@ -1631,11 +1666,12 @@ class Corrector(
         farKeyDiscount: (Suggestion) -> Double = { 0.0 },
         typedFloor: Double = Double.NEGATIVE_INFINITY,
         noRival: Set<String> = emptySet(),
+        completionPrefixes: Set<String> = emptySet(),
     ): Pick {
         val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
-        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival)
+        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
         if (pool === eligible) return pick
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
         if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
@@ -1647,7 +1683,7 @@ class Corrector(
         val oneEditFar = byKeyDistance(typed, eligible, maxCost, typedScore) {
             if (isOneEdit(typed, it.text)) 0.0 else farKeyDiscount(it)
         }
-        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival)
+        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
@@ -1660,13 +1696,14 @@ class Corrector(
         afterOtherScript: Boolean,
         typedFloor: Double,
         noRival: Set<String>,
+        completionPrefixes: Set<String>,
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
         // same word without that letter ("норм"), plus a press that never registered. Within
         // autoMargin of each other, the word that needs no lost press is the reading (#206).
         val first = withoutLostLetter(best, pool)?.takeIf { best.score - it.score < config.autoMargin } ?: best
-        val top = fewerSlipsReading(typed, first, pool, typedScore) ?: first
+        val top = fewerSlipsReading(typed, first, pool, typedScore, completionPrefixes) ?: first
         val habit = trustedFix(typed, top.text)
         val topKey = spellingKey(top.text)
         // The lead counts every other reading, a lost-letter one included.
@@ -1739,11 +1776,23 @@ class Corrector(
      * [sameLengthMargin] are judged the same way (#466). Only then: a third word that only the
      * wider margin brings in must not undo a close call the usual margin settles ("בדתל" after
      * "מסתגרת" stays "בדלת", a swap, though "בשתל", one slip, joins "בגלל" and "בדלת" there).
+     *
+     * A word that is only the start of a likelier word still being typed ([completionPrefixes],
+     * #472) is close in that second pass only within [Config.autoMargin]: its fewer slips do not
+     * make up a lead another word of the typed length has over it.
      */
-    private fun fewerSlipsReading(typed: String, top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
+    private fun fewerSlipsReading(
+        typed: String,
+        top: Suggestion,
+        pool: List<Suggestion>,
+        typedScore: Double,
+        completionPrefixes: Set<String>,
+    ): Suggestion? {
         val reading = fewerSlipsAmong(typed, top, pool, typedScore) { closeMargin(typed, top, it) }
         if (reading != null || top.kind == Kind.SPLIT || top.text.length != typed.length) return reading
-        return fewerSlipsAmong(typed, top, pool, typedScore) { sameLengthMargin(typed, top, it) }
+        return fewerSlipsAmong(typed, top, pool, typedScore) {
+            if (it.text in completionPrefixes) config.autoMargin else sameLengthMargin(typed, top, it)
+        }
     }
 
     /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
