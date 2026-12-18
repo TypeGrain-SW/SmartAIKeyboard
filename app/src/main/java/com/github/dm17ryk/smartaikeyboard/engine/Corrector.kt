@@ -371,6 +371,18 @@ class Corrector(
          * and below 0.3 in a million moves nothing but the English rare word.
          */
         val shortTailLogProb: Double = ln(1e-6),
+        /**
+         * Score lead the two words of a dictionary word need over the word, both read with the
+         * words on either side, before the word is split once the next word is finished
+         * ([splitBack], #190). A wrong split of a word typed right is far worse than one left. In
+         * the context eval (#190) no dictionary word of the sentences typed right leads by more than
+         * 1.3 ("кто вовремя не" as "во время"; en 1.1, he 0.2), so from 2 up none is split; words
+         * often meant as one lead by up to 5.8 ("раз зато что" as "за то"), so 6 keeps them. At 6,
+         * 94 (en), 64 (ru) and 62% (he) of two words of the sentences typed glued, where the
+         * dictionary has the glued letters as a word ("какты", "inthe"), are split back; at 4,
+         * 96, 75 and 67%, at 8, 89, 50 and 60%.
+         */
+        val splitBackMargin: Double = 6.0,
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -1934,6 +1946,45 @@ class Corrector(
         val score = joined - config.alpha * config.hyphenSpaceCost * (lower.size - 1)
         return word.takeIf { score > separate + config.mergeMargin }
     }
+
+    /**
+     * A dictionary word read as two words once the word after it is known (#190): "атак" typed for
+     * "а так", seen to be two once "вообще" follows. The word as typed is scored with the words on
+     * both sides, P([word] | [context]) * P([next] | [word]); each split into two dictionary words A
+     * and B that the word pair data has together, P(A | [context]) * P(B | A) * P([next] | B), less
+     * the missed space ([Config.splitCost]), the same probabilities and costs the corrector reads
+     * every word and split with. A half that is an attached prefix ([wordPrefixes]) is never a word
+     * of its own. Returns the best split and its lead over the word, [SplitBack.made] when the lead
+     * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
+     * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
+     * pair evidence. Every language alike: only the dictionary and the word pairs speak.
+     */
+    fun splitBack(word: String, context: String?, next: String): SplitBack? {
+        val model = bigrams ?: return null
+        val w = word.lowercase()
+        val n = next.lowercase()
+        if (!lexicon.contains(w) || w in keptWords || w in userWords || logProbOf(n) == null) return null
+        val start = context?.let { model.contextId(it) }
+        val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
+        var best: String? = null
+        var bestScore = Double.NEGATIVE_INFINITY
+        for (i in 1 until w.length) {
+            val a = w.substring(0, i)
+            val b = w.substring(i)
+            val idA = lexicon.rank(a) ?: continue
+            val idB = lexicon.rank(b) ?: continue
+            if (a in wordPrefixes || b in wordPrefixes || !model.hasPair(idA, idB)) continue
+            val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
+                logProbInContext(idB, n)!! - config.alpha * config.splitCost
+            if (score > bestScore) { bestScore = score; best = "$a $b" }
+        }
+        val split = best?.let { matchCase(word, it) }?.takeUnless(blocked::hits) ?: return null
+        val lead = bestScore - whole
+        return SplitBack(split, lead, made = lead > config.splitBackMargin)
+    }
+
+    /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
+    data class SplitBack(val split: String, val lead: Double, val made: Boolean)
 
     /**
      * Was the space between [previous] and [current] an accident? Returns the joined word

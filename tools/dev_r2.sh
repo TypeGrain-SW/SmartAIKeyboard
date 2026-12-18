@@ -21,7 +21,9 @@ apk=$1 code=$2 name=$3 notes=${4-}
 # Numbers only, without leading zeros: the relay serves no other name (dev-relay.js CODE).
 [[ "$code" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "not a versionCode: $code" >&2; exit 2; }
 [[ -f "$apk" ]] || { echo "no APK at $apk" >&2; exit 2; }
-package=${DEV_PACKAGE:?DEV_PACKAGE is not set: the APK's application id}
+# No quote characters in this message: an unquoted ${...:?word} would start a quoted string there
+# and swallow the lines below it (#565).
+package=${DEV_PACKAGE:?DEV_PACKAGE is not set: the application id of the APK}
 # The relay serves only such ids (dev-relay.js APP_ID).
 [[ "$package" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]] || { echo "not an application id: $package" >&2; exit 2; }
 # The old id (app/build.gradle.kts oldAppId) keeps the slot its installs read.

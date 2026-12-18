@@ -151,6 +151,73 @@ class ContextEvalTest {
         }
     }
 
+    /**
+     * A dictionary word split in two once the next word is finished ([Corrector.splitBack], #190).
+     * Harm: every dictionary word of the sentences, followed by the next word after a space, read
+     * with the word before it and the word after it: split, it was typed right and broken. Fixed:
+     * two words of a sentence that make a dictionary word together ("а" + "так" = "атак"), typed
+     * glued, with the words on both sides: split back into the very two words. The figures with
+     * margins below and above [Corrector.Config.splitBackMargin] show how the margin was chosen.
+     */
+    @Test
+    fun splitByNextWord() {
+        val margins = listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0)
+        for (lang in listOf("en", "ru", "he")) {
+            val corrector = TestData.corrector(lang)
+            val lexicon = TestData.lexicon(lang)
+            val margin = Corrector.Config().splitBackMargin
+            val sentences = File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)
+                .map(::spacedTokens).filter { it.first.size >= 2 }
+            var checked = 0
+            val harmLeads = ArrayList<Pair<Double, String>>()
+            var glued = 0
+            val fixLeads = ArrayList<Double>()
+            var wrongSplits = 0
+            val missedExamples = ArrayList<String>()
+            val fixedExamples = ArrayList<String>()
+            for ((words, spaced) in sentences) {
+                for (i in 0 until words.size - 1) {
+                    if (!spaced[i + 1]) continue // the next word comes after a space, as the keyboard requires
+                    val previous = previousOf(words, i)
+                    val word = words[i]
+                    if (lexicon.contains(word)) {
+                        checked++
+                        corrector.splitBack(word, previous, words[i + 1])?.let { s ->
+                            harmLeads += s.lead to "$previous [$word] ${words[i + 1]} -> ${s.split}"
+                        }
+                    }
+                    // Two words of the sentence typed glued, when that makes a dictionary word.
+                    if (i + 2 >= words.size || !spaced[i + 2]) continue
+                    val joined = word + words[i + 1]
+                    if (!lexicon.contains(joined)) continue
+                    glued++
+                    val s = corrector.splitBack(joined, previous, words[i + 2])
+                    when {
+                        s == null -> fixLeads += Double.NEGATIVE_INFINITY
+                        s.split == "$word ${words[i + 1]}" -> fixLeads += s.lead
+                        else -> { fixLeads += Double.NEGATIVE_INFINITY; if (s.made) wrongSplits++ }
+                    }
+                    if ((s?.made != true) && missedExamples.size < 200) missedExamples += "$previous [$joined] ${words[i + 2]} (${s?.lead})"
+                    if (s?.made == true && fixedExamples.size < 200) fixedExamples += "$previous [$joined] ${words[i + 2]} -> ${s.split} (%.1f)".format(s.lead)
+                }
+            }
+            val harm = harmLeads.count { it.first > margin }
+            val fixed = fixLeads.count { it > margin }
+            println("===== $lang split by the next word (#190), margin %.1f".format(margin))
+            println("SPLIT BY NEXT WORD %s: words typed right split %d of %d (%.3f%%); glued word pairs split back %d of %d (%.1f%%), split wrong %d".format(
+                lang, harm, checked, 100.0 * harm / maxOf(1, checked), fixed, glued, 100.0 * fixed / maxOf(1, glued), wrongSplits))
+            for (m in margins) {
+                println("  margin %4.1f: typed right split %4d, glued pairs split back %4d of %d".format(
+                    m, harmLeads.count { it.first > m }, fixLeads.count { it > m }, glued))
+            }
+            println("  highest leads of words typed right: " + harmLeads.sortedByDescending { it.first }.take(25)
+                .map { "%.1f %s".format(it.first, it.second) })
+            println("  glued pairs kept: " + missedExamples.shuffled(Random(1)).take(15))
+            println("  glued pairs split back: " + fixedExamples.shuffled(Random(1)).take(15))
+            assertTrue("$lang: words typed right split $harm of $checked", harm <= MAX_SPLIT_BY_NEXT_WORD)
+        }
+    }
+
     private fun tally(t: IntArray, c: Corrector, left: String, right: String, previous: String, expected: String) {
         t[1]++; if (c.tryMerge(left, right, previous) == expected) t[0]++
         t[3]++; if (c.tryMerge(left, right) == expected) t[2]++
@@ -295,6 +362,8 @@ class ContextEvalTest {
         const val SWEEP_SENTENCES = 700
         const val MAX_EXTRA_HARM_PCT = 3.0
         const val MAX_GLUED_PCT = 0.5
+        /** Dictionary words of the eval sentences, typed right, that a split by the next word may break (#190). */
+        const val MAX_SPLIT_BY_NEXT_WORD = 0
         const val NEAR_SPACE = 2.0 // same reach as the corrector's letters "above the space bar"
         val WORD = Regex("\\p{L}+")
     }

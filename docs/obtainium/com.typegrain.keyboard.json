@@ -1,0 +1,21 @@
+{
+    "configs": [
+        {
+            "id": "com.typegrain.keyboard",
+            "url": "https://github.com/TypeGrain-SW/SmartAIKeyboard",
+            "author": "TypeGrain-SW",
+            "name": "Typegrain",
+            "preferredApkIndex": 0,
+            "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^typegrain-[0-9][0-9A-Za-z.-]*\\\\.apk$\",\"invertAPKFilter\":false}"
+        }
+    ],
+    "icon": "https://raw.githubusercontent.com/TypeGrain-SW/SmartAIKeyboard/master/docs/brand/logos/google-play-icon-512.png",
+    "categories": [
+        "keyboard"
+    ],
+    "description": {
+        "en": "Typegrain is an Android keyboard for all languages that corrects and learns on the phone. Typing, autocorrect and learning run offline on the device, with no account. English, Russian and Hebrew are the first languages with their own keys and dictionaries; more are on the way.",
+        "ru": "Typegrain - клавиатура для Android для всех языков, которая исправляет опечатки и учится прямо на телефоне. Набор, автокоррекция и обучение работают офлайн на устройстве, без учётной записи. Английский, русский и иврит - первые языки со своими клавишами и словарями; другие на подходе.",
+        "he": "Typegrain היא מקלדת Android לכל השפות, שמתקנת ולומדת בטלפון עצמו. ההקלדה, התיקון האוטומטי והלמידה פועלים במכשיר בלי אינטרנט ובלי חשבון. אנגלית, רוסית ועברית הן השפות הראשונות עם מקשים ומילונים משלהן, ושפות נוספות בדרך."
+    }
+}
