@@ -125,6 +125,7 @@ There is no permission for contacts, location, microphone, camera or storage. No
 |---|---|---|---|
 | Typegrain source code | APK | PolyForm Noncommercial License 1.0.0 (#312); commercial use needs a separate licence (`COMMERCIAL.md`). Versions published before #312 remain under the Apache License 2.0. The name and logo are not licensed. | `LICENSE`, `COMMERCIAL.md`, `NOTICE:1-14` |
 | Word lists (FrequencyWords, OpenSubtitles 2018) | APK assets | CC BY-SA 4.0; the changed lists are shared under it | `NOTICE:16-21`, `app/src/main/assets/dict/NOTICE.txt` |
+| Russian word forms (#246), generated from the OpenCorpora dictionary into `dict/ru.txt` | APK assets | CC BY-SA 3.0; shared with the list under CC BY-SA 4.0 | `NOTICE` (Russian word forms block), `app/src/main/assets/dict/NOTICE.txt`, `tools/dict_paradigms/README.md` |
 | Word pairs (Tatoeba) | APK assets | CC BY 2.0 FR | `NOTICE:23-25` |
 | Proper nouns (#370), counted from Tatoeba | APK assets (`assets/names`) | CC BY 2.0 FR | `NOTICE` (Proper nouns block), `app/src/main/assets/names/NOTICE.txt` |
 | Emoji data (Unicode) | APK assets | Unicode License v3 | `NOTICE:27-30` |

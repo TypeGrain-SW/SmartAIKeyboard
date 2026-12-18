@@ -1,12 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.BufferedReader
+import java.util.BitSet
 import kotlin.math.ln
 
 /**
  * Word list with frequencies, stored as a compact array-based trie.
  *
  * Input format: one `word<TAB>count` per line (lower-case words). Lines that do not parse are skipped.
+ * The words after a [GENERATED_MARKER] line are generated: forms no corpus counted ([countedWords], #246).
  * Every node also keeps its [TOP_PER_NODE] most frequent words below it, for fast completions.
  */
 class Lexicon private constructor(
@@ -22,6 +24,8 @@ class Lexicon private constructor(
      * known misspelling the dictionary file has, not one only the table lists (#497).
      */
     val leftOut: Set<String>,
+    /** Ids of the words the list has after its [GENERATED_MARKER] line. */
+    private val generated: BitSet,
 ) {
     private val index: Map<String, Int> = HashMap<String, Int>(words.size * 2).apply {
         words.forEachIndexed { i, w -> put(w, i) }
@@ -31,6 +35,15 @@ class Lexicon private constructor(
 
     fun word(id: Int): String = words[id]
     fun words(): List<String> = words.asList()
+
+    /**
+     * The words a corpus counted: all but the [generated] ones. Forms made from a morphology
+     * dictionary (tools/dict_paradigms, #246) are words to know and to correct to, but the letter
+     * model learns from these only ([Languages.charModel]).
+     */
+    fun countedWords(): List<String> =
+        if (generated.isEmpty) words() else words.filterIndexed { id, _ -> !generated[id] }
+
     fun logProb(id: Int): Double = logProbs[id]
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
@@ -68,11 +81,20 @@ class Lexicon private constructor(
         const val ROOT = 0
         const val TOP_PER_NODE = 3
 
+        /**
+         * The line that starts the generated part of a word list (#246): the forms that
+         * tools/dict_paradigms adds below the corpus words, each with a count under the corpus cut.
+         */
+        const val GENERATED_MARKER = "#generated"
+
         /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
         fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
             val counts = LinkedHashMap<String, Long>()
             val leftOut = HashSet<String>()
+            // Words first met after the marker come after every counted word in [counts].
+            var counted = -1
             reader.forEachLine { line ->
+                if (counted < 0 && line.startsWith(GENERATED_MARKER)) counted = counts.size
                 val tab = line.indexOf('\t')
                 if (tab <= 0) return@forEachLine
                 val word = line.substring(0, tab).trim().lowercase()
@@ -80,20 +102,38 @@ class Lexicon private constructor(
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
             }
-            return build(counts, leftOut)
+            return build(counts, leftOut, if (counted < 0) counts.size else counted)
         }
 
-        fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet()): Lexicon {
+        /** [counted]: the first [counted] words of [counts] (in its order) a corpus counted, the rest are generated. */
+        fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet(), counted: Int = counts.size): Lexicon {
             // Ids are frequency ranks: id 0 is the most frequent word.
-            val byFreq = counts.entries.sortedByDescending { it.value }
-            val words = Array(byFreq.size) { byFreq[it].key }
-            val total = byFreq.sumOf { it.value }.toDouble()
-            val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value / total) }
-            return TrieBuilder(words, logProbs, leftOut).build()
+            val byFreq = counts.entries.withIndex().sortedByDescending { it.value.value }
+            val words = Array(byFreq.size) { byFreq[it].value.key }
+            // Shares of the counted words: generated forms stand for uses the corpus had below its
+            // cut, which it never counted either, so they take nothing from the words it did count
+            // (#246). A word counted before keeps its probability, and every score made with it.
+            val total = byFreq.sumOf { if (it.index < counted || counted == 0) it.value.value else 0L }.toDouble()
+            val logProbs = DoubleArray(byFreq.size) { ln(byFreq[it].value.value / total) }
+            val generated = BitSet(byFreq.size)
+            byFreq.forEachIndexed { id, entry -> if (entry.index >= counted) generated.set(id) }
+            // A generated form scores as the rarest counted word: its count, under the cut, only
+            // ranks it among the others. The rarest word stays the corpus cut, the ceiling of every
+            // word the dictionary lacks (Corrector, Inflections); with it lowered to the forms'
+            // counts, rare words the generator left out were changed more (#246).
+            var floor = Double.NEGATIVE_INFINITY // the last counted id is the rarest counted word
+            for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
+            for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
+            return TrieBuilder(words, logProbs, leftOut, generated).build()
         }
     }
 
-    private class TrieBuilder(val words: Array<String>, val logProbs: DoubleArray, val leftOut: Set<String>) {
+    private class TrieBuilder(
+        val words: Array<String>,
+        val logProbs: DoubleArray,
+        val leftOut: Set<String>,
+        val generated: BitSet,
+    ) {
         private var size = 0
         private var chars = CharArray(1024)
         private var first = IntArray(1024)
@@ -136,6 +176,7 @@ class Lexicon private constructor(
                 chars.copyOf(size), first.copyOf(size), next.copyOf(size), wordIds.copyOf(size),
                 computeTop(),
                 leftOut,
+                generated,
             )
         }
 
