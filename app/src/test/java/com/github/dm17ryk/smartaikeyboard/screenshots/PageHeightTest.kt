@@ -38,6 +38,8 @@ class PageHeightTest(private val case: PageHeightCase) {
         KeyboardHarness(case.look).use { keyboard ->
             keyboard.start(language = case.language)
             val letters = measure(keyboard)
+            val fiveRows = case.style.largeKeysLayout && case.style.largeNumberRow && case.device == Device.PHONE
+            assertEquals("$case: rows including the space bar", if (fiveRows) 6 else 5, keyboard.keysContainer.childCount)
             val pages = listOf(
                 "digits" to keyboard::showDigits,
                 "symbols" to keyboard::showSymbols,
@@ -52,10 +54,11 @@ class PageHeightTest(private val case: PageHeightCase) {
             for ((name, m) in pages) {
                 assertEquals("$case: the keys' area of $name against the letters'", letters.keysPx, m.keysPx)
                 assertEquals("$case: the whole keyboard on $name against the letters'", letters.keyboardPx, m.keyboardPx)
-                // The stretched rows of the shorter pages stay keys, not tiles: under 1.4 times the letters' tallest row.
+                // Four rows share five rows' height, or six with large letters and digits.
+                val maxRatio = if (fiveRows) 1.6f else 1.4f
                 assertTrue(
                     "$case: $name has a row ${m.tallestRowPx} px tall, the letters' tallest ${letters.tallestRowPx}",
-                    m.tallestRowPx <= letters.tallestRowPx * 1.4f,
+                    m.tallestRowPx <= letters.tallestRowPx * maxRatio,
                 )
             }
         }
@@ -88,7 +91,11 @@ class PageHeightTest(private val case: PageHeightCase) {
                     PageHeightCase(d, Look.RTL, default.first, default.second, language = "he"),
                 )
             }
-            return everyDevice + looks
+            val largeWithDigits = KeyboardStyle().withLargeKeys().withNumberRow(true)
+            return everyDevice + looks + listOf(
+                PageHeightCase(Device.PHONE, Look.LIGHT, "large_digits", largeWithDigits),
+                PageHeightCase(Device.PHONE_LAND, Look.LIGHT, "large_digits", largeWithDigits),
+            )
         }
     }
 }

@@ -100,14 +100,14 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
     private fun levels(name: (Press) -> String) = presses.groupBy(name).filterValues { it.size >= MIN_LEVEL }
 
     /**
-     * The simulator only knows standard pages. Resume at the next unmarked key (all keys in old
+     * The simulator only knows the standard layout and row spacing. Resume at the next unmarked key (all keys in old
      * logs), starting a new run so neither movements nor slip sequences bridge the skipped keys.
      */
     private fun standardRuns(events: List<Map<String, Any?>>): List<List<Map<String, Any?>>> = buildList {
         var start = 0
         for ((i, ev) in events.withIndex()) {
             if (ev.str("e") != "key") continue
-            if (ev["large"] == true) {
+            if (ev["large"] == true || ev["stretched"] == true) {
                 if (start in 0 until i) add(events.subList(start, i))
                 start = -1
             } else if (start < 0) start = i

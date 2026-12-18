@@ -140,6 +140,10 @@ class DynamicKeyboardView(
     var largeKeysShown = false
         private set
 
+    /** Whether the drawn row spacing differs from the standard geometry used by the simulator. */
+    var stretchedRowsShown = false
+        private set
+
     /** Look and feel of the keys; takes effect on the next [buildInto]. */
     var style: KeyboardStyle = KeyboardStyle()
 
@@ -513,12 +517,11 @@ class DynamicKeyboardView(
     // ---------- UI build ----------
     private var spaceBar: SpaceBarView? = null
 
-    fun buildInto(container: LinearLayout, spec: KeyboardSpec) {
-        startBuild(container, spec)
-        val (rowTop, halfGap) = rowMetrics()
-        // Every page as tall as the letters page (#265): the digits and symbols pages' three rows share the room of the fourth.
-        val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size)
+    fun buildInto(container: LinearLayout, spec: KeyboardSpec, letterRows: Int = spec.rows.size) {
+        val rowsH = KeyboardSize.pageRows(style, density, rowFit, keyRows = spec.rows.size, letterRows = letterRows)
         val keyH = rowsH.keyRowPx
+        startBuild(container, spec, letterRows, keyH)
+        val (rowTop, halfGap) = rowMetrics()
         // The large keys layout (#387): its fewer, wider letters take their size from the key.
         val large = if (spec.largeKeys) largeLegend(keyH) else null
 
@@ -576,11 +579,10 @@ class DynamicKeyboardView(
      * where the page puts them ([KeySpec.special]), and no space-bar row below. The rows share the
      * height of the letter page, so the keyboard keeps its size when a pad opens.
      */
-    fun buildPadInto(container: LinearLayout, spec: KeyboardSpec) {
-        startBuild(container, spec)
+    fun buildPadInto(container: LinearLayout, spec: KeyboardSpec, letterRows: Int) {
+        val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size, letterRows = letterRows)
+        startBuild(container, spec, letterRows, padH.first())
         val (rowTop, halfGap) = rowMetrics()
-        // Equal rows that fill the letter page's height: a digit row, three letter rows and a slightly taller bottom row.
-        val padH = KeyboardSize.padRowsPx(style, density, rowFit, rows = spec.rows.size)
         buildRows = spec.rows.size
         spec.rows.forEachIndexed { r, row ->
             buildRow = r
@@ -655,7 +657,7 @@ class DynamicKeyboardView(
     }
 
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
-    private fun startBuild(container: LinearLayout, spec: KeyboardSpec) {
+    private fun startBuild(container: LinearLayout, spec: KeyboardSpec, letterRows: Int, keyHeight: Int) {
         entrance.finish() // gives back the keys' own background before the new keys are built
         container.removeAllViews()
         root = null
@@ -675,6 +677,12 @@ class DynamicKeyboardView(
         spaceBar = null
         cased = spec.cased
         largeKeysShown = spec.largeKeys
+        val ownHeight = KeyboardSize.keyRowPx(style, density, rowFit)
+        stretchedRowsShown = keyHeight != ownHeight
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "build rows=${spec.rows.size} letterRows=$letterRows large=$largeKeysShown " +
+                "keyPx=$keyHeight ownPx=$ownHeight stretched=$stretchedRowsShown")
+        }
         pageName = spec.name.ifEmpty { spec.label }
 
         applyCase(container)

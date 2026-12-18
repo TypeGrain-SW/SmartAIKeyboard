@@ -1984,7 +1984,7 @@ class LlmKeyboardService : InputMethodService() {
                 // Always the comma and period keys: where they are when turned off on the letters (#119).
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
             Mode.SYM -> {
                 val spec = KeyboardLoader.load(this, R.xml.symbols)
@@ -1996,10 +1996,18 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.leftEdgeToggle = SpecialKey.MODE_NUM
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
-            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout))
+            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout), activeLetterRows())
         }
+    }
+
+    /** Resolve the letters at the current width even when the field opens directly on a pad. */
+    private fun activeLetterRows(): Int {
+        // Only large keys with digits can exceed the standard page height. A wide window may still fall back.
+        if (!dyn.style.largeKeysLayout || !dyn.style.largeNumberRow) return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        val lang = languages.getOrNull(currentLangIndex) ?: return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        return letterSpec(KeyboardLoader.load(this, lang.resId)).rows.size
     }
 
     /**
@@ -2095,7 +2103,8 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown).toTypedArray())
+            val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
+            DebugLog.event("key", *fields.toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -3845,10 +3854,11 @@ class LlmKeyboardService : InputMethodService() {
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
          * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
-         * [large]: mark the reflowed page only. Older logs and standard keys have no marker.
+         * [large] and [stretched] mark geometry the simulator cannot fit. Standard keys stay unmarked.
          */
         fun keyLogFields(
-            ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false, large: Boolean = false,
+            ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false,
+            large: Boolean = false, stretched: Boolean = false,
         ): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
@@ -3856,7 +3866,11 @@ class LlmKeyboardService : InputMethodService() {
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
             val fields = if (hidden) listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
             else listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
-            return if (large) fields + ("large" to true) else fields
+            return when {
+                large -> fields + ("large" to true)
+                stretched -> fields + ("stretched" to true)
+                else -> fields
+            }
         }
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */

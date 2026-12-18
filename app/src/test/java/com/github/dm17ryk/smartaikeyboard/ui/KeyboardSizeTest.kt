@@ -71,6 +71,19 @@ class KeyboardSizeTest {
     }
 
     @Test
+    fun `digits symbols and pads fill the five row large letter page including gaps`() {
+        val style = KeyboardStyle().withLargeKeys().withNumberRow(true)
+        val gap = KeyboardSize.rowGapPx(style, 1f)
+        val letters = KeyboardSize.pageRows(style, 1f, keyRows = 5)
+        val height = pagePx(letters, 5, gap)
+        assertEquals(405, height)
+        val symbols = KeyboardSize.pageRows(style, 1f, keyRows = 3, letterRows = 5)
+        assertEquals(height, pagePx(symbols, 3, gap))
+        val pad = KeyboardSize.padRowsPx(style, 1f, rows = 4, letterRows = 5)
+        assertEquals(height, pad.sum() + 3 * gap)
+    }
+
+    @Test
     fun `the letters page keeps its rows as they are`() {
         for (density in listOf(1f, 2f, 2.625f, 3f)) for (fit in listOf(1f, 0.8f)) {
             val s = KeyboardStyle(heightPct = 115, gapDp = 6)

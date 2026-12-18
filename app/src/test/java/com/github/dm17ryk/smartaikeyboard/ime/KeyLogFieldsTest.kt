@@ -56,6 +56,14 @@ class KeyLogFieldsTest {
     }
 
     @Test
+    fun `stretched rows mark both hidden letters and the space bar`() {
+        val hidden = LlmKeyboardService.keyLogFields(KeyEvent(text = "q"), "ALPHA", row = "top", hidden = true, stretched = true)
+        assertEquals(mapOf("k" to "*", "kc" to "letter", "mode" to "ALPHA", "stretched" to true), hidden.toMap())
+        val space = LlmKeyboardService.keyLogFields(KeyEvent(special = SpecialKey.SPACE), "ALPHA", row = null, stretched = true)
+        assertEquals(mapOf("k" to "SPACE", "mode" to "ALPHA", "stretched" to true), space.toMap())
+    }
+
+    @Test
     fun `a space without a touch logs the key alone`() {
         assertEquals(
             listOf("k" to "SPACE", "mode" to "ALPHA"),

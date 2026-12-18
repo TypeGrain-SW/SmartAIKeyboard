@@ -105,6 +105,21 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `stretched Q to A presses stay out of the standard fit even after scrubbing`() {
+        val log = LogWriter()
+        repeat(TypistFitter.MIN_LEVEL) {
+            log.event("""{"e":"key","k":"s","row":"middle","mode":"ALPHA","dx":0.1,"dy":0.2,"hold":80}""")
+            log.event("""{"e":"key","k":"q","row":"top","mode":"ALPHA","stretched":true,"dx":0.3,"dy":0.2,"hold":80}""")
+            log.event("""{"e":"key","k":"a","row":"middle","mode":"ALPHA","stretched":true,"dx":-0.3,"dy":0.4,"hold":120}""")
+        }
+        for (lines in listOf(log.lines, log.lines.mapNotNull { DumpScrubber.event(it) })) {
+            val model = fitOf(lines)
+            assertEquals(TypistFitter.MIN_LEVEL, model.source["touchPoints"])
+            assertEquals(0, model.interval.getValue("all").n)
+        }
+    }
+
+    @Test
     fun `the fit finds the synthetic typist's offsets, slips and lost-press gap`() {
         val (dir, log) = syntheticLogs()
         val model = TypistFitter(layouts).fit(TypistFitter.readLogs(dir))

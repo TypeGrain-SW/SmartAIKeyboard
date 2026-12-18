@@ -102,7 +102,7 @@ object KeyboardSize {
 
     /**
      * A page with [keyRows] rows above the bottom row and a gap above all but the first. Shorter
-     * pages stretch to four rows' height ([pageRows]). Without responsive keys (#25) the
+     * pages stretch to at least four rows' height ([pageRows]). Without responsive keys (#25) the
      * keyboard may be taller than its keys: [spaceBelowPx] has the rest.
      */
     fun pageHeightPx(style: KeyboardStyle, density: Float, fit: Float = 1f, keyRows: Int = LETTER_PAGE_KEY_ROWS): Int =
@@ -131,7 +131,7 @@ object KeyboardSize {
     /** A fit never this low comes from [windowFit]; the floor only keeps a drag from dividing by 0. */
     private const val MIN_DRAG_FIT = 0.1f
 
-    /** The rows of keys above the bottom row on the letters page: the digit row and three letter rows. */
+    /** Minimum page height in key rows above the bottom row: digits and three standard letter rows. */
     const val LETTER_PAGE_KEY_ROWS = 4
 
     /** The rows that grow with the height, in dp at 100%: the digit row, three letter rows and the bottom row. */
@@ -141,7 +141,8 @@ object KeyboardSize {
     data class PageRows(val keyRowPx: Int, val bottomRowPx: Int)
 
     /**
-     * The rows of a page with [keyRows] rows of keys above the bottom row (#265): every page is as tall
+     * The rows of a page with [keyRows] rows above the bottom row (#265), sized for [letterRows] rows
+     * on the active letter page (five for large keys with digits). Every page is as tall
      * as the letters page ([pageHeightPx]), so the keyboard keeps its height, and the app behind it stays
      * where it is, when the page changes. A page with fewer rows (digits and symbols have three) shares
      * the room of the missing ones among its rows, each in proportion to its own height, so the keys keep
@@ -149,11 +150,13 @@ object KeyboardSize {
      * A page with as many rows as the letters page (or more) keeps the rows' own height; [fit] as for
      * [keyRowPx].
      */
-    fun pageRows(style: KeyboardStyle, density: Float, fit: Float = 1f, keyRows: Int): PageRows {
+    fun pageRows(
+        style: KeyboardStyle, density: Float, fit: Float = 1f, keyRows: Int, letterRows: Int = LETTER_PAGE_KEY_ROWS,
+    ): PageRows {
         val key = keyRowPx(style, density, fit)
         val bottom = bottomRowPx(style, density, fit)
-        if (keyRows !in 1 until LETTER_PAGE_KEY_ROWS) return PageRows(key, bottom)
-        val room = pageHeightPx(style, density, fit) - keyRows * rowGapPx(style, density)
+        if (keyRows !in 1 until maxOf(LETTER_PAGE_KEY_ROWS, letterRows)) return PageRows(key, bottom)
+        val room = pageHeightPx(style, density, fit, letterRows) - keyRows * rowGapPx(style, density)
         val stretched = (key.toLong() * room / (keyRows * key + bottom)).toInt()
         return PageRows(stretched, room - keyRows * stretched)
     }
@@ -163,9 +166,11 @@ object KeyboardSize {
      * page's height ([pageHeightPx]) with the gaps between them, the pixels left over from rounding to the
      * last row, so the keyboard keeps its height when a pad opens; [fit] as for [keyRowPx].
      */
-    fun padRowsPx(style: KeyboardStyle, density: Float, fit: Float = 1f, rows: Int): List<Int> {
+    fun padRowsPx(
+        style: KeyboardStyle, density: Float, fit: Float = 1f, rows: Int, letterRows: Int = LETTER_PAGE_KEY_ROWS,
+    ): List<Int> {
         val count = rows.coerceAtLeast(1)
-        val room = pageHeightPx(style, density, fit) - (count - 1) * rowGapPx(style, density)
+        val room = pageHeightPx(style, density, fit, letterRows) - (count - 1) * rowGapPx(style, density)
         val row = room / count
         return List(count) { if (it == count - 1) room - (count - 1) * row else row }
     }

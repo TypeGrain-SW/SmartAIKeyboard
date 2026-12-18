@@ -84,7 +84,10 @@ object DumpScrubber {
      */
     val FIELDS: Map<String, Map<String, Kind>> = mapOf(
         // row: which row a letter key is in (debug.WordFree, #336), never which letter.
-        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID, "large" to B),
+        "key" to mapOf(
+            "k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID,
+            "large" to B, "stretched" to B,
+        ),
         // Where a slow key's time went, and the phone's state on the first one (#292): numbers and names only.
         "slow_key" to mapOf(
             "k" to Kind.KEY, "ms" to N, "wait" to N,
