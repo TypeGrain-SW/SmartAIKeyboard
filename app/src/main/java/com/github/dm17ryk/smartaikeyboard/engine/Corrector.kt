@@ -70,6 +70,16 @@ class Corrector(
          */
         val closeCallLead: Double = 4.0,
         /**
+         * Typing cost under which a word of the typed length is a near-exact reading of the typed
+         * letters ([isNearExact]): [closeCallSlip] settles a close call for it without
+         * [closeCallLead] (#509). Half a slip: a touch costs
+         * less only when it landed nearer the word's key than the typed one ([Typing.touchCost]), so
+         * the touches themselves read the word. "Вема" after "и", the touch on м right by с: "веса"
+         * (0.08 on the phone) scored within autoMargin of the commoner "весна" (one letter more,
+         * 1.48) and led keeping the typed word by less than closeCallLead, so the typo stayed.
+         */
+        val nearExactCost: Double = 0.5,
+        /**
          * Score lead, per slip of difference, that a word which drops or adds letters needs over a
          * word of the typed length that needs only slips to neighbouring keys ([isNeighbourSlips])
          * and at least [closeCallSlip] fewer slips; with less, the two make a close call that the
@@ -1633,7 +1643,7 @@ class Corrector(
         // fixes the typo as well: the runner-up that makes a close call is the next word that is
         // really different, and one that needs a whole slip more than the top word does not make
         // one ([fewerSlipsReading], #247).
-        val bySlips = decidesBySlips(top, typedScore)
+        val bySlips = decidesBySlips(typed, top, typedScore)
         val runnerUp = pool.firstOrNull {
             !isSameWord(it, top, pool) &&!(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
@@ -1690,13 +1700,14 @@ class Corrector(
      * "מסתגרת" stays "בדלת", a swap, though "בשתל", one slip, joins "בגלל" and "בדלת" there).
      */
     private fun fewerSlipsReading(typed: String, top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
-        val reading = fewerSlipsAmong(top, pool, typedScore) { closeMargin(typed, top, it) }
+        val reading = fewerSlipsAmong(typed, top, pool, typedScore) { closeMargin(typed, top, it) }
         if (reading != null || top.kind == Kind.SPLIT || top.text.length != typed.length) return reading
-        return fewerSlipsAmong(top, pool, typedScore) { sameLengthMargin(typed, top, it) }
+        return fewerSlipsAmong(typed, top, pool, typedScore) { sameLengthMargin(typed, top, it) }
     }
 
     /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
     private fun fewerSlipsAmong(
+        typed: String,
         top: Suggestion,
         pool: List<Suggestion>,
         typedScore: Double,
@@ -1704,7 +1715,7 @@ class Corrector(
     ): Suggestion? {
         val close = pool.filter { top.score - it.score < margin(it) }
         val fewest = close.minByOrNull(::slipsOf) ?: return null
-        if (isSameWord(fewest, top, pool) || !decidesBySlips(fewest, typedScore)) return null
+        if (isSameWord(fewest, top, pool) || !decidesBySlips(typed, fewest, typedScore)) return null
         return fewest.takeIf {
             close.all { other -> isSameWord(other, fewest, pool) || slipsOf(other) - slipsOf(fewest) >= config.closeCallSlip }
         }
@@ -1712,11 +1723,23 @@ class Corrector(
 
     /**
      * Whether needing fewer slips may settle a close call for [s]: it leads keeping the typed word
-     * by [Config.closeCallLead], and it is one word. A glued pair's split ("поуютнее" -> "по
-     * уютнее") costs only its space; letting it win this way changed rare words in the evals.
+     * by [Config.closeCallLead], or it is a near-exact reading of [typed] ([isNearExact], #509), and
+     * it is one word. A glued pair's split ("поуютнее" -> "по уютнее") costs only its space; letting
+     * it win this way changed rare words in the evals.
      */
-    private fun decidesBySlips(s: Suggestion, typedScore: Double): Boolean =
-        s.kind != Kind.SPLIT && s.score - typedScore >= config.closeCallLead
+    private fun decidesBySlips(typed: String, s: Suggestion, typedScore: Double): Boolean =
+        s.kind != Kind.SPLIT && (s.score - typedScore >= config.closeCallLead || isNearExact(typed, s))
+
+    /**
+     * Whether [s] reads [typed] almost exactly: a correction of the typed length that costs under
+     * [Config.nearExactCost], none of its letters another form of the typed one ([isOtherFormOfLetter]).
+     * Such a cost comes from the touches ([Typing.touchCost]) or the user's own habits, which point
+     * to the word. Another form of a letter costs as little (е for ё, a Hebrew final form) but says
+     * nothing of the touches: with it the Hebrew context eval put in one more wrong word.
+     */
+    private fun isNearExact(typed: String, s: Suggestion): Boolean =
+        s.kind == Kind.CORRECTION && slipsOf(s) < config.nearExactCost && s.text.length == typed.length &&
+            typed.indices.none { i -> isOtherFormOfLetter(s.text[i].lowercaseChar(), typed[i].lowercaseChar()) }
 
     /**
      * How far [top] must lead [other] for [other] not to be a close reading of [typed] that needing
