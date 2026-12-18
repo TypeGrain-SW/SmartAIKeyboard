@@ -16,6 +16,11 @@ import java.util.Locale
  * Each kind has one or more takes. A press plays one of them (never the same twice in a row) at a pitch up
  * to [pitchSpread] higher or lower and a loudness from [gainMin] to 1, times the sound's own [PackSound.gain]
  * and the pack's [gain] (see [SoundRules.press]).
+ *
+ * A "say the letter" pack (#529, phase 2) also has [letters]: a letter key whose letter is there plays that
+ * letter's own file instead of a letter take; any other key (another layout's letters, digits, symbols)
+ * plays the letter sound as usual. The map is optional, so a manifest without it reads as before, and a
+ * version that does not know it plays the letter sound for every letter.
  */
 data class SoundPack(
     val id: String,
@@ -23,6 +28,8 @@ data class SoundPack(
     val gain: Float = 1f,
     val pitchSpread: Float = SoundRules.PITCH_SPREAD,
     val gainMin: Float = SoundRules.GAIN_MIN,
+    /** A letter's own file, by the letter in lower case (see [letterFile]). */
+    val letters: Map<String, String> = emptyMap(),
 ) {
     /**
      * The sound a [kind] key plays: its own; for Space, Delete, Enter and the function keys, which a pack
@@ -31,20 +38,28 @@ data class SoundPack(
     fun soundFor(kind: KeySound): PackSound? =
         sounds[kind] ?: if (kind in LIKE_LETTER) sounds[KeySound.LETTER] else null
 
+    /** The file a key showing [letter] plays, in either case; null when the pack has none for it. */
+    fun letterFile(letter: String?): String? = letter?.let { letters[it.lowercase(Locale.ROOT)] }
+
+    /** Every file the pack plays: its takes and its letters' files, each once. */
+    val files: Set<String> get() = sounds.values.flatMap { it.files }.toSet() + letters.values
+
     /** The manifest, as [MANIFEST] holds it. */
     fun toJson(): String {
         val kinds = JSONObject()
         for ((kind, sound) in sounds.entries.sortedBy { it.key.ordinal }) {
             kinds.put(kindName(kind), JSONObject().put(FILES, JSONArray(sound.files)).put(GAIN, sound.gain.toDouble()))
         }
-        return JSONObject()
+        val json = JSONObject()
             .put(FORMAT_KEY, FORMAT)
             .put(ID, id)
             .put(GAIN, gain.toDouble())
             .put(PITCH, pitchSpread.toDouble())
             .put(GAIN_MIN, gainMin.toDouble())
             .put(SOUNDS, kinds)
-            .toString(2)
+        // Written only when there are letters, so a pack without them has the manifest it always had.
+        if (letters.isNotEmpty()) json.put(LETTERS, JSONObject().apply { letters.toSortedMap().forEach { (k, v) -> put(k, v) } })
+        return json.toString(2)
     }
 
     companion object {
@@ -56,6 +71,8 @@ data class SoundPack(
         const val MAX_TAKES = 24
         /** A pack may vary the pitch by at most this much either way. */
         const val MAX_PITCH_SPREAD = 0.12f
+        /** At most this many letters with their own file (every alphabet the keyboard has fits). */
+        const val MAX_LETTERS = 256
 
         /** The keys that play a letter's sound when the pack has none of their own. */
         val LIKE_LETTER = setOf(KeySound.SPACE, KeySound.DELETE, KeySound.ENTER, KeySound.FUNCTION)
@@ -67,6 +84,7 @@ data class SoundPack(
         private const val GAIN_MIN = "gain_min"
         private const val SOUNDS = "sounds"
         private const val FILES = "files"
+        private const val LETTERS = "letters"
 
         private val ID_PATTERN = Regex("[a-z0-9][a-z0-9_-]{0,63}")
         /** A file beside the manifest: a plain name, no folder, no way out of the pack's folder. */
@@ -104,7 +122,19 @@ data class SoundPack(
                 gain = unit(o.optDouble(GAIN, 1.0)),
                 pitchSpread = o.optDouble(PITCH, SoundRules.PITCH_SPREAD.toDouble()).toFloat().coerceIn(0f, MAX_PITCH_SPREAD),
                 gainMin = unit(o.optDouble(GAIN_MIN, SoundRules.GAIN_MIN.toDouble())),
+                letters = o.optJSONObject(LETTERS)?.let(::parseLetters).orEmpty(),
             )
+        }
+
+        /** The letters' files: each key one letter (kept in lower case), each file a name beside the manifest. */
+        private fun parseLetters(o: JSONObject): Map<String, String> {
+            require(o.length() <= MAX_LETTERS) { "${o.length()} letters" }
+            return o.keys().asSequence().associate { key ->
+                require(key.codePointCount(0, key.length) == 1) { "'$key' is not one letter" }
+                val file = o.getString(key)
+                require(FILE_PATTERN.matches(file)) { "bad file name '$file'" }
+                key.lowercase(Locale.ROOT) to file
+            }
         }
 
         private fun parseSound(kind: KeySound, o: JSONObject): PackSound {
@@ -121,7 +151,7 @@ data class SoundPack(
          */
         fun read(dir: File): SoundPack? = try {
             val pack = fromJson(File(dir, MANIFEST).readText())
-            pack.takeIf { p -> p.sounds.values.all { s -> s.files.all { File(dir, it).length() > 0 } } }
+            pack.takeIf { p -> p.files.all { File(dir, it).length() > 0 } }
         } catch (e: IOException) {
             null
         } catch (e: IllegalArgumentException) {

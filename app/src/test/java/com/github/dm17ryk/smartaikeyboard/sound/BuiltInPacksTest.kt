@@ -78,7 +78,8 @@ class BuiltInPacksTest {
      */
     @Test
     fun `every profile sounds as before the packs`() {
-        val actual = synthesized.associateWith { p ->
+        // The profiles of #20; those of #529's phase 2 came after the packs.
+        val actual = FINGERPRINT.keys.associateWith { p ->
             val dir = tmp.newFolder("fp_" + BuiltInPacks.id(p))
             val pack = BuiltInPacks.write(dir, p)!!
             var samples = 0L

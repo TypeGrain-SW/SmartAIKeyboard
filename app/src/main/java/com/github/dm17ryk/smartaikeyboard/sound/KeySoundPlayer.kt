@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
@@ -22,8 +23,9 @@ import kotlin.random.Random
  * Plays the key sounds (#20), one player for the whole app (the keyboard and the settings preview).
  *
  * The sound is the user's pack, or with Follow the skin the pack of the skin worn (#529, [SoundChoice]). A
- * built-in pack is rendered once by [BuiltInPacks] on a background thread into the cache (WAV files and
- * their manifest), and every pack is read through its manifest and preloaded into a [SoundPool], so a key
+ * built-in pack is rendered (or, for a recorded one, copied from the assets) once by [BuiltInPacks] on a
+ * background thread into the cache (WAV files and their manifest), and every pack is read through its
+ * manifest and preloaded into a [SoundPool], a "say the letter" pack's letters too, so a key
  * sounds within milliseconds of the touch and the main thread never waits. Each press plays one of several
  * takes at a slightly different pitch and loudness ([SoundRules.press]). The settings and the skin are
  * followed as they change; all state lives on the main thread.
@@ -64,10 +66,13 @@ class KeySoundPlayer private constructor(private val app: Context) {
     private var generation = 0
     /** Sound ids of the loaded pack, by kind: one per take (a kind the pack leaves out shares the letter's). */
     private var ids: Map<KeySound, IntArray> = emptyMap()
+    /** Sound ids of a "say the letter" pack's letters, by the letter in lower case. */
+    private var letterIds: Map<String, Int> = emptyMap()
     private val ready = HashSet<Int>()
     private val lastTake = IntArray(KeySound.entries.size) { -1 }
-    /** A sound the settings asked to hear before it was loaded: played as soon as it is. */
-    private var pending: KeySound? = null
+    /** A sound the settings asked to hear before it was loaded (with its letter): played as soon as it is. */
+    private var pending: Pair<KeySound, String?>? = null
+    private val assets = AssetSource { app.assets.open(it) }
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
     /** The skin or its theme changed: with Follow the skin, so may the sound. */
@@ -81,13 +86,19 @@ class KeySoundPlayer private constructor(private val app: Context) {
         prepare()
     }
 
-    /** A [kind] key went [down] or came back up. */
-    fun key(kind: KeySound, down: Boolean) {
-        SoundRules.soundFor(profile, kind, down)?.let { play(it) }
+    /**
+     * A [kind] key went [down] or came back up; [letter] is the letter a letter key shows, which a "say the
+     * letter" pack speaks (#529).
+     */
+    fun key(kind: KeySound, down: Boolean, letter: String? = null) {
+        SoundRules.soundFor(profile, kind, down)?.let { play(it, letter = letter.takeIf { down }) }
     }
 
-    /** Plays [kind] at [gain] of the volume, if the settings and the phone's ringer allow. */
-    fun play(kind: KeySound, gain: Float = 1f) {
+    /**
+     * Plays [kind] at [gain] of the volume, if the settings and the phone's ringer allow: for a letter
+     * key showing [letter], that letter's own sound when the pack has one.
+     */
+    fun play(kind: KeySound, gain: Float = 1f, letter: String? = null) {
         if (!SoundRules.mayPlay(profile, volumePct, muteWhenSilent, muteWhenSilent && phoneSilent())) return
         val volume = SoundRules.volume(volumePct) * gain
         if (profile == SoundProfile.SYSTEM) {
@@ -103,6 +114,12 @@ class KeySoundPlayer private constructor(private val app: Context) {
             if (pack == null) prepare() // the sounds could not be made before (e.g. a full disk): try again
             return
         }
+        letterId(kind, letter)?.let { id ->
+            if (id !in ready) return
+            val press = SoundRules.letterPress(random, pack, volume)
+            pool?.play(id, press.volume, press.volume, 1, 0, press.rate)
+            return
+        }
         val sound = pack.soundFor(kind) ?: return
         val press = SoundRules.press(random, pack, sound, lastTake[kind.ordinal], volume)
         lastTake[kind.ordinal] = press.take
@@ -111,11 +128,23 @@ class KeySoundPlayer private constructor(private val app: Context) {
         pool?.play(id, press.volume, press.volume, 1, 0, press.rate)
     }
 
-    /** For the settings: plays [kind] of the chosen sound, waiting for it to load if it is new. */
-    fun preview(kind: KeySound) {
+    /** The sound id of [letter]'s own sound in the loaded pack, for a letter key; null when it has none. */
+    private fun letterId(kind: KeySound, letter: String?): Int? =
+        if (kind == KeySound.LETTER && letter != null) letterIds[letter.lowercase(Locale.ROOT)] else null
+
+    /**
+     * For the settings: plays [kind] of the chosen sound (a letter key showing [letter]), waiting for it to
+     * load if it is new.
+     */
+    fun preview(kind: KeySound, letter: String? = null) {
         reload()
-        val takes = ids[kind]
-        if (profile.synthesized && (takes == null || takes.any { it !in ready })) pending = kind else play(kind)
+        if (profile.packed && !isReady(kind, letter)) pending = kind to letter else play(kind, letter = letter)
+    }
+
+    /** Whether [kind]'s takes (and [letter]'s own sound, when the pack has one) are loaded and ready. */
+    private fun isReady(kind: KeySound, letter: String?): Boolean {
+        val takes = ids[kind] ?: return false
+        return takes.all { it in ready } && letterId(kind, letter)?.let { it in ready } != false
     }
 
     /** Why a key would make no sound now, as a string of the settings; null when it would sound. */
@@ -149,7 +178,7 @@ class KeySoundPlayer private constructor(private val app: Context) {
      * loaded or on its way yet; frees the sounds when none are needed.
      */
     private fun prepare() {
-        val wanted = profile.takeIf { it.synthesized }
+        val wanted = profile.takeIf { it.packed }
         if (wanted == null) {
             generation++
             making = null
@@ -169,7 +198,7 @@ class KeySoundPlayer private constructor(private val app: Context) {
         making = request
         worker.execute {
             val dir = packDir(wanted)
-            val pack = dir?.let { d -> BuiltInPacks.write(d, wanted)?.let { SoundPack.read(d) } }
+            val pack = dir?.let { d -> BuiltInPacks.write(d, wanted, assets)?.let { SoundPack.read(d) } }
             if (pack == null) Log.w(TAG, "key sounds of $wanted not written")
             main.post {
                 if (gen != generation) return@post
@@ -188,8 +217,9 @@ class KeySoundPlayer private constructor(private val app: Context) {
     }
 
     private fun unloadAll() {
-        pool?.let { p -> ids.values.flatMap { it.asList() }.toSet().forEach { p.unload(it) } }
+        pool?.let { p -> (ids.values.flatMap { it.asList() } + letterIds.values).toSet().forEach { p.unload(it) } }
         ids = emptyMap()
+        letterIds = emptyMap()
         ready.clear()
         lastTake.fill(-1)
     }
@@ -205,13 +235,12 @@ class KeySoundPlayer private constructor(private val app: Context) {
         val sp = pool ?: return
         // A file several kinds play (a pack that leaves Space to the letters) is loaded once.
         val byFile = HashMap<String, Int>()
+        fun idOf(name: String): Int = File(dir, name).path.let { path -> byFile.getOrPut(path) { sp.load(path, 1) } }
         ids = KeySound.entries.mapNotNull { kind ->
             val sound = pack.soundFor(kind) ?: return@mapNotNull null
-            kind to IntArray(sound.files.size) { take ->
-                val path = File(dir, sound.files[take]).path
-                byFile.getOrPut(path) { sp.load(path, 1) }
-            }
+            kind to IntArray(sound.files.size) { take -> idOf(sound.files[take]) }
         }.toMap()
+        letterIds = pack.letters.mapValues { (_, name) -> idOf(name) }
         loadedProfile = p
         loadedPack = pack
     }
@@ -239,9 +268,9 @@ class KeySoundPlayer private constructor(private val app: Context) {
         }
         ready += id
         val wanted = pending
-        if (wanted != null && ids[wanted]?.all { it in ready } == true) {
+        if (wanted != null && isReady(wanted.first, wanted.second)) {
             pending = null
-            play(wanted)
+            play(wanted.first, letter = wanted.second)
         }
     }
 
@@ -269,7 +298,7 @@ class KeySoundPlayer private constructor(private val app: Context) {
         private const val TAG = "KeySounds"
         private const val MAX_STREAMS = 8
         private const val CACHE_DIR = "key_sounds"
-        /** Raise when [SoundSynth] changes, so the cached files are made again. */
+        /** Raise when [SoundSynth] or a recorded pack in the assets changes, so the cached files are made again. */
         private const val SYNTH_VERSION = 1
 
         @SuppressLint("StaticFieldLeak") // the application context only

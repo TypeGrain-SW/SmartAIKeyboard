@@ -2,13 +2,17 @@ package com.github.dm17ryk.smartaikeyboard.sound
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.Locale
 
 /**
- * The built-in sound packs (#529): each synthesized [SoundProfile] of #20 as a pack. They are not in the
- * APK: at first use [write] renders the profile's sounds with [SoundSynth] into a folder (WAV files, exactly
- * the samples the profile always had) and writes the pack's manifest beside them; the player then loads
- * the folder as it would any pack ([SoundPack.read]).
+ * The built-in sound packs (#529): each [SoundProfile] but None and the phone's click.
+ *
+ * A synthesized profile's pack is not in the APK: at first use [write] renders its sounds with [SoundSynth]
+ * into a folder (WAV files, exactly the samples the profile always had) and writes the pack's manifest
+ * beside them. A [SoundProfile.recorded] pack ships in the app's assets, under [assetDir], in the pack
+ * format; [write] copies it into the folder. Either way the player then loads the folder as it would any
+ * pack ([SoundPack.read]).
  */
 object BuiltInPacks {
 
@@ -21,9 +25,13 @@ object BuiltInPacks {
     /** The file of take [take] of [kind], e.g. letter_0.wav (the names the cache had before #529). */
     fun fileName(kind: KeySound, take: Int): String = "${SoundPack.kindName(kind)}_$take.wav"
 
+    /** The assets folder of a recorded [profile]'s pack, e.g. sound_packs/piggy. */
+    fun assetDir(profile: SoundProfile): String = "$ASSETS_DIR/${id(profile)}"
+
     /**
-     * The manifest of [profile]'s pack: every sound [SoundSynth] makes for it, [SoundRules.VARIANTS] takes
-     * each, gains of 1 and the pitch and loudness spread of #20; null for None and the phone's click.
+     * The manifest of a synthesized [profile]'s pack: every sound [SoundSynth] makes for it,
+     * [SoundRules.VARIANTS] takes each, gains of 1 and the pitch and loudness spread of #20; null for None,
+     * the phone's click and the recorded packs (their manifest is in the assets).
      */
     fun manifest(profile: SoundProfile): SoundPack? {
         if (!profile.synthesized) return null
@@ -32,11 +40,17 @@ object BuiltInPacks {
     }
 
     /**
-     * Puts [profile]'s pack in [dir]: the WAV files not there yet are rendered, then the manifest is written.
-     * Returns the pack as written, or null when it has no sounds or could not be written (the files that
-     * were written stay for the next try).
+     * Puts [profile]'s pack in [dir]: a synthesized pack's WAV files not there yet are rendered, a recorded
+     * pack's are copied from [assets]; then the manifest is written. Returns the pack as written, or null
+     * when it has no sounds or could not be written (the files that were written stay for the next try).
      */
-    fun write(dir: File, profile: SoundProfile): SoundPack? {
+    fun write(dir: File, profile: SoundProfile, assets: AssetSource? = null): SoundPack? = when {
+        profile.synthesized -> writeSynthesized(dir, profile)
+        profile.recorded && assets != null -> copy(dir, profile, assets)
+        else -> null
+    }
+
+    private fun writeSynthesized(dir: File, profile: SoundProfile): SoundPack? {
         val full = manifest(profile) ?: return null
         return try {
             dir.mkdirs()
@@ -50,6 +64,23 @@ object BuiltInPacks {
         } catch (e: IOException) {
             null
         }
+    }
+
+    /** Copies a recorded pack from the assets: each file not in [dir] yet, then its manifest. */
+    private fun copy(dir: File, profile: SoundProfile, assets: AssetSource): SoundPack? = try {
+        val from = assetDir(profile)
+        val json = assets.open("$from/${SoundPack.MANIFEST}").use { it.readBytes() }
+        val pack = SoundPack.fromJson(String(json, Charsets.UTF_8))
+        dir.mkdirs()
+        val copied = pack.files.all { name ->
+            val file = File(dir, name)
+            file.length() > 0 || writeAtomically(file, assets.open("$from/$name").use { it.readBytes() })
+        }
+        if (copied && writeAtomically(File(dir, SoundPack.MANIFEST), json)) pack else null
+    } catch (e: IOException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
     }
 
     /** Whether [file] holds take [take] of [kind]: rendered and written now if it was not there. */
@@ -66,4 +97,13 @@ object BuiltInPacks {
         if (file.exists()) file.delete()
         return tmp.renameTo(file)
     }
+
+    /** The folder in the app's assets that holds the recorded packs, one folder each. */
+    const val ASSETS_DIR = "sound_packs"
+}
+
+/** Opens a file of the app's assets by its path (AssetManager.open; in tests, the source folder). */
+fun interface AssetSource {
+    @Throws(IOException::class)
+    fun open(path: String): InputStream
 }
