@@ -23,7 +23,8 @@ import kotlin.random.Random
  *
  * The sound is the user's pack, or with Follow the skin the pack of the skin worn (#529, [SoundChoice]). A
  * built-in pack is rendered once by [BuiltInPacks] on a background thread into the cache (WAV files and
- * their manifest), and every pack is read through its manifest and preloaded into a [SoundPool], so a key
+ * their manifest); the user's own packs (#542, [UserPacks]) are already in their folders. Every pack is
+ * read through its manifest and preloaded into a [SoundPool], so a key
  * sounds within milliseconds of the touch and the main thread never waits. Each press plays one of several
  * takes at a slightly different pitch and loudness ([SoundRules.press]). The settings and the skin are
  * followed as they change; all state lives on the main thread.
@@ -45,21 +46,26 @@ class KeySoundPlayer private constructor(private val app: Context) {
     /** The skin worn now (its id), or null. */
     var skin: String? = wornSkin()
         private set
-    /** What plays: the chosen pack, or the worn skin's. */
-    var profile = SoundChoice.resolve(choice, skin)
+    /** The user's own pack that plays (#542), by its id; null when a built-in sound plays ([profile]). */
+    var mine: String? = SoundChoice.mine(choice)
         private set
+    /** What plays of the built-in sounds: the chosen pack, or the worn skin's; None while [mine] plays. */
+    var profile = if (mine != null) SoundProfile.NONE else SoundChoice.resolve(choice, skin)
+        private set
+    /** Bumped when an own pack is saved again ([packChanged]), so its new sounds are loaded. */
+    private var mineRev = 0
     private var volumePct = prefs.volumePct
     private var muteWhenSilent = prefs.muteWhenSilent
 
     private var pool: SoundPool? = null
     /** The audio usage [pool] plays with (see [usageFor]). */
     private var poolUsage = 0
-    /** The profile whose pack is in [pool]: set only once it was made and handed to it. */
-    private var loadedProfile: SoundProfile? = null
+    /** The pack in [pool] (see [packKey]): set only once it was made and handed to it. */
+    private var loadedKey: String? = null
     /** The pack in [pool]: its gains and spreads shape each press. */
     private var loadedPack: SoundPack? = null
-    /** The profile and usage being made on the worker now, so a second request does not start it again. */
-    private var making: Pair<SoundProfile, Int>? = null
+    /** The pack and usage being made on the worker now, so a second request does not start it again. */
+    private var making: Pair<String, Int>? = null
     /** Bumped on each new request, so a late load of an older one is dropped. */
     private var generation = 0
     /** Sound ids of the loaded pack, by kind: one per take (a kind the pack leaves out shares the letter's). */
@@ -83,14 +89,17 @@ class KeySoundPlayer private constructor(private val app: Context) {
 
     /** A [kind] key went [down] or came back up. */
     fun key(kind: KeySound, down: Boolean) {
-        SoundRules.soundFor(profile, kind, down)?.let { play(it) }
+        // An own pack (#542) sounds as a key goes down only: it has no key-up sound.
+        val sound = if (mine != null) kind.takeIf { down } else SoundRules.soundFor(profile, kind, down)
+        sound?.let { play(it) }
     }
 
     /** Plays [kind] at [gain] of the volume, if the settings and the phone's ringer allow. */
     fun play(kind: KeySound, gain: Float = 1f) {
-        if (!SoundRules.mayPlay(profile, volumePct, muteWhenSilent, muteWhenSilent && phoneSilent())) return
+        val chosen = mine != null || profile != SoundProfile.NONE
+        if (!SoundRules.mayPlay(chosen, volumePct, muteWhenSilent, muteWhenSilent && phoneSilent())) return
         val volume = SoundRules.volume(volumePct) * gain
-        if (profile == SoundProfile.SYSTEM) {
+        if (mine == null && profile == SoundProfile.SYSTEM) {
             // The phone's click plays on the system stream, which silent and vibrate mode always mute
             // (see quietReason): skip the call that could not be heard.
             if (phoneSilent()) return
@@ -115,18 +124,28 @@ class KeySoundPlayer private constructor(private val app: Context) {
     fun preview(kind: KeySound) {
         reload()
         val takes = ids[kind]
-        if (profile.synthesized && (takes == null || takes.any { it !in ready })) pending = kind else play(kind)
+        val fromPack = mine != null || profile.synthesized
+        if (fromPack && (takes == null || takes.any { it !in ready })) pending = kind else play(kind)
+    }
+
+    /**
+     * One of the user's own packs (#542) was saved, renamed or deleted: the one that plays is read again
+     * (the keyboard and the settings share this player, so the keys play the new sounds at once).
+     */
+    fun packChanged() {
+        mineRev++
+        reload()
     }
 
     /** Why a key would make no sound now, as a string of the settings; null when it would sound. */
     @StringRes
     fun quietReason(): Int? = when {
-        profile == SoundProfile.NONE && choice == SoundChoice.FOLLOW_SKIN -> R.string.sound_quiet_no_skin
-        profile == SoundProfile.NONE -> R.string.sound_quiet_choose
+        mine == null && profile == SoundProfile.NONE && choice == SoundChoice.FOLLOW_SKIN -> R.string.sound_quiet_no_skin
+        mine == null && profile == SoundProfile.NONE -> R.string.sound_quiet_choose
         volumePct == 0 -> R.string.sound_quiet_volume
         muteWhenSilent && phoneSilent() -> R.string.sound_quiet_silent
         // The phone's own click plays on the system stream, which silent mode always mutes.
-        profile == SoundProfile.SYSTEM && phoneSilent() -> R.string.sound_quiet_phone_click
+        mine == null && profile == SoundProfile.SYSTEM && phoneSilent() -> R.string.sound_quiet_phone_click
         else -> null
     }
 
@@ -138,50 +157,59 @@ class KeySoundPlayer private constructor(private val app: Context) {
     private fun reload() {
         choice = prefs.choice
         skin = wornSkin()
-        profile = SoundChoice.resolve(choice, skin)
+        mine = SoundChoice.mine(choice)
+        profile = if (mine != null) SoundProfile.NONE else SoundChoice.resolve(choice, skin)
         volumePct = prefs.volumePct
         muteWhenSilent = prefs.muteWhenSilent
         prepare()
     }
 
     /**
-     * Makes and loads the pack of [profile], with the usage the silent-mode setting needs, if it is not
-     * loaded or on its way yet; frees the sounds when none are needed.
+     * Makes and loads the pack that plays ([mine], or [profile]'s), with the usage the silent-mode setting
+     * needs, if it is not loaded or on its way yet; frees the sounds when none are needed.
      */
     private fun prepare() {
-        val wanted = profile.takeIf { it.synthesized }
-        if (wanted == null) {
+        val own = mine
+        val builtIn = profile.takeIf { own == null && it.synthesized }
+        // A pack is known by its id; an own pack also by how often packs were saved since, so a pack saved
+        // again under the same id is loaded again.
+        val key = own?.let { "$it#$mineRev" } ?: builtIn?.let(BuiltInPacks::id)
+        if (key == null) {
             generation++
             making = null
             freeAll()
             return
         }
         val usage = usageFor(muteWhenSilent)
-        val request = wanted to usage
-        if ((wanted == loadedProfile && usage == poolUsage && pool != null) || request == making) return
+        val request = key to usage
+        if ((key == loadedKey && usage == poolUsage && pool != null) || request == making) return
         // Another pack: its old sounds stop at once rather than play for the new one meanwhile.
-        if (wanted != loadedProfile) {
+        if (key != loadedKey) {
             unloadAll()
-            loadedProfile = null
+            loadedKey = null
             loadedPack = null
         }
         val gen = ++generation
         making = request
         worker.execute {
-            val dir = packDir(wanted)
-            val pack = dir?.let { d -> BuiltInPacks.write(d, wanted)?.let { SoundPack.read(d) } }
-            if (pack == null) Log.w(TAG, "key sounds of $wanted not written")
+            val dir = if (own != null) UserPacks.dir(UserPacks.root(app), own) else packDir(builtIn!!)
+            val pack = when {
+                dir == null -> null
+                own != null -> SoundPack.read(dir)
+                else -> BuiltInPacks.write(dir, builtIn!!)?.let { SoundPack.read(dir) }
+            }
+            if (pack == null) Log.w(TAG, "key sounds of $key not written")
             main.post {
                 if (gen != generation) return@post
                 making = null
-                if (pack != null && dir != null) load(wanted, usage, dir, pack) // else the next key press tries again
+                if (pack != null && dir != null) load(key, usage, dir, pack) // else the next key press tries again
             }
         }
     }
 
     private fun freeAll() {
         unloadAll()
-        loadedProfile = null
+        loadedKey = null
         loadedPack = null
         pool?.release()
         pool = null
@@ -195,7 +223,7 @@ class KeySoundPlayer private constructor(private val app: Context) {
     }
 
     /** Hands [pack] (its files in [dir]) to a pool playing with [usage] (a new pool when the usage changed). */
-    private fun load(p: SoundProfile, usage: Int, dir: File, pack: SoundPack) {
+    private fun load(key: String, usage: Int, dir: File, pack: SoundPack) {
         unloadAll()
         if (pool == null || poolUsage != usage) {
             pool?.release()
@@ -212,7 +240,7 @@ class KeySoundPlayer private constructor(private val app: Context) {
                 byFile.getOrPut(path) { sp.load(path, 1) }
             }
         }.toMap()
-        loadedProfile = p
+        loadedKey = key
         loadedPack = pack
     }
 

@@ -11,12 +11,13 @@ import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 
 /**
- * The key sound settings (#20) at the top of the Sound & vibration page: the sound (Follow the skin, or any
- * pack, #529), its volume, silent mode, and buttons to hear each kind of key. The keyboard below the page
- * plays the chosen sound too.
+ * The key sound settings (#20) at the top of the Sound & vibration page: the sound (Follow the skin, the
+ * user's own sounds, #542, or any pack, #529), the way to My sounds, its volume, silent mode, and buttons to
+ * hear each kind of key. The keyboard below the page plays the chosen sound too.
  */
 internal fun LinearLayout.addSoundSection(host: SettingsHost) {
     val ctx = host.activity
@@ -42,6 +43,11 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
         showStatus()
     }
     cards += ctx.soundCard(ctx.getString(R.string.sound_follow_skin), followSkinLine(ctx, host.style)) { pick(SoundChoice.FOLLOW_SKIN) } to SoundChoice.FOLLOW_SKIN
+    // The user's own sounds (#542), next to Follow the skin; made on My sounds, below the cards.
+    UserPacks.list(UserPacks.root(ctx)).forEach { p ->
+        val name = p.name ?: ctx.getString(R.string.my_sounds_default_name)
+        cards += ctx.soundCard(name, ctx.getString(R.string.my_sounds_card_desc)) { pick(p.id) } to p.id
+    }
     SoundProfile.entries.forEach { p ->
         val id = BuiltInPacks.id(p)
         cards += ctx.soundCard(ctx.getString(p.title), ctx.getString(p.description)) { pick(id) } to id
@@ -50,6 +56,12 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
 
     addView(ctx.section(ctx.getString(R.string.sound_heading)))
     addView(ctx.twoColumns(cards.map { it.first }))
+    addView(
+        ctx.navRow("🎙️", ctx.getString(R.string.my_sounds_title), ctx.getString(R.string.my_sounds_desc)) {
+            host.open(SettingsPage.MY_SOUNDS)
+        },
+        navRowParams(ctx).apply { topMargin = ctx.dp(8) },
+    )
     addView(ctx.slider(ctx.getString(R.string.sound_volume), SoundPrefs.VOLUME_RANGE, prefs.volumePct, "%") {
         prefs.volumePct = it
         showStatus()

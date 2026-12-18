@@ -1,0 +1,104 @@
+package com.github.dm17ryk.smartaikeyboard.sound
+
+/** Which keys one of the user's own sounds plays on (#542). */
+enum class SoundGroup(val kind: KeySound) {
+    LETTERS(KeySound.LETTER), SPACE(KeySound.SPACE), ENTER(KeySound.ENTER), DELETE(KeySound.DELETE);
+
+    companion object {
+        /** From this many sounds on, the last three go to Space, Enter and Delete. */
+        const val HAND_OUT_FROM = 5
+
+        /**
+         * The groups of [count] sounds recorded in one take, in the order the screen asks for them: the
+         * letters' sounds first, then one each for Space, Enter and Delete. Fewer than [HAND_OUT_FROM] are
+         * all letters (the other keys then play a letter's).
+         */
+        fun handOut(count: Int): List<SoundGroup> =
+            if (count < HAND_OUT_FROM) List(count) { LETTERS } else List(count - 3) { LETTERS } + listOf(SPACE, ENTER, DELETE)
+
+        fun of(kind: KeySound): SoundGroup? = entries.firstOrNull { it.kind == kind }
+    }
+}
+
+/** One sound of a [SoundDraft]: where it was cut from the recording ([cut], null for a saved one), its samples, its keys. */
+class DraftPiece(val cut: Cut?, val samples: FloatArray, val group: SoundGroup)
+
+/**
+ * The user's own sounds being made (#542), before they are saved as a pack: the sounds cut from a
+ * recording or a file, each with its group; or a saved pack's sounds, being edited ([editing]).
+ *
+ * [audio] is the cleaned recording, kept only in memory while the sounds are made (for the waveform, and to
+ * cut again with another [limit]); it is never written anywhere, and is gone once the pack is saved or the
+ * draft is dropped. [noPause]: no pause was found, so there are no sounds until the user asks for an even
+ * cut ([cutEvenly]).
+ */
+class SoundDraft private constructor(
+    val rate: Int,
+    val audio: FloatArray?,
+    val pieces: List<DraftPiece>,
+    val limit: LengthLimit,
+    val noPause: Boolean,
+    val editing: String?,
+    val name: String?,
+) {
+    /** The cuts of the sounds still in the draft, in order. */
+    val cuts: List<Cut> get() = pieces.mapNotNull { it.cut }
+
+    /** The sounds as they are now cut again with [newLimit] (each keeps its group). */
+    fun withLimit(newLimit: LengthLimit): SoundDraft {
+        val x = audio ?: return copy(limit = newLimit)
+        val cuts = pieces.map { it.cut ?: return copy(limit = newLimit) }
+        val samples = RecordingCleanup.pieces(x, rate, cuts, newLimit)
+        return copy(limit = newLimit, pieces = pieces.mapIndexed { i, p -> DraftPiece(p.cut, samples[i], p.group) })
+    }
+
+    /** The recording cut into even sounds (the fallback when no pause was found), handed out in order. */
+    fun cutEvenly(): SoundDraft {
+        val x = audio ?: return this
+        return withCuts(RecordingCleanup.evenCuts(x, rate), noPause = false)
+    }
+
+    /** Sound [i] now plays on [group]'s keys. */
+    fun withGroup(i: Int, group: SoundGroup): SoundDraft =
+        copy(pieces = pieces.mapIndexed { j, p -> if (j == i) DraftPiece(p.cut, p.samples, group) else p })
+
+    /** Sound [i] left out. */
+    fun without(i: Int): SoundDraft = copy(pieces = pieces.filterIndexed { j, _ -> j != i })
+
+    /** Whether the sounds can be saved: a pack needs a letter sound. */
+    val hasLetter: Boolean get() = pieces.any { it.group == SoundGroup.LETTERS }
+
+    /** The length of sound [i] in milliseconds. */
+    fun ms(i: Int): Int = (pieces[i].samples.size * 1000L / rate).toInt()
+
+    private fun withCuts(cuts: List<Cut>, noPause: Boolean): SoundDraft {
+        val x = audio ?: return this
+        val samples = RecordingCleanup.pieces(x, rate, cuts, limit)
+        val groups = SoundGroup.handOut(cuts.size)
+        return copy(noPause = noPause, pieces = cuts.indices.map { DraftPiece(cuts[it], samples[it], groups[it]) })
+    }
+
+    private fun copy(
+        limit: LengthLimit = this.limit,
+        pieces: List<DraftPiece> = this.pieces,
+        noPause: Boolean = this.noPause,
+    ) = SoundDraft(rate, audio, pieces, limit, noPause, editing, name)
+
+    companion object {
+        /**
+         * The sounds of a recording or a file ([pcm]): cleaned, cut at the pauses ([RecordingCleanup]) to
+         * [limit], and handed out in order ([SoundGroup.handOut]). The raw recording is not kept.
+         */
+        fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft {
+            val highPassed = RecordingCleanup.highPassed(pcm)
+            val cuts = RecordingCleanup.findCuts(highPassed, pcm.rate)
+            val cleaned = RecordingCleanup.noiseGate(highPassed, pcm.rate)
+            return SoundDraft(pcm.rate, cleaned, emptyList(), limit, false, null, null)
+                .withCuts(cuts, noPause = cuts.isEmpty())
+        }
+
+        /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
+        fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, SoundGroup>>): SoundDraft =
+            SoundDraft(rate, null, pieces.map { (s, g) -> DraftPiece(null, s, g) }, LengthLimit.WHOLE, false, id, name)
+    }
+}

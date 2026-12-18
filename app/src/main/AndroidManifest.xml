@@ -21,6 +21,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- My sounds (#542): the user records their own key sounds in Settings, asked for when they tap
+         Record there. The keyboard itself never records. A phone without a microphone can still pick a
+         sound file instead. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Legend fonts download on demand from the Google Fonts provider in Play services (#162). -->
     <queries>

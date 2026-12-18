@@ -94,6 +94,13 @@ space, delete, enter, function, release (key-up) and snap (the entrance animatio
 and the function keys play the letter sound when a pack has none of their own. Each press plays one take,
 never the same one twice in a row, a little higher or lower and louder or softer.
 
+Three optional keys came with the user's own sounds (#542), and are written only when not the default, so
+the built-in manifests are unchanged: `name` (the pack's name as the user typed it, at most 40
+characters), `in_turn` (true: the takes play in turn rather than at random) and, per kind, `pitch` (the
+kind's own playback rate, 0.5 to 2). The user's packs (`UserPacks`, files/my_sounds/mine_<n>/, out of
+Android backup) use all three: their letters play in turn, and the function keys play the letter takes
+at `pitch` 0.9.
+
 The built-in packs are the eight synthesized profiles of #20 (the ninth, Phone click, stays the phone's
 own sound), rendered from code into the app's cache at
 first use (`BuiltInPacks`), so they add nothing to the APK. Until the skins' own packs are made, each skin
