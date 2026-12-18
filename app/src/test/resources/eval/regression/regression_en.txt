@@ -19,6 +19,8 @@ en-sound-1 | - | recieve | fix | receive | pass | synthetic
 en-sound-2 | - | seperate | fix | separate | pass | synthetic
 en-sound-3 | - | definately | fix | definitely | pass | synthetic
 en-sound-4 | - | occured | fix | occurred | pass | synthetic
+# --- offered, not put in
+en-far-1 | see | yon | suggest | you | pass | #571, a common word one far key off offered; not the two-edit name
 # --- clean and rare valid words stay as typed
 en-keep-1 | - | the | keep | - | pass | dictionary word
 en-keep-2 | - | form | keep | - | pass | dictionary word

@@ -855,6 +855,13 @@ class Corrector(
             val texts = slipped.mapTo(HashSet()) { it.text }
             (ranked.filter { it.text !in texts } + slipped).sortedByDescending { it.score }
         }
+        // Common words one far key off that a short word's search budget leaves out (#571): offered,
+        // and weighed against a correction of a dictionary word two edits away ([nearerReading]).
+        // Only for a dictionary word typed: for an unknown one they crowded the strip (top 3 fell 0.1
+        // to 0.5 points in the evals) and changed no correction.
+        val farSubs = if (!known) emptyList() else farSubstitutions(lower, typing, search.maxCost, best, ::lp, ::personalBonus)
+            .filter { s -> slippedRanked.none { it.text == s.text } }
+        val listed = if (farSubs.isEmpty()) slippedRanked else (slippedRanked + farSubs).sortedByDescending { it.score }
         val typedScore = maxOf(outOfDictionaryScore(lower) + unseenContext, typedAsForm)
         val boldness = (me?.boldness ?: 0.0) + strength
         // A word only the user's dictionary has (perhaps learned on its own after being kept a few
@@ -877,6 +884,8 @@ class Corrector(
         // "Capitalize names" off every word stays in the case typed: a name in lower case is meant so.
         val lowerName = capitalizeNames && known && !kept && typed == lower && previous != null && previous != BigramModel.START &&
             lexicon.contains(lower) && properNouns.isName(lower)
+        // A reading one edit away that kept a dictionary word from a correction two edits away ([nearerReading], #571).
+        var nearer: Suggestion? = null
         val judged = when {
             stretched != null -> Pick(null, Kept.STRETCHED)
             // A known abbreviation typed in its capitals ("ИИ" after "про") is not a typo of "и".
@@ -920,9 +929,15 @@ class Corrector(
                     fun byContext(pool: List<Suggestion>): Pick {
                         val pick = pickAutoCorrection(lower, pool, search.maxCost, bar,
                             afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
+                        // Two edits off: never a name, nor a word a reading one edit away nearly matches (#571).
+                        val far = farOff(lower, pick, pool, bar)
+                        val readings = if (farSubs.isEmpty()) pool else (pool + farSubs).sortedByDescending { it.score }
+                        val closer = nearerReading(lower, far, pool, bar, readings)
+                        if (pool === otherWords) nearer = closer
+                        val refused = closer != null || farName(lower, far)
                         // Never below the typed word's own best reading, in context or as a word the
                         // dictionary lacks, however bold the setting (#108).
-                        val fix = scoresHigher(farOff(lower, pick, pool, bar), pool, maxOf(typedReal, typedScore))
+                        val fix = scoresHigher(if (refused) Pick(null, Kept.KNOWN) else far, pool, maxOf(typedReal, typedScore))
                         return notCompleted(lower, prevLower, context, fix)
                     }
                     val fix = byContext(otherWords)
@@ -956,10 +971,11 @@ class Corrector(
         val auto = pick.text
         // The doubled-letter word comes before the readings that step aside for it (#490).
         // A word one spelling slip away ranks there at the slip's cost (#497).
-        val forStrip = if (me == null || learned.size == trusted.size) slippedRanked else slippedRanked.map { s ->
+        val forStrip = if (me == null || learned.size == trusted.size) listed else listed.map { s ->
             if (s.text !in learned || s.text in trusted) s else s.copy(score = s.score + me.fixBonus(lower, s.text))
         }.sortedByDescending { it.score }
         val inStrip = firstLetterOut?.let { ahead(forStrip, it) } ?: forStrip
+        val nearerLead = nearer?.takeIf { auto == null }
         val strip = when {
             // The word drawn out leads the strip, for a user who did not mean to draw it out.
             stretched != null -> listOf(
@@ -967,6 +983,8 @@ class Corrector(
                     ?: Suggestion(stretched, logProbOf(stretched) ?: UNKNOWN_WORD_SCORE, weightedCost(stretched, typing), Kind.CORRECTION),
             ) + ranked.filter { it.text != stretched }
             askedFor != null -> listOf(askedFor) + inStrip.filter { it.text != askedFor.text }
+            // The word one edit away that kept a dictionary word from a jump of two edits (#571).
+            nearerLead != null -> listOf(nearerLead) + inStrip.filter { it.text != nearerLead.text }
             // A far more common word one key away leads the strip even where it does not replace the word.
             common == null || auto != null -> inStrip
             else -> listOf(common) + inStrip.filter { it.text != common.text }
@@ -1246,6 +1264,39 @@ class Corrector(
             }
         }
         return out.values.toList()
+    }
+
+    /**
+     * The [COMMON_WORDS] of the typed length one letter from [typed], a dictionary word typed
+     * ([oneEditWords]), that the search
+     * left out ([found] lacks them) because that one letter, on a far key, costs more than the
+     * search's [maxCost] (#571). Each is at its own typing cost, at most [Config.farSubCost], and
+     * scored as the search scores a word ([lp] in context, [bonus] the user's). Only for a word the
+     * search's budget is under [Config.farSubCost] for (three letters, [maxCostFor]), from
+     * [MIN_ONE_SLIP] letters up.
+     *
+     * "yon" after "see" (debug log 2026-12-18): "you" is n for u, keys two rows apart, 2.5; the search
+     * stops a three-letter word at 2.0, so "you" was never a candidate, while "Tom", two near keys
+     * (2.0), was, and replaced the word. These words are only offered and weighed against a
+     * correction two edits away ([nearerReading]); like any far-key word ([byKeyDistance]) they never go
+     * in on their own past the search's budget.
+     */
+    private fun farSubstitutions(
+        typed: String,
+        typing: Typing,
+        maxCost: Double,
+        found: Map<String, Suggestion>,
+        lp: (Int) -> Double,
+        bonus: (String) -> Double,
+    ): List<Suggestion> {
+        if (maxCost >= config.farSubCost || typed.length < MIN_ONE_SLIP) return emptyList()
+        return oneEditWords(typed).mapNotNull { id ->
+            val word = lexicon.word(id)
+            if (id >= COMMON_WORDS || word.length != typed.length || word in found || hyphens.isDominated(word)) return@mapNotNull null
+            val cost = weightedCost(word, typing)
+            if (cost <= maxCost || cost > config.farSubCost + COST_EPSILON) return@mapNotNull null
+            Suggestion(word, lp(id) - config.alpha * cost + bonus(word), cost, Kind.CORRECTION)
+        }.sortedByDescending { it.score }
     }
 
     /**
@@ -1590,6 +1641,39 @@ class Corrector(
         if (isOneEdit(typed, text)) return usual
         val score = pool.firstOrNull { it.text == text }?.score ?: return usual
         return if (score >= bar + config.realWordFarLead) usual else Pick(null, Kept.KNOWN)
+    }
+
+    /**
+     * Whether [pick], a correction of the dictionary word [typed] by context, is a word only ever
+     * written as a name ([ProperNouns.isName]) two edits or more away ([isOneEdit]): it never
+     * replaces the word (#571). The word pair data has names after nearly any word ("Tom" starts
+     * many of its sentences, and follows "see" nearly as often as "you" does), so their context says
+     * little, and a name two letters off a word typed letter for letter is rarely what was meant.
+     */
+    private fun farName(typed: String, pick: Pick): Boolean {
+        val text = pick.text ?: return false
+        return !isOneEdit(typed, text) && properNouns.isName(text)
+    }
+
+    /**
+     * The reading one edit from the dictionary word [typed] ([isOneEdit]) that [pick], a correction
+     * of it two edits or more away ([farOff]), does not lead by [Config.realWordFarLead]: the best of
+     * [readings] (best first) that is another word than the pick and scores [bar] or more itself.
+     * Null when there is none, or [pick] is no such correction. Where there is one, the two make a
+     * close call: the typed word stays, and that reading leads the strip (#571).
+     *
+     * "yon" after "see" (debug log 2026-12-18): "Tom" (two near keys) led "you" (n for u, a far
+     * key) by 1.0 and replaced the word; the jump of two letters needs the same lead over a word
+     * one letter off as over the typed word itself.
+     */
+    private fun nearerReading(typed: String, pick: Pick, pool: List<Suggestion>, bar: Double, readings: List<Suggestion>): Suggestion? {
+        val text = pick.text ?: return null
+        if (isOneEdit(typed, text)) return null
+        val score = pool.firstOrNull { it.text == text }?.score ?: return null
+        val nearer = readings.firstOrNull {
+            it.kind == Kind.CORRECTION && it.score >= bar && spellingKey(it.text) != spellingKey(text) && isOneEdit(typed, it.text)
+        } ?: return null
+        return nearer.takeIf { score - it.score < config.realWordFarLead }
     }
 
     /**
