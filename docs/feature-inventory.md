@@ -229,6 +229,7 @@ tones, vibration strength + release tick, autocorrect levels Off/Gentle/Normal/S
 forget-all, learning from final edits and touch points, no learning in password or no-personalized-learning
 fields, password/email/URL fields typed verbatim, opt-in Debug mode (logs + dev-build updates).
 - Clipboard (#22, #513) keeps text and pictures for 15 minutes, 1 hour or 6 hours. Pinned items stay until removed. Tap a preview to paste or hold to open Clipboard. If an editor declines a picture, copy it back for the app's Paste command. Pictures stay out of backups.
+- Steampunk typewriter skins (#522, phase 1): Walnut typewriter, Black lacquer and gold, and Rose copper and leather in the skin gallery. Every key is a round typewriter cap: a metal ring (brass, chrome or rose copper) round a paper or glass top on a short stem. 123, the space bar and Enter are plates with the same ring and top. The space bar shows the language name and swipe arrows, as on every skin. Six more steampunk skins come in later phases.
 
 Not present: configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
 

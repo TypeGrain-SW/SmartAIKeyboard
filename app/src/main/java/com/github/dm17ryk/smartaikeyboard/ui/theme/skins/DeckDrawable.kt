@@ -123,6 +123,8 @@ internal object DeckFrames {
         val p = Path()
         when (f.style) {
             FrameStyle.LINE -> p.addRoundRect(l, t, r, b, c / 2f, c / 2f, Path.Direction.CW)
+            FrameStyle.TOP_RAIL -> { p.moveTo(0f, t); p.lineTo(w, t) }
+            FrameStyle.SQUARE -> p.addRect(l, t, r, b, Path.Direction.CW)
             FrameStyle.CHAMFER, FrameStyle.HUD -> {
                 p.moveTo(l + c, t); p.lineTo(r - c, t); p.lineTo(r, t + c); p.lineTo(r, b - c)
                 p.lineTo(r - c, b); p.lineTo(l + c, b); p.lineTo(l, b - c); p.lineTo(l, t + c); p.close()
