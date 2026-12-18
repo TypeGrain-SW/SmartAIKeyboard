@@ -1872,9 +1872,11 @@ class Corrector(
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
-        // same word without that letter ("норм"), plus a press that never registered. Within
-        // autoMargin of each other, the word that needs no lost press is the reading (#206).
-        val first = withoutLostLetter(best, pool)?.takeIf { best.score - it.score < config.autoMargin } ?: best
+        // same word without that letter ("норм"), plus a press that never registered. Unless it
+        // leads by autoMargin with that press paid for, the word that needs none is the reading
+        // (#206, #576: [untypedLetterLead]).
+        val first = withoutLostLetter(best, pool)
+            ?.takeIf { best.score - it.score < config.autoMargin + untypedLetterLead(best) } ?: best
         val top = fewerSlipsReading(typed, first, pool, typedScore, completionPrefixes) ?: first
         val habit = trustedFix(typed, top.text)
         val topKey = spellingKey(top.text)
@@ -2084,6 +2086,31 @@ class Corrector(
     private fun withoutLostLetter(s: Suggestion, pool: List<Suggestion>): Suggestion? =
         if (s.kind != Kind.COMPLETION) null
         else pool.firstOrNull { it.kind != Kind.COMPLETION && it.text == s.text.dropLast(1) }
+
+    /**
+     * What [s], a word read with its last letter lost ([withoutLostLetter]), still owes for that
+     * letter when it is weighed against the same word without it (#576). As a [Kind.COMPLETION] it
+     * paid [Config.completionPenalty], the price of a word still being typed; read as the typed word
+     * it needs a press that never registered ([missCost], weighed by [Config.alpha]), the price
+     * [withLostLastLetter] (#110) charges such a word. The letter was never typed, so it earns the
+     * longer form no bonus: only the rest of its lead counts, against [Config.autoMargin].
+     *
+     * "клпвиаьур" after "обычных" (phone log 2026-12-18): "клавиатур", as long as what was typed and
+     * the genitive plural the adjective asks for, and "клавиатуры", one letter more, read the nine
+     * keys at the same cost. The user often writes "клавиатуры", and with its ending priced as a word
+     * still being typed it led by 0.95, past autoMargin, and went in; the user put back "клавиатур".
+     * With the missed press paid (2.7 more) it leads by nothing, and the word of the typed length is
+     * the reading. A form the word before clearly asks for still wins: after "на" the prepositional
+     * "клавиатуре" leads by 9. Nothing here knows a language: only the typing costs.
+     *
+     * In the evals (#576) English fixes more typos and puts in fewer wrong words (corrector eval
+     * 83.0% -> 83.2%, wrong 4.0% -> 3.7%), and no headline figure of en, ru, he, the context eval,
+     * FROZEN or the simulator is worse. One spelling slip at a sentence start moves the other way:
+     * "semon" ("simon" meant) becomes "demon", the word one slip away ([oneSlipWord], #197), as it
+     * already did with no word before; "demons" no longer keeps the typed word there.
+     */
+    private fun untypedLetterLead(s: Suggestion): Double =
+        maxOf(0.0, config.alpha * missCost(s.text.last(), s.text.getOrNull(s.text.length - 2)) - config.completionPenalty)
 
     /**
      * The furthest a correction leading every other reading by [lead] may be from a typed word of
