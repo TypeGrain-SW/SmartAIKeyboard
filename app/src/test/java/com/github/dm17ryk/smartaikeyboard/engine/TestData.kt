@@ -131,6 +131,20 @@ object TestData {
     fun properNouns(file: File): ProperNouns =
         if (file.isFile) file.bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) } else ProperNouns.EMPTY
 
+    /**
+     * A [corrector] of [lang] whose dictionary lacks [without] (lower case): for a case from before
+     * the list had those words (the forms #246 added), whose rule it still shows.
+     */
+    fun correctorWithout(lang: String, without: Set<String>): Corrector {
+        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words + without) }
+        return Languages.buildCorrector(
+            source(lang).rules, lexicon, letterRows(lang), shiftKey(lang),
+            bigrams = required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon) },
+            misspellings = misspellings(lang),
+            spellingSlips = spellingSlips(lang),
+        )
+    }
+
     fun corrector(
         lang: String,
         config: Corrector.Config = Corrector.Config(),
