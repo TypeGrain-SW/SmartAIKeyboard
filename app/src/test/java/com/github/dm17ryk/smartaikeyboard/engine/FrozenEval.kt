@@ -17,7 +17,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  * Why it is kept apart from the tuning evals: no word of a frozen case occurs in anything another eval
  * reads ([consumedWords]: every held-out sentence, which ContextEvalTest, CorrectorEvalTest's glued
  * pairs, TypingSimulatorTest, HyphenSimTest, ProperNouns*Test and the sim languages type; the held-out
- * rare words; the regression set).
+ * rare words; the regression set; and the words the evals that sample the dictionary draw, from
+ * [DictionaryEvalInputs], the very functions they call: the top ranks and HebrewPrefixTest's PREFIX-EVAL words).
  *
  * File format, one case per line, tab separated, `#` for comments:
  * - `typo<TAB>OP<TAB>typed<TAB>expected`: [Op] as in the tuning eval. EXTRA_SPACE's typed is `left+right`
@@ -67,13 +68,15 @@ internal object FrozenEval {
 
     /**
      * Every word the other evals of [lang] read: the held-out sentences (all of them: the evals above
-     * type all of them, the simulator the first 150), the held-out rare words and the regression set.
+     * type all of them, the simulator the first 150), the held-out rare words, the regression set, and
+     * the words the dictionary-sampled evals draw ([DictionaryEvalInputs.words]).
      */
     fun consumedWords(lang: String): Set<String> {
         val out = HashSet<String>()
         File(TestData.resourceDir, "eval/sentences_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
         File(TestData.resourceDir, "eval/heldout_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
         RegressionSet.file(lang).takeIf { it.isFile }?.forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        out += DictionaryEvalInputs.words(lang)
         return out
     }
 
@@ -152,7 +155,8 @@ internal object FrozenEval {
         return buildString {
             appendLine("# FROZEN split (#550) of $lang, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.")
             appendLine("# seed $SEED; typos: dictionary ranks $TYPO_FIRST_RANK..$TYPO_LAST_RANK, rare words: counted words ranked past $TYPO_LAST_RANK;")
-            appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt or the regression set;")
+            appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt, the regression set or the")
+            appendLine("# words the dictionary-sampled evals draw (DictionaryEvalInputs);")
             appendLine("# no typo and no rare word is known to the corrector whose dictionary lacks the rare words.")
             lines.forEach(::appendLine)
             rare.forEach { appendLine("rare\t$it") }

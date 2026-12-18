@@ -445,7 +445,8 @@ class CorrectorEvalTest {
         const val SWEEP_SAMPLES = 700
         /** Word pairs per language with a word of one letter ([oneLetterPairs], #384). */
         const val ONE_LETTER_PAIRS = 300
-        const val POOL_SIZE = 20000
+        /** Shared with FrozenEval, which keeps these words out of the frozen split. */
+        const val POOL_SIZE = DictionaryEvalInputs.TOP_RANKS
         /** Spelling-channel typos per language in [`spelling channel typos (#550)`]. */
         const val SPELLING_CHANNEL_SAMPLES = 1000
         /** Typos per language in [`spelling slips (#497)`], of each kind. */

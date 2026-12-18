@@ -51,8 +51,8 @@ class FrozenEvalTest {
 
     /**
      * #550: no input of the frozen split is an input of another eval. The words of the held-out
-     * sentences (every eval that types sentences reads them), the held-out rare words and the
-     * regression set are out; and the eval resource folder holds only the files this accounts for, so
+     * sentences (every eval that types sentences reads them), the held-out rare words, the
+     * regression set and the words the dictionary-sampled evals draw ([DictionaryEvalInputs]) are out; and the eval resource folder holds only the files this accounts for, so
      * a new eval input file cannot slip in without this test failing.
      */
     @Test
