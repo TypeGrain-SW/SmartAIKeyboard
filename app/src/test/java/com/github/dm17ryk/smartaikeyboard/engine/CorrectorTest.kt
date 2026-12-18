@@ -166,7 +166,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "blocked", "form"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -1103,6 +1103,47 @@ class CorrectorTest {
         assertEquals("תודה רבה", he.correct("תודהרבה").autoCorrection)
         // Below one per million, but distinctive enough to identify by its letters (#397).
         assertEquals("дочка пианистка", ru.correct("дочкапианистка").autoCorrection)
+    }
+
+    @Test
+    fun `a rare word that only barely reads as two words stays whole (#551)`() {
+        // "activewear" is no dictionary word, and the word pair data never has "active wear": the
+        // split led keeping the word by 0.05.
+        val r = en.correct("activewear")
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.UNPAIRED_SPLIT, r.kept)
+        // Still offered first: one tap puts the space in.
+        assertEquals(r.toString(), "active wear", r.suggestions.first().text)
+    }
+
+    @Test
+    fun `a split the word pair data never has must lead keeping the typed word (#551)`() {
+        // A word of one letter is common, as most are ("e" here).
+        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, "owel" to 2000L, "e" to 100_000L, "a" to 1_000_000L))
+        val geometry = TestData.geometry("en")
+        val model = CharModel.train(lexicon.words())
+        // The out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above the split.
+        fun corrector(split: String, pairs: String, typedOverSplit: Double): Corrector {
+            val bigrams = BigramModel.load(pairs.reader().buffered(), lexicon)
+            val typed = split.replace(" ", "")
+            val found = Corrector(lexicon, geometry, Corrector.Config(), model, bigrams = bigrams).correct(typed)
+                .suggestions.first { it.kind == Corrector.Kind.SPLIT }
+            assertEquals(split, found.text)
+            val config = Corrector.Config(oovLogPrior = found.score + typedOverSplit - model.logProb(typed))
+            return Corrector(lexicon, geometry, config, model, bigrams = bigrams)
+        }
+        val lead = Corrector.Config().unpairedSplitLead
+        val split = "kormidan owel"
+        // The word pair data has other pairs, never these two together: a narrow lead keeps the word.
+        val narrow = corrector(split, "a kormidan\t5", typedOverSplit = -lead / 2).correct("kormidanowel")
+        assertNull(narrow.toString(), narrow.autoCorrection)
+        assertEquals(Corrector.Kept.UNPAIRED_SPLIT, narrow.kept)
+        assertEquals(narrow.toString(), split, narrow.suggestions.first().text)
+        // A clear lead still splits, and so does a narrow one for a pair the data has.
+        assertEquals(split, corrector(split, "a kormidan\t5", typedOverSplit = -lead - 0.3).correct("kormidanowel").autoCorrection)
+        assertEquals(split, corrector(split, "kormidan owel\t5", typedOverSplit = -lead / 2).correct("kormidanowel").autoCorrection)
+        // A word of one letter is a missed space far more often than a word's ending.
+        assertEquals("kormidan e", corrector("kormidan e", "a kormidan\t5", typedOverSplit = -lead / 2).correct("kormidane").autoCorrection)
     }
 
     @Test
