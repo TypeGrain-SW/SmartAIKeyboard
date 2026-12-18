@@ -16,9 +16,14 @@ import com.github.dm17ryk.smartaikeyboard.ime.FinalEditLearner
  * Pure Kotlin, so it is tested on the JVM.
  */
 object WordFree {
-    /** The letter layout typed on: its rows, as the corrector gets them, and its key centres. */
-    class Layout(rows: List<List<String>>, shiftKey: Boolean) {
-        val geometry = KeyGeometry(rows, shiftKey)
+    /**
+     * The letter layout typed on: its rows, as the corrector gets them, and its key centres as drawn
+     * ([geometry]: the large keys layout's when it is on, #387, so a slip is told by the keys the user saw).
+     */
+    class Layout(rows: List<List<String>>, val geometry: KeyGeometry) {
+        /** The standard layout of [rows]. */
+        constructor(rows: List<List<String>>, shiftKey: Boolean) : this(rows, KeyGeometry(rows, shiftKey))
+
         private val letters: List<List<Char>> = rows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }.filter { it.isNotEmpty() }
 
         /** The row (top, middle, bottom) of [key]'s letter; null for any other key. */

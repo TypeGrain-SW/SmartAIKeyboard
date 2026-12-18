@@ -67,6 +67,9 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      * a corrector holds a whole dictionary, and a language switch builds a new one.
      */
     private inner class Entry(val word: CommittedWord, val model: PersonalModel) {
+        // The same model follows layout changes within a field (e.g. switching to one-handed mode).
+        val largeKeys = model.largeKeys
+
         // The final spelling is not known yet. Remember which sources need the dictionary
         // to rule out a word choice, without retaining the dictionary across a switch (#500).
         val dictionarySource = dictionaryOf(this)?.inDictionary(word.typed)
@@ -444,7 +447,7 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             // The letters landed where the user meant them: learn their touch points.
             val touches = w.touches
             if (touches != null && touches.size == word.length) {
-                word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it) } }
+                word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
         } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
             c.addUserWord(counted, WordSource.TYPED)

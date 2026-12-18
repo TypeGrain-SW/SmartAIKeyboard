@@ -9,15 +9,20 @@ import kotlin.math.ln
  * words ("лабиринтов", "כשחוצים") follow the language's spelling patterns, typos usually do not.
  * Order-[ORDER] Witten-Bell interpolation down to a uniform distribution over the alphabet.
  *
- * N-grams are packed into Longs ([CHAR_BITS] bits per char after a length marker) and kept in
- * open-addressing maps, so the model stays small enough for a keyboard process.
+ * Each history length has its own maps, leaving all 64 bits of a Long for four full Kotlin Chars.
+ * The keys live only in memory, built from the dictionary when the language loads.
  */
 class CharModel private constructor(
-    private val ngramCount: LongIntMap,
-    private val historyCount: LongIntMap,
-    private val historyTypes: LongIntMap,
+    private val counts: Array<Counts>,
     private val alphabetSize: Int,
 ) {
+    private class Counts {
+        // The shortest histories need only the empty key or one entry per letter.
+        val ngrams = LongIntMap(initialCapacity = 64)
+        val historyCount = LongIntMap(initialCapacity = 64)
+        val historyTypes = LongIntMap(initialCapacity = 64)
+    }
+
     /** Natural-log probability of [word] (lower-case) including the end-of-word symbol. */
     fun logProb(word: String): Double {
         var lp = 0.0
@@ -30,11 +35,13 @@ class CharModel private constructor(
     private fun prob(padded: String, i: Int, historyLen: Int): Double {
         if (historyLen < 0) return 1.0 / (alphabetSize + 1)
         val lower = prob(padded, i, historyLen - 1)
-        val history = pack(padded, i - historyLen, i)
-        val hCount = historyCount[history]
+        val order = counts[historyLen]
+        val key = pack(padded, i - historyLen, i + 1)
+        val history = key ushr Char.SIZE_BITS
+        val hCount = order.historyCount[history]
         if (hCount == 0) return lower
-        val types = historyTypes[history]
-        val count = ngramCount[pack(padded, i - historyLen, i + 1)]
+        val types = order.historyTypes[history]
+        val count = order.ngrams[key]
         return (count + types * lower) / (hCount + types).toDouble()
     }
 
@@ -44,38 +51,31 @@ class CharModel private constructor(
         private const val END = '\u0003'
 
         fun train(words: Iterable<String>): CharModel {
-            val ngrams = LongIntMap()
+            val counts = Array(ORDER) { Counts() }
             val alphabet = HashSet<Char>()
             for (w in words) {
                 alphabet.addAll(w.toList())
                 val padded = START.toString().repeat(ORDER - 1) + w + END
                 for (i in ORDER - 1 until padded.length) {
-                    for (h in 0 until ORDER) ngrams.increment(pack(padded, i - h, i + 1))
+                    for (h in counts.indices) counts[h].ngrams.increment(pack(padded, i - h, i + 1))
                 }
             }
-            val historyCount = LongIntMap()
-            val historyTypes = LongIntMap()
-            ngrams.forEach { key, count ->
-                val history = key ushr CHAR_BITS // drop the last char; unigrams get the empty history (1L)
-                historyCount.add(history, count)
-                historyTypes.add(history, 1)
+            for (order in counts) {
+                order.ngrams.forEach { key, count ->
+                    val history = key ushr Char.SIZE_BITS
+                    order.historyCount.add(history, count)
+                    order.historyTypes.add(history, 1)
+                }
             }
-            return CharModel(ngrams, historyCount, historyTypes, alphabet.size)
+            return CharModel(counts, alphabet.size)
         }
 
-        /**
-         * Chars [from, to) packed into a Long, [CHAR_BITS] each, after a leading 1 that keeps the
-         * length: ORDER * CHAR_BITS + 1 must fit in 63 bits. Chars above the 15-bit range (none of
-         * the supported alphabets) share the top code.
-         */
+        /** Pack at most [ORDER] characters. The map index carries the length, even for leading zeros. */
         private fun pack(s: String, from: Int, to: Int): Long {
-            var key = 1L
-            for (k in from until to) key = (key shl CHAR_BITS) or minOf(s[k].code, CHAR_MASK).toLong()
+            var key = 0L
+            for (k in from until to) key = (key shl Char.SIZE_BITS) or s[k].code.toLong()
             return key
         }
-
-        private const val CHAR_BITS = 15
-        private const val CHAR_MASK = (1 shl CHAR_BITS) - 1
     }
 }
 

@@ -74,6 +74,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 
@@ -1951,7 +1952,10 @@ class LlmKeyboardService : InputMethodService() {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
                 val lang = languages[currentLangIndex]
-                val spec = KeyboardLoader.load(this, lang.resId)
+                val standard = KeyboardLoader.load(this, lang.resId)
+                // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
+                val spec = letterSpec(standard)
+                useLetterKeys(currentLangCode(), standard, spec)
                 dyn.langLabel = lang.name.ifBlank { lang.label.ifBlank { ".." } }
 
                 // В буквенном режиме: нижний левый — "123", слева в последней строке — обычный Shift
@@ -1980,7 +1984,7 @@ class LlmKeyboardService : InputMethodService() {
                 // Always the comma and period keys: where they are when turned off on the letters (#119).
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
             Mode.SYM -> {
                 val spec = KeyboardLoader.load(this, R.xml.symbols)
@@ -1992,10 +1996,18 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.leftEdgeToggle = SpecialKey.MODE_NUM
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
-            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout))
+            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout), activeLetterRows())
         }
+    }
+
+    /** Resolve the letters at the current width even when the field opens directly on a pad. */
+    private fun activeLetterRows(): Int {
+        // Only large keys with digits can exceed the standard page height. A wide window may still fall back.
+        if (!dyn.style.largeKeysLayout || !dyn.style.largeNumberRow) return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        val lang = languages.getOrNull(currentLangIndex) ?: return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        return letterSpec(KeyboardLoader.load(this, lang.resId)).rows.size
     }
 
     /**
@@ -2091,7 +2103,8 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev)).toTypedArray())
+            val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
+            DebugLog.event("key", *fields.toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -2292,17 +2305,31 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun requestCorrector() {
         val lang = languages.getOrNull(currentLangIndex) ?: return
-        val spec = KeyboardLoader.load(this, lang.resId)
-        val letterRows = spec.rows.drop(1).map { row -> row.keys.map { it.label } } // row 0 = digits
+        val standard = KeyboardLoader.load(this, lang.resId)
         val code = currentLangCode()
         // A word in another alphabet is not picked up into this one (#245).
-        session.script = ScriptNormalizer.mainScript(letterRows.flatten())
-        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        correctors.request(code, letterRows, shiftKey = spec.cased)
-        // Where letter keys sit, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
+        session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
+        useLetterKeys(code, standard, letterSpec(standard))
         // So the main thread never reads the files.
         suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
+    private fun letterSpec(standard: KeyboardSpec): KeyboardSpec = dyn.letterPage(standard)
+
+    /**
+     * Tells the corrector of [code] where the letter keys of [shown] are: the standard page's or the
+     * large keys layout's (#387), measured against [standard]'s keys, its rows as far apart as they are
+     * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
+     */
+    private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
+        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
+        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
+        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
+        val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        correctors.request(code, keys)
+        // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
+        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
@@ -3827,14 +3854,23 @@ class LlmKeyboardService : InputMethodService() {
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
          * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
+         * [large] and [stretched] mark geometry the simulator cannot fit. Standard keys stay unmarked.
          */
-        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
+        fun keyLogFields(
+            ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false,
+            large: Boolean = false, stretched: Boolean = false,
+        ): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
-            if (hidden) return listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
-            return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            val fields = if (hidden) listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
+            else listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            return when {
+                large -> fields + ("large" to true)
+                stretched -> fields + ("stretched" to true)
+                else -> fields
+            }
         }
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */

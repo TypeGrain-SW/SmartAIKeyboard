@@ -115,14 +115,25 @@ fun keysPage(host: SettingsHost): PageContent {
     val responsiveSwitch = ctx.switch(ctx.getString(R.string.responsive_keys_switch), style.responsiveKeys) {
         host.update(host.style.copy(responsiveKeys = it))
     }
+    // Large keys for low vision (#386, #387): on, the large keys layout and the size preset; off, the
+    // standard layout and the sizes as they were (those the user has not changed since).
+    val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
+        host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
+    }
+    // The digit row of the layout chosen now (#387): each layout keeps its own setting.
+    val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
+        host.update(host.style.withNumberRow(it))
+    }
     val legendSlider = ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
-    /** The size settings as [s] has them: the Large keys button (#386) moves them all at once. */
+    /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
     fun showSize(s: KeyboardStyle) {
         heightSlider.setSlider(s.heightPct)
         legendSlider.setSlider(s.legendPct)
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
+        if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
+        if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
     }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
@@ -175,9 +186,11 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
         addView(ctx.section("Size"))
-        // One tap to big keys with big letters, for poor eyesight (#386): it only moves the sliders below.
-        addView(ctx.button(ctx.getString(R.string.large_keys_button)) { host.update(host.style.withLargeKeys()) })
-        addView(ctx.note(ctx.getString(R.string.large_keys_note)))
+        // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
+        addView(lowVisionSwitch)
+        addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
+        addView(numberRowSwitch)
+        addView(ctx.note(ctx.getString(R.string.number_row_note)))
         addView(heightSlider)
         addView(responsiveSwitch)
         addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))

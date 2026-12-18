@@ -21,7 +21,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    private val geometry: KeyGeometry,
+    /** Where the letters' keys are; [useGeometry] moves them (#387). None: no key is near another (#505). */
+    geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -337,6 +338,18 @@ class Corrector(
          */
         val shortSplitLead: Double = 0.5,
         /**
+         * Score lead over keeping an unknown typed word that a split needs when the word pair data
+         * does not have its two words together and neither is a word of one letter ([splitPick],
+         * #551). Such a split is scored on the pair data's guess for an unseen pair, and a rare
+         * compound the dictionary lacks often reads as two common words: "activewear" led keeping
+         * the word by 0.05 as "active wear". A recorded pair ("of the") needs no more than before,
+         * nor does a word of one letter, too often a word of its own ("в доме"); the user's
+         * boldness does not lower it. 0.2: the largest lead (in steps of 0.05) that puts back as
+         * many glued pairs as before in every language (corrector eval with word pairs, #551);
+         * 0.25 leaves one English pair of 500 whole (it led by 0.24).
+         */
+        val unpairedSplitLead: Double = 0.2,
+        /**
          * Below this frequency (log share of all words), a dictionary word read before a word of two
          * letters ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs evidence for the pair before the split is
          * made ([shortTail], #503): the word pair data has the two together, or the user has made
@@ -389,6 +402,8 @@ class Corrector(
         SHORT_SPLIT("shortSplit"),
         /** A rare word and a word of two letters after it, with no evidence for the pair ([splitPick], #503). */
         SHORT_TAIL("shortTail"),
+        /** A split whose two words the word pair data never has together, with no clear lead ([splitPick], #551). */
+        UNPAIRED_SPLIT("unpairedSplit"),
         /** The correction is a word the user never wants suggested ([blocked], #45). */
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
@@ -441,13 +456,14 @@ class Corrector(
 
     /**
      * What was learned about this user (their words, typos, touches); null = defaults only. It learns
-     * none of [blocked], and letters as confused only on neighbouring keys of this keyboard ([areNeighbourKeys], #475).
+     * none of [blocked], and learns and uses letters as confused only on neighbouring keys of this
+     * keyboard ([areNeighbourKeys], #475).
      */
     @Volatile var personal: PersonalModel? = null
         set(value) {
             field = value
             value?.blocked = blocked
-            value?.useKeys(isNeighbourKey)
+            value?.useKeys(keys.isNeighbourKey)
             changes.incrementAndGet()
         }
 
@@ -585,6 +601,8 @@ class Corrector(
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
+        /** The keys' places it was computed for (compared by identity). */
+        val geometry: KeyGeometry,
     )
 
     /**
@@ -620,12 +638,10 @@ class Corrector(
     /**
      * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
      * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
-     * letter and its usual form). The personal model learns only these as confused (#475).
+     * letter and its usual form). Rows drawn farther apart keep their neighbours (#514). The personal
+     * model learns and uses only these as confused (#475).
      */
-    fun areNeighbourKeys(a: Char, b: Char): Boolean = isNeighbourKey(a, b)
-
-    /** [areNeighbourKeys] holding only [geometry], not this corrector ([personal] keeps it). */
-    private val isNeighbourKey: (Char, Char) -> Boolean = neighbourKeys(geometry)
+    fun areNeighbourKeys(a: Char, b: Char): Boolean = keys.isNeighbourKey(a, b)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -653,7 +669,7 @@ class Corrector(
      */
     fun correct(typed: String, previous: String? = null, touches: List<Touch?>? = null): Result {
         val me = personal
-        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L)
+        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -1405,6 +1421,11 @@ class Corrector(
      * word the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan
      * ow"). A word of one letter is left out ([MIN_SHORT_HALF]).
      *
+     * Every split with no recorded pair and no word of one letter must also lead keeping the typed
+     * word by [Config.unpairedSplitLead] (#551): a rare compound the dictionary lacks ("activewear") reads
+     * as two common words that the pair data has never seen together, barely ahead of the word.
+     * Without pair data there is no telling a recorded pair from another, and this is not asked.
+     *
      * Whatever its lead, a split of a rare word and a word of two letters after it with no recorded
      * pair is only offered ([shortTail], #503): "долбоебиз" is no "долбоеб из". A word of two letters
      * first ("не хватало") and a word of one letter ("в доме") are not affected.
@@ -1418,6 +1439,7 @@ class Corrector(
         if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
         val shortest = minOf(letterCount(left), letterCount(right))
         if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
+        if (bigrams != null && shortest >= MIN_SHORT_HALF && lead < config.unpairedSplitLead) return Pick(null, Kept.UNPAIRED_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
         if (shortTail(leftId, right)) return Pick(null, Kept.SHORT_TAIL)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
@@ -1799,7 +1821,7 @@ class Corrector(
     private fun isNeighbourSlips(typed: String, word: String): Boolean =
         word.length == typed.length && word != typed && typed.indices.all { i ->
             val (meant, hit) = word[i] to typed[i]
-            meant == hit || (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
+            meant == hit || (geometry.neighbourDistance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
                 !isOtherFormOfLetter(meant, hit)
         }
 
@@ -2018,10 +2040,13 @@ class Corrector(
 
     @Volatile private var searches: MergeSearches? = null
 
-    /** The [MergeSearches] still good for the corrector as it is now: the costs follow the user's [habits]. */
+    /**
+     * The [MergeSearches] still good for the corrector as it is now: the costs follow the user's
+     * [habits] and the keys' places ([useGeometry]).
+     */
     private fun mergeSearches(): MergeSearches {
         val me = habits
-        val stamp = listOf(changes.get(), me, me?.version)
+        val stamp = listOf(changes.get(), me, me?.version, keys)
         searches?.takeIf { it.stamp == stamp }?.let { return it }
         return MergeSearches(stamp).also { searches = it }
     }
@@ -2328,9 +2353,30 @@ class Corrector(
 
     // ---------------------------------------------------------------- costs
 
-    private val lettersNearSpace: List<Char> =
-        ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
-    private val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
+    /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
+    private class Keys(val geometry: KeyGeometry) {
+        val isNeighbourKey = neighbourKeys(geometry)
+        /** The layout's own letters near the space bar, whatever its script (#505). */
+        val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
+        val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
+    }
+
+    @Volatile private var keys = Keys(geometry)
+    private val geometry: KeyGeometry get() = keys.geometry
+    internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    private val nearSpace: Set<Char> get() = keys.nearSpace
+
+    /**
+     * Puts the letters where [geometry] has them, as when the large keys layout (#387) is turned on or off,
+     * without loading the language again. A result computed for the old places is not reused. The
+     * personal model keeps every confusion it learned and uses those of the new neighbours (#514).
+     */
+    fun useGeometry(geometry: KeyGeometry) {
+        if (keys.geometry === geometry) return
+        keys = Keys(geometry)
+        personal?.useKeys(keys.isNeighbourKey)
+        latest = null
+    }
 
     private fun spaceSubCost(ch: Char): Double {
         val d = geometry.spaceDistance(ch) ?: return MAX_SUB_COST
@@ -2410,10 +2456,12 @@ class Corrector(
             if (touch == null || EQUIVALENT[intended] == typedCh || EQUIVALENT[typedCh] == intended) return null
             val (ix, iy) = geometry.center(intended) ?: return null
             val (tx, ty) = geometry.center(typedCh) ?: return null
-            val px = tx + touch.dx
-            val py = ty + touch.dy
-            val (iox, ioy) = me?.touchOffset(intended) ?: (0.0 to 0.0)
-            val (tox, toy) = me?.touchOffset(typedCh) ?: (0.0 to 0.0)
+            // Touches and the learned offsets are in the touched key's widths; the geometry may count in narrower ones (#387).
+            val k = geometry.keyWidth
+            val px = tx + touch.dx * k
+            val py = ty + touch.dy * k
+            val (iox, ioy) = me?.touchOffset(intended)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
+            val (tox, toy) = me?.touchOffset(typedCh)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
             val toIntended = sq(px - ix - iox) + sq(py - iy - ioy)
             val toTyped = sq(px - tx - tox) + sq(py - ty - toy)
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
@@ -2445,7 +2493,8 @@ class Corrector(
         when {
             ch == ' ' -> if (freeSpaces) 0.0 else config.mergeCost // a space in a word typed apart (#499)
             ch == before -> 1.0 // key registered twice
-            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 } -> 1.4 // finger touched two keys
+            // Finger touched two keys: neighbours, in the layout's own key widths.
+            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 * geometry.keyWidth } -> 1.4
             else -> config.extraCost
         }
     }
@@ -2567,7 +2616,8 @@ class Corrector(
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
          * ([isNeighbourSlips]): a key beside (1.0) or diagonally above or below (about 1.1); the
-         * key after next is 2.0 away.
+         * key after next is 2.0 away. Measured with the rows as far apart as usual
+         * ([KeyGeometry.neighbourDistance]): stretched rows keep their neighbours (#514).
          */
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
 
@@ -2577,7 +2627,7 @@ class Corrector(
          */
         private fun neighbourKeys(geometry: KeyGeometry): (Char, Char) -> Boolean = { a, b ->
             a != b && (EQUIVALENT[a] == b || EQUIVALENT[b] == a ||
-                (geometry.distance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
+                (geometry.neighbourDistance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
         }
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
@@ -2685,9 +2735,6 @@ class Corrector(
             }
             return counts.filterValues { it >= minWords }.keys
         }
-
-        private val ALL_LETTERS: List<Char> =
-            ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
 
         /** Pairs that are practically the same key: ё/е, Hebrew final and regular letter forms. */
         private val EQUIVALENT: Map<Char, Char> = mapOf(
