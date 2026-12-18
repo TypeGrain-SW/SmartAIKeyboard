@@ -161,8 +161,15 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
           PRERELEASE: ${{ inputs.prerelease && 'true' || '' }}
+          # Obtainium's APK filter (release.yml, #457), case-sensitive: it must never take the bridge,
+          # which is the old id and the newest release until the next one of the new id.
+          OBTAINIUM_FILTER: '^typegrain-[0-9][0-9A-Za-z.-]*\.apk$'
         run: |
+          # Capital T on purpose: the new id's releases are typegrain-<version>.apk, Obtainium's.
           apk="Typegrain-$VERSION.apk"
+          if [[ "$apk" =~ $OBTAINIUM_FILTER ]]; then
+            echo "::error::$apk matches Obtainium's APK filter $OBTAINIUM_FILTER: Obtainium would offer the old id"; exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
           notes="**The last version under Typegrain's old name.** Install it over the old app as usual (Updates in About finds it), then tap **Move now** at the top of Settings: it installs the new Typegrain and moves your words, Never suggest words and settings to it, then asks you to remove this old one."

@@ -21,6 +21,12 @@ import com.github.dm17ryk.smartaikeyboard.update.UpdateWork
 import java.text.DateFormat
 import java.util.Date
 
+/** About's Updates when Obtainium installed the keyboard (#457): only a line saying Obtainium updates it. */
+internal fun obtainiumUpdates(activity: Activity): View = activity.column {
+    addView(activity.section(activity.getString(R.string.updates_title)))
+    addView(activity.note(activity.getString(R.string.updates_by_obtainium)))
+}
+
 /**
  * About's Updates, in release builds (#335): the new version found, with its notes and Download and
  * install; what the last check came to; Check for updates; and the Beta versions switch.

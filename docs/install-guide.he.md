@@ -10,11 +10,11 @@ Typegrain היא מקלדת לאנדרואיד לכל השפות. אנגלית, 
 
 ## 1. הורדה והתקנה
 
-1. בטלפון, פתחו את דף ה-[Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases). בגרסה החדשה ביותר, תחת **Assets**, הקישו על `Typegrain-<version>.apk`, למשל `Typegrain-0.2.0.apk`.
-2. רשות: בדקו את הקובץ. ליד ה-APK יש קובץ `Typegrain-<version>.apk.sha256sum` עם סכום הביקורת SHA-256 שלו. במחשב, שימו את שני הקבצים באותה תיקייה והריצו:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, והשוו את התוצאה למספר שבקובץ `.sha256sum`.
+1. בטלפון, פתחו את דף ה-[Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases). בגרסה החדשה ביותר, תחת **Assets**, הקישו על `typegrain-<version>.apk`, למשל `typegrain-0.2.0.apk`.
+2. רשות: בדקו את הקובץ. ליד ה-APK יש קובץ `typegrain-<version>.apk.sha256sum` עם סכום הביקורת SHA-256 שלו. במחשב, שימו את שני הקבצים באותה תיקייה והריצו:
+   - Linux: `sha256sum -c typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile typegrain-0.2.0.apk SHA256`, והשוו את התוצאה למספר שבקובץ `.sha256sum`.
 
    אם הם שונים, אל תתקינו את הקובץ. הורידו אותו שוב.
 3. פתחו את הקובץ שהורד, מההורדות של הדפדפן או מאפליקציית הקבצים.
@@ -49,7 +49,8 @@ Typegrain היא מקלדת לאנדרואיד לכל השפות. אנגלית, 
 
 - **גרסה חדשה מותקנת מעל הישנה.** הורידו את ה-APK החדש מדף ה-[Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases), פתחו אותו והקישו על **עדכון**. אל תסירו את האפליקציה קודם: ההגדרות, המילים שנלמדו והמודלים שהורדתם נשארים. הסרה מוחקת אותם.
 - הגרסה שלכם מופיעה ב-**Settings > About** (אודות).
-- **בקרוב: עדכונים מתוך האפליקציה** ([#335](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/335)). Typegrain תבדוק פעם ביום את הגרסה האחרונה של הפרויקט, וגם ב-**Settings > About** כשתבקשו. כשתצא גרסה חדשה, התראה וכרטיס בדף About יציגו אותה עם רשימת השינויים. הקשה אחת תוריד אותה, תבדוק את סכום הביקורת שלה ותתקין אותה. גרסאות בטא מוצעות רק אם כבר מותקנת אצלכם בטא, או אם הפעלתם אותן.
+- **עדכונים מתוך האפליקציה** ([#335](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/335)). Typegrain בודקת פעם ביום את הגרסה האחרונה של הפרויקט, וגם ב-**Settings > About** כשמקישים על **״בדיקת עדכונים״**. כשיוצאת גרסה חדשה, התראה וכרטיס בדף About מציגים אותה עם רשימת השינויים. **״הורדה והתקנה״** מורידה אותה, בודקת את סכום הביקורת שלה ומתקינה אותה. גרסאות בטא מוצעות רק אם כבר מותקנת אצלכם בטא, או אם הפעלתם את **״גרסאות בטא״**.
+- **או דרך Obtainium** ([#457](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/457)). ‏[Obtainium](https://github.com/ImranR98/Obtainium) מתקין את Typegrain מדף ה-Releases של הפרויקט ומעדכן אותה בעצמו. פתחו בטלפון את `obtainium://add/https://github.com/TypeGrain-SW/SmartAIKeyboard`, או ב-Obtainium הקישו על **Add app** והדביקו `https://github.com/TypeGrain-SW/SmartAIKeyboard`. הגדירו את מסנן ה-APK ל-`^typegrain-[0-9][0-9A-Za-z.-]*\.apk$`, והפעילו את **Include prereleases** רק אם אתם רוצים גרסאות בטא. ‏Typegrain שהותקנה דרך Obtainium משאירה את העדכונים ל-Obtainium: היא לא בודקת בעצמה פעם ביום, ודף About אומר זאת.
 - אם אנדרואיד אומר **האפליקציה לא הותקנה**, העותק שבטלפון הגיע מגרסה אחרת, למשל גרסת בדיקה. הסירו אותו קודם, ואז התקינו את החדש. זה מוחק את המילים שנלמדו.
 
 ## 5. דיווח על בעיה
