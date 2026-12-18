@@ -782,6 +782,17 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a known word out of place is still read as a longer word with its last letter lost (#523, #110)`() {
+        // "наша школ": the word before does not take a word in "ол" (the dictionary's "школ" is a
+        // genitive plural). "the wor": "wor" is no more at home after "the" than "word" is.
+        // "заключил пар": "пар" fits there, but "заключил" all but names "пари". Each is a dropped
+        // last letter, and each is put right as before.
+        assertEquals("школа", ru.correct("школ", "наша").autoCorrection)
+        assertEquals("word", en.correct("wor", "the").autoCorrection)
+        assertEquals("пари", ru.correct("пар", "заключил").autoCorrection)
+    }
+
+    @Test
     fun `the user's own words may still complete a known short word (#523)`() {
         // The user has written "на свой" before and never "на сво": their words, not the context alone, say so.
         val c = TestData.corrector("ru")
