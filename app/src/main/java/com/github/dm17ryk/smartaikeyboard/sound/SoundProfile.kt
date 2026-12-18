@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.random.Random
 
 /** What a sound is for: big keys and the editing keys sound different from letters, like on a real board. */
@@ -13,24 +15,22 @@ enum class KeySound {
     SNAP,
 }
 
-/**
- * A set of key sounds (#20). Every sound but the phone's own click is made by [SoundSynth] from code
- * in this repository: nothing is recorded or copied.
- */
-enum class SoundProfile(val title: String, val description: String) {
-    NONE("None", "The keys make no sound."),
-    SYSTEM("Phone click", "The phone's own key click."),
-    CLICKY("Clicky", "A mechanical switch with a crisp click going down and coming up."),
-    TACTILE("Tactile", "A mechanical switch with a soft bump and a firm bottom."),
-    LINEAR("Linear", "A smooth mechanical switch: just the clack at the bottom."),
-    THOCK("Thock", "A deep, muffled board with heavy keycaps."),
-    TYPEWRITER("Typewriter", "Type bars strike the paper; Enter rings the bell and returns the carriage."),
-    SOFT_TAP("Soft tap", "A quiet, muffled tap."),
-    BUBBLE("Bubble pop", "Little water bubbles."),
-    WOOD("Wooden block", "A light knock on hollow wood.");
+/** Playback profiles. Keep their order stable because synthesis uses the ordinal as a seed. */
+enum class SoundProfile(@StringRes val title: Int, @StringRes val description: Int) {
+    NONE(R.string.sound_none, R.string.sound_none_description),
+    SYSTEM(R.string.sound_system, R.string.sound_system_description),
+    CLICKY(R.string.sound_clicky, R.string.sound_clicky_description),
+    TACTILE(R.string.sound_tactile, R.string.sound_tactile_description),
+    LINEAR(R.string.sound_linear, R.string.sound_linear_description),
+    THOCK(R.string.sound_thock, R.string.sound_thock_description),
+    TYPEWRITER(R.string.sound_typewriter, R.string.sound_typewriter_description),
+    SOFT_TAP(R.string.sound_soft_tap, R.string.sound_soft_tap_description),
+    BUBBLE(R.string.sound_bubble, R.string.sound_bubble_description),
+    WOOD(R.string.sound_wood, R.string.sound_wood_description),
+    PIGGY(R.string.sound_piggy, R.string.sound_piggy_description);
 
-    /** Made by [SoundSynth] (not None, not the phone's click). */
-    val synthesized: Boolean get() = this != NONE && this != SYSTEM
+    val synthesized: Boolean get() = this != NONE && this != SYSTEM && this != PIGGY
+    val usesPool: Boolean get() = synthesized || this == PIGGY
 
     /** Mechanical switches also sound when the key comes back up. */
     val hasRelease: Boolean get() = this == CLICKY || this == TACTILE || this == LINEAR || this == THOCK
@@ -77,6 +77,8 @@ object SoundRules {
 
     /** A playback rate (pitch) for one press: 1 plus or minus [PITCH_SPREAD]. */
     fun rate(random: Random): Float = 1f + (random.nextFloat() * 2f - 1f) * PITCH_SPREAD
+
+    fun piggyRate(random: Random): Float = 0.92f + 0.18f * random.nextFloat()
 
     /** A loudness for one press: [GAIN_MIN] to 1. */
     fun gain(random: Random): Float = GAIN_MIN + random.nextFloat() * (1f - GAIN_MIN)

@@ -27,6 +27,7 @@ data class DeckLook(
     val bed: KeyBed? = null,
     /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
     val stripFrame: DeckFrame? = null,
+    val pawPattern: Boolean = false,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)

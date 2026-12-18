@@ -113,6 +113,43 @@ class SpaceBarView @JvmOverloads constructor(
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
 
+    /** How far from the bar's left edge the language name keeps clear, for a bar of a width and height in px. */
+    private var nameClearLeft: ((Int, Int) -> Int)? = null
+
+    /**
+     * Keeps the language name clear of a picture on the left of the bar (Piggy's snout, #528): it is centred
+     * in the room between [clear] px from the left edge and the right arrow, and ends in "…" if it is longer.
+     */
+    internal fun keepNameClearLeft(clear: (Int, Int) -> Int) {
+        nameClearLeft = clear
+        requestLayout()
+    }
+
+    /**
+     * With [nameClearLeft], the name is measured again here for the room it gets at the bar's final size: a row
+     * may measure the bar more than once at other widths, and a measure it repeats comes from a cache.
+     * The snout is drawn on the left in every locale, so the name keeps clear of the left edge, not the start.
+     */
+    @SuppressLint("RtlHardcoded")
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        nameClearLeft?.let { clear ->
+            val w = right - left
+            val h = bottom - top
+            val lp = center.layoutParams as LayoutParams
+            // CENTER would centre the box in the whole bar and then shift it by the margins' difference once more.
+            lp.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
+            lp.leftMargin = maxOf(guardPx, clear(w, h))
+            val room = (w - paddingLeft - paddingRight - lp.leftMargin - lp.rightMargin).coerceAtLeast(0)
+            if (center.measuredWidth != room) {
+                center.measure(
+                    MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(center.measuredHeight, MeasureSpec.EXACTLY),
+                )
+            }
+        }
+        super.onLayout(changed, left, top, right, bottom)
+    }
+
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
         center.text = name

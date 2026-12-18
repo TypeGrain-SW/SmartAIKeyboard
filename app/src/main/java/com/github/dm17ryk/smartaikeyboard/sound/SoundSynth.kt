@@ -25,7 +25,7 @@ object SoundSynth {
             SoundProfile.SOFT_TAP -> softTap(kind, dsp)
             SoundProfile.BUBBLE -> bubble(kind, dsp)
             SoundProfile.WOOD -> wood(kind, dsp)
-            SoundProfile.NONE, SoundProfile.SYSTEM -> return null
+            SoundProfile.NONE, SoundProfile.SYSTEM, SoundProfile.PIGGY -> return null
         }
         return Dsp.mix(layers, (PEAK.getValue(kind) * level(profile)).toFloat())
     }

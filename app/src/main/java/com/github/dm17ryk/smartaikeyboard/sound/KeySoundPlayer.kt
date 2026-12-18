@@ -9,7 +9,9 @@ import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -18,8 +20,8 @@ import kotlin.random.Random
 /**
  * Plays the key sounds (#20), one player for the whole app (the keyboard and the settings preview).
  *
- * The chosen profile's sounds are made once by [SoundSynth] on a background thread, kept as small WAV
- * files in the cache, and preloaded into a [SoundPool], so a key sounds within milliseconds of the touch
+ * [SoundSynth] makes small WAV files in the cache on a background thread. Recorded packs load from
+ * resources. Both preload into [SoundPool], so a key sounds within milliseconds of the touch
  * and the main thread never waits. Each press plays one of several takes at a slightly different pitch
  * and loudness. The settings are followed as they change; all state lives on the main thread.
  */
@@ -35,7 +37,7 @@ class KeySoundPlayer private constructor(context: Context) {
     private val random = Random.Default
 
     /** The chosen sound profile. */
-    var profile = prefs.profile
+    var profile = prefs.effectiveProfile()
         private set
     private var volumePct = prefs.volumePct
     private var muteWhenSilent = prefs.muteWhenSilent
@@ -56,7 +58,12 @@ class KeySoundPlayer private constructor(context: Context) {
     /** A sound the settings asked to hear before it was loaded: played as soon as it is. */
     private var pending: KeySound? = null
 
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            null, SoundPrefs.KEY_PROFILE, SoundPrefs.KEY_VOLUME, SoundPrefs.KEY_MUTE_SILENT,
+            KeyboardStyle.SKIN, KeyboardStyle.THEME -> reload()
+        }
+    }
 
     init {
         prefs.listen(listener)
@@ -79,28 +86,32 @@ class KeySoundPlayer private constructor(context: Context) {
             audio?.playSoundEffect(systemEffect(kind), volume)
             return
         }
-        val takes = ids[kind]
+        val sample = if (profile == SoundProfile.PIGGY) PiggyPack.sample(kind) ?: return else kind
+        val takes = ids[sample]
         if (takes == null) {
             prepare() // the sounds could not be made before (e.g. a full disk): try again
             return
         }
-        val take = SoundRules.variant(random, takes.size, lastTake[kind.ordinal])
-        lastTake[kind.ordinal] = take
+        val take = SoundRules.variant(random, takes.size, lastTake[sample.ordinal])
+        lastTake[sample.ordinal] = take
         val id = takes[take]
         if (id !in ready) return
         val v = volume * SoundRules.gain(random)
-        pool?.play(id, v, v, 1, 0, SoundRules.rate(random))
+        val rate = if (profile == SoundProfile.PIGGY) SoundRules.piggyRate(random) else SoundRules.rate(random)
+        pool?.play(id, v, v, 1, 0, rate)
     }
 
     /** For the settings: plays [kind] of the chosen profile, waiting for it to load if it is new. */
     fun preview(kind: KeySound) {
         reload()
-        val takes = ids[kind]
-        if (profile.synthesized && (takes == null || takes.any { it !in ready })) pending = kind else play(kind)
+        val sample = if (profile == SoundProfile.PIGGY) PiggyPack.sample(kind) ?: return else kind
+        val takes = ids[sample]
+        if (profile.usesPool && (takes == null || takes.any { it !in ready })) pending = sample else play(sample)
     }
 
     /** Why a key would make no sound now, in the settings' words; null when it would sound. */
     fun quietReason(): String? = when {
+        profile == SoundProfile.NONE && prefs.profile == null -> null // the Follow card explains the fallback
         profile == SoundProfile.NONE -> "Choose a sound above."
         volumePct == 0 -> "The volume is at 0%."
         muteWhenSilent && phoneSilent() -> "The phone is on silent or vibrate, so the keys are quiet."
@@ -112,7 +123,11 @@ class KeySoundPlayer private constructor(context: Context) {
     private fun phoneSilent(): Boolean = audio?.ringerMode?.let { it != AudioManager.RINGER_MODE_NORMAL } ?: false
 
     private fun reload() {
-        profile = prefs.profile
+        val next = prefs.effectiveProfile()
+        if (next != profile) {
+            pending = null
+            profile = next
+        }
         volumePct = prefs.volumePct
         muteWhenSilent = prefs.muteWhenSilent
         prepare()
@@ -123,8 +138,9 @@ class KeySoundPlayer private constructor(context: Context) {
      * are not loaded or on their way yet; frees them when no sounds are needed.
      */
     private fun prepare() {
-        val wanted = profile.takeIf { it.synthesized }
+        val wanted = profile.takeIf { it.usesPool }
         if (wanted == null) {
+            pending = null
             generation++
             making = null
             unloadAll()
@@ -142,13 +158,22 @@ class KeySoundPlayer private constructor(context: Context) {
             loadedProfile = null
         }
         val gen = ++generation
+        if (wanted == SoundProfile.PIGGY) {
+            making = null
+            load(wanted, usage) { sp ->
+                PiggyPack.takes.mapValues { (_, takes) -> IntArray(takes.size) { sp.load(app, takes[it], 1) } }
+            }
+            return
+        }
         making = request
         worker.execute {
             val files = writeFiles(wanted)
             main.post {
                 if (gen != generation) return@post
                 making = null
-                if (files.isNotEmpty()) load(wanted, usage, files) // else the next key press tries again
+                if (files.isNotEmpty()) load(wanted, usage) { sp ->
+                    files.mapValues { (_, list) -> IntArray(list.size) { sp.load(list[it].path, 1) } }
+                }
             }
         }
     }
@@ -160,8 +185,8 @@ class KeySoundPlayer private constructor(context: Context) {
         lastTake.fill(-1)
     }
 
-    /** Hands the [files] of [p] to a pool playing with [usage] (a new pool when the usage changed). */
-    private fun load(p: SoundProfile, usage: Int, files: Map<KeySound, List<File>>) {
+    /** Hands the takes of [p] to a pool playing with [usage] (a new pool when the usage changed). */
+    private inline fun load(p: SoundProfile, usage: Int, submit: (SoundPool) -> Map<KeySound, IntArray>) {
         unloadAll()
         if (pool == null || poolUsage != usage) {
             pool?.release()
@@ -169,7 +194,7 @@ class KeySoundPlayer private constructor(context: Context) {
             poolUsage = usage
         }
         val sp = pool ?: return
-        ids = files.mapValues { (_, list) -> IntArray(list.size) { sp.load(list[it].path, 1) } }
+        ids = submit(sp)
         loadedProfile = p
     }
 
@@ -241,6 +266,10 @@ class KeySoundPlayer private constructor(context: Context) {
         /** The app's player; call it on the main thread. */
         fun get(context: Context): KeySoundPlayer =
             instance ?: synchronized(this) { instance ?: KeySoundPlayer(context).also { instance = it } }
+
+        /** A player of its own, for tests: the app's one may still follow an earlier test's application. */
+        @VisibleForTesting
+        internal fun detached(context: Context): KeySoundPlayer = KeySoundPlayer(context)
 
         /**
          * The audio usage of the key sounds. With "Mute when the phone is silent" on: assistance

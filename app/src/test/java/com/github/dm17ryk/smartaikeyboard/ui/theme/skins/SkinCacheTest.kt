@@ -48,6 +48,21 @@ class SkinCacheTest {
     }
 
     @Test
+    fun `animal paths survive redraws and presses and rebuild on resize`() {
+        for (skin in Skins528.ALL) for (role in KeyRole.entries) {
+            val cap = KeyboardStyle().withSkin(skin).keycap(skin.theme.letter, 2f, role)
+            cap.setBounds(0, 0, 88, 128)
+            repeat(10) { cap.draw(canvas) }
+            cap.setState(intArrayOf(android.R.attr.state_pressed))
+            repeat(10) { cap.draw(canvas) }
+            assertEquals(1, cap.animals?.builds)
+            cap.setBounds(0, 0, 100, 160)
+            repeat(5) { cap.draw(canvas) }
+            assertEquals(2, cap.animals?.builds)
+        }
+    }
+
+    @Test
     fun `a deck is rendered once for its size`() {
         val look = DeckLook(0xFF101010.toInt(), 0xFF202020.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 1234)
         val before = DeckDrawable.renders

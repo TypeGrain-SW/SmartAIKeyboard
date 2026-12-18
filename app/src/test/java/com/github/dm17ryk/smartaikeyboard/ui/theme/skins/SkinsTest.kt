@@ -173,6 +173,20 @@ class SkinsTest {
         assertNull(worn.withShape(KeyShape.FLAT).sculpt)
     }
 
+    @Test
+    fun `animal legends contrast against the actual print badge and shaded cap`() {
+        assertReadable("paw pad", -1, Skins528.PAD)
+        assertReadable("function badge", Skins528.BADGE_INK, -1)
+        for (skin in Skins528.ALL) {
+            val palette = skin.theme.letter
+            val shade = skin.effects.capsFor(KeyRole.LETTER).filterIsInstance<CapEffect.FaceShade>().single().bottom
+            for (face in faces(palette)) {
+                val shaded = ThemeColors.mix(face, shade, (shade ushr 24) / 255f)
+                assertReadable("${skin.id} gradient", palette.legend, shaded)
+            }
+        }
+    }
+
     /** The face at rest and fully pressed (darkened toward the side). */
     private fun faces(p: KeyPalette) = listOf(p.top, ThemeColors.mix(p.top, p.side, KeyLights.PRESS_DARKEN))
 
