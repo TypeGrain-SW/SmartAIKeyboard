@@ -79,3 +79,33 @@ show the skin's real font (see NOTICE for its license).
 6. Put the mockup and the golden side by side and check the colors, marks and font.
 7. A look the engine cannot draw is a new `CapEffect`, `KeyDecor`, `MarkKind` or `DeckTexture` entry: add
    it to `SkinEngineScreenshotTest` too, on a sheet of its own (the older sheets keep the entries they had, so their images do not change).
+8. Give the skin its sound (#529): an entry in `SoundChoice.SKIN_PACKS`, the pack it brings with the
+   default "Sound: Follow the skin". `SoundChoiceTest` fails for a skin without one.
+
+## Skin sounds (#529)
+
+With Settings > Sound & vibration > Sound on **Follow the skin** (the default), the skin worn brings its
+sound pack; the user can also pick any pack for every skin. A skin counts as worn while its theme is on.
+With no skin worn, Follow the skin plays nothing, as the keyboard did by default before.
+
+A pack is a manifest (`manifest.json`: key kinds to takes, a gain per kind and per pack, the pitch and
+loudness spread) beside short 16-bit mono WAV files; see `sound/SoundPack.kt`. The kinds are letter,
+space, delete, enter, function, release (key-up) and snap (the entrance animation); Space, Delete, Enter
+and the function keys play the letter sound when a pack has none of their own. Each press plays one take,
+never the same one twice in a row, a little higher or lower and louder or softer.
+
+The built-in packs are the eight synthesized profiles of #20 (the ninth, Phone click, stays the phone's
+own sound), rendered from code into the app's cache at
+first use (`BuiltInPacks`), so they add nothing to the APK. Until the skins' own packs are made, each skin
+has the closest built-in one:
+
+| Skins | Pack |
+|---|---|
+| Space mission, Pink crystal | Linear |
+| Hazard lab, Phosphor terminal | Clicky |
+| Industrial, Alien glyphs | Thock |
+| Sculpted rows, Smoked glass | Tactile |
+| Mint and chrome, Walnut and brass, Black chrome | Typewriter |
+| Pastel and Soap bubbles, the sweet skins, Hologram HUD, Laser, Teal jelly, Bio-membrane | Bubble pop |
+| Honeycomb light and dark, Crystal shards, Carved stone | Wooden block |
+| Blueprint, Calligraphy, Parchment | Soft tap |
