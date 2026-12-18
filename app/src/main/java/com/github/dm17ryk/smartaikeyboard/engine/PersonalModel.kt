@@ -89,6 +89,13 @@ class PersonalModel(val lang: String) {
         return min(MAX_WORD_BONUS, WORD_WEIGHT * ln(1 + c))
     }
 
+    /**
+     * How many times the user wrote [word] right after [previous] (0 when [previous] is null): unlike
+     * [pairBonus], it keeps growing, so two pairs used often still compare by use (#523).
+     */
+    fun pairCount(previous: String?, word: String): Double =
+        if (previous == null) 0.0 else pairs[pairKey(previous, word)] ?: 0.0
+
     /** Score bonus of [word] right after [previous], for word pairs the user often types. */
     fun pairBonus(previous: String?, word: String): Double {
         if (previous == null) return 0.0

@@ -311,6 +311,14 @@ class Corrector(
          */
         val commonNeighbourContextRatio: Double = ln(5.0),
         /**
+         * How many times (log) more likely after the word before than anywhere a word one letter
+         * longer than a typed dictionary word must be to read the typed word as it with its last
+         * letter lost, where the typed word's ending fits there ([notCompleted], #523): 10 times.
+         * "пари" is 8000 times as likely after "заключил" ("заключил пар" is "заключил пари"),
+         * "свой" only 7 times after "на" ("на сво" stays).
+         */
+        val completionContextRatio: Double = ln(10.0),
+        /**
          * Fewest dictionary words a word must start ([prefixWords]) to count as a prefix word: a
          * glued word read as such a word and a word never seen after it is not split on its own
          * ([splitPick], #369). At 20, of made-up prefixed verbs ("над" + a Russian past tense,
@@ -911,7 +919,8 @@ class Corrector(
                         afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
                     // Never below the typed word's own best reading, in context or as a word the
                     // dictionary lacks, however bold the setting (#108).
-                    scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    val fix = scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    notCompleted(lower, prevLower, context, fix)
                 } ?: Pick(null, Kept.KNOWN)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
             }
@@ -1551,6 +1560,40 @@ class Corrector(
         val text = pick.text ?: return pick
         val score = pool.firstOrNull { it.text == text }?.score ?: return pick
         return if (score < typedBest) Pick(null, Kept.KNOWN) else pick
+    }
+
+    /**
+     * [pick], a correction of the dictionary word [typed] by context, unless it is [typed] with one
+     * letter more at its end, [typed] has [MIN_TRUNCATED] letters or more, and [typed] is no word
+     * out of place after [previous] ([context]): then the typed word stays (#523). A dropped last
+     * letter is the cheapest slip to assume, so a short known word typed letter for letter was
+     * completed wherever the word before asks for the longer word: "на сво" became "на свой".
+     *
+     * The typed word is in its place when the longer word is not more common than it ("and rim" is
+     * not "and rima", a pair the data happens to have), or when the word before asks for the typed
+     * word's ending at least as much as for the longer word's ([BigramModel.endingLogRatio]: words
+     * in "во" are as usual after "на" as words in "ой") and does not make the longer word itself
+     * [Config.completionContextRatio] times as likely as it is anywhere ("свой" is 7 times as likely
+     * after "на", "пари" 8000 times after "заключил"). A typed word in a form the word before does
+     * not take ("наша школ"), a rare word whose ending fits less well ("the wor"), or one where the
+     * word before all but names the longer word ("заключил пар") is still read as the longer word
+     * with its last letter lost. The user's own words may say so too: they have written the longer
+     * word after [previous] more often than the typed one ([PersonalModel.pairCount], not the pair
+     * bonus, which stops growing). The same rule for every language: the
+     * endings and the pairs are whatever the pair data shows.
+     */
+    private fun notCompleted(typed: String, previous: String?, context: Int, pick: Pick): Pick {
+        val text = pick.text ?: return pick
+        if (typed.length < MIN_TRUNCATED || text.length != typed.length + 1 || !text.startsWith(typed)) return pick
+        val me = habits
+        if (me != null && me.pairCount(previous, text) > me.pairCount(previous, typed)) return pick
+        val model = bigrams ?: return pick
+        val typedLogProb = lexicon.logProb(typed) ?: return pick
+        val longerId = lexicon.rank(text) ?: return pick
+        if (lexicon.logProb(longerId) <= typedLogProb) return Pick(null, Kept.KNOWN)
+        val formFits = model.endingLogRatio(context, typed) >= model.endingLogRatio(context, text)
+        val askedFor = model.logProb(context, longerId) - lexicon.logProb(longerId) >= config.completionContextRatio
+        return if (formFits && !askedFor) Pick(null, Kept.KNOWN) else pick
     }
 
     /**

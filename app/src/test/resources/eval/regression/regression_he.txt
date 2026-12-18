@@ -13,6 +13,7 @@ he-basic-1 | - | שלומ | fix | שלום | pass | synthetic, final letter form
 he-basic-2 | - | תודנ | fix | תודה | pass | synthetic, neighbour key
 # --- clean and rare valid words stay as typed
 he-keep-1 | - | שלום | keep | - | pass | dictionary word
+he-keep-2 | מה | שתו | keep | - | pass | #523, a known short word not completed on context alone
 he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he
