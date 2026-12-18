@@ -567,4 +567,44 @@
     <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
     <string name="clip_picture_copy">Copy picture</string>
     <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
+
+    <!-- Key sounds (#20) on Sound & vibration: Follow the skin or any pack (#529). values-ru and values-iw have them too -->
+    <string name="sound_heading">Sound</string>
+    <string name="sound_follow_skin">Follow the skin</string>
+    <string name="sound_follow_skin_now">Each skin brings its own sound. %1$s plays %2$s.</string>
+    <string name="sound_follow_skin_none">Each skin brings its own sound. No skin is on, so the keys are quiet.</string>
+    <string name="sound_none">None</string>
+    <string name="sound_none_desc">The keys make no sound.</string>
+    <string name="sound_system">Phone click</string>
+    <string name="sound_system_desc">The phone\'s own key click.</string>
+    <string name="sound_clicky">Clicky</string>
+    <string name="sound_clicky_desc">A mechanical switch with a crisp click going down and coming up.</string>
+    <string name="sound_tactile">Tactile</string>
+    <string name="sound_tactile_desc">A mechanical switch with a soft bump and a firm bottom.</string>
+    <string name="sound_linear">Linear</string>
+    <string name="sound_linear_desc">A smooth mechanical switch: just the clack at the bottom.</string>
+    <string name="sound_thock">Thock</string>
+    <string name="sound_thock_desc">A deep, muffled board with heavy keycaps.</string>
+    <string name="sound_typewriter">Typewriter</string>
+    <string name="sound_typewriter_desc">Type bars strike the paper; Enter rings the bell and returns the carriage.</string>
+    <string name="sound_soft_tap">Soft tap</string>
+    <string name="sound_soft_tap_desc">A quiet, muffled tap.</string>
+    <string name="sound_bubble">Bubble pop</string>
+    <string name="sound_bubble_desc">Little water bubbles.</string>
+    <string name="sound_wood">Wooden block</string>
+    <string name="sound_wood_desc">A light knock on hollow wood.</string>
+    <string name="sound_volume">Sound volume</string>
+    <string name="sound_mute_silent">Mute when the phone is silent</string>
+    <string name="sound_mute_silent_note">On: on silent or vibrate, the keys make no sound. Off: the keys always sound, at the media volume.</string>
+    <string name="sound_try_it">Try it</string>
+    <string name="sound_try_letter">Letter</string>
+    <string name="sound_try_space">Space</string>
+    <string name="sound_try_delete">Delete</string>
+    <string name="sound_try_enter">Enter</string>
+    <string name="sound_try_keyboard">Or type on the keyboard below.</string>
+    <string name="sound_quiet_choose">Choose a sound above.</string>
+    <string name="sound_quiet_no_skin">No skin is on: pick one on Keys &amp; look, or choose a sound above.</string>
+    <string name="sound_quiet_volume" formatted="false">The volume is at 0%.</string>
+    <string name="sound_quiet_silent">The phone is on silent or vibrate, so the keys are quiet.</string>
+    <string name="sound_quiet_phone_click">The phone click is quiet on silent or vibrate.</string>
 </resources>

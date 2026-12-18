@@ -473,4 +473,44 @@
     <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
     <string name="clip_picture_copy">Скопировать изображение</string>
     <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
+
+    <!-- Звуки клавиш (#20) на странице Sound & vibration: как у скина или любой набор (#529) -->
+    <string name="sound_heading">Звук</string>
+    <string name="sound_follow_skin">Как у скина</string>
+    <string name="sound_follow_skin_now">У каждого скина свой звук. У скина «%1$s» звук «%2$s».</string>
+    <string name="sound_follow_skin_none">У каждого скина свой звук. Скин не выбран, поэтому клавиши молчат.</string>
+    <string name="sound_none">Без звука</string>
+    <string name="sound_none_desc">Клавиши не издают звука.</string>
+    <string name="sound_system">Щелчок телефона</string>
+    <string name="sound_system_desc">Собственный щелчок клавиш телефона.</string>
+    <string name="sound_clicky">Кликающий</string>
+    <string name="sound_clicky_desc">Механический переключатель с чётким щелчком при нажатии и отпускании.</string>
+    <string name="sound_tactile">Тактильный</string>
+    <string name="sound_tactile_desc">Механический переключатель с мягким бугорком и твёрдым дном.</string>
+    <string name="sound_linear">Линейный</string>
+    <string name="sound_linear_desc">Плавный механический переключатель: только стук в самом низу.</string>
+    <string name="sound_thock">Глубокий</string>
+    <string name="sound_thock_desc">Глубокая, приглушённая клавиатура с тяжёлыми колпачками.</string>
+    <string name="sound_typewriter">Пишущая машинка</string>
+    <string name="sound_typewriter_desc">Литеры бьют по бумаге; Enter звенит звонком и возвращает каретку.</string>
+    <string name="sound_soft_tap">Мягкое касание</string>
+    <string name="sound_soft_tap_desc">Тихий, приглушённый стук.</string>
+    <string name="sound_bubble">Пузырьки</string>
+    <string name="sound_bubble_desc">Маленькие пузырьки в воде.</string>
+    <string name="sound_wood">Деревянный брусок</string>
+    <string name="sound_wood_desc">Лёгкий стук по полому дереву.</string>
+    <string name="sound_volume">Громкость звука</string>
+    <string name="sound_mute_silent">Молчать в беззвучном режиме</string>
+    <string name="sound_mute_silent_note">Вкл.: в беззвучном режиме и в режиме вибрации клавиши молчат. Выкл.: клавиши звучат всегда, с громкостью медиа.</string>
+    <string name="sound_try_it">Попробовать</string>
+    <string name="sound_try_letter">Буква</string>
+    <string name="sound_try_space">Пробел</string>
+    <string name="sound_try_delete">Удалить</string>
+    <string name="sound_try_enter">Ввод</string>
+    <string name="sound_try_keyboard">Или печатайте на клавиатуре ниже.</string>
+    <string name="sound_quiet_choose">Выберите звук выше.</string>
+    <string name="sound_quiet_no_skin">Скин не выбран: выберите его на странице «Keys &amp; look» или выберите звук выше.</string>
+    <string name="sound_quiet_volume" formatted="false">Громкость на 0%.</string>
+    <string name="sound_quiet_silent">Телефон в беззвучном режиме или в режиме вибрации, поэтому клавиши молчат.</string>
+    <string name="sound_quiet_phone_click">Щелчок телефона не слышен в беззвучном режиме и в режиме вибрации.</string>
 </resources>

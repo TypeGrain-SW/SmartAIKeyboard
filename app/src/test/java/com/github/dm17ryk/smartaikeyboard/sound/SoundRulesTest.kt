@@ -94,6 +94,64 @@ class SoundRulesTest {
     }
 
     @Test
+    fun `a press picks a different take each time, within the pack's pitch and loudness bounds`() {
+        val sound = PackSound(listOf("a.wav", "b.wav", "c.wav", "d.wav"), gain = 0.5f)
+        val pack = SoundPack("p", mapOf(KeySound.LETTER to sound), gain = 0.8f, pitchSpread = 0.06f, gainMin = 0.6f)
+        val random = Random(11)
+        var last = -1
+        val takes = mutableSetOf<Int>()
+        val rates = mutableSetOf<Float>()
+        val volumes = mutableSetOf<Float>()
+        repeat(2000) {
+            val press = SoundRules.press(random, pack, sound, last, volume = 0.9f)
+            assertTrue(press.take in sound.files.indices)
+            assertNotEquals("the same take twice in a row", last, press.take)
+            assertTrue("rate ${press.rate}", press.rate in 0.94f..1.06f)
+            // The slider's 0.9, the pack's 0.8 and the sound's 0.5, times 0.6 to 1 at random.
+            assertTrue("volume ${press.volume}", press.volume in (0.9f * 0.8f * 0.5f * 0.6f - 1e-6f)..(0.9f * 0.8f * 0.5f + 1e-6f))
+            takes += press.take
+            rates += press.rate
+            volumes += press.volume
+            last = press.take
+        }
+        assertEquals("every take is used", sound.files.indices.toSet(), takes)
+        assertTrue("the pitch varies", rates.size > 100)
+        assertTrue("the loudness varies", volumes.size > 100)
+        // Both spreads use their whole range.
+        assertTrue(rates.min() < 0.95f && rates.max() > 1.05f)
+        assertTrue(volumes.min() < 0.9f * 0.8f * 0.5f * 0.62f)
+    }
+
+    @Test
+    fun `a built-in pack plays a press exactly as the profile did before packs`() {
+        val pack = BuiltInPacks.manifest(SoundProfile.CLICKY)!!
+        val sound = pack.sounds.getValue(KeySound.LETTER)
+        val a = Random(5)
+        val b = Random(5)
+        var last = -1
+        repeat(500) {
+            val press = SoundRules.press(a, pack, sound, last, volume = 0.25f)
+            // Before #529: a take, then the loudness, then the pitch, from the same random numbers.
+            val take = SoundRules.variant(b, SoundRules.VARIANTS, last)
+            val volume = 0.25f * SoundRules.gain(b)
+            val rate = SoundRules.rate(b)
+            assertEquals(SoundRules.Press(take, rate, volume), press)
+            last = press.take
+        }
+    }
+
+    @Test
+    fun `no pitch or loudness change when a pack asks for none`() {
+        val sound = PackSound(listOf("a.wav"))
+        val pack = SoundPack("steady", mapOf(KeySound.LETTER to sound), pitchSpread = 0f, gainMin = 1f)
+        val random = Random(1)
+        repeat(100) {
+            val press = SoundRules.press(random, pack, sound, 0, volume = 0.5f)
+            assertEquals(SoundRules.Press(0, 1f, 0.5f), press)
+        }
+    }
+
+    @Test
     fun `unknown profile names fall back to None`() {
         assertEquals(SoundProfile.NONE, SoundProfile.byName("LOUD"))
         assertEquals(SoundProfile.NONE, SoundProfile.byName(null))

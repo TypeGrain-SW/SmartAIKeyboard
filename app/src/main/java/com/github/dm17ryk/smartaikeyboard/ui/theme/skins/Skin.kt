@@ -26,8 +26,8 @@ data class SkinFont(
  * gives each row its own cap (see [CapSculpt]) while the shape and its height are the skin's own.
  *
  * Adding a skin is data only: a [Skin] in a list in [Skins.ALL], a theme whose id starts with
- * [Skins.THEME_PREFIX], a name in the strings (en, ru, he) and a screenshot test case (see
- * docs/skins.md).
+ * [Skins.THEME_PREFIX], a name in the strings (en, ru, he), a screenshot test case and its sound pack in
+ * [com.github.dm17ryk.smartaikeyboard.sound.SoundChoice.SKIN_PACKS] (see docs/skins.md).
  */
 data class Skin(
     val id: String,
