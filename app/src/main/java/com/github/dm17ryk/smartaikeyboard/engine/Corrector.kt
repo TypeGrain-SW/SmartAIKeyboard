@@ -21,8 +21,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    /** Where the letters' keys are; [useGeometry] moves them (#387). */
-    geometry: KeyGeometry,
+    /** Where the letters' keys are; [useGeometry] moves them (#387). None: no key is near another (#505). */
+    geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -2356,14 +2356,14 @@ class Corrector(
     /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
     private class Keys(val geometry: KeyGeometry) {
         val isNeighbourKey = neighbourKeys(geometry)
-        val lettersNearSpace: List<Char> =
-            ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+        /** The layout's own letters near the space bar, whatever its script (#505). */
+        val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
         val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
     }
 
     @Volatile private var keys = Keys(geometry)
     private val geometry: KeyGeometry get() = keys.geometry
-    private val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 
     /**
@@ -2735,9 +2735,6 @@ class Corrector(
             }
             return counts.filterValues { it >= minWords }.keys
         }
-
-        private val ALL_LETTERS: List<Char> =
-            ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
 
         /** Pairs that are practically the same key: ё/е, Hebrew final and regular letter forms. */
         private val EQUIVALENT: Map<Char, Char> = mapOf(
