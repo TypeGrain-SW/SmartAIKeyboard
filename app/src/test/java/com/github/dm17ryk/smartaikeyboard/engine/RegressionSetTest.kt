@@ -64,6 +64,20 @@ class RegressionSetTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** #550: the strip shows [RegressionSet.STRIP_ALTERNATIVES] alternatives, so a third-place target is not shown. */
+    @Test
+    fun `a suggest target third in the candidates counts as left`() {
+        val case = RegressionSet.Case("t1", null, "tpyo", RegressionSet.Action.SUGGEST, "typo", Status.PASS, "#550")
+        val third = RegressionSet.judgeSuggest(case, null, listOf("two", "tyo", "typo"), "tpyo")
+        assertEquals(Outcome.LEFT, third.outcome)
+        val second = RegressionSet.judgeSuggest(case, null, listOf("two", "typo", "tyo"), "tpyo")
+        assertEquals(Outcome.SUGGESTED, second.outcome)
+        // The typed word does not take a slot: with it first, the target in the third place of the list is shown.
+        val typedFirst = RegressionSet.judgeSuggest(case, null, listOf("tpyo", "two", "typo"), "tpyo")
+        assertEquals(Outcome.SUGGESTED, typedFirst.outcome)
+        assertEquals(Outcome.WRONG, RegressionSet.judgeSuggest(case, "two", listOf("typo"), "tpyo").outcome)
+    }
+
     /**
      * Frequent dictionary words, typed right, must be left alone: with no word before and at a sentence
      * start. Counts the words the corrector would put another word in for; it is the clean-word
