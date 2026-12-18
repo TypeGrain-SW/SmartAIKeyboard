@@ -63,20 +63,20 @@ class PersonalModel(val lang: String) {
 
     /**
      * Whether two letters sit on neighbouring keys of the keyboard this language is typed on, or are
-     * forms of one key: only such letters are learned as confused (#475). Null until the model is given
-     * to its corrector ([useKeys]); every pair is learned until then, and dropped when it is given.
+     * forms of one key: only such letters are learned and used as confused (#475). Null until the model
+     * is given to its corrector ([useKeys]); every pair is learned and used until then.
      */
     @Volatile private var neighbours: ((Char, Char) -> Boolean)? = null
 
     /**
-     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector. Forgets the
-     * confusions of letters that are not neighbours there: a model saved before #475 learned them from
-     * words swapped for others and from misread edits ("в" -> "и"), and each made that letter cheap to
-     * read as the other in every word.
+     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector, as the user
+     * switches layouts or the number row (#514). The confusions of letters that are not neighbours there
+     * are kept but not used ([confusionFactor]): one learned on the other layout counts again when the
+     * user is back on it, and one a model saved before #475 learned from words swapped for others and
+     * from misread edits ("в" -> "и") never makes one letter cheap to read as another far away.
      */
     fun useKeys(neighbours: (Char, Char) -> Boolean) = changing {
         this.neighbours = neighbours
-        confusions.keys.removeIf { !neighbours(it[0], it[1]) }
     }
 
     // ---------------------------------------------------------------- reading
@@ -115,9 +115,13 @@ class PersonalModel(val lang: String) {
         return min(MAX_FIX_BONUS, FIX_BASE + FIX_WEIGHT * ln(c))
     }
 
-    /** Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips. */
+    /**
+     * Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips.
+     * 1.0 for letters that are not neighbours on the current keys ([useKeys], #514).
+     */
     fun confusionFactor(intended: Char, typed: Char): Double {
         val c = confusions["$typed$intended"] ?: return 1.0
+        if (neighbours?.invoke(typed, intended) == false) return 1.0
         return max(MIN_CONFUSION_FACTOR, 1.0 / (1.0 + CONFUSION_WEIGHT * c))
     }
 
@@ -337,7 +341,8 @@ class PersonalModel(val lang: String) {
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
          * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
          * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
-         * Confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
+         * Confusions of letters that are not neighbours are kept, but not used once the model is given its
+         * keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)

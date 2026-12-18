@@ -442,7 +442,8 @@ class Corrector(
 
     /**
      * What was learned about this user (their words, typos, touches); null = defaults only. It learns
-     * none of [blocked], and letters as confused only on neighbouring keys of this keyboard ([areNeighbourKeys], #475).
+     * none of [blocked], and learns and uses letters as confused only on neighbouring keys of this
+     * keyboard ([areNeighbourKeys], #475).
      */
     @Volatile var personal: PersonalModel? = null
         set(value) {
@@ -623,7 +624,8 @@ class Corrector(
     /**
      * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
      * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
-     * letter and its usual form). The personal model learns only these as confused (#475).
+     * letter and its usual form). Rows drawn farther apart keep their neighbours (#514). The personal
+     * model learns and uses only these as confused (#475).
      */
     fun areNeighbourKeys(a: Char, b: Char): Boolean = keys.isNeighbourKey(a, b)
 
@@ -1799,7 +1801,7 @@ class Corrector(
     private fun isNeighbourSlips(typed: String, word: String): Boolean =
         word.length == typed.length && word != typed && typed.indices.all { i ->
             val (meant, hit) = word[i] to typed[i]
-            meant == hit || (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
+            meant == hit || (geometry.neighbourDistance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
                 !isOtherFormOfLetter(meant, hit)
         }
 
@@ -2346,7 +2348,8 @@ class Corrector(
 
     /**
      * Puts the letters where [geometry] has them, as when the large keys layout (#387) is turned on or off,
-     * without loading the language again. A result computed for the old places is not reused.
+     * without loading the language again. A result computed for the old places is not reused. The
+     * personal model keeps every confusion it learned and uses those of the new neighbours (#514).
      */
     fun useGeometry(geometry: KeyGeometry) {
         if (keys.geometry === geometry) return
@@ -2593,7 +2596,8 @@ class Corrector(
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
          * ([isNeighbourSlips]): a key beside (1.0) or diagonally above or below (about 1.1); the
-         * key after next is 2.0 away.
+         * key after next is 2.0 away. Measured with the rows as far apart as usual
+         * ([KeyGeometry.neighbourDistance]): stretched rows keep their neighbours (#514).
          */
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
 
@@ -2603,7 +2607,7 @@ class Corrector(
          */
         private fun neighbourKeys(geometry: KeyGeometry): (Char, Char) -> Boolean = { a, b ->
             a != b && (EQUIVALENT[a] == b || EQUIVALENT[b] == a ||
-                (geometry.distance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
+                (geometry.neighbourDistance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
         }
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */

@@ -20,7 +20,7 @@ class KeyGeometry(
     /** Whether the page shows Shift: its [com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]. */
     shiftKey: Boolean,
     /** Distance between two letter rows' centres, in this geometry's units. */
-    rowHeight: Double = ROW_HEIGHT,
+    private val rowHeight: Double = ROW_HEIGHT,
     /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
     edgeKeysAsLetters: Boolean = false,
     /**
@@ -68,6 +68,17 @@ class KeyGeometry(
         val pa = positions[a] ?: return null
         val pb = positions[b] ?: return null
         return hypot(pa.x - pb.x, pa.y - pb.y)
+    }
+
+    /**
+     * [distance] with the rows as far apart as usual, however far apart this page draws them (#514):
+     * which keys are neighbours. Stretched rows only spread the same rows apart on screen; a key
+     * above or below is still the next one.
+     */
+    fun neighbourDistance(a: Char, b: Char): Double? {
+        val pa = positions[a] ?: return null
+        val pb = positions[b] ?: return null
+        return hypot(pa.x - pb.x, (pa.y - pb.y) / rowHeight * ROW_HEIGHT)
     }
 
     /** Centre of the key of [ch] (x, y) in key widths; null when the key is not on the layout. */
