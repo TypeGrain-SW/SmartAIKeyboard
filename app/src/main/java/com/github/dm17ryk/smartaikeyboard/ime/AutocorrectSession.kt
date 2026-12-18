@@ -157,6 +157,9 @@ class AutocorrectSession(
      * in, which an undo of its correction puts back (#381). [late]: it was finished while the corrector
      * loaded, and waits to be checked ([checkLate], #285). [spaceTouch]: where the space press after it
      * landed on the space bar, null when not known; kept for the merge (#304), which does not use it yet.
+     * [identifier]: it was glued to an identifier before it ("user_какты"), so it is never split (#190).
+     * [entryStart]: the words before it in its journal entry, when it ends one that holds more than it
+     * (the word after a split, #190): a split or merge of it takes that whole entry's place, so it keeps them.
      */
     private data class Previous(
         val typed: String,
@@ -164,7 +167,12 @@ class AutocorrectSession(
         val late: Late? = null,
         val asTyped: String = typed,
         val spaceTouch: Touch? = null,
+        val identifier: Boolean = false,
+        val entryStart: EntryStart? = null,
     )
+
+    /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
+    private data class EntryStart(val typed: String, val committed: String)
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
@@ -874,8 +882,9 @@ class AutocorrectSession(
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, touched, id, identifier) else null
         if (split != null) {
-            // One entry for both words, in place of the word before's, as a merge's (#190).
-            onCommitted(CommittedWord(split.previous.typed + " " + typed, split.words + " " + out, corrected = true, touches = null,
+            // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
+            // words before that one in its entry, when an earlier split put it there.
+            onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
                 replaces = 1, id = split.id))
         } else if (correctable && late == null) {
             onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
@@ -883,16 +892,18 @@ class AutocorrectSession(
         }
         // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
         // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
-        // After a split, the word before as typed, and this word as it is (#190).
+        // After a split, the word before as typed, and this word as it is (#190); with the rest of the
+        // entry before them as it is, so what is put back is what the journal then holds.
         undo = when {
-            split != null -> Undo(split.words + " " + out + trailing, split.previous.asTyped + " " + out, learnWord = null)
+            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
             else -> null
         }
         // A word of an address is never merged with the words before it either; nor the words of a split.
         val mergeable = trailing == " " && correctable && !address
         val before = if (split != null) emptyList() else previousWords
-        previousWords = if (mergeable) (before + Previous(typed, out, late, asTyped, spaceTouch)).takeLast(MAX_MERGED - 1) else emptyList()
+        val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry)
+        previousWords = if (mergeable) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
@@ -1167,6 +1178,8 @@ class AutocorrectSession(
     private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String): Boolean {
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
+            // A word that ends a split's journal entry (#190) is not merged: the merge would take that whole entry's place.
+            if (parts.any { it.entryStart != null }) continue
             // The word being typed is still in the editor as composing text, right before the cursor, as
             // typed: in the alphabets it was typed in (#381), not yet the one it is checked in.
             val expected = parts.joinToString(" ") { it.committed } + " " + asTyped
@@ -1215,8 +1228,9 @@ class AutocorrectSession(
      */
     private fun splitBefore(c: Corrector, typed: String, out: String, trailing: String): SplitDone? {
         val p = previousWords.lastOrNull() ?: return null
-        // A word corrected on its own, or checked late, was already judged as it went in.
-        if (p.late != null || p.committed != p.typed) return null
+        // A word corrected on its own, or checked late, was already judged as it went in. A word glued to an
+        // identifier before it ("user_какты", "photos/какты") is a part of that identifier.
+        if (p.late != null || p.committed != p.typed || p.identifier) return null
         val expected = p.committed + " " + out + trailing
         val before = target.textBefore(CONTEXT_CHARS + expected.length)?.toString() ?: return null
         if (!before.endsWith(expected)) return null
@@ -1225,8 +1239,11 @@ class AutocorrectSession(
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
         val s = c.splitBack(p.typed, context, out) ?: return null
-        // The user undid this very split in this field (#410): the word stays.
-        val rejected = s.made && rejectedHere(p.typed + " " + typed, s.split + " " + out)
+        // The journal entry the split takes the place of: the word before's, with the words before it there.
+        val earlier = p.entryStart
+        val entry = EntryStart(listOfNotNull(earlier?.typed, p.typed).joinToString(" "), listOfNotNull(earlier?.committed, s.split).joinToString(" "))
+        // The user undid this very split in this field (#410), the entry as the journal had it: the word stays.
+        val rejected = s.made && rejectedHere(entry.typed + " " + typed, entry.committed + " " + out)
         fun log(made: Boolean, why: String?, id: Int?) = trace("split_back", listOf(
             "typed" to p.typed, "split" to s.split, "next" to out, "context" to context, "lead" to s.lead,
             "made" to made, "why" to why, "n" to id,
@@ -1239,11 +1256,15 @@ class AutocorrectSession(
         log(made = true, why = null, id = id)
         target.deleteBefore(expected.length)
         target.commit(s.split + " " + out + trailing)
-        return SplitDone(s.split, p, id)
+        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id)
     }
 
-    /** A word split by [splitBefore]: the two [words] it became, the word as it was, and the split's number. */
-    private class SplitDone(val words: String, val previous: Previous, val id: Int)
+    /**
+     * A word split by [splitBefore]: the journal [entry] it ends (the words before it there, then the two it
+     * became); [restored], what an undo puts in that entry's place (the word as typed after the rest of
+     * the entry as it is); and the split's number.
+     */
+    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int)
 
     /**
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word

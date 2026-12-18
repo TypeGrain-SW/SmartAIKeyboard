@@ -141,4 +141,34 @@ class SplitByNextWordSessionTest {
         type("какты думаешь-то ")
         assertEquals("какты думаешь-то ", editor.toString())
     }
+
+    @Test
+    fun `a word that ends an identifier is not split by the word after it`() {
+        for (text in listOf("user_какты думаешь ", "photos/какты думаешь ", "a\\какты думаешь ")) {
+            val editor = Editor()
+            val s = AutocorrectSession(editor) { ru }
+            for (ch in text) when {
+                ch == ' ' -> s.onSpace()
+                ch.isLetter() -> s.onLetter(ch.toString())
+                else -> s.onSeparator(ch.toString())
+            }
+            assertEquals(text, editor.toString())
+        }
+    }
+
+    @Test
+    fun `splits one after another keep every word in the journal, and Backspace takes back the last`() {
+        val en = TestData.corrector("en")
+        val editor = Editor()
+        val s = AutocorrectSession(editor) { en }
+        val journal = ArrayList<CommittedWord>()
+        s.onCommitted = { w -> repeat(minOf(w.replaces, journal.size)) { journal.removeAt(journal.lastIndex) }; journal += w }
+        for (ch in "itis inthe sea ") if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
+        assertEquals("it is in the sea ", editor.toString())
+        // Every word typed and every word put in, in order: the learner learns each word and pair.
+        assertEquals("itis inthe sea", journal.joinToString(" ") { it.typed })
+        assertEquals("it is in the sea", journal.joinToString(" ") { it.committed })
+        s.onBackspace { editor.deleteBefore(1) }
+        assertEquals("it is inthe sea", editor.toString())
+    }
 }
