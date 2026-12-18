@@ -2,3 +2,10 @@ sentences_{en,ru,he}.txt: held-out evaluation sentences from Tatoeba (https://ta
 licensed under Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 Every 50th sentence by id; these sentences were not counted into the word pair files in
 app/src/main/assets/dict/*.bigrams.txt.
+
+FROZEN split (#550): CorrectorEvalTest `frozen split (#550)` prints the lines marked FROZEN. It is only
+for judging a release, never for tuning: do not change Corrector.Config, the dictionary or any rule
+because of a FROZEN number. It reuses no word of the tuning evals: its typos are made of dictionary
+words ranked after the first 20000 (the tuning evals draw from the first 20000), and its rare words
+are words of sentences_*.txt that the dictionary lacks and heldout_*.txt does not hold. The seed and
+sizes are fixed in CorrectorEvalTest. If a number here ever steers a change, replace the split.
