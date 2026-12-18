@@ -21,7 +21,7 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    private val geometry: KeyGeometry,
+    private val geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -2305,8 +2305,7 @@ class Corrector(
 
     // ---------------------------------------------------------------- costs
 
-    private val lettersNearSpace: List<Char> =
-        ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+    internal val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
     private val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
 
     private fun spaceSubCost(ch: Char): Double {
@@ -2662,9 +2661,6 @@ class Corrector(
             }
             return counts.filterValues { it >= minWords }.keys
         }
-
-        private val ALL_LETTERS: List<Char> =
-            ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
 
         /** Pairs that are practically the same key: ё/е, Hebrew final and regular letter forms. */
         private val EQUIVALENT: Map<Char, Char> = mapOf(
