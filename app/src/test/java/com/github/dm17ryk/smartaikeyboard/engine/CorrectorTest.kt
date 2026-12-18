@@ -817,6 +817,26 @@ class CorrectorTest {
         assertEquals("свой", c.correct("сво", "на").autoCorrection)
     }
 
+    // ------------------------------------------------------------ a lost last letter (#110)
+
+    @Test
+    fun `a dictionary word with its last letter lost is read as the longer word in context (#110)`() {
+        // "теб", "понравилс" and "wil" are dictionary words (subtitle typos), and the longer word is
+        // among their most frequent completions, so it was never read as the word with its last
+        // letter lost: only a word the search found as a correction ("the wor" -> "word") was.
+        for ((c, words, meant) in listOf(
+            Triple(ru, "у теб", "тебя"), Triple(ru, "видеть теб", "тебя"),
+            Triple(ru, "тебе понравилс", "понравился"), Triple(en, "i wil", "will"),
+        )) {
+            val (previous, typed) = words.split(' ')
+            assertTrue(typed, c.isKnown(typed))
+            val r = c.correct(typed, previous)
+            assertEquals("$words: ${r.suggestions}", meant, r.autoCorrection)
+        }
+        // With no word before, a dictionary word stays as typed.
+        assertNull(ru.correct("теб").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
