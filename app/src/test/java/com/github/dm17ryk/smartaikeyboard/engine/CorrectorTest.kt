@@ -166,7 +166,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "blocked", "form"),
+        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -275,14 +275,15 @@ class CorrectorTest {
 
     @Test
     fun `the typed ending picks the form of the word the dictionary lacks (#284)`() {
-        // The dictionary has "хризантемы" but not "хризантема": a typo ending in "а" (е -> н) is
-        // the form in "а", and that form typed right stays.
-        assertTrue(ru.isKnown("хризантемы"))
-        assertEquals(false, ru.isKnown("хризантема"))
-        assertEquals("хризантема", ru.correct("хризантнма").autoCorrection)
-        assertEquals("хризантема", ru.correct("хризантнма", "белая").autoCorrection)
-        assertNull(ru.correct("хризантема").autoCorrection)
-        assertNull(ru.correct("хризантема", "одна").autoCorrection)
+        // The dictionary has "микроволны" but not "микроволна": a typo ending in "а" (в -> а) is
+        // the form in "а", and that form typed right stays. ("хризантема" was the case before #246
+        // added the missing forms of the dictionary's words; the morphology does not know this one.)
+        assertTrue(ru.isKnown("микроволны"))
+        assertEquals(false, ru.isKnown("микроволна"))
+        assertEquals("микроволна", ru.correct("микроаолна").autoCorrection)
+        assertEquals("микроволна", ru.correct("микроаолна", "белая").autoCorrection)
+        assertNull(ru.correct("микроволна").autoCorrection)
+        assertNull(ru.correct("микроволна", "одна").autoCorrection)
     }
 
     @Test
@@ -388,8 +389,10 @@ class CorrectorTest {
         // key and a lost "ь"), and "потестим" replaced the typo. After "надо" a word in "ть" is ten
         // times as likely as after any word and one in "им" or "ил" a tenth as likely, but the
         // endings only weighed words as close to what was typed (#416), and a learned word scores
-        // the same after any word.
-        val c = TestData.corrector("ru").apply { addUserWord("потестим"); addUserWord("потестил") }
+        // the same after any word. The dictionary has the verb's forms since #246 ("потестит" is
+        // one slip away): the case is read with the dictionary of the log, which lacked them.
+        val forms = TestData.lexicon("ru").words().filterTo(HashSet()) { it.startsWith("потест") }
+        val c = TestData.correctorWithout("ru", forms).apply { addUserWord("потестим"); addUserWord("потестил") }
         val touches = listOf(null, null, Touch(-0.45f, 0f), null, Touch(-0.45f, 0f), null, null, Touch(-0.45f, 0f))
         val alone = c.correct("потемтит", touches = touches)
         assertEquals(alone.suggestions.toString(), "потестим", alone.autoCorrection)
@@ -1134,6 +1137,47 @@ class CorrectorTest {
         assertEquals("תודה רבה", he.correct("תודהרבה").autoCorrection)
         // Below one per million, but distinctive enough to identify by its letters (#397).
         assertEquals("дочка пианистка", ru.correct("дочкапианистка").autoCorrection)
+    }
+
+    @Test
+    fun `a rare word that only barely reads as two words stays whole (#551)`() {
+        // "activewear" is no dictionary word, and the word pair data never has "active wear": the
+        // split led keeping the word by 0.05.
+        val r = en.correct("activewear")
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.UNPAIRED_SPLIT, r.kept)
+        // Still offered first: one tap puts the space in.
+        assertEquals(r.toString(), "active wear", r.suggestions.first().text)
+    }
+
+    @Test
+    fun `a split the word pair data never has must lead keeping the typed word (#551)`() {
+        // A word of one letter is common, as most are ("e" here).
+        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, "owel" to 2000L, "e" to 100_000L, "a" to 1_000_000L))
+        val geometry = TestData.geometry("en")
+        val model = CharModel.train(lexicon.words())
+        // The out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above the split.
+        fun corrector(split: String, pairs: String, typedOverSplit: Double): Corrector {
+            val bigrams = BigramModel.load(pairs.reader().buffered(), lexicon)
+            val typed = split.replace(" ", "")
+            val found = Corrector(lexicon, geometry, Corrector.Config(), model, bigrams = bigrams).correct(typed)
+                .suggestions.first { it.kind == Corrector.Kind.SPLIT }
+            assertEquals(split, found.text)
+            val config = Corrector.Config(oovLogPrior = found.score + typedOverSplit - model.logProb(typed))
+            return Corrector(lexicon, geometry, config, model, bigrams = bigrams)
+        }
+        val lead = Corrector.Config().unpairedSplitLead
+        val split = "kormidan owel"
+        // The word pair data has other pairs, never these two together: a narrow lead keeps the word.
+        val narrow = corrector(split, "a kormidan\t5", typedOverSplit = -lead / 2).correct("kormidanowel")
+        assertNull(narrow.toString(), narrow.autoCorrection)
+        assertEquals(Corrector.Kept.UNPAIRED_SPLIT, narrow.kept)
+        assertEquals(narrow.toString(), split, narrow.suggestions.first().text)
+        // A clear lead still splits, and so does a narrow one for a pair the data has.
+        assertEquals(split, corrector(split, "a kormidan\t5", typedOverSplit = -lead - 0.3).correct("kormidanowel").autoCorrection)
+        assertEquals(split, corrector(split, "kormidan owel\t5", typedOverSplit = -lead / 2).correct("kormidanowel").autoCorrection)
+        // A word of one letter is a missed space far more often than a word's ending.
+        assertEquals("kormidan e", corrector("kormidan e", "a kormidan\t5", typedOverSplit = -lead / 2).correct("kormidane").autoCorrection)
     }
 
     @Test

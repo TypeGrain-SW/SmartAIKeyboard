@@ -1,0 +1,20 @@
+# Russian lemmas checked by hand (#246): the word list has no form of them, or too few uses to add
+# the forms people type, though they are everyday words. Format: lemma<TAB>size, where size is the
+# number of uses the lexeme is given in all its forms (see make_paradigms.py). A lemma the morphology
+# dictionary does not know is added as it is, with that count (capped below the corpus cut).
+#
+# From the debug logs quoted in #246:
+линукс	200
+стилизация	200
+монохромный	200
+скин	200
+апдейт	200
+раскладка	200
+зеленеть	200
+отлаживать	200
+пилка	200
+# The list has "клавиатуры" (one of the forms the singular shares with the plural), but few nouns
+# in "-ура" show a plural, so its plural is not added without this.
+клавиатура	200
+потестить	500
+ровненько	19

@@ -23,7 +23,7 @@ en-keep-1 | - | the | keep | - | pass | dictionary word
 en-keep-2 | - | form | keep | - | pass | dictionary word
 en-keep-3 | and | rim | keep | - | pass | #523, a known short word not completed on context alone
 en-rare-1 | - | accusingly | keep | - | pass | heldout_en
-en-rare-2 | - | activewear | keep | - | gap | heldout_en, a rare word split in two
+en-rare-2 | - | activewear | keep | - | pass | heldout_en, a rare word split in two (#551)
 en-rare-3 | - | addendums | keep | - | pass | heldout_en
 en-rare-4 | - | adrenochrome | keep | - | pass | heldout_en
 en-rare-5 | - | agronomists | keep | - | pass | heldout_en

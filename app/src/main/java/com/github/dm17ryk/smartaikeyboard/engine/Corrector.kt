@@ -21,8 +21,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    /** Where the letters' keys are; [useGeometry] moves them (#387). */
-    geometry: KeyGeometry,
+    /** Where the letters' keys are; [useGeometry] moves them (#387). None: no key is near another (#505). */
+    geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -338,6 +338,18 @@ class Corrector(
          */
         val shortSplitLead: Double = 0.5,
         /**
+         * Score lead over keeping an unknown typed word that a split needs when the word pair data
+         * does not have its two words together and neither is a word of one letter ([splitPick],
+         * #551). Such a split is scored on the pair data's guess for an unseen pair, and a rare
+         * compound the dictionary lacks often reads as two common words: "activewear" led keeping
+         * the word by 0.05 as "active wear". A recorded pair ("of the") needs no more than before,
+         * nor does a word of one letter, too often a word of its own ("в доме"); the user's
+         * boldness does not lower it. 0.2: the largest lead (in steps of 0.05) that puts back as
+         * many glued pairs as before in every language (corrector eval with word pairs, #551);
+         * 0.25 leaves one English pair of 500 whole (it led by 0.24).
+         */
+        val unpairedSplitLead: Double = 0.2,
+        /**
          * Below this frequency (log share of all words), a dictionary word read before a word of two
          * letters ([MIN_SHORT_HALF], [MAX_SHORT_HALF]) needs evidence for the pair before the split is
          * made ([shortTail], #503): the word pair data has the two together, or the user has made
@@ -390,6 +402,8 @@ class Corrector(
         SHORT_SPLIT("shortSplit"),
         /** A rare word and a word of two letters after it, with no evidence for the pair ([splitPick], #503). */
         SHORT_TAIL("shortTail"),
+        /** A split whose two words the word pair data never has together, with no clear lead ([splitPick], #551). */
+        UNPAIRED_SPLIT("unpairedSplit"),
         /** The correction is a word the user never wants suggested ([blocked], #45). */
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
@@ -1408,6 +1422,11 @@ class Corrector(
      * word the dictionary lacks often ends in a short word (made-up "kormidanow" read as "kormidan
      * ow"). A word of one letter is left out ([MIN_SHORT_HALF]).
      *
+     * Every split with no recorded pair and no word of one letter must also lead keeping the typed
+     * word by [Config.unpairedSplitLead] (#551): a rare compound the dictionary lacks ("activewear") reads
+     * as two common words that the pair data has never seen together, barely ahead of the word.
+     * Without pair data there is no telling a recorded pair from another, and this is not asked.
+     *
      * Whatever its lead, a split of a rare word and a word of two letters after it with no recorded
      * pair is only offered ([shortTail], #503): "долбоебиз" is no "долбоеб из". A word of two letters
      * first ("не хватало") and a word of one letter ("в доме") are not affected.
@@ -1421,6 +1440,7 @@ class Corrector(
         if (leftId != null && rightId != null && bigrams?.hasPair(leftId, rightId) == true) return Pick(text)
         val shortest = minOf(letterCount(left), letterCount(right))
         if (shortest in MIN_SHORT_HALF..MAX_SHORT_HALF && lead < config.shortSplitLead) return Pick(null, Kept.SHORT_SPLIT)
+        if (bigrams != null && shortest >= MIN_SHORT_HALF && lead < config.unpairedSplitLead) return Pick(null, Kept.UNPAIRED_SPLIT)
         if (weakSplitHalf(leftId) || weakSplitHalf(rightId)) return Pick(null, Kept.RARE_SPLIT)
         if (shortTail(leftId, right)) return Pick(null, Kept.SHORT_TAIL)
         // Only a missed space can be a prefix, not a letter typed in place of the space. A split
@@ -2354,14 +2374,14 @@ class Corrector(
     /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
     private class Keys(val geometry: KeyGeometry) {
         val isNeighbourKey = neighbourKeys(geometry)
-        val lettersNearSpace: List<Char> =
-            ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+        /** The layout's own letters near the space bar, whatever its script (#505). */
+        val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
         val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
     }
 
     @Volatile private var keys = Keys(geometry)
     private val geometry: KeyGeometry get() = keys.geometry
-    private val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 
     /**
@@ -2733,9 +2753,6 @@ class Corrector(
             }
             return counts.filterValues { it >= minWords }.keys
         }
-
-        private val ALL_LETTERS: List<Char> =
-            ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
 
         /** Pairs that are practically the same key: ё/е, Hebrew final and regular letter forms. */
         private val EQUIVALENT: Map<Char, Char> = mapOf(
