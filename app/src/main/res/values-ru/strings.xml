@@ -551,4 +551,20 @@
     <string name="sound_quiet_volume" formatted="false">Громкость на 0%.</string>
     <string name="sound_quiet_silent">Телефон в беззвучном режиме или в режиме вибрации, поэтому клавиши молчат.</string>
     <string name="sound_quiet_phone_click">Щелчок телефона не слышен в беззвучном режиме и в режиме вибрации.</string>
+
+    <!-- Карточки совета и новости на главной странице настроек (#181) -->
+    <string name="home_tip_heading">А вы знали?</string>
+    <string name="home_tip_show_me">Показать</string>
+    <string name="home_news_heading">Новое</string>
+    <string name="home_card_close">Закрыть</string>
+    <string name="tip_one_handed">Режим для одной руки сдвигает клавиши к левому или правому краю, ближе к большому пальцу.</string>
+    <string name="tip_clipboard">Инструмент буфера обмена хранит то, что вы скопировали, чтобы это можно было вставить позже. Закрепите копию, чтобы она не пропала.</string>
+    <string name="tip_translate">Инструмент перевода переводит набранный текст на другой язык прямо на телефоне.</string>
+    <string name="tip_letter_size">Буквы мелковаты? Сделайте буквы на клавишах крупнее или включите крупные клавиши.</string>
+    <string name="tip_skins">Скины меняют всю клавиатуру сразу: клавиши, буквы, фон и звук.</string>
+    <string name="tip_incognito">В режиме инкогнито клавиатура ничему не учится на том, что вы печатаете, и не сохраняет новые копии в истории буфера обмена.</string>
+    <string name="tip_backup">Сохраните настройки и слова в файл и верните их на новом телефоне.</string>
+    <string name="news_sounds_title">16 новых звуков клавиш</string>
+    <string name="news_sounds_text">Камень, золото и сталь, игральные карты, маджонг, 8-битные звуки, записанная механическая клавиатура и голос, который называет каждую букву.</string>
+    <string name="news_sounds_action">Послушать</string>
 </resources>
