@@ -19,7 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
 class FrozenEvalTest {
 
     private class Tally {
-        var fixed = 0; var wrong = 0; var missed = 0; var top3 = 0; var realWord = 0
+        var fixed = 0; var wrong = 0; var missed = 0; var top3 = 0
         val total get() = fixed + wrong + missed
         fun pct(n: Int) = if (total == 0) "  -  " else "%5.1f".format(100.0 * n / total)
     }
@@ -68,6 +68,24 @@ class FrozenEvalTest {
         assertEquals("eval inputs: a new file must be added to FrozenEval.consumedWords and to this list", known.toSortedSet(), files)
     }
 
+    /** A frozen typo the corrector now knows as a word would leave the sample silently; it must fail instead. */
+    @Test
+    fun `every frozen typo is still unknown`() {
+        for (lang in LANGUAGES) {
+            val cases = FrozenEval.load(lang)
+            requireNone(lang, "typos are known words", FrozenEval.knownTypos(cases, frozenCorrector(lang, cases)))
+        }
+    }
+
+    /** Harm counts only words the frozen dictionary lacks under the real recognition rules (prefixes included). */
+    @Test
+    fun `every frozen rare word is unknown without its entry`() {
+        for (lang in LANGUAGES) {
+            val cases = FrozenEval.load(lang)
+            requireNone(lang, "rare words are still known without their entry", FrozenEval.knownRareWords(cases, frozenCorrector(lang, cases)))
+        }
+    }
+
     /** Opt-in: makes the frozen files from the dictionary as it is. Skipped unless the environment has FROZEN_REGEN=1. */
     @Test
     fun `regenerate the frozen cases (opt in)`() {
@@ -80,7 +98,10 @@ class FrozenEvalTest {
     private fun evaluate(lang: String): Report {
         val cases = FrozenEval.load(lang)
         // A dictionary that lacks the rare words: they are the valid words it does not know.
-        val corrector = TestData.correctorWithout(lang, cases.rare.toSet())
+        val corrector = frozenCorrector(lang, cases)
+        // Every case is scored: a case whose premise broke fails here, it never leaves the sample.
+        requireNone(lang, "typos are known words", FrozenEval.knownTypos(cases, corrector))
+        requireNone(lang, "rare words are still known without their entry", FrozenEval.knownRareWords(cases, corrector))
         val byOp = Op.entries.associateWith { Tally() }
         val wrongExamples = ArrayList<String>()
         for (t in cases.typos) {
@@ -94,7 +115,6 @@ class FrozenEvalTest {
                 }
                 continue
             }
-            if (corrector.isKnown(t.typed)) { tally.realWord++; continue }
             val result = corrector.correct(t.typed)
             if (result.suggestions.take(3).any { it.text == t.expected } || result.autoCorrection == t.expected) tally.top3++
             when (result.autoCorrection) {
@@ -104,14 +124,13 @@ class FrozenEvalTest {
             }
         }
         val changed = cases.rare.mapNotNull { w -> corrector.correct(w).autoCorrection?.let { w to it } }
-        val all = Tally().apply { byOp.values.forEach { fixed += it.fixed; wrong += it.wrong; missed += it.missed; top3 += it.top3; realWord += it.realWord } }
+        val all = Tally().apply { byOp.values.forEach { fixed += it.fixed; wrong += it.wrong; missed += it.missed; top3 += it.top3 } }
         val harmPct = 100.0 * changed.size / cases.rare.size
         println("===== FROZEN $lang  (dictionary without the rare words, ${cases.typos.size} typos, ${cases.rare.size} rare words)")
         println("%-20s %6s %6s %6s %6s %6s".format("error", "n", "fixed", "wrong", "missed", "top3"))
         (byOp.entries.map { it.key.name to it.value } + ("ALL" to all)).forEach { (name, t) ->
             println("%-20s %6d %6s %6s %6s %6s".format("FROZEN $name", t.total, t.pct(t.fixed), t.pct(t.wrong), t.pct(t.missed), t.pct(t.top3)))
         }
-        println("FROZEN typos that produced another valid word (need context, skipped): ${all.realWord}")
         println("FROZEN HARM: %.1f%% of valid rare words were changed".format(harmPct))
         println("FROZEN HARM SPLIT: %d of %d valid rare words split".format(changed.count { ' ' in it.second }, cases.rare.size))
         println("  FROZEN wrong examples: " + wrongExamples.shuffled(Random(1)).take(15))
@@ -119,7 +138,22 @@ class FrozenEvalTest {
         return Report(100.0 * all.fixed / all.total, 100.0 * all.wrong / all.total, harmPct, cases.typos.size, cases.rare.size)
     }
 
+    /**
+     * Fails when a case's premise no longer holds (the dictionary or the recognition rules moved): it is
+     * never skipped, as a skip would change the sample, not the score.
+     */
+    private fun requireNone(lang: String, what: String, broken: List<String>) {
+        if (broken.isEmpty()) return
+        throw AssertionError("FROZEN $lang: ${broken.size} $what, e.g. ${broken.take(8)}. The frozen cases no longer fit " +
+            "the dictionary; make a new split on purpose with FROZEN_REGEN=1 (see the class doc) and commit the files.")
+    }
+
     private companion object {
+        /** The corrector each language's cases are scored with: the dictionary without the rare words. */
+        private val frozenCorrectors = HashMap<Pair<String, List<String>>, Corrector>()
+        fun frozenCorrector(lang: String, cases: FrozenEval.Cases): Corrector =
+            frozenCorrectors.getOrPut(lang to cases.rare) { TestData.correctorWithout(lang, cases.rare.toSet()) }
+
         val LANGUAGES = listOf("en", "ru", "he")
         const val MIN_TYPOS = 1000
         const val MIN_RARE = 300

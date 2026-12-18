@@ -23,7 +23,11 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  * - `typo<TAB>OP<TAB>typed<TAB>expected`: [Op] as in the tuning eval. EXTRA_SPACE's typed is `left+right`
  *   (the parts the space split); MISSING_SPACE's expected is `a b`.
  * - `rare<TAB>word`: a valid rare word. The frozen eval loads the dictionary without these words, as a
- *   dictionary that lacks them, and counts how many the corrector changes.
+ *   dictionary that lacks them, and counts how many the corrector changes. Each is unknown to that
+ *   corrector under its real rules (a Hebrew prefix plus a known stem is known, so such a word is not chosen).
+ *
+ * A case whose premise no longer holds (a typo now known, a rare word still known) fails the eval; it is
+ * never skipped, since a skip changes the sample and so the numbers.
  */
 internal object FrozenEval {
 
@@ -84,6 +88,33 @@ internal object FrozenEval {
         return out
     }
 
+    /**
+     * The typos of [cases] that [frozen] (the corrector without the rare words) knows as words: each breaks
+     * the premise of a typo case. An EXTRA_SPACE's parts may be words, so they are not checked.
+     */
+    fun knownTypos(cases: Cases, frozen: Corrector): List<String> =
+        cases.typos.filter { it.op != Op.EXTRA_SPACE && frozen.isKnown(it.typed) }.map { "${it.op} ${it.typed}" }
+
+    /**
+     * The rare words of [cases] that [frozen] still knows without their own entry (in Hebrew an attached
+     * prefix plus a known stem, `ל` + `מיקרוגל`): such a word is not a word the dictionary lacks.
+     */
+    fun knownRareWords(cases: Cases, frozen: Corrector): List<String> = cases.rare.filter(frozen::isKnown)
+
+    /**
+     * The first [RARE_WORDS] of [candidates] (in their order) that the corrector without them does not know.
+     * Putting a known word back can make a chosen one known again (its stem), so it repeats until none is.
+     */
+    private fun unknownRareWords(lang: String, candidates: List<String>): List<String> {
+        val rejected = HashSet<String>()
+        while (true) {
+            val chosen = candidates.asSequence().filter { it !in rejected }.take(RARE_WORDS).toList()
+            val known = TestData.correctorWithout(lang, chosen.toSet()).let { c -> chosen.filter(c::isKnown) }
+            if (known.isEmpty()) return chosen
+            rejected += known
+        }
+    }
+
     /** Makes the cases of [lang] from the dictionary as it is now. Only [FrozenEvalTest]'s opt-in test calls it. */
     fun generate(lang: String): String {
         val lexicon = TestData.lexicon(lang)
@@ -93,9 +124,11 @@ internal object FrozenEval {
         fun usable(w: String) = w.length >= 3 && w.all { it in letters } && w !in consumed
         val rnd = Random(SEED)
 
-        val rare = lexicon.countedWords().filter { (lexicon.rank(it) ?: 0) >= TYPO_LAST_RANK && it.length >= 4 && usable(it) }
-            .sorted().shuffled(Random(SEED)).take(RARE_WORDS)
+        val rare = unknownRareWords(lang, lexicon.countedWords()
+            .filter { (lexicon.rank(it) ?: 0) >= TYPO_LAST_RANK && it.length >= 4 && usable(it) }.sorted().shuffled(Random(SEED)))
         val rareSet = rare.toSet()
+        // The corrector the cases are scored with; its isKnown is the real recognition (attached prefixes too).
+        val frozen = TestData.correctorWithout(lang, rareSet)
         val pool = (TYPO_FIRST_RANK until minOf(TYPO_LAST_RANK, lexicon.size)).map(lexicon::word).filter(::usable)
         val common = pool.take(2000)
 
@@ -103,7 +136,7 @@ internal object FrozenEval {
         repeat(TYPO_DRAWS) {
             val intended = pool[rnd.nextInt(pool.size)]
             val op = Typos.pickOp(rnd)
-            fun keep(typed: String) = typed !in consumed && typed !in rareSet && !lexicon.contains(typed)
+            fun keep(typed: String) = typed !in consumed && typed !in rareSet && !lexicon.contains(typed) && !frozen.isKnown(typed)
             when (op) {
                 Op.EXTRA_SPACE -> {
                     val cut = 1 + rnd.nextInt(intended.length - 1)
@@ -119,7 +152,8 @@ internal object FrozenEval {
         return buildString {
             appendLine("# FROZEN split (#550) of $lang, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.")
             appendLine("# seed $SEED; typos: dictionary ranks $TYPO_FIRST_RANK..$TYPO_LAST_RANK, rare words: counted words ranked past $TYPO_LAST_RANK;")
-            appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt or the regression set.")
+            appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt or the regression set;")
+            appendLine("# no typo and no rare word is known to the corrector whose dictionary lacks the rare words.")
             lines.forEach(::appendLine)
             rare.forEach { appendLine("rare\t$it") }
         }

@@ -1,6 +1,7 @@
 # FROZEN split (#550) of en, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.
 # seed 20261218; typos: dictionary ranks 20000..40000, rare words: counted words ranked past 40000;
-# no word of a case is in the held-out sentences, heldout_en.txt or the regression set.
+# no word of a case is in the held-out sentences, heldout_en.txt or the regression set;
+# no typo and no rare word is known to the corrector whose dictionary lacks the rare words.
 typo	TRANSPOSE	cofner	confer
 typo	INSERT	mnaybes	maybes
 typo	NEIGHBOUR	administratofs	administrators
