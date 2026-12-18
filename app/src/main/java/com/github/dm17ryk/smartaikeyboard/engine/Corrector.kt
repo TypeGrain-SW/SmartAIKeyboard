@@ -311,6 +311,14 @@ class Corrector(
          */
         val commonNeighbourContextRatio: Double = ln(5.0),
         /**
+         * How many times (log) more likely after the word before than anywhere a word one letter
+         * longer than a typed dictionary word must be to read the typed word as it with its last
+         * letter lost, where the typed word's ending fits there ([notCompleted], #523): 10 times.
+         * "пари" is 8000 times as likely after "заключил" ("заключил пар" is "заключил пари"),
+         * "свой" only 7 times after "на" ("на сво" stays).
+         */
+        val completionContextRatio: Double = ln(10.0),
+        /**
          * Fewest dictionary words a word must start ([prefixWords]) to count as a prefix word: a
          * glued word read as such a word and a word never seen after it is not split on its own
          * ([splitPick], #369). At 20, of made-up prefixed verbs ("над" + a Russian past tense,
@@ -363,6 +371,18 @@ class Corrector(
          * and below 0.3 in a million moves nothing but the English rare word.
          */
         val shortTailLogProb: Double = ln(1e-6),
+        /**
+         * Score lead the two words of a dictionary word need over the word, both read with the
+         * words on either side, before the word is split once the next word is finished
+         * ([splitBack], #190). A wrong split of a word typed right is far worse than one left. In
+         * the context eval (#190) no dictionary word of the sentences typed right leads by more than
+         * 1.3 ("кто вовремя не" as "во время"; en 1.1, he 0.2), so from 2 up none is split; words
+         * often meant as one lead by up to 5.8 ("раз зато что" as "за то"), so 6 keeps them. At 6,
+         * 94 (en), 64 (ru) and 62% (he) of two words of the sentences typed glued, where the
+         * dictionary has the glued letters as a word ("какты", "inthe"), are split back; at 4,
+         * 96, 75 and 67%, at 8, 89, 50 and 60%.
+         */
+        val splitBackMargin: Double = 6.0,
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -899,7 +919,8 @@ class Corrector(
                         afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
                     // Never below the typed word's own best reading, in context or as a word the
                     // dictionary lacks, however bold the setting (#108).
-                    scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    val fix = scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    notCompleted(lower, prevLower, context, fix)
                 } ?: Pick(null, Kept.KNOWN)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
             }
@@ -1542,6 +1563,40 @@ class Corrector(
     }
 
     /**
+     * [pick], a correction of the dictionary word [typed] by context, unless it is [typed] with one
+     * letter more at its end, [typed] has [MIN_TRUNCATED] letters or more, and [typed] is no word
+     * out of place after [previous] ([context]): then the typed word stays (#523). A dropped last
+     * letter is the cheapest slip to assume, so a short known word typed letter for letter was
+     * completed wherever the word before asks for the longer word: "на сво" became "на свой".
+     *
+     * The typed word is in its place when the longer word is not more common than it ("and rim" is
+     * not "and rima", a pair the data happens to have), or when the word before asks for the typed
+     * word's ending at least as much as for the longer word's ([BigramModel.endingLogRatio]: words
+     * in "во" are as usual after "на" as words in "ой") and does not make the longer word itself
+     * [Config.completionContextRatio] times as likely as it is anywhere ("свой" is 7 times as likely
+     * after "на", "пари" 8000 times after "заключил"). A typed word in a form the word before does
+     * not take ("наша школ"), a rare word whose ending fits less well ("the wor"), or one where the
+     * word before all but names the longer word ("заключил пар") is still read as the longer word
+     * with its last letter lost. The user's own words may say so too: they have written the longer
+     * word after [previous] more often than the typed one ([PersonalModel.pairCount], not the pair
+     * bonus, which stops growing). The same rule for every language: the
+     * endings and the pairs are whatever the pair data shows.
+     */
+    private fun notCompleted(typed: String, previous: String?, context: Int, pick: Pick): Pick {
+        val text = pick.text ?: return pick
+        if (typed.length < MIN_TRUNCATED || text.length != typed.length + 1 || !text.startsWith(typed)) return pick
+        val me = habits
+        if (me != null && me.pairCount(previous, text) > me.pairCount(previous, typed)) return pick
+        val model = bigrams ?: return pick
+        val typedLogProb = lexicon.logProb(typed) ?: return pick
+        val longerId = lexicon.rank(text) ?: return pick
+        if (lexicon.logProb(longerId) <= typedLogProb) return Pick(null, Kept.KNOWN)
+        val formFits = model.endingLogRatio(context, typed) >= model.endingLogRatio(context, text)
+        val askedFor = model.logProb(context, longerId) - lexicon.logProb(longerId) >= config.completionContextRatio
+        return if (formFits && !askedFor) Pick(null, Kept.KNOWN) else pick
+    }
+
+    /**
      * [pick] for the dictionary word [typed], unless it is the same word with an attached prefix
      * added, dropped or swapped ([differsInPrefixOnly]): Hebrew "חלו" and "החלו" are two forms, not
      * a typo and its word, and only the user can tell which one they meant (#108).
@@ -1892,6 +1947,45 @@ class Corrector(
         val score = joined - config.alpha * config.hyphenSpaceCost * (lower.size - 1)
         return word.takeIf { score > separate + config.mergeMargin }
     }
+
+    /**
+     * A dictionary word read as two words once the word after it is known (#190): "атак" typed for
+     * "а так", seen to be two once "вообще" follows. The word as typed is scored with the words on
+     * both sides, P([word] | [context]) * P([next] | [word]); each split into two dictionary words A
+     * and B that the word pair data has together, P(A | [context]) * P(B | A) * P([next] | B), less
+     * the missed space ([Config.splitCost]), the same probabilities and costs the corrector reads
+     * every word and split with. A half that is an attached prefix ([wordPrefixes]) is never a word
+     * of its own. Returns the best split and its lead over the word, [SplitBack.made] when the lead
+     * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
+     * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
+     * pair evidence. Every language alike: only the dictionary and the word pairs speak.
+     */
+    fun splitBack(word: String, context: String?, next: String): SplitBack? {
+        val model = bigrams ?: return null
+        val w = word.lowercase()
+        val n = next.lowercase()
+        if (!lexicon.contains(w) || w in keptWords || w in userWords || logProbOf(n) == null) return null
+        val start = context?.let { model.contextId(it) }
+        val whole = logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!!
+        var best: String? = null
+        var bestScore = Double.NEGATIVE_INFINITY
+        for (i in 1 until w.length) {
+            val a = w.substring(0, i)
+            val b = w.substring(i)
+            val idA = lexicon.rank(a) ?: continue
+            val idB = lexicon.rank(b) ?: continue
+            if (a in wordPrefixes || b in wordPrefixes || !model.hasPair(idA, idB)) continue
+            val score = logProbInContext(start, a)!! + model.logProb(idA, idB) +
+                logProbInContext(idB, n)!! - config.alpha * config.splitCost
+            if (score > bestScore) { bestScore = score; best = "$a $b" }
+        }
+        val split = best?.let { matchCase(word, it) }?.takeUnless(blocked::hits) ?: return null
+        val lead = bestScore - whole
+        return SplitBack(split, lead, made = lead > config.splitBackMargin)
+    }
+
+    /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
+    data class SplitBack(val split: String, val lead: Double, val made: Boolean)
 
     /**
      * Was the space between [previous] and [current] an accident? Returns the joined word

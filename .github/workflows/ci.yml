@@ -131,3 +131,7 @@ jobs:
 
       - name: Crash relay tests
         run: node --test server/crash-relay
+
+      # The script that puts dev builds in the relay's bucket, run against a fake aws (#565).
+      - name: Dev build upload script
+        run: bash tools/dev_r2_test.sh
