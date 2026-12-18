@@ -1578,14 +1578,15 @@ class Corrector(
      * not take ("наша школ"), a rare word whose ending fits less well ("the wor"), or one where the
      * word before all but names the longer word ("заключил пар") is still read as the longer word
      * with its last letter lost. The user's own words may say so too: they have written the longer
-     * word after [previous] more often than the typed one. The same rule for every language: the
+     * word after [previous] more often than the typed one ([PersonalModel.pairCount], not the pair
+     * bonus, which stops growing). The same rule for every language: the
      * endings and the pairs are whatever the pair data shows.
      */
     private fun notCompleted(typed: String, previous: String?, context: Int, pick: Pick): Pick {
         val text = pick.text ?: return pick
         if (typed.length < MIN_TRUNCATED || text.length != typed.length + 1 || !text.startsWith(typed)) return pick
         val me = habits
-        if (me != null && me.pairBonus(previous, text) > me.pairBonus(previous, typed)) return pick
+        if (me != null && me.pairCount(previous, text) > me.pairCount(previous, typed)) return pick
         val model = bigrams ?: return pick
         val typedLogProb = lexicon.logProb(typed) ?: return pick
         val longerId = lexicon.rank(text) ?: return pick
