@@ -919,12 +919,18 @@ class Corrector(
         val abbreviation = abbreviationOf(typed, lower)?.takeUnless { list.hits(it.form) }
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
-        // the suggestions, unless it is also an ordinary word ("us") or the user turned it back
-        // before: then it is only offered, second. The strip shows the first two suggestions next to
+        // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
+        // or a short one is a slip of another word in its context (below): then it is only offered, second. The strip shows the first two suggestions next to
         // the word itself (see LlmKeyboardService.renderSuggestions), so second is always in view.
         val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION)
         val others = shown.filter { it.text != abbreviation.form }
-        val sure = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords
+        // A short one the dictionary also has as a word was judged above as that word, in its context
+        // (#508): where a word one slip away replaces it ("что тв" is "что ты", в and ы are
+        // neighbours), that word goes in and the abbreviation is only offered. Alone, or after a word
+        // it goes with ("по тв"), nothing replaces it and it is put in as before. A longer one is
+        // typed on purpose, though the word before may prefer a word one slip away ("i gpt", "to usa").
+        val slipOfWord = auto != null && known && lower.length <= MAX_SHORT_ABBREVIATION
+        val sure = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
         val suggestions =
             if (sure) (listOf(offered) + others).take(config.maxResults)
             else (others.take(OFFERED_AT) + offered + others.drop(OFFERED_AT)).take(config.maxResults)
@@ -2565,6 +2571,11 @@ class Corrector(
         private const val MIN_SPELLING_SLIP = 4
         /** Shortest abbreviation recognised after a Hebrew prefix ("בצהל"). */
         private const val MIN_ABBREVIATION = 2
+        /**
+         * Longest abbreviation that a word one slip away may replace in its context (#508): two
+         * letters are one key from the most common short words ("тв" and "ты", "un" and "in").
+         */
+        private const val MAX_SHORT_ABBREVIATION = 2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */
         private const val OFFERED_AT = 1
         /** Bottom-row letters sit about 1.45 key widths above the space bar. */
