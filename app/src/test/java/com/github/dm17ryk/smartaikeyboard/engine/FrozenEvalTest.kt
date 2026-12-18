@@ -14,7 +14,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  * [RegressionSetTest]) for that. See [FrozenEval] for what the cases are and why they are files.
  *
  * To make the files again, on purpose (a new split after a number here has steered a change):
- * `FROZEN_REGEN=1 ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*"`; commit the files.
+ * `FROZEN_REGEN=1 FROZEN_SEED=<a new seed> ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*"`;
+ * commit the files. The seed must differ from the one in the files' header, or the spent split comes back.
  */
 class FrozenEvalTest {
 
@@ -86,13 +87,38 @@ class FrozenEvalTest {
         }
     }
 
-    /** Opt-in: makes the frozen files from the dictionary as it is. Skipped unless the environment has FROZEN_REGEN=1. */
+    /**
+     * Opt-in: makes the frozen files from the dictionary as it is, with a new seed. Skipped unless the
+     * environment has FROZEN_REGEN=1; then FROZEN_SEED must be a seed no committed split used.
+     */
     @Test
     fun `regenerate the frozen cases (opt in)`() {
         assumeTrue("set FROZEN_REGEN=1 to make the frozen files again", System.getenv("FROZEN_REGEN") == "1")
+        val seed = FrozenEval.newSplitSeed(System.getenv("FROZEN_SEED"), LANGUAGES.map(FrozenEval::seedOf))
         for (lang in LANGUAGES) {
-            FrozenEval.file(lang).apply { parentFile.mkdirs() }.writeText(FrozenEval.generate(lang), Charsets.UTF_8)
+            FrozenEval.file(lang).apply { parentFile.mkdirs() }.writeText(FrozenEval.generate(lang, seed), Charsets.UTF_8)
         }
+    }
+
+    /** Each file records the seed it was made with, so a new split can be told to use another (Codex on #562). */
+    @Test
+    fun `every frozen file records its seed`() {
+        val seeds = LANGUAGES.map(FrozenEval::seedOf)
+        assertEquals("all languages of a split share one seed: $seeds", 1, seeds.toSet().size)
+    }
+
+    @Test
+    fun `a new split needs a new seed`() {
+        val spent = listOf(FrozenEval.FIRST_SEED)
+        assertEquals(42, FrozenEval.newSplitSeed("42", spent))
+        assertFails { FrozenEval.newSplitSeed(null, spent) }
+        assertFails { FrozenEval.newSplitSeed("not a number", spent) }
+        assertFails { FrozenEval.newSplitSeed(FrozenEval.FIRST_SEED.toString(), spent) }
+    }
+
+    private fun assertFails(block: () -> Unit) {
+        val failed = try { block(); false } catch (_: IllegalArgumentException) { true }
+        assertTrue("expected IllegalArgumentException", failed)
     }
 
     private fun evaluate(lang: String): Report {
@@ -145,7 +171,7 @@ class FrozenEvalTest {
     private fun requireNone(lang: String, what: String, broken: List<String>) {
         if (broken.isEmpty()) return
         throw AssertionError("FROZEN $lang: ${broken.size} $what, e.g. ${broken.take(8)}. The frozen cases no longer fit " +
-            "the dictionary; make a new split on purpose with FROZEN_REGEN=1 (see the class doc) and commit the files.")
+            "the dictionary; make a new split on purpose with FROZEN_REGEN=1 and a new FROZEN_SEED (see the class doc) and commit the files.")
     }
 
     private companion object {

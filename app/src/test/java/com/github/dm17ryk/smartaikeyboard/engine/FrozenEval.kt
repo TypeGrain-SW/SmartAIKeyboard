@@ -12,7 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  *
  * Why files, not a seed: a seed over the live dictionary gives other cases as soon as the dictionary
  * changes (#246 added Russian forms and the ranks moved). The test reads the files and never makes them;
- * [generate] makes them, only on purpose (`FROZEN_REGEN=1`, see [FrozenEvalTest]).
+ * [generate] makes them, only on purpose (`FROZEN_REGEN=1` with a new `FROZEN_SEED`, see [FrozenEvalTest]).
  *
  * Why it is kept apart from the tuning evals: no word of a frozen case occurs in anything another eval
  * reads ([consumedWords]: every held-out sentence, which ContextEvalTest, CorrectorEvalTest's glued
@@ -32,7 +32,13 @@ import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
  */
 internal object FrozenEval {
 
-    const val SEED = 20261218
+    /**
+     * The seed of the first split. A new split needs a new seed ([generate] takes it; the file header
+     * records it, [seedOf] reads it back): the same seed over the same dictionary would make the spent
+     * split again.
+     */
+    const val FIRST_SEED = 20261218
+    private val SEED_LINE = Regex("^# seed (-?\\d+);")
     /** Typos per language drawn (those that make another valid word are dropped, so fewer are kept). */
     const val TYPO_DRAWS = 1500
     const val RARE_WORDS = 400
@@ -59,6 +65,23 @@ internal object FrozenEval {
             }
         }
         return Cases(typos, rare)
+    }
+
+    /** The seed the committed split of [lang] was made with, from its header (`# seed N;`). */
+    fun seedOf(lang: String): Int = file(lang).readLines(Charsets.UTF_8).firstNotNullOfOrNull { line ->
+        SEED_LINE.find(line)?.groupValues?.get(1)?.toInt()
+    } ?: error("frozen_$lang.txt: no '# seed N;' header line")
+
+    /**
+     * The seed for a new split: [given] (`FROZEN_SEED`) must be set and differ from every [spent] seed,
+     * or regeneration would draw the spent cases again.
+     */
+    fun newSplitSeed(given: String?, spent: Collection<Int>): Int {
+        val seed = requireNotNull(given?.trim()?.toIntOrNull()) {
+            "set FROZEN_SEED to a new integer seed: the spent split was made with ${spent.distinct()}"
+        }
+        require(seed !in spent) { "FROZEN_SEED $seed is the spent split's seed; pick a new one" }
+        return seed
     }
 
     private val WORD = Regex("\\p{L}+")
@@ -118,17 +141,20 @@ internal object FrozenEval {
         }
     }
 
-    /** Makes the cases of [lang] from the dictionary as it is now. Only [FrozenEvalTest]'s opt-in test calls it. */
-    fun generate(lang: String): String {
+    /**
+     * Makes the cases of [lang] from the dictionary as it is now, drawn with [seed] (recorded in the header).
+     * Only [FrozenEvalTest]'s opt-in test calls it, with a seed that differs from the spent split's.
+     */
+    fun generate(lang: String, seed: Int): String {
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
         val consumed = consumedWords(lang)
         fun usable(w: String) = w.length >= 3 && w.all { it in letters } && w !in consumed
-        val rnd = Random(SEED)
+        val rnd = Random(seed)
 
         val rare = unknownRareWords(lang, lexicon.countedWords()
-            .filter { (lexicon.rank(it) ?: 0) >= TYPO_LAST_RANK && it.length >= 4 && usable(it) }.sorted().shuffled(Random(SEED)))
+            .filter { (lexicon.rank(it) ?: 0) >= TYPO_LAST_RANK && it.length >= 4 && usable(it) }.sorted().shuffled(Random(seed)))
         val rareSet = rare.toSet()
         // The corrector the cases are scored with; its isKnown is the real recognition (attached prefixes too).
         val frozen = TestData.correctorWithout(lang, rareSet)
@@ -154,7 +180,7 @@ internal object FrozenEval {
         }
         return buildString {
             appendLine("# FROZEN split (#550) of $lang, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.")
-            appendLine("# seed $SEED; typos: dictionary ranks $TYPO_FIRST_RANK..$TYPO_LAST_RANK, rare words: counted words ranked past $TYPO_LAST_RANK;")
+            appendLine("# seed $seed; typos: dictionary ranks $TYPO_FIRST_RANK..$TYPO_LAST_RANK, rare words: counted words ranked past $TYPO_LAST_RANK;")
             appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt, the regression set or the")
             appendLine("# words the dictionary-sampled evals draw (DictionaryEvalInputs);")
             appendLine("# no typo and no rare word is known to the corrector whose dictionary lacks the rare words.")

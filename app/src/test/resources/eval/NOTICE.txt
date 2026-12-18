@@ -12,5 +12,7 @@ set, so tuning on the other reports cannot tune the split. Its typos are made of
 ranked 20000 to 40000 (the tuning evals draw from the first 20000); its rare words are dictionary
 words ranked past 40000 that the frozen run takes out of the dictionary, so it does not know them.
 To make the files again, on purpose (a number here has steered a change, so the split is spent):
-FROZEN_REGEN=1 ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*" and commit them.
+FROZEN_REGEN=1 FROZEN_SEED=<a new seed> ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*"
+and commit them. The seed must differ from the "# seed N;" line of the files (the test refuses the old one),
+or the same dictionary would give the spent cases again.
 A new eval input file in this folder must be added to FrozenEval.consumedWords.
