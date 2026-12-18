@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
+import com.github.dm17ryk.smartaikeyboard.about.InstallSource
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import java.io.File
@@ -26,6 +27,8 @@ import java.io.IOException
  *   everything.
  * - Off in builds made with RELEASE_UPDATES false: every development build (they update through
  *   Debug mode, DebugSync), and a Play build (#180), where Play forbids updating oneself.
+ * - Out of the way when Obtainium installed the keyboard ([route], #457): it updates from the same
+ *   releases itself.
  *
  * Logged as `update_check` and `update_install`: app health, no typing (and Debug mode only).
  */
@@ -52,34 +55,67 @@ object ReleaseUpdates {
     @Volatile
     var enabledForTests: Boolean? = null
 
+    /**
+     * Who updates this install ([UpdateRoute], #457): this updater, or Obtainium when it installed the
+     * keyboard, which then gets no check, no notification and no Download and install from here.
+     */
+    fun route(context: Context): UpdateRoute = UpdateRoute.of(enabled, InstallSource.read(context))
+
     /** In place of this build's version, for tests only: test builds are 0.1.0-dev, a pre-release. */
     @VisibleForTesting
     @Volatile
     var installedForTests: Version? = null
+
+    /** In place of GitHub's answer to the releases list (its code and body), for tests only: no network. */
+    @VisibleForTesting
+    @Volatile
+    var releasesForTests: (() -> Pair<Int, String>)? = null
 
     /** This build's version, from its version name (release.yml: the tag without its "v"). */
     fun installedVersion(): Version? = installedForTests ?: Version.parse(BuildConfig.VERSION_NAME)
 
     /**
      * Called when the keyboard hides: asks GitHub when a day has passed since the last check. Through
-     * [UpdateWork], so an About page on the screen shows it and its result.
+     * [UpdateWork], so an About page on the screen shows it and its result. Never for an install by
+     * Obtainium, which checks for itself (#457).
      */
     fun onKeyboardHidden(context: Context) {
         if (!enabled) return
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return standDown(app)
         if (!UpdateThrottle.due(System.currentTimeMillis(), UpdatePrefs(app).lastCheckAt)) return
         UpdateWork.start(UpdateWork.Kind.CHECK) { check(app, manual = false) }
     }
 
-    /** About's Check for updates: asks at once. False when a check or download already runs. */
+    /**
+     * Obtainium took over an install this updater served before (#457): what an earlier check left
+     * goes, as when Beta versions is turned off ([setBetas]): the kept offer, its "found" line, the tag
+     * it was announced for, and its notification. Nothing to do, and no call to Android, when no offer
+     * is kept.
+     */
+    private fun standDown(context: Context) {
+        val prefs = UpdatePrefs(context)
+        val kept = prefs.offer ?: return
+        prefs.offer = null
+        if (prefs.status?.let { it.kind == UpdateStatus.Kind.FOUND && it.detail == kept.version.toString() } == true) prefs.status = null
+        prefs.notifiedTag = ""
+        UpdateNotice.cancel(context)
+    }
+
+    /** About's Check for updates: asks at once. False when a check or download already runs, or Obtainium updates this install. */
     fun checkNow(context: Context): Boolean {
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return false
         return UpdateWork.start(UpdateWork.Kind.CHECK) { check(app, manual = true) }
     }
 
-    /** About's Download and install, until the APK went to Android or failed. False when something already runs. */
+    /**
+     * About's Download and install, until the APK went to Android or failed. False when something
+     * already runs, or Obtainium updates this install.
+     */
     fun installNow(context: Context): Boolean {
         val app = context.applicationContext
+        if (route(app) != UpdateRoute.SELF) return false
         return UpdateWork.start(UpdateWork.Kind.DOWNLOAD) { install(app) }
     }
 
@@ -137,7 +173,7 @@ object ReleaseUpdates {
             return
         }
         try {
-            val (code, text) = GithubHttp(token = null).request("GET", RELEASES)
+            val (code, text) = releasesForTests?.invoke() ?: GithubHttp(token = null).request("GET", RELEASES)
             if (code != 200) {
                 prefs.status = UpdateStatus(UpdateStatus.Kind.CHECK_FAILED, now, "GitHub answered $code")
                 logCheck(context, "error", "code" to code, "manual" to manual)

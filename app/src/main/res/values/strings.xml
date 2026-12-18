@@ -389,6 +389,7 @@
     <string name="updates_note">Typegrain looks for a new version on its GitHub page once a day, with no account. It downloads one only when you tap Download and install, and installs it only if it matches its published SHA-256 checksum. Your settings, dictionaries and models stay.</string>
     <string name="updates_betas">Beta versions</string>
     <string name="updates_betas_note">Also offer test versions (beta) before they are released. A beta version installed already gets the next ones anyway.</string>
+    <string name="updates_by_obtainium">Obtainium installed Typegrain, so updates come through Obtainium.</string>
     <string name="updates_status_never">Not checked yet</string>
     <string name="updates_status_up_to_date">Up to date (%1$s). Checked %2$s</string>
     <string name="updates_status_found">Version %1$s found. Checked %2$s</string>

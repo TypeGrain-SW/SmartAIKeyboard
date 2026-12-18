@@ -61,6 +61,7 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
     - checks the APK's package and version (`aapt2`), and that its only signer is `MOVE_FROM_CERTS` (`apksigner`);
     - publishes it without marking it latest.
     The old app's updater finds it by its version and its `.apk.sha256`. On each phone: update, then **Move now**.
+    Obtainium's APK filter skips it: its APK is `Typegrain-<version>.apk`, and the filter takes only the new id's `typegrain-<version>.apk` (#457). An Obtainium install without the filter sees it as the newest release until the next new-id release, so publish one soon after, and list the app in Obtainium only after that ([docs/obtainium](../obtainium/README.md)).
 12. **Later: close the move.** Once the old installs have moved, run `gh variable set MOVE_WINDOW_CLOSED --body true --repo TypeGrain-SW/SmartAIKeyboard`. Releases may then build without `MOVE_FROM_CERTS`, and take no move.
 
 ## App content (Policy > App content)

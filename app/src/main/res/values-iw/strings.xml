@@ -297,6 +297,7 @@
     <string name="updates_note">‏Typegrain מחפשת גרסה חדשה בדף ה־GitHub שלה פעם ביום, בלי חשבון. היא מורידה גרסה רק כשמקישים על הורדה והתקנה, ומתקינה אותה רק אם היא תואמת לסכום הביקורת SHA-256 שפורסם לה. ההגדרות, המילונים והמודלים שלכם נשארים.</string>
     <string name="updates_betas">גרסאות בטא</string>
     <string name="updates_betas_note">להציע גם גרסאות ניסיון (בטא) לפני שהן יוצאות. גרסת בטא שכבר מותקנת מקבלת את הבאות בכל מקרה.</string>
+    <string name="updates_by_obtainium">‏Typegrain הותקנה דרך Obtainium, ולכן העדכונים מגיעים דרך Obtainium.</string>
     <string name="updates_status_never">עדיין לא נבדק</string>
     <string name="updates_status_up_to_date">הגרסה עדכנית (%1$s). נבדק %2$s</string>
     <string name="updates_status_found">נמצאה גרסה %1$s. נבדק %2$s</string>
