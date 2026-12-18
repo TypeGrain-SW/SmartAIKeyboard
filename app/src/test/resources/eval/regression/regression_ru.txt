@@ -44,7 +44,7 @@ ru-merge-5 | - | пол+зрвптеля | merge | пользователя | pa
 # --- known gaps, each with its issue
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
-ru-abbrev-1 | что | тв | fix | ты | gap | #508, an abbreviation beats a one-slip fix in context
+ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole

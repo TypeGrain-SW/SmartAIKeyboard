@@ -725,6 +725,38 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.TYPED, en.correct("xq").kept)
     }
 
+    // ------------------------------------------------------------ a short abbreviation in context (#508)
+
+    private val ruAbbr by lazy { TestData.corrector("ru", withAbbreviations = true) }
+    private val enAbbr by lazy { TestData.corrector("en", withAbbreviations = true) }
+
+    @Test
+    fun `a short abbreviation steps aside for a one-slip word the word before asks for (#508)`() {
+        // After "что", "тв" is "ты" with в for ы (neighbours): it goes in, and "ТВ" stays one tap away.
+        for (previous in listOf("что", BigramModel.START, "как")) {
+            val r = ruAbbr.correct("тв", previous)
+            assertEquals("$previous тв: ${r.suggestions}", "ты", r.autoCorrection)
+            val others = r.suggestions.map { it.text }.filter { it != r.autoCorrection }
+            assertEquals("$previous тв: ${r.suggestions}", "ТВ", others.first())
+        }
+        // The same in English: "un" after "is" is "in".
+        assertEquals("in", enAbbr.correct("un", "is").autoCorrection)
+    }
+
+    @Test
+    fun `a short abbreviation the word before does not argue against is written as such (#508)`() {
+        // Alone, and after words that go with it ("по ТВ", "смотреть ТВ"), "тв" is the abbreviation.
+        for (previous in listOf(null, "по", "смотреть")) {
+            assertEquals("$previous тв", "ТВ", ruAbbr.correct("тв", previous).autoCorrection)
+        }
+        assertEquals("UN", enAbbr.correct("un").autoCorrection)
+        assertEquals("ИИ", ruAbbr.correct("ии", "что").autoCorrection)
+        // One of three letters or more is meant as typed, even where the word before prefers a word
+        // one slip away ("i got", "to us").
+        assertEquals("GPT", enAbbr.correct("gpt", "i").autoCorrection)
+        assertEquals("USA", enAbbr.correct("usa", "to").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
