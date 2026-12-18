@@ -3,9 +3,14 @@ licensed under Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 Every 50th sentence by id; these sentences were not counted into the word pair files in
 app/src/main/assets/dict/*.bigrams.txt.
 
-FROZEN split (#550): CorrectorEvalTest `frozen split (#550)` prints the lines marked FROZEN. It is only
-for judging a release, never for tuning: do not change Corrector.Config, the dictionary or any rule
-because of a FROZEN number. It reuses no word of the tuning evals: its typos are made of dictionary
-words ranked after the first 20000 (the tuning evals draw from the first 20000), and its rare words
-are words of sentences_*.txt that the dictionary lacks and heldout_*.txt does not hold. The seed and
-sizes are fixed in CorrectorEvalTest. If a number here ever steers a change, replace the split.
+FROZEN split (#550): frozen/frozen_<lang>.txt, run by FrozenEvalTest, which prints the lines marked
+FROZEN. It is only for judging a release, never for tuning: do not change Corrector.Config, the
+dictionary or any rule because of a FROZEN number. The cases are files made once (a seed over the live
+dictionary gives other cases when the dictionary changes): the test reads them and never makes them.
+No word of a case is in sentences_*.txt (which several evals type), heldout_*.txt or the regression
+set, so tuning on the other reports cannot tune the split. Its typos are made of dictionary words
+ranked 20000 to 40000 (the tuning evals draw from the first 20000); its rare words are dictionary
+words ranked past 40000 that the frozen run takes out of the dictionary, so it does not know them.
+To make the files again, on purpose (a number here has steered a change, so the split is spent):
+FROZEN_REGEN=1 ./gradlew :app:testDebugUnitTest --tests "*FrozenEvalTest.regenerate*" and commit them.
+A new eval input file in this folder must be added to FrozenEval.consumedWords.

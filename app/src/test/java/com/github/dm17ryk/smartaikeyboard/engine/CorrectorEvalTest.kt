@@ -26,8 +26,7 @@ class CorrectorEvalTest {
         fun pct(n: Int) = if (total == 0) "  -  " else "%5.1f".format(100.0 * n / total)
     }
 
-    /** [rare]: how many rare valid words [harmPct] is a share of. */
-    data class LangReport(val lang: String, val fixedPct: Double, val wrongPct: Double, val harmPct: Double, val rare: Int = 0)
+    data class LangReport(val lang: String, val fixedPct: Double, val wrongPct: Double, val harmPct: Double)
 
     @Test
     fun evaluate() {
@@ -289,52 +288,6 @@ class CorrectorEvalTest {
     }
 
     /**
-     * The FROZEN split (#550): a second, small test split for judging a release. DO NOT tune
-     * [Corrector.Config], the dictionary or any rule against these lines: look at them only to decide
-     * whether a release is good, and run the tuning evals above for everything else. Once a number
-     * here has steered a change, the split no longer judges anything and must be replaced by a fresh one.
-     *
-     * It shares no word with the tuning split: its typos are made of dictionary words ranked past
-     * [POOL_SIZE] (the tuning evals draw from the first [POOL_SIZE]), and its rare words are words of
-     * the held-out sentences that the dictionary lacks and `eval/heldout_*.txt` does not hold. Fixed
-     * seed ([FROZEN_SEED]), [FROZEN_SAMPLES] typos and at most [FROZEN_RARE] rare words per language.
-     * The big dictionaries leave few such rare words (2026-12-18: en 22, ru 279, he 148), so read the
-     * harm figure with its count: it is a coarse check.
-     */
-    @Test
-    fun `frozen split (#550)`() {
-        for (lang in listOf("en", "ru", "he")) {
-            val r = evaluate(lang, Corrector.Config(), verbose = true, samples = FROZEN_SAMPLES, frozen = true)
-            println("FROZEN %s: fixed %.1f wrong %.1f harm %.1f (%d typos, %d rare words; judge a release only, never tune on it)".format(
-                lang, r.fixedPct, r.wrongPct, r.harmPct, FROZEN_SAMPLES, r.rare))
-            assertTrue("FROZEN ${r.lang}: fixed ${r.fixedPct}", r.fixedPct >= MIN_FROZEN_FIXED_PCT)
-            assertTrue("FROZEN ${r.lang}: harm ${r.harmPct}", r.harmPct <= MAX_FROZEN_HARM_PCT)
-            assertTrue("FROZEN ${r.lang}: wrong ${r.wrongPct}", r.wrongPct <= MAX_FROZEN_WRONG_PCT)
-        }
-    }
-
-    /** Dictionary ranks of the frozen split: past the first [POOL_SIZE], which the tuning evals draw from. */
-    private fun frozenRanks(lexicon: Lexicon): IntRange {
-        val ranks = POOL_SIZE until minOf(POOL_SIZE + FROZEN_POOL, lexicon.size)
-        check(!ranks.isEmpty()) { "the dictionary has no word past rank $POOL_SIZE for the frozen split" }
-        return ranks
-    }
-
-    /**
-     * Rare valid words of the frozen split: words of the held-out sentences that the dictionary does
-     * not know and the tuning list (eval/heldout_[lang].txt) does not hold, in a fixed order.
-     */
-    private fun frozenRareWords(lang: String): List<String> {
-        val lexicon = TestData.lexicon(lang)
-        val tuning = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8).toSet()
-        val word = Regex("\\p{L}+")
-        return File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)
-            .flatMap { line -> word.findAll(line.lowercase()).map { it.value }.toList() }
-            .filter { it.length >= 3 && !lexicon.contains(it) && it !in tuning }
-            .distinct().sorted().shuffled(Random(FROZEN_SEED)).take(FROZEN_RARE)
-    }
-
-    /**
      * The spelling channel of [Typos] (#550): common words written with one letter the sound-alike
      * way (en "begining", ru "малако", he "טוב" for "תוב"), typed with no word before. Unlike the keys'
      * typos these do not sit near the meant letters, so only spelling work (#497) moves this line:
@@ -404,14 +357,13 @@ class CorrectorEvalTest {
         samples: Int = SAMPLES,
         previous: String? = null,
         personal: (() -> PersonalModel)? = null,
-        frozen: Boolean = false,
     ): LangReport {
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
         val corrector = TestData.corrector(lang, config, withContext = false).also { c -> personal?.let { c.personal = it() } }
-        val rnd = Random(if (frozen) FROZEN_SEED else SEED)
+        val rnd = Random(SEED)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        val pool = (if (frozen) frozenRanks(lexicon) else 0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word)
+        val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word)
             .filter { w -> w.length >= 3 && w.all { it in letters } }
         val common = pool.take(2000)
 
@@ -450,9 +402,9 @@ class CorrectorEvalTest {
             }
         }
 
-        val heldout = (if (frozen) frozenRareWords(lang) else File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8))
+        val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
             .filter { w -> w.isNotBlank() && !corrector.isKnown(w) }.take(samples)
-        val changed =heldout.mapNotNull { w -> corrector.correct(w, previous).autoCorrection?.let { w to it } }
+        val changed = heldout.mapNotNull { w -> corrector.correct(w, previous).autoCorrection?.let { w to it } }
         val harmed = changed.map { (w, it) -> "$w -> $it" }
         // A rare word split into two, one of them of one or two letters (#384): a long word whose
         // ending happens to be a short dictionary word.
@@ -462,25 +414,24 @@ class CorrectorEvalTest {
             byOp.values.forEach { fixed += it.fixed; wrong += it.wrong; missed += it.missed; top3 += it.top3; realWord += it.realWord }
         }
         val harmPct = 100.0 * harmed.size / heldout.size
-        val report = LangReport(lang, 100.0 * all.fixed / all.total, 100.0 * all.wrong / all.total, harmPct, heldout.size)
+        val report = LangReport(lang, 100.0 * all.fixed / all.total, 100.0 * all.wrong / all.total, harmPct)
         if (!verbose) return report
         val after = previous?.let { " after \"$it\"" } ?: ""
-        val label = if (frozen) "FROZEN " else ""
-        println("===== $label$lang$after  (dictionary ${lexicon.size} words, $samples typos, ${heldout.size} held-out rare words)")
+        println("===== $lang$after  (dictionary ${lexicon.size} words, $samples typos, ${heldout.size} held-out rare words)")
         println("%-14s %6s %6s %6s %6s %6s".format("error", "n", "fixed", "wrong", "missed", "top3"))
         (byOp.entries.map { it.key.name to it.value } + ("ALL" to all)).forEach { (name, t) ->
-            println("%-14s %6d %6s %6s %6s %6s".format(label + name, t.total, t.pct(t.fixed), t.pct(t.wrong), t.pct(t.missed), t.pct(t.top3)))
+            println("%-14s %6d %6s %6s %6s %6s".format(name, t.total, t.pct(t.fixed), t.pct(t.wrong), t.pct(t.missed), t.pct(t.top3)))
         }
-        println("${label}typos that produced another valid word (need context, skipped): ${all.realWord}")
+        println("typos that produced another valid word (need context, skipped): ${all.realWord}")
         timesUs.sort()
-        println("${label}SPEED: correct() avg %.2f ms, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms".format(
+        println("SPEED: correct() avg %.2f ms, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms".format(
             timesUs.average() / 1000, timesUs[timesUs.size / 2] / 1000.0, timesUs[timesUs.size * 95 / 100] / 1000.0,
             timesUs[timesUs.size * 99 / 100] / 1000.0, timesUs.last() / 1000.0))
-        println("${label}HARM: %.1f%% of valid rare words were changed".format(harmPct))
-        println("${label}HARM SPLIT: %d of %d valid rare words split, %d with a word of one or two letters".format(
+        println("HARM: %.1f%% of valid rare words were changed".format(harmPct))
+        println("HARM SPLIT: %d of %d valid rare words split, %d with a word of one or two letters".format(
             changed.count { ' ' in it.second }, heldout.size, splitShort))
-        println("  ${label}wrong examples: " + wrongExamples.shuffled(Random(1)).take(15))
-        println("  ${label}harm examples:  " + harmed.shuffled(Random(1)).take(15))
+        println("  wrong examples: " + wrongExamples.shuffled(Random(1)).take(15))
+        println("  harm examples:  " + harmed.shuffled(Random(1)).take(15))
         return report
     }
 
@@ -495,15 +446,6 @@ class CorrectorEvalTest {
         /** Word pairs per language with a word of one letter ([oneLetterPairs], #384). */
         const val ONE_LETTER_PAIRS = 300
         const val POOL_SIZE = 20000
-        /** The FROZEN split (#550): its own seed, its dictionary ranks past [POOL_SIZE], and how much of each. */
-        const val FROZEN_SEED = 20261218
-        const val FROZEN_POOL = 20000
-        const val FROZEN_SAMPLES = 1500
-        const val FROZEN_RARE = 1000
-        /** Loose guards for the FROZEN split: it judges a release, it is not a target. */
-        const val MIN_FROZEN_FIXED_PCT = 30.0
-        const val MAX_FROZEN_HARM_PCT = 30.0
-        const val MAX_FROZEN_WRONG_PCT = 15.0
         /** Spelling-channel typos per language in [`spelling channel typos (#550)`]. */
         const val SPELLING_CHANNEL_SAMPLES = 1000
         /** Typos per language in [`spelling slips (#497)`], of each kind. */

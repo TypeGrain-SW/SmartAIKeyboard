@@ -1,0 +1,1837 @@
+# FROZEN split (#550) of ru, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.
+# seed 20261218; typos: dictionary ranks 20000..40000, rare words: counted words ranked past 40000;
+# no word of a case is in the held-out sentences, heldout_ru.txt or the regression set.
+typo	TRANSPOSE	вуеряет	уверяет
+typo	INSERT	палюсом	плюсом
+typo	NEIGHBOUR	нспряжен	напряжен
+typo	OMIT	павительственные	правительственные
+typo	TRANSPOSE	лкерк	клерк
+typo	NEIGHBOUR	часттты	частоты
+typo	NEIGHBOUR	урочни	уровни
+typo	NEIGHBOUR	откадет	откажет
+typo	DOUBLE	выыдержишь	выдержишь
+typo	INSERT	прорпвало	прорвало
+typo	NEIGHBOUR	замек	засек
+typo	EXTRA_SPACE	нуж+ду	нужду
+typo	INSERT	пргиличную	приличную
+typo	EXTRA_SPACE	жульничес+тво	жульничество
+typo	TRANSPOSE	злоупторебление	злоупотребление
+typo	NEIGHBOUR	иерзавца	мерзавца
+typo	INSERT	дщрайв	драйв
+typo	NEIGHBOUR	наливки	налички
+typo	NEIGHBOUR	судмедэусперта	судмедэксперта
+typo	TRANSPOSE	фна	фан
+typo	DOUBLE	ссобачьим	собачьим
+typo	INSERT	джеталями	деталями
+typo	TRANSPOSE	фанатзией	фантазией
+typo	EXTRA_SPACE	скорпион+а	скорпиона
+typo	NEIGHBOUR	лпгиона	легиона
+typo	INSERT	чяасики	часики
+typo	TRANSPOSE	тсью	стью
+typo	DOUBLE	ппобои	побои
+typo	NEIGHBOUR	хилбда	хильда
+typo	OMIT	отказывет	отказывает
+typo	NEIGHBOUR	очмотрите	осмотрите
+typo	DOUBLE	суммеет	сумеет
+typo	OMIT	стремилис	стремились
+typo	INSERT	порочныйф	порочный
+typo	NEIGHBOUR	энергеоические	энергетические
+typo	NEIGHBOUR	совеиский	советский
+typo	TRANSPOSE	анлил	налил
+typo	NEIGHBOUR	плправиться	поправиться
+typo	INSERT	татуировкеой	татуировкой
+typo	EXTRA_SPACE	п+арит	парит
+typo	EXTRA_SPACE	оцен+ит	оценит
+typo	NEIGHBOUR	закрияу	закричу
+typo	NEIGHBOUR	прощвешь	прощаешь
+typo	OMIT	ителями	жителями
+typo	MISSING_SPACE	наборомотходим	набором отходим
+typo	OMIT	обменяись	обменялись
+typo	OMIT	криминаьный	криминальный
+typo	NEIGHBOUR	орбитф	орбиты
+typo	OMIT	отосать	отослать
+typo	NEIGHBOUR	спцилии	сицилии
+typo	INSERT	беспаолезные	бесполезные
+typo	INSERT	откртытий	открытий
+typo	TRANSPOSE	пчоек	почек
+typo	NEIGHBOUR	панит	манит
+typo	NEIGHBOUR	эестов	жестов
+typo	NEIGHBOUR	убившмй	убивший
+typo	INSERT	итнженера	инженера
+typo	NEIGHBOUR	срячу	прячу
+typo	DOUBLE	пожертвованиий	пожертвований
+typo	NEIGHBOUR	судесную	чудесную
+typo	NEIGHBOUR	порпботаю	поработаю
+typo	OMIT	реализоваь	реализовать
+typo	NEIGHBOUR	спорвт	спорят
+typo	INSERT	сдбай	сдай
+typo	NEIGHBOUR	претендкнт	претендент
+typo	NEIGHBOUR	автопиллт	автопилот
+typo	NEIGHBOUR	содержаь	содержат
+typo	OMIT	потенциальнй	потенциальный
+typo	INSERT	счанто	санто
+typo	DOUBLE	деревяннной	деревянной
+typo	NEIGHBOUR	экзаменвм	экзаменам
+typo	NEIGHBOUR	бмтком	битком
+typo	EXTRA_SPACE	игно+рируй	игнорируй
+typo	INSERT	неизвестныуе	неизвестные
+typo	INSERT	проепхаться	проехаться
+typo	NEIGHBOUR	кельыин	кельвин
+typo	OMIT	энегетический	энергетический
+typo	NEIGHBOUR	бельгти	бельгии
+typo	NEIGHBOUR	чяо	сяо
+typo	TRANSPOSE	спасателньые	спасательные
+typo	NEIGHBOUR	вижишься	видишься
+typo	TRANSPOSE	немонгое	немногое
+typo	MISSING_SPACE	пропадалибабу	пропадали бабу
+typo	NEIGHBOUR	уьитая	убитая
+typo	NEIGHBOUR	дорожеого	дорожного
+typo	INSERT	подобиен	подобие
+typo	NEIGHBOUR	уабо	кабо
+typo	OMIT	ядовтый	ядовитый
+typo	OMIT	производиеля	производителя
+typo	NEIGHBOUR	веселоф	веселой
+typo	TRANSPOSE	мраселя	марселя
+typo	MISSING_SPACE	виднееберутся	виднее берутся
+typo	NEIGHBOUR	работодателч	работодателя
+typo	NEIGHBOUR	юейли	дейли
+typo	NEIGHBOUR	арикончи	прикончи
+typo	OMIT	секретноти	секретности
+typo	NEIGHBOUR	рстец	истец
+typo	NEIGHBOUR	стрелклв	стрелков
+typo	DOUBLE	расширяеттся	расширяется
+typo	NEIGHBOUR	постаноаке	постановке
+typo	OMIT	бтт	бетт
+typo	INSERT	шокимрован	шокирован
+typo	NEIGHBOUR	побеспокрит	побеспокоит
+typo	INSERT	рекламсной	рекламной
+typo	NEIGHBOUR	норшки	горшки
+typo	NEIGHBOUR	чпрячемся	спрячемся
+typo	NEIGHBOUR	суверно	скверно
+typo	NEIGHBOUR	клаудмо	клаудио
+typo	INSERT	фйинном	финном
+typo	EXTRA_SPACE	нац+ий	наций
+typo	MISSING_SPACE	морфиятехнике	морфия технике
+typo	NEIGHBOUR	сужских	мужских
+typo	NEIGHBOUR	сатагы	сатаны
+typo	NEIGHBOUR	келврн	келвин
+typo	NEIGHBOUR	разумнфх	разумных
+typo	INSERT	преданыц	преданы
+typo	INSERT	пекредумает	передумает
+typo	MISSING_SPACE	пустуетгенетически	пустует генетически
+typo	INSERT	возило	возил
+typo	NEIGHBOUR	йените	цените
+typo	NEIGHBOUR	иакинтош	макинтош
+typo	TRANSPOSE	тоомграфию	томографию
+typo	TRANSPOSE	рухлдяь	рухлядь
+typo	NEIGHBOUR	уродлмвая	уродливая
+typo	OMIT	наопить	накопить
+typo	TRANSPOSE	лпотью	плотью
+typo	OMIT	встеться	встреться
+typo	NEIGHBOUR	резинуа	резинка
+typo	MISSING_SPACE	хименагарварде	химена гарварде
+typo	TRANSPOSE	расрпостранять	распространять
+typo	TRANSPOSE	половинук	половинку
+typo	MISSING_SPACE	выстрелитцирке	выстрелит цирке
+typo	NEIGHBOUR	ларчен	ларсен
+typo	INSERT	конрго	конго
+typo	NEIGHBOUR	напесатали	напечатали
+typo	MISSING_SPACE	поимкеганнибал	поимке ганнибал
+typo	NEIGHBOUR	шотландич	шотландия
+typo	MISSING_SPACE	давниймегги	давний мегги
+typo	NEIGHBOUR	руьашек	рубашек
+typo	OMIT	днкем	днкфем
+typo	DOUBLE	отчитыватьься	отчитываться
+typo	TRANSPOSE	презвошел	превзошел
+typo	OMIT	алерею	галерею
+typo	MISSING_SPACE	йенадурацких	йена дурацких
+typo	INSERT	спарпкс	спаркс
+typo	OMIT	желниям	желаниям
+typo	NEIGHBOUR	пазделены	разделены
+typo	NEIGHBOUR	обращаетнсь	обращаетесь
+typo	DOUBLE	вволками	волками
+typo	MISSING_SPACE	отсосатьрэйвен	отсосать рэйвен
+typo	NEIGHBOUR	почеркьм	почерком
+typo	NEIGHBOUR	операьивной	оперативной
+typo	NEIGHBOUR	пескнка	песенка
+typo	NEIGHBOUR	пеиложил	приложил
+typo	NEIGHBOUR	наэождение	нахождение
+typo	TRANSPOSE	целостнотсь	целостность
+typo	NEIGHBOUR	рвзрядить	разрядить
+typo	NEIGHBOUR	трикр	трико
+typo	MISSING_SPACE	ашкмерзкие	ашк мерзкие
+typo	NEIGHBOUR	строгв	строга
+typo	TRANSPOSE	ныненшего	нынешнего
+typo	OMIT	командет	командует
+typo	NEIGHBOUR	вцбью	выбью
+typo	NEIGHBOUR	пгшутили	пошутили
+typo	INSERT	завендем	заведем
+typo	MISSING_SPACE	отработатьтурнире	отработать турнире
+typo	OMIT	поождали	подождали
+typo	EXTRA_SPACE	ба+тя	батя
+typo	INSERT	очармования	очарования
+typo	NEIGHBOUR	фижических	физических
+typo	INSERT	наджежное	надежное
+typo	OMIT	беременню	беременную
+typo	NEIGHBOUR	парочкгй	парочкой
+typo	NEIGHBOUR	претдолел	преодолел
+typo	DOUBLE	уббедишь	убедишь
+typo	OMIT	ринципу	принципу
+typo	NEIGHBOUR	вкрная	верная
+typo	NEIGHBOUR	выступапшь	выступаешь
+typo	NEIGHBOUR	оьижает	обижает
+typo	NEIGHBOUR	захватыкающим	захватывающим
+typo	MISSING_SPACE	касалосьинвесторов	касалось инвесторов
+typo	NEIGHBOUR	коетрактом	контрактом
+typo	NEIGHBOUR	инструкциж	инструкцию
+typo	NEIGHBOUR	жоставлена	доставлена
+typo	NEIGHBOUR	рабояими	рабочими
+typo	DOUBLE	распусккать	распускать
+typo	EXTRA_SPACE	кол+онку	колонку
+typo	NEIGHBOUR	умудриьись	умудрились
+typo	EXTRA_SPACE	м+ладших	младших
+typo	NEIGHBOUR	сагдрин	сандрин
+typo	NEIGHBOUR	фигальный	финальный
+typo	NEIGHBOUR	молеией	молнией
+typo	OMIT	емпе	темпе
+typo	INSERT	необдычным	необычным
+typo	EXTRA_SPACE	артис+та	артиста
+typo	NEIGHBOUR	диеом	дином
+typo	INSERT	автобуснойц	автобусной
+typo	DOUBLE	засттавите	заставите
+typo	EXTRA_SPACE	о+бстоятельствам	обстоятельствам
+typo	MISSING_SPACE	чистыххиггинс	чистых хиггинс
+typo	NEIGHBOUR	пожплею	пожалею
+typo	OMIT	посучал	постучал
+typo	NEIGHBOUR	халезу	залезу
+typo	DOUBLE	расстуупитесь	расступитесь
+typo	OMIT	претупной	преступной
+typo	DOUBLE	клеяя	клея
+typo	MISSING_SPACE	галактикаяеивюя	галактика яеивюя
+typo	MISSING_SPACE	безмозглыйостровах	безмозглый островах
+typo	MISSING_SPACE	скучноекитайцев	скучное китайцев
+typo	EXTRA_SPACE	уи+ллу	уиллу
+typo	OMIT	пересада	пересадка
+typo	NEIGHBOUR	жостойное	достойное
+typo	NEIGHBOUR	ковбонв	ковбоев
+typo	NEIGHBOUR	аыдала	выдала
+typo	MISSING_SPACE	раковиныпридает	раковины придает
+typo	NEIGHBOUR	маркумом	маркусом
+typo	OMIT	жже	жжет
+typo	NEIGHBOUR	птпец	пипец
+typo	OMIT	рогают	трогают
+typo	NEIGHBOUR	кроча	крича
+typo	NEIGHBOUR	суднбная	судебная
+typo	TRANSPOSE	свидетеюл	свидетелю
+typo	NEIGHBOUR	ноялег	ночлег
+typo	EXTRA_SPACE	ди+джей	диджей
+typo	INSERT	бекдолага	бедолага
+typo	EXTRA_SPACE	а+листер	алистер
+typo	DOUBLE	тааинственного	таинственного
+typo	TRANSPOSE	арстили	растили
+typo	NEIGHBOUR	прзлить	позлить
+typo	OMIT	совмесную	совместную
+typo	OMIT	неероятной	невероятной
+typo	NEIGHBOUR	мгчой	мочой
+typo	INSERT	беглекцов	беглецов
+typo	OMIT	факором	фактором
+typo	NEIGHBOUR	отиена	отмена
+typo	NEIGHBOUR	плыуу	плыву
+typo	NEIGHBOUR	тояную	точную
+typo	MISSING_SPACE	мутантовсобирала	мутантов собирала
+typo	INSERT	повеситлся	повесился
+typo	TRANSPOSE	кусеат	кусает
+typo	OMIT	павят	правят
+typo	OMIT	дочк	дочке
+typo	OMIT	спланироваи	спланировали
+typo	NEIGHBOUR	аене	вене
+typo	NEIGHBOUR	кроколила	крокодила
+typo	NEIGHBOUR	администрпцию	администрацию
+typo	NEIGHBOUR	мпргариты	маргариты
+typo	NEIGHBOUR	сисаки	мисаки
+typo	NEIGHBOUR	волье	колье
+typo	MISSING_SPACE	благотворительностипамела	благотворительности памела
+typo	NEIGHBOUR	шерчет	шепчет
+typo	NEIGHBOUR	чкудза	якудза
+typo	TRANSPOSE	противтиься	противиться
+typo	INSERT	благодаритье	благодарите
+typo	NEIGHBOUR	вечепних	вечерних
+typo	NEIGHBOUR	старефшины	старейшины
+typo	INSERT	вечностьи	вечности
+typo	NEIGHBOUR	брошюпы	брошюры
+typo	MISSING_SPACE	ноготьформой	ноготь формой
+typo	MISSING_SPACE	очевидцевглянуть	очевидцев глянуть
+typo	OMIT	запросл	запросил
+typo	TRANSPOSE	исоплняет	исполняет
+typo	DOUBLE	огласски	огласки
+typo	NEIGHBOUR	люлб	люлю
+typo	NEIGHBOUR	приобрелм	приобрели
+typo	NEIGHBOUR	эрикт	эрики
+typo	NEIGHBOUR	филлорр	филлори
+typo	DOUBLE	обиитания	обитания
+typo	EXTRA_SPACE	автопил+от	автопилот
+typo	NEIGHBOUR	клятвк	клятва
+typo	NEIGHBOUR	горжятся	гордятся
+typo	NEIGHBOUR	купооа	купола
+typo	NEIGHBOUR	сотр	сото
+typo	DOUBLE	знаачка	значка
+typo	OMIT	переезжешь	переезжаешь
+typo	NEIGHBOUR	обесаечим	обеспечим
+typo	NEIGHBOUR	парнпшку	парнишку
+typo	NEIGHBOUR	восмтановим	восстановим
+typo	INSERT	уронеили	уронили
+typo	NEIGHBOUR	ингалчтор	ингалятор
+typo	NEIGHBOUR	ожидалост	ожидалось
+typo	EXTRA_SPACE	расп+ечатать	распечатать
+typo	NEIGHBOUR	влпделица	владелица
+typo	NEIGHBOUR	собесндовании	собеседовании
+typo	NEIGHBOUR	секретпости	секретности
+typo	INSERT	порторс	портос
+typo	DOUBLE	дррагоценных	драгоценных
+typo	NEIGHBOUR	зчметь	заметь
+typo	TRANSPOSE	вытвоярешь	вытворяешь
+typo	OMIT	кепк	кепка
+typo	NEIGHBOUR	осарован	очарован
+typo	OMIT	сучастником	соучастником
+typo	MISSING_SPACE	лебедьукраденные	лебедь украденные
+typo	INSERT	актерав	актера
+typo	DOUBLE	дюкаа	дюка
+typo	EXTRA_SPACE	пригоро+да	пригорода
+typo	NEIGHBOUR	развлекалмсь	развлекались
+typo	OMIT	венер	вернер
+typo	NEIGHBOUR	тразиций	традиций
+typo	INSERT	прибытиен	прибытие
+typo	INSERT	стьерли	стерли
+typo	NEIGHBOUR	уваэай	уважай
+typo	INSERT	водитиелю	водителю
+typo	TRANSPOSE	интересоавло	интересовало
+typo	INSERT	пеечальные	печальные
+typo	INSERT	морпед	мопед
+typo	INSERT	полдробностями	подробностями
+typo	NEIGHBOUR	тобф	тобы
+typo	MISSING_SPACE	щедростьсовершения	щедрость совершения
+typo	NEIGHBOUR	притврряясь	притворяясь
+typo	NEIGHBOUR	мерт	март
+typo	NEIGHBOUR	профессорц	профессору
+typo	NEIGHBOUR	дрцжков	дружков
+typo	INSERT	психопрата	психопата
+typo	NEIGHBOUR	пгизвали	призвали
+typo	NEIGHBOUR	угам	ушам
+typo	NEIGHBOUR	долбпные	долбаные
+typo	OMIT	набросилсь	набросились
+typo	OMIT	супргой	супругой
+typo	OMIT	диссерацию	диссертацию
+typo	OMIT	заполена	заполнена
+typo	NEIGHBOUR	мздеваются	издеваются
+typo	NEIGHBOUR	когсул	консул
+typo	NEIGHBOUR	оьиверу	оливеру
+typo	NEIGHBOUR	рачпоряжения	распоряжения
+typo	INSERT	ланеы	ланы
+typo	MISSING_SPACE	тройкаподозреваете	тройка подозреваете
+typo	DOUBLE	услловный	условный
+typo	TRANSPOSE	андраес	андреас
+typo	DOUBLE	ссигар	сигар
+typo	NEIGHBOUR	нуждактесь	нуждаетесь
+typo	NEIGHBOUR	лнфпр	лнфер
+typo	NEIGHBOUR	устанавшивать	устанавливать
+typo	NEIGHBOUR	раюства	рабства
+typo	NEIGHBOUR	бллдуин	болдуин
+typo	INSERT	проживети	проживет
+typo	INSERT	хэейс	хейс
+typo	EXTRA_SPACE	дис+комфорт	дискомфорт
+typo	NEIGHBOUR	нарадений	нападений
+typo	TRANSPOSE	пирезду	приезду
+typo	MISSING_SPACE	сальтозаклинило	сальто заклинило
+typo	EXTRA_SPACE	руко+водил	руководил
+typo	INSERT	лимувзине	лимузине
+typo	OMIT	ереписке	переписке
+typo	NEIGHBOUR	имполнения	исполнения
+typo	EXTRA_SPACE	выс+тавлю	выставлю
+typo	OMIT	зависм	зависим
+typo	NEIGHBOUR	пеиеносит	переносит
+typo	TRANSPOSE	епреписке	переписке
+typo	NEIGHBOUR	пвлубы	палубы
+typo	EXTRA_SPACE	те+рпелив	терпелив
+typo	INSERT	волшебствыу	волшебству
+typo	MISSING_SPACE	хиларибруклина	хилари бруклина
+typo	NEIGHBOUR	убившмй	убивший
+typo	NEIGHBOUR	влшжили	вложили
+typo	NEIGHBOUR	саидетелю	свидетелю
+typo	INSERT	ритэлтор	риэлтор
+typo	NEIGHBOUR	замыканин	замыкание
+typo	NEIGHBOUR	ьунца	тунца
+typo	INSERT	нежнойы	нежной
+typo	EXTRA_SPACE	сосед+ний	соседний
+typo	DOUBLE	деборра	дебора
+typo	NEIGHBOUR	просвртить	просветить
+typo	NEIGHBOUR	воспрммет	воспримет
+typo	DOUBLE	администраатор	администратор
+typo	NEIGHBOUR	таллт	талли
+typo	NEIGHBOUR	тюмемном	тюремном
+typo	TRANSPOSE	времненого	временного
+typo	NEIGHBOUR	ичправишь	исправишь
+typo	NEIGHBOUR	влиятнльный	влиятельный
+typo	INSERT	прощеньяч	прощенья
+typo	NEIGHBOUR	стадкивается	сталкивается
+typo	OMIT	внмательный	внимательный
+typo	NEIGHBOUR	бальимора	балтимора
+typo	OMIT	аписываешь	записываешь
+typo	INSERT	лнги	лни
+typo	NEIGHBOUR	безопачные	безопасные
+typo	INSERT	роесторанчик	ресторанчик
+typo	NEIGHBOUR	вызвплась	вызвалась
+typo	NEIGHBOUR	центральнаю	центральную
+typo	TRANSPOSE	нежнотси	нежности
+typo	INSERT	уничтожэено	уничтожено
+typo	NEIGHBOUR	мадом	садом
+typo	TRANSPOSE	ывполняла	выполняла
+typo	NEIGHBOUR	рцдник	рудник
+typo	NEIGHBOUR	кариочек	карточек
+typo	NEIGHBOUR	оанселот	ланселот
+typo	NEIGHBOUR	взайсы	взаймы
+typo	NEIGHBOUR	мслым	малым
+typo	TRANSPOSE	потворяйте	повторяйте
+typo	NEIGHBOUR	жаренып	жареные
+typo	OMIT	романтиный	романтичный
+typo	NEIGHBOUR	кошечкп	кошечка
+typo	INSERT	хищникеов	хищников
+typo	TRANSPOSE	скверон	скверно
+typo	OMIT	ерспективе	перспективе
+typo	NEIGHBOUR	джолие	джолин
+typo	NEIGHBOUR	грейли	грейди
+typo	INSERT	раненгые	раненые
+typo	INSERT	кеидать	кидать
+typo	NEIGHBOUR	лтвезут	отвезут
+typo	TRANSPOSE	мифоолгии	мифологии
+typo	NEIGHBOUR	эмойиях	эмоциях
+typo	INSERT	хейцс	хейс
+typo	NEIGHBOUR	джентельиен	джентельмен
+typo	EXTRA_SPACE	фэ+йт	фэйт
+typo	EXTRA_SPACE	по+лить	полить
+typo	MISSING_SPACE	разорветпретензий	разорвет претензий
+typo	NEIGHBOUR	мучитьсч	мучиться
+typo	INSERT	тепрлом	теплом
+typo	NEIGHBOUR	домогатнльства	домогательства
+typo	DOUBLE	воддителю	водителю
+typo	INSERT	огранеичена	ограничена
+typo	INSERT	дельфиновч	дельфинов
+typo	DOUBLE	ккевину	кевину
+typo	INSERT	незнакормых	незнакомых
+typo	NEIGHBOUR	хцли	хули
+typo	INSERT	непрпавильные	неправильные
+typo	TRANSPOSE	хищниак	хищника
+typo	OMIT	отоплние	отопление
+typo	NEIGHBOUR	рвсстаемся	расстаемся
+typo	NEIGHBOUR	намекм	намеки
+typo	NEIGHBOUR	знасила	значила
+typo	DOUBLE	паадет	падет
+typo	NEIGHBOUR	тапрчки	тапочки
+typo	NEIGHBOUR	догадвваться	догадываться
+typo	NEIGHBOUR	пожалкла	пожалела
+typo	OMIT	обмнешь	обманешь
+typo	NEIGHBOUR	пнизнанием	признанием
+typo	OMIT	зарплтой	зарплатой
+typo	OMIT	крейер	крейсер
+typo	EXTRA_SPACE	зар+а	зара
+typo	NEIGHBOUR	опаматься	опасаться
+typo	NEIGHBOUR	розлвого	розового
+typo	NEIGHBOUR	улизпуть	улизнуть
+typo	OMIT	искуют	рискуют
+typo	OMIT	вокресный	воскресный
+typo	MISSING_SPACE	совладатьпочувствую	совладать почувствую
+typo	NEIGHBOUR	сеуретаршу	секретаршу
+typo	DOUBLE	сснималась	снималась
+typo	OMIT	ужиками	мужиками
+typo	OMIT	вутренним	внутренним
+typo	NEIGHBOUR	сосиоялся	состоялся
+typo	NEIGHBOUR	горьх	горох
+typo	NEIGHBOUR	лмндой	линдой
+typo	DOUBLE	поггибшим	погибшим
+typo	NEIGHBOUR	пэытон	пэйтон
+typo	NEIGHBOUR	пристррить	пристроить
+typo	NEIGHBOUR	назгачать	назначать
+typo	DOUBLE	сумееем	сумеем
+typo	NEIGHBOUR	пауаа	паука
+typo	INSERT	провоцировуать	провоцировать
+typo	OMIT	фальшвую	фальшивую
+typo	NEIGHBOUR	вэндр	вэнди
+typo	OMIT	ружки	кружки
+typo	DOUBLE	ппробуй	пробуй
+typo	MISSING_SPACE	ловимфантазий	ловим фантазий
+typo	NEIGHBOUR	тиранит	тирании
+typo	NEIGHBOUR	спвсают	спасают
+typo	INSERT	отвыерстий	отверстий
+typo	NEIGHBOUR	гтбросы	отбросы
+typo	MISSING_SPACE	повозкишарлотты	повозки шарлотты
+typo	TRANSPOSE	запрограммриован	запрограммирован
+typo	INSERT	засекреченол	засекречено
+typo	NEIGHBOUR	призваои	призвали
+typo	NEIGHBOUR	првели	повели
+typo	INSERT	неверныхз	неверных
+typo	TRANSPOSE	саснет	сансет
+typo	TRANSPOSE	кадорм	кадром
+typo	NEIGHBOUR	тфкать	тыкать
+typo	NEIGHBOUR	пакль	пауль
+typo	MISSING_SPACE	читателидуй	читатели дуй
+typo	INSERT	бриртанским	британским
+typo	TRANSPOSE	поджгиатель	поджигатель
+typo	EXTRA_SPACE	де+рзай	дерзай
+typo	NEIGHBOUR	волуами	волками
+typo	NEIGHBOUR	тумюочке	тумбочке
+typo	NEIGHBOUR	ихображает	изображает
+typo	NEIGHBOUR	прзволяли	позволяли
+typo	TRANSPOSE	сигн	синг
+typo	INSERT	ваымерли	вымерли
+typo	INSERT	подщбор	подбор
+typo	TRANSPOSE	тпур	тпру
+typo	NEIGHBOUR	отрыаать	отрывать
+typo	EXTRA_SPACE	кесар+ево	кесарево
+typo	NEIGHBOUR	заброшеннрй	заброшенной
+typo	NEIGHBOUR	дадный	жадный
+typo	OMIT	компьюерной	компьютерной
+typo	INSERT	прибьывают	прибывают
+typo	INSERT	совыа	сова
+typo	INSERT	рпоса	роса
+typo	NEIGHBOUR	сцерой	сценой
+typo	NEIGHBOUR	раккль	ракель
+typo	NEIGHBOUR	мучтл	мучил
+typo	OMIT	персоа	персона
+typo	OMIT	свика	свинка
+typo	NEIGHBOUR	проьиворечия	противоречия
+typo	INSERT	счортире	сортире
+typo	TRANSPOSE	всатют	встают
+typo	EXTRA_SPACE	защитн+ый	защитный
+typo	OMIT	ссре	ссоре
+typo	INSERT	смгорело	сгорело
+typo	EXTRA_SPACE	элв+уд	элвуд
+typo	OMIT	рауюсь	радуюсь
+typo	NEIGHBOUR	кредтта	кредита
+typo	INSERT	земнрых	земных
+typo	MISSING_SPACE	прокуратуреперспектива	прокуратуре перспектива
+typo	NEIGHBOUR	цстрицы	устрицы
+typo	TRANSPOSE	лмапочку	лампочку
+typo	OMIT	повенулась	повернулась
+typo	NEIGHBOUR	пациентп	пациенте
+typo	MISSING_SPACE	линдыхоронить	линды хоронить
+typo	NEIGHBOUR	обогреаатель	обогреватель
+typo	OMIT	выкнула	выкинула
+typo	NEIGHBOUR	нелочкая	неловкая
+typo	NEIGHBOUR	агремсии	агрессии
+typo	OMIT	намекат	намекает
+typo	NEIGHBOUR	мисигане	мичигане
+typo	NEIGHBOUR	лршусь	лишусь
+typo	TRANSPOSE	вохдной	входной
+typo	OMIT	ромежуток	промежуток
+typo	DOUBLE	чиико	чико
+typo	NEIGHBOUR	внммателен	внимателен
+typo	OMIT	лаена	ладена
+typo	NEIGHBOUR	раскрытьая	раскрыться
+typo	DOUBLE	преддвыборной	предвыборной
+typo	NEIGHBOUR	лагы	ланы
+typo	NEIGHBOUR	благопллучие	благополучие
+typo	OMIT	освбодит	освободит
+typo	NEIGHBOUR	забачной	забавной
+typo	NEIGHBOUR	пишоты	пилоты
+typo	INSERT	каплдан	каплан
+typo	NEIGHBOUR	мореьти	моретти
+typo	TRANSPOSE	вви	вив
+typo	EXTRA_SPACE	ку+ри	кури
+typo	NEIGHBOUR	лишенк	лишена
+typo	NEIGHBOUR	арреле	апреле
+typo	TRANSPOSE	потенциальнйы	потенциальный
+typo	INSERT	воспртинимай	воспринимай
+typo	EXTRA_SPACE	сос+то	состо
+typo	EXTRA_SPACE	о+твлекаю	отвлекаю
+typo	EXTRA_SPACE	получил+ись	получились
+typo	INSERT	бенги	бени
+typo	EXTRA_SPACE	слу+жб	служб
+typo	NEIGHBOUR	смертедьное	смертельное
+typo	OMIT	нериятных	неприятных
+typo	INSERT	щрнло	щрнл
+typo	EXTRA_SPACE	п+рисутствовали	присутствовали
+typo	NEIGHBOUR	ппелестный	прелестный
+typo	TRANSPOSE	нракомана	наркомана
+typo	NEIGHBOUR	ппикроем	прикроем
+typo	NEIGHBOUR	церковрой	церковной
+typo	EXTRA_SPACE	выступал+и	выступали
+typo	EXTRA_SPACE	кап+итала	капитала
+typo	NEIGHBOUR	невозмлжен	невозможен
+typo	NEIGHBOUR	пламегем	пламенем
+typo	NEIGHBOUR	сищение	сидение
+typo	TRANSPOSE	податс	подаст
+typo	INSERT	соседкуа	соседку
+typo	EXTRA_SPACE	вт+орглись	вторглись
+typo	TRANSPOSE	мсуа	муса
+typo	NEIGHBOUR	парапедики	парамедики
+typo	NEIGHBOUR	тпегхдемр	опегхдемр
+typo	TRANSPOSE	ачкотэй	чакотэй
+typo	OMIT	баак	барак
+typo	NEIGHBOUR	ламьерт	ламберт
+typo	NEIGHBOUR	чжигать	сжигать
+typo	NEIGHBOUR	принхав	приехав
+typo	DOUBLE	спичкуу	спичку
+typo	INSERT	продавжный	продажный
+typo	TRANSPOSE	керстный	крестный
+typo	EXTRA_SPACE	р+ина	рина
+typo	NEIGHBOUR	полутгра	полутора
+typo	NEIGHBOUR	партину	мартину
+typo	NEIGHBOUR	пододдут	подождут
+typo	NEIGHBOUR	ддорди	джорди
+typo	INSERT	эдгарпа	эдгара
+typo	NEIGHBOUR	нааомнит	напомнит
+typo	DOUBLE	бррэнда	брэнда
+typo	MISSING_SPACE	курьеромжалоба	курьером жалоба
+typo	NEIGHBOUR	жоверии	доверии
+typo	OMIT	ловл	ловил
+typo	TRANSPOSE	пересмторел	пересмотрел
+typo	NEIGHBOUR	деьили	делили
+typo	NEIGHBOUR	поспешис	поспешим
+typo	OMIT	ведщих	ведущих
+typo	NEIGHBOUR	порнографми	порнографии
+typo	OMIT	арсона	карсона
+typo	EXTRA_SPACE	испорче+нный	испорченный
+typo	NEIGHBOUR	птнту	пинту
+typo	EXTRA_SPACE	пов+здорили	повздорили
+typo	INSERT	рордит	родит
+typo	NEIGHBOUR	сасштаба	масштаба
+typo	NEIGHBOUR	кочметики	косметики
+typo	NEIGHBOUR	ромерл	ромеро
+typo	INSERT	секцуия	секция
+typo	NEIGHBOUR	снятик	снятие
+typo	NEIGHBOUR	очевидноно	очевидного
+typo	NEIGHBOUR	рагней	ранней
+typo	TRANSPOSE	китинсс	китнисс
+typo	OMIT	включеннм	включенным
+typo	NEIGHBOUR	облшлась	обошлась
+typo	INSERT	подбрпосили	подбросили
+typo	NEIGHBOUR	бесрлатную	бесплатную
+typo	MISSING_SPACE	благородствотребований	благородство требований
+typo	OMIT	длиную	длинную
+typo	DOUBLE	рриты	риты
+typo	INSERT	просторонним	посторонним
+typo	NEIGHBOUR	уникальнык	уникальные
+typo	NEIGHBOUR	реджинкльд	реджинальд
+typo	TRANSPOSE	усепете	успеете
+typo	NEIGHBOUR	рценила	оценила
+typo	OMIT	жвую	живую
+typo	NEIGHBOUR	хьюсьона	хьюстона
+typo	EXTRA_SPACE	договоренност+ь	договоренность
+typo	EXTRA_SPACE	придирать+ся	придираться
+typo	OMIT	жирну	жирную
+typo	MISSING_SPACE	чиновникиобычными	чиновники обычными
+typo	NEIGHBOUR	жопросили	допросили
+typo	NEIGHBOUR	всплывпет	всплывает
+typo	DOUBLE	джаррвис	джарвис
+typo	OMIT	дужеское	дружеское
+typo	NEIGHBOUR	блия	юлия
+typo	NEIGHBOUR	запачов	запасов
+typo	NEIGHBOUR	морь	моро
+typo	EXTRA_SPACE	дау+нтон	даунтон
+typo	MISSING_SPACE	рветнастаиваешь	рвет настаиваешь
+typo	NEIGHBOUR	мкрту	марту
+typo	NEIGHBOUR	испытвла	испытала
+typo	DOUBLE	эккг	экг
+typo	EXTRA_SPACE	воспи+тал	воспитал
+typo	NEIGHBOUR	аантана	сантана
+typo	NEIGHBOUR	трогкли	трогали
+typo	NEIGHBOUR	залеиела	залетела
+typo	TRANSPOSE	разбершеься	разберешься
+typo	DOUBLE	сдаййся	сдайся
+typo	NEIGHBOUR	даяу	дачу
+typo	OMIT	нписан	написан
+typo	MISSING_SPACE	забываемкругов	забываем кругов
+typo	NEIGHBOUR	окружабщие	окружающие
+typo	INSERT	гробюа	гроба
+typo	OMIT	тяжелми	тяжелыми
+typo	MISSING_SPACE	слащевыступаю	слаще выступаю
+typo	NEIGHBOUR	ненодяев	негодяев
+typo	MISSING_SPACE	рингофуллер	ринго фуллер
+typo	MISSING_SPACE	ограничитьопределиться	ограничить определиться
+typo	NEIGHBOUR	перпвозили	перевозили
+typo	TRANSPOSE	плоете	полете
+typo	INSERT	йозенф	йозеф
+typo	NEIGHBOUR	докумение	документе
+typo	NEIGHBOUR	мерого	серого
+typo	NEIGHBOUR	рйлся	рылся
+typo	NEIGHBOUR	соцсе	соусе
+typo	EXTRA_SPACE	ины+х	иных
+typo	NEIGHBOUR	будкщему	будущему
+typo	NEIGHBOUR	говоритбся	говориться
+typo	MISSING_SPACE	приближайсярешающий	приближайся решающий
+typo	INSERT	изжбивает	избивает
+typo	DOUBLE	ппровала	провала
+typo	OMIT	узить	сузить
+typo	EXTRA_SPACE	по+лов	полов
+typo	NEIGHBOUR	бпн	бан
+typo	TRANSPOSE	првадивы	правдивы
+typo	EXTRA_SPACE	нас+ильно	насильно
+typo	INSERT	государственнпые	государственные
+typo	NEIGHBOUR	курирые	куриные
+typo	TRANSPOSE	имрного	мирного
+typo	INSERT	уровняхэ	уровнях
+typo	INSERT	неуар	нуар
+typo	INSERT	социальноен	социальное
+typo	NEIGHBOUR	ьерпел	терпел
+typo	NEIGHBOUR	договериваться	договариваться
+typo	OMIT	запанковала	запаниковала
+typo	NEIGHBOUR	дэыиса	дэвиса
+typo	OMIT	алорий	калорий
+typo	NEIGHBOUR	политичепкая	политическая
+typo	NEIGHBOUR	умножиьь	умножить
+typo	OMIT	нскоро	нескоро
+typo	NEIGHBOUR	чумк	чуму
+typo	NEIGHBOUR	аллкна	аллена
+typo	INSERT	труманг	труман
+typo	NEIGHBOUR	эптзоде	эпизоде
+typo	NEIGHBOUR	ближчйшей	ближайшей
+typo	NEIGHBOUR	закрыяайте	закрывайте
+typo	NEIGHBOUR	сгоретб	сгореть
+typo	NEIGHBOUR	отжаешь	отдаешь
+typo	NEIGHBOUR	превратис	превратим
+typo	INSERT	каапучино	капучино
+typo	NEIGHBOUR	кларесон	кларксон
+typo	MISSING_SPACE	регионкупе	регион купе
+typo	TRANSPOSE	расслел	расселл
+typo	NEIGHBOUR	смеррных	смертных
+typo	OMIT	кесарво	кесарево
+typo	MISSING_SPACE	пабашуткой	паба шуткой
+typo	TRANSPOSE	дофиаг	дофига
+typo	INSERT	клюшкогй	клюшкой
+typo	NEIGHBOUR	прокоммкнтировать	прокомментировать
+typo	TRANSPOSE	американцмаи	американцами
+typo	NEIGHBOUR	втягула	втянула
+typo	NEIGHBOUR	разбитц	разбиты
+typo	MISSING_SPACE	нулесодержится	нуле содержится
+typo	INSERT	помепстья	поместья
+typo	NEIGHBOUR	испугаиь	испугать
+typo	NEIGHBOUR	доказательствамм	доказательствами
+typo	DOUBLE	угооловной	уголовной
+typo	MISSING_SPACE	книгамрасчете	книгам расчете
+typo	DOUBLE	вдохнитее	вдохните
+typo	INSERT	мировыое	мировое
+typo	TRANSPOSE	роим	роми
+typo	OMIT	жаче	жарче
+typo	OMIT	прщаемся	прощаемся
+typo	OMIT	гса	гаса
+typo	NEIGHBOUR	мэрикн	мэриан
+typo	NEIGHBOUR	рукоаожу	руковожу
+typo	TRANSPOSE	наебрите	наберите
+typo	NEIGHBOUR	оолкал	толкал
+typo	NEIGHBOUR	эффкктивность	эффективность
+typo	NEIGHBOUR	несладуо	несладко
+typo	NEIGHBOUR	монстрвми	монстрами
+typo	NEIGHBOUR	елючевое	ключевое
+typo	OMIT	муч	мауч
+typo	OMIT	спаз	спазм
+typo	NEIGHBOUR	голочами	голосами
+typo	OMIT	киллан	киллиан
+typo	DOUBLE	ээрп	эрп
+typo	NEIGHBOUR	аыставит	выставит
+typo	NEIGHBOUR	аропавшая	пропавшая
+typo	INSERT	жаловалдись	жаловались
+typo	MISSING_SPACE	задротвиновного	задрот виновного
+typo	NEIGHBOUR	спусаовой	спусковой
+typo	NEIGHBOUR	скнтябрь	сентябрь
+typo	OMIT	взяые	взятые
+typo	NEIGHBOUR	фланжерс	фландерс
+typo	NEIGHBOUR	показанияс	показаниям
+typo	NEIGHBOUR	соннрй	сонной
+typo	NEIGHBOUR	разбошатеть	разбогатеть
+typo	NEIGHBOUR	раздедаться	разделаться
+typo	NEIGHBOUR	фелиае	фелипе
+typo	DOUBLE	поодполковник	подполковник
+typo	INSERT	вынеул	вынул
+typo	INSERT	разложэения	разложения
+typo	OMIT	воскрешние	воскрешение
+typo	OMIT	ейта	дейта
+typo	OMIT	сироой	сиротой
+typo	NEIGHBOUR	шевелиися	шевелится
+typo	NEIGHBOUR	искдючая	исключая
+typo	OMIT	судмедэкспрта	судмедэксперта
+typo	NEIGHBOUR	пнинимаются	принимаются
+typo	NEIGHBOUR	помыве	порыве
+typo	MISSING_SPACE	сверничистыми	сверни чистыми
+typo	NEIGHBOUR	хуаниьа	хуанита
+typo	NEIGHBOUR	цармтва	царства
+typo	NEIGHBOUR	сосредооочены	сосредоточены
+typo	INSERT	спаланировала	спланировала
+typo	NEIGHBOUR	ррзой	розой
+typo	NEIGHBOUR	уьлюдку	ублюдку
+typo	MISSING_SPACE	ярлыкипомех	ярлыки помех
+typo	NEIGHBOUR	ьлаготворительностью	благотворительностью
+typo	NEIGHBOUR	кнуглая	круглая
+typo	INSERT	попмадание	попадание
+typo	INSERT	пропаажу	пропажу
+typo	NEIGHBOUR	миеимальный	минимальный
+typo	OMIT	плете	полете
+typo	NEIGHBOUR	перемещаетмя	перемещается
+typo	OMIT	ольничные	больничные
+typo	NEIGHBOUR	торгкю	торгую
+typo	TRANSPOSE	европейксих	европейских
+typo	INSERT	шашщки	шашки
+typo	NEIGHBOUR	допучтили	допустили
+typo	NEIGHBOUR	макеенна	маккенна
+typo	TRANSPOSE	прееманить	переманить
+typo	DOUBLE	ррыбные	рыбные
+typo	EXTRA_SPACE	прися+жный	присяжный
+typo	NEIGHBOUR	неизвкстны	неизвестны
+typo	NEIGHBOUR	форарей	фонарей
+typo	NEIGHBOUR	подсккжет	подскажет
+typo	NEIGHBOUR	отрускают	отпускают
+typo	DOUBLE	сосии	соси
+typo	EXTRA_SPACE	уснул+и	уснули
+typo	NEIGHBOUR	уонек	конек
+typo	NEIGHBOUR	брв	бмв
+typo	NEIGHBOUR	погибелл	погибель
+typo	DOUBLE	життелями	жителями
+typo	NEIGHBOUR	уаотребляю	употребляю
+typo	OMIT	овбоя	ковбоя
+typo	EXTRA_SPACE	выжи+вешь	выживешь
+typo	TRANSPOSE	заразиляс	заразился
+typo	NEIGHBOUR	чувствмтельным	чувствительным
+typo	INSERT	честьного	честного
+typo	NEIGHBOUR	млои	слои
+typo	INSERT	счлабаком	слабаком
+typo	OMIT	рунах	руинах
+typo	NEIGHBOUR	парфюи	парфюм
+typo	OMIT	наряжены	напряжены
+typo	NEIGHBOUR	оьвернулась	отвернулась
+typo	EXTRA_SPACE	в+осхитительны	восхитительны
+typo	EXTRA_SPACE	в+осстановлен	восстановлен
+typo	MISSING_SPACE	шокироватьснимала	шокировать снимала
+typo	NEIGHBOUR	туащеты	туалеты
+typo	NEIGHBOUR	зкмлях	землях
+typo	INSERT	ссорук	ссору
+typo	NEIGHBOUR	писаиельница	писательница
+typo	NEIGHBOUR	находдения	нахождения
+typo	INSERT	клорчья	клочья
+typo	NEIGHBOUR	мцсульман	мусульман
+typo	NEIGHBOUR	двухаот	двухсот
+typo	TRANSPOSE	пррооки	пророки
+typo	EXTRA_SPACE	тес+том	тестом
+typo	NEIGHBOUR	вкрмонте	вермонте
+typo	NEIGHBOUR	альыредо	альфредо
+typo	NEIGHBOUR	сочредоточился	сосредоточился
+typo	TRANSPOSE	кирстально	кристально
+typo	OMIT	зеленм	зеленом
+typo	EXTRA_SPACE	снила+сь	снилась
+typo	NEIGHBOUR	айсбергв	айсберга
+typo	NEIGHBOUR	кулигарии	кулинарии
+typo	NEIGHBOUR	одержрмый	одержимый
+typo	TRANSPOSE	школьнки	школьник
+typo	DOUBLE	оставвшийся	оставшийся
+typo	NEIGHBOUR	немецкогт	немецкого
+typo	NEIGHBOUR	интерестваться	интересоваться
+typo	OMIT	леом	лесом
+typo	NEIGHBOUR	рерпела	терпела
+typo	NEIGHBOUR	неисправгость	неисправность
+typo	OMIT	поравляется	поправляется
+typo	NEIGHBOUR	весклится	веселится
+typo	EXTRA_SPACE	марки+за	маркиза
+typo	MISSING_SPACE	полдюжинысводишь	полдюжины сводишь
+typo	NEIGHBOUR	агрожая	угрожая
+typo	TRANSPOSE	дурацкоог	дурацкого
+typo	MISSING_SPACE	ближайшемгосударственные	ближайшем государственные
+typo	TRANSPOSE	гсоударств	государств
+typo	NEIGHBOUR	пробудеь	пробудет
+typo	EXTRA_SPACE	н+есете	несете
+typo	NEIGHBOUR	друдков	дружков
+typo	INSERT	паромек	пароме
+typo	NEIGHBOUR	неразглащении	неразглашении
+typo	INSERT	кипити	кипит
+typo	NEIGHBOUR	срройке	стройке
+typo	TRANSPOSE	трожественный	торжественный
+typo	INSERT	кавсла	касла
+typo	DOUBLE	сопперника	соперника
+typo	TRANSPOSE	роллигн	роллинг
+typo	INSERT	леченнием	лечением
+typo	NEIGHBOUR	бойдп	бойда
+typo	OMIT	трахалс	трахался
+typo	NEIGHBOUR	азартныз	азартных
+typo	MISSING_SPACE	никсонвосприятие	никсон восприятие
+typo	NEIGHBOUR	добьи	добби
+typo	NEIGHBOUR	анжелф	анжелы
+typo	NEIGHBOUR	крвсавицей	красавицей
+typo	EXTRA_SPACE	с+праведливое	справедливое
+typo	NEIGHBOUR	допрпшивала	допрашивала
+typo	OMIT	довитые	ядовитые
+typo	OMIT	ушо	ушко
+typo	NEIGHBOUR	младенуем	младенцем
+typo	OMIT	бедли	бредли
+typo	TRANSPOSE	немецкмо	немецком
+typo	INSERT	выцслать	выслать
+typo	NEIGHBOUR	окнех	окнах
+typo	NEIGHBOUR	кэцти	кэйти
+typo	INSERT	распискуу	расписку
+typo	TRANSPOSE	лнэи	лэни
+typo	INSERT	высоколмерный	высокомерный
+typo	TRANSPOSE	сиденй	сидней
+typo	OMIT	офицальная	официальная
+typo	DOUBLE	сохраннилась	сохранилась
+typo	NEIGHBOUR	популырная	популярная
+typo	OMIT	олечко	колечко
+typo	NEIGHBOUR	ширркий	широкий
+typo	NEIGHBOUR	оежите	лежите
+typo	INSERT	спровоцироваул	спровоцировал
+typo	MISSING_SPACE	альтернативнойзанудой	альтернативной занудой
+typo	MISSING_SPACE	висконсинродным	висконсин родным
+typo	TRANSPOSE	полсан	послан
+typo	NEIGHBOUR	оказываб	оказываю
+typo	NEIGHBOUR	арнр	арно
+typo	NEIGHBOUR	попнощались	попрощались
+typo	NEIGHBOUR	цчеба	учеба
+typo	MISSING_SPACE	китайскогосумкой	китайского сумкой
+typo	NEIGHBOUR	ягамм	ягами
+typo	OMIT	фаназией	фантазией
+typo	NEIGHBOUR	лабиринтн	лабиринте
+typo	DOUBLE	ттюряге	тюряге
+typo	OMIT	одинковый	одинаковый
+typo	TRANSPOSE	тщесалвие	тщеславие
+typo	TRANSPOSE	егитпа	египта
+typo	NEIGHBOUR	терроризса	терроризма
+typo	NEIGHBOUR	коюи	коби
+typo	NEIGHBOUR	показывсем	показываем
+typo	NEIGHBOUR	шткками	штуками
+typo	NEIGHBOUR	бегаоа	бегала
+typo	NEIGHBOUR	сиобщении	сообщении
+typo	MISSING_SPACE	отличаетневиновным	отличает невиновным
+typo	INSERT	оппозицйии	оппозиции
+typo	DOUBLE	гробаа	гроба
+typo	TRANSPOSE	сатньте	станьте
+typo	OMIT	ентральное	центральное
+typo	NEIGHBOUR	пнгони	погони
+typo	NEIGHBOUR	пазрушают	разрушают
+typo	NEIGHBOUR	пожтом	поэтом
+typo	NEIGHBOUR	слрманная	сломанная
+typo	NEIGHBOUR	прекразение	прекращение
+typo	EXTRA_SPACE	бух+та	бухта
+typo	EXTRA_SPACE	оп+ередил	опередил
+typo	NEIGHBOUR	вазней	важней
+typo	MISSING_SPACE	эврикакладите	эврика кладите
+typo	NEIGHBOUR	осматриваш	осматривал
+typo	EXTRA_SPACE	нын+ешние	нынешние
+typo	NEIGHBOUR	чгинь	сгинь
+typo	OMIT	рубежм	рубежом
+typo	NEIGHBOUR	воняещь	воняешь
+typo	TRANSPOSE	азписалась	записалась
+typo	OMIT	спортзаа	спортзала
+typo	NEIGHBOUR	достигнпм	достигнем
+typo	INSERT	худшгей	худшей
+typo	NEIGHBOUR	динозацров	динозавров
+typo	DOUBLE	потрястии	потрясти
+typo	OMIT	каие	карие
+typo	NEIGHBOUR	скнтч	скетч
+typo	NEIGHBOUR	чвязанный	связанный
+typo	INSERT	качатьб	качать
+typo	MISSING_SPACE	дисконаподобие	диско наподобие
+typo	OMIT	хантеа	хантера
+typo	EXTRA_SPACE	бье+шь	бьешь
+typo	INSERT	рассуждавть	рассуждать
+typo	NEIGHBOUR	стоматологс	стоматолога
+typo	DOUBLE	яячдю	ячдю
+typo	TRANSPOSE	окнстебля	констебля
+typo	MISSING_SPACE	придастврежь	придаст врежь
+typo	NEIGHBOUR	постройкм	постройки
+typo	NEIGHBOUR	прпмного	премного
+typo	OMIT	стящих	стоящих
+typo	TRANSPOSE	велиачйшего	величайшего
+typo	EXTRA_SPACE	у+поминали	упоминали
+typo	EXTRA_SPACE	ш+пионил	шпионил
+typo	NEIGHBOUR	квчать	качать
+typo	EXTRA_SPACE	горячи+ми	горячими
+typo	TRANSPOSE	птариция	патриция
+typo	OMIT	правляемся	справляемся
+typo	OMIT	пееставала	переставала
+typo	OMIT	зуа	зуба
+typo	NEIGHBOUR	сзвачено	схвачено
+typo	NEIGHBOUR	нппарники	напарники
+typo	DOUBLE	обвинеениям	обвинениям
+typo	OMIT	алет	налет
+typo	DOUBLE	жоозе	жозе
+typo	NEIGHBOUR	вилбе	вилле
+typo	NEIGHBOUR	коллт	кольт
+typo	OMIT	дове	довел
+typo	NEIGHBOUR	мродвигать	продвигать
+typo	NEIGHBOUR	бурнпя	бурная
+typo	EXTRA_SPACE	взаим+оотношения	взаимоотношения
+typo	INSERT	вайти	вайт
+typo	TRANSPOSE	нсиса	нисса
+typo	MISSING_SPACE	ладятхэммонд	ладят хэммонд
+typo	NEIGHBOUR	кллье	колье
+typo	NEIGHBOUR	напнвает	напевает
+typo	OMIT	одавали	подавали
+typo	NEIGHBOUR	кофнйный	кофейный
+typo	NEIGHBOUR	отдохгу	отдохну
+typo	NEIGHBOUR	поэттчно	поэтично
+typo	DOUBLE	алььфреда	альфреда
+typo	NEIGHBOUR	противеиком	противником
+typo	NEIGHBOUR	яденное	ядерное
+typo	NEIGHBOUR	элитк	элита
+typo	NEIGHBOUR	вкцсной	вкусной
+typo	NEIGHBOUR	местьб	местью
+typo	OMIT	езло	везло
+typo	TRANSPOSE	совмеситть	совместить
+typo	INSERT	заповекдь	заповедь
+typo	NEIGHBOUR	жидкиц	жидкий
+typo	NEIGHBOUR	трнпет	трепет
+typo	NEIGHBOUR	пеппегони	пепперони
+typo	INSERT	семионаре	семинаре
+typo	NEIGHBOUR	рбучал	обучал
+typo	NEIGHBOUR	умок	умов
+typo	NEIGHBOUR	передтвой	передовой
+typo	TRANSPOSE	приглашеашь	приглашаешь
+typo	NEIGHBOUR	хруппий	хрупкий
+typo	NEIGHBOUR	клоцнов	клоунов
+typo	NEIGHBOUR	редактцра	редактура
+typo	NEIGHBOUR	вдохновнния	вдохновения
+typo	NEIGHBOUR	удержтт	удержит
+typo	NEIGHBOUR	ступеньуах	ступеньках
+typo	OMIT	очароватеьны	очаровательны
+typo	TRANSPOSE	подна	подан
+typo	NEIGHBOUR	тпещины	трещины
+typo	EXTRA_SPACE	рв+оту	рвоту
+typo	TRANSPOSE	генетичесоке	генетическое
+typo	NEIGHBOUR	рнбро	ребро
+typo	NEIGHBOUR	прихожаг	прихожан
+typo	NEIGHBOUR	интерксуются	интересуются
+typo	INSERT	обыкнеовенный	обыкновенный
+typo	NEIGHBOUR	галсоуки	галстуки
+typo	OMIT	аббт	аббат
+typo	OMIT	зукозаписи	звукозаписи
+typo	TRANSPOSE	архвиа	архива
+typo	DOUBLE	прониккать	проникать
+typo	NEIGHBOUR	нынешнрй	нынешней
+typo	TRANSPOSE	расчеет	расчете
+typo	NEIGHBOUR	лагселот	ланселот
+typo	DOUBLE	поддержимм	поддержим
+typo	TRANSPOSE	сфокусирйуся	сфокусируйся
+typo	TRANSPOSE	портяни	протяни
+typo	DOUBLE	увольтте	увольте
+typo	OMIT	азбей	разбей
+typo	NEIGHBOUR	шраймс	граймс
+typo	NEIGHBOUR	сегодняшниз	сегодняшних
+typo	OMIT	путешетвуем	путешествуем
+typo	DOUBLE	стрраничку	страничку
+typo	TRANSPOSE	обтсавить	обставить
+typo	OMIT	исследоваиям	исследованиям
+typo	NEIGHBOUR	теплрвой	тепловой
+typo	NEIGHBOUR	приомтановить	приостановить
+typo	DOUBLE	дурнаяя	дурная
+typo	TRANSPOSE	затащли	затащил
+typo	NEIGHBOUR	понибают	погибают
+typo	NEIGHBOUR	художестыенной	художественной
+typo	DOUBLE	дружишшь	дружишь
+typo	TRANSPOSE	интересвоалась	интересовалась
+typo	NEIGHBOUR	невтновным	невиновным
+typo	EXTRA_SPACE	фигур+у	фигуру
+typo	NEIGHBOUR	плазмв	плазмы
+typo	INSERT	воскеом	воском
+typo	NEIGHBOUR	ннспособность	неспособность
+typo	OMIT	боумн	боуман
+typo	OMIT	работена	работенка
+typo	MISSING_SPACE	поливатьмиссури	поливать миссури
+typo	DOUBLE	паауки	пауки
+typo	NEIGHBOUR	китка	кирка
+typo	INSERT	фостьера	фостера
+typo	NEIGHBOUR	грубомть	грубость
+typo	EXTRA_SPACE	чи+стыми	чистыми
+typo	TRANSPOSE	голосоваал	голосовала
+typo	EXTRA_SPACE	ти+тьки	титьки
+typo	NEIGHBOUR	аетиквариат	антиквариат
+typo	MISSING_SPACE	фортунаиздевается	фортуна издевается
+typo	NEIGHBOUR	гипгоз	гипноз
+typo	DOUBLE	траггедию	трагедию
+typo	TRANSPOSE	предваать	предавать
+typo	INSERT	теньтю	тенью
+typo	TRANSPOSE	порчищает	прочищает
+typo	INSERT	вызхволить	вызволить
+typo	OMIT	спасеь	спасешь
+typo	OMIT	даи	даги
+typo	NEIGHBOUR	уеикальная	уникальная
+typo	NEIGHBOUR	рчдового	рядового
+typo	NEIGHBOUR	попои	покои
+typo	DOUBLE	широкоой	широкой
+typo	OMIT	олло	ролло
+typo	OMIT	поупай	покупай
+typo	NEIGHBOUR	плуи	плут
+typo	NEIGHBOUR	берепенную	беременную
+typo	NEIGHBOUR	клмитетом	комитетом
+typo	INSERT	ноети	ноет
+typo	NEIGHBOUR	подачляет	подавляет
+typo	INSERT	центи	цент
+typo	OMIT	панс	пайнс
+typo	NEIGHBOUR	хозяйкп	хозяйке
+typo	TRANSPOSE	вырваолсь	вырвалось
+typo	NEIGHBOUR	разрушажт	разрушают
+typo	MISSING_SPACE	поднятойзаклятие	поднятой заклятие
+typo	NEIGHBOUR	клащ	клад
+typo	NEIGHBOUR	оихода	отхода
+typo	NEIGHBOUR	предьогом	предлогом
+typo	TRANSPOSE	нваела	навела
+typo	OMIT	закономернсть	закономерность
+typo	NEIGHBOUR	возомнилч	возомнила
+typo	NEIGHBOUR	пахинации	махинации
+typo	INSERT	стуакнул	стукнул
+typo	EXTRA_SPACE	гре+я	грея
+typo	EXTRA_SPACE	догадаешьс+я	догадаешься
+typo	NEIGHBOUR	обрзьяной	обезьяной
+typo	TRANSPOSE	инполанетяне	инопланетяне
+typo	INSERT	автогравфы	автографы
+typo	NEIGHBOUR	любояаться	любоваться
+typo	DOUBLE	ввылитая	вылитая
+typo	NEIGHBOUR	деоим	делим
+typo	INSERT	аравыии	аравии
+typo	NEIGHBOUR	испугатт	испугать
+typo	INSERT	щекеи	щеки
+typo	INSERT	слоржилась	сложилась
+typo	TRANSPOSE	рпедставлении	представлении
+typo	NEIGHBOUR	мнндоза	мендоза
+typo	OMIT	фвраль	февраль
+typo	NEIGHBOUR	довеоился	доверился
+typo	INSERT	шитмпанзе	шимпанзе
+typo	TRANSPOSE	отреазны	отрезаны
+typo	OMIT	строи	строим
+typo	EXTRA_SPACE	де+кабрь	декабрь
+typo	OMIT	подвегнуть	подвергнуть
+typo	NEIGHBOUR	деликатеая	деликатная
+typo	NEIGHBOUR	потребовпла	потребовала
+typo	DOUBLE	публликовать	публиковать
+typo	NEIGHBOUR	наркозлм	наркозом
+typo	EXTRA_SPACE	анали+зу	анализу
+typo	DOUBLE	ообижайтесь	обижайтесь
+typo	OMIT	китику	критику
+typo	NEIGHBOUR	листоыки	листовки
+typo	OMIT	обзначает	обозначает
+typo	TRANSPOSE	сокорбили	оскорбили
+typo	EXTRA_SPACE	выкупи+л	выкупил
+typo	TRANSPOSE	разбертиесь	разберитесь
+typo	NEIGHBOUR	вырастк	вырасту
+typo	OMIT	ричмод	ричмонд
+typo	INSERT	коммунистическорй	коммунистической
+typo	NEIGHBOUR	валябтся	валяются
+typo	OMIT	католическя	католическая
+typo	NEIGHBOUR	закономерномть	закономерность
+typo	EXTRA_SPACE	ус+траивали	устраивали
+typo	NEIGHBOUR	подрбие	подобие
+typo	INSERT	восахищен	восхищен
+typo	EXTRA_SPACE	то+рмозит	тормозит
+typo	TRANSPOSE	ролфь	рольф
+typo	TRANSPOSE	фианльной	финальной
+typo	OMIT	органзмы	организмы
+typo	TRANSPOSE	клуобм	клубом
+typo	TRANSPOSE	отксуил	откусил
+typo	TRANSPOSE	поознания	опознания
+typo	OMIT	попыткх	попытках
+typo	NEIGHBOUR	уретином	кретином
+typo	NEIGHBOUR	злюкв	злюка
+typo	INSERT	потолкап	потолка
+typo	OMIT	глуокую	глубокую
+typo	TRANSPOSE	символзиирует	символизирует
+typo	EXTRA_SPACE	скате+ртью	скатертью
+typo	OMIT	мйнцдю	мхйнцдю
+typo	MISSING_SPACE	фальшивойидиотами	фальшивой идиотами
+typo	NEIGHBOUR	избрчли	избрали
+typo	INSERT	риторпический	риторический
+typo	MISSING_SPACE	хардингпропавшей	хардинг пропавшей
+typo	OMIT	тмпл	темпл
+typo	TRANSPOSE	лфиртовал	флиртовал
+typo	NEIGHBOUR	проигтыш	проигрыш
+typo	NEIGHBOUR	нвпадением	нападением
+typo	TRANSPOSE	маели	амели
+typo	NEIGHBOUR	вннабет	аннабет
+typo	MISSING_SPACE	расставаниякартеля	расставания картеля
+typo	DOUBLE	катеере	катере
+typo	OMIT	сттистике	статистике
+typo	NEIGHBOUR	зигфррд	зигфрид
+typo	NEIGHBOUR	преюложи	предложи
+typo	NEIGHBOUR	кристм	крисом
+typo	NEIGHBOUR	госпоэе	госпоже
+typo	INSERT	гардлен	гарден
+typo	INSERT	проходще	проходе
+typo	TRANSPOSE	сунуьт	сунуть
+typo	INSERT	испанецы	испанцы
+typo	INSERT	стапщила	стащила
+typo	OMIT	поарную	пожарную
+typo	OMIT	редита	кредита
+typo	INSERT	взргывное	взрывное
+typo	TRANSPOSE	тосрочку	отсрочку
+typo	OMIT	закрвал	закрывал
+typo	DOUBLE	коолбаса	колбаса
+typo	INSERT	длрожать	дрожать
+typo	NEIGHBOUR	собственнопучно	собственноручно
+typo	TRANSPOSE	возгалвил	возглавил
+typo	NEIGHBOUR	мидящий	сидящий
+typo	NEIGHBOUR	влирли	влипли
+typo	NEIGHBOUR	потяги	потяни
+typo	NEIGHBOUR	кириичи	кирпичи
+typo	NEIGHBOUR	подеимал	поднимал
+typo	NEIGHBOUR	обеимать	обнимать
+typo	NEIGHBOUR	аовторилось	повторилось
+typo	NEIGHBOUR	внимателбней	внимательней
+typo	NEIGHBOUR	горожаг	горожан
+typo	INSERT	подадими	подадим
+typo	DOUBLE	аджоосси	аджосси
+typo	DOUBLE	противеен	противен
+typo	INSERT	внучяки	внучки
+typo	OMIT	фугоном	фургоном
+typo	INSERT	актимвирован	активирован
+typo	INSERT	развалилсяч	развалился
+typo	NEIGHBOUR	мигреги	мигрени
+typo	NEIGHBOUR	мооозилке	морозилке
+typo	DOUBLE	артанььян	артаньян
+typo	NEIGHBOUR	стииул	стимул
+typo	NEIGHBOUR	мехагизмы	механизмы
+typo	NEIGHBOUR	срыыать	срывать
+typo	NEIGHBOUR	изусим	изучим
+typo	NEIGHBOUR	ооша	ноша
+typo	NEIGHBOUR	мриставил	приставил
+typo	NEIGHBOUR	янутреннем	внутреннем
+typo	EXTRA_SPACE	ве+йл	вейл
+typo	NEIGHBOUR	римовые	рисовые
+typo	NEIGHBOUR	дневнлго	дневного
+typo	NEIGHBOUR	ооигинальный	оригинальный
+typo	NEIGHBOUR	мачка	маяка
+typo	NEIGHBOUR	мптерию	материю
+typo	NEIGHBOUR	рпзличить	различить
+typo	NEIGHBOUR	дейсовительность	действительность
+typo	NEIGHBOUR	цедуется	целуется
+typo	OMIT	мгги	мегги
+typo	INSERT	лишгусь	лишусь
+typo	OMIT	корбках	коробках
+typo	OMIT	жалих	жалких
+typo	NEIGHBOUR	вспыльяивый	вспыльчивый
+typo	NEIGHBOUR	установкк	установку
+typo	INSERT	польоски	полоски
+typo	NEIGHBOUR	сккта	секта
+typo	TRANSPOSE	посиидшь	посидишь
+typo	EXTRA_SPACE	его+дн	егодн
+typo	NEIGHBOUR	педикрв	педиков
+typo	NEIGHBOUR	палуа	палка
+typo	NEIGHBOUR	мероариятиях	мероприятиях
+typo	EXTRA_SPACE	тормозит+ь	тормозить
+typo	DOUBLE	волокоон	волокон
+typo	INSERT	косчнулся	коснулся
+typo	NEIGHBOUR	пережрвем	переживем
+typo	NEIGHBOUR	пейфов	рейфов
+typo	INSERT	роассчитал	рассчитал
+typo	OMIT	киайские	китайские
+typo	INSERT	перпеведите	переведите
+typo	NEIGHBOUR	погубтл	погубил
+typo	NEIGHBOUR	рбокрали	обокрали
+typo	NEIGHBOUR	джкр	джер
+typo	INSERT	бенджамиона	бенджамина
+typo	NEIGHBOUR	жоллары	доллары
+typo	MISSING_SPACE	надеваеткарманные	надевает карманные
+typo	NEIGHBOUR	жрожать	дрожать
+typo	NEIGHBOUR	отступтт	отступит
+typo	DOUBLE	преппятствует	препятствует
+typo	INSERT	уорнпер	уорнер
+typo	NEIGHBOUR	полписался	подписался
+typo	INSERT	поллных	полных
+typo	DOUBLE	наддул	надул
+typo	OMIT	пиложил	приложил
+typo	NEIGHBOUR	узкик	узкие
+typo	OMIT	смертнх	смертных
+typo	OMIT	поклнником	поклонником
+typo	NEIGHBOUR	весности	вечности
+typo	NEIGHBOUR	фиоу	фигу
+typo	OMIT	кла	кола
+typo	INSERT	трибунгал	трибунал
+typo	DOUBLE	происходиили	происходили
+typo	INSERT	разрешитсчя	разрешится
+typo	NEIGHBOUR	фонаоей	фонарей
+typo	NEIGHBOUR	флирьует	флиртует
+typo	NEIGHBOUR	лптнее	летнее
+typo	NEIGHBOUR	умрого	умного
+typo	DOUBLE	значиительное	значительное
+typo	TRANSPOSE	манеекн	манекен
+typo	NEIGHBOUR	пасткх	пастух
+typo	MISSING_SPACE	успеваюпродуктами	успеваю продуктами
+typo	TRANSPOSE	подчиненынх	подчиненных
+typo	INSERT	разогрметь	разогреть
+typo	NEIGHBOUR	латирской	латинской
+typo	NEIGHBOUR	наследич	наследия
+typo	INSERT	выживешьб	выживешь
+typo	TRANSPOSE	поевстку	повестку
+typo	NEIGHBOUR	сохрантм	сохраним
+typo	NEIGHBOUR	являтьмя	являться
+typo	INSERT	двойногоо	двойного
+typo	MISSING_SPACE	свечкуотдадут	свечку отдадут
+typo	OMIT	заяка	заявка
+typo	INSERT	глоадить	гладить
+typo	NEIGHBOUR	скрчга	скряга
+typo	TRANSPOSE	просидтеь	просидеть
+typo	NEIGHBOUR	язятых	взятых
+typo	TRANSPOSE	неспсообен	неспособен
+typo	NEIGHBOUR	выжам	выдам
+typo	TRANSPOSE	рзеню	резню
+typo	NEIGHBOUR	пргблемам	проблемам
+typo	INSERT	выиргрыша	выигрыша
+typo	MISSING_SPACE	набораналичкой	набора наличкой
+typo	NEIGHBOUR	зпмутить	замутить
+typo	INSERT	паэйдж	пэйдж
+typo	NEIGHBOUR	моделись	поделись
+typo	INSERT	докладба	доклада
+typo	MISSING_SPACE	острымивысока	острыми высока
+typo	OMIT	небольом	небольшом
+typo	OMIT	помстится	поместится
+typo	NEIGHBOUR	плючом	плюсом
+typo	TRANSPOSE	втееран	ветеран
+typo	TRANSPOSE	коружить	окружить
+typo	NEIGHBOUR	бредоп	бредом
+typo	NEIGHBOUR	цыпляи	цыплят
+typo	NEIGHBOUR	сумасшедгем	сумасшедшем
+typo	TRANSPOSE	сомневатеся	сомневается
+typo	OMIT	сзвать	созвать
+typo	INSERT	прервыала	прервала
+typo	OMIT	леций	лекций
+typo	INSERT	шгтурвал	штурвал
+typo	INSERT	отрпажает	отражает
+typo	INSERT	набрачли	набрали
+typo	TRANSPOSE	пождег	поджег
+typo	NEIGHBOUR	лихорадуи	лихорадки
+typo	NEIGHBOUR	унышо	уныло
+typo	EXTRA_SPACE	п+уск	пуск
+typo	NEIGHBOUR	кошеоьке	кошельке
+typo	NEIGHBOUR	полнфми	полными
+typo	INSERT	встануть	встанут
+typo	NEIGHBOUR	отмпняю	отменяю
+typo	INSERT	пеозу	позу
+typo	OMIT	больое	больное
+typo	NEIGHBOUR	подписываеь	подписывает
+typo	DOUBLE	сиррен	сирен
+typo	EXTRA_SPACE	практи+кой	практикой
+typo	NEIGHBOUR	глвсс	гласс
+typo	NEIGHBOUR	океанои	океаном
+typo	INSERT	тачдаукн	тачдаун
+typo	OMIT	лут	плут
+typo	NEIGHBOUR	горшкт	горшки
+typo	INSERT	суфлен	суфле
+typo	NEIGHBOUR	нпископом	епископом
+typo	NEIGHBOUR	голзилла	годзилла
+typo	NEIGHBOUR	рвздумий	раздумий
+typo	NEIGHBOUR	иньересам	интересам
+typo	NEIGHBOUR	глобальеого	глобального
+typo	NEIGHBOUR	двинемсы	двинемся
+typo	DOUBLE	лордуу	лорду
+typo	MISSING_SPACE	ресторанахвечную	ресторанах вечную
+typo	NEIGHBOUR	аеребрала	перебрала
+typo	NEIGHBOUR	биюлиотекарь	библиотекарь
+typo	INSERT	лукизы	луизы
+typo	NEIGHBOUR	переживес	переживем
+typo	OMIT	печльные	печальные
+typo	TRANSPOSE	хоил	холи
+typo	NEIGHBOUR	бдестящее	блестящее
+typo	INSERT	вимза	виза
+typo	NEIGHBOUR	уплытт	уплыть
+typo	NEIGHBOUR	еэд	нэд
+typo	NEIGHBOUR	назыуаемого	называемого
+typo	DOUBLE	расссматривали	рассматривали
+typo	INSERT	ответствененой	ответственной
+typo	MISSING_SPACE	полценывлип	полцены влип
+typo	NEIGHBOUR	еодскажете	подскажете
+typo	INSERT	уделд	удел
+typo	NEIGHBOUR	прабов	арабов
+typo	INSERT	олправился	оправился
+typo	NEIGHBOUR	сохрпняет	сохраняет
+typo	NEIGHBOUR	протесьировать	протестировать
+typo	NEIGHBOUR	гюнтен	гюнтер
+typo	OMIT	юидическом	юридическом
+typo	OMIT	глубоку	глубокую
+typo	MISSING_SPACE	ковальскилетите	ковальски летите
+typo	NEIGHBOUR	трптой	тратой
+typo	INSERT	пересечениим	пересечении
+typo	NEIGHBOUR	лоде	ложе
+typo	OMIT	полюят	полюбят
+typo	TRANSPOSE	уинкален	уникален
+typo	INSERT	стадлию	стадию
+typo	OMIT	порезаи	порезали
+typo	NEIGHBOUR	оставшицся	оставшийся
+typo	TRANSPOSE	контрольняа	контрольная
+typo	OMIT	нападащий	нападающий
+typo	NEIGHBOUR	продкмано	продумано
+typo	NEIGHBOUR	битуом	битком
+typo	NEIGHBOUR	чуку	суку
+typo	INSERT	планеетой	планетой
+typo	DOUBLE	обошшла	обошла
+typo	NEIGHBOUR	любящец	любящей
+typo	DOUBLE	неспокоййно	неспокойно
+typo	INSERT	переваернули	перевернули
+typo	NEIGHBOUR	дальнейдие	дальнейшие
+typo	NEIGHBOUR	спряианы	спрятаны
+typo	DOUBLE	оставшиийся	оставшийся
+typo	MISSING_SPACE	волшебногокриминалистов	волшебного криминалистов
+typo	NEIGHBOUR	нэь	нэт
+typo	DOUBLE	кашшля	кашля
+typo	NEIGHBOUR	шумире	шумите
+typo	NEIGHBOUR	понимкнию	пониманию
+typo	DOUBLE	светтлее	светлее
+typo	DOUBLE	вннешняя	внешняя
+typo	DOUBLE	куинии	куини
+typo	OMIT	внукм	внуком
+typo	NEIGHBOUR	торровал	торговал
+typo	OMIT	письменом	письменном
+typo	INSERT	заввалю	завалю
+typo	MISSING_SPACE	становилисьтелешоу	становились телешоу
+typo	NEIGHBOUR	джеее	джеке
+typo	INSERT	анеализу	анализу
+typo	OMIT	иснейленд	диснейленд
+typo	TRANSPOSE	товраом	товаром
+typo	EXTRA_SPACE	элек+трические	электрические
+typo	EXTRA_SPACE	у+течку	утечку
+typo	INSERT	ставрка	старка
+typo	NEIGHBOUR	пущистый	пушистый
+typo	NEIGHBOUR	пыиают	пытают
+typo	EXTRA_SPACE	ку+знец	кузнец
+typo	NEIGHBOUR	отсиупит	отступит
+typo	NEIGHBOUR	сучрнок	сучонок
+typo	NEIGHBOUR	удовлетвлрение	удовлетворение
+typo	NEIGHBOUR	анатллий	анатолий
+typo	NEIGHBOUR	славньй	славной
+typo	NEIGHBOUR	поыснить	пояснить
+typo	NEIGHBOUR	вижали	видали
+typo	MISSING_SPACE	сосискапопулярной	сосиска популярной
+typo	NEIGHBOUR	обладаешл	обладаешь
+typo	NEIGHBOUR	сейрур	сеймур
+typo	NEIGHBOUR	жидьцов	жильцов
+typo	OMIT	траался	трахался
+typo	MISSING_SPACE	проследитенемецкая	проследите немецкая
+typo	TRANSPOSE	олбажайся	облажайся
+typo	TRANSPOSE	торечься	отречься
+typo	NEIGHBOUR	рюузаке	рюкзаке
+typo	TRANSPOSE	пзоу	позу
+typo	NEIGHBOUR	чытяни	вытяни
+typo	NEIGHBOUR	гамекнул	намекнул
+typo	TRANSPOSE	пахси	пасхи
+typo	INSERT	теряйцте	теряйте
+typo	EXTRA_SPACE	франкеншт+ейн	франкенштейн
+typo	EXTRA_SPACE	при+водила	приводила
+typo	NEIGHBOUR	еезких	резких
+typo	OMIT	наадавшего	нападавшего
+typo	DOUBLE	допоолнительная	дополнительная
+typo	NEIGHBOUR	обущой	обузой
+typo	OMIT	психологиеская	психологическая
+typo	OMIT	оперативика	оперативника
+typo	INSERT	прибекреги	прибереги
+typo	TRANSPOSE	гадкюа	гадюка
+typo	NEIGHBOUR	свижетельница	свидетельница
+typo	DOUBLE	ффортепьяно	фортепьяно
+typo	INSERT	вегнетарианка	вегетарианка
+typo	NEIGHBOUR	гхотой	охотой
+typo	NEIGHBOUR	оргпнизмы	организмы
+typo	NEIGHBOUR	воскрешнние	воскрешение
+typo	OMIT	испоченный	испорченный
+typo	NEIGHBOUR	благодаррт	благодарит
+typo	NEIGHBOUR	последствиямт	последствиями
+typo	NEIGHBOUR	пажали	падали
+typo	NEIGHBOUR	показаьель	показатель
+typo	NEIGHBOUR	пожалеь	пожалел
+typo	INSERT	ответитм	ответим
+typo	INSERT	прояывили	проявили
+typo	MISSING_SPACE	каламбуруспокоишься	каламбур успокоишься
+typo	TRANSPOSE	абллон	баллон
+typo	NEIGHBOUR	китаей	китаец
+typo	MISSING_SPACE	вспоминаллошадьми	вспоминал лошадьми
+typo	NEIGHBOUR	опоэдает	опоздает
+typo	NEIGHBOUR	догадаешьчя	догадаешься
+typo	OMIT	взимоотношения	взаимоотношения
+rare	закрепили
+rare	поставляют
+rare	творили
+rare	сетки
+rare	разработаю
+rare	энергосистемы
+rare	сосновые
+rare	подтекает
+rare	новогоднюю
+rare	фави
+rare	константинович
+rare	буянил
+rare	благопристойности
+rare	цняондхм
+rare	озарения
+rare	подкрадываешься
+rare	полежишь
+rare	паче
+rare	толкования
+rare	меньший
+rare	поджигателя
+rare	шиша
+rare	установлении
+rare	звучали
+rare	опьянела
+rare	придайте
+rare	внезапность
+rare	хрустящую
+rare	фиггинс
+rare	обманщицей
+rare	уретру
+rare	выбегу
+rare	преувеличивал
+rare	подремать
+rare	шедевров
+rare	подстраховался
+rare	познали
+rare	ирландского
+rare	повезла
+rare	меснера
+rare	неправомерное
+rare	разумности
+rare	справься
+rare	звалась
+rare	будвайзер
+rare	кардассианские
+rare	фюрером
+rare	подводила
+rare	нафта
+rare	бургиньон
+rare	паучка
+rare	взбунтоваться
+rare	эндрес
+rare	прислушивалась
+rare	свитой
+rare	удосужилась
+rare	миюки
+rare	воспротивиться
+rare	забрел
+rare	уродца
+rare	велишь
+rare	сникерс
+rare	могге
+rare	бушевать
+rare	ирена
+rare	придумывала
+rare	коллекционеров
+rare	итальянцем
+rare	соломка
+rare	обществах
+rare	сообразительностью
+rare	рассчитанный
+rare	кэмбелл
+rare	доходам
+rare	шестипенсовик
+rare	уроните
+rare	шуршание
+rare	бледные
+rare	приблизьтесь
+rare	дорогущая
+rare	откормить
+rare	нацистах
+rare	психологами
+rare	оклад
+rare	богине
+rare	жеста
+rare	поглажу
+rare	шайбу
+rare	египетскую
+rare	болезненная
+rare	резервные
+rare	отрубит
+rare	брокера
+rare	деревенщины
+rare	выскажите
+rare	запотели
+rare	свидетельницы
+rare	расчета
+rare	захлопнись
+rare	вырезку
+rare	дарле
+rare	жаргоне
+rare	самоотдача
+rare	разжег
+rare	обращаешь
+rare	потакаешь
+rare	капле
+rare	кроноса
+rare	рубинов
+rare	раздавайте
+rare	соответствующем
+rare	психиатрия
+rare	кофеином
+rare	билету
+rare	барнес
+rare	плейлист
+rare	ноама
+rare	крогсхой
+rare	трусу
+rare	суарэк
+rare	инвестором
+rare	отела
+rare	совру
+rare	озабоченные
+rare	вэнса
+rare	кувыркаться
+rare	кардассией
+rare	нежелании
+rare	молясь
+rare	эпическую
+rare	подношения
+rare	толстокожий
+rare	подорвано
+rare	жевательная
+rare	унижал
+rare	разузнайте
+rare	добудьте
+rare	пиком
+rare	позарез
+rare	токийского
+rare	трап
+rare	соломку
+rare	медфорд
+rare	кэпитал
+rare	найтхорс
+rare	кэнни
+rare	магнусом
+rare	окончилась
+rare	болло
+rare	заканчивались
+rare	опровержения
+rare	заморожена
+rare	мейсоном
+rare	джорджины
+rare	отличников
+rare	ингстад
+rare	недоступной
+rare	стимуляция
+rare	экипировка
+rare	ржавой
+rare	еврейскую
+rare	ябер
+rare	напивались
+rare	суну
+rare	завидно
+rare	мельник
+rare	утенок
+rare	написанная
+rare	стриптизер
+rare	пантеру
+rare	выходок
+rare	учету
+rare	мониторах
+rare	вовлечение
+rare	укрывательстве
+rare	разрешилась
+rare	одурманен
+rare	опубликуете
+rare	установленном
+rare	грабителям
+rare	пересядьте
+rare	вагн
+rare	большевиков
+rare	фаербол
+rare	увеличенный
+rare	коленную
+rare	волочиться
+rare	вращающаяся
+rare	боями
+rare	мойше
+rare	вяеиафетаи
+rare	жрица
+rare	увенчалась
+rare	прижилась
+rare	оборонительные
+rare	шотландцы
+rare	прядь
+rare	аллилуя
+rare	размякла
+rare	самосохранение
+rare	утешений
+rare	беверс
+rare	кэхилл
+rare	дальним
+rare	сундуком
+rare	клеопатры
+rare	сыщиком
+rare	заведенный
+rare	почувствуем
+rare	приблизил
+rare	пенсионном
+rare	нанюхался
+rare	корсаж
+rare	северайда
+rare	хроническое
+rare	поласковее
+rare	заметны
+rare	тусовках
+rare	аллергическую
+rare	поющую
+rare	деградирует
+rare	подтверждающего
+rare	вышибать
+rare	кетчер
+rare	кулио
+rare	уголком
+rare	коррумпирован
+rare	птицам
+rare	порезами
+rare	игнорировала
+rare	прилавка
+rare	поправимо
+rare	рассказанная
+rare	букетов
+rare	разорят
+rare	бросаешься
+rare	накопил
+rare	обучила
+rare	цумаийа
+rare	ленточками
+rare	гробовщиком
+rare	пассажирские
+rare	взорвешь
+rare	стучи
+rare	иглами
+rare	итоговая
+rare	обосрал
+rare	гуггенхайм
+rare	разборчиво
+rare	боеголовки
+rare	папском
+rare	недрах
+rare	изнасилован
+rare	домкрат
+rare	подноготную
+rare	жадничать
+rare	иешуа
+rare	надзирателей
+rare	поио
+rare	разгрузили
+rare	гармонично
+rare	сайюри
+rare	проскакивает
+rare	мотылька
+rare	ардена
+rare	системным
+rare	монтроус
+rare	надоумил
+rare	годимся
+rare	убивающие
+rare	поясная
+rare	матта
+rare	эктор
+rare	отшлепали
+rare	равноправии
+rare	ариведерчи
+rare	алхимией
+rare	предварительным
+rare	дикарка
+rare	вестсайдская
+rare	подлокотник
+rare	грузовиках
+rare	пушечным
+rare	скважины
+rare	ванессой
+rare	грот
+rare	поблагодарили
+rare	лэнсу
+rare	уломать
+rare	спрыгнув
+rare	диллард
+rare	хвостами
+rare	сморчок
+rare	отравляешь
+rare	аннабелль
+rare	радиационный
+rare	варрик
+rare	шоковое
+rare	жжешь
+rare	сказочную
+rare	морды
+rare	мушек
+rare	йорг
+rare	лиор
+rare	астронавтов
+rare	понижают
+rare	ненужная
+rare	присоединяться
+rare	мальчуган
+rare	бластером
+rare	никос
+rare	указывало
+rare	гринзо
+rare	растяжке
+rare	поганым
+rare	платина
+rare	ларе
+rare	обрывать
+rare	заболевании
+rare	поделок
+rare	аппалачи
+rare	предательские
+rare	переклинило
+rare	закусить
+rare	овладевает
+rare	мацуо
+rare	трубками
+rare	починка
+rare	скачали
+rare	сровнять
+rare	овцой
+rare	высаживаются
+rare	фортенберри
+rare	ирландия
+rare	выпустив
+rare	приучила
+rare	адаптации
+rare	кристель
+rare	говорящими
+rare	законодательством
+rare	риггинсу
+rare	посветлее
+rare	обвини
+rare	легочный
+rare	дзинг
+rare	билса
+rare	транспортного
+rare	подсела
+rare	дорка
+rare	передаете
+rare	одиссею
+rare	седар
+rare	товарный
+rare	иксион
+rare	альтернатив
+rare	левяи
+rare	попечение
+rare	ухитрились
+rare	плотным
+rare	прибавляет
+rare	мошенниками
+rare	необычайной
+rare	актерство
+rare	вельвет
+rare	боксом
+rare	достроен
+rare	сфокусированы
+rare	корешами
+rare	благословением
+rare	уступят
+rare	долбить
+rare	впишу
+rare	скромных
+rare	сентиментально
+rare	благотворно
+rare	автоматическую
+rare	энергетик
+rare	тушите
+rare	приготовился
+rare	затронуть
+rare	подвигом
+rare	почтите
+rare	робинсоном
+rare	гданьска
+rare	наводнении
+rare	иглтона
+rare	балаболка
+rare	олби
+rare	яичек
+rare	миха
+rare	танис
+rare	клингонскую
+rare	сердцами
+rare	бульдога
+rare	альбус
+rare	наихудшие
+rare	рэнделла
+rare	творились
+rare	зонтов
+rare	испек

@@ -1,0 +1,127 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import java.io.File
+import kotlin.random.Random
+import com.github.dm17ryk.smartaikeyboard.engine.Typos.Op
+
+/**
+ * The FROZEN split of the corrector evals (#550): cases made once and kept in
+ * `src/test/resources/eval/frozen/frozen_<lang>.txt`, to judge a release and nothing else. Never tune
+ * [Corrector.Config], the dictionary or a rule against its numbers; if one ever steers a change, make
+ * a new split.
+ *
+ * Why files, not a seed: a seed over the live dictionary gives other cases as soon as the dictionary
+ * changes (#246 added Russian forms and the ranks moved). The test reads the files and never makes them;
+ * [generate] makes them, only on purpose (`FROZEN_REGEN=1`, see [FrozenEvalTest]).
+ *
+ * Why it is kept apart from the tuning evals: no word of a frozen case occurs in anything another eval
+ * reads ([consumedWords]: every held-out sentence, which ContextEvalTest, CorrectorEvalTest's glued
+ * pairs, TypingSimulatorTest, HyphenSimTest, ProperNouns*Test and the sim languages type; the held-out
+ * rare words; the regression set).
+ *
+ * File format, one case per line, tab separated, `#` for comments:
+ * - `typo<TAB>OP<TAB>typed<TAB>expected`: [Op] as in the tuning eval. EXTRA_SPACE's typed is `left+right`
+ *   (the parts the space split); MISSING_SPACE's expected is `a b`.
+ * - `rare<TAB>word`: a valid rare word. The frozen eval loads the dictionary without these words, as a
+ *   dictionary that lacks them, and counts how many the corrector changes.
+ */
+internal object FrozenEval {
+
+    const val SEED = 20261218
+    /** Typos per language drawn (those that make another valid word are dropped, so fewer are kept). */
+    const val TYPO_DRAWS = 1500
+    const val RARE_WORDS = 400
+    /** Dictionary ranks the typos' words come from: past the first 20000 the tuning evals draw from. */
+    const val TYPO_FIRST_RANK = 20000
+    const val TYPO_LAST_RANK = 40000
+
+    class Typo(val op: Op, val typed: String, val expected: String)
+
+    class Cases(val typos: List<Typo>, val rare: List<String>)
+
+    fun file(lang: String) = File(TestData.resourceDir, "eval/frozen/frozen_$lang.txt")
+
+    fun load(lang: String): Cases {
+        val typos = ArrayList<Typo>()
+        val rare = ArrayList<String>()
+        file(lang).readLines(Charsets.UTF_8).forEach { line ->
+            if (line.isBlank() || line.startsWith("#")) return@forEach
+            val f = line.split('\t')
+            when (f[0]) {
+                "typo" -> typos += Typo(Op.valueOf(f[1]), f[2], f[3])
+                "rare" -> rare += f[1]
+                else -> error("frozen_$lang.txt: unknown line '$line'")
+            }
+        }
+        return Cases(typos, rare)
+    }
+
+    private val WORD = Regex("\\p{L}+")
+
+    /** Every word, lower case, of [text]. */
+    fun wordsOf(text: String): List<String> = WORD.findAll(text.lowercase()).map { it.value }.toList()
+
+    /**
+     * Every word the other evals of [lang] read: the held-out sentences (all of them: the evals above
+     * type all of them, the simulator the first 150), the held-out rare words and the regression set.
+     */
+    fun consumedWords(lang: String): Set<String> {
+        val out = HashSet<String>()
+        File(TestData.resourceDir, "eval/sentences_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        File(TestData.resourceDir, "eval/heldout_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        RegressionSet.file(lang).takeIf { it.isFile }?.forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        return out
+    }
+
+    /**
+     * Every word of a frozen case: the typed text, what it is meant to be, and the rare words. The two
+     * pieces a split word was typed as are left out: a piece such as "in" is a word of any text.
+     */
+    fun wordsOf(cases: Cases): Set<String> {
+        val out = HashSet<String>()
+        for (t in cases.typos) { if (t.op != Op.EXTRA_SPACE) out += wordsOf(t.typed); out += wordsOf(t.expected) }
+        for (w in cases.rare) out += wordsOf(w)
+        return out
+    }
+
+    /** Makes the cases of [lang] from the dictionary as it is now. Only [FrozenEvalTest]'s opt-in test calls it. */
+    fun generate(lang: String): String {
+        val lexicon = TestData.lexicon(lang)
+        val geometry = TestData.geometry(lang)
+        val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+        val consumed = consumedWords(lang)
+        fun usable(w: String) = w.length >= 3 && w.all { it in letters } && w !in consumed
+        val rnd = Random(SEED)
+
+        val rare = lexicon.countedWords().filter { (lexicon.rank(it) ?: 0) >= TYPO_LAST_RANK && it.length >= 4 && usable(it) }
+            .sorted().shuffled(Random(SEED)).take(RARE_WORDS)
+        val rareSet = rare.toSet()
+        val pool = (TYPO_FIRST_RANK until minOf(TYPO_LAST_RANK, lexicon.size)).map(lexicon::word).filter(::usable)
+        val common = pool.take(2000)
+
+        val lines = ArrayList<String>()
+        repeat(TYPO_DRAWS) {
+            val intended = pool[rnd.nextInt(pool.size)]
+            val op = Typos.pickOp(rnd)
+            fun keep(typed: String) = typed !in consumed && typed !in rareSet && !lexicon.contains(typed)
+            when (op) {
+                Op.EXTRA_SPACE -> {
+                    val cut = 1 + rnd.nextInt(intended.length - 1)
+                    lines += "typo\t$op\t${intended.substring(0, cut)}+${intended.substring(cut)}\t$intended"
+                }
+                else -> {
+                    val second = common[rnd.nextInt(common.size)]
+                    val typed = if (op == Op.MISSING_SPACE) intended + second else Typos.typo(intended, op, geometry, letters, rnd)
+                    if (typed != null && keep(typed)) lines += "typo\t$op\t$typed\t" + if (op == Op.MISSING_SPACE) "$intended $second" else intended
+                }
+            }
+        }
+        return buildString {
+            appendLine("# FROZEN split (#550) of $lang, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.")
+            appendLine("# seed $SEED; typos: dictionary ranks $TYPO_FIRST_RANK..$TYPO_LAST_RANK, rare words: counted words ranked past $TYPO_LAST_RANK;")
+            appendLine("# no word of a case is in the held-out sentences, heldout_$lang.txt or the regression set.")
+            lines.forEach(::appendLine)
+            rare.forEach { appendLine("rare\t$it") }
+        }
+    }
+}
