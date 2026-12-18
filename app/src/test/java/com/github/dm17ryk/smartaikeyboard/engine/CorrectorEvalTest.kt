@@ -287,6 +287,68 @@ class CorrectorEvalTest {
             lang, exact.total, exact.fixed, exact.wrong, exact.missed, slipped.fixed, slipped.wrong, slipped.missed))
     }
 
+    /**
+     * The spelling channel of [Typos] (#550): common words written with one letter the sound-alike
+     * way (en "begining", ru "малако", he "טוב" for "תוב"), typed with no word before. Unlike the keys'
+     * typos these do not sit near the meant letters, so only spelling work (#497) moves this line:
+     * `SPELLING typos <lang> ...`.
+     */
+    @Test
+    fun `spelling channel typos (#550)`() {
+        for (lang in listOf("en", "ru", "he")) {
+            val lexicon = TestData.lexicon(lang)
+            val corrector = TestData.corrector(lang, withContext = false)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 4 && w.all { it in letters } }
+            val rnd = Random(SEED + 2)
+            val t = Tally()
+            val examples = ArrayList<String>()
+            var attempts = 0
+            while (t.total < SPELLING_CHANNEL_SAMPLES && attempts++ < SPELLING_CHANNEL_SAMPLES * 20) {
+                val meant = pool[rnd.nextInt(pool.size)]
+                val typed = Typos.spelling(meant, lang, rnd) ?: continue
+                if (corrector.isKnown(typed)) { t.realWord++; continue }
+                val result = corrector.correct(typed)
+                if (result.suggestions.take(3).any { it.text == meant } || result.autoCorrection == meant) t.top3++
+                when (result.autoCorrection) {
+                    meant -> t.fixed++
+                    null -> t.missed++
+                    else -> t.wrong++
+                }
+                if (examples.size < 400) examples += "$meant -> $typed"
+            }
+            println("SPELLING typos %s %d: fixed %s wrong %s missed %s top3 %s (%d more were another real word); e.g. %s".format(
+                lang, t.total, t.pct(t.fixed), t.pct(t.wrong), t.pct(t.missed), t.pct(t.top3), t.realWord,
+                examples.shuffled(Random(1)).take(8)))
+            assertTrue("$lang: the spelling channel made only ${t.total} typos", t.total >= SPELLING_CHANNEL_SAMPLES)
+        }
+    }
+
+    /** The channel makes its typos: one example per language and rule of [Typos.spellingVariants]. */
+    @Test
+    fun `spelling channel rules (#550)`() {
+        val cases = listOf(
+            Triple("en", "beginning", "begining"), Triple("en", "writing", "writting"), Triple("en", "receive", "recieve"),
+            Triple("en", "possible", "possable"), Triple("en", "know", "now"), Triple("en", "wrong", "rong"),
+            Triple("ru", "молоко", "малоко"), Triple("ru", "лес", "лис"), Triple("ru", "учится", "учиться"),
+            Triple("ru", "ученик", "учиник"), Triple("ru", "ссора", "сора"), Triple("ru", "касса", "каса"),
+            Triple("he", "טוב", "תוב"), Triple("he", "כל", "חל"), Triple("he", "סוף", "שוף"),
+            Triple("he", "אני", "עני"), Triple("he", "טוב", "טב"), Triple("he", "בית", "בוית"),
+        )
+        for ((lang, word, slip) in cases) {
+            val variants = Typos.spellingVariants(word, lang)
+            assertTrue("$lang $word: $slip not in $variants", slip in variants)
+            assertTrue("$lang $word: the word itself is no variant", word !in variants)
+        }
+        for (lang in listOf("en", "ru", "he")) {
+            val rnd = Random(SEED)
+            val word = cases.first { it.first == lang }.second
+            val made = (0 until 50).mapNotNull { Typos.spelling(word, lang, rnd) }
+            assertEquals("$lang: a spelling typo each time", 50, made.size)
+        }
+        assertEquals("a word no rule applies to", null, Typos.spelling("xyz", "en", Random(SEED)))
+    }
+
     /** [previous]: the word typed before each typo and rare word; null for none. [personal]: makes the personal model to use. */
     private fun evaluate(
         lang: String,
@@ -383,7 +445,10 @@ class CorrectorEvalTest {
         const val SWEEP_SAMPLES = 700
         /** Word pairs per language with a word of one letter ([oneLetterPairs], #384). */
         const val ONE_LETTER_PAIRS = 300
-        const val POOL_SIZE = 20000
+        /** Shared with FrozenEval, which keeps these words out of the frozen split. */
+        const val POOL_SIZE = DictionaryEvalInputs.TOP_RANKS
+        /** Spelling-channel typos per language in [`spelling channel typos (#550)`]. */
+        const val SPELLING_CHANNEL_SAMPLES = 1000
         /** Typos per language in [`spelling slips (#497)`], of each kind. */
         const val SPELLING_SAMPLES = 1500
         /** Held-out rare words per language there. */
