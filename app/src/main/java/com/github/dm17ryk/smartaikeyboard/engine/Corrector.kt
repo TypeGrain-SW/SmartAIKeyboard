@@ -21,8 +21,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    /** Where the letters' keys are; [useGeometry] moves them (#387). */
-    geometry: KeyGeometry,
+    /** Where the letters' keys are; [useGeometry] moves them (#387). None: no key is near another (#505). */
+    geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -540,6 +540,9 @@ class Corrector(
     /** How the dictionary's words change their endings, for the forms it lacks (#284). */
     private val inflections = Inflections(lexicon)
 
+    /** The dictionary's words with a prefix attached ([wordPrefixes]), for the forms it lacks (#504). */
+    private val attached = AttachedPrefixes(lexicon, wordPrefixes)
+
     /** The dictionary's prefix words ([prefixWords], #369); none without word pairs to check a split. */
     private val prefixWordSet: Set<String> = if (bigrams == null) emptySet() else prefixWords(lexicon, config.prefixWords)
 
@@ -776,6 +779,10 @@ class Corrector(
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
         if (!known) {
+            // A typo in a word with an attached prefix that the dictionary lacks ("במרגרינב" for
+            // "במרגרינה", #504): its stem is searched, and the prefix put back. Like a missing form,
+            // no word pair data has it.
+            for (s in prefixedWords(lower, typing, touches)) offer(s.copy(score = s.score + unseenContext + personalBonus(s.text)))
             for (form in missingForms(lower, typing, best.values.toList())) {
                 if (form.text == lower) typedAsForm = maxOf(typedAsForm, form.score + unseenContext)
                 else offer(form.copy(score = form.score + unseenContext + personalBonus(form.text)))
@@ -2351,19 +2358,56 @@ class Corrector(
         return out
     }
 
+    /**
+     * Words with an attached prefix ([wordPrefixes]) that the dictionary lacks, read in the unknown
+     * word [typed] (#504): a prefix as typed, then a dictionary word that the usual search finds in
+     * the rest ([TrieSearch] with the rest's own cost limit), the prefix put back in front.
+     * "במרגרינב" is "ב" + "מרגרינב", and the search finds "מרגרינה" there: "במרגרינה". Each form
+     * costs what it costs against the whole typed word, and scores as [AttachedPrefixes.logProb]
+     * has it: below every dictionary word, so a dictionary word as close always comes first.
+     *
+     * A form the dictionary has was found by the usual search with its own count, and is left
+     * out here; so is a known misspelling, a form that breaks the spelling rules, and one that stacks
+     * two prefixes the language never chains ([AttachedPrefixes.stacks]: "ל" + "שהתחנה"). A typo in the
+     * prefix itself is not looked for, and a stem shorter than [AttachedPrefixes.MIN_STEM] letters
+     * neither. Only the [MAX_PREFIXED] best forms are kept, whatever the number of prefixes.
+     */
+    private fun prefixedWords(typed: String, typing: Typing, touches: List<Touch?>?): List<Suggestion> {
+        val prefixes = attached.of(typed)
+        if (prefixes.isEmpty()) return emptyList()
+        val touched = touches?.takeIf { it.size == typed.length }
+        val out = HashMap<String, Suggestion>()
+        for (prefix in prefixes) {
+            val search = TrieSearch(Typing(typed.substring(prefix.length), touched?.subList(prefix.length, typed.length)))
+            search.run()
+            for (id in search.corrections.keys) {
+                val stem = lexicon.word(id)
+                if (stem.length < AttachedPrefixes.MIN_STEM) continue
+                val form = prefix + stem
+                if (form == typed || lexicon.contains(form) || misspellings.fixOf(form) != null || !isPlausibleSpelling(form) ||
+                    attached.stacks(prefix, stem)) continue
+                val cost = weightedCost(form, typing)
+                val s = Suggestion(form, attached.logProb(prefix, lexicon.logProb(id)) - config.alpha * cost, cost, Kind.CORRECTION)
+                val old = out[form]
+                if (old == null || s.score > old.score) out[form] = s
+            }
+        }
+        return out.values.sortedByDescending { it.score }.take(MAX_PREFIXED)
+    }
+
     // ---------------------------------------------------------------- costs
 
     /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
     private class Keys(val geometry: KeyGeometry) {
         val isNeighbourKey = neighbourKeys(geometry)
-        val lettersNearSpace: List<Char> =
-            ALL_LETTERS.filter { geometry.contains(it) && (geometry.spaceDistance(it) ?: 99.0) <= NEAR_SPACE }
+        /** The layout's own letters near the space bar, whatever its script (#505). */
+        val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
         val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
     }
 
     @Volatile private var keys = Keys(geometry)
     private val geometry: KeyGeometry get() = keys.geometry
-    private val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 
     /**
@@ -2661,6 +2705,8 @@ class Corrector(
         private const val SAME_DISTANCE = 0.3
         /** Best dictionary candidates whose missing forms are looked for ([missingForms]). */
         private const val FORM_SOURCES = 8
+        /** Most words with an attached prefix offered for one typed word ([prefixedWords], #504). */
+        private const val MAX_PREFIXED = 8
         /** Longest ending swapped for the typed one ("ами" for "а"). */
         private const val MAX_ENDING = 3
         /**
@@ -2735,9 +2781,6 @@ class Corrector(
             }
             return counts.filterValues { it >= minWords }.keys
         }
-
-        private val ALL_LETTERS: List<Char> =
-            ('a'..'z') + ('а'..'я') + 'ё' + ('א'..'ת')
 
         /** Pairs that are practically the same key: ё/е, Hebrew final and regular letter forms. */
         private val EQUIVALENT: Map<Char, Char> = mapOf(

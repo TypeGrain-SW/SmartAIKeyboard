@@ -40,8 +40,8 @@ class KeyGeometry(
     init {
         val rows = letterRows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
             .filter { it.isNotEmpty() }
-        require(rows.isNotEmpty()) { "layout has no single-letter keys" }
-        val widest = rows.maxOf { it.size }.toDouble()
+        // Without a layout there are no neighbours. A merge can still remove an extra space.
+        val widest = rows.maxOfOrNull { it.size }?.toDouble() ?: 0.0
         val map = HashMap<Char, Pos>()
         rows.forEachIndexed { r, row ->
             val isLast = r == rows.lastIndex && rows.size > 1
@@ -62,6 +62,10 @@ class KeyGeometry(
     }
 
     fun contains(ch: Char): Boolean = positions.containsKey(ch)
+
+    /** Unique lower-case letters in character order, so ties on the shipped layouts break as before. */
+    internal fun lettersNearSpace(maxDistance: Double): List<Char> =
+        positions.mapNotNull { (ch, pos) -> ch.takeIf { it.isLetter() && spaceDistance(pos) <= maxDistance } }.sorted()
 
     /** Distance between two key centres in key widths; null when either key is not on the layout. */
     fun distance(a: Char, b: Char): Double? {
@@ -85,8 +89,9 @@ class KeyGeometry(
     fun center(ch: Char): Pair<Double, Double>? = positions[ch]?.let { it.x to it.y }
 
     /** Distance from a letter key centre to the nearest point of the space bar. */
-    fun spaceDistance(ch: Char): Double? {
-        val p = positions[ch] ?: return null
+    fun spaceDistance(ch: Char): Double? = positions[ch]?.let(::spaceDistance)
+
+    private fun spaceDistance(p: Pos): Double {
         val nearestX = min(max(p.x, spaceLeft), spaceRight)
         return hypot(p.x - nearestX, p.y - spaceY)
     }

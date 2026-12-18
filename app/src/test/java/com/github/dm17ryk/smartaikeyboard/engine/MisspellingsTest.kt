@@ -73,7 +73,7 @@ class MisspellingsTest {
         assertEquals("дизайнер", ru.correct("дезайнер").autoCorrection)
         assertEquals("Дизайнер", ru.correct("Дезайнер", BigramModel.START).autoCorrection)
         assertFalse("дезайнер" in TestData.lexicon("ru").leftOut)
-        val whole = CharModel.train(TestData.rawLexicon("ru").words())
+        val whole = CharModel.train(TestData.rawLexicon("ru").countedWords())
         val model = Languages.charModel(TestData.lexicon("ru"), TestData.misspellings("ru"))
         assertEquals(whole.logProb("дезайнер"), model.logProb("дезайнер"), 1e-9)
     }
@@ -275,10 +275,13 @@ class MisspellingsTest {
         assertEquals("в общем", c.correct("вобщем").autoCorrection)
     }
 
-    /** Unknown words are judged as before: the letter model still learns from the whole word list. */
+    /**
+     * Unknown words are judged as before: the letter model still learns from the whole word list
+     * (the words it counted: the forms #246 generated are left out either way, [Lexicon.countedWords]).
+     */
     @Test
     fun `the letter model is the one of the whole word list`() {
-        val whole = CharModel.train(TestData.rawLexicon("ru").words())
+        val whole = CharModel.train(TestData.rawLexicon("ru").countedWords())
         val model = Languages.charModel(TestData.lexicon("ru"), TestData.misspellings("ru"))
         for (w in listOf("вобода", "задумаешь", "вобщем", "лабиринтов")) assertEquals(w, whole.logProb(w), model.logProb(w), 1e-9)
     }

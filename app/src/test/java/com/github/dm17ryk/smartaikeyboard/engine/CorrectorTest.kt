@@ -275,14 +275,15 @@ class CorrectorTest {
 
     @Test
     fun `the typed ending picks the form of the word the dictionary lacks (#284)`() {
-        // The dictionary has "хризантемы" but not "хризантема": a typo ending in "а" (е -> н) is
-        // the form in "а", and that form typed right stays.
-        assertTrue(ru.isKnown("хризантемы"))
-        assertEquals(false, ru.isKnown("хризантема"))
-        assertEquals("хризантема", ru.correct("хризантнма").autoCorrection)
-        assertEquals("хризантема", ru.correct("хризантнма", "белая").autoCorrection)
-        assertNull(ru.correct("хризантема").autoCorrection)
-        assertNull(ru.correct("хризантема", "одна").autoCorrection)
+        // The dictionary has "микроволны" but not "микроволна": a typo ending in "а" (в -> а) is
+        // the form in "а", and that form typed right stays. ("хризантема" was the case before #246
+        // added the missing forms of the dictionary's words; the morphology does not know this one.)
+        assertTrue(ru.isKnown("микроволны"))
+        assertEquals(false, ru.isKnown("микроволна"))
+        assertEquals("микроволна", ru.correct("микроаолна").autoCorrection)
+        assertEquals("микроволна", ru.correct("микроаолна", "белая").autoCorrection)
+        assertNull(ru.correct("микроволна").autoCorrection)
+        assertNull(ru.correct("микроволна", "одна").autoCorrection)
     }
 
     @Test
@@ -388,8 +389,10 @@ class CorrectorTest {
         // key and a lost "ь"), and "потестим" replaced the typo. After "надо" a word in "ть" is ten
         // times as likely as after any word and one in "им" or "ил" a tenth as likely, but the
         // endings only weighed words as close to what was typed (#416), and a learned word scores
-        // the same after any word.
-        val c = TestData.corrector("ru").apply { addUserWord("потестим"); addUserWord("потестил") }
+        // the same after any word. The dictionary has the verb's forms since #246 ("потестит" is
+        // one slip away): the case is read with the dictionary of the log, which lacked them.
+        val forms = TestData.lexicon("ru").words().filterTo(HashSet()) { it.startsWith("потест") }
+        val c = TestData.correctorWithout("ru", forms).apply { addUserWord("потестим"); addUserWord("потестил") }
         val touches = listOf(null, null, Touch(-0.45f, 0f), null, Touch(-0.45f, 0f), null, null, Touch(-0.45f, 0f))
         val alone = c.correct("потемтит", touches = touches)
         assertEquals(alone.suggestions.toString(), "потестим", alone.autoCorrection)
@@ -1058,6 +1061,15 @@ class CorrectorTest {
         assertEquals(Corrector.Kept.KNOWN, r.kept)
         // "חלו" at the start of a message became "לו" or "החלו".
         assertNull(he.correct("חלו", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `a typo in a hebrew word with a prefix the dictionary lacks with it is put right (#504)`() {
+        // The dictionary has "מרגרינה" but not "במרגרינה"; the typo had no candidate at all. More in HebrewPrefixTest.
+        val r = he.correct("במרגרינב", "השתמשה")
+        assertEquals(r.suggestions.toString(), "במרגרינה", r.autoCorrection)
+        assertEquals("במרגרינה", r.suggestions.first().text)
+        assertNull(he.correct("במרגרינה", "השתמשה").autoCorrection)
     }
 
     @Test
