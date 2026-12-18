@@ -74,6 +74,15 @@ class LegendFitTest {
     }
 
     @Test
+    fun `a key whose hint shrinks less leaves its label less room`() {
+        // The large keys layout (#387) keeps its corner digits readable: the hint stops at 0.75 of its size.
+        val tight = key(right = 60f, top = -40f, hintBottom = 36f).copy(minHintShare = 0.75f)
+        // Beside the hint at 0.75 (from 82.5): 32.5 / 60; under it (down to 37): 13 / 40.
+        assertEquals(32.5f / 60f, LegendFit.pageShare(listOf(tight), floor = 1f), 1e-6f)
+        assertEquals(0.75f, tight.hintShare(1f), 0f)
+    }
+
+    @Test
     fun `a hint the label still reaches shrinks into its corner`() {
         // The label at full size reaches 85: the hint keeps 5 of its 10 px beside it; over it, its
         // bottom must stay above the letters' top (at 20): 10 of its 30 px. Beside keeps more.

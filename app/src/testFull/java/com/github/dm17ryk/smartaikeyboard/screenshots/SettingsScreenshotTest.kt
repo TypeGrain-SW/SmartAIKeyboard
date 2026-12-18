@@ -179,10 +179,10 @@ enum class SettingsScreen(
     /** Typing's Currency key with € kept (#41): the row of signs to pick from. */
     TYPING_CURRENCY_ONE("typing_currency_one", SettingsPage.TYPING, atRes = R.string.currency_key_section, currencyKey = "€"),
     /**
-     * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
-     * height slider with Responsive keys under it (#25).
+     * Keys & look's Size section, with the live keyboard: the Large keys for low vision and Number row
+     * switches (#386, #387), then the Keyboard height slider with Responsive keys under it (#25).
      */
-    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
     /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
@@ -456,8 +456,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Typing's Currency key (#41): Automatic on the phone, light, dark and Hebrew; one sign kept, light and Hebrew.
             val currency = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY, Device.PHONE, it) } +
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY_ONE, Device.PHONE, it) }
-            // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
-            val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look's low vision and number row switches (#387): the phone, light, dark and Hebrew.
+            val size = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.

@@ -28,11 +28,13 @@ object Languages {
         misspellings: Misspellings = Misspellings.EMPTY,
         /** Proper nouns and their written forms (#370); [ProperNouns.EMPTY] for a language without case. */
         properNouns: ProperNouns = ProperNouns.EMPTY,
+        /** Where the letters are; null: the standard layout of [letterRows]. */
+        geometry: KeyGeometry? = null,
         /** Letters written for others by their sound (#497); [SpellingSlips.EMPTY] for a language without a file. */
         spellingSlips: SpellingSlips = SpellingSlips.EMPTY,
     ): Corrector = Corrector(
         lexicon = lexicon,
-        geometry = KeyGeometry(letterRows, shiftKey),
+        geometry = geometry ?: KeyGeometry(letterRows, shiftKey),
         config = config,
         charModel = charModel ?: charModel(lexicon, misspellings),
         wordPrefixes = rules.wordPrefixes,

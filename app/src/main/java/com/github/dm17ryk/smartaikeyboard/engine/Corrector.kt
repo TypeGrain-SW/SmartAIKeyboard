@@ -21,7 +21,8 @@ import kotlin.math.ln
  */
 class Corrector(
     private val lexicon: Lexicon,
-    private val geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
+    /** Where the letters' keys are; [useGeometry] moves them (#387). None: no key is near another (#505). */
+    geometry: KeyGeometry = KeyGeometry(emptyList(), shiftKey = false),
     private val config: Config = Config(),
     /** Letter model for the "real word that is not in the dictionary" hypothesis; null disables it. */
     private val charModel: CharModel? = null,
@@ -69,6 +70,16 @@ class Corrector(
          * with no lead ru harm rose to 15.9%. "Каома" -> "Карма" led by 4.6.
          */
         val closeCallLead: Double = 4.0,
+        /**
+         * Typing cost under which a word of the typed length is a near-exact reading of the typed
+         * letters ([isNearExact]): [closeCallSlip] settles a close call for it without
+         * [closeCallLead] (#509). Half a slip: a touch costs
+         * less only when it landed nearer the word's key than the typed one ([Typing.touchCost]), so
+         * the touches themselves read the word. "Вема" after "и", the touch on м right by с: "веса"
+         * (0.08 on the phone) scored within autoMargin of the commoner "весна" (one letter more,
+         * 1.48) and led keeping the typed word by less than closeCallLead, so the typo stayed.
+         */
+        val nearExactCost: Double = 0.5,
         /**
          * Score lead, per slip of difference, that a word which drops or adds letters needs over a
          * word of the typed length that needs only slips to neighbouring keys ([isNeighbourSlips])
@@ -431,13 +442,14 @@ class Corrector(
 
     /**
      * What was learned about this user (their words, typos, touches); null = defaults only. It learns
-     * none of [blocked], and letters as confused only on neighbouring keys of this keyboard ([areNeighbourKeys], #475).
+     * none of [blocked], and learns and uses letters as confused only on neighbouring keys of this
+     * keyboard ([areNeighbourKeys], #475).
      */
     @Volatile var personal: PersonalModel? = null
         set(value) {
             field = value
             value?.blocked = blocked
-            value?.useKeys(isNeighbourKey)
+            value?.useKeys(keys.isNeighbourKey)
             changes.incrementAndGet()
         }
 
@@ -575,6 +587,8 @@ class Corrector(
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
+        /** The keys' places it was computed for (compared by identity). */
+        val geometry: KeyGeometry,
     )
 
     /**
@@ -610,12 +624,10 @@ class Corrector(
     /**
      * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
      * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
-     * letter and its usual form). The personal model learns only these as confused (#475).
+     * letter and its usual form). Rows drawn farther apart keep their neighbours (#514). The personal
+     * model learns and uses only these as confused (#475).
      */
-    fun areNeighbourKeys(a: Char, b: Char): Boolean = isNeighbourKey(a, b)
-
-    /** [areNeighbourKeys] holding only [geometry], not this corrector ([personal] keeps it). */
-    private val isNeighbourKey: (Char, Char) -> Boolean = neighbourKeys(geometry)
+    fun areNeighbourKeys(a: Char, b: Char): Boolean = keys.isNeighbourKey(a, b)
 
     fun isKnown(word: String): Boolean {
         val w = word.lowercase()
@@ -643,7 +655,7 @@ class Corrector(
      */
     fun correct(typed: String, previous: String? = null, touches: List<Touch?>? = null): Result {
         val me = personal
-        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L)
+        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -1633,7 +1645,7 @@ class Corrector(
         // fixes the typo as well: the runner-up that makes a close call is the next word that is
         // really different, and one that needs a whole slip more than the top word does not make
         // one ([fewerSlipsReading], #247).
-        val bySlips = decidesBySlips(top, typedScore)
+        val bySlips = decidesBySlips(typed, top, typedScore)
         val runnerUp = pool.firstOrNull {
             !isSameWord(it, top, pool) &&!(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
@@ -1690,13 +1702,14 @@ class Corrector(
      * "מסתגרת" stays "בדלת", a swap, though "בשתל", one slip, joins "בגלל" and "בדלת" there).
      */
     private fun fewerSlipsReading(typed: String, top: Suggestion, pool: List<Suggestion>, typedScore: Double): Suggestion? {
-        val reading = fewerSlipsAmong(top, pool, typedScore) { closeMargin(typed, top, it) }
+        val reading = fewerSlipsAmong(typed, top, pool, typedScore) { closeMargin(typed, top, it) }
         if (reading != null || top.kind == Kind.SPLIT || top.text.length != typed.length) return reading
-        return fewerSlipsAmong(top, pool, typedScore) { sameLengthMargin(typed, top, it) }
+        return fewerSlipsAmong(typed, top, pool, typedScore) { sameLengthMargin(typed, top, it) }
     }
 
     /** [fewerSlipsReading] among the words of [pool] that [top] leads by less than their [margin]. */
     private fun fewerSlipsAmong(
+        typed: String,
         top: Suggestion,
         pool: List<Suggestion>,
         typedScore: Double,
@@ -1704,7 +1717,7 @@ class Corrector(
     ): Suggestion? {
         val close = pool.filter { top.score - it.score < margin(it) }
         val fewest = close.minByOrNull(::slipsOf) ?: return null
-        if (isSameWord(fewest, top, pool) || !decidesBySlips(fewest, typedScore)) return null
+        if (isSameWord(fewest, top, pool) || !decidesBySlips(typed, fewest, typedScore)) return null
         return fewest.takeIf {
             close.all { other -> isSameWord(other, fewest, pool) || slipsOf(other) - slipsOf(fewest) >= config.closeCallSlip }
         }
@@ -1712,11 +1725,23 @@ class Corrector(
 
     /**
      * Whether needing fewer slips may settle a close call for [s]: it leads keeping the typed word
-     * by [Config.closeCallLead], and it is one word. A glued pair's split ("поуютнее" -> "по
-     * уютнее") costs only its space; letting it win this way changed rare words in the evals.
+     * by [Config.closeCallLead], or it is a near-exact reading of [typed] ([isNearExact], #509), and
+     * it is one word. A glued pair's split ("поуютнее" -> "по уютнее") costs only its space; letting
+     * it win this way changed rare words in the evals.
      */
-    private fun decidesBySlips(s: Suggestion, typedScore: Double): Boolean =
-        s.kind != Kind.SPLIT && s.score - typedScore >= config.closeCallLead
+    private fun decidesBySlips(typed: String, s: Suggestion, typedScore: Double): Boolean =
+        s.kind != Kind.SPLIT && (s.score - typedScore >= config.closeCallLead || isNearExact(typed, s))
+
+    /**
+     * Whether [s] reads [typed] almost exactly: a correction of the typed length that costs under
+     * [Config.nearExactCost], none of its letters another form of the typed one ([isOtherFormOfLetter]).
+     * Such a cost comes from the touches ([Typing.touchCost]) or the user's own habits, which point
+     * to the word. Another form of a letter costs as little (е for ё, a Hebrew final form) but says
+     * nothing of the touches: with it the Hebrew context eval put in one more wrong word.
+     */
+    private fun isNearExact(typed: String, s: Suggestion): Boolean =
+        s.kind == Kind.CORRECTION && slipsOf(s) < config.nearExactCost && s.text.length == typed.length &&
+            typed.indices.none { i -> isOtherFormOfLetter(s.text[i].lowercaseChar(), typed[i].lowercaseChar()) }
 
     /**
      * How far [top] must lead [other] for [other] not to be a close reading of [typed] that needing
@@ -1776,7 +1801,7 @@ class Corrector(
     private fun isNeighbourSlips(typed: String, word: String): Boolean =
         word.length == typed.length && word != typed && typed.indices.all { i ->
             val (meant, hit) = word[i] to typed[i]
-            meant == hit || (geometry.distance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
+            meant == hit || (geometry.neighbourDistance(meant, hit) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE &&
                 !isOtherFormOfLetter(meant, hit)
         }
 
@@ -1995,10 +2020,13 @@ class Corrector(
 
     @Volatile private var searches: MergeSearches? = null
 
-    /** The [MergeSearches] still good for the corrector as it is now: the costs follow the user's [habits]. */
+    /**
+     * The [MergeSearches] still good for the corrector as it is now: the costs follow the user's
+     * [habits] and the keys' places ([useGeometry]).
+     */
     private fun mergeSearches(): MergeSearches {
         val me = habits
-        val stamp = listOf(changes.get(), me, me?.version)
+        val stamp = listOf(changes.get(), me, me?.version, keys)
         searches?.takeIf { it.stamp == stamp }?.let { return it }
         return MergeSearches(stamp).also { searches = it }
     }
@@ -2305,8 +2333,30 @@ class Corrector(
 
     // ---------------------------------------------------------------- costs
 
-    internal val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
-    private val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
+    /** The keys' places and what follows from them alone, replaced as one by [useGeometry]. */
+    private class Keys(val geometry: KeyGeometry) {
+        val isNeighbourKey = neighbourKeys(geometry)
+        /** The layout's own letters near the space bar, whatever its script (#505). */
+        val lettersNearSpace: List<Char> = geometry.lettersNearSpace(NEAR_SPACE)
+        val nearSpace: Set<Char> = lettersNearSpace.toHashSet()
+    }
+
+    @Volatile private var keys = Keys(geometry)
+    private val geometry: KeyGeometry get() = keys.geometry
+    internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
+    private val nearSpace: Set<Char> get() = keys.nearSpace
+
+    /**
+     * Puts the letters where [geometry] has them, as when the large keys layout (#387) is turned on or off,
+     * without loading the language again. A result computed for the old places is not reused. The
+     * personal model keeps every confusion it learned and uses those of the new neighbours (#514).
+     */
+    fun useGeometry(geometry: KeyGeometry) {
+        if (keys.geometry === geometry) return
+        keys = Keys(geometry)
+        personal?.useKeys(keys.isNeighbourKey)
+        latest = null
+    }
 
     private fun spaceSubCost(ch: Char): Double {
         val d = geometry.spaceDistance(ch) ?: return MAX_SUB_COST
@@ -2386,10 +2436,12 @@ class Corrector(
             if (touch == null || EQUIVALENT[intended] == typedCh || EQUIVALENT[typedCh] == intended) return null
             val (ix, iy) = geometry.center(intended) ?: return null
             val (tx, ty) = geometry.center(typedCh) ?: return null
-            val px = tx + touch.dx
-            val py = ty + touch.dy
-            val (iox, ioy) = me?.touchOffset(intended) ?: (0.0 to 0.0)
-            val (tox, toy) = me?.touchOffset(typedCh) ?: (0.0 to 0.0)
+            // Touches and the learned offsets are in the touched key's widths; the geometry may count in narrower ones (#387).
+            val k = geometry.keyWidth
+            val px = tx + touch.dx * k
+            val py = ty + touch.dy * k
+            val (iox, ioy) = me?.touchOffset(intended)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
+            val (tox, toy) = me?.touchOffset(typedCh)?.let { (x, y) -> x * k to y * k } ?: (0.0 to 0.0)
             val toIntended = sq(px - ix - iox) + sq(py - iy - ioy)
             val toTyped = sq(px - tx - tox) + sq(py - ty - toy)
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
@@ -2421,7 +2473,8 @@ class Corrector(
         when {
             ch == ' ' -> if (freeSpaces) 0.0 else config.mergeCost // a space in a word typed apart (#499)
             ch == before -> 1.0 // key registered twice
-            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 } -> 1.4 // finger touched two keys
+            // Finger touched two keys: neighbours, in the layout's own key widths.
+            listOfNotNull(before, after).any { (geometry.distance(ch, it) ?: 99.0) <= 1.2 * geometry.keyWidth } -> 1.4
             else -> config.extraCost
         }
     }
@@ -2543,7 +2596,8 @@ class Corrector(
         /**
          * Farthest two key centres may be apart, in key widths, for the keys to be neighbours
          * ([isNeighbourSlips]): a key beside (1.0) or diagonally above or below (about 1.1); the
-         * key after next is 2.0 away.
+         * key after next is 2.0 away. Measured with the rows as far apart as usual
+         * ([KeyGeometry.neighbourDistance]): stretched rows keep their neighbours (#514).
          */
         internal const val NEIGHBOUR_KEY_DISTANCE = 1.5
 
@@ -2553,7 +2607,7 @@ class Corrector(
          */
         private fun neighbourKeys(geometry: KeyGeometry): (Char, Char) -> Boolean = { a, b ->
             a != b && (EQUIVALENT[a] == b || EQUIVALENT[b] == a ||
-                (geometry.distance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
+                (geometry.neighbourDistance(a, b) ?: Double.MAX_VALUE) <= NEIGHBOUR_KEY_DISTANCE)
         }
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
