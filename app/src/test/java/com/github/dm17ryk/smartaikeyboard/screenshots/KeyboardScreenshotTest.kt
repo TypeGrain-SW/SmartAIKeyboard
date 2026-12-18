@@ -34,6 +34,11 @@ enum class KeyboardScreen(
     val responsiveKeys: Boolean = true,
     /** The Letter size setting, in percent. */
     val legendPct: Int = 100,
+    /** The large keys layout (#387), as set on the Size page. */
+    val largeKeysLayout: Boolean = false,
+    /** The Number row setting of the usual layout and of the large keys layout (#387). */
+    val numberRow: Boolean = true,
+    val largeNumberRow: Boolean = false,
     /** The sign kept on the currency key (#41), as set in Typing; null is Automatic, by the language. */
     val currencyKey: String? = null,
     /** The picture behind the keys (#163), with its see-through glass keys. */
@@ -101,8 +106,33 @@ enum class KeyboardScreen(
     LARGE_SYMBOLS("large_symbols", heightPct = 140),
     LARGE_EMOJI("large_emoji", keys = false, heightPct = 140),
     LARGE_ONE_HANDED("large_one_handed", heightPct = 140),
-    /** The Size page's Large keys preset (#386): 130% high, letters at 130% on top of the height's growth. */
+    /** The Size page's Large keys preset (#386): 130% high, letters at 115% on top of the height's growth. */
     LARGE_KEYS_PRESET("large_keys_preset", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT, legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT),
+    /**
+     * The large keys layout (#387): no digit row, the letters in four rows of fewer, wider keys, the digits
+     * in the top keys' corners; at 100% and with the Large keys preset, in English, Russian and Hebrew.
+     * Where its keys would be too wide (a phone turned, a tablet) the standard layout stays.
+     */
+    LARGE_LAYOUT_EN("large_layout_en", largeKeysLayout = true),
+    LARGE_LAYOUT_RU("large_layout_ru", language = "ru", largeKeysLayout = true),
+    LARGE_LAYOUT_HE("large_layout_he", language = "he", largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_EN("large_layout_preset_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_RU("large_layout_preset_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_HE("large_layout_preset_he", language = "he", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The same with Shift on: its capitals, the largest letters, moved down like the standard layout's. */
+    LARGE_LAYOUT_CAPS_EN("large_layout_caps_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_CAPS_RU("large_layout_caps_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The large keys layout with its Number row on: the digit row above the four letter rows, the keyboard taller. */
+    LARGE_LAYOUT_NUMBER_ROW_EN("large_layout_number_row_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true, largeNumberRow = true),
+    /** The usual layout with its Number row off: three letter rows, taller, the digits in the top keys' corners. */
+    NO_NUMBER_ROW_EN("no_number_row_en", numberRow = false),
+    NO_NUMBER_ROW_HE("no_number_row_he", language = "he", numberRow = false),
     /** The 123 page typing Russian, its currency key Automatic (#41): ₽ between # and _. */
     DIGITS_RU("digits_ru", language = "ru"),
     /** The 123 page typing Hebrew, Automatic (#41): ₪. */
@@ -136,6 +166,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
+            largeKeysLayout = screen.largeKeysLayout, numberRow = screen.numberRow, largeNumberRow = screen.largeNumberRow,
         ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
             .let { s -> screen.shape?.let { s.withShape(it) } ?: s }
             .let { if (screen.mechanical) it.copy(mechanical = true) else it }
@@ -156,6 +187,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             KeyboardScreen.DIGITS_RU, KeyboardScreen.DIGITS_HE, KeyboardScreen.DIGITS_EURO -> keyboard.showDigits()
             KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
+            KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU -> {
+                keyboard.keyboardView.setAutoShift(true)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            }
             KeyboardScreen.TOOLS -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
@@ -270,6 +305,17 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.LARGE_KEYS, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.LARGE_KEYS_PRESET, Device.PHONE, Look.LIGHT),
             ) + largePages.flatMap { s -> listOf(Device.PHONE, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) } }
+            // The large keys layout (#387): each language on a phone, Hebrew right to left; English also dark,
+            // in the largest font, and on a phone turned and a large tablet turned, where the standard layout stays.
+            val largeLayout = listOf(
+                KeyboardScreen.LARGE_LAYOUT_EN, KeyboardScreen.LARGE_LAYOUT_RU, KeyboardScreen.LARGE_LAYOUT_PRESET_EN, KeyboardScreen.LARGE_LAYOUT_PRESET_RU,
+                KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU,
+                KeyboardScreen.LARGE_LAYOUT_NUMBER_ROW_EN, KeyboardScreen.NO_NUMBER_ROW_EN,
+            ).map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE, KeyboardScreen.NO_NUMBER_ROW_HE)
+                    .map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
+                listOf(Look.DARK, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, Device.PHONE, it) } +
+                (Device.FEW - Device.PHONE).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, it, Look.LIGHT) }
             // The currency key (#41): Russian and English with € on a light phone, Hebrew right to left.
             val currency = listOf(
                 KeyboardCase(KeyboardScreen.DIGITS_RU, Device.PHONE, Look.LIGHT),
@@ -281,7 +327,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
             ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
-                large.map { it.screen } + currency.map { it.screen }
+                large.map { it.screen } + largeLayout.map { it.screen } + currency.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -309,7 +355,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + currency
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + largeLayout + currency
         }
     }
 }

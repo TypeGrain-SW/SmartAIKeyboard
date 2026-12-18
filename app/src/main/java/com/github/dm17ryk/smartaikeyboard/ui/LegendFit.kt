@@ -2,6 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.Build
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -44,11 +47,11 @@ object LegendFit {
     /**
      * The share of their size the labels of a page are drawn at: the most every key in [keys] allows
      * beside its hint, but at least [floor], where the hints shrink instead. Only when even a hint shrunk
-     * to [MIN_HINT_SHARE] leaves too little room do the labels get smaller than [floor].
+     * to its [KeyFit.minHintShare] leaves too little room do the labels get smaller than [floor].
      */
     fun pageShare(keys: List<KeyFit>, floor: Float): Float {
         val grown = (keys.minOfOrNull { it.labelShare() } ?: 1f).coerceIn(floor.coerceAtMost(1f), 1f)
-        val room = keys.minOfOrNull { it.labelShare(MIN_HINT_SHARE) } ?: 1f
+        val room = keys.minOfOrNull { it.labelShare(it.minHintShare) } ?: 1f
         // Whatever the floor, no label grows out of its key (#386): a big keyboard's large letters stop there.
         val box = keys.minOfOrNull { it.boxShare } ?: 1f
         return minOf(grown, room, box)
@@ -79,6 +82,8 @@ data class KeyFit(
     val hintBottom: Float = 0f,
     val gap: Float = 0f,
     val boxShare: Float = Float.MAX_VALUE,
+    /** The least share of its size the hint shrinks to before the label does ([LegendFit.MIN_HINT_SHARE] by default). */
+    val minHintShare: Float = LegendFit.MIN_HINT_SHARE,
 ) {
     /** The right and top edges of a label's letters, from its centre, at full size. */
     data class Letters(val right: Float, val top: Float)
@@ -120,7 +125,7 @@ data class KeyFit(
             val beside = if (hintLeft > 0f) (x - gap - centerX - right * labelShare) / hintLeft else 1f
             val over = if (hintBottom > 0f) (centerY + top * labelShare - gap - anchorY) / hintBottom else 1f
             maxOf(beside, over)
-        }?.coerceIn(LegendFit.MIN_HINT_SHARE, 1f) ?: 1f
+        }?.coerceIn(minHintShare, 1f) ?: 1f
     }
 }
 
@@ -137,6 +142,12 @@ internal class KeyLegend(
     val hintForms: List<String>,
     val fullPx: Float,
     val hintFullPx: Float,
+    /** The share of the key's width the label keeps clear at each side (#387); 0 = up to its edges. */
+    val sideMargin: Float = 0f,
+    /** The least share of its size the hint shrinks to ([KeyFit.minHintShare]). */
+    val minHintShare: Float = LegendFit.MIN_HINT_SHARE,
+    /** How far below the face's centre the label is drawn (#387), leaving the hint more room above it. */
+    val labelDrop: Float = 0f,
 ) {
     var fit: KeyFit? = null
 
@@ -152,7 +163,7 @@ internal class KeyLegend(
      * Measures [fit] for a key [w] x [h] px whose face's centre is [faceDy] px below the key's centre,
      * the label centred on the face, leaving [gap] px between label and hint. A form [isCapital] is
      * drawn lower by twice the height capitals have over small letters (the label is centred, so it
-     * moves by half of its top padding). The corner is where its layout params put it: its own layout
+     * moves by half of its top padding; a label drawn lower ([labelDrop]) is moved down by as much). The corner is where its layout params put it: its own layout
      * may not have caught up with them yet.
      */
     fun measure(w: Int, h: Int, faceDy: Float, gap: Float, isCapital: (String) -> Boolean) {
@@ -179,17 +190,27 @@ internal class KeyLegend(
         }
         // Each form's line, as the label's view lays it out: its width and its height. A capital's padding
         // is left out: it only moves the capital down into the line's descent, which a capital leaves empty.
-        // A styled letter is as wide as its ink, both ways from the centre, and as tall as the line or its
-        // ink, both ways from the centre, whichever is taller.
         val lines = forms.mapIndexed { i, form ->
-            val ink = inks[i] ?: return@mapIndexed paint.measureText(form) to lineHeight
-            val inkHeight = 2f * maxOf(-(centredBaseline + ink.top), centredBaseline + ink.bottom)
-            2f * maxOf(ink.right, -ink.left) to maxOf(lineHeight, inkHeight)
+            // Lowered labels have less room below the centre. Include the capital's shift in their ink bounds.
+            val lower = if (labelDrop > 0f && isCapital(form)) drop.toFloat() else 0f
+            val ink = inks[i] ?: run {
+                val height = if (labelDrop > 0f) glyphHeight(paint, form, metrics, r, lower) else lineHeight
+                return@mapIndexed paint.measureText(form) to height
+            }
+            val baseline = centredBaseline + lower
+            val inkHeight = 2f * maxOf(-(baseline + ink.top), baseline + ink.bottom)
+            val height = if (labelDrop > 0f) inkHeight else maxOf(lineHeight, inkHeight)
+            2f * maxOf(ink.right, -ink.left) to height
         }
         val centered = KeyFit(
-            centerX = w / 2f, centerY = h / 2f + faceDy, letters = letters, anchorX = null, gap = gap,
+            centerX = w / 2f, centerY = h / 2f + faceDy + labelDrop, letters = letters, anchorX = null, gap = gap,
+            minHintShare = minHintShare,
             // A pixel of slack, as the views round their sizes: a label that fits as laid out keeps its size.
-            boxShare = KeyFit.boxShare(w + BOX_SLACK_PX, h + BOX_SLACK_PX, lines),
+            // A label drawn lower keeps as much room under it as above it, inside the key.
+            boxShare = minOf(
+                KeyFit.boxShare(w * (1f - 2f * sideMargin) + BOX_SLACK_PX, h - 2f * labelDrop + BOX_SLACK_PX, lines),
+                if (labelDrop > 0f) lineBoxShare(paint, h) else Float.MAX_VALUE,
+            ),
         )
         val corner = corner ?: run { fit = centered; return }
         val lp = corner.layoutParams as FrameLayout.LayoutParams
@@ -216,6 +237,33 @@ internal class KeyLegend(
                 anchorY = lp.topMargin.toFloat(), hintBottom = corner.layoutParams.height.toFloat(),
             )
         }
+    }
+
+    /**
+     * The largest share of their size the forms' lines fit the label's view [h] px high at, laid out as
+     * the view lays them out: a fallback font's taller line counts (#387, Hebrew). A line taller than its
+     * view is no longer centred in it, so a label held only to its letters' height would be drawn higher.
+     * Such a label's capital is moved down, not padded, so it has the view's whole height too.
+     */
+    private fun lineBoxShare(paint: Paint, h: Int): Float {
+        val text = TextPaint(paint)
+        return forms.minOfOrNull { form ->
+            val width = kotlin.math.ceil(text.measureText(form)).toInt().coerceAtLeast(1)
+            val builder = StaticLayout.Builder.obtain(form, 0, form.length, text, width).setIncludePad(main.includeFontPadding)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(main.isFallbackLineSpacing)
+            val needed = builder.build().height.toFloat()
+            if (needed > 0f) (h + BOX_SLACK_PX) / needed else Float.MAX_VALUE
+        } ?: Float.MAX_VALUE
+    }
+
+    /**
+     * Twice the farthest [form]'s letters, drawn [lower] px below their line's place, reach above or below
+     * the centre of its line in [paint]: the height it needs, centred, to stay inside a key.
+     */
+    private fun glyphHeight(paint: Paint, form: String, metrics: Paint.FontMetrics, r: Rect, lower: Float): Float {
+        paint.getTextBounds(form, 0, form.length, r)
+        val baseline = lower - (metrics.descent - metrics.ascent) / 2 - metrics.ascent
+        return 2f * maxOf(-(baseline + r.top), baseline + r.bottom)
     }
 
     companion object {

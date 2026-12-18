@@ -105,7 +105,7 @@ class DestroyShutdownTest {
         val gate = busy()
         var loaded = 0
         correctors.onLoaded = { _, _, _ -> loaded++ }
-        correctors.request("ru", listOf(listOf("й", "ц", "у")), shiftKey = true)
+        correctors.request("ru", CorrectorRepository.Keys(listOf(listOf("й", "ц", "у")), shiftKey = true))
         correctors.shutdown()
         gate.countDown()
         assertTrue(worker().awaitTermination(WAIT_S, TimeUnit.SECONDS))

@@ -30,7 +30,19 @@ class PersonalModel(val lang: String) {
     /** Two chars "typed intended" -> how many times that letter was typed for this one. */
     private val confusions = ConcurrentHashMap<String, Double>()
     /** Per letter: [count, sum dx, sum dy] of touches on that key when it was the intended one. */
-    private val touches = ConcurrentHashMap<Char, DoubleArray>()
+    private val standardTouches = ConcurrentHashMap<Char, DoubleArray>()
+    /** The same on the large keys layout (#387): its keys are elsewhere and wider, so the finger lands differently. */
+    private val largeTouches = ConcurrentHashMap<Char, DoubleArray>()
+
+    /** Whether the letters are on the large keys layout (#387): touches are learned and read for it apart. */
+    @Volatile var largeKeys: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            changes.incrementAndGet() // a result computed with the other layout's touches is not reused
+        }
+
+    private fun touches(large: Boolean) = if (large) largeTouches else standardTouches
     /** Typed word -> in how many fields the user kept it over the keyboard's correction of it (#410). */
     private val keptOverCorrection = ConcurrentHashMap<String, Double>()
 
@@ -51,20 +63,20 @@ class PersonalModel(val lang: String) {
 
     /**
      * Whether two letters sit on neighbouring keys of the keyboard this language is typed on, or are
-     * forms of one key: only such letters are learned as confused (#475). Null until the model is given
-     * to its corrector ([useKeys]); every pair is learned until then, and dropped when it is given.
+     * forms of one key: only such letters are learned and used as confused (#475). Null until the model
+     * is given to its corrector ([useKeys]); every pair is learned and used until then.
      */
     @Volatile private var neighbours: ((Char, Char) -> Boolean)? = null
 
     /**
-     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector. Forgets the
-     * confusions of letters that are not neighbours there: a model saved before #475 learned them from
-     * words swapped for others and from misread edits ("в" -> "и"), and each made that letter cheap to
-     * read as the other in every word.
+     * The keys of the keyboard this language is typed on ([neighbours]), from its corrector, as the user
+     * switches layouts or the number row (#514). The confusions of letters that are not neighbours there
+     * are kept but not used ([confusionFactor]): one learned on the other layout counts again when the
+     * user is back on it, and one a model saved before #475 learned from words swapped for others and
+     * from misread edits ("в" -> "и") never makes one letter cheap to read as another far away.
      */
     fun useKeys(neighbours: (Char, Char) -> Boolean) = changing {
         this.neighbours = neighbours
-        confusions.keys.removeIf { !neighbours(it[0], it[1]) }
     }
 
     // ---------------------------------------------------------------- reading
@@ -103,15 +115,19 @@ class PersonalModel(val lang: String) {
         return min(MAX_FIX_BONUS, FIX_BASE + FIX_WEIGHT * ln(c))
     }
 
-    /** Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips. */
+    /**
+     * Multiplier (0..1] on the cost of typing [typed] for [intended]: cheaper for the user's usual slips.
+     * 1.0 for letters that are not neighbours on the current keys ([useKeys], #514).
+     */
     fun confusionFactor(intended: Char, typed: Char): Double {
         val c = confusions["$typed$intended"] ?: return 1.0
+        if (neighbours?.invoke(typed, intended) == false) return 1.0
         return max(MIN_CONFUSION_FACTOR, 1.0 / (1.0 + CONFUSION_WEIGHT * c))
     }
 
     /** Mean landing point of the user's finger on [ch], relative to the key centre; null until known. */
     fun touchOffset(ch: Char): Pair<Double, Double>? {
-        val a = touches[ch] ?: return null
+        val a = touches(largeKeys)[ch] ?: return null
         if (a[0] < MIN_TOUCHES) return null
         return a[1] / a[0] to a[2] / a[0]
     }
@@ -187,12 +203,13 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    /** A touch on the key of [ch] for a letter the user meant. */
-    fun learnTouch(ch: Char, touch: Touch) = changing {
-        val old = touches[ch] ?: doubleArrayOf(0.0, 0.0, 0.0)
+    /** A touch on [ch] in the layout used at commit, which may have changed by the time the text is final. */
+    fun learnTouch(ch: Char, touch: Touch, large: Boolean = largeKeys) = changing {
+        val table = touches(large)
+        val old = table[ch] ?: doubleArrayOf(0.0, 0.0, 0.0)
         // A moving average: once there are many touches, older ones weigh less.
         val keep = if (old[0] >= MAX_TOUCHES) (MAX_TOUCHES - 1) / old[0] else 1.0
-        touches[ch] = doubleArrayOf(old[0] * keep + 1, old[1] * keep + touch.dx, old[2] * keep + touch.dy)
+        table[ch] = doubleArrayOf(old[0] * keep + 1, old[1] * keep + touch.dx, old[2] * keep + touch.dy)
     }
 
     /**
@@ -254,8 +271,14 @@ class PersonalModel(val lang: String) {
         fixes.forEach { (k, c) -> out.append("f\t").append(k).append('\t').append(c.toString()).append('\n') }
         keptOverCorrection.forEach { (w, c) -> out.append("r\t").append(w).append('\t').append(c.toString()).append('\n') }
         confusions.forEach { (k, c) -> out.append("c\t").append(k).append('\t').append(c.toString()).append('\n') }
-        touches.forEach { (ch, a) ->
-            out.append("t\t").append(ch).append('\t').append(a[0].toString()).append('\t')
+        saveTouches(out, "t", standardTouches)
+        // Its own lines, which a keyboard without the large keys layout skips.
+        saveTouches(out, "T", largeTouches)
+    }
+
+    private fun saveTouches(out: Appendable, tag: String, table: Map<Char, DoubleArray>) {
+        table.forEach { (ch, a) ->
+            out.append(tag).append('\t').append(ch).append('\t').append(a[0].toString()).append('\t')
                 .append(a[1].toString()).append('\t').append(a[2].toString()).append('\n')
         }
     }
@@ -318,7 +341,8 @@ class PersonalModel(val lang: String) {
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
          * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
          * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
-         * Confusions of letters that are not neighbours go when the model is given its keys ([useKeys]).
+         * Confusions of letters that are not neighbours are kept, but not used once the model is given its
+         * keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
             val m = PersonalModel(lang)
@@ -335,16 +359,21 @@ class PersonalModel(val lang: String) {
                     }
                     "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
-                    "t" -> if (f.size == 5 && f[1].length == 1) {
-                        val n = f[2].toDoubleOrNull()
-                        val x = f[3].toDoubleOrNull()
-                        val y = f[4].toDoubleOrNull()
-                        if (n != null && x != null && y != null) m.touches[f[1][0]] = doubleArrayOf(n, x, y)
-                    }
+                    "t" -> loadTouch(f, m.standardTouches)
+                    "T" -> loadTouch(f, m.largeTouches)
                 }
             }
             m.rebuildTargets()
             return m
+        }
+
+        /** A "t" or "T" line's fields [f] (tag, letter, count, sum dx, sum dy) into [table]. */
+        private fun loadTouch(f: List<String>, table: MutableMap<Char, DoubleArray>) {
+            if (f.size != 5 || f[1].length != 1) return
+            val n = f[2].toDoubleOrNull() ?: return
+            val x = f[3].toDoubleOrNull() ?: return
+            val y = f[4].toDoubleOrNull() ?: return
+            table[f[1][0]] = doubleArrayOf(n, x, y)
         }
     }
 }
