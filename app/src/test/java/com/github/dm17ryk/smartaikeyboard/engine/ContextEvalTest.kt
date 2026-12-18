@@ -305,9 +305,30 @@ class ContextEvalTest {
         }
         val harmPct = 100.0 * harmed / rare.size
         val harmNoContextPct = 100.0 * harmedNoContext / rare.size
+
+        // Words with an attached prefix that the dictionary lacks ("במרגרינה", #504), one per
+        // sentence that has one, typed with one in-word error. Their own random numbers leave the
+        // figures above as they were; a language without prefixes has none.
+        val prefixedNoContext = Tally("prefixed, no context")
+        val prefixed = Tally("prefixed, previous word")
+        val prefixRnd = Random(SEED + 1)
+        for (words in sentences) {
+            val positions = words.indices.filter { i ->
+                val w = words[i]
+                w.length >= 3 && !lexicon.contains(w) && corrector.isKnown(w) && w.all { it in letters }
+            }
+            if (positions.isEmpty()) continue
+            val i = positions[prefixRnd.nextInt(positions.size)]
+            val intended = words[i]
+            val typed = Typos.typo(intended, Typos.pickOp(prefixRnd, Typos.IN_WORD_WEIGHTS), geometry, letters, prefixRnd) ?: continue
+            if (corrector.isKnown(typed)) continue
+            prefixedNoContext.add(corrector.correct(typed).autoCorrection, intended)
+            prefixed.add(corrector.correct(typed, previousOf(words, i)).autoCorrection, intended)
+        }
         if (verbose) {
             println("===== $lang  (${sentences.size} held-out sentences)")
             listOf(noContext, withContext, realWord).forEach(::println)
+            if (prefixed.total > 0) listOf(prefixedNoContext, prefixed).forEach(::println)
             println("FALSE ALARMS: %.2f%% of %d correctly typed words were changed".format(falseAlarmPct, checked))
             println("  changed:  " + changed.shuffled(Random(1)).take(15))
             println("  not fixed: " + examples.shuffled(Random(1)).take(15))
