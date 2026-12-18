@@ -111,19 +111,23 @@ internal class AnimalPainter(private val art: AnimalArt, private val role: KeyRo
         }
     }
 
+    /**
+     * The space bar: paw prints walking in from both sides, or a snout on the left. The language name and
+     * the swipe arrows stay as on every skin, so the prints leave the arrows' ends free (the mockup's
+     * outermost two are where the arrows are) and the name keeps right of the snout ([snoutRight]).
+     */
     private fun space() {
         val cy = height / 2
         if (art == AnimalArt.PAWS) {
             val size = min(height * 0.26f, width * 0.071f)
             val pink = 0xFFF6A8BA.toInt()
-            for (i in 0..5) {
-                val x = width * (if (i < 3) 0.06f + 0.09f * i else 0.76f + 0.09f * (i - 3))
-                print(x, cy + (if (i % 2 == 0) -0.14f else 0.14f) * height, size, pink, pink)
+            for (i in TRAIL_X.indices) {
+                print(width * TRAIL_X[i], cy + TRAIL_Y[i] * height, size, pink, pink)
             }
         } else {
-            val h = min(height * 0.42f, width * 0.13f)
-            val x = width * 0.31f
-            oval(x, cy, 0.85f * h, 0.55f * h, 0xFFF496AA.toInt(), 0xFFD47088.toInt())
+            val h = snoutHeight(width, height)
+            val x = width * SNOUT_X
+            oval(x, cy, SNOUT_HALF_WIDTH * h, 0.55f * h, 0xFFF496AA.toInt(), 0xFFD47088.toInt())
             for (side in -1..1 step 2) oval(x + side * 0.3f * h, cy, 0.13f * h, 0.2f * h, 0xFFB04864.toInt())
         }
     }
@@ -247,6 +251,19 @@ internal class AnimalPainter(private val art: AnimalArt, private val role: KeyRo
 
         /** Whether keys of [art] draw past the top of their cells (the pig's ears). */
         fun earsReachPast(art: AnimalArt?): Boolean = art == AnimalArt.PIGGY
+
+        /** The space bar's paw prints, across and up or down by its width and height (see [space]). */
+        private val TRAIL_X = floatArrayOf(0.15f, 0.24f, 0.76f, 0.85f)
+        private val TRAIL_Y = floatArrayOf(0.14f, -0.14f, 0.14f, -0.14f)
+
+        /** The snout's middle, across the space bar's face, and its half-width in snout heights. */
+        private const val SNOUT_X = 0.31f
+        private const val SNOUT_HALF_WIDTH = 0.85f
+
+        private fun snoutHeight(w: Float, h: Float) = min(h * 0.42f, w * 0.13f)
+
+        /** How far from the left of a space bar face [w] x [h] its snout reaches. */
+        fun snoutRight(w: Float, h: Float): Float = w * SNOUT_X + SNOUT_HALF_WIDTH * snoutHeight(w, h)
 
         fun badgeRadius(w: Float, h: Float) = min(w * 0.205f, h * 0.135f)
         fun pawSize(w: Float, h: Float) = min(w * 0.93f, h * 0.86f)

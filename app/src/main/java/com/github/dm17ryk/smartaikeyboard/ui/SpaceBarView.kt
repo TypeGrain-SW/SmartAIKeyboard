@@ -113,28 +113,46 @@ class SpaceBarView @JvmOverloads constructor(
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
 
-    private var marked = false
+    /** How far from the bar's left edge the language name keeps clear, for a bar of a width and height in px. */
+    private var nameClearLeft: ((Int, Int) -> Int)? = null
 
-    /** Animal skins put the wordmark between the prints or beside the snout. Keep the swipe target. */
-    internal fun showMark(piggy: Boolean, font: android.graphics.Typeface, size: Float) {
-        marked = true
-        left.visibility = GONE
-        right.visibility = GONE
-        center.typeface = font
-        center.text = WORDMARK
-        center.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
-            val room = r - l
-            val w = width
-            center.translationX = if (piggy) 0.145f * w else 0f
-            val maxWidth = minOf(room.toFloat(), w * if (piggy) 0.37f else 0.41f)
-            val px = minOf(size, maxWidth * center.textSize / center.paint.measureText(WORDMARK).coerceAtLeast(1f))
-            if (kotlin.math.abs(px - center.textSize) > 0.1f) center.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+    /**
+     * Keeps the language name clear of a picture on the left of the bar (Piggy's snout, #528): it is centred
+     * in the room between [clear] px from the left edge and the right arrow, and ends in "…" if it is longer.
+     */
+    internal fun keepNameClearLeft(clear: (Int, Int) -> Int) {
+        nameClearLeft = clear
+        requestLayout()
+    }
+
+    /**
+     * With [nameClearLeft], the name is measured again here for the room it gets at the bar's final size: a row
+     * may measure the bar more than once at other widths, and a measure it repeats comes from a cache.
+     * The snout is drawn on the left in every locale, so the name keeps clear of the left edge, not the start.
+     */
+    @SuppressLint("RtlHardcoded")
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        nameClearLeft?.let { clear ->
+            val w = right - left
+            val h = bottom - top
+            val lp = center.layoutParams as LayoutParams
+            // CENTER would centre the box in the whole bar and then shift it by the margins' difference once more.
+            lp.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
+            lp.leftMargin = maxOf(guardPx, clear(w, h))
+            val room = (w - paddingLeft - paddingRight - lp.leftMargin - lp.rightMargin).coerceAtLeast(0)
+            if (center.measuredWidth != room) {
+                center.measure(
+                    MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(center.measuredHeight, MeasureSpec.EXACTLY),
+                )
+            }
         }
+        super.onLayout(changed, left, top, right, bottom)
     }
 
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
-        if (marked) contentDescription = name else center.text = name
+        center.text = name
     }
 
     /** Смещение метки языка (px), безопасно — только translationX */
@@ -168,9 +186,6 @@ class SpaceBarView @JvmOverloads constructor(
     }*/
 
     companion object {
-        /** The app's wordmark, as the animal skins (#528) write it on the space bar: a name, never translated. */
-        private const val WORDMARK = "typegrain"
-
         /** The arrows are this many times as large as the language name. */
         const val ARROW_SCALE = 1.6f
 

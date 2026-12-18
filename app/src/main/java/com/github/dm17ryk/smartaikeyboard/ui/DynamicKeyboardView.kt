@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
@@ -1067,15 +1068,21 @@ class DynamicKeyboardView(
             it.setLanguageName(langLabel)
             // The letter colors, or a skin's own for the space bar (#494).
             val space = style.theme.paletteFor(KeyRole.SPACE, style.theme.letter)
+            val cap = keycap(space, isSpaceBar = true, sound = KeySound.SPACE, seed = SpecialKey.SPACE.wearSeed, role = KeyRole.SPACE, onLegend = it::setLegendColor)
             it.applyKeycap(
-                keycap(space, isSpaceBar = true, sound = KeySound.SPACE, seed = SpecialKey.SPACE.wearSeed, role = KeyRole.SPACE, onLegend = it::setLegendColor),
+                cap,
                 style.letterLegend(space),
                 style.hintLegend(space, style.theme.hintFor(space)),
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
-            style.effects.animals?.let { art ->
-                it.showMark(art == AnimalArt.PIGGY, legendFont(), legendPx(11f))
+            // Piggy's snout (#528) sits left of the middle: the language name keeps right of it.
+            if (style.effects.animals == AnimalArt.PIGGY) {
+                val face = RectF()
+                it.keepNameClearLeft { w, h ->
+                    cap.restingFaceIn(w, h, face)
+                    (face.left + AnimalPainter.snoutRight(face.width(), face.height())).roundToInt() + dp(4)
+                }
             }
         }
 
