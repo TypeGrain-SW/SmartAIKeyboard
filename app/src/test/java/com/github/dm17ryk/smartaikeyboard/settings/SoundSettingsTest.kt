@@ -3,12 +3,14 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
+import com.github.dm17ryk.smartaikeyboard.sound.SoundGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
@@ -47,6 +49,16 @@ class SoundSettingsTest {
             val line = activity.getString(R.string.sound_follow_skin_now, activity.getString(R.string.skin_tw_vintage), activity.getString(R.string.sound_typewriter))
             assertTrue(follow.contentDescription.toString(), follow.contentDescription.endsWith(line))
             assertTrue("Follow the skin comes first", cards.indexOf(follow) < cards.indexOf(card(R.string.sound_none)))
+            // Every pack is listed, under its group's heading; the adult one is marked 18+.
+            val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            for (heading in SoundGroup.entries.mapNotNull { it.heading }) {
+                val h = activity.getString(heading)
+                assertTrue("$h is a heading", texts.any { it.equals(h, ignoreCase = true) })
+            }
+            val adult = activity.getString(R.string.sound_adult_title, activity.getString(R.string.sound_humor))
+            assertTrue(adult, adult.endsWith("(18+)"))
+            assertTrue(adult, cards.any { it.contentDescription.startsWith("$adult.") })
+            for (p in SoundProfile.entries.filter { !it.adult }) card(p.title)
 
             card(R.string.sound_wood).performClick()
             idle()

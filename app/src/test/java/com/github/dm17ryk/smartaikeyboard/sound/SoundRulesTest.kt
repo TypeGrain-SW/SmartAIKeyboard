@@ -36,7 +36,8 @@ class SoundRulesTest {
 
     @Test
     fun `only mechanical switches sound when a key comes up`() {
-        val mechanical = setOf(SoundProfile.CLICKY, SoundProfile.TACTILE, SoundProfile.LINEAR, SoundProfile.THOCK)
+        // The owner's recorded keyboard has its key-up takes too (#529).
+        val mechanical = setOf(SoundProfile.CLICKY, SoundProfile.TACTILE, SoundProfile.LINEAR, SoundProfile.THOCK, SoundProfile.REAL_KEYBOARD)
         for (p in SoundProfile.entries) {
             val up = SoundRules.soundFor(p, KeySound.LETTER, down = false)
             if (p in mechanical) assertEquals(p.name, KeySound.RELEASE, up) else assertNull(p.name, up)
@@ -48,6 +49,19 @@ class SoundRulesTest {
         assertFalse(SoundRules.mayPlay(SoundProfile.CLICKY, 50, muteWhenSilent = true, phoneSilent = true))
         assertTrue(SoundRules.mayPlay(SoundProfile.CLICKY, 50, muteWhenSilent = false, phoneSilent = true))
         assertTrue(SoundRules.mayPlay(SoundProfile.CLICKY, 50, muteWhenSilent = true, phoneSilent = false))
+    }
+
+    @Test
+    fun `a spoken letter plays at the pack's spread and gain`() {
+        val pack = SoundPack("say", mapOf(KeySound.LETTER to PackSound(listOf("c.wav"), gain = 0.2f)), gain = 0.5f, pitchSpread = 0.02f, gainMin = 0.8f)
+        val random = Random(7)
+        repeat(50) {
+            val press = SoundRules.letterPress(random, pack, 1f)
+            assertEquals(0, press.take)
+            assertTrue("${press.rate}", press.rate in 0.979f..1.021f)
+            // The pack's gain and spread; the click's own gain is not the voice's.
+            assertTrue("${press.volume}", press.volume in 0.399f..0.501f)
+        }
     }
 
     @Test

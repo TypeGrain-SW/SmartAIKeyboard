@@ -119,6 +119,71 @@ class SoundPackTest {
         assertNull("no manifest", SoundPack.read(tmp.newFolder("empty")))
     }
 
+    private val sayLetters = SoundPack(
+        id = "say_letters",
+        sounds = mapOf(KeySound.LETTER to PackSound(listOf("click_0.wav"))),
+        letters = mapOf("а" to "l_0430.wav", "ё" to "l_0435.wav", "е" to "l_0435.wav", "a" to "l_0061.wav"),
+    )
+
+    @Test
+    fun `a manifest round trip keeps the per-letter map`() {
+        assertEquals(sayLetters, SoundPack.fromJson(sayLetters.toJson()))
+        val letters = JSONObject(sayLetters.toJson()).getJSONObject("letters")
+        assertEquals("l_0430.wav", letters.getString("а"))
+        assertEquals(setOf("click_0.wav", "l_0430.wav", "l_0435.wav", "l_0061.wav"), sayLetters.files)
+    }
+
+    @Test
+    fun `a manifest without letters reads as before and is written as before`() {
+        // Phase 1's manifests have no letters: none are read, and none are written back.
+        assertEquals(emptyMap<String, String>(), SoundPack.fromJson(pack.toJson()).letters)
+        assertTrue(!JSONObject(pack.toJson()).has("letters"))
+        assertNull(pack.letterFile("a"))
+    }
+
+    @Test
+    fun `letters are kept in lower case and looked up in either case`() {
+        val p = SoundPack.fromJson(
+            """{"format":1,"id":"x","sounds":{"letter":{"files":["c.wav"]}},"letters":{"Ж":"zh.wav","b":"b.wav"}}""",
+        )
+        assertEquals(mapOf("ж" to "zh.wav", "b" to "b.wav"), p.letters)
+        assertEquals("zh.wav", p.letterFile("Ж"))
+        assertEquals("zh.wav", p.letterFile("ж"))
+        assertEquals("b.wav", p.letterFile("B"))
+        assertNull(p.letterFile("c"))
+        assertNull(p.letterFile(null))
+    }
+
+    @Test
+    fun `broken or unsafe letter maps are refused`() {
+        val head = """{"format":1,"id":"x","sounds":{"letter":{"files":["c.wav"]}},"letters":"""
+        val bad = listOf(
+            """$head{"ab":"ab.wav"}}""",
+            """$head{"":"e.wav"}}""",
+            """$head{"a":"../a.wav"}}""",
+            """$head{"a":"a.mp3"}}""",
+            head + (0..SoundPack.MAX_LETTERS).joinToString(",", "{", "}}") { "\"${Character.toChars(0x4E00 + it).concatToString()}\":\"x.wav\"" },
+        )
+        for (json in bad) {
+            try {
+                SoundPack.fromJson(json)
+                fail("accepted: ${json.take(120)}")
+            } catch (e: IllegalArgumentException) {
+                // refused, as it should be
+            }
+        }
+    }
+
+    @Test
+    fun `a letter pack's folder needs its letters' files too`() {
+        val dir = tmp.newFolder("letters")
+        File(dir, SoundPack.MANIFEST).writeText(sayLetters.toJson())
+        sayLetters.files.forEach { File(dir, it).writeBytes(Wav.encode(floatArrayOf(0.1f, -0.1f))) }
+        assertEquals(sayLetters, SoundPack.read(dir))
+        File(dir, "l_0061.wav").delete()
+        assertNull("a letter's file is missing", SoundPack.read(dir))
+    }
+
     @Test
     fun `every built-in pack has a letter sound and three takes of each kind`() {
         for (p in SoundProfile.entries.filter { it.synthesized }) {
