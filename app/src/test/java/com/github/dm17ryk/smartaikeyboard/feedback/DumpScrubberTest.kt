@@ -460,6 +460,15 @@ class DumpScrubberTest {
             """{"t":5,"e":"merge","parts":["in",2],"merged":"into","lang":"en"}""",
             words("""{"t":5,"e":"merge","parts":["in","tp"],"context":"they","merged":"into","lang":"en"}"""),
         )
+        // A split by the next word (#190) keeps its words when made, never the next word or the context;
+        // weighed and kept, it keeps none, as a word left as typed. Without words, only its figures.
+        val split = """{"t":6,"e":"split_back","typed":"into","split":"in to","next":"the","context":"they","lead":7.5,"made":true,"n":3,"lang":"en"}"""
+        assertEquals("""{"t":6,"e":"split_back","typed":"into","split":["in","to"],"lead":7.5,"made":true,"n":3,"lang":"en"}""", words(split))
+        assertEquals(
+            """{"t":7,"e":"split_back","lead":1.5,"made":false,"why":"margin","lang":"en"}""",
+            words("""{"t":7,"e":"split_back","typed":"into","split":"in to","next":"the","lead":1.5,"made":false,"why":"margin","lang":"en"}"""),
+        )
+        assertEquals("""{"t":6,"e":"split_back","lead":7.5,"made":true,"n":3,"lang":"en"}""", DumpScrubber.event(split))
     }
 
     @Test
