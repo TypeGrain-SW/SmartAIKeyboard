@@ -130,6 +130,28 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a near-exact touch wins a close call over a word one slip further (#509)`() {
+        // "вема" after "и", the touch on м right by с, as on the phone: "веса" (с for м, read almost
+        // exactly by the touch) and the commoner "весна" (that and an н more, 1.4 slips more) scored
+        // within autoMargin. "веса" led keeping the typed word by less than closeCallLead, so the
+        // fewer-slips rule did not settle the close call and the typo stayed (why=margin).
+        val config = Corrector.Config()
+        val ru8 = TestData.corrector("ru", Corrector.Config(maxResults = 8))
+        val r = ru8.correct("вема", "и", listOf(null, null, Touch(-0.8f, 0f), null))
+        assertTrue(r.suggestions.toString(), costOf(r, "веса") < config.nearExactCost)
+        assertTrue(r.suggestions.toString(), costOf(r, "весна") - costOf(r, "веса") >= config.closeCallSlip)
+        assertTrue(r.suggestions.toString(), abs(scoreOf(r, "весна") - scoreOf(r, "веса")) < config.autoMargin)
+        assertTrue("${r.typedScore} ${r.suggestions}", scoreOf(r, "веса") - r.typedScore < config.closeCallLead)
+        assertEquals(r.suggestions.toString(), "веса", r.autoCorrection)
+        assertNull(r.kept)
+        // A touch about on the border reads "веса" no better than "вема": the close call stays.
+        val border = ru8.correct("вема", "и", listOf(null, null, Touch(-0.4f, 0f), null))
+        assertTrue(border.suggestions.toString(), costOf(border, "веса") >= config.nearExactCost)
+        assertNull(border.suggestions.toString(), border.autoCorrection)
+        assertEquals(Corrector.Kept.MARGIN, border.kept)
+    }
+
+    @Test
     fun `the result names the rule that kept the typed word`() {
         // Read in the debug log's word event (#206).
         assertEquals(Corrector.Kept.COST, ru.correct("сеьоднч").kept)
