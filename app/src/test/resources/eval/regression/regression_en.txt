@@ -14,6 +14,7 @@ en-basic-2 | - | teh | fix | the | pass | synthetic
 en-basic-3 | - | Hrllo | fix | Hello | pass | synthetic, capital kept
 en-misspell-1 | - | alot | fix | a lot | pass | #205
 en-lost-1 | a | fsr | fix | far | pass | #206
+en-lost-2 | i | wil | fix | will | pass | #110, a dictionary word with its last letter lost
 en-sound-1 | - | recieve | fix | receive | pass | synthetic
 en-sound-2 | - | seperate | fix | separate | pass | synthetic
 en-sound-3 | - | definately | fix | definitely | pass | synthetic
