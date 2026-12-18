@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.random.Random
 
 /** What a sound is for: big keys and the editing keys sound different from letters, like on a real board. */
@@ -15,19 +17,20 @@ enum class KeySound {
 
 /**
  * A set of key sounds (#20). Every sound but the phone's own click is made by [SoundSynth] from code
- * in this repository: nothing is recorded or copied.
+ * in this repository: nothing is recorded or copied. Each synthesized profile is a built-in sound pack
+ * (#529, [BuiltInPacks]); [title] and [description] are its name and line in the settings.
  */
-enum class SoundProfile(val title: String, val description: String) {
-    NONE("None", "The keys make no sound."),
-    SYSTEM("Phone click", "The phone's own key click."),
-    CLICKY("Clicky", "A mechanical switch with a crisp click going down and coming up."),
-    TACTILE("Tactile", "A mechanical switch with a soft bump and a firm bottom."),
-    LINEAR("Linear", "A smooth mechanical switch: just the clack at the bottom."),
-    THOCK("Thock", "A deep, muffled board with heavy keycaps."),
-    TYPEWRITER("Typewriter", "Type bars strike the paper; Enter rings the bell and returns the carriage."),
-    SOFT_TAP("Soft tap", "A quiet, muffled tap."),
-    BUBBLE("Bubble pop", "Little water bubbles."),
-    WOOD("Wooden block", "A light knock on hollow wood.");
+enum class SoundProfile(@StringRes val title: Int, @StringRes val description: Int) {
+    NONE(R.string.sound_none, R.string.sound_none_desc),
+    SYSTEM(R.string.sound_system, R.string.sound_system_desc),
+    CLICKY(R.string.sound_clicky, R.string.sound_clicky_desc),
+    TACTILE(R.string.sound_tactile, R.string.sound_tactile_desc),
+    LINEAR(R.string.sound_linear, R.string.sound_linear_desc),
+    THOCK(R.string.sound_thock, R.string.sound_thock_desc),
+    TYPEWRITER(R.string.sound_typewriter, R.string.sound_typewriter_desc),
+    SOFT_TAP(R.string.sound_soft_tap, R.string.sound_soft_tap_desc),
+    BUBBLE(R.string.sound_bubble, R.string.sound_bubble_desc),
+    WOOD(R.string.sound_wood, R.string.sound_wood_desc);
 
     /** Made by [SoundSynth] (not None, not the phone's click). */
     val synthesized: Boolean get() = this != NONE && this != SYSTEM
@@ -75,11 +78,25 @@ object SoundRules {
         return v * v
     }
 
-    /** A playback rate (pitch) for one press: 1 plus or minus [PITCH_SPREAD]. */
-    fun rate(random: Random): Float = 1f + (random.nextFloat() * 2f - 1f) * PITCH_SPREAD
+    /** A playback rate (pitch) for one press: 1 plus or minus [spread]. */
+    fun rate(random: Random, spread: Float = PITCH_SPREAD): Float = 1f + (random.nextFloat() * 2f - 1f) * spread
 
-    /** A loudness for one press: [GAIN_MIN] to 1. */
-    fun gain(random: Random): Float = GAIN_MIN + random.nextFloat() * (1f - GAIN_MIN)
+    /** A loudness for one press: [min] to 1. */
+    fun gain(random: Random, min: Float = GAIN_MIN): Float = min + random.nextFloat() * (1f - min)
+
+    /** How one press plays: take [take] of the sound, at playback [rate] and [volume] (0..1). */
+    data class Press(val take: Int, val rate: Float, val volume: Float)
+
+    /**
+     * One press of [sound] from [pack] at [volume] (the slider's, times any gain of the moment): a take other
+     * than the [last] one, at the pack's pitch and loudness spread, times the sound's and the pack's gain.
+     * For a built-in pack (gains 1, today's spreads) this is exactly how a profile's key played before #529.
+     */
+    fun press(random: Random, pack: SoundPack, sound: PackSound, last: Int, volume: Float): Press {
+        val take = variant(random, sound.files.size, last)
+        val v = volume * pack.gain * sound.gain * gain(random, pack.gainMin)
+        return Press(take, rate(random, pack.pitchSpread), v)
+    }
 
     /** Which of [count] takes to play: any but the [last] one played, when there is a choice. */
     fun variant(random: Random, count: Int, last: Int): Int {

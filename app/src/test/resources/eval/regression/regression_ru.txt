@@ -28,6 +28,8 @@ ru-keep-1 | - | мама | keep | - | pass | dictionary word
 ru-keep-2 | - | ты | keep | - | pass | dictionary word
 ru-keep-3 | - | то | keep | - | pass | dictionary word
 ru-keep-4 | не | коччит | keep | - | pass | phone session 2026-12-08, too far from any word
+ru-keep-5 | на | сво | keep | - | pass | #523, a known short word not completed on context alone
+ru-keep-6 | с | сво | keep | - | pass | #523, the same word after another word
 ru-rare-1 | - | аварийка | keep | - | pass | heldout_ru
 ru-rare-2 | - | автофокус | keep | - | pass | heldout_ru
 ru-rare-3 | - | айсберге | keep | - | pass | heldout_ru
