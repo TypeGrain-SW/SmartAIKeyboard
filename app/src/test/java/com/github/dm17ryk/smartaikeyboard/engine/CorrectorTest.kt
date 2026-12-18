@@ -757,6 +757,40 @@ class CorrectorTest {
         assertEquals("USA", enAbbr.correct("usa", "to").autoCorrection)
     }
 
+    // ------------------------------------------------------------ a known short word typed as meant (#523)
+
+    @Test
+    fun `a known short word is not completed on context alone (#523)`() {
+        // "на сво" (debug log): "сво", a dictionary word, became "свой", read as the word with its last
+        // letter lost because "на свой" is far more likely. After "с" it stayed.
+        assertTrue(ru.isKnown("сво"))
+        for (previous in listOf("на", "с")) {
+            val r = ru.correct("сво", previous)
+            assertNull("$previous сво: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous сво", Corrector.Kept.KNOWN, r.kept)
+        }
+        // One rule for every language: "and rim" is not "and rima", "מה שתו" not "מה שתום".
+        for ((c, previous, typed) in listOf(Triple(en, "and", "rim"), Triple(he, "מה", "שתו"))) {
+            assertTrue(typed, c.isKnown(typed))
+            val r = c.correct(typed, previous)
+            assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous $typed", Corrector.Kept.KNOWN, r.kept)
+        }
+    }
+
+    @Test
+    fun `the user's own words may still complete a known short word (#523)`() {
+        // The user has written "на свой" before and never "на сво": their words, not the context alone, say so.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru")
+        repeat(3) { model.learnWord("на", "свой") }
+        c.personal = model
+        assertEquals("свой", c.correct("сво", "на").autoCorrection)
+        // Once they have written "на сво" as often, it stays.
+        repeat(3) { model.learnWord("на", "сво") }
+        assertNull(c.correct("сво", "на").autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }

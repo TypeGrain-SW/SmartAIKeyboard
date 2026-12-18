@@ -21,6 +21,7 @@ en-sound-4 | - | occured | fix | occurred | pass | synthetic
 # --- clean and rare valid words stay as typed
 en-keep-1 | - | the | keep | - | pass | dictionary word
 en-keep-2 | - | form | keep | - | pass | dictionary word
+en-keep-3 | and | rim | keep | - | pass | #523, a known short word not completed on context alone
 en-rare-1 | - | accusingly | keep | - | pass | heldout_en
 en-rare-2 | - | activewear | keep | - | gap | heldout_en, a rare word split in two
 en-rare-3 | - | addendums | keep | - | pass | heldout_en

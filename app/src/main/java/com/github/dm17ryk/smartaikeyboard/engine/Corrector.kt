@@ -878,7 +878,8 @@ class Corrector(
                         afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
                     // Never below the typed word's own best reading, in context or as a word the
                     // dictionary lacks, however bold the setting (#108).
-                    scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    val fix = scoresHigher(farOff(lower, byContext, otherWords, bar), otherWords, maxOf(typedReal, typedScore))
+                    notCompleted(lower, prevLower, fix)
                 } ?: Pick(null, Kept.KNOWN)
                 otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
             }
@@ -1512,6 +1513,23 @@ class Corrector(
         val text = pick.text ?: return pick
         val score = pool.firstOrNull { it.text == text }?.score ?: return pick
         return if (score < typedBest) Pick(null, Kept.KNOWN) else pick
+    }
+
+    /**
+     * [pick], a correction of the dictionary word [typed] by context, unless it is [typed] with one
+     * letter more at its end and [typed] has [MIN_TRUNCATED] letters or more: then the typed word
+     * stays (#523). A dropped last letter is the cheapest slip to assume, so a short known word typed
+     * letter for letter was completed wherever the word before ([previous]) asks for the longer word
+     * ("на сво" became "на свой"; after "с" it stayed). Context alone does not say the letter was
+     * lost; the user's own words may: they have written the longer word after [previous] more often
+     * than the typed one. The same rule for every language.
+     */
+    private fun notCompleted(typed: String, previous: String?, pick: Pick): Pick {
+        val text = pick.text ?: return pick
+        if (typed.length < MIN_TRUNCATED || text.length != typed.length + 1 || !text.startsWith(typed)) return pick
+        val me = habits
+        if (me != null && me.pairBonus(previous, text) > me.pairBonus(previous, typed)) return pick
+        return Pick(null, Kept.KNOWN)
     }
 
     /**
