@@ -16,9 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
+import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
-import com.github.dm17ryk.smartaikeyboard.sound.SoundGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
@@ -109,13 +109,13 @@ class MySoundsSettingsTest {
             idle()
             val draft = checkNotNull(MySounds.draft)
             assertEquals(4, draft.pieces.size)
-            assertTrue(draft.pieces.all { it.group == SoundGroup.LETTERS })
+            assertTrue(draft.pieces.all { it.group == PieceGroup.LETTERS })
             val play = activity.getString(R.string.my_sounds_play)
             assertEquals(4, views(activity).count { it.contentDescription?.startsWith("$play. ") == true })
             assertNotNull(views(activity).firstOrNull { it.contentDescription == activity.getString(R.string.my_sounds_waveform) })
 
             // The last sound goes to Space; another is left out.
-            MySounds.update(draft.withGroup(3, SoundGroup.SPACE).without(0))
+            MySounds.update(draft.withGroup(3, PieceGroup.SPACE).without(0))
             button(activity, R.string.my_sounds_save).performClick()
             idle()
             assertNull("the sounds being made, and the recording with them, are gone", MySounds.draft)

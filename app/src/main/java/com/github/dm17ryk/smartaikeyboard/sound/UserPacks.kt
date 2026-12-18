@@ -48,8 +48,8 @@ object UserPacks {
      * The manifest of a pack [id] named [name] whose sounds are in [groups] (one per sound, in order): the
      * letters' files in turn, and the function keys on them, lower; null without a letter sound.
      */
-    fun manifest(id: String, name: String?, groups: List<SoundGroup>): SoundPack? {
-        val sounds = SoundGroup.entries.mapNotNull { g ->
+    fun manifest(id: String, name: String?, groups: List<PieceGroup>): SoundPack? {
+        val sounds = PieceGroup.entries.mapNotNull { g ->
             val count = groups.count { it == g }
             if (count == 0) null else g.kind to PackSound(List(count) { BuiltInPacks.fileName(g.kind, it) })
         }.toMap().toMutableMap()
@@ -63,7 +63,7 @@ object UserPacks {
      * of any pack with that id; null when it has no letter sound or could not be written. The new folder is
      * written whole first and then put in place, so the keyboard never reads half a pack.
      */
-    fun write(root: File, id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, SoundGroup>>): SoundPack? {
+    fun write(root: File, id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundPack? {
         require(isId(id)) { "not an own pack id: $id" }
         val pack = manifest(id, name, pieces.map { it.second }) ?: return null
         val part = File(root, "$id.part")
@@ -71,7 +71,7 @@ object UserPacks {
         return try {
             part.deleteRecursively()
             if (!part.mkdirs()) return null
-            val taken = HashMap<SoundGroup, Int>()
+            val taken = HashMap<PieceGroup, Int>()
             for ((samples, group) in pieces) {
                 val take = taken.getOrDefault(group, 0)
                 taken[group] = take + 1
@@ -113,15 +113,15 @@ object UserPacks {
     fun delete(root: File, id: String): Boolean = isId(id) && dir(root, id).deleteRecursively()
 
     /**
-     * The sounds of the pack [id], to edit: each take of each group (in the order of [SoundGroup]) as samples
+     * The sounds of the pack [id], to edit: each take of each group (in the order of [PieceGroup]) as samples
      * and its group, and their rate; null when the pack cannot be read.
      */
-    fun pieces(root: File, id: String): Pair<Int, List<Pair<FloatArray, SoundGroup>>>? {
+    fun pieces(root: File, id: String): Pair<Int, List<Pair<FloatArray, PieceGroup>>>? {
         val dir = dir(root, id)
         val pack = SoundPack.read(dir) ?: return null
         var rate = 0
-        val out = mutableListOf<Pair<FloatArray, SoundGroup>>()
-        for (group in SoundGroup.entries) {
+        val out = mutableListOf<Pair<FloatArray, PieceGroup>>()
+        for (group in PieceGroup.entries) {
             for (file in pack.sounds[group.kind]?.files.orEmpty()) {
                 val pcm = try {
                     Wav.decode(File(dir, file).readBytes())

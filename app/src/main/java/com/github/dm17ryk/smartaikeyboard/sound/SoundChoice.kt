@@ -31,9 +31,9 @@ object SoundChoice {
         "sweet_candy" to SoundProfile.BUBBLE,
         "sweet_mix" to SoundProfile.BUBBLE,
         "sweet_glow" to SoundProfile.BUBBLE,
-        // Sci-fi (#478): a gliding tone is the nearest to a blip or a chirp; an old terminal clicks.
+        // Sci-fi (#478): a gliding tone is the nearest to a chirp, the laser blips; an old terminal clicks.
         "holo_hud" to SoundProfile.BUBBLE,
-        "laser" to SoundProfile.BUBBLE,
+        "laser" to SoundProfile.PIXEL,
         "phosphor" to SoundProfile.CLICKY,
         // See-through caps over the switches (#479); jelly is soft.
         "smoked_amber" to SoundProfile.TACTILE,
@@ -50,8 +50,15 @@ object SoundChoice {
         // Fantasy (#484): paper and quill; a knock is the nearest to stone.
         "calligraphy" to SoundProfile.SOFT_TAP,
         "parchment" to SoundProfile.SOFT_TAP,
-        "carved_stone" to SoundProfile.WOOD,
+        "carved_stone" to SoundProfile.STONE,
+        // The cute animal keys (#528, PR #553; ids as that PR names them): the owner's decision is that
+        // Piggy grunts with his recorded piggy pack, and the paw prints and backsides toot.
+        "piggy" to SoundProfile.PIGGY,
+        "cute_paws" to SoundProfile.REAL_TOOTS,
     )
+
+    /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */
+    val COMING_SKINS = setOf("piggy", "cute_paws")
 
     /**
      * A stored choice as this version plays it: an unknown pack (from a newer version) follows the skin. One
@@ -63,8 +70,12 @@ object SoundChoice {
         else -> DEFAULT
     }
 
-    /** The pack [skinId] brings; None for no skin (the keys stay quiet, as before #529) or an unknown one. */
-    fun forSkin(skinId: String?): SoundProfile = skinId?.let { SKIN_PACKS[it] } ?: SoundProfile.NONE
+    /**
+     * The pack [skinId] brings; None for no skin (the keys stay quiet, as before #529) or an unknown one. An
+     * adult pack is never a skin's: only the user picks it.
+     */
+    fun forSkin(skinId: String?): SoundProfile =
+        skinId?.let { SKIN_PACKS[it] }?.takeUnless { it.adult } ?: SoundProfile.NONE
 
     /**
      * What plays for [choice] while the skin [skinId] is worn ([skinId] null: no skin). For one of the user's

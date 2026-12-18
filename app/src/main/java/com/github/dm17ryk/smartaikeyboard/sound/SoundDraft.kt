@@ -1,7 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
 /** Which keys one of the user's own sounds plays on (#542). */
-enum class SoundGroup(val kind: KeySound) {
+enum class PieceGroup(val kind: KeySound) {
     LETTERS(KeySound.LETTER), SPACE(KeySound.SPACE), ENTER(KeySound.ENTER), DELETE(KeySound.DELETE);
 
     companion object {
@@ -13,15 +13,15 @@ enum class SoundGroup(val kind: KeySound) {
          * letters' sounds first, then one each for Space, Enter and Delete. Fewer than [HAND_OUT_FROM] are
          * all letters (the other keys then play a letter's).
          */
-        fun handOut(count: Int): List<SoundGroup> =
+        fun handOut(count: Int): List<PieceGroup> =
             if (count < HAND_OUT_FROM) List(count) { LETTERS } else List(count - 3) { LETTERS } + listOf(SPACE, ENTER, DELETE)
 
-        fun of(kind: KeySound): SoundGroup? = entries.firstOrNull { it.kind == kind }
+        fun of(kind: KeySound): PieceGroup? = entries.firstOrNull { it.kind == kind }
     }
 }
 
 /** One sound of a [SoundDraft]: where it was cut from the recording ([cut], null for a saved one), its samples, its keys. */
-class DraftPiece(val cut: Cut?, val samples: FloatArray, val group: SoundGroup)
+class DraftPiece(val cut: Cut?, val samples: FloatArray, val group: PieceGroup)
 
 /**
  * The user's own sounds being made (#542), before they are saved as a pack: the sounds cut from a
@@ -59,14 +59,14 @@ class SoundDraft private constructor(
     }
 
     /** Sound [i] now plays on [group]'s keys. */
-    fun withGroup(i: Int, group: SoundGroup): SoundDraft =
+    fun withGroup(i: Int, group: PieceGroup): SoundDraft =
         copy(pieces = pieces.mapIndexed { j, p -> if (j == i) DraftPiece(p.cut, p.samples, group) else p })
 
     /** Sound [i] left out. */
     fun without(i: Int): SoundDraft = copy(pieces = pieces.filterIndexed { j, _ -> j != i })
 
     /** Whether the sounds can be saved: a pack needs a letter sound. */
-    val hasLetter: Boolean get() = pieces.any { it.group == SoundGroup.LETTERS }
+    val hasLetter: Boolean get() = pieces.any { it.group == PieceGroup.LETTERS }
 
     /** The length of sound [i] in milliseconds. */
     fun ms(i: Int): Int = (pieces[i].samples.size * 1000L / rate).toInt()
@@ -74,7 +74,7 @@ class SoundDraft private constructor(
     private fun withCuts(cuts: List<Cut>, noPause: Boolean): SoundDraft {
         val x = audio ?: return this
         val samples = RecordingCleanup.pieces(x, rate, cuts, limit)
-        val groups = SoundGroup.handOut(cuts.size)
+        val groups = PieceGroup.handOut(cuts.size)
         return copy(noPause = noPause, pieces = cuts.indices.map { DraftPiece(cuts[it], samples[it], groups[it]) })
     }
 
@@ -87,7 +87,7 @@ class SoundDraft private constructor(
     companion object {
         /**
          * The sounds of a recording or a file ([pcm]): cleaned, cut at the pauses ([RecordingCleanup]) to
-         * [limit], and handed out in order ([SoundGroup.handOut]). The raw recording is not kept.
+         * [limit], and handed out in order ([PieceGroup.handOut]). The raw recording is not kept.
          */
         fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft {
             val highPassed = RecordingCleanup.highPassed(pcm)
@@ -98,7 +98,7 @@ class SoundDraft private constructor(
         }
 
         /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
-        fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, SoundGroup>>): SoundDraft =
+        fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundDraft =
             SoundDraft(rate, null, pieces.map { (s, g) -> DraftPiece(null, s, g) }, LengthLimit.WHOLE, false, id, name)
     }
 }

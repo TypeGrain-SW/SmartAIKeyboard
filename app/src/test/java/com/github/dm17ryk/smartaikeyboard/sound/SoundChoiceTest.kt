@@ -14,11 +14,35 @@ class SoundChoiceTest {
         for (skin in Skins.ALL) {
             val p = SoundChoice.SKIN_PACKS[skin.id]
             assertTrue("${skin.id} has no pack", p != null)
-            assertTrue("${skin.id} brings $p", p!!.synthesized)
+            assertTrue("${skin.id} brings $p", p!!.packed)
             assertEquals(skin.id, p, SoundChoice.forSkin(skin.id))
         }
-        // No pack for a skin that does not exist.
-        assertEquals(Skins.ALL.map { it.id }.toSet(), SoundChoice.SKIN_PACKS.keys)
+        // No pack for a skin that does not exist, but for the animal skins of #528 that are on their way.
+        assertEquals(Skins.ALL.map { it.id }.toSet() + SoundChoice.COMING_SKINS, SoundChoice.SKIN_PACKS.keys)
+    }
+
+    @Test
+    fun `the piggy skin grunts and the paws toot`() {
+        assertEquals(SoundProfile.PIGGY, SoundChoice.forSkin("piggy"))
+        assertEquals(SoundProfile.PIGGY, SoundChoice.resolve(SoundChoice.FOLLOW_SKIN, "piggy"))
+        assertEquals(SoundProfile.REAL_TOOTS, SoundChoice.forSkin("cute_paws"))
+        // The user's pick still wins over the skin's.
+        assertEquals(SoundProfile.WOOD, SoundChoice.resolve("wood", "piggy"))
+    }
+
+    @Test
+    fun `the adult pack is only ever the user's own pick`() {
+        val adult = SoundProfile.entries.filter { it.adult }
+        assertEquals(listOf(SoundProfile.HUMOR), adult)
+        // Never a skin's default, so never played by Follow the skin.
+        assertTrue(SoundChoice.SKIN_PACKS.values.none { it.adult })
+        for (skin in SoundChoice.SKIN_PACKS.keys + Skins.ALL.map { it.id } + null) {
+            assertTrue("$skin", !SoundChoice.resolve(SoundChoice.FOLLOW_SKIN, skin).adult)
+            assertTrue("$skin", !SoundChoice.forSkin(skin).adult)
+        }
+        // Picked on purpose, it plays for every skin like any pack.
+        assertEquals("humor", SoundChoice.parse("humor"))
+        assertEquals(SoundProfile.HUMOR, SoundChoice.resolve("humor", "piggy"))
     }
 
     @Test
@@ -28,7 +52,8 @@ class SoundChoiceTest {
         assertEquals(SoundProfile.THOCK, SoundChoice.forSkin("industrial"))
         assertEquals(SoundProfile.BUBBLE, SoundChoice.forSkin("bubble_soap"))
         assertEquals(SoundProfile.BUBBLE, SoundChoice.forSkin("sweet_candy"))
-        assertEquals(SoundProfile.WOOD, SoundChoice.forSkin("carved_stone"))
+        assertEquals(SoundProfile.STONE, SoundChoice.forSkin("carved_stone"))
+        assertEquals(SoundProfile.PIXEL, SoundChoice.forSkin("laser"))
     }
 
     @Test

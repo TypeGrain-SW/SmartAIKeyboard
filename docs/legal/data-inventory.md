@@ -139,7 +139,7 @@ There is no permission for contacts, location, camera or storage. The microphone
 | Google Fonts (downloaded fonts) | Downloaded through Play services (N5) | SIL Open Font License 1.1 or Apache 2.0 per font, as listed in `LegendFont.kt` and in NOTICE | `[backgrounds] NOTICE` (fonts block) |
 | Android system fonts (Roboto, Noto Serif, and so on) | On the phone, not shipped | Apache 2.0 / OFL 1.1 | `[backgrounds] NOTICE` |
 | Google Fonts provider certificates | APK resource | Apache 2.0 (Android sample) | `[backgrounds] NOTICE` |
-| Key sounds | Generated in code at run time (the built-in sound packs of #529 are rendered into the app's cache at first use) | Our code's licence (PolyForm Noncommercial 1.0.0); no recordings shipped. The user's own sounds (#542, S28) are the user's, made on the phone, and never leave it | `NOTICE` (Key sounds) |
+| Key sounds | Generated in code at run time (the synthesized sound packs of #529 are rendered into the app's cache at first use); the recorded packs in `assets/sound_packs` are copied there at first use | Our code's licence (PolyForm Noncommercial 1.0.0); the recordings are the project owner's own, same licence. The user's own sounds (#542, S28) are the user's, made on the phone, and never leave it | `NOTICE` (Key sounds) |
 | Qualcomm FastRPC / OpenCL vendor libraries | On the phone, not shipped | Vendor's | `AndroidManifest.xml:60-61` |
 
 ## 5. Findings to act on before release

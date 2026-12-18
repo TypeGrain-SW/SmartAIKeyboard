@@ -16,11 +16,11 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
+import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
-import com.github.dm17ryk.smartaikeyboard.sound.SoundGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.google.android.material.button.MaterialButton
@@ -93,7 +93,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
         setPadding(ctx.dp(12), ctx.dp(10), ctx.dp(12), ctx.dp(6))
         background = ctx.outline()
         val title = pack.name ?: ctx.getString(R.string.my_sounds_default_name)
-        val count = pack.sounds.filterKeys { SoundGroup.of(it) != null }.values.sumOf { it.files.size }
+        val count = pack.sounds.filterKeys { PieceGroup.of(it) != null }.values.sumOf { it.files.size }
         val inUse = prefs.choice == pack.id
         val line = ctx.resources.getQuantityString(R.plurals.my_sounds_count, count, count) +
             if (inUse) " · " + ctx.getString(R.string.my_sounds_in_use) else ""
@@ -217,7 +217,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
             addView(remove, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         })
         val groups = ctx.choiceRow(GROUP_LABELS.map(ctx::getString), d.pieces[i].group.ordinal) { g ->
-            MySounds.update((MySounds.draft ?: return@choiceRow).withGroup(i, SoundGroup.entries[g]))
+            MySounds.update((MySounds.draft ?: return@choiceRow).withGroup(i, PieceGroup.entries[g]))
         }
         // Less padding than a usual choice: four words such as "Letters" fit a phone's width.
         for (b in 0 until groups.childCount) {
@@ -271,7 +271,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
             R.string.my_sounds_length_short, R.string.my_sounds_length_medium,
             R.string.my_sounds_length_long, R.string.my_sounds_length_whole,
         )
-        /** In the order of [SoundGroup]. */
+        /** In the order of [PieceGroup]. */
         val GROUP_LABELS = listOf(
             R.string.my_sounds_group_letters, R.string.my_sounds_group_space,
             R.string.my_sounds_group_enter, R.string.my_sounds_group_delete,

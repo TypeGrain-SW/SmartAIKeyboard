@@ -32,11 +32,11 @@ class UserPacksTest {
     private fun tone(ms: Int, amp: Float) = FloatArray(48 * ms) { (amp * kotlin.math.sin(it * 0.13)).toFloat() }
 
     private val pieces = listOf(
-        tone(40, 0.3f) to SoundGroup.LETTERS,
-        tone(50, 0.4f) to SoundGroup.LETTERS,
-        tone(60, 0.5f) to SoundGroup.SPACE,
-        tone(30, 0.2f) to SoundGroup.LETTERS,
-        tone(70, 0.6f) to SoundGroup.DELETE,
+        tone(40, 0.3f) to PieceGroup.LETTERS,
+        tone(50, 0.4f) to PieceGroup.LETTERS,
+        tone(60, 0.5f) to PieceGroup.SPACE,
+        tone(30, 0.2f) to PieceGroup.LETTERS,
+        tone(70, 0.6f) to PieceGroup.DELETE,
     )
 
     @Test
@@ -77,8 +77,8 @@ class UserPacksTest {
 
     @Test
     fun `no letter sound, no pack`() {
-        assertNull(UserPacks.manifest("mine_1", "x", listOf(SoundGroup.SPACE, SoundGroup.ENTER)))
-        assertNull(UserPacks.write(root, "mine_1", "x", 48_000, listOf(tone(30, 0.3f) to SoundGroup.SPACE)))
+        assertNull(UserPacks.manifest("mine_1", "x", listOf(PieceGroup.SPACE, PieceGroup.ENTER)))
+        assertNull(UserPacks.write(root, "mine_1", "x", 48_000, listOf(tone(30, 0.3f) to PieceGroup.SPACE)))
         assertTrue(UserPacks.list(root).isEmpty())
     }
 
@@ -104,7 +104,7 @@ class UserPacksTest {
         assertEquals(48_000, rate)
         // Grouped in the order of the groups: the letters, then Space, then Delete.
         assertEquals(
-            listOf(SoundGroup.LETTERS, SoundGroup.LETTERS, SoundGroup.LETTERS, SoundGroup.SPACE, SoundGroup.DELETE),
+            listOf(PieceGroup.LETTERS, PieceGroup.LETTERS, PieceGroup.LETTERS, PieceGroup.SPACE, PieceGroup.DELETE),
             back.map { it.second },
         )
         assertEquals(pieces[3].first.size, back[2].first.size)

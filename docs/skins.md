@@ -94,17 +94,33 @@ space, delete, enter, function, release (key-up) and snap (the entrance animatio
 and the function keys play the letter sound when a pack has none of their own. Each press plays one take,
 never the same one twice in a row, a little higher or lower and louder or softer.
 
-Three optional keys came with the user's own sounds (#542), and are written only when not the default, so
-the built-in manifests are unchanged: `name` (the pack's name as the user typed it, at most 40
-characters), `in_turn` (true: the takes play in turn rather than at random) and, per kind, `pitch` (the
-kind's own playback rate, 0.5 to 2). The user's packs (`UserPacks`, files/my_sounds/mine_<n>/, out of
-Android backup) use all three: their letters play in turn, and the function keys play the letter takes
-at `pitch` 0.9.
+A "say the letter" pack also has an optional `letters` map (a letter, any case, to its own file): a letter
+key whose letter is there plays that file; every other key plays the pack's letter sound. Manifests without
+it read and write as before.
 
-The built-in packs are the eight synthesized profiles of #20 (the ninth, Phone click, stays the phone's
-own sound), rendered from code into the app's cache at
-first use (`BuiltInPacks`), so they add nothing to the APK. Until the skins' own packs are made, each skin
-has the closest built-in one:
+Three more optional keys came with the user's own sounds (#542): `name` (the pack's name as the user typed
+it, at most 40 characters), `in_turn` (true: the takes play in turn rather than at random) and, per kind,
+`pitch` (the kind's own playback rate, 0.5 to 2). The user's packs (`UserPacks`,
+files/my_sounds/mine_<n>/, out of Android backup) use all three: their letters play in turn, and the
+function keys play the letter takes at `pitch` 0.9. Like `letters`, each optional key is written only when
+not the default, so the built-in manifests are unchanged.
+
+The built-in packs (`SoundProfile`, listed in the settings under Mechanical, Materials, Fun and Voices):
+
+- **Synthesized** (`SoundSynth`, `MechanicalSounds`, `TypewriterSounds`, `MaterialSounds`, `FunSounds`):
+  the eight profiles of #20 and, from #529, Stone, Gold, Steel, Playing cards, Mahjong tiles, Pixel, Little
+  toots, Polite boops and Steam typewriter. They are rendered from code into the app's cache at first use
+  (`BuiltInPacks`), so they add nothing to the APK. A new profile goes at the end of the enum: the
+  synthesis seeds each take with the profile's ordinal.
+- **Recorded** by the owner (#529): Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter
+  (English and Russian) and Rude jokes. They ship in `app/src/main/assets/sound_packs/<id>/` in the pack
+  format (16-bit mono WAV at 48 kHz) and are copied into the cache at first use.
+  `tools/import_sound_pack.py` makes such a folder from a folder of cut takes.
+- **Rude jokes** has swear words: it is marked 18+ in the list, is never a skin's pack (`SoundChoice.forSkin`
+  refuses an adult pack) and plays only when the user picks it.
+
+Phone click stays the phone's own sound. Until the skins' own packs are made, each skin has the closest
+built-in one:
 
 | Skins | Pack |
 |---|---|
@@ -113,6 +129,10 @@ has the closest built-in one:
 | Industrial, Alien glyphs | Thock |
 | Sculpted rows, Smoked glass | Tactile |
 | Mint and chrome, Walnut and brass, Black chrome | Typewriter |
-| Pastel and Soap bubbles, the sweet skins, Hologram HUD, Laser, Teal jelly, Bio-membrane | Bubble pop |
-| Honeycomb light and dark, Crystal shards, Carved stone | Wooden block |
+| Pastel and Soap bubbles, the sweet skins, Hologram HUD, Teal jelly, Bio-membrane | Bubble pop |
+| Laser | Pixel |
+| Honeycomb light and dark, Crystal shards | Wooden block |
+| Carved stone | Stone |
 | Blueprint, Calligraphy, Parchment | Soft tap |
+| Piggy (#528, still to come) | Piggy |
+| Paws and backsides (#528, still to come) | Real toots |

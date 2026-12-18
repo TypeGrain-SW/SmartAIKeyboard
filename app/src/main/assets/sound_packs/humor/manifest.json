@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "id": "humor",
+  "gain": 1.0,
+  "sounds": {
+    "letter": {
+      "files": [
+        "letter_0.wav",
+        "letter_1.wav",
+        "letter_2.wav",
+        "letter_3.wav"
+      ],
+      "gain": 1.0
+    },
+    "space": {
+      "files": [
+        "space_0.wav",
+        "space_1.wav",
+        "space_2.wav",
+        "space_3.wav"
+      ],
+      "gain": 1.0
+    },
+    "delete": {
+      "files": [
+        "delete_0.wav",
+        "delete_1.wav",
+        "delete_2.wav"
+      ],
+      "gain": 1.0
+    },
+    "enter": {
+      "files": [
+        "enter_0.wav"
+      ],
+      "gain": 1.0
+    }
+  }
+}

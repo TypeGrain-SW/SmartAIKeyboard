@@ -49,11 +49,11 @@ class RecordingCleanupTest {
         val draft = SoundDraft.of(recording())
         assertEquals(false, draft.noPause)
         assertEquals(
-            listOf(SoundGroup.LETTERS, SoundGroup.LETTERS, SoundGroup.LETTERS, SoundGroup.SPACE, SoundGroup.ENTER, SoundGroup.DELETE),
+            listOf(PieceGroup.LETTERS, PieceGroup.LETTERS, PieceGroup.LETTERS, PieceGroup.SPACE, PieceGroup.ENTER, PieceGroup.DELETE),
             draft.pieces.map { it.group },
         )
         // Few sounds are all letters: the other keys play a letter's.
-        assertEquals(List(4) { SoundGroup.LETTERS }, SoundGroup.handOut(4))
+        assertEquals(List(4) { PieceGroup.LETTERS }, PieceGroup.handOut(4))
     }
 
     @Test
@@ -149,7 +149,7 @@ class RecordingCleanupTest {
         assertEquals(6, even.pieces.size) // 2 s at one sound per 300 ms
         val lengths = even.cuts.map { it.length }
         assertTrue(lengths.toString(), lengths.max() - lengths.min() <= 1)
-        assertEquals(SoundGroup.handOut(6), even.pieces.map { it.group })
+        assertEquals(PieceGroup.handOut(6), even.pieces.map { it.group })
     }
 
     @Test

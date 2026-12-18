@@ -172,18 +172,12 @@ class HebrewPrefixTest {
     fun `prefixed words left out of the dictionary (eval, #504)`() {
         val source = TestData.source("he")
         val prefixes = source.rules.wordPrefixes
-        val full = TestData.lexicon("he")
         val geometry = TestData.geometry("he")
         val letters = TestData.letterRows("he").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
-        fun prefixOf(word: String, lex: Lexicon): String? = prefixes.sortedByDescending { it.length }.firstOrNull { p ->
-            word.length - p.length >= AttachedPrefixes.MIN_STEM && word.startsWith(p) && lex.contains(word.substring(p.length))
-        }
-        val band = (EVAL_FROM until minOf(EVAL_TO, full.size)).map(full::word)
-            .filter { w -> w.length >= EVAL_MIN_LETTERS && w.all { it in letters } }
-        val rnd = Random(SEED)
-        val heldOut = band.filter { prefixOf(it, full) != null }.shuffled(rnd).take(EVAL_WORDS).toSet()
-        val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && full.contains(w.substring(it.length)) } }
-            .shuffled(rnd).take(EVAL_WORDS)
+        fun prefixOf(word: String, lex: Lexicon): String? = DictionaryEvalInputs.prefixOf(word, lex, prefixes)
+        // Shared with FrozenEval, which keeps these words out of the frozen split.
+        val rnd = Random(DictionaryEvalInputs.PREFIX_EVAL_SEED)
+        val (heldOut, plain) = DictionaryEvalInputs.hebrewPrefixEval(rnd).let { it.heldOut to it.plain }
         val misspellings = TestData.misspellings("he")
         val lex = source.open(LanguageEntry.WORDS)!!.use { Lexicon.load(it, misspellings.words + heldOut) }
         val corrector = Languages.buildCorrector(source.rules, lex, TestData.letterRows("he"), TestData.shiftKey("he"),
@@ -230,16 +224,10 @@ class HebrewPrefixTest {
     }
 
     private companion object {
-        const val SEED = 504
         /** Regression guard on a desktop JVM, as [CorrectorSpeedTest]. */
         const val MAX_MS = 250.0
         /** 2026-12-17: 2 of 840 held-out rare words became a form only a prefix reads. */
         const val MAX_RARE_INTO_PREFIXED_PCT = 1
-        /** The eval's words: ranks [EVAL_FROM] to [EVAL_TO] of the dictionary, [EVAL_MIN_LETTERS] letters or more. */
-        const val EVAL_FROM = 3000
-        const val EVAL_TO = 60_000
-        const val EVAL_MIN_LETTERS = 5
-        const val EVAL_WORDS = 1000
         /**
          * Regression guard: 2026-12-17, 21.2% of the prefixed typos fixed (2.9% before #504, when
          * only 9.3% had the word in the strip; 52.5% now).

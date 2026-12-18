@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.BuiltInPacks
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
+import com.github.dm17ryk.smartaikeyboard.sound.SoundGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -30,6 +31,8 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
         status.visibility = if (reason == null) View.GONE else View.VISIBLE
     }
 
+    // A letter of the page's language, for the previews: a "say the letter" pack speaks it.
+    val letter = ctx.getString(R.string.sound_try_letter_sample)
     val cards = mutableListOf<Pair<View, String>>()
     fun markChosen() {
         val chosen = prefs.choice
@@ -39,29 +42,42 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
     fun pick(id: String) {
         prefs.choice = id
         markChosen()
-        player.preview(KeySound.LETTER)
+        player.preview(KeySound.LETTER, letter)
         showStatus()
     }
-    cards += ctx.soundCard(ctx.getString(R.string.sound_follow_skin), followSkinLine(ctx, host.style)) { pick(SoundChoice.FOLLOW_SKIN) } to SoundChoice.FOLLOW_SKIN
-    // The user's own sounds (#542), next to Follow the skin; made on My sounds, below the cards.
-    UserPacks.list(UserPacks.root(ctx)).forEach { p ->
-        val name = p.name ?: ctx.getString(R.string.my_sounds_default_name)
-        cards += ctx.soundCard(name, ctx.getString(R.string.my_sounds_card_desc)) { pick(p.id) } to p.id
-    }
-    SoundProfile.entries.forEach { p ->
+    fun card(p: SoundProfile): View {
         val id = BuiltInPacks.id(p)
-        cards += ctx.soundCard(ctx.getString(p.title), ctx.getString(p.description)) { pick(id) } to id
+        return ctx.soundCard(soundTitle(ctx, p), ctx.getString(p.description)) { pick(id) }.also { cards += it to id }
     }
-    markChosen()
+    val follow = ctx.soundCard(ctx.getString(R.string.sound_follow_skin), followSkinLine(ctx, host.style)) { pick(SoundChoice.FOLLOW_SKIN) }
+    cards += follow to SoundChoice.FOLLOW_SKIN
+    // The user's own sounds (#542): never adult, so their names carry no mark.
+    val own = UserPacks.list(UserPacks.root(ctx)).map { p ->
+        val name = p.name ?: ctx.getString(R.string.my_sounds_default_name)
+        ctx.soundCard(name, ctx.getString(R.string.my_sounds_card_desc)) { pick(p.id) }.also { cards += it to p.id }
+    }
 
     addView(ctx.section(ctx.getString(R.string.sound_heading)))
-    addView(ctx.twoColumns(cards.map { it.first }))
+    // Follow the skin, None and the phone's click; then the user's own sounds and the way to make them
+    // (#542), near the top where they are found; then the packs under their headings (#529).
+    val byGroup = SoundProfile.entries.groupBy { it.group }
+    addView(ctx.twoColumns(listOf(follow) + byGroup[SoundGroup.BASIC].orEmpty().map(::card)))
+    if (own.isNotEmpty()) {
+        addView(ctx.subheading(ctx.getString(R.string.my_sounds_yours)))
+        addView(ctx.twoColumns(own))
+    }
     addView(
         ctx.navRow("🎙️", ctx.getString(R.string.my_sounds_title), ctx.getString(R.string.my_sounds_desc)) {
             host.open(SettingsPage.MY_SOUNDS)
         },
         navRowParams(ctx).apply { topMargin = ctx.dp(8) },
     )
+    SoundGroup.entries.forEach { group ->
+        val heading = group.heading ?: return@forEach
+        addView(ctx.subheading(ctx.getString(heading)))
+        addView(ctx.twoColumns(byGroup[group].orEmpty().map(::card)))
+    }
+    markChosen()
     addView(ctx.slider(ctx.getString(R.string.sound_volume), SoundPrefs.VOLUME_RANGE, prefs.volumePct, "%") {
         prefs.volumePct = it
         showStatus()
@@ -77,7 +93,7 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
         R.string.sound_try_letter to KeySound.LETTER, R.string.sound_try_space to KeySound.SPACE,
         R.string.sound_try_delete to KeySound.DELETE, R.string.sound_try_enter to KeySound.ENTER,
     )
-    addView(ctx.twoColumns(tries.map { (label, kind) -> ctx.button(ctx.getString(label)) { player.preview(kind); showStatus() } }))
+    addView(ctx.twoColumns(tries.map { (label, kind) -> ctx.button(ctx.getString(label)) { player.preview(kind, letter); showStatus() } }))
     addView(status)
     addView(ctx.note(ctx.getString(R.string.sound_try_keyboard)))
     showStatus()
@@ -89,6 +105,10 @@ private fun followSkinLine(ctx: Context, style: KeyboardStyle): String {
     val sound = SoundChoice.forSkin(skin.id)
     return ctx.getString(R.string.sound_follow_skin_now, ctx.getString(skin.name), ctx.getString(sound.title))
 }
+
+/** A sound's name in the list: an adult pack's carries a clear 18+ mark (#529). */
+internal fun soundTitle(ctx: Context, p: SoundProfile): String =
+    if (p.adult) ctx.getString(R.string.sound_adult_title, ctx.getString(p.title)) else ctx.getString(p.title)
 
 /** A card with a sound's name and what it sounds like; tapping it picks the sound. */
 private fun Context.soundCard(title: String, description: String, onPick: () -> Unit): View = column {
