@@ -9,7 +9,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.Style
  * [Tools.MAX_PINNED] are also pinned to the toolbar. There is no emoji button on the toolbar by default:
  * the keyboard has an emoji key. [ai] tools read the field's text; they are hidden in password fields
  * ([FieldPrivacy.offers]). All of them run on the phone. A tool with a [style] runs that Fix & style task at once, with no panel (#289).
- * [labelRes] and [descriptionRes], when set, are the translated label and content description.
+ * [labelRes] is the translated label; [descriptionRes], when set, a longer content description (else the label is read).
  */
 enum class Tool(
     val label: String,
@@ -20,9 +20,9 @@ enum class Tool(
     private val descriptionRes: Int = 0,
 ) {
     /** Fixes and styles on the on-device model (#133), which can also write the result in another language. */
-    STYLE("Fix & style", R.drawable.ic_tb_ai, ai = true),
+    STYLE("Fix & style", R.drawable.ic_tb_ai, ai = true, labelRes = R.string.tool_style),
     /** The Translate panel (#149): From and To, Type, Copy and Use. */
-    TRANSLATE("Translate", R.drawable.ic_tb_translate, ai = true),
+    TRANSLATE("Translate", R.drawable.ic_tb_translate, ai = true, labelRes = R.string.tool_translate),
     /** Fix errors of Fix & style in one tap (#289), on the selection or the whole field, in its own language. */
     FIX_ERRORS(
         "Fix errors", R.drawable.ic_tb_fix_errors, ai = true, style = Style.FIX,
@@ -33,22 +33,22 @@ enum class Tool(
         "Punctuation", R.drawable.ic_tb_punctuation, ai = true, style = Style.PUNCTUATION,
         labelRes = R.string.tool_punctuation, descriptionRes = R.string.tool_punctuation_desc,
     ),
-    CLIPBOARD("Clipboard", R.drawable.ic_tb_clipboard),
-    EDIT("Edit text", R.drawable.ic_tb_edit),
-    LANGUAGE("Next language", R.drawable.ic_tb_language),
-    EMOJI("Emoji", R.drawable.ic_tb_emoji),
-    SETTINGS("Settings", R.drawable.ic_tb_settings),
+    CLIPBOARD("Clipboard", R.drawable.ic_tb_clipboard, labelRes = R.string.tool_clipboard),
+    EDIT("Edit text", R.drawable.ic_tb_edit, labelRes = R.string.tool_edit),
+    LANGUAGE("Next language", R.drawable.ic_tb_language, labelRes = R.string.tool_language),
+    EMOJI("Emoji", R.drawable.ic_tb_emoji, labelRes = R.string.tool_emoji),
+    SETTINGS("Settings", R.drawable.ic_tb_settings, labelRes = R.string.tool_settings),
     /** Narrower keys at one side of the screen (#30); a second tap goes back to full width. */
-    ONE_HANDED("One-handed", R.drawable.ic_tb_one_hand),
+    ONE_HANDED("One-handed", R.drawable.ic_tb_one_hand, labelRes = R.string.tool_one_handed),
     /** A picture from the photo picker drawn with characters (#217); the picture never leaves the phone. */
-    PICTURE_ART("Picture to art", R.drawable.ic_tb_picture),
+    PICTURE_ART("Picture to art", R.drawable.ic_tb_picture, labelRes = R.string.tool_picture_art),
     /**
      * "Draw me a rose" (#217): the word typed before the cursor (or selected) picks an emoji, drawn as art.
      * It reads the field's text, and the on-device model may pick the emoji, so it is an [ai] tool.
      */
-    DRAW_ME("Draw me", R.drawable.ic_tb_draw, ai = true),
+    DRAW_ME("Draw me", R.drawable.ic_tb_draw, ai = true, labelRes = R.string.tool_draw_me),
     /** Incognito (#36): a switch, highlighted while on; nothing typed is learned or kept ([Incognito]). */
-    INCOGNITO("Incognito", R.drawable.ic_tb_incognito);
+    INCOGNITO("Incognito", R.drawable.ic_tb_incognito, labelRes = R.string.tool_incognito);
 
     /** Runs at once in one tap, without a panel (#289). */
     val oneTap: Boolean get() = style != null
@@ -57,7 +57,7 @@ enum class Tool(
     fun title(context: Context): String = if (labelRes != 0) context.getString(labelRes) else label
 
     /** What a screen reader says for its button. */
-    fun description(context: Context): String = if (descriptionRes != 0) context.getString(descriptionRes) else label
+    fun description(context: Context): String = if (descriptionRes != 0) context.getString(descriptionRes) else title(context)
 }
 
 /** Which tools are pinned to the toolbar, as saved in the preferences (pure, so it can be tested). */
