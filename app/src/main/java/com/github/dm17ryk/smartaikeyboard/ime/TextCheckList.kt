@@ -57,7 +57,23 @@ object TextCheckList {
      * replaces only text the check saw.
      */
     fun holds(field: RewriteEdit.Field, found: List<TextChecker.Finding>): Boolean =
-        found.all { RewriteEdit.holds(field, it.sentenceStart, it.sentence) }
+        found.all { RewriteEdit.holds(field, it.sentenceStart, it.sentence) && bounded(field, it) }
+
+    /**
+     * Whether the sentence of [f] is the same sentence in [field], not a part of a longer one: the text
+     * after it starts a new word (or the read ends), and the text before it ends a word. The sentence
+     * is saved without its trailing blank, so "We need the the" also fits inside "We need the theory".
+     */
+    private fun bounded(field: RewriteEdit.Field, f: TextChecker.Finding): Boolean {
+        val text = field.text
+        val from = f.sentenceStart - field.offset
+        val to = from + f.sentence.length
+        val before = text.getOrNull(from - 1)
+        val after = text.getOrNull(to)
+        val startOk = before == null || before.isWhitespace()
+        val endOk = after == null || after.isWhitespace() || f.sentence.lastOrNull()?.isWhitespace() == true
+        return startOk && endOk
+    }
 
     /**
      * The one edit that applies [found] (one undo step, #367): [field]'s text from the first of them to

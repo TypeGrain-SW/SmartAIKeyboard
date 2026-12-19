@@ -114,6 +114,18 @@ class TextCheckListTest {
         assertFalse(TextCheckList.holds(changed, listOf(space)))
     }
 
+    @Test
+    fun `a sentence saved without its blank does not fit inside a longer word`() {
+        // Checking "We need the the " saved the sentence "We need the the" (trailing blank trimmed).
+        val saved = finding("We need the the", 0, 12, "the ", "", RuleKind.REPEATED_WORD, null)
+        val unchanged = RewriteEdit.Field("We need the the ", "", "", OFFSET + 16, OFFSET + 16)
+        assertTrue(TextCheckList.holds(unchanged, listOf(saved)))
+        val longer = RewriteEdit.Field("We need the theory ", "", "", OFFSET + 19, OFFSET + 19)
+        assertFalse("\"the the\" is now the start of \"the theory\"", TextCheckList.holds(longer, listOf(saved)))
+        val glued = RewriteEdit.Field("xWe need the the ", "", "", OFFSET + 16, OFFSET + 16)
+        assertFalse("a letter now runs into its start", TextCheckList.holds(glued, listOf(saved)))
+    }
+
     private companion object {
         const val OFFSET = 6
     }
