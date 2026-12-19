@@ -563,6 +563,9 @@ class Corrector(
     /** The model that shapes suggestions now, if any. */
     private val habits: PersonalModel? get() = personal?.takeIf { usePersonal }
 
+    /** The phrases the user typed often (#140), offered before the shipped ones; none while [usePersonal] is off. */
+    fun learnedPhrases(): Phrases = habits?.learnedPhrases() ?: Phrases.EMPTY
+
     /**
      * Every exception to a correction veto goes through this check, including saved v1 fixes.
      * Dictionary membership belongs to this language's current lexicon, never to the saved count.
