@@ -537,6 +537,13 @@
     <string name="skin_bubble_pastel">Pastel bubbles</string>
     <string name="skin_bubble_soap">Soap bubbles</string>
     <string name="skin_bubble_sculpted">Sculpted rows</string>
+    <!-- Steampunk typewriter skins (#522): round metal-ringed keys. -->
+    <string name="skin_steam_walnut">Walnut typewriter</string>
+    <string name="skin_steam_walnut_description">Round brass-ringed keys with aged paper tops and serif letters on a walnut board.</string>
+    <string name="skin_steam_black_gold">Black lacquer and gold</string>
+    <string name="skin_steam_black_gold_description">Chrome-ringed keys with black glass tops on black lacquer in a gold frame. The space bar has a gold ring.</string>
+    <string name="skin_steam_rose_copper">Rose copper and leather</string>
+    <string name="skin_steam_rose_copper_description">Rose copper rings round black tops on black pebble leather, with pill-shaped wide keys.</string>
 
     <!-- The move to the new application id (#456): the old id's last version, the bridge, offers it; the new app takes it. values-ru and values-iw have them too -->
     <string name="move_title">Typegrain moves to its new name</string>

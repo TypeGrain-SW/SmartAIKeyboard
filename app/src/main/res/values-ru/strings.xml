@@ -443,6 +443,12 @@
     <string name="skin_bubble_pastel">Пастельные пузыри</string>
     <string name="skin_bubble_soap">Мыльные пузыри</string>
     <string name="skin_bubble_sculpted">Ступенчатые ряды</string>
+    <string name="skin_steam_walnut">Ореховая пишущая машинка</string>
+    <string name="skin_steam_walnut_description">Круглые клавиши в латунных кольцах, верх из старой бумаги и буквы с засечками на ореховой доске.</string>
+    <string name="skin_steam_black_gold">Чёрный лак и золото</string>
+    <string name="skin_steam_black_gold_description">Клавиши в хромовых кольцах с чёрным стеклом на чёрном лаке в золотой рамке. У пробела золотое кольцо.</string>
+    <string name="skin_steam_rose_copper">Розовая медь и кожа</string>
+    <string name="skin_steam_rose_copper_description">Кольца из розовой меди вокруг чёрного верха на чёрной зернистой коже, широкие клавиши в форме капсулы.</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>

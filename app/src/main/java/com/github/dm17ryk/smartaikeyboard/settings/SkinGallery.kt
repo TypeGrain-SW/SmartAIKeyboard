@@ -116,7 +116,8 @@ internal class SkinGallery(private val host: SettingsHost) {
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            contentDescription = label
+            skin.description?.let { addView(ctx.note(ctx.getString(it))) }
+            contentDescription = skin.description?.let { "$label. ${ctx.getString(it)}" } ?: label
             isSelected = chosen
             isFocusable = true
             setOnClickListener { pick(skin) }
