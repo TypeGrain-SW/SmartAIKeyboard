@@ -2224,6 +2224,8 @@ class LlmKeyboardService : InputMethodService() {
             return (modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 || (modes == 0 && allowsCorrection(info))
         }
 
+        override fun composingNotOurs() = this@LlmKeyboardService.composingNotOurs
+
         override fun finishWord() = shared.finishWord()
 
         override fun showChip(text: String?, description: String?) {

@@ -47,6 +47,8 @@ internal class TextCheckController(
         fun language(): String
         /** Whether sentences start with a capital here (the field asks for it and the user has it on). */
         fun capitals(): Boolean
+        /** Whether the editor reported composing text that is not the keyboard's: an edit would replace it, not the selection. */
+        fun composingNotOurs(): Boolean
         /** Ends the word being typed, so the field holds plain text. */
         fun finishWord()
         /** Shows the chip with [text], read as [description]; null takes it away. */
@@ -224,6 +226,13 @@ internal class TextCheckController(
      * stays where it was in the text. Then the check runs again on what the field holds now.
      */
     private fun apply(found: List<TextChecker.Finding>, what: String) {
+        // An editor that keeps composing text of its own would have commitText replace that, not the
+        // selection set here: nothing is written (as the undo's "composing" refusal does).
+        if (host.composingNotOurs()) {
+            DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to "composing")
+            clear()
+            return
+        }
         val ic = host.inputConnection
         val field = RewriteEdit.read(ic, host.selStart, host.selEnd, RewriteEdit.windowFor(WINDOW))
         val edit = field?.takeIf { TextCheckList.holds(it, found) }?.let { TextCheckList.edit(it, found) }

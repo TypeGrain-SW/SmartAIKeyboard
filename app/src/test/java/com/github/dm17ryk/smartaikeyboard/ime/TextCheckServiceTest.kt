@@ -6,6 +6,8 @@ import android.text.InputType
 import android.text.Selection
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -211,10 +213,46 @@ class TextCheckServiceTest {
         assertFalse(keyboard.toolbar.checkListShowing)
     }
 
+    @Test
+    fun `an editor that keeps composing text of its own gets no edit, and its text stays`() {
+        open(TEXT, editor = { ComposingIgnoringEditor(it) })
+        space()
+        waitForChip()
+        openList()
+        // The editor makes the first word its composing text by itself, and keeps it through finishComposingText.
+        field.onCreateInputConnection(EditorInfo()).setComposingRegion(0, 5)
+        service.onUpdateSelection(reportedStart, reportedEnd, reportedStart, reportedEnd, 0, 5)
+        idle()
+        rows().first { it.text == "Apply all" }.performClick()
+        settle()
+        assertEquals("nothing was written", TEXT, field.text.toString())
+    }
+
+    @Test
+    fun `an editor with no composing text of its own still gets the edit`() {
+        open(TEXT, editor = { ComposingIgnoringEditor(it) })
+        space()
+        waitForChip()
+        openList()
+        rows().first { it.text == "Apply all" }.performClick()
+        settle()
+        assertEquals(FIXED, field.text.toString())
+    }
+
+    /** An editor that ignores finishComposingText and setComposingRegion yet says yes to both (an app's editor). */
+    private class ComposingIgnoringEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun finishComposingText(): Boolean = true
+        override fun setComposingRegion(start: Int, end: Int): Boolean = true
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The keyboard moves to a field of [inputType] holding [text], the cursor at its end. */
-    private fun open(text: String, inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) {
+    private fun open(
+        text: String,
+        inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+        editor: (InputConnection) -> InputConnection = { it },
+    ) {
         field.setText(text)
         field.setSelection(text.length)
         reportedStart = text.length
@@ -226,7 +264,7 @@ class TextCheckServiceTest {
             initialSelStart = text.length
             initialSelEnd = text.length
         }
-        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
+        serviceField("mStartedInputConnection", editor(field.onCreateInputConnection(EditorInfo())))
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
