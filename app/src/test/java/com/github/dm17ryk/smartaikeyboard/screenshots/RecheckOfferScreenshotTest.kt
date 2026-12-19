@@ -1,8 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.screenshots
 
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView.Item
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,10 +35,9 @@ class RecheckOfferScreenshotTest {
             keyboard.toolbar.setTyping(true)
             val strip = keyboard.strip as SuggestionStripView
             val empty = Item("", "")
-            val offer = Item(fix, label = "$earlier → $fix", fixes = earlier)
+            val offer = Item(fix, label = recheckOfferLabel(earlier, fix), fixes = earlier)
             strip.show(listOf(empty, offer, empty))
             idle()
-            assertEquals(fix, offer.text)
             capture(keyboard.window, "keyboard/recheck_offer/$name")
         }
     }

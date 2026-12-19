@@ -26,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EditPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
@@ -2648,7 +2649,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun renderRecheckOffer(earlier: String, fix: String) {
         val empty = SuggestionStripView.Item("", "")
         val item = SuggestionStripView.Item(
-            fix, label = "$earlier → $fix", fixes = earlier,
+            fix, label = recheckOfferLabel(earlier, fix), fixes = earlier,
             description = getString(R.string.recheck_offer_description, earlier, fix),
         )
         strip?.showEmoji(null)

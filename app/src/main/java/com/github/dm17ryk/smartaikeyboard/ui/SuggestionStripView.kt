@@ -214,3 +214,19 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         const val STATUS = 0xFF9E9E9E.toInt()
     }
 }
+
+/**
+ * The strip's label for a re-check offer (#495): the arrow goes from [earlier] to [fix]. The slot's text
+ * runs right to left when it starts with a right-to-left letter (the text view's default: first strong
+ * character), then [earlier] is on the right, and an arrow glyph is not mirrored: it must point left.
+ */
+fun recheckOfferLabel(earlier: String, fix: String): String {
+    val rtl = earlier.firstNotNullOfOrNull {
+        when (Character.getDirectionality(it)) {
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> false
+            else -> null
+        }
+    } ?: false
+    return "$earlier ${if (rtl) '←' else '→'} $fix"
+}
