@@ -8,6 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -161,7 +162,7 @@ class NewYearOverlay(
         private set
 
     /** The badges' own copies of the keys' icons, by the icon they copy. */
-    private val copies = HashMap<Drawable, Drawable>()
+    private val copies = HashMap<Drawable, Drawable?>()
     private val badgeAt = FloatArray(3)
 
     override fun draw(canvas: Canvas) {
@@ -182,10 +183,23 @@ class NewYearOverlay(
         for (k in found) {
             if (!k.cap.showsPicture) continue
             NewYearGeometry.badge(k.box, density, badgeAt)
-            val icon = (k.view as? ImageView)?.drawable?.let { src -> copies.getOrPut(src) { src.constantState?.newDrawable()?.mutate() ?: src } }
-            val text = if (icon == null) (k.view as? TextView)?.text?.toString() else null
+            val src = (k.view as? ImageView)?.drawable
+            val icon = src?.let { copies.getOrPut(it) { copyOf(it) } }
+            val text = if (src == null) (k.view as? TextView)?.text?.toString() else null
             art.badge(canvas, badgeAt[0], badgeAt[1], badgeAt[2], icon, text, typeface())
         }
+    }
+
+    /**
+     * A badge's own copy of a key's icon [src]: the badge tints it, sizes it and draws it opaque, which must
+     * never touch the key's icon (hidden under the picture). A wrapper with no copy of its own (a larger
+     * keyboard's scaled icon) is copied through the icon it wraps. Null when there is no copy to be had: the
+     * badge then shows no icon rather than the key's own.
+     */
+    private fun copyOf(src: Drawable): Drawable? {
+        var d: Drawable = src
+        while (d.constantState == null) d = (d as? DrawableWrapper)?.drawable ?: return null
+        return d.constantState?.newDrawable()?.mutate()
     }
 
     private fun cells(): FloatArray {

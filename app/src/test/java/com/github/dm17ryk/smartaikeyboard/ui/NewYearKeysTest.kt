@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -25,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins535
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +84,23 @@ class NewYearKeysTest {
     }
 
     @Test
+    fun `a badge never changes the key's own scaled icon`() {
+        // Keys taller than 100% draw their icons scaled (#386): a wrapper the badge must not paint through.
+        val root = build(Skins535.RED_GOLD, KeyboardStyle(entrance = false, showHints = false, heightPct = 130))
+        val icons = views(root).filterIsInstance<ImageButton>().filter { (it.background as? KeycapDrawable)?.showsPicture == true }
+        assertTrue("the icons are scaled", icons.isNotEmpty() && icons.all { it.drawable is ScaledIcon })
+        val before = icons.map { Triple(it.drawable, it.drawable.alpha, Rect(it.drawable.bounds)) }
+        repeat(2) { root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888))) }
+        icons.zip(before).forEach { (b, was) ->
+            val role = (b.background as KeycapDrawable).newYearRole
+            assertSame("$role keeps its icon", was.first, b.drawable)
+            assertEquals("$role icon stays hidden", 0, b.imageAlpha)
+            assertEquals("$role icon's alpha", was.second, b.drawable.alpha)
+            assertEquals("$role icon's bounds", was.third, b.drawable.bounds)
+        }
+    }
+
+    @Test
     fun `other skins draw no New Year pictures`() {
         val root = build(null)
         assertNull(root.foreground)
@@ -89,12 +108,11 @@ class NewYearKeysTest {
     }
 
     /** The English letters drawn in [skin] (the plain keyboard for null), laid out. */
-    private fun build(skin: Skin?): ViewGroup {
+    private fun build(skin: Skin?, plain: KeyboardStyle = KeyboardStyle(entrance = false, showHints = false)): ViewGroup {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
         val keyboard = DynamicKeyboardView(activity) { }
-        val plain = KeyboardStyle(entrance = false, showHints = false)
         keyboard.style = if (skin == null) plain else plain.withSkin(skin)
         keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
         keyboard.pauseLights()

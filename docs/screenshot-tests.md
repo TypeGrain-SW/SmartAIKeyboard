@@ -80,6 +80,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: the six New Year skins (#535) with the emoji and clipboard panels open, the deck's snowflakes and fir branch under them, `keyboard/skins/phone_newyear_<variant>_emoji`, `_clipboard` (their letters, digits and symbols pages are in the rows for every skin) | phone | dark |
 | Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
 | Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
+| Settings: Keys & look's Skins cards scrolled to the New Year cards, Red and gold worn, so their previews show the real letter colours (#535), `settings/keys_skins_newyear/` | phone | light, dark, right to left |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
