@@ -21,12 +21,18 @@ data class HyphenParticles(val suffixes: List<String>, val prefixes: List<String
  * (31756). Words the dictionary does not list are never produced, with one exception: a particle
  * ([HyphenParticles]) on a base the dictionary writes with two particles ("чьего-нибудь" and
  * "чьего-либо" make "чьего" a base, so "чьегото" becomes "чьего-то"), and only when the input is not
- * itself a common word.
+ * itself a common word. Letters that are also a far more common word with one stray key ("ahere":
+ * "here") are not put back on their own ([isStrayLetter], #586).
  *
  * Stammered words ("н-нет", "w-will", "красное-красное") are never put together from their letters.
  * [rules] null: the language gets no hyphens back (Hebrew has no maqaf for now); nothing is found.
+ * [strayLetterGap]: see [isStrayLetter].
  */
-internal class Hyphens(private val lexicon: Lexicon, rules: HyphenParticles?) {
+internal class Hyphens(
+    private val lexicon: Lexicon,
+    rules: HyphenParticles?,
+    private val strayLetterGap: Double = Corrector.Config().let { it.alpha * (it.extraCost - it.hyphenMissCost) },
+) {
 
     /** False for a language whose hyphens are not put back. */
     val enabled: Boolean = rules != null
@@ -45,12 +51,16 @@ internal class Hyphens(private val lexicon: Lexicon, rules: HyphenParticles?) {
 
     init {
         val particleCount = HashMap<String, Int>()
+        // Letters a stray-key reading took from their most frequent hyphenated word: no rarer one stands in.
+        val stray = HashSet<String>()
         // Ids are frequency ranks, so the first word met for some letters is the most frequent one.
         for (id in 0 until if (enabled) lexicon.size else 0) {
             val word = lexicon.word(id)
             val parts = partsOf(word) ?: continue
             val letters = parts.joinToString("")
-            if (letters.length >= MIN_LETTERS && isPreferred(word)) byLetters.putIfAbsent(letters, word)
+            if (letters.length >= MIN_LETTERS && isPreferred(word) && letters !in byLetters && letters !in stray) {
+                if (isStrayLetter(word, parts, letters)) stray += letters else byLetters[letters] = word
+            }
             if (parts.size != 2) continue
             val (first, second) = parts
             if (second in particles.suffixes && isBase(first)) particleCount.merge(first, 1, Int::plus)
@@ -133,6 +143,31 @@ internal class Hyphens(private val lexicon: Lexicon, rules: HyphenParticles?) {
         val hyphenated = lexicon.logProb(word) ?: return false
         val joined = lexicon.logProb(word.replace("-", "")) ?: return true
         return hyphenated - joined >= PREFERRED_MARGIN
+    }
+
+    /**
+     * Whether the [letters] of the hyphenated [word] read better as another dictionary word with one
+     * stray key (#586): a part of one letter whose removal leaves a word ("ahere" is "a-here", 25 in
+     * the subtitles, but also "here", 3138591, with an "a" pressed first; "ican" is "i-can" or "i
+     * can"). That reading wins when the other word is more common than [word] by more than
+     * [strayLetterGap] (log): the corrector's price of an extra letter with no neighbouring key to
+     * explain it over that of a hyphen left out, 164 times at the usual costs. Then [word] is not put
+     * back on its own, ahead of everything else: it is one candidate among the others (the search
+     * finds it at [Corrector.Config.hyphenMissCost]), scored as usual. "t-shirt" (5219, "shirt"
+     * 30183) and "в-третьих" (380, "третьих" 201) still are. The word pair data split hyphenated
+     * words into their parts, so this is judged without the word before. Letters the dictionary has
+     * as a word of their own ("xray") are judged as that word ([Corrector]'s real-word bar), not as
+     * a typo of another, so the word for them stays.
+     */
+    private fun isStrayLetter(word: String, parts: List<String>, letters: String): Boolean {
+        if (lexicon.contains(letters)) return false
+        val wordLogProb = lexicon.logProb(word) ?: return false
+        return parts.indices.any { i ->
+            if (parts[i].length != 1) return@any false
+            val rest = parts.filterIndexed { j, _ -> j != i }
+            val restLogProb = lexicon.logProb(rest.joinToString("")) ?: lexicon.logProb(rest.joinToString("-"))
+            restLogProb != null && restLogProb - wordLogProb > strayLetterGap
+        }
     }
 
     private fun isBase(word: String) = word.length >= MIN_BASE && lexicon.contains(word)

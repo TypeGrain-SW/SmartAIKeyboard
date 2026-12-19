@@ -1199,9 +1199,13 @@ class CorrectorTest {
 
     @Test
     fun `endings are joined with the letter written as at the end of a word`() {
-        assertEquals("מלך", Inflections.join("מלכ", ""))
-        assertEquals("מלכים", Inflections.join("מלך", "ים"))
-        assertEquals("хризантема", Inflections.join("хризантем", "а"))
+        val hebrew = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("he").finalForms)
+        assertEquals("מלך", hebrew.join("מלכ", ""))
+        assertEquals("מלכים", hebrew.join("מלך", "ים"))
+        val russian = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("ru").finalForms)
+        assertEquals("хризантема", russian.join("хризантем", "а"))
+        // A language without final forms joins its letters as they are.
+        assertEquals("מלכ", Inflections(Lexicon.build(emptyMap())).join("מלכ", ""))
     }
 
     // ------------------------------------------------------------ space errors

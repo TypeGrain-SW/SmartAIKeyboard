@@ -51,6 +51,9 @@ class HyphenSimTest {
         assertEquals("he wore a t-shirt", typed("en", "he wore a tshirt"))
         assertEquals("send me an email", typed("en", "send me an email"))
         assertEquals("the car broke down", typed("en", "the car broke down"))
+        // #586: a stray "a" before a word at a sentence start is no hyphenated "a-here".
+        val ahere = typed("en", "Ahere it is")
+        assertTrue(ahere, !ahere.contains('-'))
     }
 
     /**

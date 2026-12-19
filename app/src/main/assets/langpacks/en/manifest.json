@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "kind": "language",
+  "id": "en",
+  "version": 0,
+  "name": "English",
+  "englishName": "English",
+  "script": "Latn",
+  "rtl": false
+}

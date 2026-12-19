@@ -604,19 +604,18 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         fun pickSkipped(typed: String, picked: String): String? =
             SKIP_COMPLETION.takeIf { PersonalModel.isCompletion(typed.lowercase(), picked.lowercase()) }
 
+        /** The marks written inside a word ([AutocorrectSession.WORD_MARKS]), escaped for a regex character class. */
+        private val MARKS = AutocorrectSession.WORD_MARKS.map { "\\x{" + Integer.toHexString(it.code) + "}" }.joinToString("")
+
         /**
          * Letters and the marks inside words (geresh, stress mark, dagesh); an apostrophe splits
          * words, as it does while typing ("it's" = "it" + "s").
          */
-        private val WORD = Regex("[\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+")
+        private val WORD = Regex("[\\p{L}\\p{M}$MARKS]+")
         /** A word of several parts joined by hyphens or apostrophes ("кто-то", "don't"). */
-        private val COMPOUND = Regex(
-            "[\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+(?:[-'’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)+",
-        )
+        private val COMPOUND = Regex("[\\p{L}\\p{M}$MARKS]+(?:[-'’][\\p{L}\\p{M}$MARKS]+)+")
         /** A word (group 1) and what follows it after apostrophes, which typing does not journal. */
-        private val JOURNALED = Regex(
-            "([\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)(?:['’][\\p{L}\\p{M}${AutocorrectSession.HEBREW_MARKS}]+)*",
-        )
+        private val JOURNALED = Regex("([\\p{L}\\p{M}$MARKS]+)(?:['’][\\p{L}\\p{M}$MARKS]+)*")
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
 

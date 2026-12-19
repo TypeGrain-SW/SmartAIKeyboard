@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "kind": "language",
+  "id": "he",
+  "version": 0,
+  "name": "עברית",
+  "englishName": "Hebrew",
+  "script": "Hebr",
+  "rtl": true,
+  "rules": {
+    "wordPrefixes": [
+      "ו", "ה", "ב", "כ", "ל", "מ", "ש",
+      "וה", "וב", "וכ", "ול", "ומ", "וש", "שה", "שב", "שכ", "של", "שמ", "כש", "מה",
+      "וכש", "ושה", "כשה", "ומה", "ושב", "ושל"
+    ],
+    "nonFinalLetters": "כמנפצ",
+    "hyphenParticles": null,
+    "finalForms": { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" },
+    "wordMarks": "׳״"
+  }
+}
