@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.content.Context
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -78,32 +79,7 @@ internal class SkinGallery(private val host: SettingsHost) {
 
     /** A card: the skin's keys on its deck, then its name. */
     private fun card(skin: Skin, s: KeyboardStyle): View {
-        val look = s.withSkin(skin)
-        val t = look.theme
-        val density = ctx.resources.displayMetrics.density
-        val keys = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(6), ctx.dp(8), ctx.dp(6), ctx.dp(8))
-            background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
-                ?: android.graphics.drawable.ColorDrawable(t.deck)
-            // The keys are only a sample: the card's description speaks for them.
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
-        val face = LegendTypefaces.get(ctx, look.font, look.legendWeight, look.legendItalic)
-        fun key(label: String, palette: KeyPalette, role: KeyRole, weight: Float) = TextView(ctx).apply {
-            text = if (look.uppercaseLegends) label.uppercase(Locale.ROOT) else label
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            typeface = face
-            setTextColor(palette.legend)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            background = look.keycap(palette, density, role, label.hashCode())
-            isClickable = false
-            keys.addView(this, LinearLayout.LayoutParams(0, ctx.dp(42), weight).apply { setMargins(ctx.dp(2), 0, ctx.dp(2), 0) })
-        }
-        for (letter in SAMPLE) key(letter, t.letter, KeyRole.LETTER, 1f)
-        key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
+        val keys = ctx.skinSample(skin, s.withSkin(skin))
         val chosen = s.wears(skin)
         val label = ctx.getString(skin.name)
         return ctx.column {
@@ -151,8 +127,40 @@ internal class SkinGallery(private val host: SettingsHost) {
         onStyle(host.style)
     }
 
-    private companion object {
-        /** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
-        val SAMPLE = listOf("a", "ж", "א")
+}
+
+/** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
+private val SKIN_SAMPLE = listOf("a", "ж", "א")
+
+/**
+ * A few keys of [skin] drawn by the keyboard's own keycaps on its deck, in [look] (a style wearing the
+ * skin): a Latin, a Cyrillic and a Hebrew letter and Enter. Only a sample: hidden from accessibility, the
+ * view it is part of speaks for it. A skin card's picture, and an announcement's (#181).
+ */
+internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
+    val t = look.theme
+    val density = resources.displayMetrics.density
+    val keys = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+        background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
+            ?: android.graphics.drawable.ColorDrawable(t.deck)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
+    val face = LegendTypefaces.get(this, look.font, look.legendWeight, look.legendItalic)
+    fun key(label: String, palette: KeyPalette, role: KeyRole, weight: Float) = TextView(this).apply {
+        text = if (look.uppercaseLegends) label.uppercase(Locale.ROOT) else label
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        typeface = face
+        setTextColor(palette.legend)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        background = look.keycap(palette, density, role, label.hashCode())
+        isClickable = false
+        keys.addView(this, LinearLayout.LayoutParams(0, dp(42), weight).apply { setMargins(dp(2), 0, dp(2), 0) })
+    }
+    for (letter in SKIN_SAMPLE) key(letter, t.letter, KeyRole.LETTER, 1f)
+    key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
+    return keys
 }
