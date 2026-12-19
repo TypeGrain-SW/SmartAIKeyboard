@@ -143,6 +143,9 @@ object WordFree {
                 slipFields(text("typed"), text("committed"))
             // A suggestion picked for the word being typed, or for the word the cursor was put in (#385).
             "pick", "cursor_pick" -> editFields(text("typed"), text("picked")) + slipFields(text("typed"), text("picked"))
+            // The word before the last one read again with the word after it (#495): changed or offered.
+            "recheck" -> editFields(text("typed"), text("committed")) +
+                if (fields["made"] == true) slipFields(text("typed"), text("committed")) else emptyList()
             "merge" -> (fields["parts"] as? List<*>).let { parts ->
                 // The parts' lengths: which corrections of the parts the merged word replaces.
                 listOfNotNull(parts?.takeIf { p -> p.all { it is String } }?.let { p -> "lens" to p.map { (it as String).length } }) +

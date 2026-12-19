@@ -155,6 +155,13 @@ enum class LegendFont(
     /** Whether letters of [script] show in this font or, letter by letter, in its [fallback]: never as a box. */
     fun covers(script: Script): Boolean = drawsItself(script) || fallback.covers(script)
 
+    /**
+     * The font of the keys that type neither a letter nor a digit, when this font's own symbols cannot be read
+     * on a key (#593): Marck Script draws them as hairlines and its © and ® as swirls, so its symbols take the
+     * serif it falls back to. Null for every other font, which draws its own.
+     */
+    val symbolFont: LegendFont? get() = if (this == MARCK_SCRIPT) SERIF else null
+
     companion object {
         fun byName(name: String?): LegendFont = entries.firstOrNull { it.name == name } ?: SANS
 

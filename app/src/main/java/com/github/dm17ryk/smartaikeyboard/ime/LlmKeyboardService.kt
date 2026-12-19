@@ -26,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EditPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
@@ -1761,7 +1762,9 @@ class LlmKeyboardService : InputMethodService() {
         // Or the emoticon or emoji offered for a swap (#288): the offer follows the text before the cursor.
         // And the word the cursor was put in or next to gets its candidates (#385).
         val cursorWordChanged = !composing && noteCursorWord(userMoved, newSelStart, newSelEnd)
-        if (!composing && (swapOffer != null || cursorWordChanged)) showSuggestions("")
+        // The fix offered for the word before the last one ends with the move (#495).
+        val recheckEnded = recheckShown && session.recheckOffered == null
+        if (!composing && (swapOffer != null || cursorWordChanged || recheckEnded)) showSuggestions("")
     }
 
     /**
@@ -2590,7 +2593,10 @@ class LlmKeyboardService : InputMethodService() {
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
         // Candidates already shown for it stay in view while they are worked out again.
         val keepCursorWord = atCursor != null && cursorWordWasShown
-        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord)))
+        // A fix for the word before the last one (#495), right after that word is finished.
+        val recheck = session.recheckOffered?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
+        recheckShown = false
+        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord && recheck == null)))
         val corrector = if (session.correctionEnabled) currentCorrector() else null
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
@@ -2604,6 +2610,7 @@ class LlmKeyboardService : InputMethodService() {
                 loggedStrip = null
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
+            recheck != null -> renderRecheckOffer(recheck.first, recheck.second)
             corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
             else -> {
                 // Read the editor on the main thread.
@@ -2629,6 +2636,41 @@ class LlmKeyboardService : InputMethodService() {
                 }
             }
         }
+    }
+
+    /** The strip shows the fix offered for the word before the last one ([AutocorrectSession.recheckOffered]). */
+    private var recheckShown = false
+
+    /**
+     * The fix offered for [earlier], the word before the last one (#495): [fix] in the middle slot, shown
+     * as the change it makes; a tap puts it in ([pickRecheck]). The session logged the offer.
+     */
+    private fun renderRecheckOffer(earlier: String, fix: String) {
+        val empty = SuggestionStripView.Item("", "")
+        val item = SuggestionStripView.Item(
+            fix, label = recheckOfferLabel(earlier, fix), fixes = earlier,
+            description = getString(R.string.recheck_offer_description, earlier, fix),
+        )
+        strip?.showEmoji(null)
+        strip?.show(listOf(empty, item, empty))
+        suggestionsWord = ""
+        recheckShown = true
+        loggedStrip = null
+    }
+
+    /** The fix offered for the word before the last one was tapped: it takes that word's place (#495). */
+    private fun pickRecheck() {
+        val ic = connection ?: return
+        lastSpaceAt = 0L
+        // Read live: text selected since the last selection report would be replaced by the fix too, so the
+        // cursor has moved and the offer is gone (the session checks it again, for its own callers).
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            session.onCursorMoved()
+            showSuggestions(session.currentWord)
+            return
+        }
+        sessionEdit(ic) { session.takeRecheckOffer() }
+        showSuggestions(session.currentWord)
     }
 
     /**
@@ -2803,6 +2845,7 @@ class LlmKeyboardService : InputMethodService() {
         if (suggestionsWord != typed) return
         if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
+        if (item.fixes != null) return pickRecheck()
         if (item.emoji) {
             // The emoji takes the code's place, colon included; it counts as used, like a tap in the panel.
             val ic = connection ?: return
@@ -2870,6 +2913,7 @@ class LlmKeyboardService : InputMethodService() {
         (panel.parent as? android.view.ViewGroup)?.removeView(panel)
         dyn.finishEntrance() // the keys leave now: no snaps or switch plate left behind the panel
         container.removeAllViews()
+        dyn.drawBehindPanel(container) // the current skin's deck, which the emoji and clipboard panels show (#593)
         val fallback = (EMOJI_PANEL_DP * resources.displayMetrics.density).toInt()
         panelAreaPx = if (height > 0) height else fallback
         artTallerApplied = false
@@ -3740,6 +3784,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun deleteBefore(count: Int) { connection?.deleteSurroundingText(count, 0) }
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
+        override fun hasSelection(): Boolean = !connection?.getSelectedText(0).isNullOrEmpty()
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known
