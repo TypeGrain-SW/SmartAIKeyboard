@@ -435,7 +435,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
-                tool in switchedOn -> "${tool.label}, on"
+                tool in switchedOn -> context.getString(R.string.tool_switched_on_desc, tool.title(context))
                 // A one-tap tool is highlighted while it runs (#289): a second tap stops it.
                 tool == active && tool.oneTap -> context.getString(R.string.quick_fix_running_button_desc, tool.description(context))
                 else -> tool.description(context)

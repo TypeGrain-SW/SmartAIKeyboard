@@ -109,8 +109,26 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float)
          * The colors [look] paints at [density], rendered: its darkest, middle and lightest, leaving out the
          * [SPARSE] share of pixels at each end (a starry deck's few bright dots, a grid's hairlines). A color
          * readable on all three reads on 80% of the deck and more, textures, glow and frame fill included.
+         * Rendering and sorting the sample is slow for the main thread, and both panels ask again on every
+         * restyle, so each [look] and [density] is worked out once and kept ([GROUNDS_KEPT] of them).
          */
         fun grounds(look: DeckLook, density: Float): List<Int> {
+            val key = look to density
+            synchronized(groundsCache) { groundsCache[key] }?.let { return it }
+            val result = sampleGrounds(look, density)
+            synchronized(groundsCache) { groundsCache[key] = result }
+            return result
+        }
+
+        /** How many decks' [grounds] are kept: a skin or two, at a density or two. */
+        private const val GROUNDS_KEPT = 8
+
+        /** The last [GROUNDS_KEPT] decks' [grounds], least recently used first. */
+        private val groundsCache = object : LinkedHashMap<Pair<DeckLook, Float>, List<Int>>(GROUNDS_KEPT, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<DeckLook, Float>, List<Int>>) = size > GROUNDS_KEPT
+        }
+
+        private fun sampleGrounds(look: DeckLook, density: Float): List<Int> {
             val fill = look.frame?.fill?.takeIf { it ushr 24 != 0 }
             val px = DeckTextures.render(look, SAMPLE_W, SAMPLE_H, density)
                 .map { p -> fill?.let { ThemeColors.mix(p, it, (it ushr 24) / 255f) } ?: (p or OPAQUE) }

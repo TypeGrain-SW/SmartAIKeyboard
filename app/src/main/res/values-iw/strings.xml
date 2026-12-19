@@ -48,11 +48,41 @@
     <string name="tools_pinned_left_out">הכלי „%1$s” מוצמד, אבל החלון הזה צר מכדי להציג אותו בסרגל הכלים, ולכן הוא כאן, ב„כל הכלים”.</string>
     <string name="tools_tile_left_out">%1$s, מוצמד; החלון צר מכדי להציג אותו בסרגל הכלים</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24) -->
+    <string name="toolbar_buttons_title">לחצני סרגל הכלים</string>
+    <string name="toolbar_buttons_desc">אילו כלים מופיעים בסרגל שמעל המקשים, ובאיזה סדר</string>
+    <string name="toolbar_buttons_intro">בחרו את הכלים לסרגל שמעל המקשים וסדרו אותם. כשהכלים מקובצים, הם מופיעים בהקשה על לחצן הרשת. כל הכלים נשארים גם בחלונית הכלים, ושם אפשר גם להצמיד כלי או להסיר אותו בנגיעה ארוכה.</string>
+    <string name="toolbar_buttons_on_bar">בסרגל: %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_off_bar">רק בחלונית הכלים</string>
+    <string name="toolbar_buttons_none">אין כלים בסרגל. הפעילו כלי למטה.</string>
+    <string name="toolbar_buttons_summary_none">אין כלים בסרגל</string>
+    <string name="toolbar_buttons_full">הסרגל מלא: יש בו מקום לעד %1$d כלים. כדי להוסיף כלי אחר, כבו אחד למעלה.</string>
+    <string name="toolbar_buttons_full_tried">הסרגל מלא, ולכן %1$s לא נוסף. כבו קודם כלי אחד למעלה.</string>
+    <string name="toolbar_buttons_narrow">בחלון צר מוצגים רק הכלים שנכנסים; השאר נשארים בחלונית הכלים.</string>
+    <string name="toolbar_buttons_reset">איפוס לברירת המחדל</string>
+    <string name="toolbar_buttons_reset_done">בסרגל שוב כלי ברירת המחדל.</string>
+    <string name="toolbar_buttons_move_up">הזזה למעלה</string>
+    <string name="toolbar_buttons_move_down">הזזה למטה</string>
+    <string name="toolbar_buttons_state_on">בסרגל, %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_state_off">לא בסרגל</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
     <string name="tool_fix_errors_desc">תיקון שגיאות בטקסט</string>
     <string name="tool_punctuation">פיסוק</string>
     <string name="tool_punctuation_desc">תיקון הפיסוק</string>
+    <string name="tool_style">סגנון</string>
+    <string name="tool_translate">תרגום</string>
+    <string name="tool_clipboard">לוח העתקה</string>
+    <string name="tool_edit">עריכת טקסט</string>
+    <string name="tool_language">השפה הבאה</string>
+    <string name="tool_emoji">אמוג׳י</string>
+    <string name="tool_settings">הגדרות</string>
+    <string name="tool_one_handed">יד אחת</string>
+    <string name="tool_picture_art">תמונה לאמנות</string>
+    <string name="tool_draw_me">ציירו אותי</string>
+    <string name="tool_incognito">אנונימי</string>
+    <string name="tool_switched_on_desc">%1$s, פועל</string>
     <string name="quick_fix_running">מתקן… ✕</string>
     <string name="quick_fix_running_fix_desc">מתקן שגיאות. הקישו כדי לעצור</string>
     <string name="quick_fix_running_punctuation_desc">מתקן את הפיסוק. הקישו כדי לעצור</string>

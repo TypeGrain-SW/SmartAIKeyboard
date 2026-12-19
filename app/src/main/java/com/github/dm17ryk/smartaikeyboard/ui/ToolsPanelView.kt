@@ -123,7 +123,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         val on = tool in pinned
         val hidden = on && tool in leftOut
         contentDescription = when {
-            switched -> "${tool.label}, on"
+            switched -> context.getString(R.string.tool_switched_on_desc, tool.title(context))
             hidden -> context.getString(R.string.tools_tile_left_out, tool.description(context))
             else -> tool.description(context)
         }
