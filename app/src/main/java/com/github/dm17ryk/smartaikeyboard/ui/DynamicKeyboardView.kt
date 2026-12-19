@@ -423,10 +423,11 @@ class DynamicKeyboardView(
 
     /**
      * Opens the lens over the key a screen reader names [label] (a letter as it types, or Shift, Delete,
-     * Space, Enter), still, for the screenshot tests (#401); false without a lens key or such a key.
+     * Space, Enter), still, for the screenshot tests (#401), as held from the lens key or from [heldFrom]
+     * (the toolbar's Lens button); false without either or without such a key.
      */
-    fun showLensOver(label: String): Boolean {
-        val key = lensKeyView ?: return false
+    fun showLensOver(label: String, heldFrom: View? = null): Boolean {
+        val key = heldFrom ?: lensKeyView ?: return false
         return lens.showOver({ it.label() == label }, key)
     }
 
@@ -651,6 +652,7 @@ class DynamicKeyboardView(
         val weighted = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
             leftMargin = halfGap; rightMargin = halfGap
         }
+        // The pad's function keys can be picked with the lens too (#401), each as its tap.
         when (k.special) {
             PAD_DELETE -> addDeleteColumn(row, halfGap)
             PAD_ENTER -> {
@@ -659,6 +661,9 @@ class DynamicKeyboardView(
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.ENTER)) }
                 }
                 row.addView(b, weighted); specialIconButtons[SpecialKey.ENTER] = b
+                lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_enter) }) {
+                    onKey(KeyEvent(special = SpecialKey.ENTER))
+                }
             }
             PAD_SPACE -> {
                 val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
@@ -667,11 +672,16 @@ class DynamicKeyboardView(
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                 }
                 row.addView(b, weighted)
+                lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_space) }) {
+                    onKey(KeyEvent(special = SpecialKey.SPACE))
+                }
             }
             PAD_ABC -> {
-                val b = textFunctionButton(SpecialKey.MODE_ALPHA, k.label.ifEmpty { "ABC" })
+                val label = k.label.ifEmpty { "ABC" }
+                val b = textFunctionButton(SpecialKey.MODE_ALPHA, label)
                 b.setOnClickListener { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
                 row.addView(b, weighted); specialTextButtons[SpecialKey.MODE_ALPHA] = b
+                lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
             }
             else -> {
                 val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i)

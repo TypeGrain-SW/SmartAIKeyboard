@@ -9,10 +9,12 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.ime.PadKind
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import org.junit.After
@@ -169,6 +171,28 @@ class LensToolButtonTest {
         idle()
         assertFalse(keyboard.lensOpen)
         assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `on a digit pad, Enter, Space and ABC are picked as their taps, not a digit near them`() {
+        keyboard.buildPadInto(keys, KeyboardLoader.load(activity, PadKind.NUMBER.layout), letterRows = 4)
+        idle()
+        assertEquals(SpecialKey.ENTER, pickFromButton(activity.getString(R.string.key_name_enter)).special)
+        assertEquals(SpecialKey.SPACE, pickFromButton(activity.getString(R.string.key_name_space)).special)
+        assertEquals(SpecialKey.MODE_ALPHA, pickFromButton("ABC").special)
+        assertEquals(SpecialKey.DELETE, pickFromButton(activity.getString(R.string.key_name_delete)).special)
+        assertEquals("5", pickFromButton("5").text)
+    }
+
+    /** Opens the lens over the pad key named [label] as held from the bar button, lifts there; returns what it typed. */
+    private fun pickFromButton(label: String): DynamicKeyboardView.KeyEvent {
+        events.clear()
+        val b = button()
+        assertTrue("the lens opens over $label", keyboard.showLensOver(label, heldFrom = b))
+        press(b, MotionEvent.ACTION_UP, centreOf(b))
+        idle()
+        assertFalse(keyboard.lensOpen)
+        return events.single().also { events.clear() }
     }
 
     /** A touch on [view] at [raw], a point on the screen. */
