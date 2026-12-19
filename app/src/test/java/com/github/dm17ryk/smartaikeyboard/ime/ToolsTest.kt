@@ -132,4 +132,24 @@ class ToolsTest {
         assertEquals(listOf(Tool.STYLE, Tool.EMOJI), Tools.toggle(pins, Tool.EMOJI))
         assertEquals(emptyList<Tool>(), Tools.toggle(pins, Tool.STYLE))
     }
+
+    @Test
+    fun `move takes a pinned tool one place along the bar, never past its ends`() {
+        val pins = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.CLIPBOARD)
+        assertEquals(listOf(Tool.TRANSLATE, Tool.STYLE, Tool.CLIPBOARD), Tools.move(pins, Tool.TRANSLATE, -1))
+        assertEquals(listOf(Tool.STYLE, Tool.CLIPBOARD, Tool.TRANSLATE), Tools.move(pins, Tool.TRANSLATE, 1))
+        assertEquals("the first stays first", pins, Tools.move(pins, Tool.STYLE, -1))
+        assertEquals("the last stays last", pins, Tools.move(pins, Tool.CLIPBOARD, 1))
+        assertEquals("a tool not pinned is not added", pins, Tools.move(pins, Tool.EMOJI, -1))
+        assertEquals("the list given is not changed", listOf(Tool.STYLE, Tool.TRANSLATE, Tool.CLIPBOARD), pins)
+    }
+
+    @Test
+    fun `the tools not pinned are every other tool, in the panel's order`() {
+        val pins = listOf(Tool.CLIPBOARD, Tool.STYLE)
+        val rest = Tools.unpinned(pins)
+        assertEquals(Tool.entries.filter { it != Tool.CLIPBOARD && it != Tool.STYLE }, rest)
+        assertEquals("pinned and not pinned make every tool once", Tool.entries.toSet(), (pins + rest).toSet())
+        assertEquals(Tool.entries.size, pins.size + rest.size)
+    }
 }

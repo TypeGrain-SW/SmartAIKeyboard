@@ -47,11 +47,41 @@
     <string name="tools_pinned_left_out">Инструмент «%1$s» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».</string>
     <string name="tools_tile_left_out">%1$s, закреплён; окно слишком узкое, чтобы показать его на панели инструментов</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24) -->
+    <string name="toolbar_buttons_title">Кнопки панели инструментов</string>
+    <string name="toolbar_buttons_desc">Какие инструменты на панели над клавишами и в каком порядке</string>
+    <string name="toolbar_buttons_intro">Выберите инструменты для панели над клавишами и расставьте их по порядку. Если инструменты сгруппированы, они появляются по нажатию кнопки с сеткой. Все инструменты всегда есть и в панели всех инструментов: там тоже можно закрепить инструмент или убрать его, нажав и удерживая.</string>
+    <string name="toolbar_buttons_on_bar">На панели: %1$d из %2$d</string>
+    <string name="toolbar_buttons_off_bar">Только в панели всех инструментов</string>
+    <string name="toolbar_buttons_none">На панели нет инструментов. Включите какой-нибудь ниже.</string>
+    <string name="toolbar_buttons_summary_none">На панели нет инструментов</string>
+    <string name="toolbar_buttons_full">Панель заполнена: на ней помещается до %1$d инструментов. Чтобы добавить другой, выключите один выше.</string>
+    <string name="toolbar_buttons_full_tried">Панель заполнена, поэтому «%1$s» не добавлен. Сначала выключите один из инструментов выше.</string>
+    <string name="toolbar_buttons_narrow">В узком окне видно столько, сколько помещается; остальные остаются в панели всех инструментов.</string>
+    <string name="toolbar_buttons_reset">Сбросить по умолчанию</string>
+    <string name="toolbar_buttons_reset_done">На панели снова инструменты по умолчанию.</string>
+    <string name="toolbar_buttons_move_up">Переместить выше</string>
+    <string name="toolbar_buttons_move_down">Переместить ниже</string>
+    <string name="toolbar_buttons_state_on">На панели, %1$d из %2$d</string>
+    <string name="toolbar_buttons_state_off">Не на панели</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">Исправить ошибки</string>
     <string name="tool_fix_errors_desc">Исправить ошибки в тексте</string>
     <string name="tool_punctuation">Пунктуация</string>
     <string name="tool_punctuation_desc">Исправить пунктуацию</string>
+    <string name="tool_style">Стиль</string>
+    <string name="tool_translate">Перевод</string>
+    <string name="tool_clipboard">Буфер обмена</string>
+    <string name="tool_edit">Правка текста</string>
+    <string name="tool_language">След. язык</string>
+    <string name="tool_emoji">Эмодзи</string>
+    <string name="tool_settings">Настройки</string>
+    <string name="tool_one_handed">Одной рукой</string>
+    <string name="tool_picture_art">Картинка в арт</string>
+    <string name="tool_draw_me">Нарисуй меня</string>
+    <string name="tool_incognito">Инкогнито</string>
+    <string name="tool_switched_on_desc">%1$s, включено</string>
     <string name="quick_fix_running">Исправляю… ✕</string>
     <string name="quick_fix_running_fix_desc">Исправляю ошибки. Нажмите, чтобы остановить</string>
     <string name="quick_fix_running_punctuation_desc">Исправляю пунктуацию. Нажмите, чтобы остановить</string>
@@ -71,6 +101,39 @@
     <string name="quick_fix_stopped">Остановлено</string>
     <string name="quick_fix_undone">Отменено</string>
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
+
+    <!-- Проверка правописания и пунктуации (#126): плашка на панели, список и причины -->
+    <string name="text_check_running">Проверяю…</string>
+    <string name="text_check_running_desc">Идёт проверка правописания и пунктуации</string>
+    <plurals name="text_check_found">
+        <item quantity="one">%d подсказка</item>
+        <item quantity="few">%d подсказки</item>
+        <item quantity="many">%d подсказок</item>
+        <item quantity="other">%d подсказки</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">%d подсказка по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="few">%d подсказки по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="many">%d подсказок по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="other">%d подсказки по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+    </plurals>
+    <string name="text_check_apply_all">Применить все</string>
+    <string name="text_check_ignore">Пропустить</string>
+    <string name="text_check_row_desc">Заменить %1$s на %2$s: %3$s</string>
+    <string name="text_check_reason_space_before">без пробела перед %1$s</string>
+    <string name="text_check_reason_space_after">пробел после %1$s</string>
+    <string name="text_check_reason_double_space">один пробел между словами</string>
+    <string name="text_check_reason_repeated_word">слово дважды</string>
+    <string name="text_check_reason_sentence_capital">заглавная в начале предложения</string>
+    <string name="text_check_reason_word_form">пишется %1$s</string>
+    <string name="text_check_reason_comma_before">запятая перед «%1$s»</string>
+    <string name="text_check_reason_dash">тире между словами</string>
+    <string name="text_check_reason_final_letter_end">конечная буква в конце слова</string>
+    <string name="text_check_reason_final_letter_inside">конечная буква не внутри слова</string>
+    <string name="text_check_title">Проверка правописания и пунктуации</string>
+    <string name="text_check_off">Выключена</string>
+    <string name="text_check_suggest">Подсказывать</string>
+    <string name="text_check_note">После предложения или нескольких слов плашка на панели покажет, что стоит поправить: пробел, запятую, заглавную букву, повтор слова. Текст не меняется, пока вы не нажмёте на подсказку. Эта версия проверяет пунктуацию и несколько правил правописания, но не сами слова.</string>
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
     <string name="show_full_suggestions">Показать подсказки целиком</string>

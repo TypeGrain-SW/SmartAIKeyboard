@@ -48,11 +48,41 @@
     <string name="tools_pinned_left_out">הכלי „%1$s” מוצמד, אבל החלון הזה צר מכדי להציג אותו בסרגל הכלים, ולכן הוא כאן, ב„כל הכלים”.</string>
     <string name="tools_tile_left_out">%1$s, מוצמד; החלון צר מכדי להציג אותו בסרגל הכלים</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24) -->
+    <string name="toolbar_buttons_title">לחצני סרגל הכלים</string>
+    <string name="toolbar_buttons_desc">אילו כלים מופיעים בסרגל שמעל המקשים, ובאיזה סדר</string>
+    <string name="toolbar_buttons_intro">בחרו את הכלים לסרגל שמעל המקשים וסדרו אותם. כשהכלים מקובצים, הם מופיעים בהקשה על לחצן הרשת. כל הכלים נשארים גם בחלונית הכלים, ושם אפשר גם להצמיד כלי או להסיר אותו בנגיעה ארוכה.</string>
+    <string name="toolbar_buttons_on_bar">בסרגל: %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_off_bar">רק בחלונית הכלים</string>
+    <string name="toolbar_buttons_none">אין כלים בסרגל. הפעילו כלי למטה.</string>
+    <string name="toolbar_buttons_summary_none">אין כלים בסרגל</string>
+    <string name="toolbar_buttons_full">הסרגל מלא: יש בו מקום לעד %1$d כלים. כדי להוסיף כלי אחר, כבו אחד למעלה.</string>
+    <string name="toolbar_buttons_full_tried">הסרגל מלא, ולכן %1$s לא נוסף. כבו קודם כלי אחד למעלה.</string>
+    <string name="toolbar_buttons_narrow">בחלון צר מוצגים רק הכלים שנכנסים; השאר נשארים בחלונית הכלים.</string>
+    <string name="toolbar_buttons_reset">איפוס לברירת המחדל</string>
+    <string name="toolbar_buttons_reset_done">בסרגל שוב כלי ברירת המחדל.</string>
+    <string name="toolbar_buttons_move_up">הזזה למעלה</string>
+    <string name="toolbar_buttons_move_down">הזזה למטה</string>
+    <string name="toolbar_buttons_state_on">בסרגל, %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_state_off">לא בסרגל</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
     <string name="tool_fix_errors_desc">תיקון שגיאות בטקסט</string>
     <string name="tool_punctuation">פיסוק</string>
     <string name="tool_punctuation_desc">תיקון הפיסוק</string>
+    <string name="tool_style">סגנון</string>
+    <string name="tool_translate">תרגום</string>
+    <string name="tool_clipboard">לוח העתקה</string>
+    <string name="tool_edit">עריכת טקסט</string>
+    <string name="tool_language">השפה הבאה</string>
+    <string name="tool_emoji">אמוג׳י</string>
+    <string name="tool_settings">הגדרות</string>
+    <string name="tool_one_handed">יד אחת</string>
+    <string name="tool_picture_art">תמונה לאמנות</string>
+    <string name="tool_draw_me">ציירו אותי</string>
+    <string name="tool_incognito">אנונימי</string>
+    <string name="tool_switched_on_desc">%1$s, פועל</string>
     <string name="quick_fix_running">מתקן… ✕</string>
     <string name="quick_fix_running_fix_desc">מתקן שגיאות. הקישו כדי לעצור</string>
     <string name="quick_fix_running_punctuation_desc">מתקן את הפיסוק. הקישו כדי לעצור</string>
@@ -72,6 +102,39 @@
     <string name="quick_fix_stopped">נעצר</string>
     <string name="quick_fix_undone">בוטל</string>
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
+
+    <!-- בדיקת איות ופיסוק (#126): השבב בסרגל, הרשימה והסיבות -->
+    <string name="text_check_running">בבדיקה…</string>
+    <string name="text_check_running_desc">בודק איות ופיסוק</string>
+    <plurals name="text_check_found">
+        <item quantity="one">הצעה אחת</item>
+        <item quantity="two">שתי הצעות</item>
+        <item quantity="many">%d הצעות</item>
+        <item quantity="other">%d הצעות</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">הצעה אחת לאיות או לפיסוק. הקישו כדי לראות אותה</item>
+        <item quantity="two">שתי הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="many">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="other">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+    </plurals>
+    <string name="text_check_apply_all">לתקן הכול</string>
+    <string name="text_check_ignore">להתעלם</string>
+    <string name="text_check_row_desc">לשנות את %1$s ל-%2$s: %3$s</string>
+    <string name="text_check_reason_space_before">בלי רווח לפני %1$s</string>
+    <string name="text_check_reason_space_after">רווח אחרי %1$s</string>
+    <string name="text_check_reason_double_space">רווח אחד בין מילים</string>
+    <string name="text_check_reason_repeated_word">אותה מילה פעמיים</string>
+    <string name="text_check_reason_sentence_capital">אות רישית בתחילת משפט</string>
+    <string name="text_check_reason_word_form">נכתב תמיד %1$s</string>
+    <string name="text_check_reason_comma_before">פסיק לפני ״%1$s״</string>
+    <string name="text_check_reason_dash">קו מפריד בין מילים</string>
+    <string name="text_check_reason_final_letter_end">אות סופית בסוף מילה</string>
+    <string name="text_check_reason_final_letter_inside">בלי אות סופית באמצע מילה</string>
+    <string name="text_check_title">בדיקת איות ופיסוק</string>
+    <string name="text_check_off">כבויה</string>
+    <string name="text_check_suggest">להציע</string>
+    <string name="text_check_note">אחרי משפט או כמה מילים, שבב בסרגל מראה מה כדאי לתקן: רווח, פסיק, אות סופית, מילה שהוקלדה פעמיים. שום דבר לא משתנה עד שמקישים על הצעה. הגרסה הזו בודקת פיסוק וכמה כללי כתיב, אבל לא את המילים עצמן.</string>
 
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
     <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
