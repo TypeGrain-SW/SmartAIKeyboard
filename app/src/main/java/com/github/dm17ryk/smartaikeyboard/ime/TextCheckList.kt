@@ -1,0 +1,83 @@
+package com.github.dm17ryk.smartaikeyboard.ime
+
+import com.github.dm17ryk.smartaikeyboard.engine.TextChecker
+
+/**
+ * What the text check's list (#126) shows of a finding, and the edit Apply and Apply all make. Pure:
+ * positions are absolute in the field, as [TextChecker.Finding] has them once placed.
+ */
+object TextCheckList {
+
+    /** A finding as its row shows it: [before] (the words around it as they are) and [after] (as they would be). */
+    data class Shown(val before: String, val after: String)
+
+    /**
+     * The words around [f] in its sentence, before and after: from the start of the word it touches to
+     * the end of the word it touches. A finding that touches no word on either side takes the words
+     * beyond the spaces ("Two  words" → "Two words", "Москва - столица" → "Москва — столица");
+     * "Hello ," → "Hello," stops at the comma.
+     */
+    fun shown(f: TextChecker.Finding): Shown {
+        val s = f.sentence
+        val a = f.start - f.sentenceStart
+        val b = f.end - f.sentenceStart
+        var left = a
+        while (left > 0 && !s[left - 1].isWhitespace()) left--
+        var right = b
+        while (right < s.length && !s[right].isWhitespace()) right++
+        val alone = left == a && right == b
+        if (alone) {
+            while (left > 0 && s[left - 1] == ' ') left--
+            while (left > 0 && !s[left - 1].isWhitespace()) left--
+            while (right < s.length && s[right] == ' ') right++
+            while (right < s.length && !s[right].isWhitespace()) right++
+        }
+        val before = s.substring(left, right)
+        val after = s.substring(left, a) + f.replacement + s.substring(b, right)
+        return Shown(before.trim(), after.trim())
+    }
+
+    /** "before → after", the arrow pointing the way the text runs (← in Hebrew). */
+    fun arrow(shown: Shown): String =
+        if (rightToLeft(shown.before)) "${shown.before} ← ${shown.after}" else "${shown.before} → ${shown.after}"
+
+    /** Whether [text]'s first letter of a strong direction is right to left (Hebrew, Arabic). */
+    fun rightToLeft(text: String): Boolean {
+        for (c in text) {
+            when (Character.getDirectionality(c)) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Whether [field] still holds the sentence of each of [found], where it was: what is applied
+     * replaces only text the check saw.
+     */
+    fun holds(field: RewriteEdit.Field, found: List<TextChecker.Finding>): Boolean =
+        found.all { RewriteEdit.holds(field, it.sentenceStart, it.sentence) }
+
+    /**
+     * The one edit that applies [found] (one undo step, #367): [field]'s text from the first of them to
+     * the end of the last, each replaced. Null for none. The caller checked that they [holds].
+     */
+    fun edit(field: RewriteEdit.Field, found: List<TextChecker.Finding>): RewriteEdit.Edit? {
+        if (found.isEmpty()) return null
+        val sorted = TextChecker.withoutOverlaps(found)
+        val text = field.text
+        val sb = StringBuilder()
+        var at = sorted.first().start
+        for (f in sorted) {
+            sb.append(text, at - field.offset, f.start - field.offset)
+            sb.append(f.replacement)
+            at = f.end
+        }
+        return RewriteEdit.Edit(sorted.first().start, sorted.last().end, sb.toString())
+    }
+
+    /** Where a cursor at [cursor] is after [edit]: one after it moves with the text, one before it stays. */
+    fun cursorAfter(edit: RewriteEdit.Edit, cursor: Int): Int =
+        if (cursor >= edit.end) cursor + edit.replacement.length - (edit.end - edit.start) else cursor
+}

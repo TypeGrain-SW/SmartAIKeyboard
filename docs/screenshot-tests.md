@@ -79,6 +79,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: each skin (Space mission, Hazard lab, Industrial) whole, with its key colors, decorations, deck and font, on the English, Russian and Hebrew letters (#494), `keyboard/skins/phone_<skin>_<language>` | phone | dark |
 | Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
 | Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
+| Keyboard: the spelling and punctuation check's chip on the bar and its open list (English, Russian, Hebrew), and the "Checking…" sign (#126), `keyboard/text_check/` | phone | light (English), dark (Russian), right to left (Hebrew) |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
