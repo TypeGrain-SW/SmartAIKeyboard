@@ -92,6 +92,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: Themes, with the live keyboard (System mode) | phone | light, dark, right to left |
 | Settings: Themes in Light mode on a dark phone, Dark mode on a light phone, AMOLED (#311) | phone | dark; light; light and right to left |
 | Settings rows that lead somewhere, with descriptions that fill two lines or are cut short (#271), `settings/nav_row/` | phone | light, dark, right to left, large font |
+| Settings: Toolbar buttons (#24), the default bar full with each tool's arrows and switch, then its end with the tools only in the tools panel and Reset to default, `settings/toolbar_buttons/`, `settings/toolbar_buttons_end/` | phone | light, dark, right to left |
 
 The screenshots show the app as released, with a crash relay: each test sets an address that never
 resolves in place of the build's (`RelayShown`, through `CrashRelay.urlForTests`) and clears it after,
