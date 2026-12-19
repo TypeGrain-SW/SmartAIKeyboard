@@ -62,6 +62,20 @@ class RelayPrefs(context: Context) {
         get() = prefs.getLong(KEY_LOGS_NEXT_UPLOAD, 0L)
         set(v) = prefs.edit().putLong(KEY_LOGS_NEXT_UPLOAD, v).apply()
 
+    /**
+     * The answer to the age question (#451) asked before the first opt-in data switch: [AGE_OLD_ENOUGH],
+     * [AGE_YOUNGER] or null when never answered. Kept on this phone only: never sent, never logged, out
+     * of Android backup and of a backup file like the consents it guards ([FILE]).
+     */
+    var ageAnswer: String?
+        get() = prefs.getString(KEY_AGE_ANSWER, null)
+        set(v) = prefs.edit().putString(KEY_AGE_ANSWER, v).apply()
+
+    /** The age the question named when [ageAnswer] was given (AgeRule.minAgeFor); 0 when never answered. */
+    var ageAsked: Int
+        get() = prefs.getInt(KEY_AGE_ASKED, 0)
+        set(v) = prefs.edit().putInt(KEY_AGE_ASKED, v).apply()
+
     companion object {
         /** Shared-preferences file; excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
         const val FILE = "crash_relay"
@@ -73,6 +87,10 @@ class RelayPrefs(context: Context) {
         const val KEY_LOGS_WORDS = "logs_words"
         const val KEY_LOGS_FULL_CONSENT = "logs_full_consent"
         const val KEY_LOGS_WORDS_CONSENT = "logs_words_consent"
+        const val KEY_AGE_ANSWER = "age_answer"
+        const val KEY_AGE_ASKED = "age_asked"
+        const val AGE_OLD_ENOUGH = "old_enough"
+        const val AGE_YOUNGER = "younger"
     }
 }
 
@@ -113,10 +131,12 @@ object CrashRelay {
 
     /**
      * Since when automatic reporting is on, or null when it is not: a build without a relay, the
-     * switch off, or no consent. Crash recording and keeping count it like the offer switch.
+     * switch off, no consent, or the age check keeping it off (#451: Google Play saying the user is too
+     * young stops it at once, before Settings turns the switch off). Crash recording and keeping count it
+     * like the offer switch.
      */
     fun autoSendSince(context: Context): Long? {
-        if (!available) return null
+        if (!available || AgeGate.blocked(context)) return null
         val prefs = RelayPrefs(context)
         return if (prefs.autoSend && prefs.consent) prefs.autoSendSince else null
     }
