@@ -51,5 +51,7 @@ object Languages {
         misspellings = misspellings,
         properNouns = properNouns,
         spellingSlips = spellingSlips,
+        equivalentLetters = rules.equivalentLetters,
+        finalForms = rules.finalForms,
     )
 }

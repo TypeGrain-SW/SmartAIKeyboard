@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
+import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
@@ -1325,11 +1326,11 @@ class AutocorrectSession(
         private const val IDENTIFIER_GLUE = "_@/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
-        /** Hebrew geresh and gershayim: part of a word, like a letter. */
-        const val HEBREW_MARKS = "׳״"
+        /** Marks written inside a word in any known language (Hebrew geresh and gershayim): part of a word, like a letter. */
+        val WORD_MARKS: String = KnownLanguages.wordMarks
 
-        /** A mark inside a word: geresh, gershayim, or a combining mark (stress mark, dagesh). */
-        internal fun isMark(c: Char): Boolean = c in HEBREW_MARKS || Accents.isCombiningMark(c)
+        /** A mark inside a word: a [WORD_MARKS] mark (geresh, gershayim) or a combining mark (stress mark, dagesh). */
+        internal fun isMark(c: Char): Boolean = c in WORD_MARKS || Accents.isCombiningMark(c)
 
         /** A character that belongs to a word: a letter or a mark inside a word ([isMark]). */
         internal fun isWordChar(c: Char): Boolean = c.isLetter() || isMark(c)
@@ -1361,7 +1362,7 @@ class AutocorrectSession(
          */
         private val SPLIT_ENDS = setOf(".", ",", "!", "?", ";", "…")
         /** Closing marks that punctuation sticks to, like a letter: "(да) ." -> "(да)." */
-        private const val GLUE_AFTER = ")]}»\"'%" + HEBREW_MARKS
+        private val GLUE_AFTER = ")]}»\"'%" + WORD_MARKS
         private const val MAX_GLUED_SPACES = 2
         /** Punctuation that also starts a smiley (":)", ";)"), so a space typed before it stays. */
         private val SMILEY_START = setOf(":", ";")

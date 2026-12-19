@@ -284,8 +284,8 @@ object TextUnits {
     private val SKIN_TONES = 0x1F3FB..0x1F3FF
     private val EMOJI_TAGS = 0xE0020..0xE007F
 
-    /** Characters that belong to a word: apostrophes, hyphens and Hebrew geresh/gershayim. */
-    private val WORD_MARKS = setOf('\'', '\u2019', '-', '\u05F3', '\u05F4')
+    /** Characters that belong to a word: apostrophes, hyphens and the marks inside words ([AutocorrectSession.WORD_MARKS]: Hebrew geresh/gershayim). */
+    private val WORD_MARKS = setOf('\'', '\u2019', '-') + AutocorrectSession.WORD_MARKS.toSet()
 
     /** The longest word of an unspaced script taken at once when [BreakIterator] does not split its run, in characters. */
     private const val MAX_UNSPACED_WORD = 6

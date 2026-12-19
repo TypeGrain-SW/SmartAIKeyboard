@@ -415,7 +415,7 @@ class LlmKeyboardService : InputMethodService() {
         super.onCreate()
         languages = KeyboardLanguage.all(this)
         val sysLang = resources.configuration.locales[0].language
-        currentLangIndex = languages.indexOfFirst { it.label.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
+        currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
@@ -2230,9 +2230,9 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun applyStartLanguage(info: EditorInfo): Boolean {
         val code = appLanguages.startLanguage(
-            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.code },
+            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.id },
         ) ?: return false
-        val index = languages.indexOfFirst { it.code == code }
+        val index = languages.indexOfFirst { it.id == code }
         if (index < 0 || index == currentLangIndex) return false
         session.reset()
         currentLangIndex = index
@@ -2242,9 +2242,9 @@ class LlmKeyboardService : InputMethodService() {
 
     // ------------------------------------------------------------------ автокоррекция
 
-    /** Language code of the active letter layout ("en", "ru", "he"), from the layout's label. */
+    /** Language id of the active letter layout ("en", "ru", "he"; [KeyboardLanguage.id]). */
     private fun currentLangCode(): String =
-        languages.getOrNull(currentLangIndex)?.label?.lowercase().orEmpty()
+        languages.getOrNull(currentLangIndex)?.id.orEmpty()
 
     private fun currentCorrector(): Corrector? = correctors.get(currentLangCode())
 
@@ -2619,8 +2619,11 @@ class LlmKeyboardService : InputMethodService() {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
-                    // Never a phrase with one of the user's Never suggest words (#45).
-                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }?.takeUnless(corrector.blocked::hits)
+                    // The user's own phrases first (those with a Never suggest word already left out, so a
+                    // shipped one can stand in), then the shipped list; never a phrase with one of the
+                    // user's Never suggest words (#45).
+                    val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
+                        ?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
                     }
@@ -3485,7 +3488,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         styleOpen = true
         markActive()
-        panel.open(languages.map { it.label })
+        panel.open(languages.map { it.id })
         showSuggestions(session.currentWord)
     }
 
@@ -3623,7 +3626,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         translateOpen = true
         markActive()
-        panel.open(languages.map { it.label })
+        panel.open(languages.map { it.id })
         showSuggestions(session.currentWord)
     }
 

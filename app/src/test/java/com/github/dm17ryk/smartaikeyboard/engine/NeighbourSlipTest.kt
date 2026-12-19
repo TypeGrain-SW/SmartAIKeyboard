@@ -254,7 +254,7 @@ class NeighbourSlipTest {
         }
         assertTrue(rows.toString(), KeyGeometry(rows, TestData.shiftKey("he")).distance('כ', 'ך')!! <= 1.0)
         val corrector = Languages.buildCorrector(
-            LanguageRules.HEBREW, TestData.lexicon("he"), rows, TestData.shiftKey("he"),
+            LanguageRules.builtIn("he"), TestData.lexicon("he"), rows, TestData.shiftKey("he"),
             bigrams = TestData.bigrams("he"), misspellings = TestData.misspellings("he"),
         )
         assertEquals("תוכל", corrector.correct("תוכ", BigramModel.START).autoCorrection)

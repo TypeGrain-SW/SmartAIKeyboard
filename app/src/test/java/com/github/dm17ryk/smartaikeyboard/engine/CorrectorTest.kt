@@ -837,6 +837,32 @@ class CorrectorTest {
         assertNull(ru.correct("теб").autoCorrection)
     }
 
+    // ------------------------------------------------------------ a completion's untyped ending (#576)
+
+    @Test
+    fun `a letter never typed earns a completion no lead over the word of the typed length (#576)`() {
+        // Phone log 2026-12-18: "клпвиаьур" after "обычных" (genitive plural), the touches on п and
+        // ь leaning towards а and т. "клавиатур" (nine letters, as typed, and the genitive plural)
+        // and "клавиатуры" (a tenth letter never typed) read the nine keys at the same cost. The
+        // user writes "клавиатуры" often, and its ending, priced as a word still being typed, made
+        // it lead by more than autoMargin: it went in, and the user put back "клавиатур".
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { repeat(5) { learnWord(null, "клавиатуры") } }
+        val lean = Touch(-0.45f, 0f)
+        val touches = listOf(null, null, lean, null, null, null, lean, null, null)
+        val r = c.correct("клпвиаьур", "обычных", touches)
+        val longer = r.suggestions.first { it.text == "клавиатуры" }
+        val typedLength = r.suggestions.first { it.text == "клавиатур" }
+        assertEquals(r.suggestions.toString(), Corrector.Kind.COMPLETION, longer.kind)
+        assertEquals(r.suggestions.toString(), longer.cost, typedLength.cost, 1e-9)
+        assertTrue(r.suggestions.toString(), longer.score - typedLength.score > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "клавиатур", r.autoCorrection)
+        // With no word before too: the typed length decides between the two.
+        assertEquals("клавиатур", c.correct("клпвиаьур", null, touches).autoCorrection)
+        // A form the word before clearly asks for still goes in: "на" takes the prepositional.
+        assertEquals("клавиатуре", c.correct("клпвиаьур", "на", touches).autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
@@ -1173,9 +1199,13 @@ class CorrectorTest {
 
     @Test
     fun `endings are joined with the letter written as at the end of a word`() {
-        assertEquals("מלך", Inflections.join("מלכ", ""))
-        assertEquals("מלכים", Inflections.join("מלך", "ים"))
-        assertEquals("хризантема", Inflections.join("хризантем", "а"))
+        val hebrew = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("he").finalForms)
+        assertEquals("מלך", hebrew.join("מלכ", ""))
+        assertEquals("מלכים", hebrew.join("מלך", "ים"))
+        val russian = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("ru").finalForms)
+        assertEquals("хризантема", russian.join("хризантем", "а"))
+        // A language without final forms joins its letters as they are.
+        assertEquals("מלכ", Inflections(Lexicon.build(emptyMap())).join("מלכ", ""))
     }
 
     // ------------------------------------------------------------ space errors
