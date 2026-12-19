@@ -1199,10 +1199,10 @@ class CorrectorTest {
 
     @Test
     fun `endings are joined with the letter written as at the end of a word`() {
-        val hebrew = Inflections(Lexicon.build(emptyMap()), LanguageRules.HEBREW.finalForms)
+        val hebrew = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("he").finalForms)
         assertEquals("מלך", hebrew.join("מלכ", ""))
         assertEquals("מלכים", hebrew.join("מלך", "ים"))
-        val russian = Inflections(Lexicon.build(emptyMap()), LanguageRules.RUSSIAN.finalForms)
+        val russian = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("ru").finalForms)
         assertEquals("хризантема", russian.join("хризантем", "а"))
         // A language without final forms joins its letters as they are.
         assertEquals("מלכ", Inflections(Lexicon.build(emptyMap())).join("מלכ", ""))

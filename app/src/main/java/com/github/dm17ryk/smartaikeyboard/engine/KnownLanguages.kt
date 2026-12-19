@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.engine.pack.BundledPacks
+
 /**
  * A language the app knows (#476). [id] is its BCP 47 tag ("en", later "pt-BR", "sr-Latn"), never
  * a layout's label: it names the language's dictionaries, its learned words
@@ -19,12 +21,14 @@ data class KnownLanguage(
  * rules of text, instead of a list of its own in each.
  */
 object KnownLanguages {
-    /** The languages bundled with the app, each with its dictionary, in the order the settings list them. */
-    val bundled: List<KnownLanguage> = listOf(
-        KnownLanguage("en", "English", "English"),
-        KnownLanguage("ru", "Русский", "Russian", LanguageRules.RUSSIAN),
-        KnownLanguage("he", "עברית", "Hebrew", LanguageRules.HEBREW),
-    )
+    /** The ids of the languages bundled with the app, each with its manifest and dictionary, in the order the settings list them. */
+    private val BUNDLED_IDS = listOf("en", "ru", "he")
+
+    /** The languages bundled with the app: names and rules from their manifests ([BundledPacks]), read once. */
+    val bundled: List<KnownLanguage> = BUNDLED_IDS.map { id ->
+        val manifest = BundledPacks.manifest(id)
+        KnownLanguage(manifest.id, manifest.name, manifest.englishName, manifest.rules)
+    }
 
     /** The [KnownLanguage.id]s of [bundled], in order. */
     val ids: List<String> = bundled.map { it.id }
