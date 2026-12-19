@@ -57,6 +57,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285): app health; the late checks of the words typed meanwhile are their own `word` events |
  * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
+ * | `lens` | IGNORED | a hold of the lens key ended (#401), typed or cancelled: the key it typed goes in as its own `key`, without a landing |
  *
  * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
  * `delete`, ...; [keyUse] reads them) with a letter key's `row`, and a correction, pick or finished-text
@@ -96,7 +97,7 @@ internal object SlipEvents {
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered", "image_clip",
+            "name_lowered", "image_clip", "lens",
         ).forEach { put(it, Use.IGNORED) }
     }
 

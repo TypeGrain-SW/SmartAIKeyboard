@@ -45,6 +45,11 @@ data class KeyboardStyle(
     val largeNumberRow: Boolean = false,
     /** The size settings as they were when [largeKeysLayout] was turned on, given back when it is turned off. */
     val sizeBeforeLargeKeys: SizeBefore? = null,
+    /**
+     * The lens key for low vision (#401) in the emoji key's place: held, a lens enlarges the keys and the
+     * finger steers it; lifted, the key under it is typed. Emoji stay in the tools panel.
+     */
+    val lensKey: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -329,6 +334,7 @@ data class KeyboardStyle(
         BEFORE_HEIGHT to (sizeBeforeLargeKeys?.heightPct?.toString() ?: ""),
         BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
         BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
+        LENS_KEY to lensKey.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -402,6 +408,7 @@ data class KeyboardStyle(
         const val BEFORE_HEIGHT = "large_keys_before_height"
         const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
         const val BEFORE_LEGEND = "large_keys_before_legend"
+        const val LENS_KEY = "lens_key"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -518,6 +525,7 @@ data class KeyboardStyle(
                     val legend = m[BEFORE_LEGEND]?.toIntOrNull()?.coerceIn(LEGEND_RANGE)
                     if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
                 },
+                lensKey = bool(LENS_KEY, d.lensKey),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),

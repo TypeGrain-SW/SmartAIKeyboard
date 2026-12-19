@@ -189,6 +189,9 @@ fun keysPage(host: SettingsHost): PageContent {
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
         addView(lowVisionSwitch)
         addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
+        // The lens key (#401): a magnifying lens steered over the keys, in the emoji key's place.
+        addView(ctx.switch(ctx.getString(R.string.lens_key_switch), style.lensKey) { host.update(host.style.copy(lensKey = it)) })
+        addView(ctx.note(ctx.getString(R.string.lens_key_note)))
         addView(numberRowSwitch)
         addView(ctx.note(ctx.getString(R.string.number_row_note)))
         addView(heightSlider)
