@@ -125,6 +125,8 @@
 
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
     <string name="show_full_suggestions">Show full suggestions</string>
+    <!-- The strip's offer to fix the word before the last one (#495), read by a screen reader: the word, then the fix -->
+    <string name="recheck_offer_description">Change %1$s to %2$s</string>
     <string name="undo_menu_more">More editing actions</string>
     <string name="separate_redo">Separate Redo button</string>
     <string name="undo_menu_select_all">Select all</string>

@@ -185,6 +185,13 @@ object DumpScrubber {
         "dash_join" to mapOf("n" to N, LANG),
         // A dictionary word split in two by the word after it (#190): its lead, made or why not (margin, rejected).
         "split_back" to mapOf("lead" to N, "made" to B, "why" to ID, "n" to N, LANG),
+        // The word before the last one read again with the word after it (#495): its lead and the next
+        // word's part of it, how it went (auto, offer, tap, rejected), its number (n, when made) and the
+        // earlier word's (of); as a word event, the typed length and how far the word went.
+        "recheck" to mapOf(
+            "lead" to N, "evidence" to N, "made" to B, "how" to ID, "n" to N, "of" to N,
+            "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, LANG,
+        ),
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
@@ -218,6 +225,7 @@ object DumpScrubber {
         "contraction" to mapOf("typed" to W, "committed" to W),
         "merge" to mapOf("parts" to WordKind.WORDS, "merged" to W),
         "split_back" to mapOf("typed" to W, "split" to W),
+        "recheck" to mapOf("typed" to W, "committed" to W),
         "undo" to mapOf("committed" to W, "restored" to W),
         "learn_undo" to mapOf("restored" to W, "learned" to W),
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
@@ -227,12 +235,12 @@ object DumpScrubber {
     )
 
     /**
-     * A word event keeps its words only when it was corrected, a split by the next word (#190) only
-     * when it was made; the other events of [WORD_FIELDS] always.
+     * A word event keeps its words only when it was corrected, a split by the next word (#190) or a
+     * word read again with it (#495) only when it was made; the other events of [WORD_FIELDS] always.
      */
     private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean = when (name) {
         "word" -> (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
-        "split_back" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
+        "split_back", "recheck" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
         else -> true
     }
 

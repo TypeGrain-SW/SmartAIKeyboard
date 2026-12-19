@@ -108,6 +108,8 @@
 
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
     <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
+    <!-- הצעה לתקן את המילה שלפני האחרונה (#495), עבור קורא מסך -->
+    <string name="recheck_offer_description">להחליף את %1$s ב־%2$s</string>
     <string name="undo_menu_more">פעולות עריכה נוספות</string>
     <string name="separate_redo">לחצן נפרד לביצוע חוזר</string>
     <string name="undo_menu_select_all">בחירת הכול</string>
