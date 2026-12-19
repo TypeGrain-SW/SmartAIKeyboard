@@ -469,6 +469,20 @@ class DumpScrubberTest {
             words("""{"t":7,"e":"split_back","typed":"into","split":"in to","next":"the","lead":1.5,"made":false,"why":"margin","lang":"en"}"""),
         )
         assertEquals("""{"t":6,"e":"split_back","lead":7.5,"made":true,"n":3,"lang":"en"}""", DumpScrubber.event(split))
+        // The word before read again by the word after it (#495): its words only when changed, as a split.
+        val recheck = """{"t":8,"e":"recheck","typed":"th","committed":"the","next":"violin","context":"of","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}"""
+        assertEquals(
+            """{"t":8,"e":"recheck","typed":2,"committed":"the","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            words(recheck),
+        )
+        assertEquals(
+            """{"t":9,"e":"recheck","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}""",
+            words("""{"t":9,"e":"recheck","typed":"th","committed":"the","next":"morning","context":"in","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":8,"e":"recheck","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            DumpScrubber.event(recheck),
+        )
     }
 
     @Test
