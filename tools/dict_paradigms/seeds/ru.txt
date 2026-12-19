@@ -26,3 +26,12 @@
 футуристичный	200	all
 футуристично	200	all
 обновлённый	200	all
+# #602: the colloquial "а" spelling of an adjective the list has with "о" (its forms are in the list).
+# The morphology dictionary does not know it, but it guesses a regular long-form paradigm, the same
+# as the one of the known "о" spelling (checked: the same 13 forms with the first letter swapped).
+# It guesses no short forms, so those are given as plain words below (the neuter, "ахуенно", is
+# in the list already).
+ахуенный	200	all
+ахуенен	16
+ахуенна	16
+ахуенны	16
