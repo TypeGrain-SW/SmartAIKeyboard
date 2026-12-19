@@ -2619,7 +2619,8 @@ class LlmKeyboardService : InputMethodService() {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
                     val emoji = emojiFor(lang, word)
-                    // The user's own phrases first, then the shipped list; never a phrase with one of the
+                    // The user's own phrases first (those with a Never suggest word already left out, so a
+                    // shipped one can stand in), then the shipped list; never a phrase with one of the
                     // user's Never suggest words (#45).
                     val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
                         ?.takeUnless(corrector.blocked::hits)

@@ -56,8 +56,10 @@ class PersonalModel(val lang: String) {
     /** Goes up with every change to [phrases]: the phrases offered are worked out again only then. */
     private val phraseChanges = AtomicLong()
 
-    /** The phrases offered and the [phraseChanges] they were worked out at. */
-    @Volatile private var offeredPhrases: Pair<Long, Phrases>? = null
+    /** The phrases offered, worked out at [at] ([phraseChanges]) without the [blocked] words of then. */
+    private class OfferedPhrases(val at: Long, val blocked: BlockedWords, val list: Phrases)
+
+    @Volatile private var offeredPhrases: OfferedPhrases? = null
 
     /** Above 0: correct more readily than the defaults; below 0: more cautiously. */
     @Volatile var boldness: Double = 0.0
@@ -124,17 +126,20 @@ class PersonalModel(val lang: String) {
 
     /**
      * The phrases the user typed in [PHRASE_LEARN_COUNT] messages or more, the most used first and at
-     * most [MAX_OFFERED_PHRASES] (#140). Worked out again only after a phrase was learned, not on every
-     * key press.
+     * most [MAX_OFFERED_PHRASES] (#140). A phrase with one of the user's Never suggest words ([blocked],
+     * #45) is left out, also one learned before the word was blocked, so a shipped phrase can be offered
+     * in its place. Worked out again only after a phrase was learned or the Never suggest words changed,
+     * not on every key press.
      */
     fun learnedPhrases(): Phrases {
         val at = phraseChanges.get()
-        offeredPhrases?.let { (seen, list) -> if (seen == at) return list }
-        val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT }
+        val without = blocked
+        offeredPhrases?.let { if (it.at == at && it.blocked === without) return it.list }
+        val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT && !without.hits(it.key) }
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
             .take(MAX_OFFERED_PHRASES)
         val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key })
-        offeredPhrases = at to list
+        offeredPhrases = OfferedPhrases(at, without, list)
         return list
     }
 

@@ -97,6 +97,41 @@ class PhraseLearningTest {
     }
 
     @Test
+    fun `a phrase learned before one of its words was blocked is no longer offered`() {
+        repeat(3) { en.send("See you at home") }
+        assertEquals("you at home", en.offered(listOf("see"), "y"))
+        en.corrector.blocked = BlockedWords.of(listOf("see")) // a word typed before the one being typed
+        assertNull(en.offered(listOf("see"), "y"))
+        en.corrector.blocked = BlockedWords.EMPTY
+        assertEquals("you at home", en.offered(listOf("see"), "y"))
+    }
+
+    @Test
+    fun `a shipped phrase stands in for a learned one with a blocked word`() {
+        repeat(3) { en.send("See you at home") }
+        val shipped = Phrases(listOf("see you soon"))
+        en.corrector.blocked = BlockedWords.of(listOf("home")) // a word of the part offered
+        assertEquals("you soon", Phrases.complete(listOf(en.corrector.learnedPhrases(), shipped), listOf("see"), "y"))
+    }
+
+    @Test
+    fun `every part of a hyphenated word must be typed`() {
+        // Only "see" and "you" were typed: "at" and "home" came from elsewhere.
+        repeat(3) { en.send("see you", sent = "see you-at-home") }
+        assertEquals(0.0, en.model.phraseCount("see you-at-home"), 0.0)
+        en.send("see you at home", sent = "see you-at-home")
+        assertEquals(1.0, en.model.phraseCount("see you-at-home"), 0.0)
+    }
+
+    @Test
+    fun `the letters after an apostrophe need not be journaled`() {
+        // Typing journals "don" of "don't": the "t" glued after the apostrophe never is.
+        listOf("don", "worry").forEach { en.learner.onCommitted(CommittedWord(it, it, corrected = false, touches = null)) }
+        en.learner.finish("Don't worry")
+        assertEquals(1.0, en.model.phraseCount("don't worry"), 0.0)
+    }
+
+    @Test
     fun `learned phrases are not offered while the personal suggestions are off`() {
         repeat(3) { en.send("See you at home") }
         en.corrector.usePersonal = false
@@ -116,7 +151,7 @@ class PhraseLearningTest {
     fun `clauses keep a question mark and drop the capital a sentence starts with`() {
         val clauses = FinalEditLearner.phraseClauses("How are you? Say hi to Anna! NASA did it, ok 3 times")
         assertEquals(listOf("how are you?", "say hi to Anna!", "NASA did it"), clauses.map { it.second })
-        assertEquals(listOf(0, 4, 8), clauses[0].first)
+        assertEquals(listOf(0..2, 4..6, 8..10), clauses[0].first)
         assertTrue(FinalEditLearner.phraseClauses("one").isEmpty())
     }
 }
