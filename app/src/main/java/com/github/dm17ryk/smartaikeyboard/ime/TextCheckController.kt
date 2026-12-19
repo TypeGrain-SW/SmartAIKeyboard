@@ -99,6 +99,19 @@ internal class TextCheckController(
         clear()
     }
 
+    /**
+     * The cursor went to the start of the field (the editor's report): if the field is empty now, the app
+     * cleared it (its own Send button) and what was found, or is being checked, was of the text that went.
+     * Reads only when something is shown or running.
+     */
+    fun cursorAtStart() {
+        if (shown.isEmpty() && !checking) return
+        val ic = host.inputConnection ?: return
+        val before = ic.getTextBeforeCursor(1, 0)
+        val after = ic.getTextAfterCursor(1, 0)
+        if (before.isNullOrEmpty() && after != null && after.isEmpty()) fieldChanged()
+    }
+
     /** The keyboard hid. */
     fun keyboardHidden() = fieldChanged()
 

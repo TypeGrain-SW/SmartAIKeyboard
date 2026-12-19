@@ -156,6 +156,39 @@ class TextCheckServiceTest {
     }
 
     @Test
+    fun `the app clearing the field takes the shown findings away`() {
+        open(TEXT)
+        space()
+        waitForChip()
+        assertEquals("2 suggestions", chip())
+        field.setText("") // the app's own Send button
+        settle()
+        assertNull(chip())
+    }
+
+    @Test
+    fun `the app clearing the field while a check runs drops its findings`() {
+        open(TEXT)
+        space()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(TextCheckController.PAUSE_MS + 100))
+        field.setText("")
+        settle()
+        Thread.sleep(300)
+        idle()
+        assertNull("what the check found of the sent text is not shown", chip())
+    }
+
+    @Test
+    fun `a cursor moved to the start of a field that still has text keeps the findings`() {
+        open(TEXT)
+        space()
+        waitForChip()
+        field.setSelection(0)
+        settle()
+        assertEquals("2 suggestions", chip())
+    }
+
+    @Test
     fun `a key typed while the check waits moves it later`() {
         open("Hello , world ")
         call("checkAfterKey", DynamicKeyboardView.KeyEvent(text = "d"))

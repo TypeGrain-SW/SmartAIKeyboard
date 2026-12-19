@@ -1705,6 +1705,8 @@ class LlmKeyboardService : InputMethodService() {
         // have cleared the field: the next key reads the field first if the read due has not run.
         // Marked once the report is handled: the edits it makes itself (the word being typed kept as it
         // is) are not read for.
+        // The text check's findings are of the text that went when the app cleared the field.
+        if (newSelStart == 0 && newSelEnd == 0) textCheck?.cursorAtStart()
         val stepEnds = historyAllowed && (newSelStart != newSelEnd || movedByOthers || maybeCleared(newSelStart, newSelEnd))
         handlingReport = true
         try {
