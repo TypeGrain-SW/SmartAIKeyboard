@@ -561,8 +561,12 @@ class Corrector(
         return !inDictionary(typed) && (!isKnown(typed) || (typed in typedOften && mayForget(typed)))
     }
 
-    /** Built with the corrector (on the loader thread in the app), so no typed word waits for it. */
-    private val hyphens = Hyphens(lexicon, hyphenParticles)
+    /**
+     * Built with the corrector (on the loader thread in the app), so no typed word waits for it. A
+     * stray letter's reading beats a hyphen put back where its word is more common by more than an
+     * extra letter costs over a hyphen left out ([Hyphens.isStrayLetter], #586).
+     */
+    private val hyphens = Hyphens(lexicon, hyphenParticles, config.alpha * (config.extraCost - config.hyphenMissCost))
 
     /** How the dictionary's words change their endings, for the forms it lacks (#284). */
     private val inflections = Inflections(lexicon, finalForms)
