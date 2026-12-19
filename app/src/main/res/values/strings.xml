@@ -66,6 +66,29 @@
     <!-- A pinned tool's tile, read out, when the bar has no room for it: %1$s is the tool's description -->
     <string name="tools_tile_left_out">%1$s, pinned; the window is too narrow to show it on the bar</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24): which tools are on the bar, and their order; values-ru and values-iw have them too -->
+    <string name="toolbar_buttons_title">Toolbar buttons</string>
+    <string name="toolbar_buttons_desc">Which tools are on the bar above the keys, and their order</string>
+    <string name="toolbar_buttons_intro">Choose the tools on the bar above the keys, and put them in order. When the tools are grouped, they show after you tap the grid button. Every tool stays in the tools panel too, where touching and holding one also pins it or takes it off.</string>
+    <!-- A heading: %1$d tools are on the bar, which holds %2$d at most -->
+    <string name="toolbar_buttons_on_bar">On the bar: %1$d of %2$d</string>
+    <string name="toolbar_buttons_off_bar">Only in the tools panel</string>
+    <string name="toolbar_buttons_none">No tools on the bar. Turn one on below.</string>
+    <string name="toolbar_buttons_summary_none">No tools on the bar</string>
+    <!-- %1$d: how many tools the bar holds at most -->
+    <string name="toolbar_buttons_full">The bar is full: it holds up to %1$d tools. Turn one off above to add another.</string>
+    <!-- %1$s: the tool that was turned on but not added -->
+    <string name="toolbar_buttons_full_tried">The bar is full, so %1$s was not added. Turn a tool off above first.</string>
+    <string name="toolbar_buttons_narrow">A narrow window shows as many as fit; the rest stay in the tools panel.</string>
+    <string name="toolbar_buttons_reset">Reset to default</string>
+    <string name="toolbar_buttons_reset_done">The bar has its default tools again.</string>
+    <!-- A row's actions for a screen reader -->
+    <string name="toolbar_buttons_move_up">Move up</string>
+    <string name="toolbar_buttons_move_down">Move down</string>
+    <!-- A row's state, read out: the tool is %1$d of the %2$d on the bar -->
+    <string name="toolbar_buttons_state_on">On the bar, %1$d of %2$d</string>
+    <string name="toolbar_buttons_state_off">Not on the bar</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289); values-ru and values-iw have them too -->
     <string name="tool_fix_errors">Fix errors</string>
     <string name="tool_fix_errors_desc">Fix errors in the text</string>

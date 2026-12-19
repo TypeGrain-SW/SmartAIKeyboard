@@ -210,6 +210,13 @@ enum class SettingsScreen(
      * plays, then every pack, the volume and the try-it row.
      */
     SOUND("sound", SettingsPage.VIBRATION, style = KeyboardStyle().withSkin(Skins.byId("hazard_lab")!!)),
+    /**
+     * Toolbar buttons (#24) with nothing saved: the five default tools on the bar, each with its arrows
+     * and switch, the bar full, then the first tools that are only in the tools panel.
+     */
+    TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
+    /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
+    TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -506,14 +513,18 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
+                SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
             )
+            // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
+            val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // Backup and restore (#58): the phone, light, dark and Hebrew.
             val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons
         }
     }
 }
