@@ -16,7 +16,8 @@ data class Touch(val dx: Float, val dy: Float)
  * - their own typos ("тв" -> "ты") and the letters they tend to confuse;
  * - where their finger really lands on each key;
  * - how bold auto-correction should be for them ([boldness]);
- * - which words they keep over the keyboard's correction, field after field (#410).
+ * - which words they keep over the keyboard's correction, field after field (#410);
+ * - the short phrases they type often, offered whole in the suggestion strip (#140).
  *
  * Written by the typing session (main thread), read by [Corrector] on the suggestion thread, saved
  * as plain text lines. Counts are halved when a table grows too big, so old habits fade.
@@ -45,6 +46,18 @@ class PersonalModel(val lang: String) {
     private fun touches(large: Boolean) = if (large) largeTouches else standardTouches
     /** Typed word -> in how many fields the user kept it over the keyboard's correction of it (#410). */
     private val keptOverCorrection = ConcurrentHashMap<String, Double>()
+
+    /**
+     * Short phrases the user typed as a whole, between punctuation marks ("see you at home", "как
+     * дела?"), -> in how many messages they did (#140). Offered once typed often ([learnedPhrases]).
+     */
+    private val phrases = ConcurrentHashMap<String, Double>()
+
+    /** Goes up with every change to [phrases]: the phrases offered are worked out again only then. */
+    private val phraseChanges = AtomicLong()
+
+    /** The phrases offered and the [phraseChanges] they were worked out at. */
+    @Volatile private var offeredPhrases: Pair<Long, Phrases>? = null
 
     /** Above 0: correct more readily than the defaults; below 0: more cautiously. */
     @Volatile var boldness: Double = 0.0
@@ -106,6 +119,25 @@ class PersonalModel(val lang: String) {
     /** In how many fields the user kept [typed] over the keyboard's correction of it (#410). */
     fun keptOverCorrectionCount(typed: String): Double = keptOverCorrection[typed] ?: 0.0
 
+    /** In how many messages the user typed [phrase] as a whole ([learnPhrase]). */
+    fun phraseCount(phrase: String): Double = phrases[phrase] ?: 0.0
+
+    /**
+     * The phrases the user typed in [PHRASE_LEARN_COUNT] messages or more, the most used first and at
+     * most [MAX_OFFERED_PHRASES] (#140). Worked out again only after a phrase was learned, not on every
+     * key press.
+     */
+    fun learnedPhrases(): Phrases {
+        val at = phraseChanges.get()
+        offeredPhrases?.let { (seen, list) -> if (seen == at) return list }
+        val often = phrases.entries.filter { it.value >= PHRASE_LEARN_COUNT }
+            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .take(MAX_OFFERED_PHRASES)
+        val list = if (often.isEmpty()) Phrases.EMPTY else Phrases(often.map { it.key })
+        offeredPhrases = at to list
+        return list
+    }
+
     fun fixCount(typed: String, intended: String): Double = fixes[pairKey(typed, intended)] ?: 0.0
 
     /** Words the user has turned [typed] into before. */
@@ -154,6 +186,21 @@ class PersonalModel(val lang: String) {
             if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
             if (words.size > MAX_WORDS) halve(words)
             if (pairs.size > MAX_PAIRS) halve(pairs)
+        }
+    }
+
+    /**
+     * The user typed [phrase] as a whole in one more message (#140): words split by single spaces, the
+     * last one may end in "?" or "!". Nothing is learned for a phrase that is not one ([isPhrase]) or
+     * that has a Never suggest word (#45).
+     */
+    fun learnPhrase(phrase: String) {
+        if (!isPhrase(phrase)) return
+        if (blocked.hits(phrase)) return
+        changing {
+            phrases.merge(phrase, 1.0, Double::plus)
+            if (phrases.size > MAX_PHRASES) halve(phrases)
+            phraseChanges.incrementAndGet()
         }
     }
 
@@ -278,6 +325,8 @@ class PersonalModel(val lang: String) {
         fixes.forEach { (k, c) -> out.append("f\t").append(k).append('\t').append(c.toString()).append('\n') }
         keptOverCorrection.forEach { (w, c) -> out.append("r\t").append(w).append('\t').append(c.toString()).append('\n') }
         confusions.forEach { (k, c) -> out.append("c\t").append(k).append('\t').append(c.toString()).append('\n') }
+        // A keyboard from before #140 skips these lines.
+        phrases.forEach { (p, c) -> out.append("s\t").append(p).append('\t').append(c.toString()).append('\n') }
         saveTouches(out, "t", standardTouches)
         // Its own lines, which a keyboard without the large keys layout skips.
         saveTouches(out, "T", largeTouches)
@@ -328,7 +377,27 @@ class PersonalModel(val lang: String) {
         private const val MAX_PAIRS = 30_000
         private const val MAX_FIXES = 5_000
         private const val MAX_KEPT_OVER_CORRECTION = 5_000
+        private const val MAX_PHRASES = 2_000
         private const val MIN_KEPT_COUNT = 0.5
+
+        /** A phrase typed as a whole in this many messages is offered (#140), as a word typed this often is learned. */
+        const val PHRASE_LEARN_COUNT = 3.0
+
+        /** The most learned phrases offered: each key press looks through them all. */
+        const val MAX_OFFERED_PHRASES = 100
+
+        /** Longer text is a sentence, not a phrase. */
+        private const val MAX_PHRASE_LENGTH = 64
+
+        /**
+         * [phrase] is one the model keeps ([learnPhrase]): 2 to [Phrases.MAX_WORDS] words ([Phrases.isWord])
+         * split by single spaces, the last one may end in "?" or "!", at most [MAX_PHRASE_LENGTH] characters.
+         */
+        fun isPhrase(phrase: String): Boolean {
+            if (phrase.length > MAX_PHRASE_LENGTH) return false
+            val words = phrase.removeSuffix("?").removeSuffix("!").split(' ')
+            return words.size in 2..Phrases.MAX_WORDS && words.all(Phrases::isWord)
+        }
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
@@ -366,6 +435,7 @@ class PersonalModel(val lang: String) {
                     }
                     "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
                     "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
+                    "s" -> if (f.size == 3 && isPhrase(f[1])) f[2].toDoubleOrNull()?.let { m.phrases[f[1]] = it }
                     "t" -> loadTouch(f, m.standardTouches)
                     "T" -> loadTouch(f, m.largeTouches)
                 }
