@@ -179,11 +179,13 @@ class DynamicKeyboardView(
         col: Int = -1,
         /** The character key's label: a "say the letter" sound pack speaks it (#529). */
         letter: String? = null,
+        /** Whether the key carries its role's caption: not ABC, which goes back to the letters (#593). */
+        captioned: Boolean = true,
         onLegend: ((Int) -> Unit)? = null,
     ) = style.keycap(
         palette, context.resources.displayMetrics.density, role, seed,
         spot = if (buildRow >= 0) KeySpot(buildRow, col) else null, rows = buildRows,
-        text = { context.getString(it) },
+        text = if (captioned) { id -> context.getString(id) } else null,
     ).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
@@ -307,6 +309,12 @@ class DynamicKeyboardView(
         container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, insetPx + caseFramePx())
         (container.background as? CaseDrawable)?.bottomInsetPx = insetPx
     }
+
+    /**
+     * Draws what the keys have behind them (background, case or the skin's deck) in [container] behind a panel
+     * shown there in place of the keys, for the current style (#593): the emoji and clipboard panels let it through.
+     */
+    fun drawBehindPanel(container: LinearLayout) = applyCase(container)
 
     /** Draws the background, the case or the plain deck behind the keys and makes room for a case frame. */
     private fun applyCase(container: LinearLayout) {
@@ -495,6 +503,11 @@ class DynamicKeyboardView(
     private fun toLower(s: String) = s.lowercase(locale)
     /** Whether the shown page has letter case; symbol pages keep π, θ and µ as written. */
     private var cased = true
+    /**
+     * Whether the shown page is a language's letters (also one without case, as Hebrew), not the digits or
+     * symbols page, whose π is a symbol in a letter's place (#593).
+     */
+    private var letterPage = true
     private fun shifted(): Boolean = cased && isShiftActive()
     private fun displayMain(text: String): String = when {
         !cased -> text
@@ -540,7 +553,12 @@ class DynamicKeyboardView(
                 gravity = Gravity.CENTER
             }
             numbers.keys.forEachIndexed { i, k ->
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()), col = i)
+                // The row in the digits' place is the digit row on every page: a skin's digit colors carry
+                // over to the symbols there (#593).
+                val cell = makeKeyCell(
+                    k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()), col = i,
+                    role = KeyRole.DIGIT,
+                )
                 val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                     leftMargin = halfGap; rightMargin = halfGap
                 }
@@ -678,6 +696,7 @@ class DynamicKeyboardView(
         specialIconButtons.clear()
         spaceBar = null
         cased = spec.cased
+        letterPage = spec.cased || spec.lang.isNotEmpty()
         largeKeysShown = spec.largeKeys
         val ownHeight = KeyboardSize.keyRowPx(style, density, rowFit)
         stretchedRowsShown = keyHeight != ownHeight
@@ -839,14 +858,19 @@ class DynamicKeyboardView(
         large: LargeLegend? = null,
         /** Which letter of its row it is (see [keycap]). */
         col: Int = -1,
+        /** What the key is for, when not what its label says (the digit row's place, #593). */
+        role: KeyRole? = null,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
 
         // A skin may color digits and the punctuation keys apart from the letters (#494).
-        val role = KeyRole.ofLabel(k.label)
-        val palette = style.theme.paletteFor(role, given)
-        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col, letter = k.label)
+        val keyRole = role ?: KeyRole.ofLabel(k.label)
+        val palette = style.theme.paletteFor(keyRole, given)
+        // A skin's marks on chosen keys go to the letters and digits there: a symbol in a letter's place on
+        // another page gets none (#593).
+        val markCol = if (markable(k.label)) col else -1
+        val cap = keycap(palette, lit = false, role = keyRole, seed = k.label.hashCode(), col = markCol, letter = k.label)
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
@@ -856,7 +880,7 @@ class DynamicKeyboardView(
         val hintFullPx = large?.hintPx ?: hintPx(HINT_LEGEND_SP)
         val tvMain = labelView().apply {
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
-            typeface = legendFont(); text = k.label; gravity = Gravity.CENTER
+            typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
             glow(this, palette, legend)
         }
@@ -1406,7 +1430,11 @@ class DynamicKeyboardView(
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
-        val cap = keycap(palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role) { setTextColor(it) }
+        // A page key's caption names the pages of symbols it opens (Industrial's "SYM"): ABC opens the letters (#593).
+        val cap = keycap(
+            palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role,
+            captioned = which != SpecialKey.MODE_ALPHA,
+        ) { setTextColor(it) }
         background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
         followFace(cap)
@@ -1429,7 +1457,28 @@ class DynamicKeyboardView(
      * style (#487). Popups and corner symbols stay in the font.
      */
     private fun labelView(): TextView =
-        if (style.letterStyle == LetterStyle.NORMAL) TextView(context) else StyledLegendView(context, style.letterStyle)
+        // The letter styles draw the letters of a letters page: on the symbols page π stays a symbol (#593).
+        if (style.letterStyle == LetterStyle.NORMAL || !letterPage) TextView(context) else StyledLegendView(context, style.letterStyle)
+
+    /**
+     * Whether a key typing [label] may carry a skin's mark on a chosen key (#494): a digit, or a letter of a
+     * letters page. A symbol in a letter's place on the digits or symbols page gets none (#593).
+     */
+    private fun markable(label: String): Boolean {
+        if (label.isEmpty() || label.codePointCount(0, label.length) != 1) return false
+        val cp = label.codePointAt(0)
+        return Character.isDigit(cp) || (letterPage && Character.isLetter(cp))
+    }
+
+    /**
+     * The legend font of a key typing [label]: the style's own, except that a key typing neither a letter
+     * nor a digit takes the font's [LegendFont.symbolFont] when it has one (a script's hairline symbols, #593).
+     */
+    private fun legendFontFor(label: String): Typeface {
+        val symbols = style.font.symbolFont ?: return legendFont()
+        if (label.any { Character.isLetterOrDigit(it) }) return legendFont()
+        return LegendTypefaces.get(context, symbols, symbols.nearest(style.legendWeight), style.legendItalic)
+    }
 
     private companion object {
         const val TAG = "DynamicKeyboardView"

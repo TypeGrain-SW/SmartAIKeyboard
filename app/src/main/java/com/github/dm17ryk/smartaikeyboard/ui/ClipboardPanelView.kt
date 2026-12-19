@@ -42,7 +42,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
     private var textColor = 0xFFE0E0E0.toInt()
     private var hintColor = 0xFF9E9E9E.toInt()
-    private var accent = 0xFF4FC3F7.toInt()
+    private var iconColor = 0xFF9E9E9E.toInt()
+    private var pinColor = 0xFF4FC3F7.toInt()
     private var cardColor = 0x22FFFFFF
 
     private var items = emptyList<ClipItem>()
@@ -87,13 +88,16 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     }
 
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
-        setBackgroundColor(theme.deck)
-        textColor = theme.stripText
-        hintColor = theme.hint
-        accent = theme.accent.top
-        cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
+        val colors = DeckPanelColors(theme, keys)
+        // On the skin's deck, drawn by the keys' area behind the panel, as on the letters page (#593).
+        if (colors.onDeck) background = null else setBackgroundColor(theme.deck)
+        textColor = colors.cardText
+        hintColor = colors.hint
+        iconColor = colors.cardIcon
+        pinColor = colors.pinned
+        cardColor = colors.card
         abc.applyTheme(theme, keys)
-        clear.setTextColor(textColor)
+        clear.setTextColor(colors.text)
         note.setTextColor(hintColor)
         rebuild()
     }
@@ -121,7 +125,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
                 setColor(cardColor)
-                if (item.pinned) setStroke(dp(2), accent)
+                // The pin's own readable accent: a dark skin's accent left the pinned card's edge unseen (#593).
+                if (item.pinned) setStroke(dp(2), pinColor)
             },
             dp(3),
         )
@@ -154,10 +159,10 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             setTextColor(textColor)
             setPadding(dp(14), dp(12), dp(4), dp(12))
         }, LayoutParams(0, WRAP, 1f))
-        addView(icon(R.drawable.ic_clip_pin, if (item.pinned) "Unpin" else "Pin", if (item.pinned) accent else hintColor) {
+        addView(icon(R.drawable.ic_clip_pin, if (item.pinned) "Unpin" else "Pin", if (item.pinned) pinColor else iconColor) {
             onPin(item)
         }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
-        addView(icon(R.drawable.ic_clip_delete, "Delete", hintColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
+        addView(icon(R.drawable.ic_clip_delete, "Delete", iconColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
     }
 
     private fun icon(res: Int, label: String, tint: Int, action: () -> Unit) = ImageView(context).apply {

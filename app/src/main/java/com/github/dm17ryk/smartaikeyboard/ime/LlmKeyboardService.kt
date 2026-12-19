@@ -2868,6 +2868,7 @@ class LlmKeyboardService : InputMethodService() {
         (panel.parent as? android.view.ViewGroup)?.removeView(panel)
         dyn.finishEntrance() // the keys leave now: no snaps or switch plate left behind the panel
         container.removeAllViews()
+        dyn.drawBehindPanel(container) // the current skin's deck, which the emoji and clipboard panels show (#593)
         val fallback = (EMOJI_PANEL_DP * resources.displayMetrics.density).toInt()
         panelAreaPx = if (height > 0) height else fallback
         artTallerApplied = false
