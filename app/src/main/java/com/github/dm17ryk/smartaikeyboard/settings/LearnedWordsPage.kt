@@ -18,6 +18,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
@@ -30,9 +31,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 // "Learned words" (#90): the words the keyboard learned, per language, with where each came from and
 // how often it was used. Delete, edit, keep or add a word; restore a removed one.
 
-private val LANG_NAMES = mapOf("en" to "English", "ru" to "Russian", "he" to "Hebrew")
-
-internal fun languageName(lang: String): String = LANG_NAMES[lang] ?: lang
+/** The English name of a known language ([KnownLanguages]); the id of any other. */
+internal fun languageName(lang: String): String = KnownLanguages.byId(lang)?.englishName ?: lang
 
 fun learnedWordsPage(host: SettingsHost): PageContent {
     val page = LearnedWordsScreen(host.activity)

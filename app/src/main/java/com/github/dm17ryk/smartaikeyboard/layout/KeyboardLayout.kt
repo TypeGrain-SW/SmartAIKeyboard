@@ -65,6 +65,8 @@ data class KeyboardSpec(
     val digitRow: Boolean = true,
     /** Whether the letters are the large keys layout's four rows of wider keys ([LargeKeysLayout.reflow], #387). */
     val largeKeys: Boolean = false,
+    /** The language a letter layout types: its BCP 47 id ("en"; the `lang` attribute, #476), not its [label]. Empty for other pages. */
+    val lang: String = "",
 ) {
     /** The rows of letter keys: all rows but the digit row. */
     val letterRows: List<RowSpec> get() = if (digitRow) rows.drop(1) else rows
@@ -104,6 +106,7 @@ object KeyboardLoader {
         var labelAttr: String? = null
         var nameAttr: String? = null
         var casedAttr: String? = null
+        var langAttr: String? = null
 
         val parser = context.resources.getXml(xmlResId)
         var event = parser.eventType
@@ -118,6 +121,7 @@ object KeyboardLoader {
                             labelAttr = parser.getAttributeValue(null, "label")
                             nameAttr  = parser.getAttributeValue(null, "name")
                             casedAttr = parser.getAttributeValue(null, "cased")
+                            langAttr = parser.getAttributeValue(null, "lang")
                         }
                         "row" -> {
                             currentRow = mutableListOf()
@@ -141,6 +145,9 @@ object KeyboardLoader {
             }
             event = parser.next()
         }
-        return KeyboardSpec(rows = rows, label = labelAttr ?: "", name = nameAttr ?: "", cased = LetterCase.resolve(casedAttr, rows))
+        return KeyboardSpec(
+            rows = rows, label = labelAttr ?: "", name = nameAttr ?: "", cased = LetterCase.resolve(casedAttr, rows),
+            lang = langAttr ?: "",
+        )
     }
 }
