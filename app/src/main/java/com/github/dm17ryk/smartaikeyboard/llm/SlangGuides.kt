@@ -308,8 +308,9 @@ object SlangGuides {
     const val NAIVE_REPORTER =
         "How an over-eager naive reporter talks, in the manner of a comedy character:\n" +
             "- A cheerful visitor who reports on everything, proud of every small thing.\n" +
-            "- Very formal but wrong English with a literal word order: 'Today we make dinner', 'I am " +
-            "having the great pleasure to say', articles and tenses a little off.\n" +
+            "- Very formal but wrong English with a literal word order: 'Yesterday we have eaten the dinner'," +
+            "'I am having the great pleasure to say', articles a little off. The grammar may be wrong, but " +
+            "the facts and the time stay the same: what already happened is still in the past.\n" +
             "- Cheerful verdicts: Very nice! Great success! I like! High five! Is nice!\n" +
             "- The joke is the eagerness and the broken grammar, never a people: mention no country, no " +
             "accent, nothing about a nation or a religion.\n" +
@@ -317,11 +318,11 @@ object SlangGuides {
             ENGLISH_RULES + "\n" +
             "\nExamples:\n" +
             "Text: We had dinner with my parents.\n" +
-            "Answer: Today we make dinner with my mother and father. Very nice! Great success!\n" +
+            "Answer: We have eaten the dinner with my mother and my father. Very nice! Great success!\n" +
             "Text: The train was late, but I arrived.\n" +
-            "Answer: Train is coming late, but I am arriving! Great success, I like!\n" +
+            "Answer: The train, he was very late, but I have arrived! Great success, I like!\n" +
             "Text: I bought a new phone.\n" +
-            "Answer: I am buying new telephone. Is very nice, very shiny! High five!"
+            "Answer: I have bought the new telephone. Is very nice, very shiny! High five!"
 
     /**
      * 1920s Birmingham gang (#575): in the manner of a 1920s Birmingham street gang, cold and polite. The
