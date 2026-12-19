@@ -191,6 +191,7 @@
     <string name="key_name_delete">Удалить</string>
     <string name="key_name_space">Пробел</string>
     <string name="key_name_enter">Ввод</string>
+    <string name="key_name_emoji">Эмодзи</string>
     <string name="tool_lens">Лупа</string>
     <string name="tool_lens_desc">Клавиша-лупа</string>
     <string name="lens_tool_on">Клавиша-лупа включена, она на месте клавиши эмодзи. Удерживайте её, чтобы увеличить клавиши.</string>

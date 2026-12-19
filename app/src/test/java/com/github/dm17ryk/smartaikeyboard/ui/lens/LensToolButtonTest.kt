@@ -184,6 +184,11 @@ class LensToolButtonTest {
         assertEquals("5", pickFromButton("5").text)
     }
 
+    @Test
+    fun `with the lens key off, the emoji key is picked as its tap`() {
+        assertEquals(SpecialKey.EMOJI, pickFromButton(activity.getString(R.string.key_name_emoji)).special)
+    }
+
     /** Opens the lens over the pad key named [label] as held from the bar button, lifts there; returns what it typed. */
     private fun pickFromButton(label: String): DynamicKeyboardView.KeyEvent {
         events.clear()

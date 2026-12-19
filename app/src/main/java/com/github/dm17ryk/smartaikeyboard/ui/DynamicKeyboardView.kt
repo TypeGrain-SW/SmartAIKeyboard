@@ -1289,8 +1289,10 @@ class DynamicKeyboardView(
         }
         parent.addView(b, lp)
         specialIconButtons[which] = b
-        // Enter picked with the lens (#401), as a tap; the emoji key is never on a page with the lens key.
-        if (enter) lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_enter) }) { onKey(KeyEvent(special = which)) }
+        // Enter and the emoji key picked with the lens (#401), as a tap. The emoji key is never on a page with the
+        // lens key, but the Lens button on the toolbar opens the lens without it.
+        val name = if (enter) R.string.key_name_enter else R.string.key_name_emoji
+        lensTargets += LensTarget(b, character = false, label = { context.getString(name) }) { onKey(KeyEvent(special = which)) }
     }
 
     /**

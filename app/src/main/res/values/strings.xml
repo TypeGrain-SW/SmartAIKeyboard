@@ -282,6 +282,7 @@
     <string name="key_name_delete">Delete</string>
     <string name="key_name_space">Space</string>
     <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">Emoji</string>
     <!-- The Lens tool in the tools panel (#401): it switches the lens key above; pinned, its button held opens
          the lens. A switch tool read out with its state: %1$s is the tool's description -->
     <string name="tool_lens">Lens</string>

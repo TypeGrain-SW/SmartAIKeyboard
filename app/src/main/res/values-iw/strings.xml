@@ -192,6 +192,7 @@
     <string name="key_name_delete">מחיקה</string>
     <string name="key_name_space">רווח</string>
     <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">אימוג׳י</string>
     <string name="tool_lens">זכוכית מגדלת</string>
     <string name="tool_lens_desc">מקש זכוכית מגדלת</string>
     <string name="lens_tool_on">מקש הזכוכית המגדלת פועל, במקום מקש האימוג׳י. החזיקו אותו כדי להגדיל את המקשים.</string>
