@@ -232,6 +232,7 @@ fields, password/email/URL fields typed verbatim, opt-in Debug mode (logs + dev-
 - ASCII-art banners (#217, part 1): the Translate panel's To menu has six exact encoders, ASCII art: Standard, Small, Big, Slant, Block and Shadow. They draw the typed text in big FIGlet letters with our own FIGfont reader (kerning and smushing), offline. A banner is at most 30 columns wide, so long text wraps at spaces into several banners. Russian is drawn in Latin letters. A word the font cannot draw (Hebrew, emoji) stays as plain text on its own line. The fonts come unchanged from FIGlet 2.2.5 (BSD-3-Clause) and are credited on the About page. banner.flf is left out because its license is unclear.
 - Clipboard (#22, #513) keeps text and pictures for 15 minutes, 1 hour or 6 hours. Pinned items stay until removed. Tap a preview to paste or hold to open Clipboard. If an editor declines a picture, copy it back for the app's Paste command. Pictures stay out of backups.
 - Lens key for low vision (#401): a switch on Keys & look > Size puts a lens key in the emoji key's place (emoji stay in the tools panel). Hold it: a lens shows the keys twice their size; slide the finger off the key like a joystick to move the lens, the key in its centre outlined, with a tick and a TalkBack announcement on each change. Lift to type that key as a tap; lift outside the keyboard or back on the lens key to cancel. Code in `ui/lens/` (geometry, joystick motion behind `LensMotion`, session rules, drawable, controller).
+- Toolbar buttons (#24): Settings > Typing > Toolbar buttons lists every tool of the tools panel, each with a switch for the bar and Move up / Move down (also as screen reader actions). It shares the pins with the panel's touch and hold, keeps the bar's limit of 5 and says when the bar is full, and has Reset to default.
 
 Not present: configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
 
@@ -263,7 +264,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 16 | GIF / stickers search (online) | space-bar stickers only | GIF + stickers | missing | L | L |
 | 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | have (#22, #513) | M | H |
 | 18 | Quick-paste last copied item in strip | no | yes | missing | S (after 17) | H |
-| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (grouping, pins, optional separate Redo, hold Undo for contextual editing including Case and undoing a fix, #517) | M | H |
+| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (grouping, pins, Typing > Toolbar buttons to pick and reorder them (#24), optional separate Redo, hold Undo for contextual editing including Case and undoing a fix, #517) | M | H |
 | 20 | Editing panel (arrows, select, copy/cut/paste, undo/redo) | yes | arrow-keys toggle | missing | M | M |
 | 21 | Long-press letter shortcuts (A/C/X/V/Z/Y) | yes | no | missing | S | M |
 | 22 | Cursor control via space bar | yes | yes | have | - | H |

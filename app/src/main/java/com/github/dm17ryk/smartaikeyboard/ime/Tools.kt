@@ -127,4 +127,21 @@ object Tools {
         pinned.size >= MAX_PINNED -> pinned
         else -> pinned + tool
     }
+
+    /**
+     * Moves the pinned [tool] [by] places along the bar (-1: one place earlier), for Settings' Toolbar
+     * buttons (#24). A tool that is not pinned, or a move past either end, leaves the bar as it is.
+     */
+    fun move(pinned: List<Tool>, tool: Tool, by: Int): List<Tool> {
+        val from = pinned.indexOf(tool)
+        val to = from + by
+        if (from < 0 || to !in pinned.indices) return pinned
+        return pinned.toMutableList().apply {
+            removeAt(from)
+            add(to, tool)
+        }
+    }
+
+    /** The tools not pinned, in the tools panel's order: every [Tool], so a new tool is listed by itself. */
+    fun unpinned(pinned: List<Tool>): List<Tool> = Tool.entries.filter { it !in pinned }
 }
