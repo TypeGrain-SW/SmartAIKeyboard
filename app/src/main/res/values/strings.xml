@@ -128,6 +128,38 @@
     <string name="quick_fix_undone">Undone</string>
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
 
+    <!-- The spelling and punctuation check (#126): its chip on the bar, its list and its reasons;
+         values-ru and values-iw have them too. A row of the list reads "before → after · reason". -->
+    <string name="text_check_running">Checking…</string>
+    <string name="text_check_running_desc">Checking the spelling and punctuation</string>
+    <plurals name="text_check_found">
+        <item quantity="one">%d suggestion</item>
+        <item quantity="other">%d suggestions</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">%d spelling or punctuation suggestion. Tap to see it</item>
+        <item quantity="other">%d spelling or punctuation suggestions. Tap to see them</item>
+    </plurals>
+    <string name="text_check_apply_all">Apply all</string>
+    <string name="text_check_ignore">Ignore</string>
+    <!-- A row of the list, read out: %1$s the text as it is, %2$s as it would be, %3$s why -->
+    <string name="text_check_row_desc">Change %1$s to %2$s: %3$s</string>
+    <string name="text_check_reason_space_before">no space before %1$s</string>
+    <string name="text_check_reason_space_after">a space after %1$s</string>
+    <string name="text_check_reason_double_space">one space between words</string>
+    <string name="text_check_reason_repeated_word">the same word twice</string>
+    <string name="text_check_reason_sentence_capital">a capital at the start of a sentence</string>
+    <string name="text_check_reason_word_form">always written %1$s</string>
+    <string name="text_check_reason_comma_before">a comma before “%1$s”</string>
+    <string name="text_check_reason_dash">a dash between words</string>
+    <string name="text_check_reason_final_letter_end">a final letter at the end of a word</string>
+    <string name="text_check_reason_final_letter_inside">no final letter inside a word</string>
+    <!-- Settings, Autocorrect: the check's setting -->
+    <string name="text_check_title">Spelling and punctuation check</string>
+    <string name="text_check_off">Off</string>
+    <string name="text_check_suggest">Suggest</string>
+    <string name="text_check_note">After a sentence or a few words, a chip on the bar shows what may need a fix: a space, a comma, a capital, a word typed twice. Nothing changes until you tap a suggestion. This version checks punctuation and a few spelling rules; it does not check the words themselves.</string>
+
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
     <string name="show_full_suggestions">Show full suggestions</string>
     <!-- The strip's offer to fix the word before the last one (#495), read by a screen reader: the word, then the fix -->

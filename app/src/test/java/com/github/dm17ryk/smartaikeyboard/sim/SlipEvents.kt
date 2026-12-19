@@ -34,6 +34,8 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `undo_menu` | RESET | an editing action chosen between keys (#517) |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
+ * | `text_check_apply` | RESET | the spelling and punctuation check's fixes put in between keys (#126) |
+ * | `text_check`, `text_check_list`, `text_check_ignore`, `text_check_pack` | IGNORED | the check found something, its list opened, its findings were ignored, or its rules failed to load (#126): the text is not touched |
  * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
@@ -91,6 +93,7 @@ internal object SlipEvents {
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
+            "text_check_apply",
         ).forEach { put(it, Use.RESET) }
         listOf(
             "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
@@ -98,7 +101,7 @@ internal object SlipEvents {
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered", "image_clip", "lens",
+            "name_lowered", "image_clip", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
         ).forEach { put(it, Use.IGNORED) }
     }
 
