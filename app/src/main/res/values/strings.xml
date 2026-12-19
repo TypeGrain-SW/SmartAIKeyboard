@@ -334,6 +334,17 @@
     <string name="first_logs_turn_on_note">Turn on shows everything each log sends and asks you to agree first. Nothing is sent until you do.</string>
     <string name="first_logs_on">Typing logs are on. Thank you! You can turn them off any time in Help &amp; feedback, under Typing logs.</string>
     <string name="first_logs_later">Nothing was turned on. You can turn typing logs on any time in Help &amp; feedback, under Typing logs.</string>
+    <!-- The age check before the opt-in data switches (#451): asked once, before the first of them is turned on; %1$d is the age (16); values-ru and values-iw have them too -->
+    <string name="age_title">Your age</string>
+    <string name="age_question">Crash reports and typing logs go to the developer, so only people aged %1$d or older can turn them on. Are you %1$d or older?\n\nNo birth date is needed. Your answer stays on this phone: it is never sent, and you can change it any time in Help &amp; feedback.</string>
+    <string name="age_old_enough">I am %1$d or older</string>
+    <string name="age_younger">I am younger</string>
+    <string name="age_note_unanswered">Sending crash reports and typing logs can be turned on from the age of %1$d. Answer one question first. Typing works the same either way.</string>
+    <string name="age_note_old_enough">You said you are %1$d or older.</string>
+    <string name="age_note_younger">You said you are younger than %1$d, so crash reports and typing logs are not sent from this phone. Typing works the same.</string>
+    <string name="age_note_play">Google Play says this account is under %1$d, so crash reports and typing logs are not sent from this phone. Typing works the same.</string>
+    <string name="age_answer">Answer</string>
+    <string name="age_change">Change my answer</string>
     <string name="debug_consent_title">Turn on Debug mode?</string>
     <string name="debug_consent_text">While Debug mode is on, the keyboard keeps a full log on this phone of:\n• the keys you press, with where you touched them\n• the words and text you type, and the suggestions and corrections it shows\n• the name of the app you type in, and the kind of field\n• the text of fields where it may learn, when you close the keyboard\n\nIt never records password, e-mail or web address fields, fields that ask not to be learned from, incognito fields, or anything while learning from typing is off.\n\nTurning Debug mode on is your consent to send this full log, which includes the words and text you type, to the developer: once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id. Share logs also sends it to an app you pick.\n\nYou can turn Debug mode off at any time. Turning it off deletes the logs not sent yet.</string>
     <!-- Asked on the Debug page of an install that had Debug mode on before it sent logs through the relay (#336); then debug_consent_text and logs_access -->

@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -52,6 +53,7 @@ class PlayBuildTest {
         // A build with the crash relay, as the Play release is; this address never resolves.
         CrashRelay.urlForTests = "https://crash-relay.invalid/v1/crash"
         FirstRunHelp.step(app).markShown()
+        AgeGate.answer(app, oldEnough = true) // the age question (#451) has its own tests
     }
 
     @After
