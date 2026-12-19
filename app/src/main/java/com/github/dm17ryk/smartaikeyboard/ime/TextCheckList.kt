@@ -77,7 +77,21 @@ object TextCheckList {
         return RewriteEdit.Edit(sorted.first().start, sorted.last().end, sb.toString())
     }
 
-    /** Where a cursor at [cursor] is after [edit]: one after it moves with the text, one before it stays. */
-    fun cursorAfter(edit: RewriteEdit.Edit, cursor: Int): Int =
-        if (cursor >= edit.end) cursor + edit.replacement.length - (edit.end - edit.start) else cursor
+    /**
+     * Where a cursor (or selection end) at [cursor] is after [edit] applies [found]: it moves by the length
+     * change of every finding wholly before it, so it stays at the same place in the text between them.
+     * One inside a finding's replaced text goes to the same distance into its replacement, at most its end.
+     */
+    fun cursorAfter(found: List<TextChecker.Finding>, cursor: Int): Int {
+        var shift = 0
+        for (f in TextChecker.withoutOverlaps(found)) {
+            if (cursor >= f.end) {
+                shift += f.replacement.length - (f.end - f.start)
+            } else {
+                if (cursor > f.start) return f.start + shift + minOf(cursor - f.start, f.replacement.length)
+                break
+            }
+        }
+        return cursor + shift
+    }
 }

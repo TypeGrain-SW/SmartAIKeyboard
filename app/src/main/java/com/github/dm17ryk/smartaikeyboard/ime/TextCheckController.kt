@@ -221,7 +221,7 @@ internal class TextCheckController(
             ic.beginBatchEdit()
             ic.setSelection(edit.start, edit.end)
             ic.commitText(edit.replacement, 1)
-            ic.setSelection(TextCheckList.cursorAfter(edit, field.selStart), TextCheckList.cursorAfter(edit, field.selEnd))
+            ic.setSelection(TextCheckList.cursorAfter(found, field.selStart), TextCheckList.cursorAfter(found, field.selEnd))
             ic.endBatchEdit()
             DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to "applied")
         }

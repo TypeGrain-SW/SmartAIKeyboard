@@ -75,9 +75,36 @@ class TextCheckListTest {
 
     @Test
     fun `the cursor after the edit moves with the text`() {
-        val edit = TextCheckList.edit(field, listOf(space))!!
-        assertEquals(OFFSET + text.length - 1, TextCheckList.cursorAfter(edit, OFFSET + text.length))
-        assertEquals("a cursor before the edit stays", OFFSET + 2, TextCheckList.cursorAfter(edit, OFFSET + 2))
+        val found = listOf(space)
+        assertEquals(OFFSET + text.length - 1, TextCheckList.cursorAfter(found, OFFSET + text.length))
+        assertEquals("a cursor before the edit stays", OFFSET + 2, TextCheckList.cursorAfter(found, OFFSET + 2))
+    }
+
+    @Test
+    fun `a cursor between two findings keeps its place after Apply all`() {
+        // Right after the first period: "Hello , world.|" -> "Hello, world.|", not before "How".
+        assertEquals(OFFSET + 13, TextCheckList.cursorAfter(listOf(space, capital), OFFSET + 14))
+        assertEquals(OFFSET + 14, TextCheckList.cursorAfter(listOf(capital, space), OFFSET + 15))
+    }
+
+    @Test
+    fun `a cursor before the first finding stays and one after the last moves by all`() {
+        assertEquals(OFFSET + 3, TextCheckList.cursorAfter(listOf(space, capital), OFFSET + 3))
+        assertEquals(OFFSET + 5, TextCheckList.cursorAfter(listOf(space, capital), OFFSET + 5))
+        assertEquals(OFFSET + text.length - 1, TextCheckList.cursorAfter(listOf(space, capital), OFFSET + text.length))
+    }
+
+    @Test
+    fun `a selection spanning a finding keeps both its ends on the same text`() {
+        val found = listOf(space, capital)
+        // "world" is 8..13; " ," became "," (-1), so it is 7..12 after.
+        assertEquals(OFFSET + 7, TextCheckList.cursorAfter(found, OFFSET + 8))
+        assertEquals(OFFSET + 12, TextCheckList.cursorAfter(found, OFFSET + 13))
+        // A selection from before the finding to after it: "Hello , wo" 0..10 -> 0..9.
+        assertEquals(OFFSET, TextCheckList.cursorAfter(found, OFFSET))
+        assertEquals(OFFSET + 9, TextCheckList.cursorAfter(found, OFFSET + 10))
+        // An end between the replaced " ," goes to the end of its replacement, never past it.
+        assertEquals(OFFSET + 6, TextCheckList.cursorAfter(found, OFFSET + 6))
     }
 
     @Test
