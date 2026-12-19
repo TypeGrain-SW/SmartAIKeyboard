@@ -33,7 +33,9 @@ class SoundSynthTest {
             assertFalse("$p $kind $v has NaN", s.any { it.isNaN() })
             assertTrue("$p $kind $v peaks at $peak", peak in 0.1f..0.9f)
             val len = ms(s)
-            val longest = if (p == SoundProfile.TYPEWRITER && kind == KeySound.ENTER) 2000.0 else 800.0
+            // A carriage return runs its ratchet (and the steam one rings and lets off steam after it).
+            val carriage = (p == SoundProfile.TYPEWRITER || p == SoundProfile.STEAM_TYPEWRITER) && kind == KeySound.ENTER
+            val longest = if (carriage) 2000.0 else 800.0
             assertTrue("$p $kind $v lasts $len ms", len in 10.0..longest)
         }
     }
@@ -97,6 +99,38 @@ class SoundSynthTest {
         // The carriage slams at the end of its run (about half a second in), louder than the run itself.
         fun peak(fromMs: Int, toMs: Int) = enter.copyOfRange(SAMPLE_RATE * fromMs / 1000, SAMPLE_RATE * toMs / 1000).maxOf { abs(it) }
         assertTrue("slam ${peak(480, 640)} vs run ${peak(300, 450)}", peak(480, 640) > peak(300, 450))
+    }
+
+    @Test
+    fun `the recorded packs are not synthesized`() {
+        for (p in SoundProfile.entries.filter { it.recorded }) {
+            assertFalse(p.name, p.synthesized)
+            assertTrue(p.name, p.packed)
+            for (kind in KeySound.entries) assertNull("$p $kind", SoundSynth.render(p, kind, 0))
+        }
+    }
+
+    @Test
+    fun `phase 2 sounds keep their character`() {
+        // Cards shuffle on Space and mahjong tiles wash on Enter: both much longer than a key.
+        assertTrue(ms(render(SoundProfile.CARDS, KeySound.SPACE)) > 3 * ms(render(SoundProfile.CARDS, KeySound.LETTER)))
+        assertTrue(ms(render(SoundProfile.MAHJONG, KeySound.ENTER)) > 3 * ms(render(SoundProfile.MAHJONG, KeySound.LETTER)))
+        // The steam typewriter lets off steam after the bell: still sounding a second in.
+        val steam = render(SoundProfile.STEAM_TYPEWRITER, KeySound.ENTER)
+        assertTrue(ms(steam) > 1000)
+        assertTrue(steam.copyOfRange(SAMPLE_RATE * 9 / 10, SAMPLE_RATE).maxOf { abs(it) } > 0.01f)
+        // Steel rings longer than gold.
+        assertTrue(ms(render(SoundProfile.STEEL, KeySound.LETTER)) > ms(render(SoundProfile.GOLD, KeySound.LETTER)))
+    }
+
+    @Test
+    fun `the eight profiles of #20 keep their seeds`() {
+        // The synthesis seeds each take with its profile's ordinal: the phase 2 profiles come after them.
+        val first = listOf(
+            SoundProfile.NONE, SoundProfile.SYSTEM, SoundProfile.CLICKY, SoundProfile.TACTILE, SoundProfile.LINEAR,
+            SoundProfile.THOCK, SoundProfile.TYPEWRITER, SoundProfile.SOFT_TAP, SoundProfile.BUBBLE, SoundProfile.WOOD,
+        )
+        assertEquals(first, SoundProfile.entries.take(first.size))
     }
 
     @Test

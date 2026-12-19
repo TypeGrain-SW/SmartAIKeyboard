@@ -177,6 +177,8 @@ class DynamicKeyboardView(
         role: KeyRole = KeyRole.LETTER,
         /** Which letter of its row the key is (Shift not counted), -1 for the other keys: a skin's mark on a chosen key (#494). */
         col: Int = -1,
+        /** The character key's label: a "say the letter" sound pack speaks it (#529). */
+        letter: String? = null,
         onLegend: ((Int) -> Unit)? = null,
     ) = style.keycap(
         palette, context.resources.displayMetrics.density, role, seed,
@@ -187,7 +189,7 @@ class DynamicKeyboardView(
         if (lit) lights.register(cap, palette, function, onLegend)
         // Every key vibrates on its own press and release, by its own size; the space bar may have its own strength.
         cap.onPressChange = { down ->
-            sounds.key(sound, down)
+            sounds.key(sound, down, letter)
             if (vibrates()) haptics.key(down, cap.bounds.width(), style.keyHapticPct(isSpaceBar))
         }
     }
@@ -844,7 +846,7 @@ class DynamicKeyboardView(
         // A skin may color digits and the punctuation keys apart from the letters (#494).
         val role = KeyRole.ofLabel(k.label)
         val palette = style.theme.paletteFor(role, given)
-        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col)
+        val cap = keycap(palette, lit = false, role = role, seed = k.label.hashCode(), col = col, letter = k.label)
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)

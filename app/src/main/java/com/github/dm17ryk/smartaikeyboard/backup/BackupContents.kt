@@ -77,8 +77,12 @@ object BackupContents {
             keys = (KeyboardStyle().toMap().keys - PHOTO_KEYS.keys).associateWith { STRING },
             stays = PHOTO_KEYS,
         ),
+        // The sound (#529) and, for backups made before it, the profile it replaced (read when no sound is stored).
         SoundPrefs.FILE to Include(
-            mapOf(SoundPrefs.KEY_PROFILE to STRING, SoundPrefs.KEY_VOLUME to INT, SoundPrefs.KEY_MUTE_SILENT to BOOLEAN),
+            mapOf(
+                SoundPrefs.KEY_PACK to STRING, SoundPrefs.KEY_PROFILE to STRING,
+                SoundPrefs.KEY_VOLUME to INT, SoundPrefs.KEY_MUTE_SILENT to BOOLEAN,
+            ),
         ),
         // The pinned tools and the version of their format, which go together (Tools.migrate).
         LlmKeyboardService.TOOL_PREFS to Include(

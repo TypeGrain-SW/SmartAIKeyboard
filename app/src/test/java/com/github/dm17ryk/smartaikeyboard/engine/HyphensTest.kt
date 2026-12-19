@@ -83,6 +83,40 @@ class HyphensTest {
     }
 
     @Test
+    fun `a one-letter part next to a word is a stray key, not a hyphen left out`() {
+        // #586: "a-here" (25 in the subtitles) took "ahere" at a sentence start, ahead of "here".
+        // The letters read better as a far more common word with one key too many, so the
+        // hyphenated word only competes. Likewise a space left out after "i" or before "a".
+        val hyphens = Hyphens(TestData.lexicon("en"), LanguageRules.builtIn("en").hyphenParticles)
+        for (typed in listOf("ahere", "ican", "witha", "havea", "athe", "agoing")) {
+            assertNull(typed, hyphens.ofJoined(typed))
+            for (context in listOf(BigramModel.START, null, "and")) {
+                val result = en.correct(typed, context)
+                assertFalse("$typed after $context: ${result.autoCorrection}", result.autoCorrection.orEmpty().contains('-'))
+            }
+        }
+        for (typed in listOf("ahere", "Ahere")) {
+            val result = en.correct(typed, BigramModel.START)
+            // A real word ("here", "where": a and w are neighbours) or the letters as typed.
+            val fix = result.autoCorrection?.lowercase()
+            assertTrue("$typed: $fix", fix == null || fix in setOf("here", "there", "where"))
+            assertTrue("$typed: ${result.suggestions}", result.suggestions.first().text.lowercase() != "a-here")
+        }
+        // A one-letter part still makes its word where that word is not far rarer than the other
+        // part ("t-shirt" 5219, "shirt" 30183), and letters the dictionary has as a word ("xray") are
+        // judged as before.
+        for (context in listOf(BigramModel.START, null, "a")) {
+            assertEquals("tshirt after $context", "t-shirt", en.correct("tshirt", context).autoCorrection)
+        }
+        assertEquals("x-ray", hyphens.ofJoined("xray"))
+        val ruHyphens = Hyphens(TestData.lexicon("ru"), LanguageRules.builtIn("ru").hyphenParticles)
+        assertEquals("в-третьих", ruHyphens.ofJoined("втретьих"))
+        assertEquals("в-третьих", ru.correct("втретьих", BigramModel.START).autoCorrection)
+        // "так-с" (89) is 11000 times rarer than "так": "такс" is "так" with a stray key first.
+        assertNull(ruHyphens.ofJoined("такс"))
+    }
+
+    @Test
     fun `a hyphenated word about as common as its joined spelling is still offered`() {
         // "e-mail" 8903 / "email" 6010, "co-worker" 798 / "coworker" 654, "веб-сайт" 239 / "вебсайт"
         // 155: both spellings are fine, so the hyphenated one completes a prefix and fixes a typo.

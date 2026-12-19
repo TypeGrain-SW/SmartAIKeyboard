@@ -79,3 +79,53 @@ show the skin's real font (see NOTICE for its license).
 6. Put the mockup and the golden side by side and check the colors, marks and font.
 7. A look the engine cannot draw is a new `CapEffect`, `KeyDecor`, `MarkKind` or `DeckTexture` entry: add
    it to `SkinEngineScreenshotTest` too, on a sheet of its own (the older sheets keep the entries they had, so their images do not change).
+8. Give the skin its sound (#529): an entry in `SoundChoice.SKIN_PACKS`, the pack it brings with the
+   default "Sound: Follow the skin". `SoundChoiceTest` fails for a skin without one.
+
+## Skin sounds (#529)
+
+With Settings > Sound & vibration > Sound on **Follow the skin** (the default), the skin worn brings its
+sound pack; the user can also pick any pack for every skin. A skin counts as worn while its theme is on.
+With no skin worn, Follow the skin plays nothing, as the keyboard did by default before.
+
+A pack is a manifest (`manifest.json`: key kinds to takes, a gain per kind and per pack, the pitch and
+loudness spread) beside short 16-bit mono WAV files; see `sound/SoundPack.kt`. The kinds are letter,
+space, delete, enter, function, release (key-up) and snap (the entrance animation); Space, Delete, Enter
+and the function keys play the letter sound when a pack has none of their own. Each press plays one take,
+never the same one twice in a row, a little higher or lower and louder or softer.
+
+A "say the letter" pack also has an optional `letters` map (a letter, any case, to its own file): a letter
+key whose letter is there plays that file; every other key plays the pack's letter sound. Manifests without
+it read and write as before.
+
+The built-in packs (`SoundProfile`, listed in the settings under Mechanical, Materials, Fun and Voices):
+
+- **Synthesized** (`SoundSynth`, `MechanicalSounds`, `TypewriterSounds`, `MaterialSounds`, `FunSounds`):
+  the eight profiles of #20 and, from #529, Stone, Gold, Steel, Playing cards, Mahjong tiles, Pixel, Little
+  toots, Polite boops and Steam typewriter. They are rendered from code into the app's cache at first use
+  (`BuiltInPacks`), so they add nothing to the APK. A new profile goes at the end of the enum: the
+  synthesis seeds each take with the profile's ordinal.
+- **Recorded** by the owner (#529): Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter
+  (English and Russian) and Rude jokes. They ship in `app/src/main/assets/sound_packs/<id>/` in the pack
+  format (16-bit mono WAV at 48 kHz) and are copied into the cache at first use.
+  `tools/import_sound_pack.py` makes such a folder from a folder of cut takes.
+- **Rude jokes** has swear words: it is marked 18+ in the list, is never a skin's pack (`SoundChoice.forSkin`
+  refuses an adult pack) and plays only when the user picks it.
+
+Phone click stays the phone's own sound. Until the skins' own packs are made, each skin has the closest
+built-in one:
+
+| Skins | Pack |
+|---|---|
+| Space mission, Pink crystal | Linear |
+| Hazard lab, Phosphor terminal | Clicky |
+| Industrial, Alien glyphs | Thock |
+| Sculpted rows, Smoked glass | Tactile |
+| Mint and chrome, Walnut and brass, Black chrome | Typewriter |
+| Pastel and Soap bubbles, the sweet skins, Hologram HUD, Teal jelly, Bio-membrane | Bubble pop |
+| Laser | Pixel |
+| Honeycomb light and dark, Crystal shards | Wooden block |
+| Carved stone | Stone |
+| Blueprint, Calligraphy, Parchment | Soft tap |
+| Piggy (#528, still to come) | Piggy |
+| Paws and backsides (#528, still to come) | Real toots |

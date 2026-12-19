@@ -142,7 +142,7 @@ internal object TypingSimulator {
     }
 
     /** What LlmKeyboardService sends to [AutocorrectSession.onLetter] rather than onSeparator. */
-    private fun isWordPart(c: Char) = c.isLetter() || c == '-' || c in AutocorrectSession.HEBREW_MARKS
+    private fun isWordPart(c: Char) = c.isLetter() || c == '-' || c in AutocorrectSession.WORD_MARKS
 
     class Outcome(val text: String, val finishNanos: List<Long>)
 

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import java.io.File
@@ -32,16 +33,16 @@ object UserWords {
             true
         }
 
-    /** Languages with a keyboard dictionary; their lists show even while empty. */
-    val KNOWN_LANGS = listOf("en", "ru", "he")
-
-    /** Known languages first, then any other language that has a saved-words file. */
+    /**
+     * The languages with a keyboard dictionary ([KnownLanguages], whose lists show even while empty)
+     * first, then any other language that has a saved-words file.
+     */
     fun languages(filesDir: File): List<String> {
         val saved = File(filesDir, DICT_DIR).listFiles().orEmpty()
             .filter { it.isFile && it.name.endsWith(".txt") }
             .map { it.name.removeSuffix(".txt") }
             .sorted()
-        return (KNOWN_LANGS + saved).distinct()
+        return (KnownLanguages.ids + saved).distinct()
     }
 
     /**

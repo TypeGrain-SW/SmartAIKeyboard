@@ -14,7 +14,7 @@ class StyleRowTest {
     private val russianSlangs = listOf(Style.FENYA, Style.ODESSA, Style.PADONKI, Style.PUSHKIN, Style.MAYAKOVSKY, Style.YESENIN, Style.POOH)
     private val englishSlangs = listOf(
         Style.COCKNEY, Style.THIEVES_CANT, Style.POLARI, Style.SCOTS, Style.AUSSIE, Style.JAZZ, Style.ELIZABETHAN, Style.HIP_HOP,
-        Style.STREET_TALK,
+        Style.STREET_TALK, Style.WANNABE_STREET, Style.NAIVE_REPORTER, Style.BIRMINGHAM_GANG,
     )
     private val hebrewSlangs = listOf(Style.ARMY, Style.YIDDISH)
     private val playful = listOf(Style.YODA, Style.PIRATE, Style.SHAKESPEARE)

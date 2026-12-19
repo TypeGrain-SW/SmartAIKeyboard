@@ -8,11 +8,11 @@ Most Settings pages are in English for now. The first-run page and the feedback 
 
 ## 1. Download and install
 
-1. On the phone, open the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page. Under the newest release, in **Assets**, tap `Typegrain-<version>.apk`, for example `Typegrain-0.2.0.apk`.
-2. Optional: check the file. Next to the APK is `Typegrain-<version>.apk.sha256sum` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
-   - Linux: `sha256sum -c Typegrain-0.2.0.apk.sha256sum`
-   - macOS: `shasum -a 256 -c Typegrain-0.2.0.apk.sha256sum`
-   - Windows: `certutil -hashfile Typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256sum` file.
+1. On the phone, open the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page. Under the newest release, in **Assets**, tap `typegrain-<version>.apk`, for example `typegrain-0.2.0.apk`.
+2. Optional: check the file. Next to the APK is `typegrain-<version>.apk.sha256sum` with the file's SHA-256 checksum. On a computer, put both files in one folder and run:
+   - Linux: `sha256sum -c typegrain-0.2.0.apk.sha256sum`
+   - macOS: `shasum -a 256 -c typegrain-0.2.0.apk.sha256sum`
+   - Windows: `certutil -hashfile typegrain-0.2.0.apk SHA256`, then compare the result with the number in the `.sha256sum` file.
 
    If they differ, do not install the file. Download it again.
 3. Open the downloaded file, from the browser's downloads or from the Files app.
@@ -47,7 +47,8 @@ A crash report holds the phone model, the Android version, the app version, the 
 
 - **A newer version installs over the old one.** Download the new APK from [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases), open it and tap **Update**. Do not uninstall first: your settings, learned words and downloaded models stay. Uninstalling deletes them.
 - Your version is shown in **Settings > About**.
-- **Coming soon: updates from inside the app** ([#335](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/335)). Typegrain will check this project's latest release once a day, and in **Settings > About** when you ask. When a new version is out, a notification and a card on the About page show it with its notes. One tap downloads it, checks its checksum and installs it. Beta versions are offered only if you already have a beta, or if you turn them on.
+- **Updates from inside the app** ([#335](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/335)). Typegrain checks this project's latest release once a day, and in **Settings > About** when you tap **Check for updates**. When a new version is out, a notification and a card on the About page show it with its notes. **Download and install** downloads it, checks its checksum and installs it. Beta versions are offered only if you already have a beta, or if you turn on **Beta versions**.
+- **Or with Obtainium** ([#457](https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/457)). [Obtainium](https://github.com/ImranR98/Obtainium) installs Typegrain from this project's releases and keeps it up to date. Open `obtainium://add/https://github.com/TypeGrain-SW/SmartAIKeyboard` on the phone, or in Obtainium tap **Add app** and paste `https://github.com/TypeGrain-SW/SmartAIKeyboard`. Set the APK filter to `^typegrain-[0-9][0-9A-Za-z.-]*\.apk$`, and turn on **Include prereleases** only if you want betas. A Typegrain that Obtainium installed leaves updates to Obtainium: it makes no daily check of its own, and About says so.
 - If Android says **App not installed**, the copy on the phone came from another build, such as a test build. Uninstall it first, then install the new one. This deletes your learned words.
 
 ## 5. Report a problem

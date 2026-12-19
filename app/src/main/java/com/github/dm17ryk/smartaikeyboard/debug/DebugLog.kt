@@ -277,7 +277,7 @@ object DebugLog {
      */
     private val WORD_FIELDS = setOf(
         "typed", "word", "picked", "committed", "candidates", "shown", "auto", "phrase", "unmixed", "restored",
-        "learnsIfKept", "learned", "corrected", "final", "merged", "parts", "joined",
+        "learnsIfKept", "learned", "corrected", "final", "merged", "parts", "joined", "split",
     )
     private const val CANDIDATES = "candidates"
 
