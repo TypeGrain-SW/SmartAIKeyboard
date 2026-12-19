@@ -47,7 +47,9 @@ data class CommittedWord(
  *   completes it: a completion counts as a use of the word, never as a fix (#488);
  * - an unknown word kept as typed several times joins the user's dictionary; a word the user edited
  *   a typo into, or put back over a correction, joins once an earlier message confirmed it, and
- *   nothing that does not look like a word joins ([LearnRule], #89).
+ *   nothing that does not look like a word joins ([LearnRule], #89);
+ * - a short clause typed whole ("see you at home") counts as a phrase of the user's, offered in the
+ *   strip once typed often ([learnPhrases], #140).
  * Pure Kotlin: the service feeds it the field text; tests feed it strings.
  */
 class FinalEditLearner(private val corrector: () -> Corrector?) {
@@ -386,7 +388,39 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val uses = usesBefore(model, final)
             if (fix(entry, token, final, finalCapital[fi], previous = null, model = model, usesBefore = uses, learnPair = false)) changed += model
         }
+        // The words this message typed, by their place in the final text: kept as typed, or a typo fixed by
+        // hand (a word rewritten into another may have been pasted).
+        val typedAt = HashMap<Int, PersonalModel>()
+        for ((ti, fi) in matches) typedAt[fi] = typedTokens[ti].second.model
+        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedAt[fi] = typedTokens[ti].second.model
+        learnPhrases(finalText, typedAt, changed)
         changed.forEach(onModelChanged)
+    }
+
+    /**
+     * Learns the short phrases of [finalText] (#140): each clause between punctuation marks of 2 to 5
+     * words ([phraseClauses]) whose every word this message typed ([typedAt]: the index of a word of the
+     * text, among its last [MAX_FINAL_TOKENS], -> the model of the language it was typed in), all in one
+     * language. Text pasted or already in the field, and a phrase picked from the strip, teach nothing.
+     * A phrase counts once a message, however often it has it.
+     */
+    private fun learnPhrases(finalText: String, typedAt: Map<Int, PersonalModel>, changed: MutableSet<PersonalModel>) {
+        val words = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
+        if (words.isEmpty() || typedAt.isEmpty()) return
+        val wordAt = words.withIndex().associate { it.value.range.first to it.index }
+        val learned = HashSet<String>()
+        for ((spans, phrase) in phraseClauses(finalText)) {
+            // Every part of each word ("you-at-home" is "you", "at" and "home"), but the letters after an
+            // apostrophe ("don't"): typing never journals those.
+            val parts = spans.flatMap { span ->
+                listOf(span.first) + (span.first + 1..span.last).filter { at -> at in wordAt && finalText[at - 1] !in APOSTROPHES }
+            }
+            val models = parts.map { at -> wordAt[at]?.let(typedAt::get) }
+            val model = models.firstOrNull() ?: continue
+            if (models.any { it !== model } || !learned.add("${model.lang}\t$phrase")) continue
+            model.learnPhrase(phrase)
+            changed += model
+        }
     }
 
     /**
@@ -584,6 +618,41 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private val JOURNALED = Regex("([\\p{L}\\p{M}$MARKS]+)(?:['’][\\p{L}\\p{M}$MARKS]+)*")
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
+
+        /** A clause ends here: a phrase does not run across one of these (nor does the strip offer it so). */
+        private const val CLAUSE_END = ".!?,;:…\n"
+
+        /** Apostrophes: the letters after one are glued to the word as typed and never journaled ([JOURNALED]). */
+        private const val APOSTROPHES = "'’"
+
+        /**
+         * The clauses of [text] that can be learned as phrases (#140), each with where its words are in
+         * [text] (one range of characters per word): the text between two marks of [CLAUSE_END] (or the start and the end), 2 to 5 words of
+         * letters split by single spaces ([PersonalModel.isPhrase]). A "?" or "!" right after the clause
+         * stays on its last word, as in the shipped lists ("how are you?"). The capital a sentence starts
+         * with is dropped from the first word, so the phrase reads as in the middle of a sentence; a word
+         * with more capitals ("NASA") keeps them, and so does every word after the first ("say hi to Anna").
+         */
+        internal fun phraseClauses(text: String): List<Pair<List<IntRange>, String>> {
+            val out = ArrayList<Pair<List<IntRange>, String>>()
+            var start = 0
+            for (end in 0..text.length) {
+                if (end < text.length && text[end] !in CLAUSE_END) continue
+                val from = start
+                start = end + 1
+                val body = text.substring(from, end).trim(' ')
+                if (body.isEmpty()) continue
+                val words = body.split(' ')
+                val mark = text.getOrNull(end)?.takeIf { it == '?' || it == '!' }?.toString().orEmpty()
+                val first = words[0].let { w -> if (w.drop(1).any(Char::isUpperCase)) w else w.replaceFirstChar(Char::lowercaseChar) }
+                val phrase = (listOf(first) + words.drop(1)).joinToString(" ") + mark
+                if (!PersonalModel.isPhrase(phrase)) continue
+                var at = from + text.substring(from, end).indexOf(body)
+                val spans = words.map { w -> (at until at + w.length).also { at += w.length + 1 } }
+                out += spans to phrase
+            }
+            return out
+        }
 
         /**
          * The words of [text] as typing journals them, where [onReplaced] lines the text up with the
