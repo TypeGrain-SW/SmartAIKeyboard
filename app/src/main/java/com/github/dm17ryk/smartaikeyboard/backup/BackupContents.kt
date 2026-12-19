@@ -97,6 +97,7 @@ object BackupContents {
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
                 TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
+                TypingPrefs.KEY_TEXT_CHECK to STRING,
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PICK to BOOLEAN,

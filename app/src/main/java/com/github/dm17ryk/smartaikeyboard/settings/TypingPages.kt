@@ -270,6 +270,15 @@ fun autocorrectPage(host: SettingsHost): PageContent {
         // One switch for both ways (#288): the two offers come from one table.
         addView(ctx.switch(ctx.getString(R.string.emoticons_switch), prefs.emoticons) { prefs.emoticons = it })
         addView(ctx.note(ctx.getString(R.string.emoticons_switch_note)))
+
+        // The spelling and punctuation check (#126).
+        addView(ctx.section(ctx.getString(R.string.text_check_title)))
+        val checkModes = TextCheckMode.entries
+        val checkTitles = checkModes.map {
+            ctx.getString(if (it == TextCheckMode.OFF) R.string.text_check_off else R.string.text_check_suggest)
+        }
+        addView(ctx.choiceRow(checkTitles, prefs.textCheck.ordinal) { i -> prefs.textCheck = checkModes[i] })
+        addView(ctx.note(ctx.getString(R.string.text_check_note)))
     }
     return PageContent(root)
 }

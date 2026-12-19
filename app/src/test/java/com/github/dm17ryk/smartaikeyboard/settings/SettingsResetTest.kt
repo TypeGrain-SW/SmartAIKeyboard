@@ -69,6 +69,8 @@ class SettingsResetTest {
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
             TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",
+            // The spelling and punctuation check (#126).
+            TypingPrefs.KEY_TEXT_CHECK to TextCheckMode.OFF.name,
             // The automatic spaces (#40).
             TypingPrefs.KEY_SPACE_AFTER_COMMA to "false",
             TypingPrefs.KEY_SPACE_AFTER_PERIOD to "true",
