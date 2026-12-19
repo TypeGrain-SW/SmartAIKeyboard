@@ -77,6 +77,10 @@ enum class Style(
     HIP_HOP("Hip-hop", "as a short rap verse: one bar per line, rhymes at the line ends, a steady flow and hip-hop slang like lit, drip, no cap, bars, fire, homie, flex", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.HIP_HOP, verse = true),
     // Street talk (#325): everyday street speech as prose, next to Hip-hop's verse.
     STREET_TALK("Street talk", "in casual American street talk, as prose: greetings and address words like yo, wassup, bro, homie, dawg, fam, and words like finna, bet, deadass, no cap, lowkey, ain't, gonna, y'all", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.STREET_TALK),
+    // Three comedy characters, under our own descriptive names (#575).
+    WANNABE_STREET("Wannabe street", "in the manner of a comedy character, a suburban London lad who thinks he is a street gangster: very confident and wrong, with words like innit, wicked, respek, big up, me julie, is it because", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.WANNABE_STREET),
+    NAIVE_REPORTER("Naive reporter", "in the manner of a comedy character, an over-eager visitor who reports on everything: very formal, slightly broken English with literal word order, cheerful and proud, with phrases like very nice, great success, I like", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.NAIVE_REPORTER),
+    BIRMINGHAM_GANG("1920s Birmingham gang", "in the manner of a 1920s Birmingham street gang: short, cold, menacing politeness, with phrases like by order of, the old man, the lads, I'll have a word, if you please", StyleGroup.SLANG, forFun = true, base = "en", guide = SlangGuides.BIRMINGHAM_GANG),
     ARMY("סלנג צבאי", "in Israeli army slang (סלנג צבאי), with words like ג׳ובניק, חפ״ש, פזצט״א, סגירה, יציאה הביתה", StyleGroup.SLANG, forFun = true, base = "he"),
     YIDDISH("בטעם יידיש", "in Hebrew with a Yiddish flavour, with the Yiddish words Hebrew speakers use, like נו, נודניק, שלומיאל, שמאטע, פרצוף, חוצפה", StyleGroup.SLANG, forFun = true, base = "he");
 
