@@ -23,6 +23,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlintPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Honeycomb
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearKeyPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
@@ -85,6 +88,32 @@ class KeycapDrawable(
     /** A skin's decorations on the face (#494), kept inside its outline. */
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** A New Year skin's snow and picture on this key (#535); on the plain keycap only. */
+    private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed && !mechanical }
+        ?.let { NewYearKeyPainter(it, look.role, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** What this key is for, when a New Year skin draws on it (#535, see [NewYearOverlay]); null otherwise. */
+    val newYearRole: KeyRole? get() = if (newYear != null) look?.role else null
+
+    /**
+     * Whether a New Year skin may draw its picture for this key's role here (#535): the keyboard turns it off on
+     * the keys of a role that are not the one the picture is for (the language key is a MODE key, but no bell).
+     */
+    var newYearPicture: Boolean = true
+
+    /** Whether a New Year skin's picture takes the place of this key's icon or text (#535): the keyboard hides them. */
+    val showsPicture: Boolean get() = newYear?.pictured == true && newYearPicture
+
+    /**
+     * Where the top of this key's highest legend is now, in its bounds (#535): a New Year skin's snow stays
+     * above it. Asked on every draw, after the legends have followed the face ([onFaceMoved]); NaN or no
+     * function for none.
+     */
+    var newYearLegendTop: (() -> Float)? = null
+
+    /** Which key this is for a New Year skin's snow (#535), from where it is: every key's drift its own. */
+    var newYearSeed: (() -> Int)? = null
 
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
@@ -318,6 +347,8 @@ class KeycapDrawable(
             part(canvas, CapOutline.FACE, face, r, lip)
         }
         skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
+        // The legends sink with the face: the snow keeps above where the highest one is now.
+        newYear?.draw(canvas, face, cornerRatio, newYearLegendTop?.invoke() ?: Float.NaN, newYearSeed?.invoke() ?: 0, showsPicture)
         drawLight(canvas, r)
         drawLed(canvas)
     }

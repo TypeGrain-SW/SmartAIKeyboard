@@ -12,6 +12,8 @@ data class KeyEffects(
     val decor: List<KeyDecor> = emptyList(),
     /** A glow round the legends when the backlight gives them none (#478): neon and laser light. */
     val legendGlow: LegendGlow? = null,
+    /** A New Year skin's snow, pictures, garland and badges (#535); null for none. */
+    val newYear: NewYearDecor? = null,
 ) {
     /** The cap effects that apply to a key of [role]. */
     fun capsFor(role: KeyRole): List<CapEffect> = caps.filter { role in it.roles }
@@ -22,7 +24,7 @@ data class KeyEffects(
     /** The small word a key of [role] carries under its legend (see [KeyDecor.Caption]); null for none. */
     fun captionFor(role: KeyRole): KeyDecor.Caption? = decor.firstOrNull { it is KeyDecor.Caption && role in it.roles } as KeyDecor.Caption?
 
-    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null
+    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null && newYear == null
 
     companion object {
         val NONE = KeyEffects()
@@ -303,7 +305,8 @@ sealed interface KeyDecor {
 /**
  * One key's look from a skin, as its keycap draws it: [outline], the [caps] effects and the [decor] for its
  * role, and its [seed] (which key it is: its seeded outline and marks follow it). [spot] is where it is (for
- * marks on chosen keys); [caption] the text of its [KeyDecor.Caption]; [sculpt] its row's cap (see [CapSculpt]).
+ * marks on chosen keys); [caption] the text of its [KeyDecor.Caption]; [sculpt] its row's cap (see [CapSculpt]);
+ * [newYear] a New Year skin's pictures (#535) on a key of [role].
  */
 class CapLook(
     val outline: KeyOutline,
@@ -313,6 +316,8 @@ class CapLook(
     val spot: KeySpot? = null,
     val caption: String? = null,
     val sculpt: SculptRow? = null,
+    val newYear: NewYearDecor? = null,
+    val role: KeyRole = KeyRole.LETTER,
 ) {
     /** Whether the keycap draws its cap as a path (an outline other than the rounded rectangle, or a cap effect). */
     val pathCap: Boolean get() = outline != KeyOutline.ROUNDED || caps.isNotEmpty()
@@ -346,9 +351,11 @@ class CapLook(
             }
             val decor = effects.decorFor(role)
             val shaped = sculpt?.takeIf { plainCap }
-            if (o == KeyOutline.ROUNDED && caps.isEmpty() && decor.isEmpty() && shaped == null) return null
+            // A New Year skin's pictures (#535) lie on the plain cap only.
+            val newYear = effects.newYear?.takeIf { plainCap }
+            if (o == KeyOutline.ROUNDED && caps.isEmpty() && decor.isEmpty() && shaped == null && newYear == null) return null
             val caption = effects.captionFor(role)?.let { c -> text?.invoke(c.text) }
-            return CapLook(o, caps, decor, seed, spot, caption, shaped)
+            return CapLook(o, caps, decor, seed, spot, caption, shaped, newYear, role)
         }
     }
 }
