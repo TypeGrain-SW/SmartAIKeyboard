@@ -52,6 +52,18 @@
     <string name="tool_fix_errors_desc">Исправить ошибки в тексте</string>
     <string name="tool_punctuation">Пунктуация</string>
     <string name="tool_punctuation_desc">Исправить пунктуацию</string>
+    <string name="tool_style">Стиль</string>
+    <string name="tool_translate">Перевод</string>
+    <string name="tool_clipboard">Буфер обмена</string>
+    <string name="tool_edit">Правка текста</string>
+    <string name="tool_language">След. язык</string>
+    <string name="tool_emoji">Эмодзи</string>
+    <string name="tool_settings">Настройки</string>
+    <string name="tool_one_handed">Одной рукой</string>
+    <string name="tool_picture_art">Картинка в арт</string>
+    <string name="tool_draw_me">Нарисуй меня</string>
+    <string name="tool_incognito">Инкогнито</string>
+    <string name="tool_switched_on_desc">%1$s, включено</string>
     <string name="quick_fix_running">Исправляю… ✕</string>
     <string name="quick_fix_running_fix_desc">Исправляю ошибки. Нажмите, чтобы остановить</string>
     <string name="quick_fix_running_punctuation_desc">Исправляю пунктуацию. Нажмите, чтобы остановить</string>
@@ -198,7 +210,6 @@
     <string name="tool_lens_desc">Клавиша-лупа</string>
     <string name="lens_tool_on">Клавиша-лупа включена, она на месте клавиши эмодзи. Удерживайте её, чтобы увеличить клавиши.</string>
     <string name="lens_tool_off">Клавиша-лупа выключена.</string>
-    <string name="tool_switch_on">%1$s, вкл.</string>
     <string name="tool_switch_off">%1$s, выкл.</string>
     <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>

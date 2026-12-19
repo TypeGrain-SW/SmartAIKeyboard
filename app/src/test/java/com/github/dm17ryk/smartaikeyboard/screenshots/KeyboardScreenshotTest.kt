@@ -18,7 +18,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /** What the keyboard shows in an image, and in which layout language. */
 enum class KeyboardScreen(
@@ -64,6 +66,8 @@ enum class KeyboardScreen(
     TOOLS("tools", keys = false),
     /** The same with the lens key on (#401): the Lens tile filled, as a switch that is on. */
     TOOLS_LENS_ON("tools_lens_on", keys = false, lensKey = true),
+    /** The same in Russian (#600): the tool names are translated, and fit their tiles. */
+    TOOLS_RU("tools_ru", language = "ru", keys = false),
     /** The open tool row above the keys: X, the pinned tools (#289's defaults), More, Hide. */
     TOOL_ROW("tool_row"),
     /** One tool's panel in place of the keys: the editing panel. */
@@ -180,6 +184,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     @Test
     fun keyboard() {
         applyScreen(case.device, case.look)
+        // The strings follow the phone's language; the other Russian screens only need its layout.
+        if (case.screen == KeyboardScreen.TOOLS_RU) {
+            RuntimeEnvironment.setQualifiers("+ru")
+            Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+        }
         val screen = case.screen
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
@@ -210,7 +219,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 keyboard.keyboardView.setAutoShift(true)
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
             }
-            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON -> keyboard.openTools()
+            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
             KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
@@ -243,7 +252,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             LayoutChecks.sideButtons(keyboard.input as android.view.ViewGroup, density) +
             (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density)
             else LayoutChecks.clipped(keyboard.keysContainer) + LayoutChecks.texts(keyboard.keysContainer)) +
-            if (case.screen == KeyboardScreen.TOOLS || case.screen == KeyboardScreen.TOOLS_LENS_ON) toolTiles(keyboard, density) else emptyList()
+            if (case.screen in TILE_SCREENS) toolTiles(keyboard, density) else emptyList()
 
         capture(keyboard.window, case.image)
         // Once drawn: the labels sit on the keycaps' faces only after the keycaps are drawn.
@@ -283,6 +292,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
 
         /** The screens drawn in one-handed mode (#30), the keys on the right. */
         private val ONE_HANDED_SCREENS = setOf(KeyboardScreen.ONE_HANDED, KeyboardScreen.LARGE_ONE_HANDED)
+
+        /** The screens showing the tools panel, whose tiles are checked. */
+        private val TILE_SCREENS = setOf(KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU)
 
         /** A smiling face drawn in black lines on white: a picture that draws the same everywhere. */
         fun smiley(): Luma {
@@ -361,7 +373,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
-                KeyboardScreen.TOOLS_LENS_ON,
+                KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU,
             ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
                 large.map { it.screen } + largeLayout.map { it.screen } + currency.map { it.screen } + lens.map { it.screen }
@@ -377,6 +389,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 // The Lens tile on (#401): filled with the accent, light and dark.
                 KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.DARK),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.SPLIT, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.RTL),
                 // The narrower pinned tools with Clipboard among them (#463): a short screen, and the fonts
                 // (the row's icons keep their size; the rest of the keyboard grows).
