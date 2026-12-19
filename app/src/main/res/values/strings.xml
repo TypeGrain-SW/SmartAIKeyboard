@@ -271,6 +271,17 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
+    <!-- The lens key for low vision (#401): the switch, its note, the key's description, and what a screen
+         reader says over the lens; values-ru and values-iw have them too -->
+    <string name="lens_key_switch">Lens key for low vision</string>
+    <string name="lens_key_note">Puts a lens key in place of the emoji key. Hold it: a lens shows the keys twice as large. Keep holding and slide like a joystick: the farther you slide, the faster the lens moves. Lift your finger to type the outlined key. To cancel, lift above the keyboard, or slide back onto the lens key and lift there. Emoji stay in the tools panel (the grid button on the toolbar), where you can pin them.</string>
+    <string name="lens_key_desc">Lens: hold and slide to enlarge the keys, lift to type</string>
+    <string name="lens_cancel">Cancel</string>
+    <!-- Key names a screen reader says when the lens is over them (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">Delete</string>
+    <string name="key_name_space">Space</string>
+    <string name="key_name_enter">Enter</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
