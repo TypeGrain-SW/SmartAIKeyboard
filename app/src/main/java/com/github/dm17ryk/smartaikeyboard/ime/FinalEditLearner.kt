@@ -240,7 +240,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      */
     fun onUndone(restored: String, learned: String? = null) {
         if (!enabled) return
-        val last = journal.removeLastOrNull() ?: return
+        val words = restored.split(' ').filter { it.isNotEmpty() }
+        val undone = takeUndone(words.size) ?: return
+        if (undone.size > 1) return undoneEach(undone, words, learned)
+        val last = undone.single()
         // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
         val kept = restored.lowercase() == last.word.typed.lowercase()
         val addedNow = rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
@@ -250,6 +253,49 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val undoLearned = learnedWord != null && token.lowercase() == learnedWord.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
             journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
+        }
+    }
+
+    /**
+     * The journal's last entries an undo putting back [count] words takes back: as many as hold that
+     * many typed words, a word changed by the word after it and that word (#495), or the words of a late
+     * check (#285); else, as always, the last one. Null when the journal is empty.
+     */
+    private fun takeUndone(count: Int): List<Entry>? {
+        if (journal.isEmpty()) return null
+        var words = 0
+        var entries = 0
+        while (entries < journal.size && words < count) {
+            words += typedWords(journal[journal.lastIndex - entries].word)
+            entries++
+        }
+        val taken = if (words == count && entries > 1) entries else 1
+        return List(taken) { journal.removeAt(journal.lastIndex) }.asReversed()
+    }
+
+    private fun typedWords(w: CommittedWord): Int = w.typed.split(' ').count { it.isNotEmpty() }
+
+    /**
+     * An undo put back the [words] of several entries ([takeUndone]): each corrected one is rejected as
+     * one undone alone is ([rejected]), with the words put back in its place; each word goes back in the
+     * journal as typed, numbered as its entry. [learned]: the word the undo added to the user's words.
+     */
+    private fun undoneEach(undone: List<Entry>, words: List<String>, learned: String?) {
+        var at = 0
+        for (entry in undone) {
+            val back = words.subList(at, at + typedWords(entry.word))
+            at += back.size
+            val text = back.joinToString(" ")
+            val learnedHere = learned?.takeIf { it.equals(text, ignoreCase = true) }
+            val addedNow = entry.word.corrected && rejected(
+                entry, text.equals(entry.word.typed, ignoreCase = true), learnedHere != null, WordSource.UNDO,
+                listOf("restored" to text, "learned" to learnedHere),
+            )
+            val learnedWord = learnedHere ?: entry.word.typed.takeIf { addedNow }
+            back.forEach { token ->
+                val undoLearned = learnedWord != null && token.equals(learnedWord, ignoreCase = true)
+                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id), entry.model)
+            }
         }
     }
 

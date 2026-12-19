@@ -74,6 +74,8 @@
 
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
     <string name="show_full_suggestions">Показать подсказки целиком</string>
+    <!-- Предложение исправить слово перед последним (#495), для экранного диктора -->
+    <string name="recheck_offer_description">Заменить «%1$s» на «%2$s»</string>
     <string name="undo_menu_more">Другие действия с текстом</string>
     <string name="separate_redo">Отдельная кнопка «Повторить»</string>
     <string name="undo_menu_select_all">Выделить всё</string>

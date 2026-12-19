@@ -390,6 +390,19 @@ class Corrector(
          * 96, 75 and 67%, at 8, 89, 50 and 60%.
          */
         val splitBackMargin: Double = 6.0,
+        /**
+         * Lead a reading of the word before the newest one needs over that word, both read with the
+         * words on either side, to replace it once the newest word is finished ([recheckBack], #495).
+         * In the message eval (MessageRecheckEvalTest, held-out half) 12 fixes en 24, ru 16, he 29
+         * typos for 1, 2 and 1 words typed right; at 8 it fixes 54, 29, 81 for 2, 9, 10 (#495).
+         */
+        val recheckMargin: Double = 12.0,
+        /** The lead from which the reading is offered on the strip instead ([recheckBack], #495). */
+        val recheckOfferMargin: Double = 8.0,
+        /** Corrections and completions of the word read again besides the typed word ([recheckBack]). */
+        val recheckCandidates: Int = 6,
+        /** A reading the corrector scored this much below the word put in is not read again ([recheckBack]). */
+        val recheckMaxDeficit: Double = 12.0,
     )
 
     enum class Kind { TYPED, CORRECTION, COMPLETION, SPLIT, MERGE }
@@ -2208,6 +2221,96 @@ class Corrector(
 
     /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
     data class SplitBack(val split: String, val lead: Double, val made: Boolean)
+
+    /**
+     * The word before the newest one read again once the newest, [next], is finished (#495): "th" left
+     * as typed is "the" once "violin" follows it. [result] is what [correct] gave for that word when it
+     * was finished, after the word [scoredAfter]; [current] is what went in for it. Each reading of it
+     * (the typed word, up to [Config.recheckCandidates] corrections and completions of one word, and
+     * [current]; none scored more than [Config.recheckMaxDeficit] below [current]) is scored as the
+     * corrector scored it, its context part moved to [context], the word before it now, plus
+     * log P([next] | reading). The best reading the next word speaks for (a higher P([next] | reading)
+     * than [current]'s) and that leads [current] by [Config.recheckOfferMargin] is returned with its
+     * lead; [RecheckBack.made] when the lead reaches [Config.recheckMargin]. Null when there is none, no
+     * word pair data, [next] is a word the dictionary lacks, or the word is one the user kept or added.
+     * Only the word pairs and the corrector's own scores speak: every language alike. A few lookups:
+     * nothing is searched again.
+     */
+    fun recheckBack(result: Result, current: String, scoredAfter: String?, context: String?, next: String): RecheckBack? {
+        val model = bigrams ?: return null
+        val cur = current.lowercase()
+        val typed = result.typed.lowercase()
+        if (cur in keptWords || cur in userWords || typed in keptWords || typed in userWords) return null
+        val nextId = lexicon.rank(next.lowercase()) ?: return null
+        val readings = recheckReadings(result, typed, cur, scoredAfter)
+        if (readings.size < 2) return null
+        fun lp(word: String, left: String?): Double? {
+            val id = lexicon.rank(word) ?: return null
+            val ctx = left?.let(model::contextId) ?: return lexicon.logProb(id)
+            return model.logProb(ctx, id)
+        }
+        // The reading's score with the word before it now: the context part moved from the word it was scored after.
+        fun score(r: RecheckReading): Double {
+            if (context == scoredAfter) return r.score
+            val now = lp(r.text, context) ?: return r.score
+            return r.score + now - lp(r.text, scoredAfter)!!
+        }
+        fun right(word: String): Double = model.contextId(word)?.let { model.logProb(it, nextId) } ?: lexicon.logProb(nextId)
+        val mine = readings.first { it.text == cur }
+        val mineRight = right(cur)
+        val mineTotal = score(mine) + mineRight
+        var best: RecheckReading? = null
+        var bestLead = Double.NEGATIVE_INFINITY
+        var bestEvidence = 0.0
+        for (r in readings) {
+            if (r === mine) continue
+            val evidence = right(r.text) - mineRight
+            val lead = score(r) + evidence + mineRight - mineTotal
+            if (evidence > 0 && lead >= config.recheckOfferMargin && lead > bestLead) {
+                best = r; bestLead = lead; bestEvidence = evidence
+            }
+        }
+        val found = best ?: return null
+        // A name keeps its capitals ("Paris"); any other word takes the case of the word in the text.
+        val word = if (found.shown != found.shown.lowercase()) found.shown else matchCase(current, found.text)
+        if (word == current) return null
+        return RecheckBack(word, bestLead, bestEvidence, made = bestLead >= config.recheckMargin)
+    }
+
+    /**
+     * The readings of a finished word for [recheckBack]: its typed word, its corrections and completions
+     * of one word, and the word put in ([cur]), each with the corrector's score after [scoredAfter].
+     */
+    private fun recheckReadings(result: Result, typed: String, cur: String, scoredAfter: String?): List<RecheckReading> {
+        val model = bigrams
+        fun lp(word: String): Double? {
+            val id = lexicon.rank(word) ?: return null
+            val ctx = scoredAfter?.let { model?.contextId(it) } ?: return lexicon.logProb(id)
+            return model!!.logProb(ctx, id)
+        }
+        val single = result.suggestions.filter {
+            (it.kind == Kind.CORRECTION || it.kind == Kind.COMPLETION) && ' ' !in it.text && it.text.lowercase() != typed
+        }
+        val readings = ArrayList<RecheckReading>()
+        readings += RecheckReading(typed, typed, lp(typed) ?: result.typedScore)
+        single.take(config.recheckCandidates).forEach { readings += RecheckReading(it.text.lowercase(), it.text, it.score) }
+        if (readings.none { it.text == cur }) {
+            val s = single.firstOrNull { it.text.lowercase() == cur }
+            readings += RecheckReading(cur, s?.text ?: cur, s?.score ?: lp(cur) ?: result.typedScore)
+        }
+        val curScore = readings.first { it.text == cur }.score
+        return readings.filter { it.text == cur || it.score - curScore > -config.recheckMaxDeficit }
+    }
+
+    /** A reading of a finished word ([recheckReadings]): lower case, as the corrector wrote it, and its score. */
+    private class RecheckReading(val text: String, val shown: String, val score: Double)
+
+    /**
+     * Another reading of the word before the newest one ([recheckBack]): the [word] in the case of the
+     * text, its [lead] over the word in the text, how much of it the next word gives ([evidence]), and
+     * whether it is enough to put it in ([made]; else it is only offered).
+     */
+    data class RecheckBack(val word: String, val lead: Double, val evidence: Double, val made: Boolean)
 
     /**
      * Was the space between [previous] and [current] an accident? Returns the joined word

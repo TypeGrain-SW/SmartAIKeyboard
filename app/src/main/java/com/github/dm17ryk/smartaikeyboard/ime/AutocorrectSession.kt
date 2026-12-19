@@ -42,6 +42,8 @@ interface TextTarget {
  *   comes, and a picked suggestion a space after it, as [autoSpace] says (#40).
  * - An accidental space inside a word ("пр ивет") is undone when the next word finishes, and a
  *   space or a dash typed for a hyphen ("кто то", "кто–то") becomes the dictionary's hyphen.
+ * - The word before the one just finished is read again with the word after it ("th" + "violin" ->
+ *   "the violin", [recheckBefore], #495): changed as a correction is, or the change offered on the strip.
  * - Backspace right after an auto-correction restores what was typed; the word is remembered once
  *   the user keeps it, if an earlier message confirmed it ([LearnRule], #89).
  * - A letter or Backspace right at the end of a word already in the field picks the whole word up
@@ -161,6 +163,9 @@ class AutocorrectSession(
      * [identifier]: it was glued to an identifier before it ("user_какты"), so it is never split (#190).
      * [entryStart]: the words before it in its journal entry, when it ends one that holds more than it
      * (the word after a split, #190): a split or merge of it takes that whole entry's place, so it keeps them.
+     * For the re-check by the word after it (#495, [recheckBefore]): [result], what the corrector gave
+     * for it after the word [scoredAfter]; [touches] and [id], its journal entry's; [locked], the user
+     * typed it back (picked it up again, or over an undone correction), so it is never changed or offered.
      */
     private data class Previous(
         val typed: String,
@@ -170,7 +175,36 @@ class AutocorrectSession(
         val spaceTouch: Touch? = null,
         val identifier: Boolean = false,
         val entryStart: EntryStart? = null,
+        val result: Corrector.Result? = null,
+        val scoredAfter: String? = null,
+        val touches: List<Touch?>? = null,
+        val id: Int = 0,
+        val locked: Boolean = false,
     )
+
+    /**
+     * A reading of the word before the last one that the word after it speaks for, not by enough to put
+     * it in (#495): offered on the strip until the next key. [earlier] is that word as the text has it,
+     * [after] the text from it to the cursor (the space, the last word and what ended it); [typed],
+     * [touches] and [of] are the earlier word's as journaled; [last], the last word's journal entry.
+     */
+    private data class RecheckOffer(
+        val earlier: String,
+        val fix: String,
+        val after: String,
+        val typed: String,
+        val touches: List<Touch?>?,
+        val of: Int,
+        val last: CommittedWord?,
+        val fields: List<Pair<String, Any?>>,
+    )
+    private var recheckOffer: RecheckOffer? = null
+
+    /**
+     * The word being typed began as a word already in the field, picked up again ([pickUpWord]): the
+     * user typed it back, so the word after it never re-checks it (#495).
+     */
+    private var pickedUp = false
 
     /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
     private data class EntryStart(val typed: String, val committed: String)
@@ -295,7 +329,44 @@ class AutocorrectSession(
      * undo the last correction, or the next word may still be merged with the previous ones.
      */
     val hasPendingEdit: Boolean get() =
-        undo != null || previousWords.isNotEmpty() || spaceDue || head != null || restored != null || colonTook > 0
+        undo != null || previousWords.isNotEmpty() || spaceDue || head != null || restored != null || colonTook > 0 ||
+            recheckOffer != null
+
+    /**
+     * The fix offered for the word before the last one (#495): that word as the text has it, and the
+     * word offered for it. Null when there is none; any key, move or pick ends it.
+     */
+    val recheckOffered: Pair<String, String>? get() = recheckOffer?.takeIf { word.isEmpty() }?.let { it.earlier to it.fix }
+
+    /**
+     * The fix offered for the word before the last one ([recheckOffered]) was tapped: it takes that word's
+     * place, when the text from it to the cursor is still as the offer left it. Learned as a suggestion
+     * picked for that word is, and the word is not re-checked again. False, with nothing changed, when
+     * there is no offer or the text changed.
+     */
+    fun takeRecheckOffer(): Boolean {
+        val o = recheckOffer ?: return false
+        recheckOffer = null
+        if (word.isNotEmpty()) return false
+        val expected = o.earlier + o.after
+        val before = target.textBefore(expected.length + 1)?.toString() ?: return false
+        val glued = before.getOrNull(before.length - expected.length - 1)
+        if (!before.endsWith(expected) || (glued != null && !endsWord(glued))) return false
+        keepRestored()
+        correctedAtMark = null
+        target.deleteBefore(expected.length)
+        target.commit(o.fix + o.after)
+        val id = takeWordId()
+        trace("recheck", o.fields +listOf("made" to true, "how" to "tap", "n" to id))
+        // In the journal, the pick takes the earlier word's place, with the last word's entry after it again.
+        val replaces = if (o.last != null) 2 else 1
+        onCommitted(CommittedWord(o.typed, o.fix, corrected = false, touches = o.touches, picked = true, replaces = replaces, id = id))
+        o.last?.let(onCommitted)
+        previousWords = emptyList()
+        undo = null
+        head = null
+        return true
+    }
 
     /**
      * The letters of the emoji code being typed (":rose" -> "rose", #42), or null when the word being
@@ -322,6 +393,7 @@ class AutocorrectSession(
         head = null
         previousWords = emptyList()
         wordBeforeDash = null
+        recheckOffer = null
     }
 
     /**
@@ -342,6 +414,7 @@ class AutocorrectSession(
         if (word.isEmpty() && !spaceDue) restoreBeforeMark(text, letter = true)
         correctedAtMark = null
         undo = null
+        recheckOffer = null
         // ";P" is a smiley, ";Peter" after "ok ;" is not: a letter unglues a semicolon only when it makes
         // a whole emoticon; a nose ("-" of ";-)") when it may start one.
         val mark = gluedMark + text
@@ -410,6 +483,7 @@ class AutocorrectSession(
         val existing = wordAtCursor(after)
         inIdentifier = gluedToIdentifier(existing?.length ?: 0)
         inAddress = addressBefore(existing?.length ?: 0)
+        pickedUp = existing != null
         if (existing == null) return 0
         word.append(existing)
         repeat(existing.length) { touches.add(null) }
@@ -507,6 +581,8 @@ class AutocorrectSession(
         gluedMark = if (colonTook > 0) text else ""
         finishWord("", apostrophe = text.takeIf { it.length == 1 && it[0] in APOSTROPHES }, next = text)
         target.commit(text)
+        // A fix offered for the word before the one this ends (#495) covers the text up to the cursor.
+        recheckOffer = recheckOffer?.let { it.copy(after = it.after + text) }
         // A wrong dash after the word just finished: the next word may join it ([joinWrongDash]).
         wordBeforeDash = lastFinished?.takeIf { text.length == 1 && text[0] in WRONG_DASHES }
         previousWords = emptyList()
@@ -540,6 +616,7 @@ class AutocorrectSession(
         finishWord("")
         previousWords = emptyList()
         undo = null
+        recheckOffer = null
         sendEnter()
     }
 
@@ -547,6 +624,7 @@ class AutocorrectSession(
         correctedAtMark = null
         spaceDue = false
         colonTook = 0
+        recheckOffer = null
         if (word.isNotEmpty()) {
             // Editing the letters after an apostrophe keeps the waiting correction ("o'mm" -> "o'm").
             word.setLength(word.length - 1)
@@ -613,6 +691,7 @@ class AutocorrectSession(
         undo = null
         head = null // the apostrophe or text before it is being deleted
         previousWords = emptyList()
+        recheckOffer = null
         if (u != null && (selected || target.textBefore(u.committed.length)?.toString() == u.committed)) {
             if (!selected) target.deleteBefore(u.committed.length)
             target.commit(u.original)
@@ -664,6 +743,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         undo = null
         head = null
+        recheckOffer = null
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
             onCommitted(CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id))
@@ -684,6 +764,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         undo = null
         head = null
+        recheckOffer = null
         onWordChanged("")
     }
 
@@ -707,6 +788,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         undo = null
         head = null
+        recheckOffer = null
         onWordChanged("")
         return true
     }
@@ -736,6 +818,7 @@ class AutocorrectSession(
         trace("emoticon", event + ("taken" to true))
         previousWords = emptyList()
         head = null
+        recheckOffer = null
         // The space that was after the emoji is still after it once put back: "❤️ " -> "<3 " -> "❤️ ".
         undo = Undo(replacement + trailing, original + trailing, learnWord = null, swap = event)
         onWordChanged("")
@@ -775,6 +858,7 @@ class AutocorrectSession(
         }
         beforeLetters = false
         replacesUndone = false
+        pickedUp = false
         word.setLength(0)
         touches.clear()
         previousWords = emptyList()
@@ -782,6 +866,7 @@ class AutocorrectSession(
         head = null
         correctedAtMark = null
         wordBeforeDash = null
+        recheckOffer = null
         inIdentifier = false
         inAddress = false
         onWordChanged("")
@@ -800,6 +885,9 @@ class AutocorrectSession(
         val pending = head
         head = null
         correctedAtMark = null
+        recheckOffer = null
+        val typedBack = pickedUp
+        pickedUp = false
         // Glued to an identifier before ("user_paris") or after ("paris123", "paris@"): never a name.
         val identifier = inIdentifier || continuesIdentifier(next)
         inIdentifier = false
@@ -882,14 +970,23 @@ class AutocorrectSession(
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, touched, id, identifier) else null
+        val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
+            heldBack = heldBack(c, result))
+        // The word before, read again now that this one follows it (#495): changed, or the change offered.
+        val recheck = if (split == null && c != null && result != null && replaces == 0 && apostrophe == null && !identifier &&
+            (next == " " || next in SPLIT_ENDS)) recheckBefore(c, out, trailing, entry) else null
         if (split != null) {
             // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
             // words before that one in its entry, when an earlier split put it there.
             onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
                 replaces = 1, id = split.id))
         } else if (correctable && late == null) {
-            onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
-                heldBack = heldBack(c, result)))
+            // The word before changed: its entry, still the journal's last, is now the correction.
+            if (recheck != null) {
+                val e = recheck.earlier
+                onCommitted(CommittedWord(e.typed, recheck.fix, corrected = true, touches = e.touches, replaces = 1, id = recheck.id))
+            }
+            onCommitted(entry)
         }
         // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
         // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
@@ -897,18 +994,88 @@ class AutocorrectSession(
         // entry before them as it is, so what is put back is what the journal then holds.
         undo = when {
             split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
+            recheck != null -> recheckUndo(recheck, out, trailing, if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
             else -> null
         }
         // A word of an address is never merged with the words before it either; nor the words of a split.
         val mergeable = trailing == " " && correctable && !address
-        val before = if (split != null) emptyList() else previousWords
-        val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry)
+        val before = when {
+            split != null -> emptyList()
+            // The word before as it is now, never read again.
+            recheck != null -> previousWords.dropLast(1) + recheck.earlier.copy(committed = recheck.fix, result = null, locked = true)
+            else -> previousWords
+        }
+        val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
+            result = result, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0)
         previousWords = if (mergeable) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
+        // The strip asked for its words before this word went in: now it may offer the fix (#495).
+        if (recheckOffer != null) onWordChanged("")
     }
+
+    /**
+     * What an undo takes back after [recheck] changed the word before the one just finished, [shown] (that
+     * word, [out], and the [trailing] space after it), when [own], its own correction, is not there to
+     * undo: Backspace or the toolbar's Undo puts the word before back as it was typed, and that word is
+     * learned when kept, as after any correction (#495). With [own], Backspace takes back that one as
+     * always, and the toolbar's Undo both words, each as typed, as after a late check (#381).
+     */
+    private fun recheckUndo(recheck: RecheckDone, out: String, trailing: String, own: Undo?): Undo {
+        val e = recheck.earlier
+        val changed = recheck.fix + " " + out + trailing
+        if (own == null) return Undo(changed, e.asTyped + " " + out, learnWord = e.typed)
+        return own.copy(whole = Undo(changed, e.asTyped + " " + own.original, learnWord = null))
+    }
+
+    /**
+     * The word before the one just finished ([out], followed by [trailing]), read again now that this one
+     * follows it ([Corrector.recheckBack], #495): "th" + "violin" is "the violin". Only the word right
+     * before: the message eval found no change further back with word pairs. Never a word the user typed
+     * back ([Previous.locked]); one picked or undone is not in [previousWords] at all. Nor a word checked
+     * late (#285), one of an identifier or of a split's entry, nor a change the user rejected in this field
+     * (#410). From [Corrector.Config.recheckMargin] it is changed in place, as a correction is: returned,
+     * for the journal and the undo. From [Corrector.Config.recheckOfferMargin], or with autocorrect off,
+     * it is only offered on the strip ([recheckOffered]); [last], this word's journal entry, is kept with
+     * the offer. Logged as `recheck`, its `how`: "auto", "offer", "tap" (an offer taken) or "rejected".
+     */
+    private fun recheckBefore(c: Corrector, out: String, trailing: String, last: CommittedWord): RecheckDone? {
+        val p = previousWords.lastOrNull() ?: return null
+        if (p.late != null || p.identifier || p.locked || p.entryStart != null) return null
+        val result = p.result ?: return null
+        val expected = p.committed + " " + out + trailing
+        val before = target.textBefore(CONTEXT_CHARS + expected.length)?.toString() ?: return null
+        if (!before.endsWith(expected)) return null
+        val start = before.length - expected.length
+        // "didn't he": "t" glued to an apostrophe is not a word of its own.
+        if (start > 0 && !endsWord(before[start - 1])) return null
+        val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
+        val back = c.recheckBack(result, p.committed, p.scoredAfter, context, out) ?: return null
+        // As the `word` event has them: the word as typed, and the word put in (here: or offered) for it.
+        val fields = listOf<Pair<String, Any?>>(
+            "typed" to p.asTyped, "committed" to back.word, "next" to out, "context" to context,
+            "lead" to back.lead, "evidence" to back.evidence, "of" to p.id, "len" to p.asTyped.length,
+        )
+        if (rejectedHere(p.typed, back.word)) {
+            trace("recheck", fields + listOf("made" to false, "how" to "rejected"))
+            return null
+        }
+        if (!back.made || !autoCorrectEnabled) {
+            trace("recheck", fields + listOf("made" to false, "how" to "offer"))
+            recheckOffer = RecheckOffer(p.committed, back.word, " " + out + trailing, p.typed, p.touches, p.id, last, fields)
+            return null
+        }
+        val id = takeWordId()
+        trace("recheck", fields + listOf("made" to true, "how" to "auto", "n" to id))
+        target.deleteBefore(expected.length)
+        target.commit(back.word + " " + out + trailing)
+        return RecheckDone(p, back.word, id)
+    }
+
+    /** The word before the last one changed by [recheckBefore]: as it was, the word put in, and the change's number. */
+    private class RecheckDone(val earlier: Previous, val fix: String, val id: Int)
 
     /**
      * Whether the word starting at the cursor, after the [skip] letters picked up before it, is glued

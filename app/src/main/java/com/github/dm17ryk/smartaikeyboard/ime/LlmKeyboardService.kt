@@ -1762,7 +1762,9 @@ class LlmKeyboardService : InputMethodService() {
         // Or the emoticon or emoji offered for a swap (#288): the offer follows the text before the cursor.
         // And the word the cursor was put in or next to gets its candidates (#385).
         val cursorWordChanged = !composing && noteCursorWord(userMoved, newSelStart, newSelEnd)
-        if (!composing && (swapOffer != null || cursorWordChanged)) showSuggestions("")
+        // The fix offered for the word before the last one ends with the move (#495).
+        val recheckEnded = recheckShown && session.recheckOffered == null
+        if (!composing && (swapOffer != null || cursorWordChanged || recheckEnded)) showSuggestions("")
     }
 
     /**
@@ -2591,7 +2593,10 @@ class LlmKeyboardService : InputMethodService() {
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
         // Candidates already shown for it stay in view while they are worked out again.
         val keepCursorWord = atCursor != null && cursorWordWasShown
-        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord)))
+        // A fix for the word before the last one (#495), right after that word is finished.
+        val recheck = session.recheckOffered?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
+        recheckShown = false
+        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord && recheck == null)))
         val corrector = if (session.correctionEnabled) currentCorrector() else null
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
@@ -2605,6 +2610,7 @@ class LlmKeyboardService : InputMethodService() {
                 loggedStrip = null
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
+            recheck != null -> renderRecheckOffer(recheck.first, recheck.second)
             corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
             else -> {
                 // Read the editor on the main thread.
@@ -2627,6 +2633,34 @@ class LlmKeyboardService : InputMethodService() {
                 }
             }
         }
+    }
+
+    /** The strip shows the fix offered for the word before the last one ([AutocorrectSession.recheckOffered]). */
+    private var recheckShown = false
+
+    /**
+     * The fix offered for [earlier], the word before the last one (#495): [fix] in the middle slot, shown
+     * as the change it makes; a tap puts it in ([pickRecheck]). The session logged the offer.
+     */
+    private fun renderRecheckOffer(earlier: String, fix: String) {
+        val empty = SuggestionStripView.Item("", "")
+        val item = SuggestionStripView.Item(
+            fix, label = "$earlier → $fix", fixes = earlier,
+            description = getString(R.string.recheck_offer_description, earlier, fix),
+        )
+        strip?.showEmoji(null)
+        strip?.show(listOf(empty, item, empty))
+        suggestionsWord = ""
+        recheckShown = true
+        loggedStrip = null
+    }
+
+    /** The fix offered for the word before the last one was tapped: it takes that word's place (#495). */
+    private fun pickRecheck() {
+        val ic = connection ?: return
+        lastSpaceAt = 0L
+        sessionEdit(ic) { session.takeRecheckOffer() }
+        showSuggestions(session.currentWord)
     }
 
     /**
@@ -2801,6 +2835,7 @@ class LlmKeyboardService : InputMethodService() {
         if (suggestionsWord != typed) return
         if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
+        if (item.fixes != null) return pickRecheck()
         if (item.emoji) {
             // The emoji takes the code's place, colon included; it counts as used, like a tap in the panel.
             val ic = connection ?: return

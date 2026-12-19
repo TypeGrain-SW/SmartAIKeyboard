@@ -27,6 +27,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [emoji]: [text] is an emoji found for the code being typed (":rose", #42).
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
      * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
+     * [fixes]: [text] takes the place of this word, the one before the last word typed (#495).
+     * [description]: what a screen reader says for the slot, when not its label.
      */
     data class Item(
         val text: String,
@@ -36,6 +38,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val emoji: Boolean = false,
         val replaces: String? = null,
         val atCursor: Boolean = false,
+        val fixes: String? = null,
+        val description: String? = null,
     )
 
     var onPick: (Item) -> Unit = {}
@@ -154,7 +158,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
 
     /** [items] are the physical slots. [ranked] starts with the first choice and can contain more words. */
     fun show(items: List<Item>, ranked: List<Item> = items) {
-        val words = ranked.filter { it.text.isNotEmpty() && !it.emoji && it.replaces == null }
+        val words = ranked.filter { it.text.isNotEmpty() && !it.emoji && it.replaces == null && it.fixes == null }
             .distinctBy { it.text }.take(MAX_ROWS)
         if (words != rankedItems) dismissList()
         lastItems = items
@@ -162,6 +166,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         slots.forEachIndexed { i, tv ->
             val item = items.getOrNull(i)
             tv.text = item?.label ?: ""
+            tv.contentDescription = item?.description
             val highlighted = item?.highlighted == true && item.label.isNotEmpty()
             tv.setTextColor(if (highlighted) accentText else text)
             tv.background = if (highlighted) android.graphics.drawable.InsetDrawable(
