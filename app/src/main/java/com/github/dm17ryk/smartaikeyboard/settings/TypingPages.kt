@@ -68,7 +68,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addOneHanded(ctx)
         addIncognito(ctx)
         addClipboard(ctx)
-        addToolbar(ctx)
+        addToolbar(host)
     }
     return PageContent(root)
 }
@@ -191,10 +191,19 @@ private fun LinearLayout.addOneHanded(ctx: Context) {
     addView(ctx.note("Narrower keys at one side of the screen, for typing with one thumb. The buttons beside them move the keys to the other side or back to full width. Also in the tools panel."))
 }
 
-/** The bar above the keys (#160): tools behind the grid button, or always on the bar. */
-private fun LinearLayout.addToolbar(ctx: Context) {
+/**
+ * The bar above the keys (#160): which tools are on it and in what order (#24), then tools behind the
+ * grid button, or always on the bar.
+ */
+private fun LinearLayout.addToolbar(host: SettingsHost) {
+    val ctx = host.activity
     val prefs = TypingPrefs(ctx)
+    val buttons = SettingsPage.TOOLBAR_BUTTONS
     addView(ctx.section("Toolbar"))
+    addView(
+        ctx.navRow(buttons.glyph, ctx.getString(buttons.titleRes), toolbarButtonsSummary(ctx)) { host.open(buttons) },
+        navRowParams(ctx),
+    )
     addView(ctx.switch("Group the tools", prefs.groupTools) { prefs.groupTools = it })
     addView(ctx.note(
         "On: the bar above the keys shows a grid button; tap it to see your tools. While you type, " +

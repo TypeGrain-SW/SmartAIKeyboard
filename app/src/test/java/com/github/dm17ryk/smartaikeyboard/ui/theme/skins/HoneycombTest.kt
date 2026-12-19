@@ -40,26 +40,36 @@ class HoneycombTest {
     }
 
     @Test
-    fun `neighbouring rows are half a key apart, and the end keys stay in the keyboard`() {
+    fun `neighbouring rows are half a key apart, and the end keys stay whole in the keyboard`() {
         val plan = Honeycomb.plan(russian, GAP_X, GAP_Y)
         val w = 80f
         val h = 120f
         val out = FloatArray(4)
-        val pitch = w + GAP_X
+        val cell = w + GAP_X
+        val keys = 11
+        // Eleven hexagons and half of one share the row's room (#593).
+        val pitch = cell * keys / (keys + 0.5f)
         val trim = Honeycomb.TRIM * h
-        // Row 1 moves left: its first key keeps its left edge (narrower), the others move a quarter of a key.
+        // Row 1 moves left: its first key keeps its left edge, its last one ends half a hexagon short.
         Honeycomb.reach(plan[1].first(), w, h, out)
         assertEquals(trim, out[0], EPS)
-        assertEquals(-pitch / 4f - trim, out[2], EPS)
-        Honeycomb.reach(plan[1][5], w, h, out)
-        assertEquals(-pitch / 4f + trim, out[0], EPS)
-        // Row 2 moves right: its last key keeps its right edge.
+        Honeycomb.reach(plan[1].last(), w, h, out)
+        assertEquals(-pitch / 2f - trim, out[2], EPS)
+        // Row 2 moves right: its last key keeps its right edge, its first one starts half a hexagon in.
         Honeycomb.reach(plan[2].last(), w, h, out)
-        assertEquals(pitch / 4f + trim, out[0], EPS)
         assertEquals(-trim, out[2], EPS)
-        val shift1 = -pitch / 4f + trim
+        Honeycomb.reach(plan[2].first(), w, h, out)
+        assertEquals(pitch / 2f + trim, out[0], EPS)
+        // Every hexagon of a staggered row is as wide, the end ones too: none looks cut by the screen's edge.
+        for (row in listOf(plan[1], plan[2], plan[3])) for (key in row) {
+            Honeycomb.reach(key, w, h, out)
+            assertEquals("key ${key.index}", pitch - GAP_X - 2f * trim, w + out[2] - out[0], EPS)
+        }
+        // The same key of the next row is half a hexagon to the right.
+        val left = FloatArray(4)
+        Honeycomb.reach(plan[1][5], w, h, left)
         Honeycomb.reach(plan[2][5], w, h, out)
-        assertEquals("half a key apart", pitch / 2f, out[0] - shift1, EPS)
+        assertEquals("half a key apart", pitch / 2f, out[0] - left[0], EPS)
     }
 
     @Test
@@ -84,7 +94,9 @@ class HoneycombTest {
         Honeycomb.reach(plan[1][3], w, h, above)
         Honeycomb.reach(plan[2][3], w, h, below)
         val trim = Honeycomb.TRIM * h
-        val point = CraftOutlines.hexPoint(w - 2f * trim, h)
+        // The staggered hexagons' own width (#593): eleven of them and half of one share the row.
+        val drawn = (w + GAP_X) * 11 / 11.5f - GAP_X
+        val point = CraftOutlines.hexPoint(drawn - 2f * trim, h)
         // From the notch between two keys above to the point of the key below it: as wide as the space
         // between two hexagons side by side (the gap and the trim of both).
         val gap = GAP_Y - above[3] - below[1] + point

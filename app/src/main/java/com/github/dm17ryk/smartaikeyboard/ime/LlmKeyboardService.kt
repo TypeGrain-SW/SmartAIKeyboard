@@ -144,7 +144,6 @@ class LlmKeyboardService : InputMethodService() {
     private var artTool = Tool.PICTURE_ART
     /** The one-tap Fix errors and Punctuation tools (#289); made the first time one is used. */
     private var quickFix: QuickFixController? = null
-    private val toolPrefs by lazy { getSharedPreferences(TOOL_PREFS, MODE_PRIVATE) }
     private var pinnedTools = Tools.DEFAULT_PINNED
     /** One-handed mode (#30): narrower keys at one side, with the strip of its buttons at the other. */
     private val oneHand by lazy {
@@ -2987,6 +2986,7 @@ class LlmKeyboardService : InputMethodService() {
         (panel.parent as? android.view.ViewGroup)?.removeView(panel)
         dyn.finishEntrance() // the keys leave now: no snaps or switch plate left behind the panel
         container.removeAllViews()
+        dyn.drawBehindPanel(container) // the current skin's deck, which the emoji and clipboard panels show (#593)
         val fallback = (EMOJI_PANEL_DP * resources.displayMetrics.density).toInt()
         panelAreaPx = if (height > 0) height else fallback
         artTallerApplied = false
@@ -3135,19 +3135,13 @@ class LlmKeyboardService : InputMethodService() {
         toolsPanel?.setTools(tools, pinnedTools, switchedOnTools(), pinsLeftOut().toSet())
     }
 
-    /**
-     * The pinned tools as saved. Once per install, a bar still saved as the defaults before #289 is
-     * moved to the new defaults; a bar the user picked stays ([Tools.migrate]).
-     */
-    private fun savedPins(): List<Tool> {
-        if (toolPrefs.getInt(KEY_PINS_VERSION, 0) < Tools.PINS_VERSION) {
-            val migrated = Tools.migrate(toolPrefs.getString(KEY_PINNED, null))
-            toolPrefs.edit().putString(KEY_PINNED, migrated).putInt(KEY_PINS_VERSION, Tools.PINS_VERSION).apply()
-        }
-        return Tools.parse(toolPrefs.getString(KEY_PINNED, null))
-    }
+    /** The pinned tools as saved, shared with Settings' Toolbar buttons page (#24): see [PinnedTools.load]. */
+    private fun savedPins(): List<Tool> = PinnedTools.load(this)
 
-    /** Restore defaults (#61) may have reset the pinned tools since the toolbar was built. */
+    /**
+     * Restore defaults (#61), or Settings' Toolbar buttons page (#24), may have changed the pinned tools
+     * since the toolbar was built.
+     */
     private fun reloadPinnedTools() {
         val saved = savedPins()
         if (saved == pinnedTools) return
@@ -3166,7 +3160,7 @@ class LlmKeyboardService : InputMethodService() {
             return
         }
         pinnedTools = next
-        toolPrefs.edit().putString(KEY_PINNED, Tools.format(next)).apply()
+        PinnedTools.save(this, next)
         toolbar?.setPinned(next)
         val title = tool.title(this)
         val note = when {

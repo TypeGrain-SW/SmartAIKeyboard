@@ -141,4 +141,11 @@ class LegendFontTest {
         assertEquals(LegendWeight.BOLD, skinned.legendWeight)
         assertEquals(LegendWeight.REGULAR, mine.withTheme(Themes.SAGE).legendWeight)
     }
+
+    @Test
+    fun `only the script font draws its symbols in another font`() {
+        // Marck Script's symbols are hairlines and its copyright and registered signs swirls (#593).
+        assertEquals(LegendFont.SERIF, LegendFont.MARCK_SCRIPT.symbolFont)
+        for (f in LegendFont.entries - LegendFont.MARCK_SCRIPT) assertEquals(f.name, null, f.symbolFont)
+    }
 }
