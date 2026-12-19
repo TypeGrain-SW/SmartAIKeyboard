@@ -18,13 +18,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins535
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -101,6 +104,33 @@ class NewYearKeysTest {
     }
 
     @Test
+    fun `mechanical keys and a rimmed shape keep the New Year look`() {
+        // The owner's phone: mechanical keys on, and a shape chosen after the skin (#535).
+        for (shape in listOf(KeyShape.TYPEWRITER, KeyShape.ROUND)) {
+            val worn = KeyboardStyle(entrance = false, showHints = false).withSkin(Skins535.RED_GOLD)
+                .withShape(shape).copy(mechanical = true)
+            val root = buildStyled(worn)
+            val caps = views(root).mapNotNull { it.background as? KeycapDrawable }
+            assertTrue("$shape: letters wear baubles", caps.count { it.newYearRole == KeyRole.LETTER } >= 26)
+            assertEquals("$shape: pictured keys", 5, caps.count { it.showsPicture })
+            val overlay = root.foreground as NewYearOverlay
+            root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)))
+            assertEquals("$shape: the garland is drawn", 1, overlay.renders)
+            // The gallery's cards and the panels' ABC key draw through the style's own keycap.
+            assertNotNull("$shape: a card's key", worn.keycap(worn.theme.letter, 3f).newYearRole)
+            // The options themselves stay, for the next skin.
+            assertTrue(worn.mechanical)
+            assertEquals(shape, worn.shape)
+        }
+    }
+
+    @Test
+    fun `other skins keep the user's mechanical keys`() {
+        val worn = KeyboardStyle().withSkin(Skins.byId("space_mission")!!).copy(mechanical = true)
+        assertSame(worn, worn.keysDrawn())
+    }
+
+    @Test
     fun `other skins draw no New Year pictures`() {
         val root = build(null)
         assertNull(root.foreground)
@@ -108,12 +138,16 @@ class NewYearKeysTest {
     }
 
     /** The English letters drawn in [skin] (the plain keyboard for null), laid out. */
-    private fun build(skin: Skin?, plain: KeyboardStyle = KeyboardStyle(entrance = false, showHints = false)): ViewGroup {
+    private fun build(skin: Skin?, plain: KeyboardStyle = KeyboardStyle(entrance = false, showHints = false)): ViewGroup =
+        buildStyled(if (skin == null) plain else plain.withSkin(skin))
+
+    /** The English letters drawn in [style], laid out. */
+    private fun buildStyled(style: KeyboardStyle): ViewGroup {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
         val keyboard = DynamicKeyboardView(activity) { }
-        keyboard.style = if (skin == null) plain else plain.withSkin(skin)
+        keyboard.style = style
         keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
         keyboard.pauseLights()
         idle()

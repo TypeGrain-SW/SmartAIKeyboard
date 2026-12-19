@@ -146,8 +146,12 @@ class DynamicKeyboardView(
     var stretchedRowsShown = false
         private set
 
-    /** Look and feel of the keys; takes effect on the next [buildInto]. */
+    /**
+     * Look and feel of the keys; takes effect on the next [buildInto]. Kept as the keys are drawn
+     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the key options (#535).
+     */
     var style: KeyboardStyle = KeyboardStyle()
+        set(value) { field = value.keysDrawn() }
 
     /** Lighting under the keys; [buildInto] registers every keycap with it. */
     private val lights = KeyLightAnimator()

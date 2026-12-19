@@ -203,12 +203,28 @@ data class KeyboardStyle(
         spot: KeySpot? = null,
         rows: Int = 0,
         text: ((Int) -> String)? = null,
-    ): KeycapDrawable = KeycapDrawable(
-        palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
-        cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-        look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
-            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
-    )
+    ): KeycapDrawable = keysDrawn().run {
+        KeycapDrawable(
+            palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
+            cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
+            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+                spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
+        )
+    }
+
+    /**
+     * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
+     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape and
+     * corner, with no mechanical body, whatever the user's key options. Those stay saved and come back with
+     * any other skin. Any other style is itself.
+     */
+    fun keysDrawn(): KeyboardStyle {
+        val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
+        if (shape == skin.shape && !mechanical) return this
+        val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
+        val depth = if (shape == skin.shape) depthPct else OWN
+        return copy(shape = skin.shape, mechanical = false, cornerPct = corner, depthPct = depth)
+    }
 
     /**
      * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its
@@ -222,12 +238,16 @@ data class KeyboardStyle(
      * all at once. A skin draws its own deck, so the case and the background go; the rim follows the theme.
      */
     fun withSkin(skin: Skin): KeyboardStyle = withShape(skin.shape).copy(
-        cornerPct = skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN,
+        cornerPct = skinCornerPct(skin),
         theme = skin.theme, skin = skin.id, outline = skin.outline, effects = skin.effects, deck = skin.deck,
         font = skin.font.font, legendWeight = skin.font.weight, legendItalic = skin.font.italic,
         uppercaseLegends = skin.font.uppercase, letterStyle = skin.letterStyle,
         case = KeyboardCase.NONE, backdrop = Backdrop.NONE, rimColor = RimColor.THEME, rimFinish = RimFinish.THEME,
     )
+
+    /** [skin]'s own corner as a corner setting; [OWN] for its shape's. */
+    private fun skinCornerPct(skin: Skin): Int =
+        skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN
 
     /** The chosen skin (#494); null for none. */
     val chosenSkin: Skin? get() = Skins.byId(skin)
