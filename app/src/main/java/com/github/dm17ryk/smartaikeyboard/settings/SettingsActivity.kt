@@ -293,7 +293,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         if (newStyle == style) return
         val turnedOn = newStyle.entrance && !style.entrance
         // The launcher icon changes only when the variant wanted changes, not at every slider move (#183).
-        val iconChanged = LauncherIcon.wanted(newStyle) != LauncherIcon.wanted(style)
+        val night = StylePrefs.systemNight(this)
+        val iconChanged = LauncherIcon.wanted(newStyle, night) != LauncherIcon.wanted(style, night)
         style = newStyle
         StylePrefs.save(this, style)
         if (iconChanged) LauncherIcon.sync(this, style)
@@ -485,7 +486,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
          * A photo import ended: the new photo goes behind the keys in the saved style, which the
          * keyboard and any recreated screen read; the screen on show, if any, follows at once.
          */
-        private fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
+        internal fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
             val screen = shown?.get()?.takeUnless { it.isDestroyed }
             if (saved == null) {
                 Toast.makeText(app, "Could not open that picture. Try another one.", Toast.LENGTH_LONG).show()
@@ -493,6 +494,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             }
             val style = (screen?.style ?: StylePrefs.load(app)).withNewPhoto(saved.tint, saved.rev)
             StylePrefs.save(app, style)
+            // The photo's keys have their own Enter color: the launcher icon follows it too (#183).
+            LauncherIcon.sync(app, style)
             screen?.showSaved(style)
         }
     }

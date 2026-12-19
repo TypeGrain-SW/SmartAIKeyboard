@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import com.github.dm17ryk.smartaikeyboard.ui.theme.DynamicTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 
 /**
  * One launcher icon per Enter key color (#183): the same drawing in Sky, Mint, Ember, Cobalt, Sage or
@@ -48,15 +49,16 @@ object LauncherIcon {
      * The variant [style] asks for: [DEFAULT] when the setting is off, the one nearest the theme's Enter
      * key when on, and null for Material You, which leaves the icon as it is.
      */
-    fun wanted(style: KeyboardStyle): IconVariant? = when {
+    fun wanted(style: KeyboardStyle, systemNight: Boolean = false): IconVariant? = when {
         !style.iconFollowsEnter -> DEFAULT
         style.theme.id == DynamicTheme.ID -> null
-        else -> nearest(style.theme.accent.top)
+        // The Enter key as the keyboard shows it: the side of the theme the mode picks (#311).
+        else -> nearest(style.shown(systemNight).theme.accent.top)
     }
 
     /** Makes the icon match [style]; true when the wanted alias is enabled afterwards. Never throws. */
     fun sync(context: Context, style: KeyboardStyle): Boolean {
-        val target = wanted(style) ?: current(context) ?: DEFAULT
+        val target = wanted(style, StylePrefs.systemNight(context)) ?: current(context) ?: DEFAULT
         return apply(context, target)
     }
 

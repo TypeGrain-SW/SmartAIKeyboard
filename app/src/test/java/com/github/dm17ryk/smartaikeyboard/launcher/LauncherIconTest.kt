@@ -12,7 +12,10 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import com.github.dm17ryk.smartaikeyboard.ui.theme.DynamicTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -56,7 +59,8 @@ class LauncherIconTest {
     }
 
     private fun styleOf(theme: com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme, follows: Boolean = true) =
-        KeyboardStyle(theme = theme, iconFollowsEnter = follows)
+        // The mode that shows the theme as it is stored, so its own Enter color counts.
+        KeyboardStyle(theme = theme, iconFollowsEnter = follows, themeMode = ThemeModes.keepingLook(theme.id))
 
     @Test
     fun `an Enter color that is a variant's own color picks that variant`() {
@@ -135,6 +139,35 @@ class LauncherIconTest {
 
         LauncherIcon.sync(app, styleOf(Themes.RETRO, follows = false))
         assertEquals("off restores the default", listOf(LauncherIcon.DEFAULT), enabled())
+    }
+
+    @Test
+    fun `the icon follows the side of the theme the mode shows`() {
+        val dark = styleOf(Themes.OCEAN).copy(themeMode = ThemeMode.DARK)
+        val light = dark.copy(themeMode = ThemeMode.LIGHT)
+        assertEquals(IconVariant.SKY, LauncherIcon.wanted(dark))
+        assertEquals(LauncherIcon.nearest(Themes.OCEAN.accent.top), LauncherIcon.wanted(dark))
+        val lightWanted = LauncherIcon.wanted(light)
+        assertEquals(LauncherIcon.nearest(light.shown(false).theme.accent.top), lightWanted)
+        assertEquals("Ocean's light side has a darker Enter key", IconVariant.COBALT, lightWanted)
+
+        LauncherIcon.sync(app, dark)
+        assertEquals(listOf(IconVariant.SKY), enabled())
+        LauncherIcon.sync(app, light)
+        assertEquals(listOf(IconVariant.COBALT), enabled())
+    }
+
+    @Test
+    fun `a background photo imported with the setting on moves the icon to the photo's Enter color`() {
+        StylePrefs.save(app, styleOf(Themes.RETRO))
+        LauncherIcon.sync(app, StylePrefs.load(app))
+        assertEquals(listOf(IconVariant.BRICK), enabled())
+
+        SettingsActivity.photoImported(app, BackdropPhoto.Saved(0x336699, 5L))
+
+        val saved = StylePrefs.load(app)
+        assertEquals(listOf(LauncherIcon.wanted(saved, StylePrefs.systemNight(app))), enabled())
+        assertNotEquals(IconVariant.BRICK, enabled().single())
     }
 
     @Test
