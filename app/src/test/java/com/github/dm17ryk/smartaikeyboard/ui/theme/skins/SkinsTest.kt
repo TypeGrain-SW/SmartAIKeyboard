@@ -133,6 +133,15 @@ class SkinsTest {
     }
 
     @Test
+    fun `a textured cap's legend reads on the texture's darkest patches too`() {
+        // Carved stone's cloud ink darkens the stone under the legend (#593).
+        val skin = Skins484.CARVED_STONE
+        val ink = skin.effects.caps.filterIsInstance<CapEffect.Texture>().first { KeyRole.LETTER in it.roles }
+        val patch = ThemeColors.mix(skin.theme.letter.top, ink.ink, ink.amount)
+        assertReadable("carved_stone legend on its cloud", skin.theme.letter.legend, patch)
+    }
+
+    @Test
     fun `decorations go only to the keys of their roles`() {
         val e = Skins480.SPACE_MISSION.effects
         assertTrue(e.decorFor(KeyRole.ENTER).isNotEmpty())

@@ -8,7 +8,6 @@ import android.text.StaticLayout
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
-import android.widget.TextView
 
 /**
  * The short note in a panel's bottom bar, next to ABC (the clipboard, tools and editing panels).
@@ -18,7 +17,7 @@ import android.widget.TextView
  * it ends in an ellipsis instead (#462).
  */
 @SuppressLint("AppCompatCustomView")
-internal class BarNote(context: Context) : TextView(context) {
+internal class BarNote(context: Context) : PanelText(context) {
 
     init {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP)
