@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTextures
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 
 /**
  * The look of a panel shown in place of the keys (the emoji and clipboard panels, #593): on the skin's deck,
@@ -33,11 +34,25 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float)
         ?: ((theme.stripText and 0x00FFFFFF) or (CARD_ALPHA shl 24))
     private val cards = if (onDeck) listOf(card) else grounds.map { ThemeColors.mix(it, theme.stripText, CARD_ALPHA / 255f) }
 
+    /**
+     * A glow round the text and icons on the deck, where no color alone reads on all of it (blueprint's light
+     * circuit traces over its dark blue): the skin's own legend glow when the text reads on its color, as the
+     * keys' legends have it, else the deck's darkest color. Null where the text reads without one.
+     */
+    val glow: LegendGlow? = theme.stripText.let { plain ->
+        if (readsOn(ThemeColors.readableOn(grounds, plain), grounds)) return@let null
+        keys.effects.legendGlow?.takeIf { ThemeColors.contrast(plain, it.color or OPAQUE) >= ThemeColors.MIN_CONTRAST }
+            ?: LegendGlow(grounds.first(), GLOW_RADIUS_DP)
+    }
+
+    /** The deck's grounds right beside a letter's stroke: under the [glow]'s edge where there is one. */
+    private val textGrounds = glow?.let { g -> grounds.map { underGlow(it, g) } } ?: grounds
+
     /** Text and icons on the deck: the emoji bar, Clear, text-style symbols. */
-    val text: Int = ThemeColors.readableOn(grounds, theme.stripText)
+    val text: Int = ThemeColors.readableOn(textGrounds, theme.stripText)
 
     /** The softer notes on the deck: the clipboard's footer line, the empty panels' line. */
-    val hint: Int = ThemeColors.readableOn(grounds, theme.hint, toward = text)
+    val hint: Int = ThemeColors.readableOn(textGrounds, theme.hint, toward = text)
 
     /** A card's copied text. */
     val cardText: Int = ThemeColors.readableOn(cards, theme.stripText)
@@ -60,6 +75,22 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float)
 
         /** The contrast a shape's edge needs to show (WCAG 1.4.11, non-text). */
         const val EDGE_CONTRAST = 3.0
+
+        /** How far a [glow] reaches round a letter when the skin has none of its own: as blueprint's keys. */
+        private const val GLOW_RADIUS_DP = 1.6f
+
+        /**
+         * How much of a [glow]'s color the colors here count on right beside a stroke. [PanelText]'s solid band
+         * puts all of it there; a third leaves room where the band thins, at a stroke's corners and ends, and
+         * on the icons' softer glow ([GlowDrawable]).
+         */
+        const val GLOW_SHARE = 0.3f
+
+        /** [ground] as it shows right beside a stroke with [glow] round it. */
+        fun underGlow(ground: Int, glow: LegendGlow): Int =
+            ThemeColors.mix(ground, glow.color or OPAQUE, GLOW_SHARE * (glow.color ushr 24) / 255f)
+
+        private fun readsOn(color: Int, grounds: List<Int>) = grounds.all { ThemeColors.contrast(color, it) >= ThemeColors.MIN_CONTRAST }
 
         /**
          * The deck rendered to find its colors, in pixels: a panel's shape, its gradient and glow whole, its

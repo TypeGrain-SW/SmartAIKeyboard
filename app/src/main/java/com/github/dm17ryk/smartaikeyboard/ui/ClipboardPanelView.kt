@@ -24,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 
 /**
  * The clipboard panel (#22), shown in place of the keys by the Clipboard tool: the copied texts as
@@ -46,6 +47,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     private var pinColor = 0xFF4FC3F7.toInt()
     private var edgeColor = pinColor
     private var cardColor = 0x22FFFFFF
+    /** Round the text on the deck (not on the cards), where the deck needs it ([DeckPanelColors.glow]). */
+    private var glow: LegendGlow? = null
 
     private var items = emptyList<ClipItem>()
     private var emptyText = ""
@@ -99,19 +102,23 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         edgeColor = colors.pinnedEdge
         cardColor = colors.card
         abc.applyTheme(theme, keys)
+        glow = colors.glow
         clear.setTextColor(colors.text)
+        clear.panelGlow(glow)
         note.setTextColor(hintColor)
+        note.panelGlow(glow)
         rebuild()
     }
 
     private fun rebuild() {
         list.removeAllViews()
         if (items.isEmpty()) {
-            list.addView(TextView(context).apply {
+            list.addView(PanelText(context).apply {
                 text = emptyText
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTextColor(hintColor)
+                panelGlow(glow)
                 setPadding(dp(16), dp(24), dp(16), dp(24))
             }, LayoutParams(MATCH, WRAP))
             return
@@ -177,7 +184,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setOnClickListener { feedback(it); action() }
     }
 
-    private fun barButton(label: String, description: String, action: () -> Unit) = TextView(context).apply {
+    private fun barButton(label: String, description: String, action: () -> Unit) = PanelText(context).apply {
         text = label
         contentDescription = description
         typeface = Typeface.DEFAULT_BOLD

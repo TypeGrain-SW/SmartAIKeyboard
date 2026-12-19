@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
@@ -31,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 
 /**
  * The emoji panel shown in place of the keys: a grid of one category at a time, and a bottom bar
@@ -53,6 +55,8 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     private var selected = RECENT
 
     private var textColor = 0xFFE0E0E0.toInt()
+    /** Round the text and icons on the deck, where the deck needs it ([DeckPanelColors.glow]). */
+    private var glow: LegendGlow? = null
     private var accent = 0xFF4FC3F7.toInt()
     private var accentText = 0xFF000000.toInt()
     private var popupColor = 0xFF2A2A2A.toInt()
@@ -95,7 +99,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
             if (emoji == null || emoji.variants.isEmpty()) false else { showTones(view, emoji); true }
         }
     }
-    private val empty = TextView(context).apply {
+    private val empty = PanelText(context).apply {
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         text = "Emoji you use will appear here"
@@ -174,12 +178,15 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         // On the skin's deck, drawn by the keys' area behind the panel, as on the letters page (#593).
         if (colors.onDeck) background = null else setBackgroundColor(theme.deck)
         textColor = colors.text
+        glow = colors.glow
         accent = theme.accent.top
         accentText = theme.accent.legend
         popupColor = theme.popup
         popupText = theme.popupText
         abc.applyTheme(theme, keys)
         empty.setTextColor(colors.hint)
+        empty.panelGlow(glow)
+        backspace.setImageDrawable(icon(R.drawable.ic_key_backspace, glow))
         backspace.imageTintList = ColorStateList.valueOf(textColor)
         refreshTabs()
         adapter.notifyDataSetChanged()
@@ -212,8 +219,18 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
                 dp(TAB_INSET_X_DP), dp(TAB_INSET_Y_DP), dp(TAB_INSET_X_DP), dp(TAB_INSET_Y_DP),
             ) else null
             tab.setPadding(0, 0, 0, 0) // the highlight's insets are not padding: the emoji keeps the whole tab
-            if (tab is ImageView) tab.imageTintList = ColorStateList.valueOf(if (on) accentText else textColor)
+            if (tab is ImageView) {
+                // On the deck it may need the glow; on the selected tab's highlight it reads without.
+                tab.setImageDrawable(icon(R.drawable.ic_tb_recent, if (on) null else glow))
+                tab.imageTintList = ColorStateList.valueOf(if (on) accentText else textColor)
+            }
         }
+    }
+
+    /** The icon [res], with [glow] round it if any. */
+    private fun icon(res: Int, glow: LegendGlow?): Drawable {
+        val d = checkNotNull(context.getDrawable(res)).mutate()
+        return glow?.let { GlowDrawable(d, it, resources.displayMetrics.density) } ?: d
     }
 
     private fun pick(view: View, text: String) {
@@ -287,13 +304,14 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
         override fun getItem(position: Int) = cells[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tv = convertView as? TextView ?: TextView(context).apply { gravity = Gravity.CENTER }
+            val tv = convertView as? PanelText ?: PanelText(context).apply { gravity = Gravity.CENTER }
             // Set on every cell, also a reused one: the scale may have changed since it was made.
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, EMOJI_SP * scale)
             tv.layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, cellHeightPx())
             tv.text = cells[position].text
             fitGlyph(tv, cellPx(), cellHeightPx())
             tv.setTextColor(textColor) // only text-style symbols take it; color emoji keep their own colors
+            tv.panelGlow(glow)
             return tv
         }
     }

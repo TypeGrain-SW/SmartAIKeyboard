@@ -16,7 +16,6 @@ class DeckPanelColorsTest {
 
     @Test
     fun `every skin's panels read on its deck, its textures and its cards`() {
-        val atTheLimit = mutableSetOf<String>()
         for (density in DENSITIES) for (skin in Skins.ALL) {
             val style = KeyboardStyle().withSkin(skin)
             val c = DeckPanelColors(style.theme, style, density)
@@ -26,12 +25,15 @@ class DeckPanelColorsTest {
             // On a deck a card is solid; on the plain deck color it is a faint tint over it.
             val cards = if (c.onDeck) listOf(c.card) else grounds.map { ThemeColors.mix(it, style.theme.stripText, DeckPanelColors.CARD_ALPHA / 255f) }
             assertTrue(at, !c.onDeck || c.card ushr 24 == 0xFF)
-            for (color in listOf(c.text, c.hint)) {
-                if (grounds.all { ThemeColors.contrast(color, it) >= ThemeColors.MIN_CONTRAST }) continue
-                // No color reads at 4.5:1 on all of this deck: then it is the one that reads best.
-                assertTrue("$at %08X reads %.2f:1".format(color, worst(color, grounds)), color in BEST && worst(color, grounds) >= worst(BEST.first { it != color }, grounds))
-                atTheLimit += skin.id
+            // With a glow, the ground beside a stroke is the deck under the glow's edge.
+            val textGrounds = c.glow?.let { g -> grounds.map { DeckPanelColors.underGlow(it, g) } } ?: grounds
+            for (g in textGrounds) {
+                assertReadable("$at text", c.text, g)
+                assertReadable("$at hint", c.hint, g)
             }
+            // A glow only where no color alone reads on the whole deck.
+            val alone = ThemeColors.readableOn(grounds, style.theme.stripText)
+            assertEquals(at, grounds.any { ThemeColors.contrast(alone, it) < ThemeColors.MIN_CONTRAST }, c.glow != null)
             for (g in cards) {
                 assertReadable("$at card text", c.cardText, g)
                 assertReadable("$at card icon", c.cardIcon, g)
@@ -43,11 +45,15 @@ class DeckPanelColorsTest {
                 assertEquals(at, style.theme.accent.top, c.pinnedEdge)
             }
         }
-        // Blueprint's circuit traces, light lines over a dark blue, leave white on them at 4.36:1 to 4.50:1.
-        assertEquals(setOf("blueprint"), atTheLimit)
     }
 
-    private fun worst(color: Int, grounds: List<Int>) = grounds.minOf { ThemeColors.contrast(color, it) }
+    @Test
+    fun `blueprint's panels take its keys' dark blue glow over the circuit traces`() {
+        val style = KeyboardStyle().withSkin(Skins.ALL.first { it.id == "blueprint" })
+        val c = DeckPanelColors(style.theme, style, 3f)
+        assertEquals(style.effects.legendGlow, c.glow)
+        assertEquals("the theme's own text color, not pushed to white", style.theme.stripText, c.text)
+    }
 
     @Test
     fun `a color that reads already stays as it is`() {
@@ -92,8 +98,5 @@ class DeckPanelColorsTest {
     private companion object {
         /** Phone screens from xhdpi to between xxhdpi and xxxhdpi (the goldens are xxhdpi). */
         val DENSITIES = listOf(2f, 2.625f, 3f, 3.5f)
-
-        /** The colors that read best on any ground. */
-        val BEST = listOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt())
     }
 }
