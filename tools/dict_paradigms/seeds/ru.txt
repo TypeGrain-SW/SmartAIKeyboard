@@ -18,3 +18,11 @@
 клавиатура	200
 потестить	500
 ровненько	19
+# From the debug logs quoted in #595. "обновлённый" is a participle (its lemma is the verb
+# "обновить"), so it names the whole participle paradigm, in both spellings of "ё"; the others are
+# lemmas. The "all" column adds every form, however rare, as the owner asked for all forms of them.
+стык	200	all
+гифка	200	all
+футуристичный	200	all
+футуристично	200	all
+обновлённый	200	all
