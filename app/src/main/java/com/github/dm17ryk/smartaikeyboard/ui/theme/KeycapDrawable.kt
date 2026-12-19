@@ -16,6 +16,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
@@ -734,6 +735,24 @@ class KeycapDrawable(
         val offset = faceOffset() ?: 0f
         press = saved
         return offset
+    }
+
+    /**
+     * The face inside a rimmed key's rim at rest, were the key [w] x [h] px, from the face's centre (#598): a
+     * label kept on it stays off the metal. Null for the other shapes.
+     */
+    fun restingRoundFace(w: Int, h: Int): RoundFace? {
+        if (!shape.rimmed || morph || w <= 0 || h <= 0) return null
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            return RoundFace(out.width() / 2f, out.height() / 2f, radius(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
+        } finally {
+            b.set(saved)
+        }
     }
 
     /**

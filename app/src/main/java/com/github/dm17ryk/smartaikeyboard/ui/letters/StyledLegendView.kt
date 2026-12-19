@@ -134,10 +134,13 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     }
 
     private companion object {
-        /** The corner letter's size as a share of the legend's, and where it stands as shares of the key's cell. */
+        /**
+         * The corner letter's size as a share of the legend's, and where it stands as shares of the key's cell:
+         * far enough in that a tall letter (f, b) stays clear of a cut corner's frame (#598).
+         */
         const val CORNER_SIZE = 0.42f
-        const val CORNER_X = 0.13f
-        const val CORNER_Y = 0.06f
+        const val CORNER_X = 0.16f
+        const val CORNER_Y = 0.09f
         const val CORNER_BLEND = 0.5f
         const val LIGHT = 0.4
         /** The glyph's reach as shares of the key's width and height (the smaller wins), its middle's height, as on the mockup. */

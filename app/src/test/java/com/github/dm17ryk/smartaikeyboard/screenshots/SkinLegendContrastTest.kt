@@ -1,0 +1,260 @@
+package com.github.dm17ryk.smartaikeyboard.screenshots
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SpaceBarView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LightingStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+
+/** Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols. */
+enum class LegendPage(val id: String, val xml: Int, val language: String? = null) {
+    EN("en", R.xml.layout_en_qwerty, "en"),
+    RU("ru", R.xml.layout_ru_jcuken, "ru"),
+    HE("he", R.xml.layout_he_hebrew, "he"),
+    DIGITS("digits", R.xml.digits),
+    SYMBOLS("symbols", R.xml.symbols),
+}
+
+/**
+ * Every key legend of every skin keeps 4.5:1 on every page (#598), measured on the keyboard as it is drawn:
+ * the gloss, facets, rainbow film, textures and marks under the legend, and its glow or shadow, all count.
+ * The page is built as the skin screenshots build it ([SkinsScreenshotTest], [SkinPagesScreenshotTest]).
+ *
+ * A legend's strokes are found by drawing its view twice, its text black and then white with no glow: what
+ * changes is the text, and how much it changes is how much of a pixel the text covers. The ground a reader
+ * sees the strokes against is the drawn keyboard in a band [RING_DP] wide round them, the text's own edge
+ * pixels left out; its legend color is the drawn color inside the strokes. A legend passes when all but the
+ * [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle may come that close, a gloss or a
+ * facet under the strokes may not. Only the space bar's swipe arrows are left out: they are its hints.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SkinLegendContrastTest(private val skinId: String, private val page: LegendPage) {
+    private val skin: Skin = Skins.byId(skinId)!!
+
+    @get:Rule
+    val relay = RelayShown()
+
+    @Test
+    fun legendsReadOnTheirKeys() {
+        applyScreen(Device.PHONE, Look.DARK)
+        page.language?.let { RuntimeEnvironment.setQualifiers("+${if (it == "he") "iw" else it}") }
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            putFontOnPhone(activity)
+            val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+            build(activity, keys)
+            idle()
+            val density = activity.resources.displayMetrics.density
+            val legends = descendants(keys).filterIsInstance<TextView>().filter { isLegend(it) }.toList()
+            assertTrue("$skinId ${page.id}: no legends found", legends.size >= MIN_LEGENDS)
+            val seen = Drawn(drawn(keys), withoutGlows(legends) { drawn(keys) })
+            val all = legends.mapNotNull { tv -> measure(tv, keys, seen, density) }
+            val low = all.filter { it.contrast < ThemeColors.MIN_CONTRAST }
+            assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
+        }
+        idle()
+    }
+
+    private fun build(activity: Activity, keys: LinearLayout) {
+        DynamicKeyboardView(activity) { }.apply {
+            style = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false))
+                .withSkin(skin).shown(systemNight = true)
+            if (page.language == null) {
+                // As the keyboard service sets these pages up.
+                bottomModeLabel = "ABC"
+                bottomModeToggle = SpecialKey.MODE_ALPHA
+                leftEdgeLabel = if (page == LegendPage.DIGITS) "{&=" else "123"
+                leftEdgeToggle = if (page == LegendPage.DIGITS) SpecialKey.MODE_SYM else SpecialKey.MODE_NUM
+                symbolPage = true
+            }
+            val spec = KeyboardLoader.load(activity, page.xml)
+            buildInto(keys, if (page == LegendPage.DIGITS) CurrencyKey.applyTo(spec, "$") else spec)
+            pauseLights()
+        }
+    }
+
+    /** A key's legend: shown text, not the space bar's swipe arrows (its hints, in the hint color). */
+    private fun isLegend(tv: TextView): Boolean =
+        tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() &&
+            !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS)
+
+    /** One legend's contrast: [contrast] with all but the [SPARE] share of the ground round its strokes. */
+    private data class Measured(val label: String, val contrast: Double, val worst: Double) {
+        override fun toString() = String.format(Locale.ROOT, "'%s' %.2f (lowest pixel %.2f)", label, contrast, worst)
+    }
+
+    /** The page as drawn, and drawn again with no legend's glow. */
+    private class Drawn(val shown: Bitmap, val bare: Bitmap)
+
+    private fun measure(tv: TextView, root: View, page: Drawn, density: Float): Measured? {
+        val place = placed(tv, root)
+        val bounds = RectF(0f, 0f, tv.width.toFloat(), tv.height.toFloat()).also { place.mapRect(it) }
+        val dx = max(0, floor(bounds.left).toInt() - 1)
+        val dy = max(0, floor(bounds.top).toInt() - 1)
+        val w = minOf(page.shown.width, ceil(bounds.right).toInt() + 1) - dx
+        val h = minOf(page.shown.height, ceil(bounds.bottom).toInt() + 1) - dy
+        if (w <= 0 || h <= 0) return null
+        val cover = coverage(tv, place, dx, dy, w, h)
+        fun pixel(b: Bitmap, i: Int) = b.getPixel(i % w + dx, i / w + dy) or OPAQUE
+        // The legend's color: as drawn inside its strokes, where the text covers the pixel whole.
+        val inside = (0 until w * h).filter { cover[it] >= FULL }.map { pixel(page.shown, it) }
+        val legend = if (inside.size >= MIN_INSIDE) inside.sortedBy { ThemeColors.luminance(it) }[inside.size / 2] else tv.currentTextColor or OPAQUE
+        // The ground round the strokes: pixels the text does not touch, up to RING_DP from a stroke.
+        val reach = max(1, ceil(RING_DP * density).toInt())
+        val near = BooleanArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            if (cover[y * w + x] < HALF) continue
+            for (yy in max(0, y - reach)..minOf(h - 1, y + reach)) for (xx in max(0, x - reach)..minOf(w - 1, x + reach)) near[yy * w + xx] = true
+        }
+        val ground = (0 until w * h).filter { near[it] && cover[it] <= NONE }
+        if (ground.isEmpty()) return null
+        // A glow either sets the legend off (a shadow, judged with it) or is the legend's own light (a neon
+        // halo, judged by what it lies on): each pixel by whichever keeps the more contrast.
+        val ratios = ground.map { i ->
+            max(ThemeColors.contrast(legend, pixel(page.shown, i)), ThemeColors.contrast(legend, pixel(page.bare, i)))
+        }.sorted()
+        return Measured(tv.text.toString(), ratios[(ratios.size * SPARE).toInt()], ratios.first())
+    }
+
+    /** Runs [draw] with the glow of every one of [legends] off, then puts them back. */
+    private fun <T> withoutGlows(legends: List<TextView>, draw: () -> T): T {
+        val glows = legends.map { floatArrayOf(it.shadowRadius, it.shadowDx, it.shadowDy) to it.shadowColor }
+        legends.forEach { it.setShadowLayer(0f, 0f, 0f, 0) }
+        try {
+            return draw()
+        } finally {
+            legends.zip(glows).forEach { (tv, g) -> tv.setShadowLayer(g.first[0], g.first[1], g.first[2], g.second) }
+        }
+    }
+
+    /**
+     * How [tv] is laid on the page [root] draws: its parent's place, its own place in the parent, and its
+     * matrix (a legend fitted to its key is scaled, and it moves with the key's face).
+     */
+    private fun placed(tv: TextView, root: View): Matrix {
+        val parent = tv.parent as View
+        val at = IntArray(2).also { parent.getLocationInWindow(it) }
+        val origin = IntArray(2).also { root.getLocationInWindow(it) }
+        return Matrix(tv.matrix).apply {
+            postTranslate((at[0] - origin[0] + tv.left - parent.scrollX).toFloat(), (at[1] - origin[1] + tv.top - parent.scrollY).toFloat())
+        }
+    }
+
+    /**
+     * How much of each pixel of the page's [w] x [h] part at [left], [top] the text of [tv] covers (0..1): the
+     * view drawn there as the page lays it ([place]), its text black and then white, without its glow.
+     */
+    private fun coverage(tv: TextView, place: Matrix, left: Int, top: Int, w: Int, h: Int): FloatArray {
+        val color = tv.textColors
+        val radius = tv.shadowRadius
+        val sdx = tv.shadowDx
+        val sdy = tv.shadowDy
+        val shadow = tv.shadowColor
+        fun draw(text: Int): Bitmap {
+            tv.setTextColor(text)
+            return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                val canvas = Canvas(it)
+                // On an opaque ground, so a pixel the text covers in part is a mix of the two, not the text's
+                // color at a lower alpha.
+                canvas.drawColor(GREY)
+                canvas.translate(-left.toFloat(), -top.toFloat())
+                canvas.concat(place)
+                tv.draw(canvas)
+            }
+        }
+        tv.setShadowLayer(0f, 0f, 0f, 0)
+        val dark = draw(BLACK)
+        val light = draw(WHITE)
+        tv.setTextColor(color)
+        tv.setShadowLayer(radius, sdx, sdy, shadow)
+        return FloatArray(w * h) { i ->
+            val a = dark.getPixel(i % w, i / w)
+            val b = light.getPixel(i % w, i / w)
+            val d = max(abs((b shr 16 and 0xFF) - (a shr 16 and 0xFF)), max(abs((b shr 8 and 0xFF) - (a shr 8 and 0xFF)), abs((b and 0xFF) - (a and 0xFF))))
+            d / 255f
+        }
+    }
+
+    private fun drawn(view: View): Bitmap =
+        Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+
+    /** No other test may draw with the font put on the phone here. */
+    @After
+    fun forgetFont() = LegendTypefaces.forget()
+
+    /** The skin's downloadable font, where a download would have put it, when the test resources have a copy. */
+    private fun putFontOnPhone(context: Context) {
+        val font = skin.font.font
+        if (!font.downloadable) return
+        val copy = javaClass.classLoader?.getResourceAsStream("skin_fonts/${font.name.lowercase(Locale.ROOT)}.ttf") ?: return
+        val target: File = LegendTypefaces.file(context, font, font.nearest(skin.font.weight))
+        target.parentFile?.mkdirs()
+        copy.use { input -> target.outputStream().use { input.copyTo(it) } }
+        LegendTypefaces.forget()
+    }
+
+    companion object {
+        /** How far round a legend's strokes its ground is read: a hair's width, where the eye tells them apart. */
+        const val RING_DP = 1f
+
+        /** The share of the ground round a legend that may come under 4.5:1: a stray pixel of a mark. */
+        const val SPARE = 0.02
+
+        /** A pixel the text covers whole, half or not at all (anti-aliasing passes under a few levels). */
+        private const val FULL = 0.98f
+        private const val HALF = 0.5f
+        private const val NONE = 0.02f
+
+        /** Fewer pixels inside the strokes than this: a hairline, judged in its own text color. */
+        private const val MIN_INSIDE = 3
+
+        /** Any page has at least this many keys with a legend. */
+        private const val MIN_LEGENDS = 20
+
+        private val SWIPE_ARROWS = setOf("‹", "›")
+        private const val BLACK = 0xFF000000.toInt()
+        private const val WHITE = 0xFFFFFFFF.toInt()
+        private const val GREY = 0xFF808080.toInt()
+        private const val OPAQUE = 0xFF000000.toInt()
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}")
+        fun cases(): List<Array<Any>> = Skins.ALL.flatMap { s -> LegendPage.entries.map { arrayOf<Any>(s.id, it) } }
+    }
+}

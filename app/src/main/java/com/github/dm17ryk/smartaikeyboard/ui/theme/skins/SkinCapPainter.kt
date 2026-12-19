@@ -256,6 +256,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             if (c.underLight ushr 24 != 0) { underPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, underPaint) }
         }
         gloss?.let { g -> drawGloss(canvas, face, box, g) }
+        if (spot?.middle == true) drawSpot(canvas, face, box)
         if (bevel != null || inner != null) {
             canvas.save()
             canvas.translate(box.left, box.top)
@@ -280,18 +281,25 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
         }
-        val p = spotPaint
-        if (spot != null && p != null) {
-            val s = spot
-            // An oval of light, as wide and tall as the spot and its soft edge.
-            canvas.save()
-            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
-            canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
-            canvas.drawCircle(0f, 0f, 1f, p)
-            canvas.restore()
-        }
+        if (spot?.middle == false) drawSpot(canvas, face, box)
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
+    }
+
+    /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
+    private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
+        val s = spot ?: return
+        val p = spotPaint ?: return
+        canvas.save()
+        if (s.middle) {
+            canvas.clipPath(face)
+            canvas.translate(box.centerX(), box.centerY())
+        } else {
+            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
+        }
+        canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
+        canvas.drawCircle(0f, 0f, 1f, p)
+        canvas.restore()
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {

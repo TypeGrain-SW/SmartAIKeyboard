@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Key labels and the system font size (#266): how far they follow it, and how they and the corner hints keep apart. */
@@ -130,5 +132,55 @@ class LegendFitTest {
         val plain = KeyFit(centerX = 50f, centerY = 50f, letters = listOf(KeyFit.Letters(45f, -45f)), anchorX = null)
         assertEquals(1f, plain.labelShare(), 0f)
         assertEquals(1f, plain.hintShare(1f), 0f)
+    }
+
+    // A round typewriter face (#598): a circle of radius 50 px; a pill 160 x 100 px with round ends.
+    private val round = RoundFace(halfW = 50f, halfH = 50f, radius = 50f)
+    private val pill = RoundFace(halfW = 80f, halfH = 50f, radius = 50f)
+
+    @Test
+    fun `a round face holds what lies inside its circle, the gap in from its edge`() {
+        assertTrue(round.holds(0f, 0f, gap = 0f))
+        assertTrue(round.holds(30f, 40f, gap = 0f))
+        // Inside the face's box, but out in its corner, off the circle.
+        assertFalse(round.holds(40f, 40f, gap = 0f))
+        // On the circle, but not the gap in from it.
+        assertFalse(round.holds(30f, 40f, gap = 2f))
+        // A pill is straight along its middle, round at its ends.
+        assertTrue(pill.holds(75f, 0f, gap = 0f))
+        assertTrue(pill.holds(30f, 49f, gap = 0f))
+        assertFalse(pill.holds(75f, 45f, gap = 0f))
+    }
+
+    @Test
+    fun `a label on a round face keeps its letters' corners inside the circle`() {
+        // Letters 30 x 40 px round the centre: their corners 25 px out, half the radius, so twice the size fits.
+        val box = KeyFit.Ink(left = -15f, top = -20f, right = 15f, bottom = 20f)
+        assertEquals(2f, KeyFit.faceShare(round, listOf(box), dx = 0f, dy = 0f, gap = 0f), 1e-3f)
+        // 5 px clear of the edge: corners at 45 px.
+        assertEquals(1.8f, KeyFit.faceShare(round, listOf(box), dx = 0f, dy = 0f, gap = 5f), 1e-3f)
+        // A capital drawn lower: its bottom corners reach the edge first.
+        val low = KeyFit.Ink(left = -15f, top = -10f, right = 15f, bottom = 30f)
+        val share = KeyFit.faceShare(round, listOf(box, low), dx = 0f, dy = 0f, gap = 0f)
+        assertEquals(50f, kotlin.math.hypot(15f * share, 30f * share), 1e-2f)
+        // A label drawn below the face's centre has less room under it.
+        assertTrue(KeyFit.faceShare(round, listOf(box), dx = 0f, dy = 10f, gap = 0f) < 2f)
+    }
+
+    @Test
+    fun `a label off the face or with nothing to fit is not held to it`() {
+        val box = KeyFit.Ink(left = -15f, top = -20f, right = 15f, bottom = 20f)
+        assertEquals(Float.MAX_VALUE, KeyFit.faceShare(round, emptyList(), dx = 0f, dy = 0f, gap = 0f), 0f)
+        assertEquals(Float.MAX_VALUE, KeyFit.faceShare(round, listOf(box), dx = 60f, dy = 0f, gap = 0f), 0f)
+    }
+
+    @Test
+    fun `a page of round keys gets smaller labels only while Shift shows their capitals`() {
+        // Small letters fit the face at full size, their capitals at 0.7 of it.
+        val keys = listOf(key(right = 20f, top = -20f).copy(boxShare = 1.2f, shiftedBoxShare = 0.7f))
+        assertEquals(1f, LegendFit.pageShare(keys, floor = 0.5f), 0f)
+        assertEquals(0.7f, LegendFit.pageShare(keys, floor = 0.5f, shifted = true), 1e-6f)
+        // A key that is not round takes the same share either way.
+        assertEquals(key(right = 20f, top = -20f).boxShare, key(right = 20f, top = -20f).shiftedBoxShare, 0f)
     }
 }

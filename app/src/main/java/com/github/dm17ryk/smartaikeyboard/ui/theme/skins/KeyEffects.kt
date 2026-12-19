@@ -166,6 +166,9 @@ sealed interface CapEffect {
     /**
      * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
      * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     *
+     * With [middle] it is a shade instead, on the face's middle under the legend and kept to the face, drawn
+     * over the film and the gloss: a dark [color] dims them where the legend lies, so it reads (#598).
      */
     data class Spot(
         val color: Int,
@@ -174,6 +177,7 @@ sealed interface CapEffect {
         val softDp: Float = 2f,
         val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val middle: Boolean = false,
     ) : CapEffect
 
     /**
