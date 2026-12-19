@@ -6,15 +6,16 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
-import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTextures
 
 /**
  * The look of a panel shown in place of the keys (the emoji and clipboard panels, #593): on the skin's deck,
  * as the letters page has it, and in colors that read on it. [theme]'s hint is made for the key tops, so on a
  * deck it can all but vanish; each color here is the theme's own when it reads on what it lies on, else the
- * nearest one that does ([ThemeColors.readableOn]).
+ * nearest one that does ([ThemeColors.readableOn]). [density] (px per dp) is the screen's: a texture's lines are
+ * a pixel or two wide whatever the density, so they cover less of a sharper screen's deck.
  */
-class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle) {
+class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float) {
 
     /**
      * The keys' area draws the skin's deck (textures, frame and all) under the panel, which then leaves its own
@@ -22,7 +23,7 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle) {
      */
     val onDeck: Boolean = keys.deck != null && keys.case == KeyboardCase.NONE && keys.backdrop == Backdrop.NONE
 
-    private val grounds: List<Int> = keys.deck?.takeIf { onDeck }?.let { grounds(it) } ?: listOf(theme.deck)
+    private val grounds: List<Int> = keys.deck?.takeIf { onDeck }?.let { grounds(it, density) } ?: listOf(theme.deck)
 
     /**
      * A clipboard card: the strip's text color, faint, over the deck. On a textured deck the card is solid in
@@ -47,29 +48,47 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle) {
     /** The Pin icon of a pinned card: the accent, as near as it reads on the card. */
     val pinned: Int = ThemeColors.readableOn(cards, theme.accent.top, toward = cardText)
 
+    /**
+     * A pinned card's edge: the accent, as the skin has it, where it shows on the card at 3:1 (WCAG's bar for a
+     * shape, not text); else [pinned], so a dark skin's accent does not leave the edge unseen.
+     */
+    val pinnedEdge: Int = theme.accent.top.takeIf { a -> cards.all { ThemeColors.contrast(a, it) >= EDGE_CONTRAST } } ?: pinned
+
     companion object {
         /** How strongly a card shows over the deck (of 255). */
         const val CARD_ALPHA = 0x1A
 
+        /** The contrast a shape's edge needs to show (WCAG 1.4.11, non-text). */
+        const val EDGE_CONTRAST = 3.0
+
         /**
-         * The colors [look] paints: its ends, middle and glow, each also under its textures' ink at their full
-         * strength and under its frame's fill. A color readable on all of them reads anywhere on the deck.
+         * The deck rendered to find its colors, in pixels: a panel's shape, its gradient and glow whole, its
+         * textures at the screen's [density] (they repeat, so a part of the panel shows them all).
          */
-        fun grounds(look: DeckLook): List<Int> {
-            val bases = buildList {
-                add(look.top); add(look.bottom); add(look.middle)
-                look.glow?.let { add(over(look.middle, it.color, 1f)) }
-            }
-            val inks = buildList {
-                if (look.texture != DeckTexture.SOLID && look.texture != DeckTexture.GRADIENT) add(look.ink to look.amount)
-                look.layers.forEach { add(it.ink to it.amount) }
-                look.frame?.takeIf { it.fill ushr 24 != 0 }?.let { add(it.fill to 1f) }
-            }
-            return (bases + bases.flatMap { b -> inks.map { (ink, share) -> over(b, ink, share) } }).distinct()
+        private const val SAMPLE_W = 360
+        private const val SAMPLE_H = 220
+
+        /**
+         * The share of the deck's pixels, at its darkest and at its lightest, left out: a texture's sparse stars
+         * and thin lines, which cross a line of text as they cross the keys' legends.
+         */
+        private const val SPARSE = 0.1f
+
+        /**
+         * The colors [look] paints at [density], rendered: its darkest, middle and lightest, leaving out the
+         * [SPARSE] share of pixels at each end (a starry deck's few bright dots, a grid's hairlines). A color
+         * readable on all three reads on 80% of the deck and more, textures, glow and frame fill included.
+         */
+        fun grounds(look: DeckLook, density: Float): List<Int> {
+            val fill = look.frame?.fill?.takeIf { it ushr 24 != 0 }
+            val px = DeckTextures.render(look, SAMPLE_W, SAMPLE_H, density)
+                .map { p -> fill?.let { ThemeColors.mix(p, it, (it ushr 24) / 255f) } ?: (p or OPAQUE) }
+                .map { it to ThemeColors.luminance(it) }
+                .sortedBy { it.second }
+            fun at(share: Float) = px[((px.size - 1) * share).toInt()].first
+            return listOf(at(SPARSE), at(0.5f), at(1f - SPARSE)).distinct()
         }
 
-        /** [ink] blended over [base] by [share] of its alpha, as the deck paints it. */
-        private fun over(base: Int, ink: Int, share: Float): Int =
-            ThemeColors.mix(base, ink, (ink ushr 24) / 255f * share.coerceIn(0f, 1f))
+        private const val OPAQUE = 0xFF000000.toInt()
     }
 }

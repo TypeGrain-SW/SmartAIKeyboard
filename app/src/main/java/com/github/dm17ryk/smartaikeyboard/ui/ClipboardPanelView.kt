@@ -44,6 +44,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     private var hintColor = 0xFF9E9E9E.toInt()
     private var iconColor = 0xFF9E9E9E.toInt()
     private var pinColor = 0xFF4FC3F7.toInt()
+    private var edgeColor = pinColor
     private var cardColor = 0x22FFFFFF
 
     private var items = emptyList<ClipItem>()
@@ -88,13 +89,14 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     }
 
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
-        val colors = DeckPanelColors(theme, keys)
+        val colors = DeckPanelColors(theme, keys, resources.displayMetrics.density)
         // On the skin's deck, drawn by the keys' area behind the panel, as on the letters page (#593).
         if (colors.onDeck) background = null else setBackgroundColor(theme.deck)
         textColor = colors.cardText
         hintColor = colors.hint
         iconColor = colors.cardIcon
         pinColor = colors.pinned
+        edgeColor = colors.pinnedEdge
         cardColor = colors.card
         abc.applyTheme(theme, keys)
         clear.setTextColor(colors.text)
@@ -125,8 +127,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
                 setColor(cardColor)
-                // The pin's own readable accent: a dark skin's accent left the pinned card's edge unseen (#593).
-                if (item.pinned) setStroke(dp(2), pinColor)
+                // The accent, unless it does not show on the card: then the pin's own readable color (#593).
+                if (item.pinned) setStroke(dp(2), edgeColor)
             },
             dp(3),
         )

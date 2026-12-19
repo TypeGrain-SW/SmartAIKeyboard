@@ -170,7 +170,7 @@ class EmojiPanelView(context: Context, private val prefs: EmojiPrefs) : LinearLa
     fun open() = select(if (prefs.recent.isNotEmpty() || groups.isEmpty()) RECENT else 0)
 
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
-        val colors = DeckPanelColors(theme, keys)
+        val colors = DeckPanelColors(theme, keys, resources.displayMetrics.density)
         // On the skin's deck, drawn by the keys' area behind the panel, as on the letters page (#593).
         if (colors.onDeck) background = null else setBackgroundColor(theme.deck)
         textColor = colors.text
