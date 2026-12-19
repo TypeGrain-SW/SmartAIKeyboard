@@ -93,6 +93,14 @@ object RecordingCleanup {
     /** ...nor is made more than this much louder (30 dB), which would only raise the noise. */
     const val MAX_BOOST = 31.6f
 
+    /**
+     * No sound is longer than this many samples, [LengthLimit.WHOLE] included: SoundPool plays at most about
+     * 1 MB of a sound once decoded and silently cuts the rest, so a longer sound would play shorter when
+     * saved than in the preview. The files are 16-bit mono, so 450,000 samples are 900 KB (9.4 s at 48 kHz),
+     * a margin under the limit.
+     */
+    const val MAX_PIECE_SAMPLES = 450_000
+
     /** An even cut makes a sound about this long... */
     const val EVEN_PIECE_MS = 300
     const val MIN_EVEN_PIECES = 2
@@ -252,6 +260,7 @@ object RecordingCleanup {
             val from = max(cut.start - ms(PRE_ROLL_MS, rate), if (i > 0) cuts[i - 1].end else 0).coerceAtLeast(0)
             var to = min(cut.end + ms(TAIL_MS, rate), if (i + 1 < cuts.size) cuts[i + 1].start else x.size).coerceAtMost(x.size)
             limit.ms?.let { to = min(to, from + ms(it, rate)) }
+            to = min(to, from + MAX_PIECE_SAMPLES)
             level(fade(x.copyOfRange(from, max(from, to)), rate), rate)
         }
 

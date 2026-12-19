@@ -136,6 +136,25 @@ class RecordingCleanupTest {
     }
 
     @Test
+    fun `a long isolated sound is capped under SoundPool's decoded size limit, whole included`() {
+        val x = noise(30.0, rms = 0.001f)
+        burst(x, 2000, 20_000, 0.4f)
+        val draft = SoundDraft.of(Pcm(x, RATE), LengthLimit.WHOLE)
+        assertEquals(1, draft.pieces.size)
+        val samples = draft.pieces[0].samples
+        assertEquals(RecordingCleanup.MAX_PIECE_SAMPLES, samples.size)
+        // The preview plays these samples; the saved file holds the same ones, and is under SoundPool's 1 MB.
+        val wav = Wav.encode(samples, RATE)
+        assertTrue("${wav.size} bytes", wav.size - 44 <= 900_000)
+        val back = Wav.decode(wav)!!
+        assertEquals(RATE, back.rate)
+        assertEquals(samples.size, back.samples.size)
+        assertEquals(0f, back.samples.last(), 1e-3f)
+        // Every limit stays under the cap.
+        LengthLimit.entries.forEach { assertTrue(draft.withLimit(it).pieces[0].samples.size <= RecordingCleanup.MAX_PIECE_SAMPLES) }
+    }
+
+    @Test
     fun `no pause means no sounds, and the even cut is offered instead`() {
         // A sound all the way through: a hum that swells a little but never stops.
         val x = FloatArray(2 * RATE) { (0.3 * (1 + 0.3 * sin(2 * PI * 3 * it / RATE)) * sin(2 * PI * 600 * it / RATE)).toFloat() }
