@@ -24,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 
 /**
  * The clipboard panel (#22), shown in place of the keys by the Clipboard tool: the copied texts as
@@ -89,8 +90,13 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
-        hintColor = theme.hint
-        accent = theme.accent.top
+        // The theme's hint is made for its keys; a skin's can be dark on a light cap over a dark deck (#535):
+        // the note and the card icons lie on the deck, so they take a hint readable there.
+        hintColor = theme.hint.takeIf { ThemeColors.contrast(it, theme.deck) >= DECK_HINT_CONTRAST }
+            ?: ThemeColors.hintOn(theme.deck, textColor)
+        // The pinned card's mark, on the deck too: a skin's silver Enter key is no mark on a light deck (#535).
+        accent = theme.accent.top.takeIf { ThemeColors.contrast(it, theme.deck) >= DECK_MARK_CONTRAST }
+            ?: ThemeColors.legendOn(theme.deck, theme.accent.legend)
         cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
         abc.applyTheme(theme, keys)
         clear.setTextColor(textColor)
@@ -189,6 +195,10 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         const val OFF = "The clipboard history is off. Turn it on in Settings > Typing."
         private const val ICON_DP = 44
         private const val BAR_DP = 44
+        /** The contrast the note and card icons keep on the deck. */
+        private const val DECK_HINT_CONTRAST = 4.5
+        /** The contrast the pinned card's mark keeps on the deck (a non-text mark). */
+        private const val DECK_MARK_CONTRAST = 3.0
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
