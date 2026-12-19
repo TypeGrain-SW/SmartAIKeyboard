@@ -184,7 +184,9 @@ internal class TextCheckController(
         if (field.selected.isNotEmpty()) return
         val text = field.before
         val base = field.offset
-        val fieldStart = text.length < WINDOW
+        // The field's start is where the text read starts at 0, not a short read: an editor may return
+        // fewer characters than asked, and a cut inside a word is no sentence start.
+        val fieldStart = base == 0
         val lang = host.language()
         val options = CheckRules.Options(capitals = host.capitals())
         val gen = generation.incrementAndGet()
@@ -240,16 +242,45 @@ internal class TextCheckController(
             DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to "changed")
         } else {
             host.finishWord()
-            ic.beginBatchEdit()
-            ic.setSelection(edit.start, edit.end)
-            ic.commitText(edit.replacement, 1)
-            ic.setSelection(TextCheckList.cursorAfter(found, field.selStart), TextCheckList.cursorAfter(found, field.selEnd))
-            ic.endBatchEdit()
-            DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to "applied")
+            val outcome = write(ic, field, edit, found)
+            DebugLog.event("text_check_apply", "rule" to what, "count" to found.size, "outcome" to outcome)
         }
         clear()
         main.removeCallbacks(run)
         main.postDelayed(run, SOON_MS)
+    }
+
+    /**
+     * Writes [edit] over its range and puts the cursor back; "applied", or "refused" when the editor does not
+     * show the range selected (it refused setSelection): commitText would then land at the old cursor, so
+     * nothing is written (as the undo's stepTo does).
+     */
+    private fun write(ic: InputConnection, field: RewriteEdit.Field, edit: RewriteEdit.Edit, found: List<TextChecker.Finding>): String {
+        ic.beginBatchEdit()
+        try {
+            ic.setSelection(edit.start, edit.end)
+            if (!rangeSelected(ic, field, edit)) {
+                ic.setSelection(field.selStart, field.selEnd)
+                return "refused"
+            }
+            ic.commitText(edit.replacement, 1)
+            ic.setSelection(TextCheckList.cursorAfter(found, field.selStart), TextCheckList.cursorAfter(found, field.selEnd))
+            return "applied"
+        } finally {
+            ic.endBatchEdit()
+        }
+    }
+
+    /** Whether the editor now has [edit]'s range selected: its text selected, and the text before it where [field] had it. */
+    private fun rangeSelected(ic: InputConnection, field: RewriteEdit.Field, edit: RewriteEdit.Edit): Boolean {
+        val text = field.text
+        val from = edit.start - field.offset
+        val to = edit.end - field.offset
+        if (from < 0 || to > text.length) return false
+        if (ic.getSelectedText(0)?.toString().orEmpty() != text.substring(from, to)) return false
+        val before = ic.getTextBeforeCursor(VERIFY_CHARS, 0)?.toString() ?: return false
+        val wanted = text.substring(maxOf(0, from - VERIFY_CHARS), from)
+        return if (field.offset == 0 && from < VERIFY_CHARS) before == wanted else before.endsWith(wanted)
     }
 
     /** Ignore: what is shown is not shown again while its sentence stays as it is. */
@@ -300,6 +331,8 @@ internal class TextCheckController(
         /** The most findings the list shows; Apply all applies them all. */
         const val MAX_ROWS = 5
         const val MAX_IGNORED = 500
+        /** How many characters before the range are read back to see the editor selected it. */
+        private const val VERIFY_CHARS = 16
         /** The `rule` of the log's apply event for Apply all. */
         private const val ALL = "all"
     }

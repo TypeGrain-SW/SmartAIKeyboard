@@ -239,6 +239,36 @@ class TextCheckServiceTest {
         assertEquals(FIXED, field.text.toString())
     }
 
+    @Test
+    fun `an editor that refuses setSelection gets no edit, and its text stays`() {
+        open(TEXT, editor = { SelectionRefusingEditor(it) })
+        space()
+        waitForChip()
+        openList()
+        rows().first { it.text == "Apply all" }.performClick()
+        settle()
+        assertEquals("nothing was appended or replaced", TEXT, field.text.toString())
+    }
+
+    @Test
+    fun `a short read is not taken as the start of the field`() {
+        // The editor gives only the last 13 characters: "ples are red ", cut inside "apples".
+        open("the apples are red ", editor = { CappedEditor(it, before = 13) })
+        space()
+        pause()
+        assertNull("no capital is offered inside a word", chip())
+    }
+
+    /** An editor that says no to setSelection and leaves the cursor where it is. */
+    private class SelectionRefusingEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
+        override fun setSelection(start: Int, end: Int): Boolean = false
+    }
+
+    /** An editor that gives at most [before] characters before the cursor, whatever is asked. */
+    private class CappedEditor(target: InputConnection, private val before: Int) : InputConnectionWrapper(target, false) {
+        override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(minOf(n, before), flags)
+    }
+
     /** An editor that ignores finishComposingText and setComposingRegion yet says yes to both (an app's editor). */
     private class ComposingIgnoringEditor(target: InputConnection) : InputConnectionWrapper(target, false) {
         override fun finishComposingText(): Boolean = true
