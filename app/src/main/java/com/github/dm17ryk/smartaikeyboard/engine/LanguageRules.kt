@@ -2,8 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 /**
  * The rules of one language that the [Corrector] needs beyond its word lists (#476), as data: a
- * language with no special rules takes [DEFAULT] and needs no code. The bundled languages get
- * theirs from [builtIn] ([KnownLanguages]); a language pack will give them in its manifest.
+ * language with no special rules takes [DEFAULT] and needs no code. Every language gets them from
+ * its pack's manifest ([com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest], the "rules"
+ * object, field for field): a bundled one through [builtIn], a downloaded one through its PackSource.
  */
 data class LanguageRules(
     /**
@@ -46,26 +47,10 @@ data class LanguageRules(
         /** A language with no special rules. */
         val DEFAULT = LanguageRules()
 
-        /** Hebrew attaches prepositions, the article and conjunctions to the next word. */
-        val HEBREW = LanguageRules(
-            wordPrefixes = listOf(
-                "ו", "ה", "ב", "כ", "ל", "מ", "ש",
-                "וה", "וב", "וכ", "ול", "ומ", "וש", "שה", "שב", "שכ", "של", "שמ", "כש", "מה",
-                "וכש", "ושה", "כשה", "ומה", "ושב", "ושל",
-            ),
-            nonFinalLetters = "כמנפצ",
-            hyphenParticles = null,
-            finalForms = mapOf('ך' to 'כ', 'ם' to 'מ', 'ן' to 'נ', 'ף' to 'פ', 'ץ' to 'צ'),
-            wordMarks = "׳״",
-        )
-
-        /** Russian indefinite particles: "кто-то", "где-либо", "что-нибудь", "кое-что" (#177); ё written as е. */
-        val RUSSIAN = LanguageRules(
-            hyphenParticles = HyphenParticles(suffixes = listOf("то", "либо", "нибудь"), prefixes = listOf("кое")),
-            equivalentLetters = mapOf('ё' to 'е'),
-        )
-
-        /** The rules of a language bundled with the app ([KnownLanguages]); [DEFAULT] for any other. */
+        /**
+         * The rules of a language bundled with the app ([KnownLanguages], from its manifest in
+         * assets/langpacks/<id>/manifest.json); [DEFAULT] for any other.
+         */
         fun builtIn(lang: String): LanguageRules = KnownLanguages.byId(lang)?.rules ?: DEFAULT
 
         /**

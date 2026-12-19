@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "kind": "language",
+  "id": "de",
+  "version": 3,
+  "name": "Deutsch",
+  "englishName": "German",
+  "script": "Latn",
+  "rtl": false,
+  "layouts": ["qwertz", "qwerty"],
+  "defaultLayout": "qwertz",
+  "longPress": { "a": "ä à á â", "o": "ö ó ò ô", "u": "ü ú ù û", "s": "ß ś š" },
+  "rules": {
+    "wordPrefixes": [],
+    "nonFinalLetters": "",
+    "hyphenParticles": { "suffixes": [], "prefixes": [] },
+    "equivalentLetters": {},
+    "finalForms": {}
+  },
+  "files": {
+    "words.tsv": { "sha256": "e3fca16ed19f31c5f9a394b7accdd92f1301b5032cad98f9285a26389c89c3b7", "bytes": 119 },
+    "bigrams.tsv": { "sha256": "d4297bb6d054fc394044f61e5e3ffc10bca0964666814f97dce0bff7dfaa9169", "bytes": 42 },
+    "layouts/qwertz.xml": { "sha256": "6e9069d3113ecde35050ef46b83c883c264039b67986524638d879751e048b0e", "bytes": 1332 }
+  },
+  "credits": [
+    { "name": "Word list", "by": "Typegrain test fixture", "license": "CC0 1.0", "link": "https://creativecommons.org/publicdomain/zero/1.0/", "note": "Made up for the tests." }
+  ],
+  "license": "CC0 1.0"
+}
