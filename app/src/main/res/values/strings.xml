@@ -271,6 +271,8 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
+    <string name="icon_follows_enter_switch">Icon follows the Enter color</string>
+    <string name="icon_follows_enter_note">The app icon takes the color of the theme\'s Enter key: Sky, Mint, Ember, Cobalt, Sage or Brick, whichever is nearest. Off keeps the Sky icon. Material You keeps the themed icon. Some launchers hide the icon for a moment or move it on the home screen when it changes.</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>

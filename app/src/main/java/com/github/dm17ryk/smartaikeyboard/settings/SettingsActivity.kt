@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
+import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -138,6 +139,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     override fun reload() {
         style = StylePrefs.load(this)
+        // A restored backup or a settings reset may have changed the icon setting or the theme (#183).
+        LauncherIcon.sync(this, style)
         renderPreview()
         show(page)
     }
@@ -289,8 +292,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun update(newStyle: KeyboardStyle) {
         if (newStyle == style) return
         val turnedOn = newStyle.entrance && !style.entrance
+        // The launcher icon changes only when the variant wanted changes, not at every slider move (#183).
+        val iconChanged = LauncherIcon.wanted(newStyle) != LauncherIcon.wanted(style)
         style = newStyle
         StylePrefs.save(this, style)
+        if (iconChanged) LauncherIcon.sync(this, style)
         renderPreview()
         // Turning the entrance animation on shows it on the keyboard below the page.
         if (turnedOn && preview.visibility == View.VISIBLE) previewKeyboard.playEntrance()
