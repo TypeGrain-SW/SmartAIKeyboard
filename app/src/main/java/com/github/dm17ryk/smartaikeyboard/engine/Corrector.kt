@@ -2277,7 +2277,9 @@ class Corrector(
         // A name keeps its capitals ("Paris"); any other word takes the case of the word in the text.
         val word = if (found.shown != found.shown.lowercase()) found.shown else matchCase(current, found.text)
         if (word == current) return null
-        return RecheckBack(word, bestLead, bestEvidence, made = bestLead >= config.recheckMargin)
+        // An acronym or a name typed so ("TH", "Th" after a word) is kept, as [keepName] keeps it: offered only.
+        val made = bestLead >= config.recheckMargin && !looksLikeName(result.typed, context)
+        return RecheckBack(word, bestLead, bestEvidence, made = made)
     }
 
     /**

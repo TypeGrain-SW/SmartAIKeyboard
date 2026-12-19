@@ -2663,6 +2663,13 @@ class LlmKeyboardService : InputMethodService() {
     private fun pickRecheck() {
         val ic = connection ?: return
         lastSpaceAt = 0L
+        // Read live: text selected since the last selection report would be replaced by the fix too, so the
+        // cursor has moved and the offer is gone (the session checks it again, for its own callers).
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            session.onCursorMoved()
+            showSuggestions(session.currentWord)
+            return
+        }
         sessionEdit(ic) { session.takeRecheckOffer() }
         showSuggestions(session.currentWord)
     }
@@ -3783,6 +3790,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun deleteBefore(count: Int) { connection?.deleteSurroundingText(count, 0) }
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
+        override fun hasSelection(): Boolean = !connection?.getSelectedText(0).isNullOrEmpty()
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known

@@ -23,6 +23,8 @@ interface TextTarget {
     fun textBefore(count: Int): CharSequence?
     /** Up to [count] characters after the cursor; null when the editor cannot tell. */
     fun textAfter(count: Int): CharSequence? = null
+    /** Whether text is selected now, read from the editor itself, not from its last selection report. */
+    fun hasSelection(): Boolean = false
     /**
      * Replace the [count] characters before the cursor with [text] shown as the word being typed:
      * a word already in the field becomes composing text again. Nothing is composing when called.
@@ -134,7 +136,8 @@ class AutocorrectSession(
      * [whole]: what the toolbar's Undo takes back instead, when a late check (#285) changed a word
      * before the last: all the words from that one on, put back as typed (#381). [byBackspace]: false
      * when only [whole] is to be taken back (the last word was not changed), so Backspace deletes as
-     * it always does.
+     * it always does. [tail]: the mark that ended the edit's words and made it ("of the violin." after
+     * a re-check, #495), after both [committed] and [original]: put back with them, never learned.
      */
     private data class Undo(
         val committed: String,
@@ -143,7 +146,11 @@ class AutocorrectSession(
         val swap: List<Pair<String, Any?>>? = null,
         val whole: Undo? = null,
         val byBackspace: Boolean = true,
+        val tail: String = "",
     )
+
+    /** The undo of a re-check the last word just made (#495), until the mark that ended it is in ([onSeparator]). */
+    private var recheckMade: Undo? = null
 
     /** Text an undo put back right before the cursor, waiting to be kept (learned) or edited (not). */
     private data class Restored(val text: String, val learnWord: String?)
@@ -342,12 +349,13 @@ class AutocorrectSession(
      * The fix offered for the word before the last one ([recheckOffered]) was tapped: it takes that word's
      * place, when the text from it to the cursor is still as the offer left it. Learned as a suggestion
      * picked for that word is, and the word is not re-checked again. False, with nothing changed, when
-     * there is no offer or the text changed.
+     * there is no offer, the text changed, or text is selected: the fix, committed, would replace the
+     * selection too, though the editor has not reported it yet.
      */
     fun takeRecheckOffer(): Boolean {
         val o = recheckOffer ?: return false
         recheckOffer = null
-        if (word.isNotEmpty()) return false
+        if (word.isNotEmpty() || target.hasSelection()) return false
         val expected = o.earlier + o.after
         val before = target.textBefore(expected.length + 1)?.toString() ?: return false
         val glued = before.getOrNull(before.length - expected.length - 1)
@@ -583,6 +591,13 @@ class AutocorrectSession(
         target.commit(text)
         // A fix offered for the word before the one this ends (#495) covers the text up to the cursor.
         recheckOffer = recheckOffer?.let { it.copy(after = it.after + text) }
+        // A change this mark made to the word before (#495) is taken back with the mark after it: the
+        // toolbar's Undo puts back both words, and Backspace the word before when the last was kept.
+        // A correction of the last word alone is Backspace's as always: Backspace deletes the mark.
+        recheckMade?.takeIf { it === undo }?.let { u ->
+            undo = if (u.whole != null) u.copy(whole = u.whole.copy(tail = text)) else u.copy(tail = text)
+        }
+        recheckMade = null
         // A wrong dash after the word just finished: the next word may join it ([joinWrongDash]).
         wordBeforeDash = lastFinished?.takeIf { text.length == 1 && text[0] in WRONG_DASHES }
         previousWords = emptyList()
@@ -652,7 +667,7 @@ class AutocorrectSession(
      * before the cursor, and the text it replaced. Null when there is none.
      */
     val correctionToTakeBack: Pair<String, String>?
-        get() = undo?.takeIf { canTakeBack }?.let { it.whole ?: it }?.let { it.committed to it.original }
+        get() = undo?.takeIf { canTakeBack }?.let { it.whole ?: it }?.let { it.committed + it.tail to it.original + it.tail }
 
     /** Which edit [correctionToTakeBack] is: each new one is a new object, compared by identity. Null when there is none. */
     val correctionToken: Any?
@@ -692,9 +707,10 @@ class AutocorrectSession(
         head = null // the apostrophe or text before it is being deleted
         previousWords = emptyList()
         recheckOffer = null
-        if (u != null && (selected || target.textBefore(u.committed.length)?.toString() == u.committed)) {
-            if (!selected) target.deleteBefore(u.committed.length)
-            target.commit(u.original)
+        val shown = u?.let { it.committed + it.tail }
+        if (u != null && shown != null && (selected || target.textBefore(shown.length)?.toString() == shown)) {
+            if (!selected) target.deleteBefore(shown.length)
+            target.commit(u.original + u.tail)
             if (u.swap != null) {
                 // An emoticon or emoji put back (#288): no correction was made, so none is taken back.
                 if (logWords) trace("emoticon", u.swap + ("taken" to true) + ("undone" to true))
@@ -886,6 +902,7 @@ class AutocorrectSession(
         head = null
         correctedAtMark = null
         recheckOffer = null
+        recheckMade = null
         val typedBack = pickedUp
         pickedUp = false
         // Glued to an identifier before ("user_paris") or after ("paris123", "paris@"): never a name.
@@ -998,6 +1015,7 @@ class AutocorrectSession(
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
             else -> null
         }
+        recheckMade = undo.takeIf { recheck != null }
         // A word of an address is never merged with the words before it either; nor the words of a split.
         val mergeable = trailing == " " && correctable && !address
         val before = when {
@@ -1049,8 +1067,9 @@ class AutocorrectSession(
         val before = target.textBefore(CONTEXT_CHARS + expected.length)?.toString() ?: return null
         if (!before.endsWith(expected)) return null
         val start = before.length - expected.length
-        // "didn't he": "t" glued to an apostrophe is not a word of its own.
-        if (start > 0 && !endsWord(before[start - 1])) return null
+        // A piece of a token glued to the word before it with no space is not a word of its own: "t" of
+        // "didn't", "th" of "x-th" or "a/th". Brackets and quotes before a word are no glue: "(th".
+        if (before.substring(0, start).takeLastWhile { !it.isWhitespace() }.any { it.isLetterOrDigit() || isMark(it) }) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
         val back = c.recheckBack(result, p.committed, p.scoredAfter, context, out) ?: return null
         // As the `word` event has them: the word as typed, and the word put in (here: or offered) for it.

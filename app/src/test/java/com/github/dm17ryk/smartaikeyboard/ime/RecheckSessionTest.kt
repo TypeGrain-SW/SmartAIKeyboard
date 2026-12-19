@@ -30,6 +30,9 @@ class RecheckSessionTest {
         override fun deleteBefore(count: Int) { text.setLength(maxOf(0, text.length - count)) }
         override fun textBefore(count: Int): CharSequence = text.takeLast(count)
         override fun textAfter(count: Int): CharSequence = ""
+        /** Text selected, which the session's last cursor report does not know of yet. */
+        var selection = false
+        override fun hasSelection(): Boolean = selection
         override fun composeBefore(count: Int, text: CharSequence) {
             composingStart = maxOf(0, this.text.length - count)
             setComposing(text)
@@ -128,6 +131,60 @@ class RecheckSessionTest {
     fun `the change is made before a period too`() {
         en.type("of th violin.")
         assertEquals("of the violin.", en.editor.toString())
+    }
+
+    @Test
+    fun `a change made at a period is taken back with the period after it`() {
+        en.type("of th violin.")
+        assertEquals("of the violin.", en.editor.toString())
+        assertEquals("the violin." to "th violin.", en.session.correctionToTakeBack)
+        en.backspace()
+        assertEquals("of th violin.", en.editor.toString())
+        en.type(" ")
+        assertTrue(en.learner.rejectedHere("th", "the"))
+
+        val toolbar = Setup("en")
+        toolbar.type("of th violin!")
+        assertTrue(toolbar.toolbarUndo())
+        assertEquals("of th violin!", toolbar.editor.toString())
+    }
+
+    @Test
+    fun `with the word at a period corrected too, Backspace deletes the period and the toolbar undoes both`() {
+        en.type("of th violn.")
+        assertEquals("of the violin.", en.editor.toString())
+        assertEquals("the violin." to "th violn.", en.session.correctionToTakeBack)
+        assertTrue(en.toolbarUndo())
+        assertEquals("of th violn.", en.editor.toString())
+    }
+
+    @Test
+    fun `a piece of a token glued with no space is not read again`() {
+        for (text in listOf("x-th violin ", "a/th violin ")) {
+            val s = Setup("en")
+            s.type(text)
+            assertEquals(text, s.editor.toString())
+            assertTrue("$text: ${s.rechecks}", s.rechecks.isEmpty())
+        }
+        // A bracket before the word glues nothing: the word is read again.
+        en.type("of (th violin ")
+        assertEquals("th", en.rechecks.single()["typed"])
+    }
+
+    @Test
+    fun `an acronym or a name typed so is only offered, never changed`() {
+        en.type("of TH violin ")
+        assertEquals("of TH violin ", en.editor.toString())
+        assertEquals("TH" to "THE", en.session.recheckOffered)
+        assertEquals("offer", en.rechecks.single()["how"])
+        val name = Setup("en")
+        name.type("of Th violin ")
+        assertEquals("of Th violin ", name.editor.toString())
+        assertEquals("offer", name.rechecks.single()["how"])
+        // At a sentence start every word has a capital: not a name.
+        val start = Setup("en")
+        start.type("Th cat ")
+        assertEquals("The cat ", start.editor.toString())
     }
 
     @Test
@@ -264,6 +321,15 @@ class RecheckSessionTest {
         deleted.backspace()
         assertNull(deleted.session.recheckOffered)
         assertEquals("in th morning", deleted.editor.toString())
+    }
+
+    @Test
+    fun `an offer is not taken while text is selected, even before the editor reports the selection`() {
+        en.type("in th morning ")
+        en.editor.selection = true
+        assertFalse(en.session.takeRecheckOffer())
+        assertEquals("in th morning ", en.editor.toString())
+        assertNull(en.session.recheckOffered)
     }
 
     @Test
