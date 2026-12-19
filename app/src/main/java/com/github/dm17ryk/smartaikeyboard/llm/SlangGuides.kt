@@ -344,5 +344,5 @@ object SlangGuides {
             "Text: The meeting is at five, so bring the papers.\n" +
             "Answer: Five o'clock. The lads will expect the papers, if you please.\n" +
             "Text: I need your answer by Friday.\n" +
-            "Answer: Friday. I'll have a word with you then, and you'll have your answer ready."
+            "Answer: Your answer. By Friday. Not a day later, if you please."
 }
