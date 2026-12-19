@@ -50,10 +50,12 @@ enum class KeyboardScreen(
     val shape: KeyShape? = null,
     /** Realistic mechanical keycaps, as set in Keys & look. */
     val mechanical: Boolean = false,
-    /** The lens key for low vision (#401) in the emoji key's place, as set on the Size page. */
-    val lensKey: Boolean = false,
-    /** The lens open over the key a screen reader names so (#401), or null for no lens. */
+    /** Lens mode for low vision (#401), as the Lens tool switches it. */
+    val lensMode: Boolean = false,
+    /** The finger in lens mode on the key labelled or named so (#401), the lens above it; null for none. */
     val lensOver: String? = null,
+    /** With [lensOver], that key's extra characters open and the finger on this one of them (#401); -1 for none. */
+    val lensExtra: Int = -1,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -64,8 +66,8 @@ enum class KeyboardScreen(
     EMOJI("emoji", keys = false),
     /** Every tool as a tile: the toolbar's grid button. */
     TOOLS("tools", keys = false),
-    /** The same with the lens key on (#401): the Lens tile filled, as a switch that is on. */
-    TOOLS_LENS_ON("tools_lens_on", keys = false, lensKey = true),
+    /** The same with lens mode on (#401): the Lens tile filled, as a switch that is on. */
+    TOOLS_LENS_ON("tools_lens_on", keys = false, lensMode = true),
     /** The same in Russian (#600): the tool names are translated, and fit their tiles. */
     TOOLS_RU("tools_ru", language = "ru", keys = false),
     /** The open tool row above the keys: X, the pinned tools (#289's defaults), More, Hide. */
@@ -150,17 +152,17 @@ enum class KeyboardScreen(
     DIGITS_HE("digits_he", language = "he"),
     /** The 123 page typing English with € kept on the currency key (#41). */
     DIGITS_EURO("digits_euro", currencyKey = "€"),
-    /** The lens key (#401) in the emoji key's place, the lens closed. */
-    LENS_KEY_EN("lens_key_en", lensKey = true),
     /**
-     * The lens open (#401), twice the keys' size, over a letter of the middle row and outlining it; in English,
-     * Russian, Hebrew, on the large keys layout, and over Delete at the edge, where the lens moves in.
+     * Lens mode (#401): the finger on a letter of the lowest letter row, the lens above it showing the keys
+     * twice their size with that key outlined; in English and in Hebrew, right to left. The emoji key is
+     * in its place.
      */
-    LENS_OPEN_EN("lens_open_en", lensKey = true, lensOver = "g"),
-    LENS_OPEN_RU("lens_open_ru", language = "ru", lensKey = true, lensOver = "р"),
-    LENS_OPEN_HE("lens_open_he", language = "he", lensKey = true, lensOver = "ח"),
-    LENS_OPEN_LARGE_EN("lens_open_large_en", largeKeysLayout = true, lensKey = true, lensOver = "g"),
-    LENS_OPEN_DELETE_EN("lens_open_delete_en", lensKey = true, lensOver = "Delete"),
+    LENS_EN("lens_en", lensMode = true, lensOver = "b"),
+    LENS_HE("lens_he", language = "he", lensMode = true, lensOver = "ב"),
+    /** The finger on the top letter row: no room above it, so the lens is beside the finger. */
+    LENS_TOP_EN("lens_top_en", lensMode = true, lensOver = "t"),
+    /** A hold on "c" opened its extra characters, the finger on the second, enlarged in the lens. */
+    LENS_EXTRAS_EN("lens_extras_en", lensMode = true, lensOver = "c", lensExtra = 1),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -194,12 +196,12 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
             largeKeysLayout = screen.largeKeysLayout, numberRow = screen.numberRow, largeNumberRow = screen.largeNumberRow,
-            lensKey = screen.lensKey,
         ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
             .let { s -> screen.shape?.let { s.withShape(it) } ?: s }
             .let { if (screen.mechanical) it.copy(mechanical = true) else it }
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
+        if (screen.lensMode) TypingPrefs(ApplicationProvider.getApplicationContext()).lensMode = true
         // Closed after the image, also when it or a check fails: the service's threads stop.
         KeyboardHarness(case.look).use { draw(it) }
     }
@@ -236,9 +238,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             }
             else -> Unit
         }
-        // The lens over a key (#401), still: as a hold of the lens key opens it, before the finger moves.
+        // The finger on a key in lens mode (#401), still; or its extra characters open, the finger on one.
         case.screen.lensOver?.let { label ->
-            check(keyboard.keyboardView.showLensOver(label)) { "no lens over \"$label\" in ${case.image}" }
+            check(keyboard.keyboardView.showLensOver(label, case.screen.lensExtra)) { "no lens over \"$label\" in ${case.image}" }
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
         }
         val density = keyboard.input.resources.displayMetrics.density
@@ -273,10 +275,10 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             )
         }
         // Each tile is read as its tool's description, translated for the tools that have one (#289); a
-        // switch with its state (#401): the Lens tile is on while the lens key is.
+        // switch with its state (#401): the Lens tile is on while lens mode is.
         val context = keyboard.keysContainer.context
         val labels = Tool.entries.map { tool ->
-            if (tool in Tools.SWITCHES) tool.switchDescription(context, tool == Tool.LENS && case.screen.lensKey)
+            if (tool in Tools.SWITCHES) tool.switchDescription(context, tool == Tool.LENS && case.screen.lensMode)
             else tool.description(context)
         }
         return LayoutChecks.toolTiles(keyboard.keysContainer, labels, density)
@@ -363,13 +365,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.DIGITS_HE, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.DIGITS_EURO, Device.PHONE, Look.LIGHT),
             )
-            // The lens key (#401): closed and open in English, light and dark; open in Russian, Hebrew right to
-            // left, on the large keys layout and over Delete, light.
-            val lens = listOf(KeyboardScreen.LENS_KEY_EN, KeyboardScreen.LENS_OPEN_EN)
-                .flatMap { s -> Look.LIGHT_DARK.map { KeyboardCase(s, Device.PHONE, it) } } +
-                listOf(KeyboardScreen.LENS_OPEN_RU, KeyboardScreen.LENS_OPEN_LARGE_EN, KeyboardScreen.LENS_OPEN_DELETE_EN)
-                    .map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
-                KeyboardCase(KeyboardScreen.LENS_OPEN_HE, Device.PHONE, Look.RTL)
+            // Lens mode (#401): the lens above the finger in English, light, and Hebrew right to left; beside it
+            // on the top row, and over the extra characters picked with it, light.
+            val lens = listOf(KeyboardScreen.LENS_EN, KeyboardScreen.LENS_TOP_EN, KeyboardScreen.LENS_EXTRAS_EN)
+                .map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL)
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,

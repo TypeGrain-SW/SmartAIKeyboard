@@ -50,12 +50,6 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onTools: () -> Unit = {}
     /** A pinned tool was tapped. */
     var onTool: (Tool) -> Unit = {}
-
-    /**
-     * The touches of the pinned Lens tool's button (#401): held, the lens opens over the keys as the lens
-     * key does; a quick tap is the button's click ([onTool]). False leaves a touch to the click alone.
-     */
-    var onLensTouch: (button: View, event: MotionEvent) -> Boolean = { _, _ -> false }
     var onHide: () -> Unit = {}
     /** The clipboard chip was tapped: paste the last copied text. */
     var onPasteClip: () -> Unit = {}
@@ -297,17 +291,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         emoji.visibility = if (text == null) GONE else VISIBLE
     }
 
-    /** The tools pinned to the bar, in their order. The Lens tool's button is also held, as the lens key (#401). */
-    @SuppressLint("ClickableViewAccessibility") // a tap is still the button's click: onLensTouch performs it
+    /** The tools pinned to the bar, in their order. */
     fun setPinned(tools: List<Tool>) {
         if (tools == pinned) return
         pinned = tools
         pinButtons.clear()
-        for (tool in tools) {
-            pinButtons[tool] = button(tool.icon, tool.description(context)) { onTool(tool) }.apply {
-                if (tool == Tool.LENS) setOnTouchListener { v, ev -> onLensTouch(v, ev) }
-            }
-        }
+        for (tool in tools) pinButtons[tool] = button(tool.icon, tool.description(context)) { onTool(tool) }
         relayout()
     }
 

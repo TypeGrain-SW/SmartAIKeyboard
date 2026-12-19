@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui.lens
 
+import kotlin.math.ceil
 import kotlin.math.hypot
 
 /** A point in the keys' container (#401), in px. */
@@ -40,10 +41,10 @@ data class LensSize(
     companion object {
         /** Twice the keys' size. */
         const val DEFAULT_ZOOM = 2f
-        /** The key under the lens and its neighbours at each side. */
+        /** The key in focus and its neighbours at each side. */
         const val DEFAULT_KEYS_ACROSS = 3f
-        /** The key's row and a part of the rows above and below it. */
-        const val DEFAULT_ROWS_TALL = 1.6f
+        /** The focused key's row and a little of the rows above and below: low enough to fit above the finger. */
+        const val DEFAULT_ROWS_TALL = 1.2f
     }
 }
 
@@ -63,13 +64,27 @@ object LensGeometry {
     }
 
     /**
-     * The lens [w] x [h] px: centred on [focus] where it fits, moved in where it would stick out of [area]
-     * (at the edge rows and columns), so all of it is seen.
+     * The lens [w] x [h] px for a finger at [finger]: above it, its bottom edge [offset] px above the
+     * finger, centred on it and moved in at the sides of [area]. Where it does not fit above (the top rows),
+     * it goes to the side with more room, [sideGap] px clear of the finger and as high as [area] allows;
+     * narrower there when the room is less than [w], but never narrower than [minW].
      */
-    fun frame(focus: LensPoint, w: Float, h: Float, area: LensRect): LensRect {
-        val left = (focus.x - w / 2f).coerceIn(area.left, maxOf(area.left, area.right - w))
-        val top = (focus.y - h / 2f).coerceIn(area.top, maxOf(area.top, area.bottom - h))
-        return LensRect(left, top, left + w, top + h)
+    fun place(finger: LensPoint, w: Float, h: Float, offset: Float, sideGap: Float, minW: Float, area: LensRect): LensRect {
+        val bottom = finger.y - offset
+        if (bottom - h >= area.top) {
+            val left = (finger.x - w / 2f).coerceIn(area.left, maxOf(area.left, area.right - w))
+            return LensRect(left, bottom - h, left + w, bottom)
+        }
+        val top = area.top
+        val roomLeft = finger.x - sideGap - area.left
+        val roomRight = area.right - finger.x - sideGap
+        val width = minOf(w, maxOf(roomLeft, roomRight)).coerceAtLeast(minOf(w, minW))
+        val left = if (roomLeft >= roomRight) {
+            (finger.x - sideGap - width).coerceAtLeast(area.left)
+        } else {
+            (finger.x + sideGap).coerceAtMost(area.right - width)
+        }
+        return LensRect(left, top, left + width, top + h)
     }
 
     /**
@@ -94,7 +109,7 @@ object LensGeometry {
     }
 }
 
-/** Which key is under the lens (#401). */
+/** Which key is under the finger (#401). */
 object LensPick {
     /**
      * The index of the cell of [cells] (a key with half the gaps around it) holding [point]; in a gap or
@@ -112,5 +127,54 @@ object LensPick {
             }
         }
         return best
+    }
+}
+
+/**
+ * The extra characters of a held key (#401) as the lens shows them: the usual long-press popup's grid,
+ * drawn in the keyboard so the lens can enlarge it. [box] is the whole grid, [cells] one rectangle per
+ * option, in the options' order.
+ */
+data class LensExtrasGrid(val box: LensRect, val cells: List<LensRect>) {
+    /** The option whose cell holds [p], or -1 between and outside them: lifting there cancels. */
+    fun at(p: LensPoint): Int = cells.indexOfFirst { it.contains(p) }
+
+    companion object {
+        /** As many options in a row as the long-press popup puts there. */
+        const val MAX_COLUMNS = 5
+
+        /**
+         * The grid of [count] options for the key whose face is [key], each cell [cellW] x [cellH] px with
+         * [pad] px around them, as the popup lays them out: up to [MAX_COLUMNS] a row, the first option over
+         * the key's column, the first row next to the key. It goes above the key where it fits in [area],
+         * else below it, else as high as [area] allows (over the key). Narrower cells when [area] is too narrow.
+         */
+        fun layout(count: Int, key: LensRect, cellW: Float, cellH: Float, pad: Float, area: LensRect): LensExtrasGrid {
+            if (count <= 0) return LensExtrasGrid(key, emptyList())
+            val columns = minOf(MAX_COLUMNS, count)
+            val rows = ceil(count / columns.toFloat()).toInt()
+            val w = minOf(cellW, (area.width - 2f * pad) / columns)
+            val boxW = columns * w + 2f * pad
+            val boxH = rows * cellH + 2f * pad
+            val left = (key.centre.x - w / 2f - pad).coerceIn(area.left, maxOf(area.left, area.right - boxW))
+            val firstColumn = ((key.centre.x - left - pad) / w).toInt().coerceIn(0, columns - 1)
+            val above = key.top - boxH >= area.top
+            val below = !above && key.bottom + boxH <= area.bottom
+            val top = when {
+                above -> key.top - boxH
+                below -> key.bottom
+                else -> area.top
+            }
+            val box = LensRect(left, top, left + boxW, top + boxH)
+            val cells = (0 until count).map { i ->
+                val row = i / columns
+                val column = (i % columns + firstColumn) % columns
+                // Above the key the first row is the lowest; below it (or over it), the highest.
+                val rowTop = if (above) box.bottom - pad - (row + 1) * cellH else box.top + pad + row * cellH
+                val x = box.left + pad + column * w
+                LensRect(x, rowTop, x + w, rowTop + cellH)
+            }
+            return LensExtrasGrid(box, cells)
+        }
     }
 }

@@ -526,6 +526,7 @@ class LlmKeyboardService : InputMethodService() {
         getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
+        releaseLensSpeech()
         try {
             // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
             // from its last text and queue the saves, so the workers and panels must still be alive.
@@ -675,6 +676,7 @@ class LlmKeyboardService : InputMethodService() {
         artPanel?.keyboardHidden() // a hot phone also unloads the model (#148)
         toolbar?.collapse()
         dyn.pauseLights()
+        releaseLensSpeech() // made again when the keyboard shows (#401)
         MainThreadWatch.update(false)
         watchClipboard(false)
         mainHandler.removeCallbacks(clipExpiry) // onStartInputView checks again when it comes back
@@ -729,7 +731,8 @@ class LlmKeyboardService : InputMethodService() {
             mode = newMode
             rerender()
         }
-        // After the style: the Lens tool (#401) shows the lens key setting as stored.
+        // After the style: lens mode (#401) and its speech as stored, and the Lens tool showing it.
+        applyLensMode()
         toolbar?.setSwitchedOn(switchedOnTools())
         if (toolsOpen) refreshToolsPanel()
         // The pressed-key color may follow the app being typed in (#48); its icon is read only then.
@@ -1253,16 +1256,15 @@ class LlmKeyboardService : InputMethodService() {
         Incognito.rememberAllowed(privateField = !FieldPrivacy.of(info).remembers, incognito = typingPrefs.incognito)
 
     /** The switch tools that are on, for the toolbar and the tools panel to highlight. */
-    private fun switchedOnTools(): Set<Tool> = Tools.switchedOn(typingPrefs.incognito, dyn.style.lensKey)
+    private fun switchedOnTools(): Set<Tool> = Tools.switchedOn(typingPrefs.incognito, typingPrefs.lensMode)
 
     /**
-     * The Lens tool (#401): switches the lens key, the setting on Keys & look > Size, and says so on the
-     * tools panel or in a short toast. The keys show it or the emoji key at once, unless a panel is open:
-     * closing it builds the keys again.
+     * The Lens tool (#401): switches lens mode, and says so on the tools panel or in a short toast. The keys
+     * take it at the next touch; nothing is built again.
      */
     private fun switchLens() {
         val on = LensTool.toggle(this)
-        dyn.style = dyn.style.copy(lensKey = on)
+        applyLensMode()
         toolbar?.setSwitchedOn(switchedOnTools())
         val note = getString(if (on) R.string.lens_tool_on else R.string.lens_tool_off)
         if (toolsOpen) {
@@ -1270,9 +1272,37 @@ class LlmKeyboardService : InputMethodService() {
             refreshToolsPanel()
         } else {
             Toast.makeText(this, note, Toast.LENGTH_SHORT).show()
-            if (openPanelView() == null) rerender()
         }
     }
+
+    /** Lens mode (#401) and its speech as stored, given to the keys; speech is let go when it is off. */
+    private fun applyLensMode() {
+        val on = typingPrefs.lensMode
+        dyn.lensMode = on
+        if (!on) dyn.closeLens()
+        val speaks = on && dyn.style.lensSpeech
+        if (speaks) {
+            dyn.lensVoice = lensSpeech ?: LensSpeech(
+                this,
+                language = { currentLangCode() },
+                // Never in a password or private field, nor with no field known.
+                allowed = { currentInputEditorInfo?.let { FieldPrivacy.of(it).remembers } == true },
+            ).also { lensSpeech = it }
+        } else {
+            dyn.lensVoice = null
+            releaseLensSpeech()
+        }
+    }
+
+    /** Lets go of the lens's speech engine (#401): the keyboard hides or speech is off. */
+    private fun releaseLensSpeech() {
+        lensSpeech?.shutdown()
+        lensSpeech = null
+        if (::dyn.isInitialized) dyn.lensVoice = null
+    }
+
+    /** What says the lens's focus aloud (#401), made when lens mode and its speech are on. */
+    private var lensSpeech: LensSpeech? = null
 
     /** The Incognito tool (#36): switches incognito, and says so on the tools panel or in a short toast. */
     private fun switchIncognito() {
@@ -1887,8 +1917,6 @@ class LlmKeyboardService : InputMethodService() {
         toolbar = ToolbarView(this).also { t ->
             t.onTools = { if (toolsOpen) closeTools() else openTools() }
             t.onTool = { tool -> useTool(tool) }
-            // The pinned Lens tool held is the lens key (#401): the same lens over the keys.
-            t.onLensTouch = { button, ev -> dyn.lensButtonTouch(button, ev) }
             t.setSuggestions(s)
             t.setGrouped(typingPrefs.groupTools)
             t.setPinned(pinnedTools)

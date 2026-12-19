@@ -7,147 +7,158 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityManager
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
 
 /**
- * A key the lens can pick (#401): its [view] (the keycap), what a screen reader says for it ([label]),
- * whether it types a character ([character]: its width sets the lens's), and what a tap on it does ([type]).
+ * A key the lens can pick (#401): its [view] (the keycap), its [label] (what it types, or its name), the
+ * name a voice says for it as a string resource ([nameRes], 0 when [label] is the name), whether it types a
+ * character ([character]: its width sets the lens's), its extra characters as its long press offers them
+ * now ([extras], empty for none), how one of them is typed ([typeExtra], by its index) and what a tap on
+ * it does ([type]).
  */
-class LensTarget(val view: View, val character: Boolean, val label: () -> String, val type: () -> Unit)
+class LensTarget(
+    val view: View,
+    val character: Boolean,
+    val label: () -> String,
+    val nameRes: Int = 0,
+    val extras: () -> List<String> = { emptyList() },
+    val typeExtra: (Int) -> Unit = {},
+    val type: () -> Unit,
+)
 
 /**
- * The lens key (#401): held, a lens opens over the keys; the finger steers it ([LensMotion]); lifted, the
- * key under it is typed as a tap would type it, with its press sound and vibration, unless the lift
- * cancels ([LensGesture]). The key under the lens changing gives a light tick and is read out by a screen
- * reader. The keys come from the keyboard view each time the lens opens.
+ * Lens mode (#401): while it is on, a touch on the keys moves a focus instead of typing at once. The focus
+ * is the key under the finger, one to one; a lens above the finger ([offsetPx], to the side near the top)
+ * shows that part of the keys enlarged with the key in focus outlined. Lifting types the key in focus as
+ * its tap, with its press sound and vibration. Holding on a key for the long-press time opens its extra
+ * characters, picked the same way; lifting outside them cancels. No gestures: every movement only moves
+ * the focus. A focus that changes gives a light tick and, with speech on, is said aloud ([voice]).
+ * The keys come from the keyboard view each time a finger goes down.
  */
 class LensController(
     /** The keys' container: the lens is drawn in its overlay. */
     private val container: () -> ViewGroup?,
     /** Every key the lens can pick on the page shown. */
     private val targets: () -> List<LensTarget>,
-    /** How long the lens key is held before the lens opens, in ms. */
+    /** How long a key is held before its extra characters open, in ms. */
     private val holdMs: () -> Long,
+    /** How far above the finger the lens's bottom edge is, in px. */
+    private val offsetPx: () -> Float,
     /** The color behind the keys. */
     private val deck: () -> Int,
-    /** A light tick: the key under the lens changed. */
+    /** The extra characters' colors and size, as the long-press popup's. */
+    private val extrasLook: () -> LensExtrasLook,
+    /** A light tick: the focus changed. */
     private val tick: () -> Unit,
-    /** A firmer one: the lens opened. */
-    private val opened: (View) -> Unit,
-    /** What the screen reader says when the finger is back on the lens key, where lifting cancels. */
-    private val cancelLabel: () -> String,
+    /** The long-press feedback: the extra characters opened over [View]. */
+    private val longPressed: (View) -> Unit,
+    /** What says the focus aloud, or null with speech off. */
+    private val voice: () -> LensVoice?,
     private val size: LensSize = LensSize(),
 ) {
-    /** The lens while it is open. */
+    /** The lens while a finger is down. */
     private class Open(
         val session: LensSession,
+        /** The view whose touches these are: other fingers are ignored meanwhile. */
+        val source: View?,
+        val host: ViewGroup,
         val targets: List<LensTarget>,
         val faces: List<LensRect>,
         val drawable: LensDrawable,
-        val keys: Bitmap,
-        val host: ViewGroup,
-        val lensW: Float,
-        val lensH: Float,
         val area: LensRect,
         /** Where the lens fits with its rim: [area] inset by half the rim. */
         val lensArea: LensRect,
+        val lensW: Float,
+        val lensH: Float,
+        val minW: Float,
+        val density: Float,
         val openedAt: Long,
     ) {
-        var lastFrame = openedAt
+        var extras: LensExtrasDrawable? = null
+        var extraOptions: List<String> = emptyList()
     }
 
     private var open: Open? = null
 
-    /** Where the finger went down on the lens key, on the screen, and where it is now. */
-    private var downX = 0f
-    private var downY = 0f
-    private var rawX = 0f
-    private var rawY = 0f
-    private var lensKey: View? = null
+    /** The picture of the keys, kept from one touch to the next while the keys' size stays. */
+    private var picture: Bitmap? = null
 
-    /** Whether this hold lasted the long-press time: a lift then is no tap, even when no lens could open. */
-    private var held = false
+    private val holder = Runnable { hold() }
 
-    private val opener = Runnable {
-        held = true
-        lensKey?.let(::openLens)
-    }
-    private val frame = object : Runnable {
-        override fun run() = onFrame()
-    }
-
-    /** Whether the lens is open. */
+    /** Whether a finger is down in lens mode, the lens shown. */
     val isOpen: Boolean get() = open != null
 
+    /** Where the lens is drawn now, in the keys' container's px; null while it is closed. For the tests. */
+    val frame: LensRect? get() = open?.drawable?.frame
+
+    /** The label of the key in focus, or null. For the tests. */
+    val focusedLabel: String? get() = open?.let { o -> o.targets.getOrNull(o.session.focused)?.label?.invoke() }
+
+    /** Whether the extra characters are open, and the one in focus (else null). For the tests. */
+    val extrasOpen: Boolean get() = open?.extras != null
+    val focusedExtra: String? get() = open?.let { o -> o.extraOptions.getOrNull(o.session.extraFocused) }
+
+    /** The extra characters' cells, in the keys' container's px; empty while none are open. For the tests. */
+    val extraCells: List<LensRect> get() = open?.session?.extras?.cells.orEmpty()
+
     /**
-     * The touches of the lens key, or of another view held as one: the Lens tool's button on the toolbar
-     * (#401), outside the keys. A lift on [key] before the long-press time is a tap: [tap] runs (the lens
-     * key has none).
+     * A touch on the keys in lens mode, from [source] (the key's frame). True when lens mode took it: a
+     * finger down starts the lens; its moves, its lift and any other finger while it is down are the lens's.
+     * A touch that began before lens mode (no lens open) is left to the key.
      */
-    fun onTouch(key: View, ev: MotionEvent, tap: (() -> Unit)? = null): Boolean {
+    fun onTouch(source: View, ev: MotionEvent): Boolean {
+        val o = open
+        // Another finger while one is down: ignored (its own frame sees it as a finger down).
+        if (o != null && source !== o.source && o.source?.isAttachedToWindow == true) return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            close()
+            return start(source, local(ev.rawX, ev.rawY) ?: return false)
+        }
+        if (o == null || source !== o.source) return false
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                close()
-                lensKey = key
-                held = false
-                downX = ev.rawX; downY = ev.rawY; rawX = ev.rawX; rawY = ev.rawY
-                key.isPressed = true
-                key.postDelayed(opener, holdMs())
-            }
-            MotionEvent.ACTION_MOVE -> {
-                rawX = ev.rawX; rawY = ev.rawY
-            }
-            MotionEvent.ACTION_UP -> {
-                rawX = ev.rawX; rawY = ev.rawY
-                key.removeCallbacks(opener)
-                key.isPressed = false
-                if (!held && open == null) {
-                    if (ev.x >= 0 && ev.y >= 0 && ev.x < key.width && ev.y < key.height) tap?.invoke()
-                } else {
-                    lift()
-                }
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                key.removeCallbacks(opener)
-                key.isPressed = false
-                close()
-            }
+            MotionEvent.ACTION_MOVE -> local(ev.rawX, ev.rawY)?.let(::move)
+            MotionEvent.ACTION_UP -> local(ev.rawX, ev.rawY)?.let(::lift) ?: close()
+            MotionEvent.ACTION_CANCEL -> close()
         }
         return true
     }
 
     /**
-     * Opens the lens with its centre on [target]'s key, still, for the screenshot tests; false when the keys
-     * are not laid out or the key is not found.
+     * Shows the lens with the finger on [target]'s key, still, for the screenshot tests; with [extra] at 0 or
+     * more, the key's extra characters open and the finger on that one. False when the keys are not laid
+     * out, the key is not found, or it has no such extra character.
      */
-    fun showOver(target: (LensTarget) -> Boolean, lensKeyView: View): Boolean {
-        lensKey = lensKeyView
+    fun showAt(target: (LensTarget) -> Boolean, extra: Int = -1): Boolean {
+        close()
         val host = container() ?: return false
-        val all = targets()
-        val i = all.indexOfFirst(target)
-        if (i < 0) return false
-        val start = rectIn(host, cellOf(all[i].view)).centre
-        val at = IntArray(2).also(host::getLocationOnScreen)
-        downX = at[0] + start.x; downY = at[1] + start.y
-        rawX = downX; rawY = downY
-        return openLens(lensKeyView, start, frames = false)
+        val key = targets().firstOrNull(target) ?: return false
+        if (!start(null, rectIn(host, cellOf(key.view)).centre, timed = false)) return false
+        if (extra < 0) return true
+        val o = open ?: return false
+        openExtras(o)
+        val cell = o.session.extras?.cells?.getOrNull(extra) ?: return false.also { close() }
+        move(cell.centre)
+        return true
     }
 
-    /** Closes the lens without typing (the keys are built again, or the keyboard is hidden). */
+    /** Hides the lens without typing (the keys are built again, or the keyboard is hidden). */
     fun close() {
-        lensKey?.removeCallbacks(opener)
         val o = open ?: return
         open = null
-        o.host.removeCallbacks(frame)
+        o.host.removeCallbacks(holder)
         o.host.overlay.remove(o.drawable)
-        o.keys.recycle()
+        o.extras?.let(o.host.overlay::remove)
     }
 
-    private fun openLens(key: View): Boolean = openLens(key, null, frames = true)
+    /** Closes the lens and lets go of the keys' picture (the keys are taken away). */
+    fun release() {
+        close()
+        picture?.recycle()
+        picture = null
+    }
 
-    private fun openLens(key: View, startAt: LensPoint?, frames: Boolean): Boolean {
+    private fun start(source: View?, at: LensPoint, timed: Boolean = true): Boolean {
         val host = container() ?: return false
         if (host.width <= 0 || host.height <= 0) return false
         val all = targets().filter { it.view.isAttachedToWindow && it.view.width > 0 }
@@ -160,92 +171,133 @@ class LensController(
         val rowPitch = LensGeometry.median(chars.map { cells[it].height }, cells.first().height)
         val area = LensRect(0f, 0f, host.width.toFloat(), host.height.toFloat())
         val (w, h) = LensGeometry.size(size, pitch, rowPitch, area)
-        // It starts over the middle of the character keys: no key is far.
-        val middle = chars.map { cells[it] }.reduceOrNull { a, b -> a.union(b) }?.centre ?: area.centre
-        val keyCell = rectIn(host, cellOf(key))
         val density = host.resources.displayMetrics.density
-        // A key held from the toolbar (#401) is outside the keys: lifting on it, or between it and the
-        // keys, counts as on the keyboard, as a lift on the lens key does.
-        val keyboard = area.union(keyCell)
-        val session = LensSession(cells, LensGesture(keyCell, keyboard), JoystickMotion.forKeys(density, pitch), startAt ?: middle)
-
-        // A picture of the keys as they are now, enlarged in the lens.
-        val keys = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
-        host.draw(Canvas(keys))
-        val drawable = LensDrawable(keys, size.zoom, density, deck()).apply { setBounds(0, 0, host.width, host.height) }
-        val now = SystemClock.uptimeMillis()
+        val drawable = LensDrawable(snapshot(host), size.zoom, density, deck()).apply { setBounds(0, 0, host.width, host.height) }
         val rim = LensDrawable.RIM_OUTER_DP * density / 2f
         val lensArea = LensRect(area.left + rim, area.top + rim, area.right - rim, area.bottom - rim)
-        val o = Open(session, all, faces, drawable, keys, host, w, h, area, lensArea, now)
+        val session = LensSession(cells, area, at)
+        val o = Open(
+            session, source, host, all, faces, drawable, area, lensArea, w, h,
+            minW = pitch * size.zoom * MIN_KEYS_ACROSS, density = density, openedAt = SystemClock.uptimeMillis(),
+        )
         open = o
-        // The lens key comes up: the lift types the key under the lens, with that key's own press.
-        key.isPressed = false
         host.overlay.add(drawable)
         show(o)
-        if (frames) {
-            opened(key)
-            announce(o)
-            host.postDelayed(frame, FRAME_MS)
+        if (timed) {
+            focusChanged(o)
+            host.postDelayed(holder, holdMs())
         }
         return true
     }
 
-    private fun onFrame() {
+    private fun move(p: LensPoint) {
         val o = open ?: return
-        val now = SystemClock.uptimeMillis()
-        val dt = now - o.lastFrame
-        o.lastFrame = now
-        val wasHome = o.session.home
-        val changed = o.session.step(finger(o), rawX - downX, rawY - downY, dt)
-        if (changed) {
-            tick()
-            announce(o)
+        when (o.session.move(p)) {
+            LensChange.KEY -> {
+                focusChanged(o)
+                // The hold is on the key in focus: a new key starts it again.
+                o.host.removeCallbacks(holder)
+                o.host.postDelayed(holder, holdMs())
+            }
+            LensChange.EXTRA -> o.extraOptions.getOrNull(o.session.extraFocused)?.let { text ->
+                tick()
+                voice()?.extraFocused(text)
+            }
+            LensChange.NONE -> Unit
         }
-        if (o.session.home && !wasHome) say(o.host, cancelLabel())
         show(o)
-        o.host.postDelayed(frame, FRAME_MS)
     }
 
-    /** The finger left the lens key's gesture: types the key under the lens unless that cancels. */
-    private fun lift() {
+    /** The hold lasted the long-press time on the key in focus: its extra characters open, if it has any. */
+    private fun hold() {
         val o = open ?: return
-        val (outcome, picked) = o.session.release(finger(o))
+        if (o.session.extras != null || o.session.outside) return
+        openExtras(o)
+        if (o.extras == null) return
+        o.targets.getOrNull(o.session.focused)?.view?.let(longPressed)
+        voice()?.extrasOpened()
+        o.extraOptions.getOrNull(o.session.extraFocused)?.let { voice()?.extraFocused(it) }
+        show(o)
+    }
+
+    private fun openExtras(o: Open) {
+        val i = o.session.focused
+        val options = o.targets.getOrNull(i)?.extras?.invoke().orEmpty()
+        if (options.isEmpty()) return
+        val face = o.faces[i]
+        val pad = EXTRAS_PAD_DP * o.density
+        val grid = LensExtrasGrid.layout(options.size, face, face.width, face.height, pad, o.area)
+        val drawable = LensExtrasDrawable(grid, options, extrasLook(), o.density).apply { setBounds(0, 0, o.host.width, o.host.height) }
+        o.session.openExtras(grid)
+        o.extras = drawable
+        o.extraOptions = options
+        o.drawable.extras = drawable
+        // Under the lens: the lens is drawn over everything else in the overlay.
+        o.host.overlay.remove(o.drawable)
+        o.host.overlay.add(drawable)
+        o.host.overlay.add(o.drawable)
+    }
+
+    /** The finger was lifted at [p]: types the key or extra character in focus, unless the lift cancels. */
+    private fun lift(p: LensPoint) {
+        val o = open ?: return
+        val (outcome, picked) = o.session.release(p)
         val heldMs = SystemClock.uptimeMillis() - o.openedAt
         val changes = o.session.changes
         close()
+        // Never what was typed: the outcome, the time and the moves only.
         DebugLog.event("lens", "outcome" to outcome.id, "ms" to heldMs, "moves" to changes)
-        val target = picked?.let { o.targets.getOrNull(it) } ?: return
-        // The key's own press and release: its sound and vibration, as a tap.
-        target.view.isPressed = true
-        target.view.isPressed = false
-        target.type()
+        when (outcome) {
+            LensOutcome.TYPE -> o.targets.getOrNull(picked ?: return)?.let { target ->
+                // The key's own press and release: its sound and vibration, as a tap.
+                target.view.isPressed = true
+                target.view.isPressed = false
+                target.type()
+            }
+            LensOutcome.EXTRA -> o.targets.getOrNull(o.session.focused)?.typeExtra?.invoke(picked ?: return)
+            LensOutcome.CANCEL_OUTSIDE, LensOutcome.CANCEL_EXTRAS -> Unit
+        }
     }
 
-    /** The finger now, in the container's px. */
-    private fun finger(o: Open): LensPoint {
-        val at = IntArray(2).also(o.host::getLocationOnScreen)
-        return LensPoint(rawX - at[0], rawY - at[1])
+    private fun focusChanged(o: Open) {
+        val target = o.targets.getOrNull(o.session.focused) ?: return
+        tick()
+        voice()?.keyFocused(target.label(), target.nameRes)
     }
 
     private fun show(o: Open) {
         val s = o.session
-        o.drawable.focus = LensGeometry.source(s.focus, o.lensW, o.lensH, size.zoom, o.area)
-        o.drawable.frame = LensGeometry.frame(s.focus, o.lensW, o.lensH, o.lensArea)
-        o.drawable.selected = o.faces.getOrNull(s.selected)
-        o.drawable.home = s.home
+        val frame = LensGeometry.place(
+            s.finger, o.lensW, o.lensH, offsetPx(), maxOf(offsetPx(), MIN_SIDE_GAP_DP * o.density), o.minW, o.lensArea,
+        )
+        o.drawable.frame = frame
+        o.drawable.focus = LensGeometry.source(s.finger, frame.width, frame.height, size.zoom, o.area)
+        o.drawable.selected = if (s.extras != null) s.extras?.cells?.getOrNull(s.extraFocused) else o.faces.getOrNull(s.focused)
+        o.drawable.cancelling = s.outside
+        o.extras?.let {
+            it.focused = s.extraFocused
+            it.invalidateSelf()
+        }
         o.drawable.invalidateSelf()
     }
 
-    /** The screen reader says the key under the lens. */
-    private fun announce(o: Open) {
-        o.targets.getOrNull(o.session.selected)?.let { say(o.host, it.label()) }
+    /** A picture of the keys as they are now, enlarged in the lens; the same bitmap while their size stays. */
+    private fun snapshot(host: ViewGroup): Bitmap {
+        val kept = picture?.takeIf { !it.isRecycled && it.width == host.width && it.height == host.height }
+        val bitmap = kept ?: Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888).also {
+            picture?.recycle()
+            picture = it
+        }
+        bitmap.eraseColor(0)
+        host.draw(Canvas(bitmap))
+        return bitmap
     }
 
-    /** Still the way to speak from a keyboard's window, which has no pane title or live region of its own to change. */
-    @Suppress("DEPRECATION")
-    private fun say(view: View, text: String) {
-        val a11y = view.context.getSystemService(AccessibilityManager::class.java)
-        if (a11y?.isEnabled == true && text.isNotEmpty()) view.announceForAccessibility(text)
+    /** The screen point ([rawX], [rawY]) in the keys' container's px; null without the container. */
+    private fun local(rawX: Float, rawY: Float): LensPoint? {
+        val host = container() ?: return null
+        val at = IntArray(2).also(host::getLocationOnScreen)
+        return LensPoint(rawX - at[0], rawY - at[1])
     }
 
     private val rect = Rect()
@@ -260,35 +312,19 @@ class LensController(
         return v
     }
 
-    /** Where [view] is in [host], in px; a view outside [host] (the toolbar's Lens button, #401) by their places on the screen. */
+    /** Where [view], one of [host]'s descendants, is in [host], in px. */
     private fun rectIn(host: ViewGroup, view: View): LensRect {
-        if (!isInside(host, view)) {
-            val h = IntArray(2).also(host::getLocationOnScreen)
-            val v = IntArray(2).also(view::getLocationOnScreen)
-            val left = (v[0] - h[0]).toFloat()
-            val top = (v[1] - h[1]).toFloat()
-            return LensRect(left, top, left + view.width, top + view.height)
-        }
         rect.set(0, 0, view.width, view.height)
         host.offsetDescendantRectToMyCoords(view, rect)
         return LensRect(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat())
     }
 
-    /** Whether [view] is [host] or one of its descendants. */
-    private fun isInside(host: ViewGroup, view: View): Boolean {
-        var v: View? = view
-        while (v != null) {
-            if (v === host) return true
-            v = v.parent as? View
-        }
-        return false
-    }
-
     private companion object {
-        /**
-         * The lens moves a step about 60 times a second. A plain delay, not the next vsync: the step uses
-         * the time since the last one, so the pace does not matter, and a delay always lets time pass.
-         */
-        const val FRAME_MS = 16L
+        /** Beside the finger (the top rows), the lens keeps at least this far from it, in dp. */
+        const val MIN_SIDE_GAP_DP = 16f
+        /** A lens pushed narrower at the side still shows this many keys across. */
+        const val MIN_KEYS_ACROSS = 1.5f
+        /** The room around the extra characters, as the popup's. */
+        const val EXTRAS_PAD_DP = 6f
     }
 }

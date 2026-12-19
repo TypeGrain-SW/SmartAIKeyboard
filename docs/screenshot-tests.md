@@ -82,8 +82,9 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
 | Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
-| Keyboard: the lens key for low vision in the emoji key's place, `keyboard/lens_key_en/`; the lens open over a middle letter, `lens_open_en/` (#401) | phone | light, dark |
-| Keyboard: the lens open in Russian, on the large keys layout and over Delete at the edge, `lens_open_ru/`, `lens_open_large_en/`, `lens_open_delete_en/`; in Hebrew, `lens_open_he/` (#401) | phone | light; right to left |
+| Keyboard: lens mode for low vision, the finger on a letter of the lowest letter row and the lens above it, the key outlined, the emoji key in its place, `keyboard/lens_en/`; in Hebrew, `lens_he/` (#401) | phone | light; right to left |
+| Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
+| Settings: Keys & look's lens mode settings, the lens's offset above the finger and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |

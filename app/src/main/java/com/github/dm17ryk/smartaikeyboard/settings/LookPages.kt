@@ -120,10 +120,13 @@ fun keysPage(host: SettingsHost): PageContent {
     val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
         host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
     }
-    // The lens key (#401): a magnifying lens steered over the keys, in the emoji key's place. The Lens tool
-    // in the tools panel switches the same setting.
-    val lensSwitch = ctx.switch(ctx.getString(R.string.lens_key_switch), style.lensKey) {
-        if (it != host.style.lensKey) host.update(host.style.copy(lensKey = it))
+    // Lens mode (#401), switched by the Lens tool: how far above the finger its lens is, and its speech.
+    val lensOffsetSlider = ctx.slider(
+        ctx.getString(R.string.lens_offset_slider), KeyboardStyle.LENS_OFFSET_RANGE, style.lensOffsetDp, " dp",
+        step = KeyboardStyle.LENS_OFFSET_STEP,
+    ) { host.update(host.style.copy(lensOffsetDp = it)) }
+    val lensSpeechSwitch = ctx.switch(ctx.getString(R.string.lens_speech_switch), style.lensSpeech) {
+        if (it != host.style.lensSpeech) host.update(host.style.copy(lensSpeech = it))
     }
     // The digit row of the layout chosen now (#387): each layout keeps its own setting.
     val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
@@ -139,7 +142,6 @@ fun keysPage(host: SettingsHost): PageContent {
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
         if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
         if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
-        if (lensSwitch.isChecked != s.lensKey) lensSwitch.isChecked = s.lensKey
     }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
@@ -195,8 +197,13 @@ fun keysPage(host: SettingsHost): PageContent {
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
         addView(lowVisionSwitch)
         addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
-        addView(lensSwitch)
-        addView(ctx.note(ctx.getString(R.string.lens_key_note)))
+        // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
+        addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
+        addView(ctx.note(ctx.getString(R.string.lens_note)))
+        addView(lensOffsetSlider)
+        addView(ctx.note(ctx.getString(R.string.lens_offset_note)))
+        addView(lensSpeechSwitch)
+        addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
         addView(numberRowSwitch)
         addView(ctx.note(ctx.getString(R.string.number_row_note)))
         addView(heightSlider)

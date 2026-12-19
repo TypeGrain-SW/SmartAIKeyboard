@@ -91,9 +91,9 @@ object Tools {
     val SWITCHES = setOf(Tool.INCOGNITO, Tool.LENS)
 
     /** The switch tools that are on, for the bar and the tools panel to mark. */
-    fun switchedOn(incognito: Boolean, lensKey: Boolean): Set<Tool> = buildSet {
+    fun switchedOn(incognito: Boolean, lens: Boolean): Set<Tool> = buildSet {
         if (incognito) add(Tool.INCOGNITO)
-        if (lensKey) add(Tool.LENS)
+        if (lens) add(Tool.LENS)
     }
 
     /** The version of the saved pins [migrate] brings them to. */

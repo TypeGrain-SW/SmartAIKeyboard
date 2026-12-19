@@ -213,21 +213,24 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Ряд цифр</string>
     <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
-    <!-- The lens key for low vision (#401) -->
-    <string name="lens_key_switch">Клавиша-лупа для слабого зрения</string>
-    <string name="lens_key_note">Ставит клавишу-лупу на место клавиши эмодзи. Удерживайте её: лупа покажет клавиши вдвое крупнее. Не отпуская, ведите пальцем как джойстиком: чем дальше отведёте, тем быстрее движется лупа. Отпустите палец, чтобы напечатать обведённую клавишу. Чтобы отменить, отпустите над клавиатурой или вернитесь на клавишу-лупу и отпустите там. Эмодзи остаются в панели инструментов (кнопка-сетка на панели), там их можно закрепить.</string>
-    <string name="lens_key_desc">Лупа: удерживайте и ведите, чтобы увеличить клавиши, отпустите, чтобы напечатать</string>
-    <string name="lens_cancel">Отмена</string>
-    <!-- Key names a screen reader says when the lens is over them (#401) -->
+    <!-- Lens mode for low vision (#401) -->
+    <string name="lens_heading">Лупа для слабого зрения</string>
+    <string name="lens_note">Режим лупы включается и выключается инструментом «Лупа» (кнопка-сетка на панели; его можно закрепить). В режиме лупы коснитесь клавиш и ведите пальцем: лупа над пальцем покажет клавиши вдвое крупнее, клавиша под пальцем обведена. Отпустите палец, чтобы напечатать её. Удерживайте клавишу, чтобы открыть её дополнительные символы, затем проведите к нужному и отпустите; отпустите в стороне от них, чтобы отменить. Свайпы и другие жесты в режиме лупы выключены.</string>
+    <string name="lens_offset_slider">Лупа над пальцем</string>
+    <string name="lens_offset_note">Насколько выше пальца лупа. Увеличьте, если палец закрывает лупу. У верхнего края клавиатуры лупа уходит в сторону.</string>
+    <string name="lens_speech_switch">Озвучивать клавишу в фокусе</string>
+    <string name="lens_speech_note">В режиме лупы произносит клавишу под пальцем на языке клавиатуры, сообщает, когда открываются дополнительные символы, и называет каждый из них. В полях паролей ничего не произносится.</string>
+    <string name="lens_extras_open">Дополнительные символы открыты</string>
+    <!-- Key names the lens says aloud (#401) -->
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">Удалить</string>
     <string name="key_name_space">Пробел</string>
     <string name="key_name_enter">Ввод</string>
     <string name="key_name_emoji">Эмодзи</string>
     <string name="tool_lens">Лупа</string>
-    <string name="tool_lens_desc">Клавиша-лупа</string>
-    <string name="lens_tool_on">Клавиша-лупа включена, она на месте клавиши эмодзи. Удерживайте её, чтобы увеличить клавиши.</string>
-    <string name="lens_tool_off">Клавиша-лупа выключена.</string>
+    <string name="tool_lens_desc">Режим лупы</string>
+    <string name="lens_tool_on">Режим лупы включён: коснитесь клавиш, ведите пальцем и отпустите, чтобы напечатать.</string>
+    <string name="lens_tool_off">Режим лупы выключен.</string>
     <string name="tool_switch_off">%1$s, выкл.</string>
     <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>

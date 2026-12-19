@@ -1,0 +1,348 @@
+package com.github.dm17ryk.smartaikeyboard.ui.lens
+
+import android.app.Activity
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import java.time.Duration
+
+/**
+ * Lens mode on the real keys (#401): the focus follows the finger, the lens is above it, lifting types the
+ * key in focus, a hold opens the extra characters picked the same way, and no gesture runs meanwhile.
+ */
+@RunWith(RobolectricTestRunner::class)
+class LensModeTest {
+
+    private lateinit var controller: ActivityController<Activity>
+    private lateinit var activity: Activity
+    private lateinit var keyboard: DynamicKeyboardView
+    private lateinit var keys: LinearLayout
+    private val events = mutableListOf<DynamicKeyboardView.KeyEvent>()
+    private val voice = FakeVoice()
+
+    private val lens get() = keyboard.lensForTests
+
+    @Before
+    fun setUp() {
+        controller = Robolectric.buildActivity(Activity::class.java)
+        activity = controller.setup().get()
+        keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(keys) })
+        keyboard = DynamicKeyboardView(activity) { events += it }
+        keyboard.lensMode = true
+        build(KeyboardStyle(entrance = false, keyPreview = false))
+    }
+
+    @After
+    fun tearDown() {
+        keyboard.pauseLights()
+        controller.close()
+    }
+
+    /** Every key's frame by what the lens names it, found once the keys are built. */
+    private val frames = mutableMapOf<String, View>()
+
+    private fun build(style: KeyboardStyle) {
+        keyboard.style = style
+        keyboard.buildInto(keys, KeyboardLoader.load(activity, R.xml.layout_en_qwerty))
+        idle()
+        // A finger on each frame in turn, in lens mode: the key in focus names it.
+        frames.clear()
+        for (frame in descendants(keys).filterIsInstance<GapFrame>()) {
+            down(frame)
+            lens.focusedLabel?.let { frames.putIfAbsent(it, frame) }
+            send(frame, MotionEvent.ACTION_CANCEL, centreOf(frame))
+        }
+        assertFalse(keyboard.lensOpen)
+    }
+
+    @Test
+    fun `the focus is the key under the finger and follows it, nothing typed meanwhile`() {
+        down(key("q"))
+        assertTrue(keyboard.lensOpen)
+        assertEquals("q", lens.focusedLabel)
+        move(key("w"))
+        assertEquals("w", lens.focusedLabel)
+        move(key("p"))
+        assertEquals("p", lens.focusedLabel)
+        move(key("a"))
+        assertEquals("a", lens.focusedLabel)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `lifting types the key in focus as a tap on its centre`() {
+        down(key("q"))
+        move(key("g"))
+        up(key("g"))
+        assertFalse(keyboard.lensOpen)
+        val typed = events.single()
+        assertEquals("g", typed.text)
+        assertEquals(Touch(0f, 0f), typed.touch)
+        assertNull("no hold, so the log shows no landing", typed.holdMs)
+    }
+
+    @Test
+    fun `a function key does its tap`() {
+        tap(name(R.string.key_name_delete))
+        assertEquals(SpecialKey.DELETE, events.single().special)
+        events.clear()
+        tap(name(R.string.key_name_enter))
+        assertEquals(SpecialKey.ENTER, events.single().special)
+        events.clear()
+        tap(name(R.string.key_name_space))
+        assertEquals(SpecialKey.SPACE, events.single().special)
+    }
+
+    @Test
+    fun `the emoji key is back, and the lens picks it`() {
+        tap(name(R.string.key_name_emoji))
+        assertEquals(SpecialKey.EMOJI, events.single().special)
+    }
+
+    @Test
+    fun `lifting off the keys cancels`() {
+        val start = key("q")
+        down(start)
+        val above = screenOf(keys).let { floatArrayOf(it[0] + 50f, it[1] - 40f) }
+        moveTo(start, above)
+        upAt(start, above)
+        assertFalse(keyboard.lensOpen)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `a hold opens the extra characters, and sliding to one and lifting types it`() {
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue("open after the long-press time", lens.extrasOpen)
+        val cells = lens.extraCells
+        assertTrue(cells.size >= 2)
+        assertNull("the finger is still on the key", lens.focusedExtra)
+        val second = toScreen(cells[1].centre)
+        moveTo(c, second)
+        val picked = lens.focusedExtra
+        assertNotNull(picked)
+        upAt(c, second)
+        assertFalse(keyboard.lensOpen)
+        assertEquals(picked, events.single().text)
+    }
+
+    @Test
+    fun `with the extra characters open, lifting away from them cancels`() {
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue(lens.extrasOpen)
+        upAt(c, centreOf(c))
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `a hold on a key without extra characters does nothing more`() {
+        val space = keyNamed(name(R.string.key_name_space))
+        down(space)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertFalse(lens.extrasOpen)
+        up(space)
+        assertEquals(SpecialKey.SPACE, events.single().special)
+    }
+
+    @Test
+    fun `no gestures in lens mode - a slide on the space bar or from Delete only moves the focus`() {
+        // Sliding along the space bar to Enter: no cursor moves or language switch, Enter is typed.
+        slide(keyNamed(name(R.string.key_name_space)), keyNamed(name(R.string.key_name_enter)))
+        assertEquals(listOf(SpecialKey.ENTER), events.map { it.special })
+        events.clear()
+        // Sliding left from Delete to "n": no words deleted, "n" is typed.
+        slide(keyNamed(name(R.string.key_name_delete)), key("n"))
+        assertEquals(listOf("n"), events.map { it.text })
+        events.clear()
+        // Sliding up from "b" past the top of the keys and back: no slide to the symbols, "b" is typed.
+        val b = key("b")
+        down(b)
+        val top = screenOf(keys)[1].toFloat()
+        moveTo(b, floatArrayOf(centreOf(b)[0], top + 2f))
+        idleFor(30)
+        moveTo(b, centreOf(b))
+        up(b)
+        assertEquals(listOf("b"), events.map { it.text })
+    }
+
+    /** A finger down on [from], slid in steps to [to] and lifted there. */
+    private fun slide(from: View, to: View) {
+        down(from)
+        val a = centreOf(from)
+        val z = centreOf(to)
+        for (step in 1..STEPS) {
+            val t = step / STEPS.toFloat()
+            moveTo(from, floatArrayOf(a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t))
+            idleFor(30)
+        }
+        upAt(from, z)
+    }
+
+    @Test
+    fun `a second finger is ignored while one is down`() {
+        down(key("q"))
+        down(key("p"))
+        assertEquals("q", lens.focusedLabel)
+        up(key("p"))
+        assertTrue(keyboard.lensOpen)
+        up(key("q"))
+        assertEquals("q", events.single().text)
+    }
+
+    @Test
+    fun `the lens is above the finger, as far as the setting says`() {
+        val space = keyNamed(name(R.string.key_name_space))
+        val finger = centreIn(space)
+        val density = activity.resources.displayMetrics.density
+        build(keyboard.style.copy(lensOffsetDp = 0))
+        down(keyNamed(name(R.string.key_name_space)))
+        val low = lens.frame!!
+        up(keyNamed(name(R.string.key_name_space)))
+        build(keyboard.style.copy(lensOffsetDp = 40))
+        down(keyNamed(name(R.string.key_name_space)))
+        val high = lens.frame!!
+        assertEquals("the lens's bottom at the finger", finger[1], low.bottom, 1f)
+        assertEquals("40 dp higher", 40f * density, low.bottom - high.bottom, 1f)
+        assertTrue("above the finger", high.bottom < finger[1])
+    }
+
+    @Test
+    fun `on the top row the lens is beside the finger`() {
+        val t = key("t")
+        down(t)
+        val frame = lens.frame!!
+        val finger = centreIn(t)
+        assertTrue("beside: $frame, finger at ${finger.toList()}", finger[0] < frame.left || finger[0] > frame.right)
+    }
+
+    @Test
+    fun `lens mode off, the keys type as usual`() {
+        keyboard.lensMode = false
+        val q = key("q")
+        down(q)
+        assertFalse(keyboard.lensOpen)
+        up(q)
+        assertEquals("q", events.single().text)
+    }
+
+    @Test
+    fun `with TalkBack exploring by touch, lens mode stays out of the way`() {
+        val a11y = activity.getSystemService(AccessibilityManager::class.java)
+        shadowOf(a11y).setEnabled(true)
+        shadowOf(a11y).setTouchExplorationEnabled(true)
+        val q = key("q")
+        down(q)
+        assertFalse(keyboard.lensOpen)
+        up(q)
+        assertEquals("q", events.single().text)
+    }
+
+    @Test
+    fun `the voice hears the key in focus, the extras opening and the extra in focus`() {
+        keyboard.lensVoice = voice
+        down(key("q"))
+        move(keyNamed(name(R.string.key_name_delete)))
+        assertEquals(listOf("key q 0", "key ${name(R.string.key_name_delete)} ${R.string.key_name_delete}"), voice.said)
+        up(keyNamed(name(R.string.key_name_delete)))
+        voice.said.clear()
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        moveTo(c, toScreen(lens.extraCells[0].centre))
+        assertEquals(listOf("key c 0", "extras", "extra ${lens.focusedExtra}"), voice.said)
+    }
+
+    /** Records what the lens would say. */
+    private class FakeVoice : LensVoice {
+        val said = mutableListOf<String>()
+        override fun keyFocused(label: String, nameRes: Int) { said += "key $label $nameRes" }
+        override fun extrasOpened() { said += "extras" }
+        override fun extraFocused(text: String) { said += "extra $text" }
+    }
+
+    private fun name(res: Int) = activity.getString(res)
+
+    /** The frame of the letter key typing [label]. */
+    private fun key(label: String): View = keyNamed(label)
+
+    /** The frame of the key the lens names [label]. */
+    private fun keyNamed(label: String): View = frames[label] ?: error("no key \"$label\" in ${frames.keys}")
+
+    private fun tap(label: String) {
+        val frame = keyNamed(label)
+        down(frame)
+        up(frame)
+    }
+
+    private fun down(view: View) = send(view, MotionEvent.ACTION_DOWN, centreOf(view))
+    private fun move(view: View) = moveTo(view, centreOf(view))
+    private fun up(view: View) = upAt(view, centreOf(view))
+
+    /** The finger that went down on [source] moves to [raw]: its frame gets the move, as Android sends it. */
+    private fun moveTo(source: View, raw: FloatArray) = send(source, MotionEvent.ACTION_MOVE, raw)
+    private fun upAt(source: View, raw: FloatArray) = send(source, MotionEvent.ACTION_UP, raw)
+
+    /** A touch on [view] at [raw], a point on the screen. */
+    private fun send(view: View, action: Int, raw: FloatArray) {
+        val now = SystemClock.uptimeMillis()
+        val ev = MotionEvent.obtain(now, now, action, raw[0], raw[1], 0)
+        val at = screenOf(view)
+        ev.offsetLocation(-at[0].toFloat(), -at[1].toFloat())
+        view.dispatchTouchEvent(ev)
+        ev.recycle()
+        idle()
+    }
+
+    private fun screenOf(view: View): IntArray = IntArray(2).also(view::getLocationOnScreen)
+
+    private fun centreOf(view: View): FloatArray =
+        screenOf(view).let { floatArrayOf(it[0] + view.width / 2f, it[1] + view.height / 2f) }
+
+    /** [view]'s centre in the keys' px, where the lens is drawn. */
+    private fun centreIn(view: View): FloatArray {
+        val c = centreOf(view)
+        val k = screenOf(keys)
+        return floatArrayOf(c[0] - k[0], c[1] - k[1])
+    }
+
+    /** A point of the keys' px on the screen. */
+    private fun toScreen(p: LensPoint): FloatArray = screenOf(keys).let { floatArrayOf(it[0] + p.x, it[1] + p.y) }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    private companion object {
+        const val STEPS = 6
+    }
+}

@@ -13,7 +13,7 @@ class LensGeometryTest {
     fun `by default the lens shows three keys across at twice their size`() {
         val (w, h) = LensGeometry.size(LensSize(), keyPitch = 100f, rowPitch = 110f, area = area)
         assertEquals(600f, w, 0.01f)
-        assertEquals(1.6f * 110f * 2f, h, 0.01f)
+        assertEquals(1.2f * 110f * 2f, h, 0.01f)
     }
 
     @Test
@@ -23,16 +23,47 @@ class LensGeometryTest {
         assertEquals(600f * LensGeometry.MAX_SHARE, h, 0.01f)
     }
 
+    /** [LensGeometry.place] with a 20 px side gap and lenses at least 150 px wide. */
+    private fun place(finger: LensPoint, w: Float = 400f, h: Float = 200f, offset: Float = 50f) =
+        LensGeometry.place(finger, w, h, offset, sideGap = 20f, minW = 150f, area = area)
+
     @Test
-    fun `the lens is centred on its focus where it fits`() {
-        val f = LensGeometry.frame(LensPoint(500f, 300f), 400f, 200f, area)
-        assertEquals(LensRect(300f, 200f, 700f, 400f), f)
+    fun `the lens is above the finger, its bottom the offset above it, centred on it`() {
+        assertEquals(LensRect(300f, 250f, 700f, 450f), place(LensPoint(500f, 500f)))
     }
 
     @Test
-    fun `at the edges the lens moves in so all of it is seen`() {
-        assertEquals(LensRect(0f, 0f, 400f, 200f), LensGeometry.frame(LensPoint(10f, 5f), 400f, 200f, area))
-        assertEquals(LensRect(600f, 400f, 1000f, 600f), LensGeometry.frame(LensPoint(990f, 595f), 400f, 200f, area))
+    fun `a larger offset raises the lens by as much`() {
+        val low = place(LensPoint(500f, 500f), offset = 20f)
+        val high = place(LensPoint(500f, 500f), offset = 80f)
+        assertEquals(60f, low.bottom - high.bottom, 0.01f)
+        assertEquals(low.left, high.left, 0.01f)
+    }
+
+    @Test
+    fun `at the sides the lens moves in so all of it is seen`() {
+        assertEquals(LensRect(0f, 250f, 400f, 450f), place(LensPoint(10f, 500f)))
+        assertEquals(LensRect(600f, 250f, 1000f, 450f), place(LensPoint(990f, 500f)))
+    }
+
+    @Test
+    fun `where it does not fit above, the lens goes to the side with more room, at the top`() {
+        // Room on the right: the lens starts the side gap right of the finger.
+        assertEquals(LensRect(220f, 0f, 620f, 200f), place(LensPoint(200f, 100f)))
+        // Room on the left: it ends the side gap left of the finger.
+        assertEquals(LensRect(380f, 0f, 780f, 200f), place(LensPoint(800f, 100f)))
+    }
+
+    @Test
+    fun `at the side the lens is narrower where the room is less, never below its least width`() {
+        // The finger in the middle: 480 px each side, less than the 600 px lens.
+        val narrow = place(LensPoint(500f, 100f), w = 600f)
+        assertEquals(480f, narrow.width, 0.01f)
+        assertTrue("clear of the finger", narrow.right <= 480f + 0.01f || narrow.left >= 520f - 0.01f)
+        // Less room than the least width: the least width, kept inside the keys.
+        val tight = LensGeometry.place(LensPoint(500f, 100f), 600f, 200f, 50f, sideGap = 20f, minW = 700f, area = area)
+        assertEquals(600f, tight.width, 0.01f)
+        assertTrue(tight.left >= 0f && tight.right <= 1000f)
     }
 
     @Test
@@ -46,7 +77,7 @@ class LensGeometryTest {
         assertEquals(LensPoint(100f, 50f), LensGeometry.source(LensPoint(10f, 5f), 400f, 200f, 2f, area))
         assertEquals(LensPoint(900f, 550f), LensGeometry.source(LensPoint(990f, 595f), 400f, 200f, 2f, area))
         // The focus key stays in the lens: drawn at the lens's centre plus twice its distance from the source.
-        val frame = LensGeometry.frame(LensPoint(10f, 5f), 400f, 200f, area)
+        val frame = place(LensPoint(10f, 300f))
         val drawnX = frame.centre.x + 2f * (10f - 100f)
         assertTrue("drawn at $drawnX", drawnX in frame.left..frame.right)
     }
@@ -57,8 +88,39 @@ class LensGeometryTest {
     }
 
     @Test
-    fun `a lens larger than the area keeps to its top left`() {
-        assertEquals(LensRect(0f, 0f, 1200f, 700f), LensGeometry.frame(LensPoint(500f, 300f), 1200f, 700f, area))
+    fun `the extra characters sit above the key, the first over it, up to five a row`() {
+        val key = LensRect(400f, 300f, 500f, 400f)
+        val grid = LensExtrasGrid.layout(7, key, 80f, 90f, 10f, area)
+        assertEquals(7, grid.cells.size)
+        assertEquals("above the key", key.top, grid.box.bottom, 0.01f)
+        assertEquals("two rows", 2f * 90f + 20f, grid.box.height, 0.01f)
+        assertTrue("the first over the key", grid.cells[0].centre.x in key.left..key.right)
+        assertEquals("the first row nearest the key", grid.box.bottom - 10f, grid.cells[0].bottom, 0.01f)
+        assertTrue("five in the first row", grid.cells.take(5).all { it.top == grid.cells[0].top })
+        assertEquals(0, grid.at(grid.cells[0].centre))
+        assertEquals(6, grid.at(grid.cells[6].centre))
+        assertEquals("between and outside the cells: none", -1, grid.at(LensPoint(5f, 5f)))
+    }
+
+    @Test
+    fun `on the top row the extra characters go below the key`() {
+        val key = LensRect(400f, 0f, 500f, 100f)
+        val grid = LensExtrasGrid.layout(3, key, 80f, 90f, 10f, area)
+        assertEquals(key.bottom, grid.box.top, 0.01f)
+        assertTrue(grid.cells.all { it.top >= key.bottom })
+    }
+
+    @Test
+    fun `the extra characters stay inside the keys, narrower when the keys are narrow`() {
+        val narrow = LensRect(0f, 0f, 300f, 600f)
+        val grid = LensExtrasGrid.layout(5, LensRect(250f, 300f, 300f, 400f), 80f, 90f, 10f, narrow)
+        assertTrue(grid.box.left >= 0f && grid.box.right <= 300f + 0.01f)
+        assertEquals(56f, grid.cells[0].width, 0.01f)
+    }
+
+    @Test
+    fun `no extra characters, no cells`() {
+        assertEquals(emptyList<LensRect>(), LensExtrasGrid.layout(0, LensRect(0f, 0f, 1f, 1f), 80f, 90f, 10f, area).cells)
     }
 
     @Test

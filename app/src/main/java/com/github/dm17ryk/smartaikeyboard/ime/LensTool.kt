@@ -1,21 +1,21 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
-import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 
 /**
- * The Lens tool (#401): it switches the lens key in the stored style, the setting Keys & look > Size >
- * "Lens key for low vision" shows, so the tool and the switch always agree.
+ * The Lens tool (#401): it switches lens mode ([TypingPrefs.lensMode]) on and off, from its tile and from
+ * its button pinned on the toolbar alike.
  */
 object LensTool {
-    /** Whether the lens key is on, as stored. */
-    fun isOn(context: Context): Boolean = StylePrefs.load(context).lensKey
+    /** Whether lens mode is on, as stored. */
+    fun isOn(context: Context): Boolean = TypingPrefs(context).lensMode
 
-    /** Turns the stored lens key on or off; returns whether it is on now. */
+    /** Turns lens mode on or off; returns whether it is on now. */
     fun toggle(context: Context): Boolean {
-        val stored = StylePrefs.load(context)
-        val on = !stored.lensKey
-        StylePrefs.save(context, stored.copy(lensKey = on))
+        val prefs = TypingPrefs(context)
+        val on = !prefs.lensMode
+        prefs.lensMode = on
         return on
     }
 }

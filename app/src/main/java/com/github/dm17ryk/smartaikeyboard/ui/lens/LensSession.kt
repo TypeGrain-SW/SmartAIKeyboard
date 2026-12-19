@@ -1,93 +1,82 @@
 package com.github.dm17ryk.smartaikeyboard.ui.lens
 
-/** What lifting the finger off the lens does (#401); [id] is how the debug log names it. */
+/** What lifting the finger in lens mode does (#401); [id] is how the debug log names it. */
 enum class LensOutcome(val id: String) {
-    /** The key under the lens is typed. */
+    /** The key in focus is typed, as its tap. */
     TYPE("typed"),
-    /** Lifted outside the keyboard: nothing is typed. */
+    /** The extra character in focus is typed. */
+    EXTRA("extra"),
+    /** Lifted off the keys: nothing is typed. */
     CANCEL_OUTSIDE("outside"),
-    /** Lifted on the lens key after leaving it and coming back: nothing is typed. */
-    CANCEL_HOME("home"),
+    /** Lifted with the extra characters open but none in focus: nothing is typed. */
+    CANCEL_EXTRAS("no_extra"),
 }
 
-/**
- * The cancel rules of one hold of the lens key (#401): lifting outside the keyboard ([keyboard]) cancels,
- * and so does lifting on the lens key ([lensKey], its cell) once the finger has left it and come back
- * ("home"). Anywhere else the key under the lens is typed. All in the keys' container's px.
- */
-class LensGesture(private val lensKey: LensRect, private val keyboard: LensRect) {
-    private var left = false
-
-    /** Whether the finger is home: back on the lens key after it left it. */
-    var home = false
-        private set
-
-    /** The finger is at [p]; returns [home]. */
-    fun move(p: LensPoint): Boolean {
-        val on = lensKey.contains(p)
-        if (!on) left = true
-        home = on && left
-        return home
-    }
-
-    /** The finger was lifted at [p]: what that does. */
-    fun release(p: LensPoint): LensOutcome {
-        move(p)
-        return when {
-            !keyboard.contains(p) -> LensOutcome.CANCEL_OUTSIDE
-            home -> LensOutcome.CANCEL_HOME
-            else -> LensOutcome.TYPE
-        }
-    }
-}
+/** What a move of the finger changed (#401). */
+enum class LensChange { NONE, KEY, EXTRA }
 
 /**
- * One hold of the lens key (#401), without views: the lens's centre ([focus]) moves by [motion], stays over
- * the keys' [cells] (each a key with half the gaps around it) and picks the key under it ([selected], an
- * index of [cells]). It starts at [start]. While the finger is home ([LensGesture]) the lens stands still.
+ * One touch in lens mode (#401), without views: the focus is the key under the finger, one to one
+ * ([focused], an index of [cells], each a key with half the gaps around it). Once a hold opens the extra
+ * characters ([openExtras]) the finger picks among them instead ([extraFocused]: -1 between and outside
+ * them). Lifting outside [keys] cancels. All in the keys' container's px.
  */
-class LensSession(
-    private val cells: List<LensRect>,
-    private val gesture: LensGesture,
-    private val motion: LensMotion,
-    start: LensPoint,
-) {
-    /** Where the lens's centre may go: over the keys. */
-    private val bounds: LensRect? = cells.reduceOrNull { a, b -> a.union(b) }
-
-    var focus: LensPoint = bounds?.clamp(start) ?: start
+class LensSession(private val cells: List<LensRect>, private val keys: LensRect, start: LensPoint) {
+    var finger: LensPoint = start
         private set
 
-    /** The key under the lens's centre, an index of the cells; -1 when there are none. */
-    var selected: Int = LensPick.at(cells, focus)
+    /** The key in focus, an index of the cells; -1 when there are none. */
+    var focused: Int = LensPick.at(cells, start)
         private set
 
-    /** How many times [selected] changed: the debug log counts them. */
+    /** The extra characters open, or null. */
+    var extras: LensExtrasGrid? = null
+        private set
+
+    /** The extra character in focus, an index of [extras]' cells; -1 for none. */
+    var extraFocused: Int = -1
+        private set
+
+    /** How many times the focus moved: the debug log counts them. */
     var changes: Int = 0
         private set
 
-    /** Whether the finger is home: lifting it there cancels. */
-    val home: Boolean get() = gesture.home
+    /** Whether the finger is off the keys, where lifting cancels. */
+    val outside: Boolean get() = !keys.contains(finger)
 
-    /**
-     * [dtMs] ms went by with the finger at [finger], [dx], [dy] px from where it went down. Returns whether
-     * the key under the lens changed.
-     */
-    fun step(finger: LensPoint, dx: Float, dy: Float, dtMs: Long): Boolean {
-        if (!gesture.move(finger)) {
-            val moved = motion.next(focus, dx, dy, dtMs)
-            focus = bounds?.clamp(moved) ?: moved
+    /** The finger moved to [p]: what changed. */
+    fun move(p: LensPoint): LensChange {
+        finger = p
+        val grid = extras
+        if (grid != null) {
+            val now = grid.at(p)
+            if (now == extraFocused) return LensChange.NONE
+            extraFocused = now
+            changes++
+            return LensChange.EXTRA
         }
-        val now = LensPick.at(cells, focus)
-        if (now == selected) return false
-        selected = now
+        val now = LensPick.at(cells, p)
+        if (now == focused) return LensChange.NONE
+        focused = now
         changes++
-        return true
+        return LensChange.KEY
     }
 
-    /** The finger was lifted at [finger]: the key to type, or null with the reason it is not. */
-    fun release(finger: LensPoint): Pair<LensOutcome, Int?> {
-        val outcome = gesture.release(finger)
-        return outcome to selected.takeIf { outcome == LensOutcome.TYPE && it >= 0 }
+    /** A hold opened the focused key's extra characters, laid out as [grid]. */
+    fun openExtras(grid: LensExtrasGrid) {
+        extras = grid
+        extraFocused = grid.at(finger)
+    }
+
+    /** The finger was lifted at [p]: what that does, and the key or extra character it types (else null). */
+    fun release(p: LensPoint): Pair<LensOutcome, Int?> {
+        move(p)
+        return when {
+            outside -> LensOutcome.CANCEL_OUTSIDE to null
+            extras != null && extraFocused < 0 -> LensOutcome.CANCEL_EXTRAS to null
+            extras != null -> LensOutcome.EXTRA to extraFocused
+            focused < 0 -> LensOutcome.CANCEL_OUTSIDE to null
+            else -> LensOutcome.TYPE to focused
+        }
     }
 }

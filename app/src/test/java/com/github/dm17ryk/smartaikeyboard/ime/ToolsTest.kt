@@ -143,11 +143,11 @@ class ToolsTest {
     }
 
     @Test
-    fun `the switch tools on follow incognito and the lens key setting (#401)`() {
-        assertEquals(emptySet<Tool>(), Tools.switchedOn(incognito = false, lensKey = false))
-        assertEquals(setOf(Tool.LENS), Tools.switchedOn(incognito = false, lensKey = true))
-        assertEquals(setOf(Tool.INCOGNITO), Tools.switchedOn(incognito = true, lensKey = false))
-        assertEquals(Tools.SWITCHES, Tools.switchedOn(incognito = true, lensKey = true))
+    fun `the switch tools on follow incognito and lens mode (#401)`() {
+        assertEquals(emptySet<Tool>(), Tools.switchedOn(incognito = false, lens = false))
+        assertEquals(setOf(Tool.LENS), Tools.switchedOn(incognito = false, lens = true))
+        assertEquals(setOf(Tool.INCOGNITO), Tools.switchedOn(incognito = true, lens = false))
+        assertEquals(Tools.SWITCHES, Tools.switchedOn(incognito = true, lens = true))
     }
 
     @Test

@@ -11,10 +11,11 @@ import android.graphics.drawable.Drawable
 
 /**
  * The lens drawn over the keys (#401), in the keys' container's overlay: a rounded window at [frame] that
- * shows [keys] (a picture of the keys taken when it opened) [zoom] times larger, [focus] at its centre
- * ([LensGeometry.source]: the point under the lens, moved in at the keys' edges), the key
- * under it ([selected], its face) outlined. While [home] (lifting cancels) the keys are dimmed and nothing
- * is outlined. All in the container's px; [density] sets the lines' widths.
+ * shows [keys] (a picture of the keys taken when the finger went down) [zoom] times larger, [focus] at its
+ * centre ([LensGeometry.source]: the point under the finger, moved in at the keys' edges), with [extras]
+ * (the open extra characters, if any) over them and the key or character in focus ([selected]) outlined.
+ * While [cancelling] (the finger is off the keys) the picture is dimmed and nothing is outlined. All in the
+ * container's px; [density] sets the lines' widths.
  */
 class LensDrawable(
     private val keys: Bitmap,
@@ -26,7 +27,8 @@ class LensDrawable(
     var frame: LensRect = LensRect(0f, 0f, 0f, 0f)
     var focus: LensPoint = LensPoint(0f, 0f)
     var selected: LensRect? = null
-    var home: Boolean = false
+    var extras: Drawable? = null
+    var cancelling: Boolean = false
 
     private val box = RectF()
     private val keyBox = RectF()
@@ -55,9 +57,10 @@ class LensDrawable(
         canvas.scale(zoom, zoom)
         canvas.translate(-focus.x, -focus.y)
         canvas.drawBitmap(keys, 0f, 0f, picture)
-        if (!home) selected?.let { outline(canvas, it) }
+        extras?.draw(canvas)
+        if (!cancelling) selected?.let { outline(canvas, it) }
         canvas.restore()
-        if (home) canvas.drawColor(HOME_DIM)
+        if (cancelling) canvas.drawColor(CANCEL_DIM)
         canvas.restore()
 
         // The rim: a dark line outside a light one, seen on light and dark keys alike.
@@ -69,7 +72,7 @@ class LensDrawable(
         canvas.drawRoundRect(box, radius, radius, line)
     }
 
-    /** The key under the lens outlined, in the zoomed space: its lines keep their width on screen. */
+    /** The key in focus outlined, in the zoomed space: its lines keep their width on screen. */
     private fun outline(canvas: Canvas, face: LensRect) {
         val pad = OUTLINE_PAD_DP * density / zoom
         // Its own rectangle: the lens's (box) is drawn again for the rim after this.
@@ -101,10 +104,10 @@ class LensDrawable(
         const val OUTLINE_OUTER_DP = 6f
         const val OUTLINE_INNER_DP = 3.5f
         const val SHADOW = 0x55000000
-        const val HOME_DIM = 0x99000000.toInt()
+        const val CANCEL_DIM = 0x99000000.toInt()
         const val DARK = 0xE6000000.toInt()
         const val LIGHT = 0xFFFFFFFF.toInt()
-        /** The outline of the key under the lens: amber, between dark lines, clear on any theme. */
+        /** The outline of the key in focus: amber, between dark lines, clear on any theme. */
         const val HIGHLIGHT = 0xFFFFC400.toInt()
     }
 }
