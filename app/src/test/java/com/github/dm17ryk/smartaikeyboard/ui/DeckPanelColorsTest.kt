@@ -8,6 +8,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,6 +80,14 @@ class DeckPanelColorsTest {
         assertTrue("the white noise lightens the deck past its lighter end", g.last() > ThemeColors.luminance(0xFF303030.toInt()))
         // A plain deck is only its color.
         assertEquals(listOf(0xFF202020.toInt()), DeckPanelColors.grounds(DeckLook(0xFF202020.toInt()), 3f))
+    }
+
+    @Test
+    fun `a deck's grounds are worked out once per look and density`() {
+        val look = DeckLook(0xFF101010.toInt(), 0xFF303030.toInt(), DeckTexture.GRID, ink = 0xFFFFFFFF.toInt(), seed = 593)
+        val first = DeckPanelColors.grounds(look, 2.5f)
+        assertSame("an equal look at the same density reuses the result", first, DeckPanelColors.grounds(look.copy(), 2.5f))
+        assertNotSame("another density is sampled anew", first, DeckPanelColors.grounds(look, 4f))
     }
 
     @Test
