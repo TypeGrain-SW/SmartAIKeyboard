@@ -139,7 +139,7 @@ private fun LinearLayout.addCurrencyKey(ctx: Context) {
     // page's direction, so the sign after it stays after it (a Hebrew name in an English note too).
     val bidi = BidiFormatter.getInstance()
     val bySign = KeyboardLanguage.all(ctx).joinToString(" · ") { lang ->
-        bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.code)
+        bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.id)
     }
     val automaticNote = ctx.getString(R.string.currency_key_automatic_note, bySign)
     val fixedNote = ctx.getString(R.string.currency_key_fixed_note)
@@ -231,9 +231,9 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
     val modes = StartLanguage.entries
     val languages = KeyboardLanguage.all(ctx)
     val explain = ctx.note(prefs.startLanguage.description)
-    val fixedIndex = languages.indexOfFirst { it.code == prefs.fixedLanguage }.coerceAtLeast(0)
+    val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->
-        prefs.fixedLanguage = languages[i].code
+        prefs.fixedLanguage = languages[i].id
     }.apply { visibility = if (prefs.startLanguage == StartLanguage.FIXED) View.VISIBLE else View.GONE }
     addView(ctx.section("Language"))
     addView(ctx.choiceRow(modes.map { it.title }, prefs.startLanguage.ordinal) { i ->
@@ -241,7 +241,7 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
         explain.text = modes[i].description
         fixedRow.visibility = if (modes[i] == StartLanguage.FIXED) View.VISIBLE else View.GONE
         // "Always one" needs a language from the start: the one shown selected.
-        if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.code
+        if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.id
     })
     addView(explain)
     addView(fixedRow)

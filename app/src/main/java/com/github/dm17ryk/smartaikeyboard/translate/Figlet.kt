@@ -51,8 +51,10 @@ object FigletFonts {
  *   a new banner too.
  * - A letter the font lacks is drawn in Latin when it has a Latin spelling: Cyrillic is transliterated
  *   ([CyrillicLatin]), an accented letter loses its accent ("ő" → "o"), and typographic quotes and
- *   dashes become the plain ones. Anything else (Hebrew, emoji)
- *   is left out, as FIGlet itself does, so the rest of the text still makes a clean banner.
+ *   dashes become the plain ones.
+ * - A word with a character that has no such spelling (Hebrew, an emoji) is left as it is: it stays plain
+ *   text on a line of its own between the banners, and the words next to it that have one share the line
+ *   ("hello שלום עולם" is a "hello" banner, then the line "שלום עולם"). The chat app wraps that line itself.
  * - Hardblanks become spaces, trailing spaces are cut from every row, and the blank rows above and below
  *   a banner are dropped.
  */
@@ -62,54 +64,88 @@ object Figlet {
 
     private const val SPACE = 32
 
+    private val GAPS = Regex("\\s+")
+
     /** [text] in the shipped font [fontName], or [text] as it is when the font is not there. */
     fun banner(text: String, fontName: String, maxWidth: Int = MAX_WIDTH): String {
         val font = FigletFonts.font(fontName) ?: return text
         return banner(text, font, maxWidth)
     }
 
-    /** [text] in [font], wrapped to [maxWidth] columns; empty when nothing in it can be drawn. */
+    /** [text] in [font], wrapped to [maxWidth] columns, with the words it cannot draw kept as they are. */
     fun banner(text: String, font: FigFont, maxWidth: Int = MAX_WIDTH): String =
         text.split('\n')
-            .flatMap { paragraph -> wrap(words(paragraph, font), font, maxWidth) }
-            .map { block(font.render(it), font.hardblank) }
+            .flatMap { paragraph -> pieces(paragraph, font) }
+            .flatMap { piece ->
+                when (piece) {
+                    is Piece.Kept -> listOf(piece.text)
+                    is Piece.Drawn -> wrap(piece.words, font, maxWidth).map { block(font.render(it), font.hardblank) }
+                }
+            }
             .filter { it.isNotEmpty() }
             .joinToString("\n\n")
 
-    /** The words of [text] as code points the font draws, after the Latin spellings; empty words dropped. */
-    private fun words(text: String, font: FigFont): List<List<Int>> =
-        drawable(text, font).split(' ').filter { it.isNotEmpty() }.map { it.codePoints().toArray().toList() }
+    /** A run of words of one paragraph: drawn in the font, or kept as the user typed them. */
+    private sealed interface Piece {
+        /** Words as code points the font draws, after the Latin spellings. */
+        data class Drawn(val words: List<List<Int>>) : Piece
 
-    /** [text] with every gap a single space and every character one the font draws, or its Latin spelling. */
-    private fun drawable(text: String, font: FigFont): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val point = text.codePointAt(i)
-            val size = Character.charCount(point)
+        /** Words the font cannot draw, joined by single spaces. */
+        data class Kept(val text: String) : Piece
+    }
+
+    /** The words of [paragraph], neighbours of one kind together; a word with nothing left to draw is dropped. */
+    private fun pieces(paragraph: String, font: FigFont): List<Piece> {
+        val out = mutableListOf<Piece>()
+        for (word in paragraph.split(GAPS).filter { it.isNotEmpty() }) {
+            val drawn = drawable(word, font)
+            val last = out.lastOrNull()
             when {
-                Character.isWhitespace(point) -> out.append(' ')
-                font.has(point) -> out.appendCodePoint(point)
-                else -> {
-                    val latin = CyrillicLatin.spellAt(text, i) ?: plain(point)
-                    latin.codePoints().forEach { if (font.has(it)) out.appendCodePoint(it) }
+                drawn == null && last is Piece.Kept -> out[out.lastIndex] = Piece.Kept(last.text + " " + word)
+                drawn == null -> out += Piece.Kept(word)
+                drawn.isEmpty() -> Unit // "ъ" alone has an empty Latin spelling.
+                last is Piece.Drawn -> out[out.lastIndex] = Piece.Drawn(last.words + listOf(drawn))
+                else -> out += Piece.Drawn(listOf(drawn))
+            }
+        }
+        return out
+    }
+
+    /**
+     * [word] as code points the font draws: its own characters, or their Latin spellings. Null when a
+     * character has neither, so the word is kept as it is.
+     */
+    private fun drawable(word: String, font: FigFont): List<Int>? {
+        val out = mutableListOf<Int>()
+        var i = 0
+        while (i < word.length) {
+            val point = word.codePointAt(i)
+            if (font.has(point)) {
+                out += point
+            } else {
+                val latin = CyrillicLatin.spellAt(word, i) ?: plain(point) ?: return null
+                for (letter in latin.codePoints().toArray()) {
+                    if (!font.has(letter)) return null
+                    out += letter
                 }
             }
-            i += size
+            i += Character.charCount(point)
         }
-        return out.toString()
+        return out
     }
 
     /**
      * The plain ASCII form of a character the font lacks: typographic quotes, dashes and the ellipsis as
-     * the keys type them, a letter without its accents ("ő" → "o"); empty when there is none.
+     * the keys type them, a letter without its accents ("ő" → "o"), nothing for a lone accent mark (its
+     * letter is drawn without it). Null when there is none (a Hebrew letter, an emoji).
      */
-    private fun plain(point: Int): String {
+    private fun plain(point: Int): String? {
         PUNCTUATION[point]?.let { return it }
+        if (Character.getType(point) == Character.NON_SPACING_MARK.toInt()) return ""
         val char = String(Character.toChars(point))
         val bare = Normalizer.normalize(char, Normalizer.Form.NFD)
             .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
-        return if (bare != char) bare else ""
+        return if (bare != char && bare.isNotEmpty()) bare else null
     }
 
     private val PUNCTUATION = mapOf(

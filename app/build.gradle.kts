@@ -369,6 +369,16 @@ tasks.withType<Test>().configureEach {
         forkEvery = 100
     }
 }
+// The bundled language manifests (assets/langpacks, #476) are read through the class loader, which on a
+// phone sees the APK's assets/ folder (BundledPacks). The JVM tests get the same paths from this copy on
+// their class path (a dependency of the tests, below), so the rules come from the very files the app ships.
+// A jar: the Android plugin puts local jars on the tests' class path, but not plain folders.
+val testLangpacks = tasks.register<Jar>("testLangpacks") {
+    description = "Puts the bundled language manifests on the unit tests' class path."
+    from("src/main/assets/langpacks") { into("assets/langpacks") }
+    archiveFileName.set("test-langpacks.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("test-langpacks"))
+}
 // A screenshot run keeps its own reports, so one after the unit tests (CI) leaves theirs in place.
 // After evaluation: the Android plugin sets the test tasks' report folders when it makes them.
 afterEvaluate {
@@ -401,6 +411,8 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
     testImplementation(libs.junit)
+    // The bundled language manifests at their APK paths (assets/langpacks/..., testLangpacks above).
+    testImplementation(files(testLangpacks))
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.androidx.test.core)
