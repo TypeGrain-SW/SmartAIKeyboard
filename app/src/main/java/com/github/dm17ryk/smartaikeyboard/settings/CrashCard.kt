@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
@@ -296,7 +297,9 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
                 ctx.runOnUiThread { if (!ctx.isDestroyed) changed() }
             }
         })
-        if (CrashRelay.available || RelayLogs.available) {
+        // Debug mode is age-checked too, also in a build without a relay: the answer is changed here,
+        // as the age question says, wherever it was given (#451).
+        if (CrashRelay.available || RelayLogs.available || Distribution.DEBUG_MODE) {
             // The age check comes before every switch that sends data by itself (#451). Google Play
             // saying the user is too young turns them off before they are drawn.
             AgeGate.enforce(ctx)
