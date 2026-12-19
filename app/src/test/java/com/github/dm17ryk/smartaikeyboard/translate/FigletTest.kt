@@ -169,11 +169,27 @@ class FigletTest {
     }
 
     @Test
-    fun `characters the font lacks are left out, and typographic ones made plain`() {
-        assertEquals("", Figlet.banner("שלום", standard))
-        assertEquals("", Figlet.banner("😀", standard))
-        assertEquals(Figlet.banner("ok", standard), Figlet.banner("o😀k", standard))
+    fun `a word with a character that has no Latin spelling is left as it is`() {
+        assertEquals("שלום", Figlet.banner("שלום", standard))
+        assertEquals("שָׁלוֹם", Figlet.banner("שָׁלוֹם", standard)) // with its vowel marks
+        assertEquals("😀", Figlet.banner("😀", standard))
+        assertEquals("o😀k", Figlet.banner("o😀k", standard))
+        // Kept words next to each other share one line, with single spaces, between the banners.
+        val hello = Figlet.banner("hello", standard)
+        assertEquals("$hello\n\nשלום עולם", Figlet.banner("hello  שלום עולם", standard))
+        assertEquals("$hello\n\n🎉\n\n$hello", Figlet.banner("hello 🎉 hello", standard))
+        assertEquals("${Figlet.banner("Privet", standard)}\n\nשלום!", Figlet.banner("Привет שלום!", standard))
+        // A line break still starts a new piece.
+        assertEquals("שלום\n\nעולם", Figlet.banner("שלום\nעולם", standard))
+    }
+
+    @Test
+    fun `typographic characters are made plain and a letter loses only its accent`() {
         assertEquals(Figlet.banner("it's", standard), Figlet.banner("it’s", standard))
+        // "e" followed by a combining acute accent: the lone mark is dropped, the word is still drawn.
+        assertEquals(Figlet.banner("cafe", TestFigletFonts.font("block")), Figlet.banner("café", TestFigletFonts.font("block")))
+        // "ъ" alone has an empty Latin spelling: nothing is drawn and nothing kept.
+        assertEquals(Figlet.banner("ok", standard), Figlet.banner("ok ъ", standard))
         // Standard has Latin-2 letters of its own; a letter it lacks loses its accent.
         assertTrue(standard.has('ő'.code))
         assertEquals(Figlet.banner("o", TestFigletFonts.font("block")), Figlet.banner("ő", TestFigletFonts.font("block")))

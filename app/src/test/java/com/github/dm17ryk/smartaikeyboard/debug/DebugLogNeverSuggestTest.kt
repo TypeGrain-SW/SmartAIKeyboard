@@ -124,6 +124,20 @@ class DebugLogNeverSuggestTest {
     }
 
     @Test
+    fun `a hidden word split in two is hidden in the split as well (#190)`() {
+        DebugLog.hidden = BlockedWords.of(listOf("атак"))
+        val line = DebugLog.line(
+            "split_back",
+            listOf("typed" to "атак", "split" to "а так", "next" to "вообще", "context" to null, "lead" to 1.05, "made" to false, "why" to "margin"),
+        )
+        val json = JSONObject(line)
+        assertEquals("****", json.getString("typed"))
+        assertEquals("the split would tell the word: its spaces stay", "* ***", json.getString("split"))
+        assertEquals("the word after it is another word, like the context", "вообще", json.getString("next"))
+        assertEquals("margin", json.getString("why"))
+    }
+
+    @Test
     fun `a hidden final word hides the typed word that became it`() {
         DebugLog.hidden = BlockedWords.of(listOf("damn"))
         val json = JSONObject(DebugLog.line("learn_fix", listOf("typed" to "dmn", "committed" to "dmn", "final" to "damn", "corrected" to false)))

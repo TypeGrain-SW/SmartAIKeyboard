@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.random.Random
 
 /** What a sound is for: big keys and the editing keys sound different from letters, like on a real board. */
@@ -13,27 +15,73 @@ enum class KeySound {
     SNAP,
 }
 
+/** Where a sound stands in the settings' list (#529): under its heading, or at the top for [BASIC]. */
+enum class SoundGroup(@StringRes val heading: Int?) {
+    /** None and the phone's click, beside Follow the skin. */
+    BASIC(null),
+    MECHANICAL(R.string.sound_group_mechanical),
+    MATERIALS(R.string.sound_group_materials),
+    FUN(R.string.sound_group_fun),
+    VOICES(R.string.sound_group_voices),
+}
+
 /**
- * A set of key sounds (#20). Every sound but the phone's own click is made by [SoundSynth] from code
- * in this repository: nothing is recorded or copied.
+ * A built-in set of key sounds (#20, #529): a sound pack ([BuiltInPacks]); [title] and [description] are
+ * its name and line in the settings, [group] the heading it is listed under.
+ *
+ * Most are made by [SoundSynth] from code in this repository. The [recorded] ones are the owner's own
+ * recordings (#529, phase 2), shipped as packs in the app's assets. An [adult] pack has rude words: it is
+ * only ever played when the user picks it, never by a skin, and its name in the list is marked 18+.
+ *
+ * The order is kept: the synthesis seeds each take with its profile's ordinal, so a new profile goes last.
  */
-enum class SoundProfile(val title: String, val description: String) {
-    NONE("None", "The keys make no sound."),
-    SYSTEM("Phone click", "The phone's own key click."),
-    CLICKY("Clicky", "A mechanical switch with a crisp click going down and coming up."),
-    TACTILE("Tactile", "A mechanical switch with a soft bump and a firm bottom."),
-    LINEAR("Linear", "A smooth mechanical switch: just the clack at the bottom."),
-    THOCK("Thock", "A deep, muffled board with heavy keycaps."),
-    TYPEWRITER("Typewriter", "Type bars strike the paper; Enter rings the bell and returns the carriage."),
-    SOFT_TAP("Soft tap", "A quiet, muffled tap."),
-    BUBBLE("Bubble pop", "Little water bubbles."),
-    WOOD("Wooden block", "A light knock on hollow wood.");
+enum class SoundProfile(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    val group: SoundGroup,
+    val recorded: Boolean = false,
+    val adult: Boolean = false,
+) {
+    NONE(R.string.sound_none, R.string.sound_none_desc, SoundGroup.BASIC),
+    SYSTEM(R.string.sound_system, R.string.sound_system_desc, SoundGroup.BASIC),
+    CLICKY(R.string.sound_clicky, R.string.sound_clicky_desc, SoundGroup.MECHANICAL),
+    TACTILE(R.string.sound_tactile, R.string.sound_tactile_desc, SoundGroup.MECHANICAL),
+    LINEAR(R.string.sound_linear, R.string.sound_linear_desc, SoundGroup.MECHANICAL),
+    THOCK(R.string.sound_thock, R.string.sound_thock_desc, SoundGroup.MECHANICAL),
+    TYPEWRITER(R.string.sound_typewriter, R.string.sound_typewriter_desc, SoundGroup.MECHANICAL),
+    SOFT_TAP(R.string.sound_soft_tap, R.string.sound_soft_tap_desc, SoundGroup.MATERIALS),
+    BUBBLE(R.string.sound_bubble, R.string.sound_bubble_desc, SoundGroup.FUN),
+    WOOD(R.string.sound_wood, R.string.sound_wood_desc, SoundGroup.MATERIALS),
 
-    /** Made by [SoundSynth] (not None, not the phone's click). */
-    val synthesized: Boolean get() = this != NONE && this != SYSTEM
+    // Synthesized in phase 2 of #529, after the demos the owner approved (MaterialSounds, FunSounds).
+    STONE(R.string.sound_stone, R.string.sound_stone_desc, SoundGroup.MATERIALS),
+    GOLD(R.string.sound_gold, R.string.sound_gold_desc, SoundGroup.MATERIALS),
+    STEEL(R.string.sound_steel, R.string.sound_steel_desc, SoundGroup.MATERIALS),
+    CARDS(R.string.sound_cards, R.string.sound_cards_desc, SoundGroup.MATERIALS),
+    MAHJONG(R.string.sound_mahjong, R.string.sound_mahjong_desc, SoundGroup.MATERIALS),
+    PIXEL(R.string.sound_pixel, R.string.sound_pixel_desc, SoundGroup.FUN),
+    TOOTS(R.string.sound_toots, R.string.sound_toots_desc, SoundGroup.FUN),
+    BOOPS(R.string.sound_boops, R.string.sound_boops_desc, SoundGroup.FUN),
+    STEAM_TYPEWRITER(R.string.sound_steam_typewriter, R.string.sound_steam_typewriter_desc, SoundGroup.MECHANICAL),
 
-    /** Mechanical switches also sound when the key comes back up. */
-    val hasRelease: Boolean get() = this == CLICKY || this == TACTILE || this == LINEAR || this == THOCK
+    // The owner's recordings (#529, phase 2): packs in assets/sound_packs.
+    REAL_KEYBOARD(R.string.sound_real_keyboard, R.string.sound_real_keyboard_desc, SoundGroup.MECHANICAL, recorded = true),
+    REAL_TOOTS(R.string.sound_real_toots, R.string.sound_real_toots_desc, SoundGroup.FUN, recorded = true),
+    PIGGY(R.string.sound_piggy, R.string.sound_piggy_desc, SoundGroup.FUN, recorded = true),
+    COUGH(R.string.sound_cough, R.string.sound_cough_desc, SoundGroup.FUN, recorded = true),
+    ALIEN(R.string.sound_alien, R.string.sound_alien_desc, SoundGroup.VOICES, recorded = true),
+    SAY_LETTERS(R.string.sound_say_letters, R.string.sound_say_letters_desc, SoundGroup.VOICES, recorded = true),
+    HUMOR(R.string.sound_humor, R.string.sound_humor_desc, SoundGroup.VOICES, recorded = true, adult = true);
+
+    /** Made by [SoundSynth] (not None, not the phone's click, not a recording). */
+    val synthesized: Boolean get() = this != NONE && this != SYSTEM && !recorded
+
+    /** Played from a pack ([BuiltInPacks]): every profile but None and the phone's click. */
+    val packed: Boolean get() = synthesized || recorded
+
+    /** Mechanical switches also sound when the key comes back up; so does the recorded keyboard. */
+    val hasRelease: Boolean
+        get() = this == CLICKY || this == TACTILE || this == LINEAR || this == THOCK || this == REAL_KEYBOARD
 
     companion object {
         val DEFAULT = NONE
@@ -75,11 +123,32 @@ object SoundRules {
         return v * v
     }
 
-    /** A playback rate (pitch) for one press: 1 plus or minus [PITCH_SPREAD]. */
-    fun rate(random: Random): Float = 1f + (random.nextFloat() * 2f - 1f) * PITCH_SPREAD
+    /** A playback rate (pitch) for one press: 1 plus or minus [spread]. */
+    fun rate(random: Random, spread: Float = PITCH_SPREAD): Float = 1f + (random.nextFloat() * 2f - 1f) * spread
 
-    /** A loudness for one press: [GAIN_MIN] to 1. */
-    fun gain(random: Random): Float = GAIN_MIN + random.nextFloat() * (1f - GAIN_MIN)
+    /** A loudness for one press: [min] to 1. */
+    fun gain(random: Random, min: Float = GAIN_MIN): Float = min + random.nextFloat() * (1f - min)
+
+    /** How one press plays: take [take] of the sound, at playback [rate] and [volume] (0..1). */
+    data class Press(val take: Int, val rate: Float, val volume: Float)
+
+    /**
+     * One press of [sound] from [pack] at [volume] (the slider's, times any gain of the moment): a take other
+     * than the [last] one, at the pack's pitch and loudness spread, times the sound's and the pack's gain.
+     * For a built-in pack (gains 1, today's spreads) this is exactly how a profile's key played before #529.
+     */
+    fun press(random: Random, pack: SoundPack, sound: PackSound, last: Int, volume: Float): Press {
+        val take = variant(random, sound.files.size, last)
+        val v = volume * pack.gain * sound.gain * gain(random, pack.gainMin)
+        return Press(take, rate(random, pack.pitchSpread), v)
+    }
+
+    /**
+     * One press of a letter's own sound in a "say the letter" [pack] (#529) at [volume]: its single take, at
+     * the pack's pitch and loudness spread and its gain (the letter sound's gain is the click's, not the voice's).
+     */
+    fun letterPress(random: Random, pack: SoundPack, volume: Float): Press =
+        Press(0, rate(random, pack.pitchSpread), volume * pack.gain * gain(random, pack.gainMin))
 
     /** Which of [count] takes to play: any but the [last] one played, when there is a choice. */
     fun variant(random: Random, count: Int, last: Int): Int {

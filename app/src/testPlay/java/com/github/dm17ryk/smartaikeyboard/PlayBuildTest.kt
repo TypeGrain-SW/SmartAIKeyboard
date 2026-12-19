@@ -77,6 +77,14 @@ class PlayBuildTest {
     }
 
     @Test
+    fun `the Play build does not look for Obtainium`() {
+        // Only the full build stays out of Obtainium's way (#457); Play updates the Play build.
+        val queried = MergedManifest.queriedPackages()
+        assertTrue("no queries read from ${MergedManifest.file()}", "androidx.test.services" in queried)
+        assertEquals(emptyList<String>(), queried.filter { it.startsWith("dev.imranr.obtainium") })
+    }
+
+    @Test
     fun `Debug mode's code and the updaters are not in the build`() {
         val full = AppSources.roots.single { it.invariantSeparatorsPath.endsWith("src/full/java") }
         val names = full.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "Distribution.kt" }.flatMap { file ->

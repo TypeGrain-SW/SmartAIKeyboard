@@ -100,8 +100,6 @@ object RegressionSet {
         }
         val r = corrector.correct(case.typed, case.previous)
         val auto = r.autoCorrection
-        // As the strip fills its side slots: suggestions other than what Space commits and the typed word.
-        val shown = r.suggestions.map { it.text }.filter { it != r.typed && it != case.typed }.take(STRIP_ALTERNATIVES)
         val got = auto ?: "-"
         return when (case.action) {
             Action.FIX -> when {
@@ -109,13 +107,29 @@ object RegressionSet {
                 auto != null -> Result(case, Outcome.WRONG, got)
                 else -> Result(case, Outcome.LEFT, "-")
             }
-            Action.SUGGEST -> when {
-                auto != null -> Result(case, Outcome.WRONG, got)
-                shown.any { it.equals(case.target, ignoreCase = true) } -> Result(case, Outcome.SUGGESTED, "-")
-                else -> Result(case, Outcome.LEFT, "-")
-            }
+            Action.SUGGEST -> judgeSuggest(case, auto, r.suggestions.map { it.text }, r.typed)
             Action.KEEP -> if (auto == null) Result(case, Outcome.KEPT, "-") else Result(case, Outcome.WRONG, got)
             Action.MERGE -> error("handled above")
+        }
+    }
+
+    /**
+     * The suggestions the strip really shows: as it fills its side slots, the first [STRIP_ALTERNATIVES]
+     * suggestions other than what Space commits ([correctorTyped]) and the typed word ([typed]).
+     */
+    fun stripShown(suggestions: List<String>, correctorTyped: String, typed: String): List<String> =
+        suggestions.filter { it != correctorTyped && it != typed }.take(STRIP_ALTERNATIVES)
+
+    /**
+     * The outcome of a `suggest` case: SUGGESTED only when the target is among [stripShown]. A target
+     * that sits third in [suggestions] while the strip shows two is LEFT, though a top-3 count has it (#550).
+     */
+    fun judgeSuggest(case: Case, auto: String?, suggestions: List<String>, correctorTyped: String): Result {
+        val shown = stripShown(suggestions, correctorTyped, case.typed)
+        return when {
+            auto != null -> Result(case, Outcome.WRONG, auto)
+            shown.any { it.equals(case.target, ignoreCase = true) } -> Result(case, Outcome.SUGGESTED, "-")
+            else -> Result(case, Outcome.LEFT, "-")
         }
     }
 

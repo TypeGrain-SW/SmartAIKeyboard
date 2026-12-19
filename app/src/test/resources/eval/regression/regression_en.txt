@@ -14,13 +14,17 @@ en-basic-2 | - | teh | fix | the | pass | synthetic
 en-basic-3 | - | Hrllo | fix | Hello | pass | synthetic, capital kept
 en-misspell-1 | - | alot | fix | a lot | pass | #205
 en-lost-1 | a | fsr | fix | far | pass | #206
+en-lost-2 | i | wil | fix | will | pass | #110, a dictionary word with its last letter lost
 en-sound-1 | - | recieve | fix | receive | pass | synthetic
 en-sound-2 | - | seperate | fix | separate | pass | synthetic
 en-sound-3 | - | definately | fix | definitely | pass | synthetic
 en-sound-4 | - | occured | fix | occurred | pass | synthetic
+# --- offered, not put in
+en-far-1 | see | yon | suggest | you | pass | #571, a common word one far key off offered; not the two-edit name
 # --- clean and rare valid words stay as typed
 en-keep-1 | - | the | keep | - | pass | dictionary word
 en-keep-2 | - | form | keep | - | pass | dictionary word
+en-keep-3 | and | rim | keep | - | pass | #523, a known short word not completed on context alone
 en-rare-1 | - | accusingly | keep | - | pass | heldout_en
 en-rare-2 | - | activewear | keep | - | pass | heldout_en, a rare word split in two (#551)
 en-rare-3 | - | addendums | keep | - | pass | heldout_en

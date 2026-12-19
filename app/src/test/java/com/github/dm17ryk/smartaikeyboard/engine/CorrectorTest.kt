@@ -760,6 +760,109 @@ class CorrectorTest {
         assertEquals("USA", enAbbr.correct("usa", "to").autoCorrection)
     }
 
+    // ------------------------------------------------------------ a known short word typed as meant (#523)
+
+    @Test
+    fun `a known short word is not completed on context alone (#523)`() {
+        // "на сво" (debug log): "сво", a dictionary word, became "свой", read as the word with its last
+        // letter lost because "на свой" is far more likely. After "с" it stayed.
+        assertTrue(ru.isKnown("сво"))
+        for (previous in listOf("на", "с")) {
+            val r = ru.correct("сво", previous)
+            assertNull("$previous сво: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous сво", Corrector.Kept.KNOWN, r.kept)
+        }
+        // One rule for every language: "and rim" is not "and rima", "מה שתו" not "מה שתום".
+        for ((c, previous, typed) in listOf(Triple(en, "and", "rim"), Triple(he, "מה", "שתו"))) {
+            assertTrue(typed, c.isKnown(typed))
+            val r = c.correct(typed, previous)
+            assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous $typed", Corrector.Kept.KNOWN, r.kept)
+        }
+    }
+
+    @Test
+    fun `a known word out of place is still read as a longer word with its last letter lost (#523, #110)`() {
+        // "наша школ": the word before does not take a word in "ол" (the dictionary's "школ" is a
+        // genitive plural). "the wor": "wor" is no more at home after "the" than "word" is.
+        // "заключил пар": "пар" fits there, but "заключил" all but names "пари". Each is a dropped
+        // last letter, and each is put right as before.
+        assertEquals("школа", ru.correct("школ", "наша").autoCorrection)
+        assertEquals("word", en.correct("wor", "the").autoCorrection)
+        assertEquals("пари", ru.correct("пар", "заключил").autoCorrection)
+    }
+
+    @Test
+    fun `the user's own words may still complete a known short word (#523)`() {
+        // The user has written "на свой" before and never "на сво": their words, not the context alone, say so.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru")
+        repeat(3) { model.learnWord("на", "свой") }
+        c.personal = model
+        assertEquals("свой", c.correct("сво", "на").autoCorrection)
+        // Once they have written "на сво" as often, it stays.
+        repeat(3) { model.learnWord("на", "сво") }
+        assertNull(c.correct("сво", "на").autoCorrection)
+    }
+
+    @Test
+    fun `the user's own words complete a known short word however often both pairs were written (#523)`() {
+        // The pair bonus stops growing after some 40 uses: 100 times "на свой" and 50 times "на сво"
+        // score alike, but the user still writes the longer pair twice as often.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru")
+        repeat(100) { model.learnWord("на", "свой") }
+        repeat(50) { model.learnWord("на", "сво") }
+        c.personal = model
+        assertEquals("свой", c.correct("сво", "на").autoCorrection)
+    }
+
+    // ------------------------------------------------------------ a lost last letter (#110)
+
+    @Test
+    fun `a dictionary word with its last letter lost is read as the longer word in context (#110)`() {
+        // "теб", "понравилс" and "wil" are dictionary words (subtitle typos), and the longer word is
+        // among their most frequent completions, so it was never read as the word with its last
+        // letter lost: only a word the search found as a correction ("the wor" -> "word") was.
+        for ((c, words, meant) in listOf(
+            Triple(ru, "у теб", "тебя"), Triple(ru, "видеть теб", "тебя"),
+            Triple(ru, "тебе понравилс", "понравился"), Triple(en, "i wil", "will"),
+        )) {
+            val (previous, typed) = words.split(' ')
+            assertTrue(typed, c.isKnown(typed))
+            val r = c.correct(typed, previous)
+            assertEquals("$words: ${r.suggestions}", meant, r.autoCorrection)
+        }
+        // With no word before, a dictionary word stays as typed.
+        assertNull(ru.correct("теб").autoCorrection)
+    }
+
+    // ------------------------------------------------------------ a completion's untyped ending (#576)
+
+    @Test
+    fun `a letter never typed earns a completion no lead over the word of the typed length (#576)`() {
+        // Phone log 2026-12-18: "клпвиаьур" after "обычных" (genitive plural), the touches on п and
+        // ь leaning towards а and т. "клавиатур" (nine letters, as typed, and the genitive plural)
+        // and "клавиатуры" (a tenth letter never typed) read the nine keys at the same cost. The
+        // user writes "клавиатуры" often, and its ending, priced as a word still being typed, made
+        // it lead by more than autoMargin: it went in, and the user put back "клавиатур".
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { repeat(5) { learnWord(null, "клавиатуры") } }
+        val lean = Touch(-0.45f, 0f)
+        val touches = listOf(null, null, lean, null, null, null, lean, null, null)
+        val r = c.correct("клпвиаьур", "обычных", touches)
+        val longer = r.suggestions.first { it.text == "клавиатуры" }
+        val typedLength = r.suggestions.first { it.text == "клавиатур" }
+        assertEquals(r.suggestions.toString(), Corrector.Kind.COMPLETION, longer.kind)
+        assertEquals(r.suggestions.toString(), longer.cost, typedLength.cost, 1e-9)
+        assertTrue(r.suggestions.toString(), longer.score - typedLength.score > Corrector.Config().autoMargin)
+        assertEquals(r.suggestions.toString(), "клавиатур", r.autoCorrection)
+        // With no word before too: the typed length decides between the two.
+        assertEquals("клавиатур", c.correct("клпвиаьур", null, touches).autoCorrection)
+        // A form the word before clearly asks for still goes in: "на" takes the prepositional.
+        assertEquals("клавиатуре", c.correct("клпвиаьур", "на", touches).autoCorrection)
+    }
+
     // ------------------------------------------------------------ a name typed in lower case (#464)
 
     private val ruNames by lazy { TestData.corrector("ru", withNames = true) }
@@ -1064,6 +1167,15 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a typo in a hebrew word with a prefix the dictionary lacks with it is put right (#504)`() {
+        // The dictionary has "מרגרינה" but not "במרגרינה"; the typo had no candidate at all. More in HebrewPrefixTest.
+        val r = he.correct("במרגרינב", "השתמשה")
+        assertEquals(r.suggestions.toString(), "במרגרינה", r.autoCorrection)
+        assertEquals("במרגרינה", r.suggestions.first().text)
+        assertNull(he.correct("במרגרינה", "השתמשה").autoCorrection)
+    }
+
+    @Test
     fun `one edit is one letter typed for another, left out, added, or two swapped (#108)`() {
         assertTrue(Corrector.isOneEdit("hrllo", "hello"))
         assertTrue(Corrector.isOneEdit("fur", "four"))
@@ -1087,9 +1199,13 @@ class CorrectorTest {
 
     @Test
     fun `endings are joined with the letter written as at the end of a word`() {
-        assertEquals("מלך", Inflections.join("מלכ", ""))
-        assertEquals("מלכים", Inflections.join("מלך", "ים"))
-        assertEquals("хризантема", Inflections.join("хризантем", "а"))
+        val hebrew = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("he").finalForms)
+        assertEquals("מלך", hebrew.join("מלכ", ""))
+        assertEquals("מלכים", hebrew.join("מלך", "ים"))
+        val russian = Inflections(Lexicon.build(emptyMap()), LanguageRules.builtIn("ru").finalForms)
+        assertEquals("хризантема", russian.join("хризантем", "а"))
+        // A language without final forms joins its letters as they are.
+        assertEquals("מלכ", Inflections(Lexicon.build(emptyMap())).join("מלכ", ""))
     }
 
     // ------------------------------------------------------------ space errors

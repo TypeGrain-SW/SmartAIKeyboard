@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
+import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
@@ -157,6 +158,9 @@ class AutocorrectSession(
      * in, which an undo of its correction puts back (#381). [late]: it was finished while the corrector
      * loaded, and waits to be checked ([checkLate], #285). [spaceTouch]: where the space press after it
      * landed on the space bar, null when not known; kept for the merge (#304), which does not use it yet.
+     * [identifier]: it was glued to an identifier before it ("user_какты"), so it is never split (#190).
+     * [entryStart]: the words before it in its journal entry, when it ends one that holds more than it
+     * (the word after a split, #190): a split or merge of it takes that whole entry's place, so it keeps them.
      */
     private data class Previous(
         val typed: String,
@@ -164,7 +168,12 @@ class AutocorrectSession(
         val late: Late? = null,
         val asTyped: String = typed,
         val spaceTouch: Touch? = null,
+        val identifier: Boolean = false,
+        val entryStart: EntryStart? = null,
     )
+
+    /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
+    private data class EntryStart(val typed: String, val committed: String)
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
@@ -866,19 +875,36 @@ class AutocorrectSession(
         ))
         target.commit(out + trailing)
         lastFinished = Previous(typed, out, asTyped = asTyped)
+        // The word before, read again now that this one, kept as typed, shows it was two words (#190).
+        // Not when this word goes on as an identifier, a contraction or a hyphenated word.
+        val split = if (c != null && autoCorrectEnabled && auto == null && replaces == 0 && apostrophe == null && !identifier && !address &&
+            (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
         val late = if (correctable && c == null && !address) Late(context, touched, id, identifier) else null
-        if (correctable && late == null) {
+        if (split != null) {
+            // One entry for both words, in place of the word before's, as a merge's (#190); it keeps the
+            // words before that one in its entry, when an earlier split put it there.
+            onCommitted(CommittedWord(split.entry.typed + " " + typed, split.entry.committed + " " + out, corrected = true, touches = null,
+                replaces = 1, id = split.id))
+        } else if (correctable && late == null) {
             onCommitted(CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
                 heldBack = heldBack(c, result)))
         }
         // Undo puts back the word as the field held it, in the alphabets it was typed in (#381): "tеh"
         // with a Russian "е", checked as "teh", comes back as typed, never as a "teh" never there.
-        undo = if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null
-        // A word of an address is never merged with the words before it either.
+        // After a split, the word before as typed, and this word as it is (#190); with the rest of the
+        // entry before them as it is, so what is put back is what the journal then holds.
+        undo = when {
+            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
+            auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
+            else -> null
+        }
+        // A word of an address is never merged with the words before it either; nor the words of a split.
         val mergeable = trailing == " " && correctable && !address
-        previousWords = if (mergeable) (previousWords + Previous(typed, out, late, asTyped, spaceTouch)).takeLast(MAX_MERGED - 1) else emptyList()
+        val before = if (split != null) emptyList() else previousWords
+        val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry)
+        previousWords = if (mergeable) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
         if (next in ADDRESS_MARKS && trailing.isEmpty() && auto != null) correctedAtMark = CorrectedAtMark(typed, out, next, id)
         // The corrector came while the words before this one were being typed.
         if (c != null) checkLate(c)
@@ -1153,6 +1179,8 @@ class AutocorrectSession(
     private fun mergeAccidentalSpaces(c: Corrector, typed: String, asTyped: String, trailing: String, next: String): Boolean {
         for (n in previousWords.size downTo 1) { // the longest run first
             val parts = previousWords.takeLast(n)
+            // A word that ends a split's journal entry (#190) is not merged: the merge would take that whole entry's place.
+            if (parts.any { it.entryStart != null }) continue
             // The word being typed is still in the editor as composing text, right before the cursor, as
             // typed: in the alphabets it was typed in (#381), not yet the one it is checked in.
             val expected = parts.joinToString(" ") { it.committed } + " " + asTyped
@@ -1189,6 +1217,55 @@ class AutocorrectSession(
         }
         return false
     }
+
+    /**
+     * The word before the one just finished, a dictionary word put in as typed with one space after
+     * it, split in two now that the word after it ([out], typed as [typed], followed by [trailing])
+     * shows it was two words (#190): "атак" + "вообще" is "а так вообще" ([Corrector.splitBack]). The
+     * word before is read in the context of the word before it, as the corrector reads every word.
+     * Logged as `split_back` with the split's lead over the word, when it is made and when it leads
+     * but not by enough (`why`: "margin") or the user undid it in this field (`why`: "rejected").
+     * Returns what was split, or null when the text stays as it is.
+     */
+    private fun splitBefore(c: Corrector, typed: String, out: String, trailing: String): SplitDone? {
+        val p = previousWords.lastOrNull() ?: return null
+        // A word corrected on its own, or checked late, was already judged as it went in. A word glued to an
+        // identifier before it ("user_какты", "photos/какты") is a part of that identifier.
+        if (p.late != null || p.committed != p.typed || p.identifier) return null
+        val expected = p.committed + " " + out + trailing
+        val before = target.textBefore(CONTEXT_CHARS + expected.length)?.toString() ?: return null
+        if (!before.endsWith(expected)) return null
+        val start = before.length - expected.length
+        // "didn't he": "t" glued to an apostrophe is not a word of its own.
+        if (start > 0 && !endsWord(before[start - 1])) return null
+        val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
+        val s = c.splitBack(p.typed, context, out) ?: return null
+        // The journal entry the split takes the place of: the word before's, with the words before it there.
+        val earlier = p.entryStart
+        val entry = EntryStart(listOfNotNull(earlier?.typed, p.typed).joinToString(" "), listOfNotNull(earlier?.committed, s.split).joinToString(" "))
+        // The user undid this very split in this field (#410), the entry as the journal had it: the word stays.
+        val rejected = s.made && rejectedHere(entry.typed + " " + typed, entry.committed + " " + out)
+        fun log(made: Boolean, why: String?, id: Int?) = trace("split_back", listOf(
+            "typed" to p.typed, "split" to s.split, "next" to out, "context" to context, "lead" to s.lead,
+            "made" to made, "why" to why, "n" to id,
+        ))
+        if (!s.made || rejected) {
+            if (s.lead > 0) log(made = false, why = if (rejected) "rejected" else "margin", id = null)
+            return null
+        }
+        val id = takeWordId()
+        log(made = true, why = null, id = id)
+        target.deleteBefore(expected.length)
+        target.commit(s.split + " " + out + trailing)
+        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id)
+    }
+
+    /**
+     * A word split by [splitBefore]: the journal [entry] it ends (the words before it there, then the two it
+     * became); [restored], what an undo puts in that entry's place (the word as typed after the rest of
+     * the entry as it is); and the split's number.
+     */
+    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int)
 
     /**
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word
@@ -1249,11 +1326,11 @@ class AutocorrectSession(
         private const val IDENTIFIER_GLUE = "_@/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
         private const val CONTRACTION_END_MAX = 2
-        /** Hebrew geresh and gershayim: part of a word, like a letter. */
-        const val HEBREW_MARKS = "׳״"
+        /** Marks written inside a word in any known language (Hebrew geresh and gershayim): part of a word, like a letter. */
+        val WORD_MARKS: String = KnownLanguages.wordMarks
 
-        /** A mark inside a word: geresh, gershayim, or a combining mark (stress mark, dagesh). */
-        internal fun isMark(c: Char): Boolean = c in HEBREW_MARKS || Accents.isCombiningMark(c)
+        /** A mark inside a word: a [WORD_MARKS] mark (geresh, gershayim) or a combining mark (stress mark, dagesh). */
+        internal fun isMark(c: Char): Boolean = c in WORD_MARKS || Accents.isCombiningMark(c)
 
         /** A character that belongs to a word: a letter or a mark inside a word ([isMark]). */
         internal fun isWordChar(c: Char): Boolean = c.isLetter() || isMark(c)
@@ -1279,8 +1356,13 @@ class AutocorrectSession(
         private fun endsWord(c: Char): Boolean = !(c.isLetterOrDigit() || isMark(c) || c in APOSTROPHES)
         /** Punctuation that sticks to the word before it. */
         private val CLOSING_PUNCT = setOf(".", ",", "!", "?", ";", ":", "…")
+        /**
+         * Punctuation that ends a word as a word, so the word before it may be split by it (#190), as
+         * after a space: not a colon (an emoji code may follow), a hyphen or an apostrophe.
+         */
+        private val SPLIT_ENDS = setOf(".", ",", "!", "?", ";", "…")
         /** Closing marks that punctuation sticks to, like a letter: "(да) ." -> "(да)." */
-        private const val GLUE_AFTER = ")]}»\"'%" + HEBREW_MARKS
+        private val GLUE_AFTER = ")]}»\"'%" + WORD_MARKS
         private const val MAX_GLUED_SPACES = 2
         /** Punctuation that also starts a smiley (":)", ";)"), so a space typed before it stays. */
         private val SMILEY_START = setOf(":", ";")

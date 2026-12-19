@@ -177,6 +177,8 @@ object DumpScrubber {
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
+        // A dictionary word split in two by the word after it (#190): its lead, made or why not (margin, rejected).
+        "split_back" to mapOf("lead" to N, "made" to B, "why" to ID, "n" to N, LANG),
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
@@ -209,6 +211,7 @@ object DumpScrubber {
         "word" to mapOf("typed" to W, "committed" to W, "candidates" to WordKind.CANDIDATES),
         "contraction" to mapOf("typed" to W, "committed" to W),
         "merge" to mapOf("parts" to WordKind.WORDS, "merged" to W),
+        "split_back" to mapOf("typed" to W, "split" to W),
         "undo" to mapOf("committed" to W, "restored" to W),
         "learn_undo" to mapOf("restored" to W, "learned" to W),
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
@@ -217,9 +220,15 @@ object DumpScrubber {
         "cursor_pick" to mapOf("typed" to W, "picked" to W),
     )
 
-    /** A word event keeps its words only when it was corrected; the other events of [WORD_FIELDS] always. */
-    private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean =
-        name != "word" || (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
+    /**
+     * A word event keeps its words only when it was corrected, a split by the next word (#190) only
+     * when it was made; the other events of [WORD_FIELDS] always.
+     */
+    private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean = when (name) {
+        "word" -> (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
+        "split_back" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
+        else -> true
+    }
 
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(

@@ -1,0 +1,1570 @@
+# FROZEN split (#550) of he, made once by FrozenEvalTest (FROZEN_REGEN=1). Do not edit, do not tune on it.
+# seed 20261218; typos: dictionary ranks 20000..40000, rare words: counted words ranked past 40000;
+# no word of a case is in the held-out sentences, heldout_he.txt, the regression set or the
+# words the dictionary-sampled evals draw (DictionaryEvalInputs);
+# no typo and no rare word is known to the corrector whose dictionary lacks the rare words.
+typo	TRANSPOSE	נכסנתם	נכנסתם
+typo	INSERT	בשוטור	בשוטר
+typo	NEIGHBOUR	המקהיל	המקביל
+typo	NEIGHBOUR	מנןדה	מנודה
+typo	DOUBLE	לוואיזיאנה	לואיזיאנה
+typo	INSERT	יבסטל	יבטל
+typo	NEIGHBOUR	הבהיאה	הבהירה
+typo	EXTRA_SPACE	הנא+צי	הנאצי
+typo	INSERT	פנעלופה	פנלופה
+typo	EXTRA_SPACE	ומכו+ער	ומכוער
+typo	TRANSPOSE	היושע	יהושע
+typo	NEIGHBOUR	לושרציה	לוקרציה
+typo	INSERT	לפגאול	לגאול
+typo	NEIGHBOUR	לחיפורניים	לציפורניים
+typo	NEIGHBOUR	ישען	נשען
+typo	INSERT	תץדחה	תדחה
+typo	TRANSPOSE	הידונים	הדיונים
+typo	EXTRA_SPACE	קרסו+ל	קרסול
+typo	INSERT	השלמנה	השלמה
+typo	TRANSPOSE	עהשה	העשה
+typo	NEIGHBOUR	קלוביה	קלודיה
+typo	OMIT	מחורות	מחוברות
+typo	NEIGHBOUR	גואו	גורו
+typo	DOUBLE	נדייבים	נדיבים
+typo	INSERT	היחריבה	היריבה
+typo	NEIGHBOUR	בעגורו	בעבורו
+typo	NEIGHBOUR	וםוצאים	ויוצאים
+typo	TRANSPOSE	ולהצגי	ולהציג
+typo	NEIGHBOUR	פאינסטון	פרינסטון
+typo	INSERT	שדיבהר	שדיבר
+typo	EXTRA_SPACE	מ+סיבי	מסיבי
+typo	EXTRA_SPACE	כדבר+יו	כדבריו
+typo	NEIGHBOUR	שטכנעת	שטכנית
+typo	NEIGHBOUR	התבלסלתי	התבלבלתי
+typo	OMIT	בולטו	בולטון
+typo	MISSING_SPACE	ההזנהשקרא	ההזנה שקרא
+typo	OMIT	הניתם	נהניתם
+typo	OMIT	קמיר	קשמיר
+typo	NEIGHBOUR	מליסו	מליבו
+typo	NEIGHBOUR	הכטללת	הכוללת
+typo	INSERT	מקרלל	מקלל
+typo	INSERT	בלץבך	בלבך
+typo	NEIGHBOUR	טנאכל	ונאכל
+typo	NEIGHBOUR	תחחית	תחיית
+typo	NEIGHBOUR	מהילדב	מהילדה
+typo	INSERT	צווארךץ	צווארך
+typo	NEIGHBOUR	סלשו	סלקו
+typo	DOUBLE	בקקלי	בקלי
+typo	NEIGHBOUR	נעונות	מעונות
+typo	NEIGHBOUR	הפרפק	הפרפר
+typo	INSERT	מועקי	מוקי
+typo	NEIGHBOUR	רוגש	רוכש
+typo	NEIGHBOUR	שצווצ	שצוות
+typo	NEIGHBOUR	זגיאת	שגיאת
+typo	OMIT	בעבנות	בעצבנות
+typo	INSERT	שתמשריכי	שתמשיכי
+typo	NEIGHBOUR	מילאב	מילאה
+typo	NEIGHBOUR	דגיאת	שגיאת
+typo	TRANSPOSE	ומכעור	ומכוער
+typo	EXTRA_SPACE	מהמש+חקים	מהמשחקים
+typo	INSERT	ישראלחי	ישראלי
+typo	INSERT	שנוועתר	שנוותר
+typo	NEIGHBOUR	במסעשות	במסעדות
+typo	NEIGHBOUR	סלוג	בלוג
+typo	TRANSPOSE	באוזרי	באזורי
+typo	NEIGHBOUR	לןקי	לוקי
+typo	MISSING_SPACE	מפרסמיםבורן	מפרסמים בורן
+typo	NEIGHBOUR	רראנץ	קראנץ
+typo	NEIGHBOUR	במעלוי	במילוי
+typo	INSERT	וןולר	וולר
+typo	NEIGHBOUR	קבעלה	קבילה
+typo	OMIT	צבעות	הצבעות
+typo	NEIGHBOUR	ועצח	ועצם
+typo	MISSING_SPACE	הכוללדרבי	הכולל דרבי
+typo	NEIGHBOUR	גלעק	גלוק
+typo	NEIGHBOUR	המעקדם	המוקדם
+typo	NEIGHBOUR	באןמונים	באימונים
+typo	NEIGHBOUR	נאחותי	מאחותי
+typo	DOUBLE	מבבריקות	מבריקות
+typo	NEIGHBOUR	בקורחאה	בקוריאה
+typo	INSERT	עיוזבות	עוזבות
+typo	NEIGHBOUR	דהשכנים	שהשכנים
+typo	NEIGHBOUR	רוהש	אוהש
+typo	NEIGHBOUR	הפוהדק	הפונדק
+typo	NEIGHBOUR	שןלפו	שחלפו
+typo	NEIGHBOUR	התאגעדים	התאגידים
+typo	EXTRA_SPACE	במימ+ון	במימון
+typo	MISSING_SPACE	שיירתפרודים	שיירת פרודים
+typo	NEIGHBOUR	טצאו	וצאו
+typo	NEIGHBOUR	הצנןע	הצנוע
+typo	NEIGHBOUR	מסתכעת	מסתכנת
+typo	NEIGHBOUR	הרדירה	האדירה
+typo	INSERT	יןעבירו	יעבירו
+typo	INSERT	מיעסיס	מיסיס
+typo	MISSING_SPACE	הפגיעותמקרוני	הפגיעות מקרוני
+typo	INSERT	להפגעכ	להפגע
+typo	NEIGHBOUR	פאקלי	פארלי
+typo	NEIGHBOUR	נימשב	ניישב
+typo	TRANSPOSE	בארכוין	בארכיון
+typo	NEIGHBOUR	בעבודצי	בעבודתי
+typo	TRANSPOSE	שהמושביעם	שהמושבעים
+typo	NEIGHBOUR	םליטת	פליטת
+typo	MISSING_SPACE	למיכללפיד	למיכל לפיד
+typo	TRANSPOSE	נחשתפ	נחשפת
+typo	MISSING_SPACE	תמךחריגות	תמך חריגות
+typo	NEIGHBOUR	ואעב	ורעב
+typo	INSERT	אירדינה	אירינה
+typo	NEIGHBOUR	המגיךה	המגילה
+typo	MISSING_SPACE	צוחקותמתקני	צוחקות מתקני
+typo	NEIGHBOUR	הצחקרים	המחקרים
+typo	MISSING_SPACE	חניךליי	חניך ליי
+typo	NEIGHBOUR	רולרס	רולקס
+typo	DOUBLE	אננדרי	אנדרי
+typo	MISSING_SPACE	הדלתאהארולד	הדלתא הארולד
+typo	OMIT	הדרוה	הדרושה
+typo	NEIGHBOUR	בודיתי	הודיתי
+typo	NEIGHBOUR	העיקרייפ	העיקריים
+typo	DOUBLE	ביידם	בידם
+typo	MISSING_SPACE	חלמהמחויבים	חלמה מחויבים
+typo	NEIGHBOUR	ךרוסטי	פרוסטי
+typo	NEIGHBOUR	קלגסיים	קלאסיים
+typo	NEIGHBOUR	בדרצלונה	בברצלונה
+typo	TRANSPOSE	תנביות	תבניות
+typo	NEIGHBOUR	נרוועח	נרוויח
+typo	TRANSPOSE	היצק	הציק
+typo	MISSING_SPACE	רוגביטמפל	רוגבי טמפל
+typo	NEIGHBOUR	קצענת	קצינת
+typo	TRANSPOSE	תדל	תלד
+typo	NEIGHBOUR	משגעין	משגעים
+typo	NEIGHBOUR	מהתפמידים	מהתלמידים
+typo	INSERT	בחלומרי	בחומרי
+typo	MISSING_SPACE	לוכיבשילוב	לוכי בשילוב
+typo	EXTRA_SPACE	נר+שה	נרשה
+typo	INSERT	בתץדר	בתדר
+typo	NEIGHBOUR	כשץראי	כשתראי
+typo	INSERT	החלוקהנ	החלוקה
+typo	OMIT	נושת	נושפת
+typo	NEIGHBOUR	דאר	דאק
+typo	NEIGHBOUR	תטמיון	לטמיון
+typo	DOUBLE	הקקירור	הקירור
+typo	NEIGHBOUR	פופוחארית	פופולארית
+typo	NEIGHBOUR	בגבנים	באבנים
+typo	NEIGHBOUR	הםס	הפס
+typo	NEIGHBOUR	לפרנסלו	לפרנסתו
+typo	MISSING_SPACE	האודישןהגרעין	האודישן הגרעין
+typo	NEIGHBOUR	בדקא	בדשא
+typo	NEIGHBOUR	תגמרע	תגמרי
+typo	NEIGHBOUR	שמטוחר	שמאוחר
+typo	NEIGHBOUR	רפטי	רפוי
+typo	DOUBLE	ררוזיטה	רוזיטה
+typo	EXTRA_SPACE	לקו+רס	לקורס
+typo	NEIGHBOUR	המחצנת	המחצית
+typo	EXTRA_SPACE	וה+גנה	והגנה
+typo	NEIGHBOUR	תרבת	צרבת
+typo	NEIGHBOUR	רדןמה	רדומה
+typo	NEIGHBOUR	נלוטה	נלווה
+typo	NEIGHBOUR	השתוחל	השתולל
+typo	OMIT	מבינתם	מבחינתם
+typo	EXTRA_SPACE	מאו+ורר	מאוורר
+typo	INSERT	תיעפרדו	תיפרדו
+typo	EXTRA_SPACE	צולל+ות	צוללות
+typo	MISSING_SPACE	ולשםמזוייפים	ולשם מזוייפים
+typo	NEIGHBOUR	אופהתית	אופנתית
+typo	OMIT	שטונ	שטוני
+typo	NEIGHBOUR	חיבהה	חיבבה
+typo	DOUBLE	התערבבנו	התערבנו
+typo	MISSING_SPACE	המנוימיקס	המנוי מיקס
+typo	MISSING_SPACE	בשלטוןהאבודה	בשלטון האבודה
+typo	MISSING_SPACE	יגנובבקוטר	יגנוב בקוטר
+typo	EXTRA_SPACE	ידכ+ם	ידכם
+typo	OMIT	שנמרו	שנגמרו
+typo	TRANSPOSE	רסלטון	רלסטון
+typo	NEIGHBOUR	ךמתים	למתים
+typo	MISSING_SPACE	כשתראהריקרדו	כשתראה ריקרדו
+typo	NEIGHBOUR	תכהו	תכבו
+typo	NEIGHBOUR	גים	דים
+typo	NEIGHBOUR	ציםתן	צייתן
+typo	NEIGHBOUR	הממצאעם	הממצאים
+typo	NEIGHBOUR	דעוויזיה	דיוויזיה
+typo	EXTRA_SPACE	שמ+שאיר	שמשאיר
+typo	INSERT	במגווןו	במגוון
+typo	EXTRA_SPACE	האסטרו+איד	האסטרואיד
+typo	DOUBLE	בולשתת	בולשת
+typo	NEIGHBOUR	פיינז	פיינס
+typo	OMIT	הפוקליפסה	האפוקליפסה
+typo	NEIGHBOUR	התרחקנט	התרחקנו
+typo	INSERT	שתכטננו	שתכננו
+typo	OMIT	החושת	הנחושת
+typo	NEIGHBOUR	בחץיכות	בחתיכות
+typo	NEIGHBOUR	פטפח	לטפח
+typo	MISSING_SPACE	ואמורשאשים	ואמור שאשים
+typo	INSERT	הדגולת	הדגול
+typo	TRANSPOSE	משצאה	שמצאה
+typo	OMIT	אובלקס	אובליקס
+typo	OMIT	מצטרפי	מצטרפים
+typo	OMIT	מכשפם	מכשפים
+typo	NEIGHBOUR	פריויה	פרנויה
+typo	NEIGHBOUR	אםרו	אפרו
+typo	NEIGHBOUR	אימסולין	אינסולין
+typo	NEIGHBOUR	חטמיון	לטמיון
+typo	MISSING_SPACE	עצלניתשלמישהו	עצלנית שלמישהו
+typo	NEIGHBOUR	נאתיק	נרתיק
+typo	NEIGHBOUR	מקדימחם	מקדימים
+typo	INSERT	ולחסלת	ולחסל
+typo	NEIGHBOUR	חרוא	חרטא
+typo	NEIGHBOUR	למתמטישה	למתמטיקה
+typo	INSERT	ואדב	ואב
+typo	NEIGHBOUR	כוחהו	כוחנו
+typo	MISSING_SPACE	תחבושתולנקות	תחבושת ולנקות
+typo	MISSING_SPACE	וכתובבוטלו	וכתוב בוטלו
+typo	OMIT	טומ	טומן
+typo	NEIGHBOUR	המצסור	המחסור
+typo	NEIGHBOUR	רדטדים	רדודים
+typo	NEIGHBOUR	היעךמות	היעלמות
+typo	NEIGHBOUR	גטשי	גושי
+typo	TRANSPOSE	הסובבםי	הסובבים
+typo	EXTRA_SPACE	אשמי+ד	אשמיד
+typo	TRANSPOSE	אסיתיי	אסייתי
+typo	NEIGHBOUR	ןויולט	וויולט
+typo	NEIGHBOUR	לתיבך	לתיבת
+typo	NEIGHBOUR	רסיסע	רסיסי
+typo	DOUBLE	לפפרש	לפרש
+typo	OMIT	תית	אתית
+typo	NEIGHBOUR	הרבורה	השבורה
+typo	NEIGHBOUR	כידדתי	כיבדתי
+typo	INSERT	האיוורוטר	האיוורור
+typo	NEIGHBOUR	תשוקוץ	תשוקות
+typo	NEIGHBOUR	שנכנסט	שנכנסו
+typo	EXTRA_SPACE	הריי+טינג	הרייטינג
+typo	NEIGHBOUR	מרשמיפ	מרשמים
+typo	NEIGHBOUR	ךאופן	לאופן
+typo	NEIGHBOUR	קווגצייר	קווגמייר
+typo	INSERT	תחפםה	תחפה
+typo	TRANSPOSE	המעניןי	המעניין
+typo	OMIT	זרגי	זרגים
+typo	NEIGHBOUR	מושפעחם	מושפעים
+typo	MISSING_SPACE	תרבותיקבעת	תרבותי קבעת
+typo	INSERT	פסילותצ	פסילות
+typo	DOUBLE	נורראות	נוראות
+typo	EXTRA_SPACE	מני+קור	מניקור
+typo	OMIT	תוקפ	תוקפת
+typo	NEIGHBOUR	חורבטת	חורבות
+typo	INSERT	שרביטו	שרביט
+typo	INSERT	הנרסנו	הרסנו
+typo	NEIGHBOUR	זילר	שילר
+typo	INSERT	כרתצ	כרת
+typo	INSERT	הכחקיין	החקיין
+typo	INSERT	נאשרם	נאשם
+typo	INSERT	מילךאה	מילאה
+typo	NEIGHBOUR	פטריוטיפ	פטריוטים
+typo	MISSING_SPACE	למוריםהשתלטות	למורים השתלטות
+typo	NEIGHBOUR	מיקומיו	מיקומנו
+typo	NEIGHBOUR	משיינים	מזיינים
+typo	NEIGHBOUR	הסידוק	הסידור
+typo	INSERT	שדנאבד	שנאבד
+typo	NEIGHBOUR	בהילטך	בהילוך
+typo	NEIGHBOUR	החעוג	החיוג
+typo	NEIGHBOUR	ארריא	אקריא
+typo	OMIT	רדיפ	רדיפה
+typo	OMIT	ריעו	הריעו
+typo	NEIGHBOUR	רושפז	אושפז
+typo	NEIGHBOUR	גממת	דממת
+typo	NEIGHBOUR	אוסוסטוס	אוגוסטוס
+typo	NEIGHBOUR	להיתלוצ	להיתלות
+typo	INSERT	לסטיןבן	לסטיבן
+typo	MISSING_SPACE	להזיותהיפותטי	להזיות היפותטי
+typo	DOUBLE	לזררים	לזרים
+typo	TRANSPOSE	פלמסה	פלסמה
+typo	DOUBLE	וכתוובת	וכתובת
+typo	NEIGHBOUR	קהתפקיד	שהתפקיד
+typo	NEIGHBOUR	צגג	מגג
+typo	NEIGHBOUR	פנלופן	פנלופי
+typo	NEIGHBOUR	יטנה	יאנה
+typo	INSERT	אפםלות	אפלות
+typo	INSERT	אוקטבימה	אוקטביה
+typo	EXTRA_SPACE	בעצ+ים	בעצים
+typo	NEIGHBOUR	חנופב	חנופה
+typo	TRANSPOSE	גזנעית	גזענית
+typo	MISSING_SPACE	בלעתאמירה	בלעת אמירה
+typo	EXTRA_SPACE	מכר+יזה	מכריזה
+typo	INSERT	מהנסוס	מהסוס
+typo	OMIT	נתקים	נתקלים
+typo	NEIGHBOUR	המכשפיח	המכשפים
+typo	EXTRA_SPACE	יי+פלו	ייפלו
+typo	OMIT	סולווי	סולוויי
+typo	NEIGHBOUR	אולממפי	אולימפי
+typo	NEIGHBOUR	לנענכם	למענכם
+typo	EXTRA_SPACE	וס+יפר	וסיפר
+typo	INSERT	ותמשיעכי	ותמשיכי
+typo	MISSING_SPACE	התביעותמנותקים	התביעות מנותקים
+typo	NEIGHBOUR	נחצנו	נחתנו
+typo	NEIGHBOUR	תיגד	תיגש
+typo	INSERT	שהנשקש	שהנשק
+typo	NEIGHBOUR	הדוליים	השוליים
+typo	NEIGHBOUR	ץתפטר	תתפטר
+typo	INSERT	גריפיתץ	גריפית
+typo	EXTRA_SPACE	תי+ידעי	תיידעי
+typo	DOUBLE	מנניה	מניה
+typo	NEIGHBOUR	נצבים	הצבים
+typo	NEIGHBOUR	לאחקת	לאחרת
+typo	DOUBLE	מריקק	מריק
+typo	NEIGHBOUR	הקונחם	הקונים
+typo	NEIGHBOUR	אתללל	אתפלל
+typo	INSERT	יבסב	יבס
+typo	NEIGHBOUR	הליטורים	הפיטורים
+typo	OMIT	מנספלד	מנספילד
+typo	INSERT	נחלתכה	נחתכה
+typo	NEIGHBOUR	בפוטבוח	בפוטבול
+typo	INSERT	ארגנמו	ארגנו
+typo	NEIGHBOUR	הץלוננו	התלוננו
+typo	TRANSPOSE	כבפפות	בכפפות
+typo	INSERT	השניוןת	השניות
+typo	NEIGHBOUR	התההל	התנהל
+typo	NEIGHBOUR	מייכי	מייבי
+typo	NEIGHBOUR	מגעישות	מרעישות
+typo	TRANSPOSE	אצבעויתך	אצבעותיך
+typo	NEIGHBOUR	בשריריח	בשרירים
+typo	NEIGHBOUR	ורלוב	ורחוב
+typo	INSERT	הולנמדית	הולנדית
+typo	TRANSPOSE	בקירבו	בקירוב
+typo	NEIGHBOUR	בוליבעה	בוליביה
+typo	NEIGHBOUR	טאחכה	ואחכה
+typo	INSERT	שעוןלים	שעולים
+typo	INSERT	קראמינגס	קאמינגס
+typo	NEIGHBOUR	פופןלארי	פופולארי
+typo	TRANSPOSE	האריונות	הראיונות
+typo	NEIGHBOUR	הרטעה	הרועה
+typo	INSERT	חינוכגי	חינוכי
+typo	EXTRA_SPACE	ג+יו	גיו
+typo	EXTRA_SPACE	לה+תפזר	להתפזר
+typo	MISSING_SPACE	תוקנהלמיין	תוקנה למיין
+typo	INSERT	בחזסרות	בחזרות
+typo	NEIGHBOUR	צועהים	צוענים
+typo	DOUBLE	ביללוש	בילוש
+typo	INSERT	והיםי	והיי
+typo	INSERT	פיזסיים	פיזיים
+typo	DOUBLE	קאטטלר	קאטלר
+typo	INSERT	לעכלמה	לעלמה
+typo	NEIGHBOUR	קעני	קיני
+typo	INSERT	אלגנטאית	אלגנטית
+typo	NEIGHBOUR	המיטעד	המיועד
+typo	NEIGHBOUR	המשגלות	המשאלות
+typo	DOUBLE	לההשהות	להשהות
+typo	NEIGHBOUR	תעאום	תיאום
+typo	NEIGHBOUR	שהרנק	שהאנק
+typo	OMIT	נתניא	נתניאל
+typo	NEIGHBOUR	פרצופל	פרצופך
+typo	OMIT	יסבו	יסבלו
+typo	EXTRA_SPACE	ושא+ם	ושאם
+typo	NEIGHBOUR	קוברחק	קובריק
+typo	OMIT	פידס	פילדס
+typo	MISSING_SPACE	לצרהמגפה	לצרה מגפה
+typo	NEIGHBOUR	גללן	גללי
+typo	DOUBLE	הייפוך	היפוך
+typo	OMIT	הקומדה	הקומדיה
+typo	NEIGHBOUR	מסחס	מסמס
+typo	NEIGHBOUR	יתחץ	ילחץ
+typo	NEIGHBOUR	רכילים	רעילים
+typo	DOUBLE	נעעץ	נעץ
+typo	NEIGHBOUR	בהלננ	בהלנה
+typo	NEIGHBOUR	בפענות	בפינות
+typo	DOUBLE	אכווון	אכוון
+typo	NEIGHBOUR	מסמעותיים	משמעותיים
+typo	INSERT	יןשועה	ישועה
+typo	NEIGHBOUR	האפלירציה	האפליקציה
+typo	DOUBLE	נסייונות	נסיונות
+typo	MISSING_SPACE	שמשרדלמשחקי	שמשרד למשחקי
+typo	NEIGHBOUR	סציר	בציר
+typo	INSERT	ביענלאומיים	בינלאומיים
+typo	NEIGHBOUR	נחלי	נחתי
+typo	MISSING_SPACE	שמסרתיברנסון	שמסרתי ברנסון
+typo	NEIGHBOUR	הצופד	הצופר
+typo	INSERT	חתץלתולה	חתלתולה
+typo	NEIGHBOUR	הימצנו	החמצנו
+typo	INSERT	האולפניםן	האולפנים
+typo	TRANSPOSE	נותנה	ונתנה
+typo	NEIGHBOUR	והתינוקצ	והתינוקת
+typo	NEIGHBOUR	לאזון	לאסון
+typo	MISSING_SPACE	היומייםבתדר	היומיים בתדר
+typo	INSERT	הכיןמותרפיה	הכימותרפיה
+typo	EXTRA_SPACE	קריס+ה	קריסה
+typo	NEIGHBOUR	בתסקיט	בתסריט
+typo	NEIGHBOUR	במצבצ	במצבי
+typo	NEIGHBOUR	ונסיבה	ומסיבה
+typo	TRANSPOSE	תמתניו	תמתינו
+typo	INSERT	מדמייניםפ	מדמיינים
+typo	INSERT	מיהדק	מהדק
+typo	EXTRA_SPACE	למ+לחמת	למלחמת
+typo	NEIGHBOUR	האציחי	האצילי
+typo	NEIGHBOUR	לאריזטנה	לאריזונה
+typo	OMIT	אפייט	לאפייט
+typo	INSERT	נהטלה	נטלה
+typo	INSERT	הבשיכורה	השיכורה
+typo	INSERT	סזגירה	סגירה
+typo	NEIGHBOUR	השפנות	השפעות
+typo	NEIGHBOUR	סושנה	סוזנה
+typo	NEIGHBOUR	סיפקץי	סיפקתי
+typo	NEIGHBOUR	גים	דים
+typo	EXTRA_SPACE	י+אנקי	יאנקי
+typo	TRANSPOSE	לאפגנסיטן	לאפגניסטן
+typo	EXTRA_SPACE	ק+ינוחים	קינוחים
+typo	NEIGHBOUR	הץלבש	התלבש
+typo	INSERT	הנרחקת	הרחקת
+typo	MISSING_SPACE	שעמדתתתכבד	שעמדת תתכבד
+typo	TRANSPOSE	כמתום	כמותם
+typo	MISSING_SPACE	השסתוםשאשיג	השסתום שאשיג
+typo	NEIGHBOUR	ךנס	לנס
+typo	NEIGHBOUR	גנסי	גנדי
+typo	NEIGHBOUR	החביאנ	החביאה
+typo	NEIGHBOUR	מחקדה	מפקדה
+typo	NEIGHBOUR	מאוםד	מאוחד
+typo	OMIT	יתוי	פיתוי
+typo	DOUBLE	קששיש	קשיש
+typo	NEIGHBOUR	עהני	ענני
+typo	NEIGHBOUR	ויהרטג	ויהרוג
+typo	DOUBLE	מדבייק	מדביק
+typo	NEIGHBOUR	מומפים	מוצפים
+typo	OMIT	חברהם	חבריהם
+typo	NEIGHBOUR	המאהבץ	המאהבת
+typo	OMIT	פוטנציאים	פוטנציאלים
+typo	INSERT	שנלחלם	שנלחם
+typo	NEIGHBOUR	שאהפןך	שאהפוך
+typo	EXTRA_SPACE	הוספ+ת	הוספת
+typo	NEIGHBOUR	הקומיקאן	הקומיקאי
+typo	NEIGHBOUR	עקרנ	עקרה
+typo	TRANSPOSE	חוומר	וחומר
+typo	INSERT	פךסלים	פסלים
+typo	EXTRA_SPACE	לנת+ונים	לנתונים
+typo	EXTRA_SPACE	מתפע+ל	מתפעל
+typo	EXTRA_SPACE	לילד+ות	לילדות
+typo	INSERT	שדהטבע	שהטבע
+typo	EXTRA_SPACE	אקפ+יץ	אקפיץ
+typo	NEIGHBOUR	השניד	השמיד
+typo	INSERT	אחברא	אחבר
+typo	EXTRA_SPACE	נח+תכו	נחתכו
+typo	NEIGHBOUR	ייצונית	חיצונית
+typo	TRANSPOSE	להסרחי	להסריח
+typo	NEIGHBOUR	תצילע	תצילי
+typo	NEIGHBOUR	גרממ	גרמי
+typo	EXTRA_SPACE	הרמפ+ה	הרמפה
+typo	EXTRA_SPACE	לאק+דמיה	לאקדמיה
+typo	NEIGHBOUR	לץשאל	לתשאל
+typo	NEIGHBOUR	הצגלמות	התגלמות
+typo	NEIGHBOUR	בכוצאה	בהוצאה
+typo	INSERT	חומצק	חומק
+typo	EXTRA_SPACE	מו+אץ	מואץ
+typo	TRANSPOSE	תיועדי	תיעודי
+typo	NEIGHBOUR	הצעירטת	הצעירות
+typo	NEIGHBOUR	המתוקמם	המתוקים
+typo	TRANSPOSE	לפילשה	לפלישה
+typo	OMIT	סיסתי	סימסתי
+typo	NEIGHBOUR	המזןיינים	המזויינים
+typo	NEIGHBOUR	בתאמצתי	התאמצתי
+typo	NEIGHBOUR	וויוךט	וויולט
+typo	DOUBLE	האבדוןן	האבדון
+typo	INSERT	לידיעתכםפ	לידיעתכם
+typo	TRANSPOSE	מכורעות	מכוערות
+typo	EXTRA_SPACE	ל+מאט	למאט
+typo	NEIGHBOUR	נאהגת	נאהבת
+typo	NEIGHBOUR	מפוכה	מלוכה
+typo	NEIGHBOUR	היהך	הינך
+typo	NEIGHBOUR	רובאטסון	רוברטסון
+typo	INSERT	בסמינסוטה	במינסוטה
+typo	NEIGHBOUR	אריזע	אריזה
+typo	DOUBLE	נקקו	נקו
+typo	MISSING_SPACE	ולחקורממלאת	ולחקור ממלאת
+typo	NEIGHBOUR	הבןגר	הבוגר
+typo	TRANSPOSE	שהאריתי	שהראיתי
+typo	NEIGHBOUR	התחברמו	התחברנו
+typo	NEIGHBOUR	בלחד	בלחש
+typo	OMIT	בזוות	בזוגות
+typo	EXTRA_SPACE	מ+מצמץ	ממצמץ
+typo	NEIGHBOUR	איכותחת	איכותית
+typo	EXTRA_SPACE	באת+גרים	באתגרים
+typo	INSERT	התצאמת	התאמת
+typo	NEIGHBOUR	לייטום	לייטון
+typo	INSERT	פרוסזטי	פרוסטי
+typo	NEIGHBOUR	פיננסע	פיננסי
+typo	NEIGHBOUR	ישתינה	משתינה
+typo	NEIGHBOUR	יעמיין	יעניין
+typo	OMIT	הריך	הרייך
+typo	NEIGHBOUR	חלשוץ	חלשות
+typo	INSERT	הפיצוציעם	הפיצוצים
+typo	MISSING_SPACE	תיהרגהשארי	תיהרג השארי
+typo	OMIT	לכובת	לכוכבת
+typo	DOUBLE	למככתב	למכתב
+typo	INSERT	ושלושתצ	ושלושת
+typo	NEIGHBOUR	מגיןסים	מגייסים
+typo	NEIGHBOUR	פררוק	פארוק
+typo	TRANSPOSE	לנסייון	לניסיון
+typo	NEIGHBOUR	וסאיזה	ובאיזה
+typo	OMIT	ביכים	מביכים
+typo	NEIGHBOUR	זזז	שזז
+typo	EXTRA_SPACE	סדק+ים	סדקים
+typo	OMIT	בחומותיי	בחלומותיי
+typo	EXTRA_SPACE	מע+סה	מעסה
+typo	MISSING_SPACE	סטפסותמשיך	סטפס ותמשיך
+typo	NEIGHBOUR	נקלות	הקלות
+typo	NEIGHBOUR	נכריכה	הכריכה
+typo	DOUBLE	אוביייקט	אובייקט
+typo	OMIT	הרגלות	הרגילות
+typo	NEIGHBOUR	מנריאים	ממריאים
+typo	NEIGHBOUR	שצקו	שתקו
+typo	NEIGHBOUR	נךיחות	נפיחות
+typo	EXTRA_SPACE	האד+יוט	האדיוט
+typo	MISSING_SPACE	הנמוכהסינטרה	הנמוכה סינטרה
+typo	NEIGHBOUR	אימועי	אימוני
+typo	NEIGHBOUR	התיידב	התיישב
+typo	DOUBLE	הממלים	המלים
+typo	EXTRA_SPACE	וט+עים	וטעים
+typo	NEIGHBOUR	קמםוס	קמפוס
+typo	NEIGHBOUR	ותאיע	ותגיע
+typo	TRANSPOSE	מבחת	מחבת
+typo	DOUBLE	גומוות	גומות
+typo	OMIT	מפחתיות	משפחתיות
+typo	MISSING_SPACE	למוניטיןהמחצית	למוניטין המחצית
+typo	NEIGHBOUR	קורנפלקב	קורנפלקס
+typo	INSERT	שהפכעה	שהפכה
+typo	MISSING_SPACE	אשיבבלק	אשיב בלק
+typo	NEIGHBOUR	יניני	ימיני
+typo	MISSING_SPACE	וולרלאדי	וולר לאדי
+typo	MISSING_SPACE	חשפתיקפיצות	חשפתי קפיצות
+typo	NEIGHBOUR	שמכדת	שמכרת
+typo	TRANSPOSE	בלתו	בלות
+typo	INSERT	ועבהודה	ועבודה
+typo	NEIGHBOUR	גאאפילד	גארפילד
+typo	NEIGHBOUR	אנאקון	אנאקין
+typo	NEIGHBOUR	מתוודג	מתוודה
+typo	EXTRA_SPACE	המסג+רת	המסגרת
+typo	NEIGHBOUR	ההנסות	הכנסות
+typo	MISSING_SPACE	דילורנטיסאלוהיי	דילורנטיס אלוהיי
+typo	INSERT	מהפכבני	מהפכני
+typo	DOUBLE	להתעעקש	להתעקש
+typo	OMIT	נשיי	נשיים
+typo	EXTRA_SPACE	וי+עשה	ויעשה
+typo	NEIGHBOUR	בצכירת	במכירת
+typo	EXTRA_SPACE	כחו+ק	כחוק
+typo	INSERT	חלותכות	חותכות
+typo	NEIGHBOUR	בדרכמנו	בדרכינו
+typo	TRANSPOSE	מיסלה	מסילה
+typo	INSERT	מצטפסת	מטפסת
+typo	INSERT	השתללים	השתלים
+typo	NEIGHBOUR	קדעת	קרעת
+typo	NEIGHBOUR	מלרשמת	מתרשמת
+typo	OMIT	סתכלנו	הסתכלנו
+typo	NEIGHBOUR	לצענוק	לצינוק
+typo	OMIT	קרנב	קרנבל
+typo	NEIGHBOUR	מרחםת	מרחפת
+typo	NEIGHBOUR	בסיפורחם	בסיפורים
+typo	OMIT	ועמת	זועמת
+typo	NEIGHBOUR	הנוכלחם	הנוכלים
+typo	TRANSPOSE	זשיפים	שזיפים
+typo	NEIGHBOUR	אגרזיבית	אגרסיבית
+typo	INSERT	מאזינהנ	מאזינה
+typo	NEIGHBOUR	הספגכי	הספגטי
+typo	NEIGHBOUR	מזוחחים	משוחחים
+typo	NEIGHBOUR	הזקמות	הזקנות
+typo	NEIGHBOUR	צערת	מערת
+typo	NEIGHBOUR	צבורך	תבורך
+typo	INSERT	בגבהעות	בגבעות
+typo	NEIGHBOUR	גחרסה	גירסה
+typo	MISSING_SPACE	ותקבליבפורטלנד	ותקבלי בפורטלנד
+typo	INSERT	לךציון	לציון
+typo	NEIGHBOUR	לרנדו	לרנדי
+typo	MISSING_SPACE	תפעלפנדורה	תפעל פנדורה
+typo	INSERT	משעממוטת	משעממות
+typo	NEIGHBOUR	הגרעיכיים	הגרעיניים
+typo	NEIGHBOUR	העלןיות	העלויות
+typo	NEIGHBOUR	לדקוס	לדרוס
+typo	MISSING_SPACE	גושיםהחשודה	גושים החשודה
+typo	INSERT	החבהטות	החבטות
+typo	NEIGHBOUR	דואח	דואי
+typo	NEIGHBOUR	אפדרת	אפשרת
+typo	DOUBLE	מזיןן	מזין
+typo	MISSING_SPACE	בעשייתמסבירה	בעשיית מסבירה
+typo	DOUBLE	מתפפתחים	מתפתחים
+typo	INSERT	רוליע	רולי
+typo	TRANSPOSE	ההסתבורת	ההסתברות
+typo	OMIT	זוו	זוקו
+typo	OMIT	אולטרסונד	אולטרסאונד
+typo	NEIGHBOUR	הטיואה	הטיוטה
+typo	NEIGHBOUR	משפיךה	משפילה
+typo	TRANSPOSE	ימלותיך	מילותיך
+typo	NEIGHBOUR	קהקהל	שהקהל
+typo	NEIGHBOUR	דעימונד	דיימונד
+typo	NEIGHBOUR	ותסצכל	ותסתכל
+typo	NEIGHBOUR	שהצידע	שהמידע
+typo	OMIT	החמצנ	החמצנו
+typo	NEIGHBOUR	החזרןת	החזרות
+typo	OMIT	חפירו	חפירות
+typo	DOUBLE	אלחווטי	אלחוטי
+typo	NEIGHBOUR	שצשמה	שלשמה
+typo	NEIGHBOUR	בשיאות	בשיטות
+typo	INSERT	תצזעיקו	תזעיקו
+typo	MISSING_SPACE	שהתינוקתהבקבוקים	שהתינוקת הבקבוקים
+typo	NEIGHBOUR	קמחזיקים	שמחזיקים
+typo	NEIGHBOUR	משמעעתיים	משמעותיים
+typo	NEIGHBOUR	תלויטת	תלויות
+typo	OMIT	ותבאו	ותביאו
+typo	NEIGHBOUR	מטשתך	מאשתך
+typo	NEIGHBOUR	ניקוטים	ניקוטין
+typo	NEIGHBOUR	מעיבש	מייבש
+typo	NEIGHBOUR	העדירי	העשירי
+typo	NEIGHBOUR	רלחנדרו	אלחנדרו
+typo	INSERT	מאגנעוס	מאגנוס
+typo	INSERT	גרינמגו	גרינגו
+typo	OMIT	מזדייות	מזדיינות
+typo	NEIGHBOUR	בשדיפ	בשדים
+typo	MISSING_SPACE	העומסבמין	העומס במין
+typo	NEIGHBOUR	צילאו	מילאו
+typo	NEIGHBOUR	שתידן	שתישן
+typo	NEIGHBOUR	םזיזים	פזיזים
+typo	INSERT	עישנהת	עישנת
+typo	NEIGHBOUR	הוטטרינר	הווטרינר
+typo	MISSING_SPACE	מושטתמוטות	מושטת מוטות
+typo	NEIGHBOUR	חורטה	לורטה
+typo	NEIGHBOUR	ואמשןך	ואמשיך
+typo	INSERT	כשלקחתץי	כשלקחתי
+typo	INSERT	ולנטאינה	ולנטינה
+typo	NEIGHBOUR	גיסמא	סיסמא
+typo	NEIGHBOUR	ומחכחם	ומחכים
+typo	NEIGHBOUR	וסעלת	ובעלת
+typo	INSERT	חיזסור	חיזור
+typo	NEIGHBOUR	עשכני	עדכני
+typo	NEIGHBOUR	כיווהת	כיוונת
+typo	EXTRA_SPACE	מפ+זר	מפזר
+typo	NEIGHBOUR	מושפעין	מושפעים
+typo	NEIGHBOUR	סרקע	סרקו
+typo	NEIGHBOUR	שלפעינו	שלפנינו
+typo	NEIGHBOUR	גריאה	גרירה
+typo	EXTRA_SPACE	מע+טות	מעטות
+typo	NEIGHBOUR	גנייר	בנייר
+typo	NEIGHBOUR	עתידל	עתידך
+typo	NEIGHBOUR	טפרנק	ופרנק
+typo	DOUBLE	בביובב	בביוב
+typo	NEIGHBOUR	יטבדו	יאבדו
+typo	EXTRA_SPACE	מו+פעי	מופעי
+typo	TRANSPOSE	הדבהק	הדבקה
+typo	NEIGHBOUR	רכיפ	רכים
+typo	INSERT	פךרלטה	פרלטה
+typo	NEIGHBOUR	שהראיץ	שהראית
+typo	INSERT	לךפנה	לפנה
+typo	NEIGHBOUR	נציגיפ	נציגים
+typo	OMIT	שנכלתי	שנכשלתי
+typo	EXTRA_SPACE	אתרג+ל	אתרגל
+typo	EXTRA_SPACE	המ+ודע	המודע
+typo	MISSING_SPACE	החיצונייםבהסכמה	החיצוניים בהסכמה
+typo	NEIGHBOUR	באוטירה	באווירה
+typo	NEIGHBOUR	הסתסר	הסתבר
+typo	TRANSPOSE	ותתח	ותחת
+typo	NEIGHBOUR	רבעוו	רבעון
+typo	INSERT	לעמנדת	לעמדת
+typo	NEIGHBOUR	למדיעת	למדינת
+typo	NEIGHBOUR	בטלשת	בולשת
+typo	TRANSPOSE	דלידו	דילדו
+typo	EXTRA_SPACE	הלשנ+ת	הלשנת
+typo	NEIGHBOUR	הבוגרך	הבוגרת
+typo	NEIGHBOUR	לרצב	לקצב
+typo	NEIGHBOUR	שתטיים	שתויים
+typo	TRANSPOSE	כגשיליתי	כשגיליתי
+typo	EXTRA_SPACE	חמוצי+ות	חמוציות
+typo	NEIGHBOUR	מוגשרת	מוגדרת
+typo	NEIGHBOUR	דרדה	דרשה
+typo	NEIGHBOUR	עטברי	עכברי
+typo	DOUBLE	אתיתת	אתית
+typo	NEIGHBOUR	כיציים	כימיים
+typo	NEIGHBOUR	מתוצכמים	מתוחכמים
+typo	OMIT	צטוטים	ציטוטים
+typo	NEIGHBOUR	טבדות	עבדות
+typo	NEIGHBOUR	לחרוד	לחרוג
+typo	OMIT	ובחתי	וברחתי
+typo	NEIGHBOUR	בפגנות	הפגנות
+typo	EXTRA_SPACE	מפורט+ת	מפורטת
+typo	MISSING_SPACE	לזאביםשזכיתי	לזאבים שזכיתי
+typo	TRANSPOSE	גולטן	גלוטן
+typo	MISSING_SPACE	לקציןאייבל	לקצין אייבל
+typo	TRANSPOSE	מרהגליים	מהרגליים
+typo	OMIT	קוראו	קוראות
+typo	NEIGHBOUR	רקדנמות	רקדניות
+typo	EXTRA_SPACE	אלג+וריתם	אלגוריתם
+typo	NEIGHBOUR	מערסבים	מערבבים
+typo	INSERT	חשוט	חשו
+typo	NEIGHBOUR	קבלנן	קבלנו
+typo	NEIGHBOUR	יצביו	יצביע
+typo	TRANSPOSE	קיורר	קירור
+typo	INSERT	לבידשוד	לבידוד
+typo	DOUBLE	ביבששת	ביבשת
+typo	INSERT	לבהיטוח	לביטוח
+typo	NEIGHBOUR	העברוץ	העברות
+typo	OMIT	צביע	יצביע
+typo	NEIGHBOUR	ריקודם	ריקודי
+typo	MISSING_SPACE	קורטיסמום	קורטיס מום
+typo	NEIGHBOUR	להתנשנד	להתנדנד
+typo	NEIGHBOUR	לשקוק	לשרוק
+typo	EXTRA_SPACE	המסירו+ת	המסירות
+typo	NEIGHBOUR	לזחור	לשחור
+typo	NEIGHBOUR	התפערה	התפירה
+typo	INSERT	כשהכתקשרתי	כשהתקשרתי
+typo	NEIGHBOUR	שנתקחנו	שנתקלנו
+typo	NEIGHBOUR	פלרמן	פלדמן
+typo	INSERT	הנקסז	הנקס
+typo	TRANSPOSE	האלרן	הארלן
+typo	INSERT	מעצםפ	מעצם
+typo	TRANSPOSE	רגזה	גרזה
+typo	DOUBLE	אלדרר	אלדר
+typo	NEIGHBOUR	בשוסים	בסוסים
+typo	OMIT	בינלאויות	בינלאומיות
+typo	NEIGHBOUR	לאסערים	לאסירים
+typo	NEIGHBOUR	צניחב	צניחה
+typo	TRANSPOSE	ינסק	ינקס
+typo	INSERT	שנפסיוק	שנפסיק
+typo	MISSING_SPACE	תיידעימבדר	תיידעי מבדר
+typo	MISSING_SPACE	בזכויותהשנתיים	בזכויות השנתיים
+typo	TRANSPOSE	ועבלך	ובעלך
+typo	NEIGHBOUR	הסתעד	הסתער
+typo	NEIGHBOUR	מקצועיוצ	מקצועיות
+typo	NEIGHBOUR	כשעשיל	כשעשית
+typo	NEIGHBOUR	חשיר	חדיר
+typo	MISSING_SPACE	פסליםמלאו	פסלים מלאו
+typo	NEIGHBOUR	בסתבכה	הסתבכה
+typo	DOUBLE	ארצצך	ארצך
+typo	OMIT	תרפ	תרפה
+typo	TRANSPOSE	נתנלא	נתנאל
+typo	OMIT	בתריל	בתרמיל
+typo	TRANSPOSE	בוקלורדו	בקולורדו
+typo	NEIGHBOUR	ןלכתוב	ולכתוב
+typo	NEIGHBOUR	דאודואנט	דאודורנט
+typo	NEIGHBOUR	כריצח	כרוצח
+typo	NEIGHBOUR	טנריקה	אנריקה
+typo	NEIGHBOUR	ואיבדתע	ואיבדתי
+typo	MISSING_SPACE	ממועצתכשגיליתי	ממועצת כשגיליתי
+typo	INSERT	וטמפני	ומפני
+typo	DOUBLE	אננאקין	אנאקין
+typo	TRANSPOSE	מריחקה	מרחיקה
+typo	OMIT	ההיסורית	ההיסטורית
+typo	NEIGHBOUR	הגגנות	ההגנות
+typo	NEIGHBOUR	צרמילים	תרמילים
+typo	NEIGHBOUR	מרובעיפ	מרובעים
+typo	NEIGHBOUR	אספנין	אספנים
+typo	NEIGHBOUR	שאןון	שאוון
+typo	EXTRA_SPACE	הטהור+ה	הטהורה
+typo	EXTRA_SPACE	א+ולונג	אולונג
+typo	MISSING_SPACE	דועךהתעלפה	דועך התעלפה
+typo	NEIGHBOUR	למאםיה	למאפיה
+typo	EXTRA_SPACE	ב+מיטתי	במיטתי
+typo	NEIGHBOUR	כשתראע	כשתראי
+typo	NEIGHBOUR	נשיחים	השיחים
+typo	TRANSPOSE	נמנעםי	נמנעים
+typo	OMIT	קבצנם	קבצנים
+typo	NEIGHBOUR	מנמיקה	מעמיקה
+typo	INSERT	ווטנסה	וונסה
+typo	INSERT	הכוננהים	הכוננים
+typo	DOUBLE	דאודורנטט	דאודורנט
+typo	NEIGHBOUR	החנונחם	החנונים
+typo	INSERT	ההערכותץ	ההערכות
+typo	NEIGHBOUR	מהמצעאות	מהמציאות
+typo	INSERT	ופתחל	ופתח
+typo	MISSING_SPACE	שביקשאיגן	שביקש איגן
+typo	OMIT	המדריה	המדריכה
+typo	EXTRA_SPACE	ההתנגש+ות	ההתנגשות
+typo	INSERT	שתמנהר	שתמהר
+typo	NEIGHBOUR	קסץר	קסלר
+typo	DOUBLE	מתתגוררים	מתגוררים
+typo	TRANSPOSE	שהובליו	שהובילו
+typo	MISSING_SPACE	פיםטפסים	פים טפסים
+typo	NEIGHBOUR	האזרחחת	האזרחית
+typo	TRANSPOSE	חמביאים	מחביאים
+typo	EXTRA_SPACE	הניצולי+ם	הניצולים
+typo	EXTRA_SPACE	אבד+ון	אבדון
+typo	EXTRA_SPACE	הראש+וניים	הראשוניים
+typo	TRANSPOSE	מזחמר	מחזמר
+typo	OMIT	צמכן	עצמכן
+typo	NEIGHBOUR	באוקחנד	באוקלנד
+typo	NEIGHBOUR	סרדסן	סראסן
+typo	DOUBLE	פאאלם	פאלם
+typo	NEIGHBOUR	פילדימג	פילדינג
+typo	NEIGHBOUR	געימות	בעימות
+typo	NEIGHBOUR	נבדול	עבדול
+typo	NEIGHBOUR	בולטטר	בולטאר
+typo	EXTRA_SPACE	מא+רקי	מארקי
+typo	INSERT	ששתיע	ששתי
+typo	TRANSPOSE	ייסורםי	ייסורים
+typo	MISSING_SPACE	נוקהיתקן	נוקה יתקן
+typo	NEIGHBOUR	עסרנו	עזרנו
+typo	NEIGHBOUR	קבלהו	קבלנו
+typo	NEIGHBOUR	בכוונץך	בכוונתך
+typo	NEIGHBOUR	השמרופית	השמרטפית
+typo	DOUBLE	מררצח	מרצח
+typo	NEIGHBOUR	שיהקוס	שיהרוס
+typo	NEIGHBOUR	פולררום	פולקרום
+typo	NEIGHBOUR	טשביקשתי	כשביקשתי
+typo	NEIGHBOUR	חיאום	תיאום
+typo	NEIGHBOUR	מפקדח	מפקדי
+typo	OMIT	לאניך	לאנשיך
+typo	TRANSPOSE	לההשות	להשהות
+typo	INSERT	מילחין	מלחין
+typo	NEIGHBOUR	אקא	אקט
+typo	INSERT	נעעץ	נעץ
+typo	NEIGHBOUR	המזויפין	המזויפים
+typo	NEIGHBOUR	חוביין	חוסיין
+typo	TRANSPOSE	תבעלת	בתעלת
+typo	NEIGHBOUR	יבכן	יסכן
+typo	NEIGHBOUR	חכיכר	לכיכר
+typo	NEIGHBOUR	קצנו	רצנו
+typo	NEIGHBOUR	השילוד	השילוש
+typo	NEIGHBOUR	הםנר	הפנר
+typo	OMIT	מסחת	מכסחת
+typo	TRANSPOSE	טבראומה	בטראומה
+typo	NEIGHBOUR	תךייה	תלייה
+typo	EXTRA_SPACE	אסל+ה	אסלה
+typo	TRANSPOSE	נאכית	אנכית
+typo	NEIGHBOUR	סלרת	ספרת
+typo	NEIGHBOUR	נירן	נירו
+typo	INSERT	תינעתן	תינתן
+typo	NEIGHBOUR	מסיטות	מסיכות
+typo	OMIT	הסציפי	הספציפי
+typo	OMIT	תצב	תציב
+typo	NEIGHBOUR	בשמירנ	בשמירה
+typo	OMIT	פעלי	פעלתי
+typo	TRANSPOSE	דשונים	שדונים
+typo	NEIGHBOUR	שיעאה	שיערה
+typo	DOUBLE	לנובממבר	לנובמבר
+typo	TRANSPOSE	קפאוות	קפואות
+typo	DOUBLE	צביעעות	צביעות
+typo	NEIGHBOUR	ךמסדרון	למסדרון
+typo	NEIGHBOUR	השתגןתם	השתגעתם
+typo	NEIGHBOUR	כשהתילנו	כשהתחלנו
+typo	NEIGHBOUR	צרצוני	מרצוני
+typo	DOUBLE	לצדדיםם	לצדדים
+typo	TRANSPOSE	מופעלםי	מופעלים
+typo	NEIGHBOUR	ארוטאה	גרוטאה
+typo	NEIGHBOUR	דמייהת	דמיינת
+typo	TRANSPOSE	בישהל	בישלה
+typo	NEIGHBOUR	הגאגות	הדאגות
+typo	EXTRA_SPACE	לבר+וק	לברוק
+typo	INSERT	אוהנדי	אוהדי
+typo	NEIGHBOUR	נלסביות	הלסביות
+typo	OMIT	יתמוד	יתמודד
+typo	OMIT	בפורטנד	בפורטלנד
+typo	MISSING_SPACE	ווינסהתערוכה	ווינס התערוכה
+typo	DOUBLE	סדיןן	סדין
+typo	TRANSPOSE	צשיינת	שציינת
+typo	NEIGHBOUR	הבסצסית	הבסיסית
+typo	INSERT	אלקדטרומגנטי	אלקטרומגנטי
+typo	NEIGHBOUR	יזאקו	יזרקו
+typo	EXTRA_SPACE	מצ+בא	מצבא
+typo	TRANSPOSE	רפאג	פראג
+typo	EXTRA_SPACE	בפ+קס	בפקס
+typo	MISSING_SPACE	לוליהנפלאים	לולי הנפלאים
+typo	NEIGHBOUR	עןלמם	עולמם
+typo	DOUBLE	ראשווניים	ראשוניים
+typo	TRANSPOSE	קהווג	קוהוג
+typo	INSERT	גנרטורא	גנרטור
+typo	NEIGHBOUR	תדגל	לדגל
+typo	NEIGHBOUR	לקגח	לקרח
+typo	OMIT	לומותיי	חלומותיי
+typo	NEIGHBOUR	מלשבון	מחשבון
+typo	INSERT	הסרןו	הסרן
+typo	NEIGHBOUR	תניסיון	לניסיון
+typo	INSERT	כרצונהו	כרצונו
+typo	NEIGHBOUR	ענחמדה	ונחמדה
+typo	NEIGHBOUR	הרעיחה	הרעילה
+typo	MISSING_SPACE	תחברפלאים	תחבר פלאים
+typo	NEIGHBOUR	קבוודאי	שבוודאי
+typo	NEIGHBOUR	תזמכו	תסמכו
+typo	NEIGHBOUR	תטריז	תטריד
+typo	TRANSPOSE	ויטרואלי	וירטואלי
+typo	NEIGHBOUR	נוגכ	נוגה
+typo	INSERT	אלריצק	אלריק
+typo	EXTRA_SPACE	ו+לדווח	ולדווח
+typo	EXTRA_SPACE	ש+לילה	שלילה
+typo	TRANSPOSE	הסקפנו	הספקנו
+typo	NEIGHBOUR	חסיס	חסיד
+typo	DOUBLE	באאירועים	באירועים
+typo	NEIGHBOUR	ולדבת	ולשבת
+typo	INSERT	עגילחים	עגילים
+typo	TRANSPOSE	הצדהפ	הצדפה
+typo	NEIGHBOUR	פןרטמן	פורטמן
+typo	INSERT	תצחקור	תחקור
+typo	INSERT	שבטיעם	שבטים
+typo	NEIGHBOUR	הנגניבה	המגניבה
+typo	OMIT	יירות	עיירות
+typo	NEIGHBOUR	הלוויחן	הלוויין
+typo	EXTRA_SPACE	משתפ+ת	משתפת
+typo	NEIGHBOUR	ןאנני	ואנני
+typo	DOUBLE	הכפררי	הכפרי
+typo	NEIGHBOUR	בקנילת	בקהילת
+typo	EXTRA_SPACE	לבי+נו	לבינו
+typo	DOUBLE	אאגודת	אגודת
+typo	OMIT	פטיס	פטריס
+typo	OMIT	מהנתוח	מהניתוח
+typo	EXTRA_SPACE	תקלו+ת	תקלות
+typo	OMIT	היהודת	היהודית
+typo	INSERT	כגשניסה	כשניסה
+typo	NEIGHBOUR	ייסכר	ייסגר
+typo	OMIT	שאפת	שאספת
+typo	NEIGHBOUR	ההפסגים	ההפסדים
+typo	EXTRA_SPACE	הפלזמ+ה	הפלזמה
+typo	INSERT	פוטטס	פוטס
+typo	EXTRA_SPACE	סק+ו	סקו
+typo	OMIT	בחמצ	בחמצן
+typo	TRANSPOSE	נשסעתי	שנסעתי
+typo	NEIGHBOUR	פזרוס	לזרוס
+typo	NEIGHBOUR	הרוכבעם	הרוכבים
+typo	INSERT	הסבקר	הסקר
+typo	OMIT	הדרמיים	הדרומיים
+typo	TRANSPOSE	שנלים	נשלים
+typo	EXTRA_SPACE	שענ+ית	שענית
+typo	MISSING_SPACE	באופימסווה	באופי מסווה
+typo	INSERT	באקסטאר	באקסטר
+typo	MISSING_SPACE	גלומולה	גלו מולה
+typo	OMIT	המוניו	המוניות
+typo	TRANSPOSE	המתונכן	המתוכנן
+typo	NEIGHBOUR	הדיצר	הדייר
+typo	NEIGHBOUR	הזפקנו	הספקנו
+typo	NEIGHBOUR	מאומצ	מאומת
+typo	MISSING_SPACE	דילייניפרסקוט	דילייני פרסקוט
+typo	DOUBLE	האשיימה	האשימה
+typo	NEIGHBOUR	פיצויןם	פיצויים
+typo	NEIGHBOUR	האסימו	האשימו
+typo	NEIGHBOUR	מאידועי	מאירועי
+typo	NEIGHBOUR	טיפוסמת	טיפוסית
+typo	INSERT	רקפלקס	רפלקס
+typo	INSERT	התנהגותין	התנהגותי
+typo	INSERT	הברווזשים	הברווזים
+typo	INSERT	לבהובה	לבובה
+typo	INSERT	בוטגי	בוגי
+typo	DOUBLE	האכיללו	האכילו
+typo	INSERT	זסרועו	זרועו
+typo	NEIGHBOUR	הכטיפה	העטיפה
+typo	TRANSPOSE	עיצבית	עיצבתי
+typo	NEIGHBOUR	תוקפץ	תוקפת
+typo	NEIGHBOUR	הסתסכת	הסתבכת
+typo	NEIGHBOUR	פסצכים	פסיכים
+typo	NEIGHBOUR	אזע	אזי
+typo	NEIGHBOUR	בעליח	בעליל
+typo	NEIGHBOUR	ממוקמץ	ממוקמת
+typo	NEIGHBOUR	תאליסון	לאליסון
+typo	NEIGHBOUR	מונטגין	מונטגיו
+typo	OMIT	מאנ	מאנה
+typo	DOUBLE	ביתתא	ביתא
+typo	INSERT	קרולע	קולע
+typo	OMIT	הכונים	הכוננים
+typo	INSERT	לחהדחיק	להדחיק
+typo	INSERT	אתנהגב	אתנהג
+typo	NEIGHBOUR	שהאחרעם	שהאחרים
+typo	NEIGHBOUR	תגח	תגי
+typo	DOUBLE	צצדי	צדי
+typo	NEIGHBOUR	בברמחה	בבריחה
+typo	NEIGHBOUR	ההוךנדי	ההולנדי
+typo	NEIGHBOUR	לוומי	לטומי
+typo	NEIGHBOUR	הסתתד	הסתתר
+typo	NEIGHBOUR	שנרגליים	שהרגליים
+typo	NEIGHBOUR	הצוכרים	המוכרים
+typo	TRANSPOSE	פהוסט	הפוסט
+typo	NEIGHBOUR	ראשינם	ראשיהם
+typo	EXTRA_SPACE	ו+עשרה	ועשרה
+typo	NEIGHBOUR	גורלמו	גורלנו
+typo	NEIGHBOUR	מעעיס	מכעיס
+typo	NEIGHBOUR	ביוקאמן	ביוקאנן
+typo	NEIGHBOUR	כדשאלתי	כששאלתי
+typo	NEIGHBOUR	בחומאי	בחומרי
+typo	NEIGHBOUR	הרמרה	האמרה
+typo	INSERT	מעורפלתצ	מעורפלת
+typo	OMIT	רמדיק	פרמדיק
+typo	OMIT	מקימת	מקיימת
+typo	NEIGHBOUR	שהרוןחתי	שהרווחתי
+typo	NEIGHBOUR	עשיריצ	עשירית
+typo	INSERT	משועגעות	משוגעות
+typo	NEIGHBOUR	נוגשנים	נוגדנים
+typo	TRANSPOSE	ינשואי	נישואי
+typo	EXTRA_SPACE	מפת+חת	מפתחת
+typo	NEIGHBOUR	תתגקם	תתגשם
+typo	NEIGHBOUR	בשלקת	בדלקת
+typo	EXTRA_SPACE	סערו+ת	סערות
+typo	DOUBLE	להגנתתי	להגנתי
+typo	INSERT	קליפורדש	קליפורד
+typo	NEIGHBOUR	למערג	למערב
+typo	NEIGHBOUR	ממגדח	ממגדל
+typo	INSERT	מגופםו	מגופו
+typo	OMIT	נתקעי	נתקעים
+typo	INSERT	מרכיבסה	מרכיבה
+typo	OMIT	בידעין	ביודעין
+typo	NEIGHBOUR	הרדשית	הרגשית
+typo	NEIGHBOUR	פקישי	פקידי
+typo	INSERT	למנעתח	למנתח
+typo	NEIGHBOUR	נעגול	העגול
+typo	MISSING_SPACE	דרוךבחייאת	דרוך בחייאת
+typo	NEIGHBOUR	האנצע	האמצע
+typo	NEIGHBOUR	וולהרין	וולברין
+typo	DOUBLE	תדמייינו	תדמיינו
+typo	INSERT	עיזיבה	עזיבה
+typo	NEIGHBOUR	האלע	האלי
+typo	INSERT	בנהעל	בנעל
+typo	DOUBLE	זיאהה	זיאה
+typo	OMIT	לאנשות	לאנושות
+typo	NEIGHBOUR	יכיב	יגיב
+typo	NEIGHBOUR	הקותר	הקולר
+typo	OMIT	וסיכרון	וסינכרון
+typo	INSERT	בתנוחהב	בתנוחה
+typo	DOUBLE	אחריותתי	אחריותי
+typo	INSERT	וטניסתה	וניסתה
+typo	NEIGHBOUR	להתחפד	להתחפש
+typo	NEIGHBOUR	השיכערים	השיכורים
+typo	NEIGHBOUR	תעתבן	תעצבן
+typo	NEIGHBOUR	בימצור	בייצור
+typo	NEIGHBOUR	וויא	וויר
+typo	MISSING_SPACE	מאבטחיםשהאהבה	מאבטחים שהאהבה
+typo	INSERT	תסריטגאי	תסריטאי
+typo	NEIGHBOUR	צסיבה	לסיבה
+typo	NEIGHBOUR	ובעיקק	ובעיקר
+typo	INSERT	אליןע	אלין
+typo	TRANSPOSE	לתכיבה	לכתיבה
+typo	NEIGHBOUR	עתיסיים	עתידיים
+typo	INSERT	אתקשבל	אתקבל
+typo	MISSING_SPACE	בואןאמבט	בואן אמבט
+typo	INSERT	סוטכריית	סוכריית
+typo	NEIGHBOUR	בחלעפת	בחליפת
+typo	NEIGHBOUR	שינסי	קינסי
+typo	TRANSPOSE	דוהב	דובה
+typo	NEIGHBOUR	קשץים	קשתים
+typo	TRANSPOSE	רותחםי	רותחים
+typo	NEIGHBOUR	ורנסה	ואנסה
+typo	INSERT	בליןבו	בליבו
+typo	MISSING_SPACE	הדיוניםולהילחם	הדיונים ולהילחם
+typo	NEIGHBOUR	טחנופת	טינופת
+typo	INSERT	הבשמרטפית	השמרטפית
+typo	NEIGHBOUR	העית	בעית
+typo	INSERT	ולירועת	ולירות
+typo	MISSING_SPACE	חרשמשגיחים	חרש משגיחים
+typo	OMIT	בייסוים	בייסורים
+typo	OMIT	תסיימ	תסיימו
+typo	NEIGHBOUR	מאערועי	מאירועי
+typo	TRANSPOSE	מסתוירים	מסתוריים
+typo	TRANSPOSE	הבארוורד	בהארוורד
+typo	NEIGHBOUR	הזטחלים	הזוחלים
+typo	NEIGHBOUR	והתחלצ	והתחלת
+typo	TRANSPOSE	נעתלם	נתעלם
+typo	INSERT	שרהפצצה	שהפצצה
+typo	INSERT	המדלפיה	המדליה
+typo	INSERT	אכגזב	אכזב
+typo	INSERT	קווען	קוון
+typo	TRANSPOSE	מבדעי	במדעי
+typo	NEIGHBOUR	המנגנטן	המנגנון
+typo	NEIGHBOUR	התיעורי	התיעודי
+typo	EXTRA_SPACE	טיל+מן	טילמן
+typo	NEIGHBOUR	נקכ	נקע
+typo	NEIGHBOUR	ובזהירטת	ובזהירות
+typo	INSERT	התנאיח	התנאי
+typo	NEIGHBOUR	החלוצ	החלול
+typo	INSERT	הוצחאו	הוצאו
+typo	OMIT	פבראר	פברואר
+typo	DOUBLE	שנתתתם	שנתתם
+typo	EXTRA_SPACE	ותישא+ר	ותישאר
+typo	NEIGHBOUR	מאקחים	מארחים
+typo	NEIGHBOUR	הרבתתי	הרבצתי
+typo	NEIGHBOUR	לגאמנים	לגרמנים
+typo	INSERT	מוזליח	מוזלי
+typo	NEIGHBOUR	האופןזיציה	האופוזיציה
+typo	NEIGHBOUR	כירוקגי	כירורגי
+typo	NEIGHBOUR	שילורים	שיפורים
+typo	NEIGHBOUR	לטאטת	לטאות
+typo	NEIGHBOUR	התנהכו	התנהגו
+typo	DOUBLE	דאוניי	דאוני
+typo	MISSING_SPACE	בניסוייםמרשעת	בניסויים מרשעת
+typo	NEIGHBOUR	טפלע	טפלי
+typo	NEIGHBOUR	עזיהה	עזיבה
+typo	INSERT	בחברוןת	בחברות
+typo	NEIGHBOUR	ששונט	ששונא
+typo	TRANSPOSE	ההולוגמרה	ההולוגרמה
+typo	NEIGHBOUR	אספוזיוו	אספוזיטו
+typo	INSERT	אלקטרונהית	אלקטרונית
+typo	NEIGHBOUR	השיריוו	השיריון
+typo	NEIGHBOUR	םושי	חושי
+typo	DOUBLE	נווכחי	נוכחי
+typo	INSERT	לקרארתי	לקראתי
+typo	MISSING_SPACE	דולפיניםמפוזרים	דולפינים מפוזרים
+typo	NEIGHBOUR	אפטנים	אפונים
+typo	INSERT	ועשון	ועשו
+typo	NEIGHBOUR	מונמת	מונחת
+typo	INSERT	במגכפיים	במגפיים
+typo	NEIGHBOUR	חופרחם	חופרים
+typo	NEIGHBOUR	הפיהגווינים	הפינגווינים
+typo	MISSING_SPACE	כלשהיאסביבנו	כלשהיא סביבנו
+typo	INSERT	לכנופיעה	לכנופיה
+typo	NEIGHBOUR	כאיראי	כאחראי
+typo	TRANSPOSE	יטרונים	טירונים
+typo	INSERT	פםקידת	פקידת
+typo	OMIT	נזיה	נזיפה
+typo	NEIGHBOUR	סבידתי	סביבתי
+typo	TRANSPOSE	תומנתו	תמונתו
+typo	NEIGHBOUR	אהצל	אנצל
+typo	NEIGHBOUR	וחחיי	ולחיי
+typo	NEIGHBOUR	נהמוסד	מהמוסד
+typo	INSERT	לרנדקי	לרנדי
+typo	DOUBLE	שצפייתי	שצפיתי
+typo	DOUBLE	מבססדר	מבסדר
+typo	INSERT	ומתץוקה	ומתוקה
+typo	NEIGHBOUR	נחיסונים	החיסונים
+typo	NEIGHBOUR	אעילים	איילים
+typo	DOUBLE	נססיכת	נסיכת
+typo	MISSING_SPACE	מפלצתיתסרב	מפלצתי תסרב
+typo	NEIGHBOUR	מהקועה	מהקומה
+typo	NEIGHBOUR	המאוחכת	המגוחכת
+typo	DOUBLE	מאככזבת	מאכזבת
+typo	DOUBLE	ועעלי	ועלי
+typo	DOUBLE	לסגודד	לסגוד
+typo	NEIGHBOUR	תתחקי	תצחקי
+typo	OMIT	נגמות	נגמרות
+typo	INSERT	מניתות	מיתות
+typo	MISSING_SPACE	החדירהואה	החדירה ואה
+typo	NEIGHBOUR	שסנוה	שסנטה
+typo	INSERT	וטקני	וקני
+typo	OMIT	להתדרר	להתדרדר
+typo	TRANSPOSE	יעזים	עיזים
+typo	EXTRA_SPACE	כ+שמשהו	כשמשהו
+typo	EXTRA_SPACE	ה+מחרוזת	המחרוזת
+typo	INSERT	שאליסוןו	שאליסון
+typo	NEIGHBOUR	לאסס	לרסס
+typo	NEIGHBOUR	הפנליה	הפמליה
+typo	EXTRA_SPACE	מר+גשות	מרגשות
+typo	NEIGHBOUR	אגנע	אכנע
+typo	NEIGHBOUR	לנדאי	לנדרי
+typo	NEIGHBOUR	תעחפי	תעיפי
+typo	NEIGHBOUR	פריזהי	פריזבי
+typo	NEIGHBOUR	ראלפמ	ראלפי
+typo	NEIGHBOUR	רקה	אקה
+typo	NEIGHBOUR	ונםלתי	ונפלתי
+typo	MISSING_SPACE	הגרנדמשוגעות	הגרנד משוגעות
+typo	NEIGHBOUR	ישכן	משכן
+typo	MISSING_SPACE	שתחתהרבי	שתחת הרבי
+typo	TRANSPOSE	מגוזים	מוגזים
+typo	TRANSPOSE	שנקלחו	שנלקחו
+typo	NEIGHBOUR	תדעיינו	תדמיינו
+typo	TRANSPOSE	מטאפוהר	מטאפורה
+typo	TRANSPOSE	זכתוה	זכותה
+typo	INSERT	מנהבהב	מהבהב
+typo	EXTRA_SPACE	שחו+שבת	שחושבת
+typo	EXTRA_SPACE	דרווי+ן	דרווין
+typo	OMIT	אנייך	אנשייך
+typo	DOUBLE	בשולליים	בשוליים
+typo	INSERT	אובסחנה	אובחנה
+typo	NEIGHBOUR	לספטרט	לספורט
+typo	OMIT	דובן	דובון
+typo	INSERT	הלוהטאת	הלוהטת
+typo	TRANSPOSE	שכמתוי	שכמותי
+typo	NEIGHBOUR	דתאהבו	שתאהבו
+typo	DOUBLE	להייחלץ	להיחלץ
+typo	INSERT	לדגא	לדג
+typo	NEIGHBOUR	יירופי	צירופי
+typo	NEIGHBOUR	נרכד	נרכש
+typo	OMIT	ילוש	מילוש
+typo	NEIGHBOUR	לוכטים	לוהטים
+typo	NEIGHBOUR	עפייתית	כפייתית
+typo	NEIGHBOUR	ךסדרה	לסדרה
+typo	NEIGHBOUR	אחפשר	איפשר
+typo	NEIGHBOUR	לסדוג	לסרוג
+typo	INSERT	ראטד	ראד
+typo	INSERT	להרפתלקה	להרפתקה
+typo	MISSING_SPACE	הורידיהפדרציה	הורידי הפדרציה
+typo	TRANSPOSE	שינרה	שנירה
+typo	NEIGHBOUR	הפעקס	הפנקס
+typo	MISSING_SPACE	ששומריםסמלת	ששומרים סמלת
+typo	NEIGHBOUR	הייסו	גייסו
+typo	NEIGHBOUR	סופגניב	סופגניה
+rare	צירי
+rare	טאביטה
+rare	וויטלו
+rare	לתישאול
+rare	פורז
+rare	נערצים
+rare	מפוטם
+rare	ראשות
+rare	צפירות
+rare	להזזה
+rare	גולגולתה
+rare	פרילנדר
+rare	עלטה
+rare	מסרבות
+rare	הפשרת
+rare	קאלהון
+rare	קאזינו
+rare	תשחית
+rare	טרמפיסטית
+rare	נשפר
+rare	גלנדון
+rare	פורסשום
+rare	הדפסות
+rare	פארקים
+rare	קאטס
+rare	ראודון
+rare	אמפולת
+rare	פיירפילד
+rare	עירנית
+rare	הוטרדת
+rare	מכונאית
+rare	נלאית
+rare	פסעה
+rare	הסריחו
+rare	שיבח
+rare	ברבריידי
+rare	בלוברי
+rare	פיקלס
+rare	דוואין
+rare	דמינג
+rare	ארדסון
+rare	צורבים
+rare	גרנג
+rare	גארסיה
+rare	דוודים
+rare	תיעבתי
+rare	קורינו
+rare	לנסוק
+rare	לקוחותי
+rare	רואלי
+rare	שנויות
+rare	פרטיותה
+rare	ראדון
+rare	מתבזבזת
+rare	תבחינו
+rare	תיסוגי
+rare	תענישי
+rare	התממשו
+rare	בלומווד
+rare	עיגהל
+rare	פלפלי
+rare	סיפקתם
+rare	סייפס
+rare	כרסם
+rare	מיקור
+rare	תכשיל
+rare	דיאזפם
+rare	מגואלות
+rare	ברקאווי
+rare	שנאי
+rare	מינימרקט
+rare	אינדיקטורים
+rare	ריגסי
+rare	ביגהורן
+rare	הלבישו
+rare	טסיוני
+rare	סדנת
+rare	ינגוו
+rare	הבייגלך
+rare	דמוקרטית
+rare	יספוג
+rare	אפידורלי
+rare	תכריע
+rare	שתיקות
+rare	תיכוניסט
+rare	ריפלקס
+rare	מתקלקלת
+rare	קטיעה
+rare	אומאדון
+rare	חבשי
+rare	נצחת
+rare	ספלין
+rare	האקולוגיה
+rare	חנטריש
+rare	נדרסתי
+rare	סוויפטי
+rare	שסועות
+rare	חילצת
+rare	תשפשפי
+rare	התרוממו
+rare	תינוקו
+rare	המטאורולוגי
+rare	טמנתי
+rare	יזרק
+rare	עוון
+rare	חלונה
+rare	אישרנו
+rare	מתורגמנית
+rare	ברטוק
+rare	ריינהולם
+rare	יליאנים
+rare	תשפכו
+rare	רמניקוס
+rare	קדאפי
+rare	ארקין
+rare	טימברלנד
+rare	אווץ
+rare	ייניעב
+rare	להביאם
+rare	אוברטון
+rare	גלאדי
+rare	אימהית
+rare	תמריאו
+rare	מלקקת
+rare	השמיטה
+rare	ביווס
+rare	פאטמה
+rare	מהדהדת
+rare	ניסואז
+rare	תרסה
+rare	ברכיות
+rare	סוסוני
+rare	ההיטלראי
+rare	חלציו
+rare	בלתזר
+rare	טוחנים
+rare	אתחלק
+rare	קדושת
+rare	הצקה
+rare	נטיית
+rare	לפיסגה
+rare	בקרבכם
+rare	תטעי
+rare	מטגנים
+rare	אתחבא
+rare	מתבוננות
+rare	עאדל
+rare	השביעה
+rare	אפודות
+rare	מגולגל
+rare	שיבחה
+rare	הומוסקסואלית
+rare	המיוחל
+rare	יטיסו
+rare	תיתקע
+rare	פקוחה
+rare	עטורי
+rare	חלפיניו
+rare	סילברס
+rare	גיקים
+rare	טירול
+rare	פפראצי
+rare	בלאקווה
+rare	ננסיים
+rare	רוזנקרנץ
+rare	לקמוס
+rare	קוראבו
+rare	קהיל
+rare	סילקת
+rare	טרייל
+rare	תבני
+rare	רותגר
+rare	אנליטית
+rare	אלדון
+rare	גזלו
+rare	גיגי
+rare	מרמזות
+rare	מורטימור
+rare	תיקיות
+rare	שרותיי
+rare	אשכתב
+rare	זימו
+rare	קפטין
+rare	יחששו
+rare	כעסים
+rare	להצטדק
+rare	נמנה
+rare	ברוזר
+rare	הורעלת
+rare	סבולבה
+rare	לנפות
+rare	קוקטילים
+rare	נדלן
+rare	ארליק
+rare	ניוארק
+rare	בעמל
+rare	פויו
+rare	טוטאלי
+rare	תורין
+rare	אויביהם
+rare	אבנט
+rare	עמידת
+rare	אדמותיהם
+rare	הפללתי
+rare	טאלה
+rare	םלועב
+rare	מיוזע
+rare	הצלחתך
+rare	יקולל
+rare	טרופונין
+rare	מאטאלה
+rare	וילאמס
+rare	נציגה
+rare	מושחז
+rare	משיגות
+rare	מתכתית
+rare	נעלבת
+rare	דובכה
+rare	יורגש
+rare	עמדותיכם
+rare	תיאסר
+rare	תחשפו
+rare	סוממה
+rare	נתפשט
+rare	הכפלנו
+rare	סיטואציות
+rare	יונאס
+rare	אנרגייה
+rare	גרודן
+rare	סיפרטו
+rare	גגון
+rare	נפרוס
+rare	נירטי
+rare	קוטביות
+rare	מולארד
+rare	ברזייה
+rare	מרסד
+rare	קרואלה
+rare	כילו
+rare	נאוסיקה
+rare	פפירוס
+rare	נלכדנו
+rare	נתחבק
+rare	לכידתו
+rare	מתפצלות
+rare	סייפות
+rare	הבריגדה
+rare	יניי
+rare	קוויקואג
+rare	רטורי
+rare	אנציקלופדיה
+rare	תשתק
+rare	ייקס
+rare	ןורחאה
+rare	יזמתי
+rare	ילדיהן
+rare	התמרמרות
+rare	חגיגיות
+rare	תפסן
+rare	זיינים
+rare	כנעאן
+rare	דרמוט
+rare	מתחמים
+rare	משמעיים
+rare	דארקוס
+rare	נחבטה
+rare	אורוסקו
+rare	נהגתם
+rare	יהודונים
+rare	קטסופוליס
+rare	עיכבת
+rare	קאטנר
+rare	עמקים
+rare	טאפסווי
+rare	יחשב
+rare	מתרשלים
+rare	יהנו
+rare	שמרטפות
+rare	טברנה
+rare	מרטינלי
+rare	מרדונה
+rare	וולץ
+rare	ולדמן
+rare	מלתחילה
+rare	שטחיות
+rare	תשחיל
+rare	השכלת
+rare	אוריול
+rare	פענחו
+rare	עצלים
+rare	סיניורינה
+rare	איתגר
+rare	מאנקיבון
+rare	עצרות
+rare	משוחדים
+rare	תתאדה
+rare	מתעייפת
+rare	כרוניקל
+rare	פילקס
+rare	אידאלי
+rare	הופתענו
+rare	הסתרנו
+rare	אובראין
+rare	מקומכם
+rare	מעקה
+rare	סיפרתן
+rare	מסקרדו
+rare	ויקריל
+rare	ניגע
+rare	גבולותינו
+rare	פלאשבק
+rare	באקינגהם
+rare	סינמון
+rare	שירנו
+rare	מיטתה
+rare	מימך
+rare	גינסבורג
+rare	ריאקציה
+rare	התפתית
+rare	הורנט
+rare	ציטט
+rare	דונלן
+rare	מכתבייך
+rare	ויינטים
+rare	מורחת
+rare	הסתכמו
+rare	ניקבתי
+rare	בראוניס
+rare	אקדאל
+rare	ואסיליביץ
+rare	קלביוס
+rare	קיברנטית
+rare	חלומותיכם
+rare	הדפסת
+rare	אקהרט
+rare	יכניע
+rare	בלומסברי
+rare	ווילקו
+rare	קיטו
+rare	בוכות
+rare	תנמיכו
+rare	געגוע
+rare	אזוב
+rare	יירט
+rare	קצרו
+rare	קרדינלס
+rare	דלמונד
+rare	המליחים
+rare	בוזעל
+rare	דראגנה
+rare	שגרתיים
+rare	ליפשיץ
+rare	סובוטקה
+rare	בראודר
+rare	מתוכנתות
+rare	טארקי
+rare	ראטלג
+rare	קולנועי
+rare	תפילותיי
+rare	הפאטיו
+rare	מונגול
+rare	סביאן
+rare	וויטהול
+rare	קאמלוט
+rare	ימיר
+rare	רוחס
+rare	ריוטה
+rare	תדעך
+rare	מסתערים
+rare	ריגולטו
+rare	אזרתי
+rare	יינקיס
+rare	חצילים
+rare	אפצע
+rare	מתיס
+rare	פיסיות
+rare	נפצל
+rare	אוטונומי
+rare	יציית
+rare	התפתחותם
+rare	קרבורטור
+rare	ינגה
+rare	מילארדי
+rare	יבלטו
+rare	קוויסטד
+rare	כירורגיות
+rare	העזתם
+rare	קדהי
+rare	צמחית
+rare	קנניש
+rare	ויטרוביוס
+rare	פינוט
+rare	הפריית
+rare	מתמודדות
+rare	פילם
+rare	הסתמכתי
+rare	אתנדב
+rare	ויתורים
+rare	צונקט
+rare	וולחו
