@@ -103,6 +103,39 @@
     <string name="quick_fix_undone">בוטל</string>
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
 
+    <!-- בדיקת איות ופיסוק (#126): השבב בסרגל, הרשימה והסיבות -->
+    <string name="text_check_running">בבדיקה…</string>
+    <string name="text_check_running_desc">בודק איות ופיסוק</string>
+    <plurals name="text_check_found">
+        <item quantity="one">הצעה אחת</item>
+        <item quantity="two">שתי הצעות</item>
+        <item quantity="many">%d הצעות</item>
+        <item quantity="other">%d הצעות</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">הצעה אחת לאיות או לפיסוק. הקישו כדי לראות אותה</item>
+        <item quantity="two">שתי הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="many">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="other">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+    </plurals>
+    <string name="text_check_apply_all">לתקן הכול</string>
+    <string name="text_check_ignore">להתעלם</string>
+    <string name="text_check_row_desc">לשנות את %1$s ל-%2$s: %3$s</string>
+    <string name="text_check_reason_space_before">בלי רווח לפני %1$s</string>
+    <string name="text_check_reason_space_after">רווח אחרי %1$s</string>
+    <string name="text_check_reason_double_space">רווח אחד בין מילים</string>
+    <string name="text_check_reason_repeated_word">אותה מילה פעמיים</string>
+    <string name="text_check_reason_sentence_capital">אות רישית בתחילת משפט</string>
+    <string name="text_check_reason_word_form">נכתב תמיד %1$s</string>
+    <string name="text_check_reason_comma_before">פסיק לפני ״%1$s״</string>
+    <string name="text_check_reason_dash">קו מפריד בין מילים</string>
+    <string name="text_check_reason_final_letter_end">אות סופית בסוף מילה</string>
+    <string name="text_check_reason_final_letter_inside">בלי אות סופית באמצע מילה</string>
+    <string name="text_check_title">בדיקת איות ופיסוק</string>
+    <string name="text_check_off">כבויה</string>
+    <string name="text_check_suggest">להציע</string>
+    <string name="text_check_note">אחרי משפט או כמה מילים, שבב בסרגל מראה מה כדאי לתקן: רווח, פסיק, אות סופית, מילה שהוקלדה פעמיים. שום דבר לא משתנה עד שמקישים על הצעה. הגרסה הזו בודקת פיסוק וכמה כללי כתיב, אבל לא את המילים עצמן.</string>
+
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
     <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
     <!-- הצעה לתקן את המילה שלפני האחרונה (#495), עבור קורא מסך -->
