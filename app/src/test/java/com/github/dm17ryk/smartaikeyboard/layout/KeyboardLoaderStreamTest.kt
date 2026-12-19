@@ -116,6 +116,21 @@ class KeyboardLoaderStreamTest {
     }
 
     @Test
+    fun `a layout not in UTF-8 is refused, and UTF-8 letters beyond ASCII read as written`() {
+        val text = """<keyboard lang="de"><row><key l="ü" lp="ú ù û"/><key l="ß"/></row></keyboard>"""
+        try {
+            KeyboardLoader.load(text.toByteArray(Charsets.ISO_8859_1).inputStream())
+            fail("a Latin-1 layout was read")
+        } catch (e: LayoutException) {
+            assertTrue(e.message!!, e.message!!.contains("UTF-8"))
+        }
+        val keys = KeyboardLoader.load(text.toByteArray(Charsets.UTF_8).inputStream()).rows[0].keys
+        assertEquals(listOf("ü", "ß"), keys.map { it.label })
+        assertEquals("ú ù û", keys[0].longPress)
+        assertFalse(keys.any { '�' in it.label })
+    }
+
+    @Test
     fun `attribute values are escaped as in the app's res xml files`() {
         assertEquals("""/ \ | ? @ " '""", KeyboardLoader.unescape("""/ \\ | \? \@ \" \'"""))
         assertEquals("é\n\t", KeyboardLoader.unescape("""é\n\t"""))

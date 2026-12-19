@@ -141,7 +141,8 @@ object KeyboardLoader {
     fun load(input: InputStream): KeyboardSpec {
         val bytes = LanguageManifest.readAtMost(input, MAX_LAYOUT_BYTES)
             ?: throw LayoutException("the layout is over $MAX_LAYOUT_BYTES bytes")
-        val text = bytes.toString(Charsets.UTF_8)
+        // A file in another encoding is refused, never read with replacement characters for its letters.
+        val text = LanguageManifest.decodeUtf8(bytes) ?: throw LayoutException("the layout is not UTF-8")
         // Entities could expand without bound, and no layout needs a DTD: refuse both unread.
         if (text.contains("<!DOCTYPE", ignoreCase = true) || text.contains("<!ENTITY", ignoreCase = true)) {
             throw LayoutException("the layout has a DOCTYPE")

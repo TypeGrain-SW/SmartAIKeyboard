@@ -115,15 +115,18 @@ data class LanguageManifest(
             if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
                 return ManifestResult.Broken("manifest.json starts with a byte order mark")
             }
-            val text = try {
-                Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes)).toString()
-            } catch (e: CharacterCodingException) {
-                return ManifestResult.Broken("manifest.json is not UTF-8")
-            }
+            val text = decodeUtf8(bytes) ?: return ManifestResult.Broken("manifest.json is not UTF-8")
             return read(text, expectedId)
+        }
+
+        /** [bytes] as UTF-8; null when they are not, never with replacement characters put in. */
+        internal fun decodeUtf8(bytes: ByteArray): String? = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (e: CharacterCodingException) {
+            null
         }
 
         /**
