@@ -340,9 +340,9 @@ object SlangGuides {
             ENGLISH_RULES + "\n" +
             "\nExamples:\n" +
             "Text: Please don't be late tomorrow.\n" +
-            "Answer: Tomorrow you'll be on time. By order of the family, if you please.\n" +
+            "Answer: Tomorrow. You won't be late, if you please.\n" +
             "Text: The meeting is at five, so bring the papers.\n" +
-            "Answer: Five o'clock. The lads will expect the papers, if you please.\n" +
+            "Answer: The meeting. Five o'clock. You'll bring the papers, if you please.\n" +
             "Text: I need your answer by Friday.\n" +
             "Answer: Your answer. By Friday. Not a day later, if you please."
 }
