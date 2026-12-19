@@ -192,6 +192,12 @@
     <string name="key_name_delete">מחיקה</string>
     <string name="key_name_space">רווח</string>
     <string name="key_name_enter">Enter</string>
+    <string name="tool_lens">זכוכית מגדלת</string>
+    <string name="tool_lens_desc">מקש זכוכית מגדלת</string>
+    <string name="lens_tool_on">מקש הזכוכית המגדלת פועל, במקום מקש האימוג׳י. החזיקו אותו כדי להגדיל את המקשים.</string>
+    <string name="lens_tool_off">מקש הזכוכית המגדלת כבוי.</string>
+    <string name="tool_switch_on">%1$s, פועל</string>
+    <string name="tool_switch_off">%1$s, כבוי</string>
     <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>

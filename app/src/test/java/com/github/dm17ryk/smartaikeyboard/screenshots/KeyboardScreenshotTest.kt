@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
@@ -61,6 +62,8 @@ enum class KeyboardScreen(
     EMOJI("emoji", keys = false),
     /** Every tool as a tile: the toolbar's grid button. */
     TOOLS("tools", keys = false),
+    /** The same with the lens key on (#401): the Lens tile filled, as a switch that is on. */
+    TOOLS_LENS_ON("tools_lens_on", keys = false, lensKey = true),
     /** The open tool row above the keys: X, the pinned tools (#289's defaults), More, Hide. */
     TOOL_ROW("tool_row"),
     /** One tool's panel in place of the keys: the editing panel. */
@@ -207,7 +210,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 keyboard.keyboardView.setAutoShift(true)
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
             }
-            KeyboardScreen.TOOLS -> keyboard.openTools()
+            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
             KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
@@ -240,7 +243,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             LayoutChecks.sideButtons(keyboard.input as android.view.ViewGroup, density) +
             (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density)
             else LayoutChecks.clipped(keyboard.keysContainer) + LayoutChecks.texts(keyboard.keysContainer)) +
-            if (case.screen == KeyboardScreen.TOOLS) toolTiles(keyboard, density) else emptyList()
+            if (case.screen == KeyboardScreen.TOOLS || case.screen == KeyboardScreen.TOOLS_LENS_ON) toolTiles(keyboard, density) else emptyList()
 
         capture(keyboard.window, case.image)
         // Once drawn: the labels sit on the keycaps' faces only after the keycaps are drawn.
@@ -260,9 +263,14 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                     (if (layout.height + grid.paddingTop + grid.paddingBottom > scroll.height) ", scrolls" else ""),
             )
         }
-        // Each tile is read as its tool's description, translated for the tools that have one (#289).
+        // Each tile is read as its tool's description, translated for the tools that have one (#289); a
+        // switch with its state (#401): the Lens tile is on while the lens key is.
         val context = keyboard.keysContainer.context
-        return LayoutChecks.toolTiles(keyboard.keysContainer, Tool.entries.map { it.description(context) }, density)
+        val labels = Tool.entries.map { tool ->
+            if (tool in Tools.SWITCHES) tool.switchDescription(context, tool == Tool.LENS && case.screen.lensKey)
+            else tool.description(context)
+        }
+        return LayoutChecks.toolTiles(keyboard.keysContainer, labels, density)
     }
 
     companion object {
@@ -353,6 +361,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
+                KeyboardScreen.TOOLS_LENS_ON,
             ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
                 large.map { it.screen } + largeLayout.map { it.screen } + currency.map { it.screen } + lens.map { it.screen }
@@ -365,6 +374,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.TOOLS, Device.SPLIT, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.LARGE_FONT),
+                // The Lens tile on (#401): filled with the accent, light and dark.
+                KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.DARK),
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.RTL),
                 // The narrower pinned tools with Clipboard among them (#463): a short screen, and the fonts
                 // (the row's icons keep their size; the rest of the keyboard grows).

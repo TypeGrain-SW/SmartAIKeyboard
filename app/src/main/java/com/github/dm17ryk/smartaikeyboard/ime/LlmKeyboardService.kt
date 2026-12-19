@@ -702,8 +702,6 @@ class LlmKeyboardService : InputMethodService() {
         toolbar?.setGrouped(typingPrefs.groupTools)
         toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
-        toolbar?.setSwitchedOn(switchedOnTools())
-        if (toolsOpen) refreshToolsPanel()
         // The settings screen may have changed the look since the keys were built, and with the
         // System mode the phone's dark mode may have switched (#46).
         val saved = StylePrefs.loadShown(this)
@@ -731,6 +729,9 @@ class LlmKeyboardService : InputMethodService() {
             mode = newMode
             rerender()
         }
+        // After the style: the Lens tool (#401) shows the lens key setting as stored.
+        toolbar?.setSwitchedOn(switchedOnTools())
+        if (toolsOpen) refreshToolsPanel()
         // The pressed-key color may follow the app being typed in (#48); its icon is read only then.
         dyn.appColor = if (saved.lighting.usesAppColor) appIconColors.of(info?.packageName) else null
         // Holding Space and sliding up or down moves between lines only where there are lines (#402).
@@ -1252,7 +1253,26 @@ class LlmKeyboardService : InputMethodService() {
         Incognito.rememberAllowed(privateField = !FieldPrivacy.of(info).remembers, incognito = typingPrefs.incognito)
 
     /** The switch tools that are on, for the toolbar and the tools panel to highlight. */
-    private fun switchedOnTools(): Set<Tool> = if (typingPrefs.incognito) setOf(Tool.INCOGNITO) else emptySet()
+    private fun switchedOnTools(): Set<Tool> = Tools.switchedOn(typingPrefs.incognito, dyn.style.lensKey)
+
+    /**
+     * The Lens tool (#401): switches the lens key, the setting on Keys & look > Size, and says so on the
+     * tools panel or in a short toast. The keys show it or the emoji key at once, unless a panel is open:
+     * closing it builds the keys again.
+     */
+    private fun switchLens() {
+        val on = LensTool.toggle(this)
+        dyn.style = dyn.style.copy(lensKey = on)
+        toolbar?.setSwitchedOn(switchedOnTools())
+        val note = getString(if (on) R.string.lens_tool_on else R.string.lens_tool_off)
+        if (toolsOpen) {
+            toolsPanel?.showNote(note)
+            refreshToolsPanel()
+        } else {
+            Toast.makeText(this, note, Toast.LENGTH_SHORT).show()
+            if (openPanelView() == null) rerender()
+        }
+    }
 
     /** The Incognito tool (#36): switches incognito, and says so on the tools panel or in a short toast. */
     private fun switchIncognito() {
@@ -1865,6 +1885,8 @@ class LlmKeyboardService : InputMethodService() {
         toolbar = ToolbarView(this).also { t ->
             t.onTools = { if (toolsOpen) closeTools() else openTools() }
             t.onTool = { tool -> useTool(tool) }
+            // The pinned Lens tool held is the lens key (#401): the same lens over the keys.
+            t.onLensTouch = { button, ev -> dyn.lensButtonTouch(button, ev) }
             t.setSuggestions(s)
             t.setGrouped(typingPrefs.groupTools)
             t.setPinned(pinnedTools)
@@ -3067,12 +3089,12 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * A tool from the bar or the tools panel. A second tap on an open panel's button closes it. The
-     * tool row closes too (#160), except for a switch (Incognito): the row stays, so its new state shows.
-     * A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
+     * tool row closes too (#160), except for a switch (Incognito, Lens): the row stays, so its new state
+     * shows. A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
      */
     private fun useTool(tool: Tool) {
         CrashState.lastTool = tool.name // for a crash dump (#241)
-        if (tool != Tool.INCOGNITO && !tool.oneTap) toolbar?.collapse()
+        if (tool !in Tools.SWITCHES && !tool.oneTap) toolbar?.collapse()
         // One event name per tool: the test guide (#223) counts names only, so each tool needs its own.
         DebugLog.event("tool_${tool.name.lowercase()}")
         when (tool) {
@@ -3096,6 +3118,7 @@ class LlmKeyboardService : InputMethodService() {
             Tool.PICTURE_ART -> if (artOpen && artTool == Tool.PICTURE_ART) dismissArt() else pickPicture()
             Tool.DRAW_ME -> if (artOpen && artTool == Tool.DRAW_ME) closeArt() else drawMe()
             Tool.INCOGNITO -> switchIncognito()
+            Tool.LENS -> switchLens()
             Tool.FIX_ERRORS, Tool.PUNCTUATION -> quickFix(tool)
         }
     }

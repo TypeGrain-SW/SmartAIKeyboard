@@ -27,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.BarItem
 import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -49,6 +50,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onTools: () -> Unit = {}
     /** A pinned tool was tapped. */
     var onTool: (Tool) -> Unit = {}
+
+    /**
+     * The touches of the pinned Lens tool's button (#401): held, the lens opens over the keys as the lens
+     * key does; a quick tap is the button's click ([onTool]). False leaves a touch to the click alone.
+     */
+    var onLensTouch: (button: View, event: MotionEvent) -> Boolean = { _, _ -> false }
     var onHide: () -> Unit = {}
     /** The clipboard chip was tapped: paste the last copied text. */
     var onPasteClip: () -> Unit = {}
@@ -78,7 +85,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private var pinned = emptyList<Tool>()
     /** The tool whose panel is open (highlighted), or null. */
     private var active: Tool? = null
-    /** The switch tools that are on (Incognito), highlighted like an open panel's button. */
+    /** The switch tools that are on (Incognito, Lens), highlighted like an open panel's button. */
     private var switchedOn = emptySet<Tool>()
     private var toolsOpen = false
     private var aiVisible = true
@@ -290,12 +297,17 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         emoji.visibility = if (text == null) GONE else VISIBLE
     }
 
-    /** The tools pinned to the bar, in their order. */
+    /** The tools pinned to the bar, in their order. The Lens tool's button is also held, as the lens key (#401). */
+    @SuppressLint("ClickableViewAccessibility") // a tap is still the button's click: onLensTouch performs it
     fun setPinned(tools: List<Tool>) {
         if (tools == pinned) return
         pinned = tools
         pinButtons.clear()
-        for (tool in tools) pinButtons[tool] = button(tool.icon, tool.description(context)) { onTool(tool) }
+        for (tool in tools) {
+            pinButtons[tool] = button(tool.icon, tool.description(context)) { onTool(tool) }.apply {
+                if (tool == Tool.LENS) setOnTouchListener { v, ev -> onLensTouch(v, ev) }
+            }
+        }
         relayout()
     }
 
@@ -435,7 +447,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
-                tool in switchedOn -> "${tool.label}, on"
+                tool in Tools.SWITCHES -> tool.switchDescription(context, tool in switchedOn)
                 // A one-tap tool is highlighted while it runs (#289): a second tap stops it.
                 tool == active && tool.oneTap -> context.getString(R.string.quick_fix_running_button_desc, tool.description(context))
                 else -> tool.description(context)

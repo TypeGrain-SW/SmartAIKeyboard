@@ -120,6 +120,11 @@ fun keysPage(host: SettingsHost): PageContent {
     val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
         host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
     }
+    // The lens key (#401): a magnifying lens steered over the keys, in the emoji key's place. The Lens tool
+    // in the tools panel switches the same setting.
+    val lensSwitch = ctx.switch(ctx.getString(R.string.lens_key_switch), style.lensKey) {
+        if (it != host.style.lensKey) host.update(host.style.copy(lensKey = it))
+    }
     // The digit row of the layout chosen now (#387): each layout keeps its own setting.
     val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
         host.update(host.style.withNumberRow(it))
@@ -134,6 +139,7 @@ fun keysPage(host: SettingsHost): PageContent {
         if (responsiveSwitch.isChecked != s.responsiveKeys) responsiveSwitch.isChecked = s.responsiveKeys
         if (lowVisionSwitch.isChecked != s.largeKeysLayout) lowVisionSwitch.isChecked = s.largeKeysLayout
         if (numberRowSwitch.isChecked != s.numberRowSetting) numberRowSwitch.isChecked = s.numberRowSetting
+        if (lensSwitch.isChecked != s.lensKey) lensSwitch.isChecked = s.lensKey
     }
     fun showShapeSliders(s: KeyboardStyle) {
         cornerSlider.setSlider(s.cornerSliderPct)
@@ -189,8 +195,7 @@ fun keysPage(host: SettingsHost): PageContent {
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
         addView(lowVisionSwitch)
         addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
-        // The lens key (#401): a magnifying lens steered over the keys, in the emoji key's place.
-        addView(ctx.switch(ctx.getString(R.string.lens_key_switch), style.lensKey) { host.update(host.style.copy(lensKey = it)) })
+        addView(lensSwitch)
         addView(ctx.note(ctx.getString(R.string.lens_key_note)))
         addView(numberRowSwitch)
         addView(ctx.note(ctx.getString(R.string.number_row_note)))

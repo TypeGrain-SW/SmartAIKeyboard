@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -219,13 +220,25 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     override fun onDestroy() {
         if (shown?.get() === this) shown = null
+        getSharedPreferences(StylePrefs.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(lensKeyListener)
         super.onDestroy()
+    }
+
+    /**
+     * The Lens tool (#401) switches the lens key from the keyboard, which may be typing on this very screen:
+     * the Size switch and the preview follow it, and a later change here keeps it.
+     */
+    private val lensKeyListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != KeyboardStyle.LENS_KEY) return@OnSharedPreferenceChangeListener
+        val on = StylePrefs.load(this).lensKey
+        if (on != style.lensKey) showSaved(style.copy(lensKey = on))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DebugLog.ensureInit(this) // the keyboard service may not have started in this process yet
         style = StylePrefs.load(this)
+        getSharedPreferences(StylePrefs.FILE, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(lensKeyListener)
         shown = WeakReference(this)
         setContentView(buildScreen())
         onBackPressedDispatcher.addCallback(this, backToHome)

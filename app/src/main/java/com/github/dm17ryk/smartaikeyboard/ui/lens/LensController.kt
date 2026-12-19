@@ -67,7 +67,13 @@ class LensController(
     private var rawY = 0f
     private var lensKey: View? = null
 
-    private val opener = Runnable { lensKey?.let(::openLens) }
+    /** Whether this hold lasted the long-press time: a lift then is no tap, even when no lens could open. */
+    private var held = false
+
+    private val opener = Runnable {
+        held = true
+        lensKey?.let(::openLens)
+    }
     private val frame = object : Runnable {
         override fun run() = onFrame()
     }
@@ -75,12 +81,17 @@ class LensController(
     /** Whether the lens is open. */
     val isOpen: Boolean get() = open != null
 
-    /** The lens key's touches. */
-    fun onTouch(key: View, ev: MotionEvent): Boolean {
+    /**
+     * The touches of the lens key, or of another view held as one: the Lens tool's button on the toolbar
+     * (#401), outside the keys. A lift on [key] before the long-press time is a tap: [tap] runs (the lens
+     * key has none).
+     */
+    fun onTouch(key: View, ev: MotionEvent, tap: (() -> Unit)? = null): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 close()
                 lensKey = key
+                held = false
                 downX = ev.rawX; downY = ev.rawY; rawX = ev.rawX; rawY = ev.rawY
                 key.isPressed = true
                 key.postDelayed(opener, holdMs())
@@ -92,7 +103,11 @@ class LensController(
                 rawX = ev.rawX; rawY = ev.rawY
                 key.removeCallbacks(opener)
                 key.isPressed = false
-                lift()
+                if (!held && open == null) {
+                    if (ev.x >= 0 && ev.y >= 0 && ev.x < key.width && ev.y < key.height) tap?.invoke()
+                } else {
+                    lift()
+                }
             }
             MotionEvent.ACTION_CANCEL -> {
                 key.removeCallbacks(opener)
@@ -149,7 +164,10 @@ class LensController(
         val middle = chars.map { cells[it] }.reduceOrNull { a, b -> a.union(b) }?.centre ?: area.centre
         val keyCell = rectIn(host, cellOf(key))
         val density = host.resources.displayMetrics.density
-        val session = LensSession(cells, LensGesture(keyCell, area), JoystickMotion.forKeys(density, pitch), startAt ?: middle)
+        // A key held from the toolbar (#401) is outside the keys: lifting on it, or between it and the
+        // keys, counts as on the keyboard, as a lift on the lens key does.
+        val keyboard = area.union(keyCell)
+        val session = LensSession(cells, LensGesture(keyCell, keyboard), JoystickMotion.forKeys(density, pitch), startAt ?: middle)
 
         // A picture of the keys as they are now, enlarged in the lens.
         val keys = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
@@ -242,11 +260,28 @@ class LensController(
         return v
     }
 
-    /** Where [view] is in [host], in px. */
+    /** Where [view] is in [host], in px; a view outside [host] (the toolbar's Lens button, #401) by their places on the screen. */
     private fun rectIn(host: ViewGroup, view: View): LensRect {
+        if (!isInside(host, view)) {
+            val h = IntArray(2).also(host::getLocationOnScreen)
+            val v = IntArray(2).also(view::getLocationOnScreen)
+            val left = (v[0] - h[0]).toFloat()
+            val top = (v[1] - h[1]).toFloat()
+            return LensRect(left, top, left + view.width, top + view.height)
+        }
         rect.set(0, 0, view.width, view.height)
         host.offsetDescendantRectToMyCoords(view, rect)
         return LensRect(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat())
+    }
+
+    /** Whether [view] is [host] or one of its descendants. */
+    private fun isInside(host: ViewGroup, view: View): Boolean {
+        var v: View? = view
+        while (v != null) {
+            if (v === host) return true
+            v = v.parent as? View
+        }
+        return false
     }
 
     private companion object {

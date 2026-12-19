@@ -40,6 +40,11 @@ enum class Tool(
     SETTINGS("Settings", R.drawable.ic_tb_settings),
     /** Narrower keys at one side of the screen (#30); a second tap goes back to full width. */
     ONE_HANDED("One-handed", R.drawable.ic_tb_one_hand),
+    /**
+     * The lens key for low vision (#401), a switch: the same setting as Keys & look > Size, with the lens
+     * key's own icon. Pinned, its button held opens the lens and steers it as the lens key does.
+     */
+    LENS("Lens", R.drawable.ic_key_lens, labelRes = R.string.tool_lens, descriptionRes = R.string.tool_lens_desc),
     /** A picture from the photo picker drawn with characters (#217); the picture never leaves the phone. */
     PICTURE_ART("Picture to art", R.drawable.ic_tb_picture),
     /**
@@ -58,6 +63,10 @@ enum class Tool(
 
     /** What a screen reader says for its button. */
     fun description(context: Context): String = if (descriptionRes != 0) context.getString(descriptionRes) else label
+
+    /** What a screen reader says for a switch tool's button ([Tools.SWITCHES]): its description and whether it is [on]. */
+    fun switchDescription(context: Context, on: Boolean): String =
+        context.getString(if (on) R.string.tool_switch_on else R.string.tool_switch_off, description(context))
 }
 
 /** Which tools are pinned to the toolbar, as saved in the preferences (pure, so it can be tested). */
@@ -74,6 +83,18 @@ object Tools {
 
     /** The default bar before #289, as an install that kept it has it saved. */
     val OLD_DEFAULT_PINNED = listOf(Tool.STYLE, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.LANGUAGE)
+
+    /**
+     * The switch tools (#36, #401): a tap turns them on or off and the tool row stays open; the bar and the
+     * tools panel mark the ones that are on and read out their state.
+     */
+    val SWITCHES = setOf(Tool.INCOGNITO, Tool.LENS)
+
+    /** The switch tools that are on, for the bar and the tools panel to mark. */
+    fun switchedOn(incognito: Boolean, lensKey: Boolean): Set<Tool> = buildSet {
+        if (incognito) add(Tool.INCOGNITO)
+        if (lensKey) add(Tool.LENS)
+    }
 
     /** The version of the saved pins [migrate] brings them to. */
     const val PINS_VERSION = 2

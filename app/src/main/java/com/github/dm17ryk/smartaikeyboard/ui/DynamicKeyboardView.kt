@@ -433,6 +433,13 @@ class DynamicKeyboardView(
     /** Closes the lens without typing (#401). */
     fun closeLens() = lens.close()
 
+    /**
+     * A touch on the Lens tool's button pinned to the toolbar (#401). Held, it is the lens key: the same
+     * lens over these keys, steered the same way, typing on the lift or cancelling (lifted above the
+     * keyboard, or back on the button). A quick tap is the button's click, which switches the lens key.
+     */
+    fun lensButtonTouch(button: View, ev: MotionEvent): Boolean = lens.onTouch(button, ev) { button.performClick() }
+
     /** The touch a key picked with the lens gives the corrector (#401): its centre, an exact touch. */
     private val lensTouch = Touch(0f, 0f)
 
