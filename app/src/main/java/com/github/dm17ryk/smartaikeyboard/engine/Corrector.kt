@@ -214,8 +214,9 @@ class Corrector(
          * least round step that keeps both (2 lets both in). ("печатание" is in the dictionary
          * since #246: three slips away, it now comes first.) Typed that way, with the touches on
          * the key borders (CorrectorEvalTest, several slips), common words with three and four
-         * slips and rare words with one to three, it holds back 211 (en), 228 (ru) and 220 (he)
-         * right corrections and 130, 135 and 190 wrong ones: 54 to 63% right, under the two in
+         * slips and rare words with one to three, it holds back 179 (en), 194 (ru) and 220 (he)
+         * right corrections and 127, 123 and 195 wrong ones that every other rule would let in:
+         * 53 to 61% right, under the two in
          * three above which holding back costs more than it spares, as a wrong word costs an undo
          * and the word typed again and a right one held back a tap in the strip. 3 holds back a
          * larger share of right ones, and a lead only from four slips on (3.75 or 5 each, enough
