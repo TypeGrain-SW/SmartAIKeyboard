@@ -115,7 +115,9 @@ class DynamicKeyboardView(
      * [holdMs]: how long it was held, from down to up (debug log); [count]: how many words or sentences
      * [SpecialKey.DELETE_WORD] and [SpecialKey.DELETE_SENTENCE] delete or [SpecialKey.SELECT_WORDS] and
      * [SpecialKey.SELECT_SENTENCES] select; [upAt]: when the finger
-     * left a tapped letter (SystemClock.uptimeMillis), to tell how long the key waited (#292).
+     * left a tapped letter (SystemClock.uptimeMillis), to tell how long the key waited (#292);
+     * [autoCapital]: the letter went out with the Shift auto caps turned on ([setAutoShift]), not
+     * one the user pressed (#605).
      */
     data class KeyEvent(
         val text: String? = null,
@@ -124,6 +126,7 @@ class DynamicKeyboardView(
         val holdMs: Long? = null,
         val count: Int = 1,
         val upAt: Long? = null,
+        val autoCapital: Boolean = false,
     )
 
     /**
@@ -521,6 +524,9 @@ class DynamicKeyboardView(
 
     /** Whether the current one-shot Shift was turned on by [setAutoShift], not by the user. */
     private var autoShifted = false
+
+    /** Whether the next letter gets its capital from auto caps: the one-shot Shift is [autoShifted]. */
+    private fun isAutoShifted(): Boolean = autoShifted && shiftMode == ShiftMode.ONE_SHOT
 
     /**
      * Capitalizes the next letter at the start of a sentence. Never touches Caps Lock or a Shift
@@ -1068,9 +1074,11 @@ class DynamicKeyboardView(
         // lens showed it when the finger went down. Its extra characters are the long press's, in the same
         // order; a key without any offers none. What is typed is what the lens showed as they opened, even
         // when Shift changed since; the pick is recorded as written.
+        // A capital that auto caps put in is told apart from the user's Shift (#605), as for a finger's tap.
         val typeTapped = { out: String ->
+            val auto = isAutoShifted()
             consumeOneShot()
-            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
+            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis(), autoCapital = auto))
         }
         var lensOrdered: List<String> = emptyList()
         var lensShown: List<String> = emptyList()
@@ -1087,8 +1095,9 @@ class DynamicKeyboardView(
                 val shown = lensShown.getOrNull(i)
                 if (option != null && shown != null) {
                     longPressOrder?.picked(page, k.label, option)
+                    val auto = isAutoShifted()
                     consumeOneShot()
-                    onKey(KeyEvent(text = shown))
+                    onKey(KeyEvent(text = shown, autoCapital = auto))
                 }
             },
             typeShown = typeTapped,
@@ -1122,12 +1131,19 @@ class DynamicKeyboardView(
                         popup.hideAll()
                         // Shift is used up before the key goes out, so the editor's reply
                         // (auto-capitalization) can turn it on again for the next letter.
+                        val auto = isAutoShifted()
                         consumeOneShot()
-                        picked?.let { onKey(KeyEvent(text = it)) }
+                        picked?.let { onKey(KeyEvent(text = it, autoCapital = auto)) }
                     } else {
                         val out = labelForTap()
+                        val auto = isAutoShifted()
                         consumeOneShot()
-                        onKey(KeyEvent(text = out, touch = touch, holdMs = ev.eventTime - pressedAt, upAt = ev.eventTime))
+                        onKey(
+                            KeyEvent(
+                                text = out, touch = touch, holdMs = ev.eventTime - pressedAt, upAt = ev.eventTime,
+                                autoCapital = auto,
+                            ),
+                        )
                         handler.postDelayed(hidePopupRunnable, singlePreviewDurationMs)
                     }
                 }

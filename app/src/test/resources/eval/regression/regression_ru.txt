@@ -4,7 +4,7 @@
 # max-wrong: 3
 #
 # id | previous | typed | action | target | status | source
-# previous: - none, ^ sentence start, else the word before. merge: typed is "left+right".
+# previous: - none, ^ sentence start (^auto: auto caps put its capital in, ^shift or ^: the user's Shift), else the word before. merge: typed is "left+right".
 # action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
 # status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
 #
@@ -59,6 +59,14 @@ ru-keep-7 | - | плантаторов | keep | - | pass | #614, a valid word tw
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
+# ru-abbrev-2 (Тв at a sentence start) is gone: Тв there is Ты by #508 whatever its capital, and the
+# case of #605 needs a learned fix (тв -> ты, #498), which this set has no personal model for. It
+# is tested in CorrectorTest, "at a sentence start the capital is no evidence for a short abbreviation".
+ru-abbrev-5 | ^shift | Тв | fix | Ты | pass | #508 at a sentence start: a one-slip fix in context beats the abbreviation, whatever the capital
+ru-abbrev-6 | ^auto | Ии | fix | Им | pass | #605, the far more common word one key away goes in
+ru-abbrev-7 | ^shift | Ии | fix | ИИ | pass | #605, a capital typed with Shift is the user's: the abbreviation goes in
+ru-abbrev-3 | ^ | ТВ | keep | - | pass | #605, an abbreviation typed in capitals stays
+ru-abbrev-4 | ^ | ИИ | keep | - | pass | #605, an abbreviation typed in capitals stays
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
