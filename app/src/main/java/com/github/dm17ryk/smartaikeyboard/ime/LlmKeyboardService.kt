@@ -528,6 +528,7 @@ class LlmKeyboardService : InputMethodService() {
         getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
+        releaseLensSpeech()
         try {
             // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
             // from its last text and queue the saves, so the workers and panels must still be alive.
@@ -679,6 +680,7 @@ class LlmKeyboardService : InputMethodService() {
         artPanel?.keyboardHidden() // a hot phone also unloads the model (#148)
         toolbar?.collapse()
         dyn.pauseLights()
+        releaseLensSpeech() // made again when the keyboard shows (#401)
         MainThreadWatch.update(false)
         watchClipboard(false)
         mainHandler.removeCallbacks(clipExpiry) // onStartInputView checks again when it comes back
@@ -708,8 +710,6 @@ class LlmKeyboardService : InputMethodService() {
         toolbar?.setGrouped(typingPrefs.groupTools)
         toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
-        toolbar?.setSwitchedOn(switchedOnTools())
-        if (toolsOpen) refreshToolsPanel()
         // The settings screen may have changed the look since the keys were built, and with the
         // System mode the phone's dark mode may have switched (#46).
         val saved = StylePrefs.loadShown(this)
@@ -737,6 +737,10 @@ class LlmKeyboardService : InputMethodService() {
             mode = newMode
             rerender()
         }
+        // After the style: lens mode (#401) and its speech as stored, and the Lens tool showing it.
+        applyLensMode()
+        toolbar?.setSwitchedOn(switchedOnTools())
+        if (toolsOpen) refreshToolsPanel()
         // The pressed-key color may follow the app being typed in (#48); its icon is read only then.
         dyn.appColor = if (saved.lighting.usesAppColor) appIconColors.of(info?.packageName) else null
         // Holding Space and sliding up or down moves between lines only where there are lines (#402).
@@ -1190,6 +1194,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        cancelLens()
         cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
@@ -1258,7 +1263,62 @@ class LlmKeyboardService : InputMethodService() {
         Incognito.rememberAllowed(privateField = !FieldPrivacy.of(info).remembers, incognito = typingPrefs.incognito)
 
     /** The switch tools that are on, for the toolbar and the tools panel to highlight. */
-    private fun switchedOnTools(): Set<Tool> = if (typingPrefs.incognito) setOf(Tool.INCOGNITO) else emptySet()
+    private fun switchedOnTools(): Set<Tool> = Tools.switchedOn(typingPrefs.incognito, typingPrefs.lensMode)
+
+    /**
+     * The Lens tool (#401): switches lens mode, and says so on the tools panel or in a short toast. The keys
+     * take it at the next touch; nothing is built again.
+     */
+    private fun switchLens() {
+        val on = LensTool.toggle(this)
+        applyLensMode()
+        toolbar?.setSwitchedOn(switchedOnTools())
+        val note = getString(if (on) R.string.lens_tool_on else R.string.lens_tool_off)
+        if (toolsOpen) {
+            toolsPanel?.showNote(note)
+            refreshToolsPanel()
+        } else {
+            Toast.makeText(this, note, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Lens mode (#401) and its speech as stored, given to the keys; speech is let go when it is off. */
+    private fun applyLensMode() {
+        val on = typingPrefs.lensMode
+        dyn.lensMode = on
+        if (!on) dyn.closeLens()
+        val speaks = on && dyn.style.lensSpeech
+        if (speaks) {
+            dyn.lensVoice = lensSpeech ?: LensSpeech(
+                this,
+                language = { currentLangCode() },
+                // Never in a password or private field, nor with no field known.
+                allowed = { currentInputEditorInfo?.let { FieldPrivacy.of(it).remembers } == true },
+            ).also { lensSpeech = it }
+        } else {
+            dyn.lensVoice = null
+            releaseLensSpeech()
+        }
+    }
+
+    /**
+     * The field changed (#401): a finger down in lens mode types nothing when it lifts, its touch is ignored
+     * to its end, and nothing waiting to be said is said (the new field may be a password field).
+     */
+    private fun cancelLens() {
+        if (::dyn.isInitialized) dyn.closeLens()
+        lensSpeech?.stop()
+    }
+
+    /** Lets go of the lens's speech engine (#401): the keyboard hides or speech is off. */
+    private fun releaseLensSpeech() {
+        lensSpeech?.shutdown()
+        lensSpeech = null
+        if (::dyn.isInitialized) dyn.lensVoice = null
+    }
+
+    /** What says the lens's focus aloud (#401), made when lens mode and its speech are on. */
+    private var lensSpeech: LensSpeech? = null
 
     /** The Incognito tool (#36): switches incognito, and says so on the tools panel or in a short toast. */
     private fun switchIncognito() {
@@ -1341,6 +1401,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        cancelLens()
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
@@ -3178,12 +3239,12 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * A tool from the bar or the tools panel. A second tap on an open panel's button closes it. The
-     * tool row closes too (#160), except for a switch (Incognito): the row stays, so its new state shows.
-     * A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
+     * tool row closes too (#160), except for a switch (Incognito, Lens): the row stays, so its new state
+     * shows. A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
      */
     private fun useTool(tool: Tool) {
         CrashState.lastTool = tool.name // for a crash dump (#241)
-        if (tool != Tool.INCOGNITO && !tool.oneTap) toolbar?.collapse()
+        if (tool !in Tools.SWITCHES && !tool.oneTap) toolbar?.collapse()
         // One event name per tool: the test guide (#223) counts names only, so each tool needs its own.
         DebugLog.event("tool_${tool.name.lowercase()}")
         when (tool) {
@@ -3207,6 +3268,7 @@ class LlmKeyboardService : InputMethodService() {
             Tool.PICTURE_ART -> if (artOpen && artTool == Tool.PICTURE_ART) dismissArt() else pickPicture()
             Tool.DRAW_ME -> if (artOpen && artTool == Tool.DRAW_ME) closeArt() else drawMe()
             Tool.INCOGNITO -> switchIncognito()
+            Tool.LENS -> switchLens()
             Tool.FIX_ERRORS, Tool.PUNCTUATION -> quickFix(tool)
         }
     }

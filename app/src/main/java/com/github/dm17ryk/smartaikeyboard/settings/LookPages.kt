@@ -120,6 +120,14 @@ fun keysPage(host: SettingsHost): PageContent {
     val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
         host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
     }
+    // Lens mode (#401), switched by the Lens tool: how far above the finger its lens is, and its speech.
+    val lensOffsetSlider = ctx.slider(
+        ctx.getString(R.string.lens_offset_slider), KeyboardStyle.LENS_OFFSET_RANGE, style.lensOffsetDp, " dp",
+        step = KeyboardStyle.LENS_OFFSET_STEP,
+    ) { host.update(host.style.copy(lensOffsetDp = it)) }
+    val lensSpeechSwitch = ctx.switch(ctx.getString(R.string.lens_speech_switch), style.lensSpeech) {
+        if (it != host.style.lensSpeech) host.update(host.style.copy(lensSpeech = it))
+    }
     // The digit row of the layout chosen now (#387): each layout keeps its own setting.
     val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
         host.update(host.style.withNumberRow(it))
@@ -198,6 +206,13 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(legendSlider)
         addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
         addView(ctx.slider("Key spring", KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
+        addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
+        addView(ctx.note(ctx.getString(R.string.lens_note)))
+        addView(lensOffsetSlider)
+        addView(ctx.note(ctx.getString(R.string.lens_offset_note)))
+        addView(lensSpeechSwitch)
+        addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
 
         addView(ctx.section("Legends"))
         addView(ctx.subheading("Font"))

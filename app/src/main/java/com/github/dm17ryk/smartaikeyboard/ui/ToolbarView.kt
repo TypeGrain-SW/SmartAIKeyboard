@@ -27,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.BarItem
 import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -78,7 +79,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private var pinned = emptyList<Tool>()
     /** The tool whose panel is open (highlighted), or null. */
     private var active: Tool? = null
-    /** The switch tools that are on (Incognito), highlighted like an open panel's button. */
+    /** The switch tools that are on (Incognito, Lens), highlighted like an open panel's button. */
     private var switchedOn = emptySet<Tool>()
     private var toolsOpen = false
     private var aiVisible = true
@@ -474,7 +475,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
-                tool in switchedOn -> context.getString(R.string.tool_switched_on_desc, tool.title(context))
+                tool in Tools.SWITCHES -> tool.switchDescription(context, tool in switchedOn)
                 // A one-tap tool is highlighted while it runs (#289): a second tap stops it.
                 tool == active && tool.oneTap -> context.getString(R.string.quick_fix_running_button_desc, tool.description(context))
                 else -> tool.description(context)
