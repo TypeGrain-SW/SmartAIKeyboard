@@ -20,6 +20,9 @@ interface LensSpeaker {
      */
     fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String)
 
+    /** Stops a key or character being said and drops one that waits; an announcement goes on. */
+    fun dropFocus()
+
     /** Stops what is being said and drops what waits for the engine (the field changed). */
     fun stop()
 
@@ -69,6 +72,8 @@ class LensSpeech(
      */
     override fun stop() = speaker.stop()
 
+    override fun focusLost() = speaker.dropFocus()
+
     fun shutdown() = speaker.shutdown()
 
     companion object {
@@ -116,8 +121,16 @@ private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) :
     private var announcements = 0
     private var spokenIn: Locale? = null
     private var voice: Voice? = null
+    /** Shut down: nothing more is said, and an engine that connects only now is let go at once. */
+    private var closed = false
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
+        if (closed) {
+            // Connected after the shutdown (the keyboard hid, or Lens went off, while it was binding): a
+            // shutdown before the connection had nothing to let go, so it is let go now.
+            tts.shutdown()
+            return@TextToSpeech
+        }
         ready = status == TextToSpeech.SUCCESS
         val pending = waiting.toList()
         waiting.clear()
@@ -135,6 +148,7 @@ private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) :
     }
 
     override fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String) {
+        if (closed) return
         val said = Said(locale, announcement, text)
         if (ready) return speak(said)
         // An announcement makes what waited before it stale; a focus replaces the focus that waited.
@@ -154,7 +168,9 @@ private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) :
             announcing = id
             next = null
         }
-        tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, id)
+        val queued = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS
+        // Not queued (the engine disconnected): no end of it will come, so nothing waits for one.
+        if (!queued && announcing == id) announcing = null
     }
 
     /** The locale of the voice that speaks for [wanted] (set on the engine), or null with none on the phone. */
@@ -178,6 +194,13 @@ private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) :
         }
     }
 
+    override fun dropFocus() {
+        waiting.removeAll { !it.announcement }
+        next = null
+        // A key or character being said stops; an announcement is said to its end.
+        if (ready && announcing == null) tts.stop()
+    }
+
     override fun stop() {
         waiting.clear()
         next = null
@@ -186,6 +209,7 @@ private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) :
     }
 
     override fun shutdown() {
+        closed = true
         ready = false
         waiting.clear()
         next = null

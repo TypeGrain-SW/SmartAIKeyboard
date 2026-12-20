@@ -439,15 +439,44 @@ class LensModeTest {
     }
 
     @Test
-    fun `off the keys and on a cancelled lift, the voice is stopped`() {
+    fun `off the keys the focus is lost, and a cancelled lift stops the voice`() {
         keyboard.lensVoice = voice
         val q = key("q")
         down(q)
         val above = screenOf(keys).let { floatArrayOf(it[0] + 50f, it[1] - 40f) }
         moveTo(q, above)
-        assertEquals(listOf("key q 0", "stop"), voice.said)
+        assertEquals(listOf("key q 0", "lost"), voice.said)
         upAt(q, above)
-        assertEquals(listOf("key q 0", "stop", "stop"), voice.said)
+        assertEquals(listOf("key q 0", "lost", "stop"), voice.said)
+    }
+
+    @Test
+    fun `a lift on another key than the last move types that key, after showing and saying it`() {
+        keyboard.lensVoice = voice
+        val q = key("q")
+        down(q)
+        upAt(q, centreOf(key("w"))) // the last move was on "q"; the lift lands on "w"
+        assertEquals(listOf("key q 0", "key w 0"), voice.said)
+        assertEquals(listOf("w"), events.map { it.text })
+    }
+
+    @Test
+    fun `a lift on another extra character than the last move types that one, after saying it`() {
+        keyboard.lensVoice = voice
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        val cells = lens.extraCells
+        moveTo(c, toScreen(cells[0].centre))
+        val first = lens.focusedExtra!!
+        moveTo(c, toScreen(cells[1].centre))
+        val second = lens.focusedExtra!!
+        moveTo(c, toScreen(cells[0].centre))
+        voice.said.clear()
+        upAt(c, toScreen(cells[1].centre))
+        assertEquals(listOf("extra $second"), voice.said)
+        assertEquals(listOf(second), events.map { it.text })
+        assertTrue(first != second)
     }
 
     @Test
@@ -543,6 +572,7 @@ class LensModeTest {
         override fun keyFocused(label: String, nameRes: Int) { said += "key $label $nameRes" }
         override fun extrasOpened() { said += "extras" }
         override fun extraFocused(text: String) { said += "extra $text" }
+        override fun focusLost() { said += "lost" }
         override fun stop() { said += "stop" }
     }
 

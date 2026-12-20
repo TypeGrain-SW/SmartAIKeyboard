@@ -270,8 +270,9 @@ class LensController(
                     tick()
                     voice()?.extraFocused(text)
                 } else {
-                    // Off the extra characters: what was said of the last one is no longer in focus.
-                    voice()?.stop()
+                    // Off the extra characters: what was said of the last one is no longer in focus. They
+                    // are still open, so their announcement is said to its end.
+                    voice()?.focusLost()
                 }
             }
             LensChange.NONE -> Unit
@@ -309,8 +310,13 @@ class LensController(
         o.host.overlay.add(o.drawable)
     }
 
-    /** The finger was lifted at [p]: types the key or extra character in focus, unless the lift cancels. */
+    /**
+     * The finger was lifted at [p]: types the key or extra character in focus there, unless the lift cancels.
+     * Where the lift is on another key than the last move, the focus moves there first, as a move does (its
+     * outline, tick and voice), so what is typed is what was shown and said.
+     */
     private fun lift(p: LensPoint) {
+        move(p)
         val o = open ?: return
         val (outcome, picked) = o.session.release(p)
         val heldMs = SystemClock.uptimeMillis() - o.openedAt
@@ -339,7 +345,7 @@ class LensController(
         // Off the keys: nothing in focus, so nothing of the last key is said (also once the engine starts).
         val target = o.targets.getOrNull(o.session.focused)
         if (target == null) {
-            voice()?.stop()
+            voice()?.focusLost()
             return
         }
         tick()

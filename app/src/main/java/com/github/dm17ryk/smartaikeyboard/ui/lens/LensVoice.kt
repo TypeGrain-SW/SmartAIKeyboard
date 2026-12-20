@@ -16,8 +16,15 @@ interface LensVoice {
     fun extraFocused(text: String)
 
     /**
-     * Nothing is in focus any more (the finger left the keys or the extra characters, or the touch was
-     * cancelled): stops what is being said and drops what waits for the engine to start.
+     * Nothing is in focus any more (the finger left the keys, or the extra characters into the room around
+     * them): what was said of the last key or character stops and is dropped, but an announcement (the
+     * extra characters opened) is said to its end.
+     */
+    fun focusLost()
+
+    /**
+     * The touch was cancelled or the field changed: stops whatever is being said and drops what waits for
+     * the engine to start.
      */
     fun stop()
 }

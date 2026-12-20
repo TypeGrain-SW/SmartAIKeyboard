@@ -1,7 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -18,12 +21,17 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowTextToSpeech
+import java.util.Locale
 
 /**
  * Lens mode (#401) when the field changes under a finger: the lens closes, so lifting types nothing into the
@@ -47,6 +55,57 @@ class LensFieldChangeTest {
     @Test
     fun `the field finishing closes the lens under the finger, and the lift types nothing`() =
         withFingerDown({ keyboard -> keyboard.service.onFinishInput() }) { editor -> assertEquals(emptyList<String>(), editor.edits) }
+
+    @Test
+    fun `restarted in a text password field, the lens says nothing - neither what waited nor a new focus`() =
+        speechAcrossRestart(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+
+    @Test
+    fun `restarted in a number password field, the lens says nothing - neither what waited nor a new focus`() =
+        speechAcrossRestart(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+
+    /**
+     * Lens speech on, the keyboard in a regular field: a key in focus waits for the speech engine to start,
+     * the field restarts as a [password] field, the engine starts, and a new key gets focus there. Nothing
+     * is said; back in a regular field, a key in focus is said (the speech is wired to the field).
+     */
+    private fun speechAcrossRestart(password: Int) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        TypingPrefs(context).lensMode = true
+        StylePrefs.save(context, KeyboardStyle(lensSpeech = true))
+        ShadowTextToSpeech.addVoice(Voice("en-local", Locale.US, Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, false, emptySet()))
+        KeyboardHarness(Look.LIGHT).use { keyboard ->
+            keyboard.start("en")
+            attachField(keyboard)
+            val tts = ShadowTextToSpeech.getLastTextToSpeechInstance()
+            val first = firstKey(keyboard)
+            touch(first, MotionEvent.ACTION_DOWN) // its name waits for the engine
+            restart(keyboard, EditorInfo().apply { inputType = password })
+            shadowOf(tts).onInitListener.onInit(TextToSpeech.SUCCESS)
+            touch(first, MotionEvent.ACTION_UP)
+            val key = firstKey(keyboard)
+            touch(key, MotionEvent.ACTION_DOWN)
+            touch(key, MotionEvent.ACTION_UP)
+            assertEquals("nothing said in the password field", emptyList<String>(), shadowOf(tts).spokenTextList)
+
+            restart(keyboard, EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+            val again = firstKey(keyboard)
+            touch(again, MotionEvent.ACTION_DOWN)
+            touch(again, MotionEvent.ACTION_UP)
+            assertTrue("said in a regular field", shadowOf(tts).spokenTextList.isNotEmpty())
+        }
+    }
+
+    private fun firstKey(keyboard: KeyboardHarness): View =
+        descendants(keyboard.keysContainer).filterIsInstance<GapFrame>().first { it.width > 0 }
+
+    /** The app restarts the same field as [info], as InputMethodService.doStartInput does. */
+    private fun restart(keyboard: KeyboardHarness, info: EditorInfo) {
+        serviceField(keyboard.service, "mInputEditorInfo", info)
+        keyboard.service.onStartInput(info, true)
+        keyboard.service.onStartInputView(info, true)
+        idle()
+    }
 
     /**
      * Lens mode on, the keyboard in a field it types into, a finger down on a key, then [change] (none: the

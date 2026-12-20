@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.MergedManifest
 import com.github.dm17ryk.smartaikeyboard.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowTextToSpeech
+import org.robolectric.util.ReflectionHelpers
 import java.util.Locale
 
 /**
@@ -209,6 +211,52 @@ class LensSpeechTest {
         assertEquals(listOf(context.getString(R.string.key_name_delete), OPEN), tts.spokenTextList)
     }
 
+    @Test
+    fun `leaving the extra characters for the room around them lets their opening be said to its end`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        val speech = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts = engine()
+        ready()
+        speech.extrasOpened()
+        speech.extraFocused("é") // waits for the opening's end
+        speech.focusLost() // the finger in the room around the characters
+        assertFalse("the opening goes on", shadowOf(tts).isStopped)
+        idle()
+        assertEquals("the character no longer in focus is not said", listOf(OPEN), tts.spokenTextList)
+        // A character being said when the focus is lost stops.
+        speech.extraFocused("è")
+        speech.focusLost()
+        assertTrue(shadowOf(tts).isStopped)
+    }
+
+    @Test
+    fun `an opening the engine could not queue (it disconnected) does not hold back what comes next`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        val speech = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts = engine()
+        ready()
+        ReflectionHelpers.setField(shadowOf(tts), "shutdown", true) // speak() returns ERROR
+        speech.extrasOpened()
+        ReflectionHelpers.setField(shadowOf(tts), "shutdown", false) // connected again
+        speech.extraFocused("é")
+        assertEquals("said at once, not waiting for an opening never queued", listOf("é"), tts.spokenTextList)
+    }
+
+    @Test
+    fun `an engine that connects after the shutdown is let go at once, and says nothing`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        val speech = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts = engine()
+        speech.keyFocused("q", 0) // waits for the engine
+        speech.shutdown()
+        // Android 15: a shutdown before the connection has no session to let go.
+        ReflectionHelpers.setField(shadowOf(tts), "shutdown", false)
+        ready()
+        assertTrue("let go once connected", shadowOf(tts).isShutdown)
+        speech.keyFocused("w", 0)
+        assertEquals(emptyList<String>(), tts.spokenTextList)
+    }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     /** The engine the last [LensSpeech] made. */
@@ -232,6 +280,7 @@ class LensSpeechTest {
         var shut = false
         var stopped = false
         override fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String) { said += text(locale) to locale }
+        override fun dropFocus() = Unit
         override fun stop() { stopped = true }
         override fun shutdown() { shut = true }
     }
