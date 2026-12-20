@@ -71,6 +71,13 @@ object SoundChoice {
         "crystal_gold" to SoundProfile.GOLD,
         "crystal_silver" to SoundProfile.STEEL,
         "diamond_platinum" to SoundProfile.LINEAR,
+        "glow_red" to SoundProfile.CLICKY,
+        "glow_yellow" to SoundProfile.TACTILE,
+        "glow_orange" to SoundProfile.THOCK,
+        "pop_art" to SoundProfile.PIXEL,
+        "velvet" to SoundProfile.SOFT_TAP,
+        "satin" to SoundProfile.CARDS,
+        "ice" to SoundProfile.STEEL,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */

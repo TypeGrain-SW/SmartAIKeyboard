@@ -525,6 +525,13 @@
     <string name="skin_crystal_gold">Чёрный кристалл, золото</string>
     <string name="skin_crystal_silver">Чёрный кристалл, серебро</string>
     <string name="skin_diamond_platinum">Бриллиант, платина</string>
+    <string name="skin_glow_red">Сияние, красный</string>
+    <string name="skin_glow_yellow">Сияние, жёлтый</string>
+    <string name="skin_glow_orange">Сияние, оранжевый</string>
+    <string name="skin_pop_art">Комикс</string>
+    <string name="skin_velvet">Красный бархат</string>
+    <string name="skin_satin">Чёрный атлас</string>
+    <string name="skin_ice">Лёд</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>

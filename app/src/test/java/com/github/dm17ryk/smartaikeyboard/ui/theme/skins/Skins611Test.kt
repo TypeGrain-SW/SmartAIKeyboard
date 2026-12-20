@@ -9,14 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The gem skins (#611): last in the gallery, cut stones on notched keys, and every legend reads at 4.5:1 on the
+ * The gem skins (#611): together in the gallery before the retro skins, cut stones on notched keys, and every legend reads at 4.5:1 on the
  * stone's table it lies on: its top and bottom, the gloss on its top left, and all of it darkened as when pressed.
  */
 class Skins611Test {
 
     @Test
-    fun `the gem skins are last in the gallery`() {
-        assertEquals(Skins611.ALL, Skins.ALL.takeLast(Skins611.ALL.size))
+    fun `the gem skins are together in the gallery, just before the retro skins`() {
+        val group = Skins611.ALL + Skins610.ALL
+        val at = Skins.ALL.indexOf(Skins611.ALL.first())
+        assertEquals(group, Skins.ALL.subList(at, at + group.size))
         for (skin in Skins611.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 

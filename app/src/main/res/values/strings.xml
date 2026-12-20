@@ -625,6 +625,13 @@
     <string name="skin_crystal_gold">Black crystal, gold</string>
     <string name="skin_crystal_silver">Black crystal, silver</string>
     <string name="skin_diamond_platinum">Clear diamond, platinum</string>
+    <string name="skin_glow_red">Glow, red</string>
+    <string name="skin_glow_yellow">Glow, yellow</string>
+    <string name="skin_glow_orange">Glow, orange</string>
+    <string name="skin_pop_art">Comic print</string>
+    <string name="skin_velvet">Red velvet</string>
+    <string name="skin_satin">Black satin</string>
+    <string name="skin_ice">Ice</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>

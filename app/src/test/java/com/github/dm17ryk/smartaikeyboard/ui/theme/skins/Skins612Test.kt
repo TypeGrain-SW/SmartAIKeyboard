@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The atelier skins (#612): last in the gallery, and every legend reads at 4.5:1 on what its face really shows,
+ * The atelier skins (#612): together in the gallery before the gems, and every legend reads at 4.5:1 on what its face really shows,
  * at rest and pressed: the palette, a dome painted over it (its light middle and half way out, where a legend
  * reaches), a dial's sunburst at its lightest and darkest.
  */
@@ -21,7 +21,9 @@ class Skins612Test {
 
     @Test
     fun `the atelier skins are together in the gallery, just before the gems`() {
-        assertEquals(Skins612.ALL + Skins611.ALL, Skins.ALL.takeLast(Skins612.ALL.size + Skins611.ALL.size))
+        val group = Skins612.ALL + Skins611.ALL
+        val at = Skins.ALL.indexOf(Skins612.ALL.first())
+        assertEquals(group, Skins.ALL.subList(at, at + group.size))
         for (skin in Skins612.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 
