@@ -193,6 +193,75 @@ class CorrectorEvalTest {
     }
 
     /**
+     * Words typed with several slips as on a phone (#543): each letter typed in place of its
+     * neighbour touched on the border of the two keys, so the slip costs little
+     * ([Typos.slipsWithTouches]). Common words of five letters or more with three and with four
+     * in-word slips, and held-out rare words with one to three, all with no word before. A rare word
+     * is meant as typed, so whatever replaces it is wrong. For each replacement that
+     * [Corrector.Config.farSlipLead] holds back (the word is kept for [Corrector.Kept.FAR_SLIPS] and the
+     * corrector without the rule, [Corrector.Config.nearSlips] past any count, puts a word in), the report says whether it was right. A wrong
+     * word put in costs the user an undo and the word typed again, a right one held back a tap in
+     * the strip: the lead must hold back fewer than two right corrections for each wrong one.
+     */
+    @Test
+    fun `several slips (#543)`() {
+        val held = listOf("en", "ru", "he").map { lang ->
+            val corrector = TestData.corrector(lang, withContext = false)
+            val noLead = TestData.corrector(lang, Corrector.Config(nearSlips = Int.MAX_VALUE), withContext = false)
+            val lexicon = TestData.lexicon(lang)
+            val geometry = TestData.geometry(lang)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val pool = (0 until minOf(POOL_SIZE, lexicon.size)).map(lexicon::word).filter { w -> w.length >= 5 && w.all { it in letters } }
+            val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
+                .filter { w -> w.isNotBlank() && !corrector.isKnown(w) && w.all { it in letters } }.take(SEVERAL_SLIPS_HELDOUT)
+            val rnd = Random(SEED)
+            fun slipped(word: String, slips: Int) =
+                Typos.slipsWithTouches(word, slips, geometry, letters, rnd)?.takeUnless { corrector.isKnown(it.first) }
+            val common = (3..4).map { slips ->
+                SlipTally().apply {
+                    repeat(SEVERAL_SLIPS_SAMPLES) {
+                        val meant = pool[rnd.nextInt(pool.size)]
+                        slipped(meant, slips)?.let { (typed, touches) -> count(corrector, noLead, typed, touches, meant) }
+                    }
+                }
+            }
+            val rare = SlipTally()
+            for (slips in 1..3) for (word in heldout) slipped(word, slips)?.let { (typed, touches) -> rare.count(corrector, noLead, typed, touches, null) }
+            for ((i, t) in common.withIndex()) {
+                println("SEVERAL SLIPS %s common words, %d slips (%d): fixed %5.1f wrong %5.1f | held back by farSlipLead: right %d, wrong %d".format(
+                    lang, i + 3, t.total, t.pct(t.fixed), t.pct(t.wrong), t.heldRight, t.heldWrong))
+            }
+            println("SEVERAL SLIPS %s rare words, 1-3 slips (%d): changed %5.1f | held back by farSlipLead: %d".format(
+                lang, rare.total, rare.pct(rare.wrong), rare.heldWrong))
+            Triple(lang, common.sumOf { it.heldRight }, common.sumOf { it.heldWrong } + rare.heldWrong)
+        }
+        for ((lang, right, wrong) in held) assertTrue("$lang: held back $right right, $wrong wrong", right < 2 * wrong)
+    }
+
+    /** [`several slips (#543)`]: what the corrector puts in, and what [Corrector.Config.farSlipLead] held back. */
+    private class SlipTally {
+        var total = 0; var fixed = 0; var wrong = 0; var heldRight = 0; var heldWrong = 0
+        fun pct(n: Int) = 100.0 * n / total
+
+        /** [meant]: the word meant, null for a rare word meant as typed. */
+        fun count(corrector: Corrector, noLead: Corrector, typed: String, touches: List<Touch?>, meant: String?) {
+            total++
+            val r = corrector.correct(typed, null, touches)
+            when (r.autoCorrection) {
+                null -> if (r.kept == Corrector.Kept.FAR_SLIPS) {
+                    when (noLead.correct(typed, null, touches).autoCorrection) {
+                        null -> Unit
+                        meant -> heldRight++
+                        else -> heldWrong++
+                    }
+                }
+                meant -> fixed++
+                else -> wrong++
+            }
+        }
+    }
+
+    /**
      * Word pairs of the held-out sentences typed with the space between them missed (#293), in
      * their context (the word before them): once with both words right, once with one in-word slip
      * in one of them. Counts the pairs put back (fixed), the ones turned into something else
@@ -451,6 +520,10 @@ class CorrectorEvalTest {
         const val SPELLING_CHANNEL_SAMPLES = 1000
         /** Typos per language in [`spelling slips (#497)`], of each kind. */
         const val SPELLING_SAMPLES = 1500
+        /** Common words typed per language and number of slips in [`several slips (#543)`]. */
+        const val SEVERAL_SLIPS_SAMPLES = 2000
+        /** Held-out rare words per language in [`several slips (#543)`], each typed with one, two and three slips. */
+        const val SEVERAL_SLIPS_HELDOUT = 2000
         /** Held-out rare words per language there. */
         const val SPELLING_HELDOUT = 2000
         /** Regression guards (2026-12-17): the slips fixed 6 (en) and 11% (ru) with the keys alone, over 60% with the slips. */

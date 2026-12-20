@@ -167,7 +167,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form"),
+        assertEquals(listOf("none", "cost", "farSlips", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -204,6 +204,154 @@ class CorrectorTest {
         val r = strict.correct("Пользоапль", BigramModel.START)
         assertEquals(r.suggestions.toString(), "Пользователь", r.suggestions.first().text)
         assertNull(r.suggestions.toString(), r.autoCorrection)
+    }
+
+    /**
+     * Touches of [typed] on the border of each key [meant] names (index to the letter meant), half
+     * way to that letter's key, as on the phone of #543; the other letters hit at their centres.
+     */
+    private fun towards(lang: String, typed: String, meant: Map<Int, Char>): List<Touch?> {
+        val g = TestData.geometry(lang)
+        return typed.indices.map { i ->
+            val m = meant[i] ?: return@map null
+            val (tx, ty) = g.center(typed[i])!!
+            val (mx, my) = g.center(m)!!
+            Touch(((mx - tx) / 2).toFloat(), ((my - ty) / 2).toFloat())
+        }
+    }
+
+    @Test
+    fun `a word five slips away is offered, not put in, with touches on the key edges (#543)`() {
+        // Seen on the phone: a made-up word ("таблероне") typed with slips, its touches on the edges
+        // of the keys, so each slip costs little. The word in the strip is five slips away, costs
+        // about autoMaxCost (3.4) and leads every other reading by about 7: under farSlipLead for
+        // each slip past nearSlips.
+        val config = Corrector.Config()
+        val typed = "ьаблерлне"
+        val touches = towards("ru", typed, mapOf(0 to 'т', 5 to 'т', 6 to 'о', 8 to 'к'))
+        val bold = TestData.corrector("ru", Corrector.Config(nearSlips = Int.MAX_VALUE))
+        for (previous in listOf(null, BigramModel.START)) {
+            val r = ru.correct(typed, previous, touches)
+            val top = r.suggestions.first()
+            assertEquals(r.suggestions.toString(), "таблеток", top.text)
+            assertEquals(5, Corrector.slipCount(typed, top.text))
+            assertTrue("cost ${top.cost}", top.cost <= config.autoMaxCost + 0.5)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.FAR_SLIPS, r.kept)
+            // Without the lead per slip it went in, as on the phone.
+            assertEquals("without farSlipLead", "таблеток", bold.correct(typed, previous, touches).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `the word meant comes before a word five slips away once the dictionary has it (#543)`() {
+        // The other phone word: "песпттание" for "печатание", then missing from the dictionary (#246),
+        // went in as "печатаете", five slips away. With "печатание" in the dictionary it is three
+        // slips away and comes first. With the same touches it leads "печатаете" by only 2.1, under
+        // farSlipLead for its third slip, so it is offered; typed with the keys hit at their centres
+        // it leads by 4.2 and goes in (the regression set, ru-far-1).
+        val typed = "песпттание"
+        val touches = towards("ru", typed, mapOf(2 to 'ч', 3 to 'а', 7 to 'е', 8 to 'т'))
+        val bold = TestData.corrector("ru", Corrector.Config(nearSlips = Int.MAX_VALUE))
+        for (previous in listOf(null, BigramModel.START)) {
+            val r = ru.correct(typed, previous, touches)
+            assertEquals(r.suggestions.toString(), listOf("печатание", "печатаете"), r.suggestions.take(2).map { it.text })
+            assertEquals(3, Corrector.slipCount(typed, "печатание"))
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.FAR_SLIPS, r.kept)
+            assertEquals("without farSlipLead", "печатание", bold.correct(typed, previous, touches).autoCorrection)
+            assertEquals("печатание", ru.correct(typed, previous).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `long words a slip or two away are still corrected (#543)`() {
+        assertEquals("пожалуйста", ru.correct("пожлуйста").autoCorrection)
+        assertEquals("достопримечательность", ru.correct("достопримечательость").autoCorrection)
+        assertEquals("информация", ru.correct("информацыя").autoCorrection)
+        assertEquals("accommodation", en.correct("acommodation").autoCorrection)
+        // Two slips: x for c and u for i.
+        assertEquals(2, Corrector.slipCount("rexommendatuon", "recommendation"))
+        assertEquals("recommendation", en.correct("rexommendatuon").autoCorrection)
+        // Three slips with a lead far over farSlipLead (#194).
+        assertEquals("Пользователь", ru.correct("Пользоапль", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `slips are counted whatever the keys (#543)`() {
+        assertEquals(0, Corrector.slipCount("word", "word"))
+        assertEquals(1, Corrector.slipCount("wprd", "word")) // a letter for another
+        assertEquals(1, Corrector.slipCount("wrd", "word")) // left out
+        assertEquals(1, Corrector.slipCount("worrd", "word")) // added
+        assertEquals(1, Corrector.slipCount("wrod", "word")) // swapped
+        assertEquals(3, Corrector.slipCount("пользоапль", "пользователь"))
+        // A final form and its letter are two keys of the Hebrew layout: "שלמו" is "שלום" with two
+        // letters typed in place of others (מ for ו, ו for ם), not a swap.
+        assertEquals(2, Corrector.slipCount("שלמו", "שלום"))
+        assertEquals(1, Corrector.slipCount("שלומ", "שלום"))
+        assertEquals(1, Corrector.slipCount("לך", "לכ"))
+        // ё and е are one where the language says so (Corrector.sameKey); without that, two letters.
+        assertEquals(0, Corrector.slipCount("все", "всё", sameKey = mapOf('ё' to 'е')))
+        assertEquals(1, Corrector.slipCount("все", "всё"))
+        // A hyphen left out is no slip (hyphenMissCost); one typed in excess is.
+        assertEquals(0, Corrector.slipCount("ктото", "кто-то"))
+        assertEquals(1, Corrector.slipCount("ктотл", "кто-то"))
+        assertEquals(1, Corrector.slipCount("кто-то", "ктото"))
+        assertEquals(4, Corrector.slipCount("", "word"))
+        assertEquals(4, Corrector.slipCount("word", ""))
+        // A completion: its ending is no slip (#576's "клавиатуре" after "на").
+        assertEquals(3, Corrector.slipCount("клпвиаьур", "клавиатуре"))
+        assertEquals(2, Corrector.slipCount("клпвиаьур", "клавиатуре", prefix = true))
+        assertEquals(1, Corrector.slipCount("wprd", "words", prefix = true))
+    }
+
+    @Test
+    fun `a pick is not held back by the same word with a letter more (#543)`() {
+        // #576's phone case with one slip more: "кдпвиаьур" (д for л, п for а, ь for т) after
+        // "обычных" is three slips from "клавиатур". The next readings, "клавиатуре" and
+        // "клавиатуры", are that word with one letter more: they need the same three slips and
+        // one more, so they do not dispute them. "клавиатур" led "клавиатуре" by 2.496, just
+        // under the 2.5 its third slip needs, and was only offered; the lead now counts over the
+        // typed word and readings that read the keys another way.
+        assertEquals(3, Corrector.slipCount("кдпвиаьур", "клавиатур"))
+        val plain = ru.correct("кдпвиаьур", "обычных")
+        assertEquals(plain.suggestions.toString(), "клавиатур", plain.autoCorrection)
+        // The user writes "клавиатуры" often and the touches lean towards а and т: "клавиатуры"
+        // comes within 1.8 and is still no rival.
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { repeat(5) { learnWord(null, "клавиатуры") } }
+        val lean = Touch(-0.45f, 0f)
+        val touches = listOf(null, null, lean, null, null, null, lean, null, null)
+        val r = c.correct("кдпвиаьур", "обычных", touches)
+        assertEquals(r.suggestions.toString(), "клавиатур", r.autoCorrection)
+    }
+
+    @Test
+    fun `a known misspelling typed with a slip counts its slips from the misspelling (#404, #543)`() {
+        // "tommorpw" is "tommorow" (a known misspelling of "tomorrow") with p for o: one slip, not
+        // three from "tomorrow".
+        assertEquals(3, Corrector.slipCount("tommorpw", "tomorrow"))
+        assertEquals(1, Corrector.slipCount("tommorpw", "tommorow"))
+        val r = en.correct("tommorpw")
+        assertEquals(r.suggestions.toString(), "tomorrow", r.autoCorrection)
+        // "tomorrow" leads by far more than 2.5, so the step is raised past any lead: counted as
+        // three slips it would be held back (farSlips), counted as one it needs no lead at all.
+        val strict = TestData.corrector("en", config = Corrector.Config(farSlipLead = 100.0))
+        val s = strict.correct("tommorpw")
+        assertEquals(s.suggestions.toString(), "tomorrow", s.autoCorrection)
+    }
+
+    @Test
+    fun `a hyphen left out is no slip for the several-slips rule (#543)`() {
+        // "помлемк": л for о and к for у, and the hyphen of "по-моему" left out. The typing cost
+        // charges the hyphen half a letter (hyphenMissCost): two slips, not three.
+        assertEquals(2, Corrector.slipCount("помлемк", "по-моему"))
+        val strict = TestData.corrector("ru", config = Corrector.Config(farSlipLead = 100.0))
+        val r = strict.correct("помлемк")
+        assertEquals(r.suggestions.toString(), "по-моему", r.autoCorrection)
+        // A third slip besides the hyphen needs the lead: with this step none is enough.
+        val far = strict.correct("кдпвиаьур", "обычных")
+        assertEquals(far.suggestions.toString(), Corrector.Kept.FAR_SLIPS, far.kept)
     }
 
     // ------------------------------------------------------------ a word in another script (#195)
