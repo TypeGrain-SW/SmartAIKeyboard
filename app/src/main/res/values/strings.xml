@@ -623,6 +623,13 @@
     <string name="skin_aqua_gel">Aqua gel</string>
     <string name="skin_pearl_caramel">Pearl and caramel</string>
     <string name="skin_perfume_glass">Perfume glass</string>
+    <!-- New Year skins (#535): glass tree ornaments or keys with snow on top, in three colour schemes. -->
+    <string name="skin_newyear_red_gold">Red and gold baubles</string>
+    <string name="skin_newyear_silver_blue">Silver and blue baubles</string>
+    <string name="skin_newyear_night">Night baubles</string>
+    <string name="skin_newyear_red_gold_snow">Snowy red and gold</string>
+    <string name="skin_newyear_silver_blue_snow">Snowy silver and blue</string>
+    <string name="skin_newyear_night_snow">Snowy night</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>
