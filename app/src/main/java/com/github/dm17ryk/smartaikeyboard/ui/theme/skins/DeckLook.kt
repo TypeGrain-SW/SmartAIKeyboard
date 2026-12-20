@@ -337,6 +337,26 @@ enum class DeckTexture {
     /** The deck darkened toward [DeckLook.ink] round its edges (#613). */
     VIGNETTE {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.vignette(px, w, h, look)
+    },
+
+    /** Halftone dots of [DeckLook.ink] in every other ray of a sunburst, [DeckLook.scaleDp] apart: a comic print (#610). */
+    HALFTONE {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.halftone(px, w, h, look, scalePx)
+    },
+
+    /** Crushed velvet, from the blend in its pile to [DeckLook.ink] where it catches the light (#610). */
+    VELVET {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.velvet(px, w, h, look, scalePx)
+    },
+
+    /** Satin in long soft folds, lit to [DeckLook.ink] on their crests (#610). */
+    SATIN {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.satin(px, w, h, look, scalePx)
+    },
+
+    /** Frost ferns of [DeckLook.ink] growing in from the corners and the bottom, about [DeckLook.scaleDp] long (#610). */
+    FROST {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.frost(px, w, h, look, scalePx)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

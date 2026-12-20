@@ -49,6 +49,8 @@ data class KeyBed(
     val stem: Int = 0,
     val stemDp: Float = 9f,
     val stemBelowDp: Float = 2f,
+    /** How far right of the key the light is moved (#610): a hard printed shadow cast to one side. */
+    val shiftDp: Float = 0f,
 )
 
 /**
@@ -169,9 +171,9 @@ class KeyBedDrawable(
             cap.restingCapIn(box.width().toInt(), box.height().toInt(), face)
             face.offset(box.left, box.top)
             shape.set(
-                face.left - bed.sideDp * density,
+                face.left - bed.sideDp * density + bed.shiftDp * density,
                 face.top + face.height() * bed.top,
-                face.right + bed.sideDp * density,
+                face.right + bed.sideDp * density + bed.shiftDp * density,
                 face.bottom + bed.belowDp * density,
             )
             if (bed.oval) {
