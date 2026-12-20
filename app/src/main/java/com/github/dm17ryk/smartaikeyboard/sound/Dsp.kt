@@ -57,8 +57,8 @@ class Biquad private constructor(
     }
 
     companion object {
-        private fun make(hz: Double, q: Double, coefficients: (cw: Double, alpha: Double) -> DoubleArray): Biquad {
-            val w = 2 * PI * hz.coerceIn(20.0, SAMPLE_RATE * 0.45) / SAMPLE_RATE
+        private fun make(hz: Double, q: Double, rate: Int = SAMPLE_RATE, coefficients: (cw: Double, alpha: Double) -> DoubleArray): Biquad {
+            val w = 2 * PI * hz.coerceIn(20.0, rate * 0.45) / rate
             // b0, b1, b2, a0, a1, a2
             val c = coefficients(cos(w), sin(w) / (2 * q))
             return Biquad(c[0] / c[3], c[1] / c[3], c[2] / c[3], c[4] / c[3], c[5] / c[3])
@@ -71,7 +71,8 @@ class Biquad private constructor(
             doubleArrayOf((1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + a, -2 * cw, 1 - a)
         }
 
-        fun highPass(hz: Double, q: Double = 0.707) = make(hz, q) { cw, a ->
+        /** Takes out what is below [hz], for sound at [rate] samples a second (the key sounds' own by default). */
+        fun highPass(hz: Double, q: Double = 0.707, rate: Int = SAMPLE_RATE) = make(hz, q, rate) { cw, a ->
             doubleArrayOf((1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + a, -2 * cw, 1 - a)
         }
     }

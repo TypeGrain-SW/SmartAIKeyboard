@@ -15,6 +15,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.sticker.StickerStore
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -69,6 +70,8 @@ class BackupRulesTest {
         // The move to the new application id (#456): its backup, which holds the words, and its state.
         "file:${SettingsReset.APP_MOVE_DIR}",
         "sharedpref:${SettingsReset.APP_MOVE_FILE}.xml",
+        // The user's own key sounds (#542): sounds they recorded, kept on the phone like the photo.
+        "file:${UserPacks.DIR}",
     )
 
     @Test

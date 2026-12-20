@@ -40,6 +40,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **The language you last used in each app** (the app's name and a language code) | So the keyboard opens in the right language | Uninstall the app or clear its storage. |
 | **Clipboard history**: texts you copy, with the time | So you can paste them again from the Clipboard tool | Unpinned copies are deleted automatically after 1 hour (you can choose 15 minutes or 6 hours). Pinned copies stay until you remove them. Delete or Clear in the Clipboard panel. Turning **Keep a clipboard history** off erases everything. Copies marked as sensitive (for example by a password manager), copies made while a password field is open, and very long copies are never kept. |
 | **Your background photo**, if you choose one | Your keyboard background | **Remove photo** in the backgrounds gallery. The app keeps a smaller copy without the photo's details, such as where it was taken. It never sees your other photos. |
+| **Your own key sounds**, if you make some: short sounds cut from a recording you make, or from a sound file you pick | So your keys play them | **Delete** on the pack in Settings > Sound & vibration > My sounds. The recording itself is never saved: only the cut sounds are kept, on your phone. |
 | **Crash reports**: what went wrong in the app's code, the app version, and your phone's maker, model and Android version. Never what you typed. Each one also keeps a small dump: free memory, the phone's temperature level, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. Only in Debug mode does the dump also hold the last debug events and the app's own log lines (see [Test builds with Debug mode](#test-builds-with-debug-mode)). | So you can report a crash if you want to | Dismiss it on the crash card. Only the last 3 are kept. (In a test build with Debug mode on, see [Test builds with Debug mode](#test-builds-with-debug-mode).) |
 | **Feedback messages waiting to be sent**: a message from the feedback form that could not go yet (no connection, or the daily limit reached), exactly as its preview showed it; at most 10 | So it goes later by itself instead of being lost | It is deleted once it is sent, or 30 days after you first tapped **Send** if it could not go by then; the form then says that a message was deleted, without showing it. The form lists the waiting messages, each with **Delete**. |
 | **The feedback form's random id**: a random number made the first time you preview a message | The relay's limit on messages per phone per day | Uninstall the app or clear its storage. |
@@ -47,7 +48,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **Your Hugging Face token**, only if you save one | To download models whose maker asks you to accept their terms | Downloads > **Delete the token**. It is kept encrypted and never backed up. |
 | **Settings** and recent emoji | Your choices | Change them in Settings. |
 
-<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings and recent emoji** there. Your learned words, per-app languages, clipboard history, photo, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
+<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings and recent emoji** there. Your learned words, per-app languages, clipboard history, photo, own key sounds, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
 
 **A backup file of your own.** Settings > Backup and restore saves your settings, recent emoji, saved words and what the keyboard learned from your typing to one file, only when you tap **Save to a file**. You choose where it goes with Android's file picker: your phone, a memory card or a cloud folder. Typegrain uploads nothing and cannot see the file; if you save it to a cloud folder, that service keeps it under its own terms. You can protect the file with a password (it is then encrypted with AES-256); without a password, anyone who opens the file can read your words, and the app says so before saving. The file **never** holds your clipboard history, background photo, per-app languages, downloaded models, tokens, Debug mode or its logs, crash reports, feedback messages, or anything that identifies your phone. Restoring a file replaces your current settings and words after you confirm, and changes nothing if any part of the file is wrong. Delete the file where you saved it; uninstalling the app does not delete it.
 
@@ -176,7 +177,7 @@ At no level is anything logged from password, e-mail, web address or private (in
 - We do not show ads, and we do not use advertising or analytics services of our own.
 - We do not sell, rent or trade any data.
 - We do not use your data to train AI models. The model learns nothing from you. Only the keyboard's own small model of your words learns, and it stays on your phone.
-- We do not ask for access to your contacts, location, microphone, camera or files.
+- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only if you tap **Record** in Settings > Sound & vibration > My sounds, to record your own key sounds; it is used only there, while you record, and never by the keyboard.
 
 ## Permissions
 
@@ -190,6 +191,7 @@ The Google Play version asks Android for these permissions:
 | Foreground service (data sync) | A model download goes on with the screen off. The service runs only while something downloads, and shows a notification while it runs. |
 | Notifications (Android 13 and newer) | The progress notification of a model download. Android asks you the first time you start a download. If you refuse, downloads still run. |
 | Keep the phone awake | Keeps the processor running while a model downloads with the screen off. It is released when the downloads end, and after 6 hours at the latest. |
+| Microphone | Recording your own key sounds on Settings > Sound & vibration > My sounds, only while you record there (at most a minute). Android asks you the first time you tap **Record**. If you refuse, you can still pick a sound file. The keyboard never uses the microphone, and the recording is not saved: only the short sounds cut from it, on your phone. |
 
 AndroidX, a library from Google inside the app, also adds a permission of the app's own (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Only apps signed with the app's own key can hold it. It keeps the app's internal messages from other apps and gives no access to anything on the phone.
 
@@ -197,7 +199,7 @@ Builds from outside Google Play (test builds and the APKs on GitHub Releases) al
 
 `[Checked on 2026-12-13 against the merged manifests of the play build and of the debug build (the GitHub release build uses the same manifest as the debug build). Check again before each release: libraries can add permissions. The two install permissions must not be in the Play build (issue #180); the Play build removes them and CI fails if either is in its APK.]`
 
-The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission.
+The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission. A sound file for your own key sounds comes the same way, through Android's file picker.
 
 ## Security
 
