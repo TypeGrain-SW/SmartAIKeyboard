@@ -49,6 +49,13 @@ class LensSession(private val cells: List<LensRect>, private val keys: LensRect,
     /** Whether the finger is off the keys, where lifting cancels. */
     val outside: Boolean get() = !keys.contains(finger)
 
+    /**
+     * Whether the lens shows that lifting here cancels (dimmed, nothing outlined). With the extra characters
+     * open they decide, wherever they are drawn (also below the key rows): only a finger away from them, none
+     * in focus, cancels that way. Otherwise, a finger off the keys.
+     */
+    val cancelling: Boolean get() = extras?.let { extraFocused < 0 && !it.box.contains(finger) } ?: outside
+
     /** The finger moved to [p]: what changed. */
     fun move(p: LensPoint): LensChange {
         finger = p

@@ -117,6 +117,23 @@ class LensSessionTest {
     }
 
     @Test
+    fun `the lens shows a cancel only where lifting cancels - with the extras open, away from them`() {
+        val s = LensSession(row, LensRect(0f, 300f, 1000f, 400f), LensPoint(450f, 350f))
+        assertFalse(s.cancelling)
+        s.move(LensPoint(450f, 250f))
+        assertTrue("off the keys", s.cancelling)
+        s.move(LensPoint(450f, 350f))
+        assertFalse(s.cancelling)
+        val grid = LensExtrasGrid.layout(3, row[4], 100f, 100f, 0f, keyboard)
+        s.openExtras(grid)
+        s.move(grid.cells[2].centre)
+        assertTrue("drawn off the key rows", s.outside)
+        assertFalse("an extra in focus there is typed, so no cancel is shown", s.cancelling)
+        s.move(LensPoint(900f, 350f))
+        assertTrue("on the keys but away from the extras: lifting cancels them", s.cancelling)
+    }
+
+    @Test
     fun `no keys, nothing typed`() {
         val s = LensSession(emptyList(), keyboard, LensPoint(10f, 10f))
         assertEquals(-1, s.focused)

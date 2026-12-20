@@ -57,8 +57,11 @@ class LensSpeech(
         return context.createConfigurationContext(config).also { localized = code to it }
     }
 
-    /** Stops speaking and forgets what waits (the field changed: it may be a password field now). */
-    fun stop() = speaker.stop()
+    /**
+     * Stops speaking and forgets what waits: the focus was lost or the touch cancelled, or the field changed
+     * (it may be a password field now).
+     */
+    override fun stop() = speaker.stop()
 
     fun shutdown() = speaker.shutdown()
 

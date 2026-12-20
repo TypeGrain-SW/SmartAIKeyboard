@@ -3,6 +3,8 @@ package com.github.dm17ryk.smartaikeyboard.ui.lens
 import android.app.Activity
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -11,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.ime.LensSpeech
 import com.github.dm17ryk.smartaikeyboard.ime.PadKind
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
@@ -32,7 +35,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowTextToSpeech
 import java.time.Duration
+import java.util.Locale
 
 /**
  * Lens mode on the real keys (#401): the focus follows the finger, the lens is above it, lifting types the
@@ -422,12 +427,101 @@ class LensModeTest {
         assertEquals(listOf("key c 0", "extras", "extra ${lens.focusedExtra}"), voice.said)
     }
 
+    @Test
+    fun `off the keys and on a cancelled lift, the voice is stopped`() {
+        keyboard.lensVoice = voice
+        val q = key("q")
+        down(q)
+        val above = screenOf(keys).let { floatArrayOf(it[0] + 50f, it[1] - 40f) }
+        moveTo(q, above)
+        assertEquals(listOf("key q 0", "stop"), voice.said)
+        upAt(q, above)
+        assertEquals(listOf("key q 0", "stop", "stop"), voice.said)
+    }
+
+    @Test
+    fun `a key in focus while the speech engine starts is not said once the finger left the keys and lifted`() {
+        ShadowTextToSpeech.addVoice(Voice("en-local", Locale.US, Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, false, emptySet()))
+        keyboard.lensVoice = LensSpeech(activity, language = { "en" }, allowed = { true })
+        val starting = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        val q = key("q")
+        down(q) // "q" waits for the engine
+        val above = screenOf(keys).let { floatArrayOf(it[0] + 50f, it[1] - 40f) }
+        moveTo(q, above)
+        upAt(q, above)
+        shadowOf(starting).onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertEquals(emptyList<String>(), shadowOf(starting).spokenTextList)
+        // Still on a key as the engine starts: that key is said.
+        keyboard.lensVoice = LensSpeech(activity, language = { "en" }, allowed = { true })
+        val next = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        down(key("w"))
+        shadowOf(next).onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertEquals(listOf("w"), shadowOf(next).spokenTextList)
+        up(key("w"))
+    }
+
+    @Test
+    fun `Delete held before lens mode stops repeating at its lift, while a lens touch goes on (both through the keys)`() {
+        keyboard.lensMode = false
+        val delete = centreOf(keyNamed(name(R.string.key_name_delete)))
+        // The lens finger goes to the space bar: no extra characters open while it stays down.
+        val space = centreOf(keyNamed(name(R.string.key_name_space)))
+        pointers(keys, MotionEvent.ACTION_DOWN, 0 to delete)
+        idleFor(1000)
+        assertTrue("Delete repeats while held", events.count { it.special == SpecialKey.DELETE } >= 2)
+        // Lens mode turned on (its toolbar button), then a second finger on the space bar: a lens touch.
+        keyboard.lensMode = true
+        pointers(keys, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0 to delete, 1 to space)
+        assertTrue(keyboard.lensOpen)
+        assertEquals(name(R.string.key_name_space), lens.focusedLabel)
+        // Delete lifts first: its key sees the lift and stops.
+        pointers(keys, MotionEvent.ACTION_POINTER_UP, 0 to delete, 1 to space)
+        val deletes = events.count { it.special == SpecialKey.DELETE }
+        idleFor(1500)
+        assertEquals("no more deletes after the lift", deletes, events.count { it.special == SpecialKey.DELETE })
+        assertTrue(keyboard.lensOpen)
+        pointers(keys, MotionEvent.ACTION_UP, 1 to space)
+        assertFalse(keyboard.lensOpen)
+        assertEquals("the lens typed a space", SpecialKey.SPACE, events.last().special)
+    }
+
+    @Test
+    fun `with the largest offset, the lens beside the finger keeps its room`() {
+        build(keyboard.style.copy(lensOffsetDp = KeyboardStyle.LENS_OFFSET_RANGE.last))
+        val t = key("t")
+        down(t)
+        val frame = lens.frame!!
+        val finger = centreIn(t)
+        assertTrue("beside: $frame, finger at ${finger.toList()}", finger[0] < frame.left || finger[0] > frame.right)
+        assertTrue("at least two keys wide: $frame, key ${t.width}", frame.width >= 2f * t.width)
+    }
+
+    @Test
+    fun `an extra character is typed as the lens showed it, also when Shift went off meanwhile`() {
+        keyboard.setAutoShift(true)
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue(lens.extrasOpen)
+        // The first of its options that is a letter.
+        val letter = lens.extraCells.map { toScreen(it.centre) }.firstOrNull { cell ->
+            moveTo(c, cell)
+            lens.focusedExtra.orEmpty().any(Char::isLetter)
+        } ?: error("no letter among the extra characters")
+        val shown = lens.focusedExtra!!
+        assertEquals("a capital, as Shift is on", shown.uppercase(), shown)
+        keyboard.setAutoShift(false) // the editor moved the cursor: auto-Shift is off now
+        upAt(c, letter)
+        assertEquals(shown, events.single().text)
+    }
+
     /** Records what the lens would say. */
     private class FakeVoice : LensVoice {
         val said = mutableListOf<String>()
         override fun keyFocused(label: String, nameRes: Int) { said += "key $label $nameRes" }
         override fun extrasOpened() { said += "extras" }
         override fun extraFocused(text: String) { said += "extra $text" }
+        override fun stop() { said += "stop" }
     }
 
     private fun name(res: Int) = activity.getString(res)

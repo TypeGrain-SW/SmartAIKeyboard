@@ -83,10 +83,12 @@ class LensController(
     private var open: Open? = null
 
     /**
-     * The frame whose touch the lens took, until that touch ends: when the lens's finger lifts while another
-     * finger stays down on the same frame, the rest of the touch is swallowed, not left to the key.
+     * The frames whose touch the lens took, each until that touch ends (its lift or cancel): the one the lens
+     * opened on, also after the lens closed while another finger stays down on it, and any other key a
+     * finger went down on while the lens was open. A touch that went down to a key itself (before lens mode
+     * was on) is never here: it stays the key's to its end, so a held Delete always sees its lift.
      */
-    private var owner: View? = null
+    private val taken = mutableSetOf<View>()
 
     /** The picture of the keys, kept from one touch to the next while the keys' size stays. */
     private var picture: Bitmap? = null
@@ -95,6 +97,9 @@ class LensController(
 
     /** Whether a finger is down in lens mode, the lens shown. */
     val isOpen: Boolean get() = open != null
+
+    /** Whether the lens must see the keys' touches now: it is open, or a touch it took has not ended yet. */
+    val busy: Boolean get() = open != null || taken.isNotEmpty()
 
     /** Where the lens is drawn now, in the keys' container's px; null while it is closed. For the tests. */
     val frame: LensRect? get() = open?.drawable?.frame
@@ -113,45 +118,54 @@ class LensController(
      * A touch on the keys in lens mode, from [source] (the key's frame). True when lens mode took it: a
      * finger down starts the lens; its moves, its lift and any other finger while it is down are the lens's.
      * Only the finger that went down first counts, also when a second one lands on the same key (the space
-     * bar): its moves move the focus, and its own lift types or cancels. A touch that began before lens mode
-     * (no lens open) is left to the key.
+     * bar): its moves move the focus, and its own lift types or cancels. Each key's touch is routed as it
+     * goes down and stays so to its end: one that went down to the key (before lens mode) stays the key's.
+     * A finger down starts the lens only when [mayStart] (lens mode is on and takes the touches).
      */
-    fun onTouch(source: View, ev: MotionEvent): Boolean {
+    fun onTouch(source: View, ev: MotionEvent, mayStart: Boolean = true): Boolean {
         val o = open
-        // Another finger while one is down: ignored (its own frame sees it as a finger down).
-        if (o != null && source !== o.source && o.source?.isAttachedToWindow == true) return true
         val action = ev.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
+            // A new touch on this frame: whatever it had before has ended (frames taken away have too).
+            taken.removeAll { it === source || !it.isAttachedToWindow }
+            // Another finger on another key while one is down: its whole touch is ignored.
+            if (o != null && source !== o.source && o.source?.isAttachedToWindow == true) {
+                taken += source
+                return true
+            }
             close()
-            owner = null
+            if (!mayStart) return false
             val started = start(source, local(ev.rawX, ev.rawY) ?: return false, ev.getPointerId(0))
-            if (started) owner = source
+            if (started) taken += source
             return started
         }
+        val ends = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
         if (o == null || source !== o.source) {
-            // The rest of a touch whose lens has ended, its finger lifted while another stayed down: swallowed.
-            if (source !== owner) return false
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) owner = null
+            // A touch the key had from its start stays the key's; the rest of one the lens took is swallowed.
+            if (source !in taken) return false
+            if (ends) taken -= source
             return true
         }
+        if (ends) taken -= source
         val index = ev.findPointerIndex(o.pointer)
         // A lift the system cancelled (a palm rejected, Android 13+) types nothing.
         val cancelled = (ev.flags and FLAG_CANCELED) != 0
         when (action) {
             MotionEvent.ACTION_MOVE -> if (index >= 0) pointAt(ev, index)?.let(::move)
             MotionEvent.ACTION_POINTER_UP -> if (ev.actionIndex == index) {
-                if (cancelled) close() else pointAt(ev, index)?.let(::lift) ?: close()
+                if (cancelled) cancel() else pointAt(ev, index)?.let(::lift) ?: cancel()
             }
-            MotionEvent.ACTION_UP -> {
-                owner = null
-                if (index >= 0 && !cancelled) pointAt(ev, index)?.let(::lift) ?: close() else close()
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                owner = null
-                close()
-            }
+            MotionEvent.ACTION_UP -> if (index >= 0 && !cancelled) pointAt(ev, index)?.let(::lift) ?: cancel() else cancel()
+            MotionEvent.ACTION_CANCEL -> cancel()
         }
         return true
+    }
+
+    /** The touch ended without typing: the lens closes and nothing more is said. */
+    private fun cancel() {
+        if (open == null) return
+        close()
+        voice()?.stop()
     }
 
     /** Where [ev]'s pointer at [index] is, in the keys' container's px (raw coordinates of any pointer). */
@@ -188,6 +202,7 @@ class LensController(
     /** Closes the lens and lets go of the keys' picture (the keys are taken away). */
     fun release() {
         close()
+        taken.clear()
         picture?.recycle()
         picture = null
     }
@@ -235,9 +250,15 @@ class LensController(
                 o.host.removeCallbacks(holder)
                 o.host.postDelayed(holder, holdMs())
             }
-            LensChange.EXTRA -> o.extraOptions.getOrNull(o.session.extraFocused)?.let { text ->
-                tick()
-                voice()?.extraFocused(text)
+            LensChange.EXTRA -> {
+                val text = o.extraOptions.getOrNull(o.session.extraFocused)
+                if (text != null) {
+                    tick()
+                    voice()?.extraFocused(text)
+                } else {
+                    // Off the extra characters: what was said of the last one is no longer in focus.
+                    voice()?.stop()
+                }
             }
             LensChange.NONE -> Unit
         }
@@ -291,25 +312,30 @@ class LensController(
                 target.type()
             }
             LensOutcome.EXTRA -> o.targets.getOrNull(o.session.focused)?.typeExtra?.invoke(picked ?: return)
-            LensOutcome.CANCEL_OUTSIDE, LensOutcome.CANCEL_EXTRAS -> Unit
+            LensOutcome.CANCEL_OUTSIDE, LensOutcome.CANCEL_EXTRAS -> voice()?.stop()
         }
     }
 
     private fun focusChanged(o: Open) {
-        val target = o.targets.getOrNull(o.session.focused) ?: return
+        // Off the keys: nothing in focus, so nothing of the last key is said (also once the engine starts).
+        val target = o.targets.getOrNull(o.session.focused)
+        if (target == null) {
+            voice()?.stop()
+            return
+        }
         tick()
         voice()?.keyFocused(target.label(), target.nameRes)
     }
 
     private fun show(o: Open) {
         val s = o.session
-        val frame = LensGeometry.place(
-            s.finger, o.lensW, o.lensH, offsetPx(), maxOf(offsetPx(), MIN_SIDE_GAP_DP * o.density), o.lensArea,
-        )
+        // Beside the finger the clearance is the fingertip's, not the offset above it (up to 96 dp): a large
+        // offset would leave the side lens a sliver on a narrow keyboard.
+        val frame = LensGeometry.place(s.finger, o.lensW, o.lensH, offsetPx(), SIDE_GAP_DP * o.density, o.lensArea)
         o.drawable.frame = frame
         o.drawable.focus = LensGeometry.source(s.finger, frame.width, frame.height, size.zoom, o.area)
         o.drawable.selected = if (s.extras != null) s.extras?.cells?.getOrNull(s.extraFocused) else o.faces.getOrNull(s.focused)
-        o.drawable.cancelling = s.outside
+        o.drawable.cancelling = s.cancelling
         o.extras?.let {
             it.focused = s.extraFocused
             it.invalidateSelf()
@@ -356,8 +382,8 @@ class LensController(
     }
 
     private companion object {
-        /** Beside the finger (the top rows), the lens keeps at least this far from it, in dp. */
-        const val MIN_SIDE_GAP_DP = 16f
+        /** Beside the finger (the top rows), the lens keeps this far from the touch point, in dp: about half a fingertip. */
+        const val SIDE_GAP_DP = 24f
         /** The room around the extra characters, as the popup's. */
         const val EXTRAS_PAD_DP = 6f
         /** MotionEvent.FLAG_CANCELED (API 33): the pointer's lift was cancelled, as a rejected palm. */

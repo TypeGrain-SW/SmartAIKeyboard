@@ -909,7 +909,11 @@ class DynamicKeyboardView(
         // A touch during the entrance puts every keycap in place first, then types as usual.
         frame.beforePress = entrance::finish
         // Lens mode (#401): the lens takes the touches on the keys, no key sees them.
-        frame.interceptTouch = { ev -> (lens.isOpen || lensTakesTouches()) && lens.onTouch(frame, ev) }
+        // Each key's touch stays where it went down, to its end, also when lens mode is turned on or off meanwhile.
+        frame.interceptTouch = { ev ->
+            val takes = lensTakesTouches()
+            (lens.busy || takes) && lens.onTouch(frame, ev, mayStart = takes)
+        }
         val inner = FrameLayout.LayoutParams(
             if (lp.width == 0) ViewGroup.LayoutParams.MATCH_PARENT else lp.width,
             lp.height,
@@ -1046,18 +1050,23 @@ class DynamicKeyboardView(
         }
         val labelForTap = { outputFor(k.label) }
         // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log. Its
-        // extra characters are the long press's, in the same order; a key without any offers none.
+        // extra characters are the long press's, in the same order; a key without any offers none. What is
+        // typed is what the lens showed as they opened, even when Shift changed since; the pick is recorded
+        // as written.
         var lensOrdered: List<String> = emptyList()
+        var lensShown: List<String> = emptyList()
         lensTargets += LensTarget(
             buttonBg, character = true, label = labelForTap,
             extras = {
                 val raw = optionsFrom(k)
                 lensOrdered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
-                lensOrdered.map { displayAlt(it) }
+                lensShown = lensOrdered.map { displayAlt(it) }
+                lensShown
             },
             typeExtra = { i ->
-                lensOrdered.getOrNull(i)?.let { option ->
-                    val shown = displayAlt(option)
+                val option = lensOrdered.getOrNull(i)
+                val shown = lensShown.getOrNull(i)
+                if (option != null && shown != null) {
                     longPressOrder?.picked(page, k.label, option)
                     consumeOneShot()
                     onKey(KeyEvent(text = shown))
