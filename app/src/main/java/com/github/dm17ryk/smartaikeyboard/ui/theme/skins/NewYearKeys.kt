@@ -161,9 +161,21 @@ class NewYearOverlay(
     var renders = 0
         private set
 
-    /** The badges' own copies of the keys' icons, by the icon they copy. */
-    private val copies = HashMap<Drawable, Drawable?>()
+    /** A badge's own copy of its key's icon: the icon [src] it copies, and the [copy] (null: none to be had). */
+    private class BadgeIcon(val src: Drawable, val copy: Drawable?)
+
+    /**
+     * The badges' copies, one per key that shows a badge with an icon: replaced when the key's icon changes
+     * (Shift's, on every change of case) and dropped when the key no longer shows one, so they never outnumber
+     * the badges on screen.
+     */
+    private val copies = HashMap<View, BadgeIcon>()
+    /** The keys given a badge icon on this draw, the ones [copies] keeps. */
+    private val badged = HashSet<View>()
     private val badgeAt = FloatArray(3)
+
+    /** How many icon copies the badges keep (a test checks they stay as many as the badges). */
+    val badgeIcons: Int get() = copies.size
 
     override fun draw(canvas: Canvas) {
         collect()
@@ -176,18 +188,27 @@ class NewYearOverlay(
             drawnCaps.clear()
             found.mapTo(drawnCaps) { it.cap }
             drawnCells = cells()
-            copies.clear()
         }
         image?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
         // The badges last: no light hides a key's function.
+        badged.clear()
         for (k in found) {
             if (!k.cap.showsPicture) continue
             NewYearGeometry.badge(k.box, density, badgeAt)
             val src = (k.view as? ImageView)?.drawable
-            val icon = src?.let { copies.getOrPut(it) { copyOf(it) } }
+            val icon = src?.let { iconFor(k.view, it) }
             val text = if (src == null) (k.view as? TextView)?.text?.toString() else null
             art.badge(canvas, badgeAt[0], badgeAt[1], badgeAt[2], icon, text, typeface())
         }
+        // Keys gone, or no longer showing an icon badge, leave no copy behind.
+        if (copies.size > badged.size) copies.keys.retainAll(badged)
+    }
+
+    /** The badge copy of [view]'s icon [src]: the one kept for it while its icon stays [src], else a new one. */
+    private fun iconFor(view: View, src: Drawable): Drawable? {
+        badged += view
+        copies[view]?.takeIf { it.src === src }?.let { return it.copy }
+        return copyOf(src).also { copies[view] = BadgeIcon(src, it) }
     }
 
     /**

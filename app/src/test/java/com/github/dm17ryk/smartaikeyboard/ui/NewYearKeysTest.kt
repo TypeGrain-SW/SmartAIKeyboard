@@ -104,6 +104,27 @@ class NewYearKeysTest {
     }
 
     @Test
+    fun `the badges keep one icon copy per key however often Shift changes`() {
+        // Each change of case gives Shift a new icon (a new scaled wrapper above 100%): the copies must not pile up.
+        val (keyboard, root) = buildKeyboard(KeyboardStyle(entrance = false, showHints = false, heightPct = 130).withSkin(Skins535.RED_GOLD))
+        val overlay = root.foreground as NewYearOverlay
+        val shift = views(root).filterIsInstance<ImageButton>().single { (it.background as? KeycapDrawable)?.newYearRole == KeyRole.SHIFT }
+        val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        val iconKeys = views(root).filterIsInstance<ImageButton>().count { (it.background as? KeycapDrawable)?.showsPicture == true }
+        assertEquals("one copy per icon badge", iconKeys, overlay.badgeIcons)
+        val icons = HashSet<Any>()
+        repeat(20) { i ->
+            keyboard.setAutoShift(i % 2 == 0)
+            idle()
+            icons += shift.drawable
+            root.draw(Canvas(bmp))
+            assertEquals("after ${i + 1} changes of case", iconKeys, overlay.badgeIcons)
+        }
+        assertTrue("Shift's icon was replaced", icons.size > 2)
+    }
+
+    @Test
     fun `mechanical keys and a rimmed shape keep the New Year look`() {
         // The owner's phone: mechanical keys on, and a shape chosen after the skin (#535).
         for (shape in listOf(KeyShape.TYPEWRITER, KeyShape.ROUND)) {
@@ -142,7 +163,10 @@ class NewYearKeysTest {
         buildStyled(if (skin == null) plain else plain.withSkin(skin))
 
     /** The English letters drawn in [style], laid out. */
-    private fun buildStyled(style: KeyboardStyle): ViewGroup {
+    private fun buildStyled(style: KeyboardStyle): ViewGroup = buildKeyboard(style).second
+
+    /** The English letters drawn in [style], laid out: the keyboard, and the rows it built. */
+    private fun buildKeyboard(style: KeyboardStyle): Pair<DynamicKeyboardView, ViewGroup> {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
@@ -151,7 +175,7 @@ class NewYearKeysTest {
         keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
         keyboard.pauseLights()
         idle()
-        return container
+        return keyboard to container
     }
 
     private fun views(root: View): List<View> =
