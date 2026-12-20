@@ -65,6 +65,27 @@ internal open class FittedButton(context: Context) : Button(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        reportInk()
+    }
+
+    /**
+     * Tells the keycap where the label's letters are, from its resting face's middle (#598): a skin's shade under
+     * the legend ([KeycapDrawable.followsLegend]) reaches a large keyboard's wider label too.
+     */
+    private fun reportInk() {
+        val cap = background as? KeycapDrawable ?: return
+        val line = layout
+        if (!cap.followsLegend || line == null || width == 0 || height == 0) return
+        val shown = text.toString()
+        if (shown.isEmpty()) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
+        val r = Rect().also { paint.getTextBounds(shown, 0, shown.length, it) }
+        val x = compoundPaddingLeft + line.getLineLeft(0) - width / 2f
+        val y = baseline + onFace - height / 2f - cap.restingFaceOffset(width, height)
+        cap.setLegendInk(x + r.left, y + r.top, x + r.right, y + r.bottom)
+    }
+
     /** The label, on the face's middle ([onFace]) and sunk with it ([labelTravel]); the keycap behind it is drawn before. */
     override fun onDraw(canvas: Canvas) {
         val dy = onFace + labelTravel

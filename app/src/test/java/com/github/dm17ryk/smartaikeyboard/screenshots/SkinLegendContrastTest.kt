@@ -43,14 +43,25 @@ import kotlin.math.max
 /**
  * Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols.
  * [letters] is the letters layout whose language the space bar names: the page's own, or on the digits and
- * symbols the one the keyboard was on before; Russian there, the longest name.
+ * symbols the one the keyboard was on before; Russian there, the longest name. The English letters are seen on
+ * the Large keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift
+ * ([shift]), its capitals, lower still.
  */
-enum class LegendPage(val id: String, val xml: Int, val language: String? = null, val letters: Int = xml) {
+enum class LegendPage(
+    val id: String,
+    val xml: Int,
+    val language: String? = null,
+    val letters: Int = xml,
+    val large: Boolean = false,
+    val shift: Boolean = false,
+) {
     EN("en", R.xml.layout_en_qwerty, "en"),
     RU("ru", R.xml.layout_ru_jcuken, "ru"),
     HE("he", R.xml.layout_he_hebrew, "he"),
     DIGITS("digits", R.xml.digits, letters = R.xml.layout_ru_jcuken),
     SYMBOLS("symbols", R.xml.symbols, letters = R.xml.layout_ru_jcuken),
+    LARGE("large", R.xml.layout_en_qwerty, "en", large = true),
+    LARGE_SHIFT("large_shift", R.xml.layout_en_qwerty, "en", large = true, shift = true),
 }
 
 /**
@@ -100,6 +111,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             val density = activity.resources.displayMetrics.density
             val legends = descendants(keys).filterIsInstance<TextView>().filter { isLegend(it) }.toList()
             assertTrue("$skinId ${page.id}: no legends found", legends.size >= MIN_LEGENDS)
+            // With Shift the capitals are shown (a skin with capital legends shows them anyway).
+            if (page.shift) assertTrue("$skinId ${page.id}: no capital Q shown", legends.any { it.text.toString() == "Q" })
             val seen = Drawn(drawn(keys), withoutGlows(legends) { drawn(keys) })
             val all = legends.map { tv ->
                 measure(tv, keys, seen, density)
@@ -120,8 +133,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
     private fun build(activity: Activity, keys: LinearLayout, language: String) {
         DynamicKeyboardView(activity) { }.apply {
-            style = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false))
-                .withSkin(skin).shown(systemNight = true)
+            val look = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false)).withSkin(skin)
+            style = (if (page.large) look.withLargeKeys() else look).shown(systemNight = true)
             langLabel = language
             if (page.language == null) {
                 // As the keyboard service sets these pages up.
@@ -132,7 +145,13 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
                 symbolPage = true
             }
             val spec = KeyboardLoader.load(activity, page.xml)
-            buildInto(keys, if (page == LegendPage.DIGITS) CurrencyKey.applyTo(spec, "$") else spec)
+            buildInto(keys, when {
+                page == LegendPage.DIGITS -> CurrencyKey.applyTo(spec, "$")
+                // As the keyboard service builds the letters: the Large keys layout when it is on.
+                page.large -> letterPage(spec)
+                else -> spec
+            })
+            if (page.shift) setAutoShift(true)
             pauseLights()
         }
     }

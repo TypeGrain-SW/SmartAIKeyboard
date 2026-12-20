@@ -178,6 +178,10 @@ sealed interface CapEffect {
      * Under a label of a width the key reports (the space bar's language name), a shade with [labelReach] reaches
      * that many times half the label's width either side of the middle, when that is wider: a long name lies on it
      * end to end. 0 keeps it [widthDp] wide.
+     * Under a key's label as the key reports it drawn (its letters' box, from the face's middle: a large key's is
+     * larger and lower, a capital lower still), a shade with [legendReach] reaches that many times the box's half
+     * width and height, a pixel round it, either way of the box's middle, when the shade as sized does not: the
+     * letters lie on its dark core end to end. 0 keeps it as sized.
      */
     data class Spot(
         val color: Int,
@@ -188,6 +192,7 @@ sealed interface CapEffect {
         override val roles: Set<KeyRole> = KeyRole.ALL,
         val middle: Boolean = false,
         val labelReach: Float = 0f,
+        val legendReach: Float = 0f,
     ) : CapEffect
 
     /**
