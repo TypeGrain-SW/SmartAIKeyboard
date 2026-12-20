@@ -66,6 +66,12 @@ internal object Skins122 {
     /** The keys that type a character, whose legend the bubble's clearer middle sets off (#598). */
     private val LEGEND_KEYS = setOf(KeyRole.LETTER, KeyRole.DIGIT, KeyRole.PUNCT)
 
+    /**
+     * How far a legend's shade reaches round the letters' box when they outgrow it ([CapEffect.Spot.legendReach],
+     * #598): the box's corners on the shade's full-strength core, inside its soft edge.
+     */
+    const val LEGEND_SHADE_REACH = 2.2f
+
     val SOAP = Skin(
         id = "bubble_soap",
         name = R.string.skin_bubble_soap,
@@ -87,11 +93,15 @@ internal object Skins122 {
             CapEffect.Translucent(alpha = 0.5f, gloss = false),
             CapEffect.Iridescent(edgeAlpha = 0.85f, midAlpha = 0.14f, perKey = true, edgeDp = 9f, fade = true),
             CapEffect.Gloss(alpha = 0.22f, share = 0.5f, insetDp = 3f),
-            // The bubble clearer in its middle, where the white legend lies: the film there is dimmed (#598).
-            CapEffect.Spot(0x8C141032.toInt(), widthDp = 26f, heightDp = 26f, softDp = 3f, roles = LEGEND_KEYS, middle = true),
-            CapEffect.Spot(0x8C141032.toInt(), widthDp = 37f, heightDp = 22f, softDp = 3f, roles = setOf(KeyRole.MODE), middle = true),
+            // The bubble clearer in its middle, where the white legend lies: the film there is dimmed (#598). Under a
+            // large key's larger, lower letters (a capital lower still) it reaches them all.
+            CapEffect.Spot(0x8C141032.toInt(), widthDp = 26f, heightDp = 26f, softDp = 3f, roles = LEGEND_KEYS, middle = true,
+                legendReach = LEGEND_SHADE_REACH),
+            CapEffect.Spot(0x8C141032.toInt(), widthDp = 37f, heightDp = 22f, softDp = 3f, roles = setOf(KeyRole.MODE), middle = true,
+                legendReach = LEGEND_SHADE_REACH),
             CapEffect.Rim(0x8CFFFFFF.toInt(), 0x50FFFFFF, 0x6EFFFFFF, widthDp = 0.6f),
-            CapEffect.Glint(arcFrom = 195f, arcTo = 262f, arcDp = 1.6f, dotDp = 2.8f),
+            // The dot low on the right, past a large key's larger letters (#598).
+            CapEffect.Glint(arcFrom = 195f, arcTo = 262f, arcDp = 1.6f, dotX = 0.79f, dotY = 0.85f, dotDp = 2.8f),
             CapEffect.Halo(color = 0x5AB4A0FF, spreadDp = 2.5f),
         )),
         // The blue-violet gradient with soft lighter clouds drifting in it.

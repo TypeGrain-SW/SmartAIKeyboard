@@ -292,21 +292,43 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
      */
     var labelHalf = 0f
 
+    /** Whether the shade under the legend follows the key's label as drawn ([CapEffect.Spot.legendReach], #598): the key reports it ([legendInk]). */
+    val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true
+
+    /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
+    val legendInk = RectF()
+
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
     private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
         val s = spot ?: return
         val p = spotPaint ?: return
         canvas.save()
         var half = (s.widthDp / 2f + s.softDp) * density
+        var halfH = (s.heightDp / 2f + s.softDp) * density
         if (s.middle) {
             canvas.clipPath(face)
-            canvas.translate(box.centerX(), box.centerY())
+            var cx = 0f
+            var cy = 0f
             // A pixel past the label's ends, times its reach.
             if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
+            // it moves to their middle and grows to them.
+            val ink = legendInk
+            if (s.legendReach > 0f && !ink.isEmpty) {
+                val needW = (ink.width() / 2f + density) * s.legendReach
+                val needH = (ink.height() / 2f + density) * s.legendReach
+                if (abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
+                    cx = ink.centerX()
+                    cy = ink.centerY()
+                    half = maxOf(half, needW)
+                    halfH = maxOf(halfH, needH)
+                }
+            }
+            canvas.translate(box.centerX() + cx, box.centerY() + cy)
         } else {
             canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
         }
-        canvas.scale(half, (s.heightDp / 2f + s.softDp) * density)
+        canvas.scale(half, halfH)
         canvas.drawCircle(0f, 0f, 1f, p)
         canvas.restore()
     }

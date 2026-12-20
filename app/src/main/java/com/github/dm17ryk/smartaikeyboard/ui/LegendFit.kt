@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Region
 import android.os.Build
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -115,7 +116,7 @@ data class KeyFit(
          * capital's foot, a Ц's tail or a Q's do. [Float.MAX_VALUE] with nothing to fit, or with the label's
          * centre off the face.
          */
-        fun faceShare(face: RoundFace, inks: List<Ink>, dx: Float, dy: Float, gap: Float): Float {
+        fun faceShare(face: FaceArea, inks: List<Ink>, dx: Float, dy: Float, gap: Float): Float {
             if (!face.holds(dx, dy, gap)) return Float.MAX_VALUE
             return inks.minOfOrNull { ink ->
                 listOf(ink.left to ink.top, ink.right to ink.top, ink.left to ink.bottom, ink.right to ink.bottom)
@@ -124,7 +125,7 @@ data class KeyFit(
         }
 
         /** The largest share up to [MAX_FACE_SHARE] at which the point [at] gives stays on [face], [gap] in. */
-        private inline fun reach(face: RoundFace, gap: Float, at: (Float) -> Pair<Float, Float>): Float {
+        private inline fun reach(face: FaceArea, gap: Float, at: (Float) -> Pair<Float, Float>): Float {
             val (fx, fy) = at(MAX_FACE_SHARE)
             if (face.holds(fx, fy, gap)) return MAX_FACE_SHARE
             // The face is convex and holds the label's centre: the point leaves it once, somewhere on the way.
@@ -173,14 +174,40 @@ data class KeyFit(
     }
 }
 
+/** A key's face a label is fitted to (#598): [KeyFit.faceShare] keeps its letters on it. */
+interface FaceArea {
+    /** Whether the point [x], [y] px from the face's centre lies on it, at least [gap] px in from its edge. */
+    fun holds(x: Float, y: Float, gap: Float): Boolean
+}
+
+/**
+ * The face a skin draws in its own outline (#598): a circle, a bubble, a blob. [region] is the face as drawn, in
+ * the key's px, its centre at [centerX], [centerY]. A point is on it when it and the points [gap] px round it are.
+ */
+class OutlineFace(private val region: Region, private val centerX: Float, private val centerY: Float) : FaceArea {
+    override fun holds(x: Float, y: Float, gap: Float): Boolean {
+        val px = centerX + x
+        val py = centerY + y
+        if (!region.contains(px.toInt(), py.toInt())) return false
+        if (gap <= 0f) return true
+        return AROUND.all { (ux, uy) -> region.contains((px + ux * gap).toInt(), (py + uy * gap).toInt()) }
+    }
+
+    private companion object {
+        private const val D = 0.70710677f
+        /** Eight ways round a point, a unit away. */
+        val AROUND = listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f, D to D, D to -D, -D to D, -D to -D)
+    }
+}
+
 /**
  * The face of a rimmed (typewriter) key, inside its metal rim, for fitting its label (#598): [halfW] and
  * [halfH] px from its centre to its sides, its corners rounded [radius] px (round when that is half its
  * height and it is as wide as tall), its centre [centerDx], [centerDy] px from the key's.
  */
-data class RoundFace(val halfW: Float, val halfH: Float, val radius: Float, val centerDx: Float = 0f, val centerDy: Float = 0f) {
+data class RoundFace(val halfW: Float, val halfH: Float, val radius: Float, val centerDx: Float = 0f, val centerDy: Float = 0f) : FaceArea {
     /** Whether the point [x], [y] px from the face's centre lies on it, at least [gap] px in from its edge. */
-    fun holds(x: Float, y: Float, gap: Float): Boolean {
+    override fun holds(x: Float, y: Float, gap: Float): Boolean {
         val a = halfW - gap
         val b = halfH - gap
         val ax = abs(x)
@@ -229,12 +256,25 @@ internal class KeyLegend(
 ) {
     var fit: KeyFit? = null
 
-    /** Draws the label at [labelShare] of its size and the hint at what is left for it. */
+    /**
+     * Draws the label at [labelShare] of its size and the hint at what is left for it. An icon in the corner
+     * gets smaller into its corner as a hint does (#598): a label drawn under it, as a comma under the
+     * microphone, rises towards it as the label gets smaller.
+     */
     fun apply(labelShare: Float) {
         main.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fullPx * labelShare)
-        val hint = corner as? TextView ?: return
+        val corner = corner ?: return
         val share = fit?.hintShare(labelShare) ?: 1f
-        hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, hintFullPx * share)
+        if (corner is TextView) {
+            corner.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, hintFullPx * share)
+            return
+        }
+        val lp = corner.layoutParams as? FrameLayout.LayoutParams ?: return
+        val middle = lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
+        corner.pivotX = if (middle) lp.width / 2f else lp.width.toFloat()
+        corner.pivotY = 0f
+        corner.scaleX = share
+        corner.scaleY = share
     }
 
     /**
@@ -248,6 +288,8 @@ internal class KeyLegend(
      * key shows at rest ([restForm]) in [KeyFit.boxShare], the one Shift shows ([shiftForm]) in
      * [KeyFit.shiftedBoxShare]. A capital takes more of a round face than its small letter, so the small
      * letters keep their size at rest and the page's labels get smaller only while Shift is on.
+     * A face a skin draws in its own outline ([skinFace]: a circle, a bubble, a blob) does the same for a
+     * large key's label (#598), whose letters would otherwise reach past the face onto its edge.
      */
     fun measure(
         w: Int,
@@ -256,6 +298,7 @@ internal class KeyLegend(
         gap: Float,
         face: RoundFace? = null,
         faceGap: Float = 0f,
+        skinFace: FaceArea? = null,
         restForm: String = forms.first(),
         shiftForm: String = restForm,
         isCapital: (String) -> Boolean,
@@ -297,9 +340,9 @@ internal class KeyLegend(
         }
         // On a round face (#598): a form's letters, from the label's centre, as drawn (a capital lower).
         fun onFace(form: String): Float {
-            val f = face ?: return Float.MAX_VALUE
+            val f: FaceArea = face ?: skinFace ?: return Float.MAX_VALUE
             // A ring glyph (#483) is laid out by the face, whatever the label's size: only its letter follows that size.
-            styled?.ringLetterShare(f, form, fullPx, faceGap)?.let { return it }
+            if (face != null) styled?.ringLetterShare(face, form, fullPx, faceGap)?.let { return it }
             val baseline = (if (isCapital(form)) drop.toFloat() else 0f) + centredBaseline
             val ink = styled?.pathsAt(form, fullPx)?.bounds?.let { KeyFit.Ink(it.left, baseline + it.top, it.right, baseline + it.bottom) }
                 ?: run {

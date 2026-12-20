@@ -54,6 +54,13 @@ internal class DecorPainter(look: CapLook, private val outline: KeyOutline, priv
     fun reset() { builtW = -1f }
 
     /**
+     * Where the light under a label begins on a face [h] px tall, px from its top (#598): a [KeyDecor.LightBar]'s
+     * bar less half its glow, where the glow is still faint. Null without a bar. The space bar's name keeps above it.
+     */
+    fun barTop(h: Float): Float? = decor.filterIsInstance<KeyDecor.LightBar>()
+        .minOfOrNull { h * it.y - (it.heightDp / 2f + it.glowDp / 2f) * density }
+
+    /**
      * Half the width of the label in the face's middle, in px (the space bar's language name, #598); 0 when not
      * known. Marks round it ([MarkPlace.FLANK_PAIRS], [MarkPlace.FLANK_PAIRS_OUT]) keep clear of its ends.
      */

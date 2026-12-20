@@ -554,6 +554,8 @@ class DynamicKeyboardView(
     private val legends = mutableListOf<KeyLegend>()
     /** The labels of the large keys layout (#387) and how far down each capital is moved now, in px ([dropCapital]). */
     private val capitalShift = HashMap<TextView, Int>()
+    /** The labels whose keycap's shade follows them as drawn (#598): the cap, and how far below the face's middle the label sits. */
+    private val legendShades = HashMap<TextView, Pair<KeycapDrawable, Float>>()
     private val specialTextButtons = mutableMapOf<SpecialKey, Button>()
     private val specialIconButtons = mutableMapOf<SpecialKey, AppCompatImageButton>()
 
@@ -778,6 +780,7 @@ class DynamicKeyboardView(
         letterViews.clear()
         legends.clear()
         capitalShift.clear()
+        legendShades.clear()
         specialTextButtons.clear()
         specialIconButtons.clear()
         spaceBar = null
@@ -1009,6 +1012,7 @@ class DynamicKeyboardView(
         val labelDrop = large?.labelDropPx ?: 0f
         tvMain.translationY = labelDrop
         if (large != null) capitalShift[tvMain] = 0
+        if (cap.followsLegend) legendShades[tvMain] = cap to labelDrop
         cap.onFaceMoved = { dy ->
             tvMain.translationY = dy + labelDrop + (capitalShift[tvMain] ?: 0)
             corner?.translationY = dy - cap.restingFaceOffset()
@@ -1464,10 +1468,37 @@ class DynamicKeyboardView(
         // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
         val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
         val drop = if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0
+        reportLegendInk(tv, drop)
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
         val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
         tv.translationY += drop - shift
         capitalShift[tv] = drop
+    }
+
+    /**
+     * Tells [tv]'s keycap where its label is drawn, at its size now, a capital [drop] px lower (#598): a skin's
+     * shade under the legend ([KeycapDrawable.followsLegend]) reaches a large key's larger, lower letters too.
+     * The letters' box, from the resting face's middle: the label is centred on it, a large key's lower.
+     */
+    private fun reportLegendInk(tv: TextView, drop: Int) {
+        val (cap, labelDrop) = legendShades[tv] ?: return
+        val shown = tv.text.toString()
+        val styled = tv as? StyledLegendView
+        // A ring glyph is laid out by the key, not on the text's line: the shade keeps its own size.
+        if (shown.isEmpty() || styled?.letterStyle == LetterStyle.RINGS) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
+        val paint = tv.paint
+        val m = paint.fontMetrics
+        // Gravity CENTER, no font padding: the line (ascent to descent) is centred, so its baseline is here.
+        val baseline = -(m.descent - m.ascent) / 2f - m.ascent + drop + labelDrop
+        val paths = styled?.shownPaths()
+        if (paths != null) {
+            val b = paths.bounds
+            cap.setLegendInk(b.left, baseline + b.top, b.right, baseline + b.bottom)
+            return
+        }
+        val r = Rect().also { paint.getTextBounds(shown, 0, shown.length, it) }
+        val half = paint.measureText(shown) / 2f
+        cap.setLegendInk(r.left - half, baseline + r.top, r.right - half, baseline + r.bottom)
     }
 
     /** [block] run on [cap] as if drawn [w] x [h] px: a drawable gets its bounds only when drawn. */
@@ -1500,8 +1531,15 @@ class DynamicKeyboardView(
             styled.plainText = ringFace != null && !styled.ringFits(ringFace, fit.forms, fit.fullPx, density * faceGap)
             styled.roundFace = ringFace.takeUnless { styled.plainText }
         }
+        // A large key's label (#387) on a face a skin draws in its own outline keeps on it too: its larger, lower
+        // letters reached past a circle's or a blob's edge onto the plate (#598).
+        // Its glow lands on the face too, not on the face's lit edge line.
+        val skinFace = if (face == null && fit.labelDrop > 0f) cap.restingSkinFace(w, h) else null
+        val gapPx = density * faceGap + if (skinFace != null) fit.main.shadowRadius else 0f
+        // An icon in the corner (the microphone over the comma) keeps clear of the label's glow as well.
+        val iconGap = if (fit.corner is ImageView) fit.main.shadowRadius else 0f
         fit.measure(
-            w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * faceGap,
+            w, h, faceDy, gap = density * LEGEND_GAP_DP + iconGap, face = face, faceGap = gapPx, skinFace = skinFace,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
         ) { it != toLower(it) }
     }
@@ -1522,7 +1560,7 @@ class DynamicKeyboardView(
      * A function key with an icon for [which]; [palette] is the function or the accent (Enter) palette,
      * [sound] its kind of key sound. Its worn rim (#435) follows [which], so it stays when the icon changes.
      */
-    private fun iconButton(which: SpecialKey, given: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = AppCompatImageButton(context).apply {
+    private fun iconButton(which: SpecialKey, given: KeyPalette = style.theme.function, sound: KeySound = KeySound.FUNCTION): AppCompatImageButton = FaceIconButton(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         val role = roleOf(which)
         // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
@@ -1536,6 +1574,8 @@ class DynamicKeyboardView(
         setPadding(dp(6), dp(6), dp(6), dp(6))
         setKeyIcon(R.drawable.ic_key_shift)
         followFace(cap)
+        // On a round key the icon sits on the face's middle and sinks with it while held, as the labels do (#598).
+        followPress(cap)
     }
 
     /**

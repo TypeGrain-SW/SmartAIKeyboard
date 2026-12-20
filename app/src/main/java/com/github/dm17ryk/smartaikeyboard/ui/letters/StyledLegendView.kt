@@ -25,7 +25,7 @@ import kotlin.math.min
  * Nothing is made while drawing: the letter's paths are looked up only when its text or size changes.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
-class StyledLegendView(context: Context, private val letterStyle: LetterStyle) : TextView(context) {
+class StyledLegendView(context: Context, internal val letterStyle: LetterStyle) : TextView(context) {
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -80,8 +80,12 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         set(value) {
             if (field == value) return
             field = value
+            ringOnRoundFace = value?.let { RingOnFace(it) }
             invalidate()
         }
+
+    /** The ring glyph's layout on [roundFace], worked out once when the face is set, not on every frame; null without a face. */
+    private var ringOnRoundFace: RingOnFace? = null
 
     /**
      * On a rimmed key's [face] (#598), the largest share of [textPx] at which [label]'s ring glyph letter fits:
@@ -164,7 +168,7 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
      */
     private fun drawRingGlyph(canvas: Canvas, p: LetterPaths) {
         val face = roundFace
-        val onFace = face?.let { RingOnFace(it) }
+        val onFace = ringOnRoundFace
         val r = onFace?.radius ?: min(width * RING_ACROSS, height * RING_DOWN)
         if (r <= 0f) return
         val k = textSize / GlyphSkeletons.PX_PER_EM
@@ -197,9 +201,10 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         val c = currentTextColor
         cornerPaint.color = ColorUtils.blendARGB(c, if (ColorUtils.calculateLuminance(c) > LIGHT) Color.WHITE else Color.BLACK, CORNER_BLEND)
         val face = roundFace
-        if (face != null) {
+        val onFace = ringOnRoundFace
+        if (face != null && onFace != null) {
             cornerPaint.textAlign = Paint.Align.CENTER
-            val y = height / 2f + face.centerDy + RingOnFace(face).letterTop - cornerPaint.ascent()
+            val y = height / 2f + face.centerDy + onFace.letterTop - cornerPaint.ascent()
             canvas.drawText(shown, width / 2f + face.centerDx, y, cornerPaint)
             return
         }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec
@@ -16,6 +17,7 @@ import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.FaceIconButton
 import com.github.dm17ryk.smartaikeyboard.ui.FittedButton
 import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
@@ -23,6 +25,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,6 +107,56 @@ class RoundKeyLegendsTest {
                 assertTrue("Shift $shift: ring glyphs off their faces (px): $off", off.isEmpty())
             }
         }
+    }
+
+    @Test
+    fun iconsSitInTheMiddleOfTheirFaces() {
+        applyScreen(Device.PHONE, Look.DARK)
+        for (id in ICON_SKINS) {
+            val look = KeyboardStyle(entrance = false, showHints = false).withSkin(Skins.byId(id)!!)
+            keyboard(look, R.xml.layout_en_qwerty) { _, keys ->
+                val icons = descendants(keys).filterIsInstance<FaceIconButton>().filter { it.isShown }.toList()
+                // Shift, Delete, the emoji key and Enter.
+                assertTrue("$id: ${icons.size} icon keys", icons.size >= MIN_ICONS)
+                val gap = RoundFace.GAP_DP * keys.resources.displayMetrics.density
+                for (icon in icons) {
+                    val cap = icon.background as KeycapDrawable
+                    val name = icon.contentDescription ?: icon.drawable.javaClass.simpleName
+                    assertIconOnFace("$id $name up", icon, cap, gap)
+                    press(icon, true)
+                    assertTrue("$id $name: the icon stays up while the key is held", icon.iconTravel > SLACK_PX)
+                    assertIconOnFace("$id $name held", icon, cap, gap)
+                    press(icon, false)
+                    assertIconOnFace("$id $name let go", icon, cap, gap)
+                }
+            }
+        }
+    }
+
+    /**
+     * Fails with [what] unless [icon]'s drawable, where it is drawn (fitted into the padding, moved onto the face,
+     * made smaller to fit it and sunk with it), has its middle within a pixel of the middle of its cap's face as
+     * the cap is drawn now, and its strokes' share of it on the face, [gap] px in.
+     */
+    private fun assertIconOnFace(what: String, icon: FaceIconButton, cap: KeycapDrawable, gap: Float) {
+        val face = checkNotNull(cap.roundFaceNow()) { "$what: not a round key" }
+        val box = RectF(icon.drawable.bounds).also { icon.imageMatrix.mapRect(it) }
+        box.offset(icon.paddingLeft.toFloat(), icon.paddingTop.toFloat())
+        // Made smaller about the middle of what the padding leaves, then moved onto the face and sunk.
+        val cx = icon.paddingLeft + (icon.width - icon.paddingLeft - icon.paddingRight) / 2f
+        val cy = icon.paddingTop + (icon.height - icon.paddingTop - icon.paddingBottom) / 2f
+        val s = icon.faceScale
+        val drawn = RectF(cx + s * (box.left - cx), cy + s * (box.top - cy), cx + s * (box.right - cx), cy + s * (box.bottom - cy))
+        drawn.offset(icon.onFaceX, icon.onFaceY + icon.iconTravel)
+        val fx = icon.width / 2f + face.centerDx
+        val fy = icon.height / 2f + face.centerDy
+        assertEquals("$what: the icon's middle across, from the face's", 0f, drawn.centerX() - fx, SLACK_PX)
+        assertEquals("$what: the icon's middle down, from the face's", 0f, drawn.centerY() - fy, SLACK_PX)
+        val hw = drawn.width() * ICON_INK / 2f
+        val hh = drawn.height() * ICON_INK / 2f
+        val corners = listOf(-hw to -hh, hw to -hh, -hw to hh, hw to hh)
+        val out = corners.filterNot { (x, y) -> face.holds(drawn.centerX() - fx + x, drawn.centerY() - fy + y, gap - SLACK_PX) }
+        assertTrue("$what: the icon's strokes reach over the rim at $out", out.isEmpty())
     }
 
     /**
@@ -190,5 +243,10 @@ class RoundKeyLegendsTest {
         const val LAYOUTS = 2
         /** Longer than a keycap's press and release animations. */
         const val PRESS_SETTLE_MS = 500L
+        /** A typewriter skin and Bubblegum mix: round faces whose middle is above the key's. */
+        val ICON_SKINS = listOf("tw_vintage", "sweet_mix")
+        const val MIN_ICONS = 4
+        /** The share of their 24 dp grid the keys' line icons draw their strokes in. */
+        const val ICON_INK = 0.85f
     }
 }
