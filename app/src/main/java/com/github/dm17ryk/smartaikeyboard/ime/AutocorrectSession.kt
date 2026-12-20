@@ -1558,8 +1558,15 @@ class AutocorrectSession(
         internal fun previousWordOf(text: String, atFieldStart: Boolean): String? {
             val trimmed = text.trimEnd(' ')
             if (trimmed.isEmpty()) return if (atFieldStart) BigramModel.START else null
+            // A sentence starts where auto caps starts one (#605), so a word it capitalised is read at
+            // a sentence start: also behind the marks of a quote ("Да. \"").
+            if (sentenceStartsAfter(text, atFieldStart) == true) return BigramModel.START
             val last = trimmed.last()
-            if (last in SENTENCE_END) return BigramModel.START
+            if (last in SENTENCE_END) {
+                // Not after the period of an abbreviation ("e.g. "), where auto caps starts none either.
+                val abbreviation = last == '.' && isAbbreviationPeriod(trimmed, trimmed.length - 1, atFieldStart) == true
+                return if (abbreviation) null else BigramModel.START
+            }
             if (!last.isLetter()) return null
             var start = trimmed.length
             while (start > 0 && trimmed[start - 1].isLetter()) start--

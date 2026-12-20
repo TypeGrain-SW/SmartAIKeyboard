@@ -1054,7 +1054,9 @@ class Corrector(
         // the word (a fix the user made by hand is never trusted for a dictionary word, #498, so one
         // fix of "тв" to "ты" kept "тв", and "ТВ" went in). Typed in capitals, it is the abbreviation.
         val sentenceFix = common?.takeIf {
-            wouldPutIn && auto == null && short && isSentenceCase(typed, previous) && !list.hits(it.text)
+            wouldPutIn && auto == null && short && isSentenceCase(typed, previous) && !list.hits(it.text) &&
+                // No further from the keys than any correction of a word this short may be.
+                !tooFarForShortWord(lower, it.cost)
         }
         val sure = wouldPutIn && sentenceFix == null
         val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
@@ -1940,7 +1942,7 @@ class Corrector(
         val scriptLead = top.score - maxOf(scriptNext?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && afterOtherScript && scriptLead < config.otherScriptLead) return Pick(null, Kept.OTHER_SCRIPT)
         if (top.score < maxOf(typedScore + config.oovMargin, typedFloor)) return Pick(null, Kept.TYPED)
-        if (!habit && typed.length <= 2 && top.cost > 1.2) return Pick(null, Kept.SHORT)
+        if (!habit && tooFarForShortWord(typed, top.cost)) return Pick(null, Kept.SHORT)
         // Another spelling of the top word ("всё" for "все") or the top word with a lost last letter
         // fixes the typo as well: the runner-up that makes a close call is the next word that is
         // really different, and one that needs a whole slip more than the top word does not make
@@ -2161,6 +2163,13 @@ class Corrector(
      */
     private fun untypedLetterLead(s: Suggestion): Double =
         maxOf(0.0, config.alpha * missCost(s.text.last(), s.text.getOrNull(s.text.length - 2)) - config.completionPenalty)
+
+    /**
+     * Whether a correction costing [cost] is too far from [typed], a word of two letters or fewer, to
+     * replace it on its own ([MAX_SHORT_WORD_COST]): such a word is one slip from too many others.
+     */
+    private fun tooFarForShortWord(typed: String, cost: Double): Boolean =
+        typed.length <= 2 && cost > MAX_SHORT_WORD_COST
 
     /**
      * The furthest a correction leading every other reading by [lead] may be from a typed word of
@@ -3134,6 +3143,8 @@ class Corrector(
          * letters are one key from the most common short words ("тв" and "ты", "un" and "in").
          */
         private const val MAX_SHORT_ABBREVIATION = 2
+        /** Most a correction of a word of two letters or fewer may cost to replace it on its own. */
+        private const val MAX_SHORT_WORD_COST = 1.2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */
         private const val OFFERED_AT = 1
         /** Bottom-row letters sit about 1.45 key widths above the space bar. */

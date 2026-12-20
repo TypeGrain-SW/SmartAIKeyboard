@@ -853,6 +853,44 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `a sentence starts where auto caps starts one (#605)`() {
+        val start = com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START
+        // Behind the marks of a quote, auto caps starts a sentence: so does the context.
+        assertEquals(start, AutocorrectSession.previousWordOf("Да. \"", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("Да.) ", atFieldStart = true))
+        // The period of an abbreviation ends no sentence there.
+        assertEquals(null, AutocorrectSession.previousWordOf("e.g. ", atFieldStart = true))
+        assertEquals(null, AutocorrectSession.previousWordOf("это т.е. ", atFieldStart = true))
+        // A period with no space yet still ends a sentence, as before.
+        assertEquals(start, AutocorrectSession.previousWordOf("Да.", atFieldStart = true))
+    }
+
+    /** A session with the abbreviations on, its editor holding [before] already. */
+    private fun abbreviationSession(lang: String, before: String): Pair<FakeEditor, AutocorrectSession> {
+        val corrector = TestData.corrector(lang, withAbbreviations = true)
+        val editor = FakeEditor().apply { commit(before) }
+        return editor to AutocorrectSession(editor) { corrector }
+    }
+
+    private fun typeInto(session: AutocorrectSession, s: String) {
+        for (ch in s) if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
+    }
+
+    @Test
+    fun `a word auto caps capitalised behind a quote is at a sentence start (#605)`() {
+        val (editor, session) = abbreviationSession("ru", "Да. \"")
+        typeInto(session, "Тв ")
+        assertEquals("Да. \"Ты ", editor.toString())
+    }
+
+    @Test
+    fun `a capital after an abbreviation's period is the user's own (#605)`() {
+        val (editor, session) = abbreviationSession("en", "e.g. ")
+        typeInto(session, "Un ")
+        assertEquals("e.g. UN ", editor.toString())
+    }
+
+    @Test
     fun `the session passes the previous word to the corrector`() {
         type("всем прив")
         assertEquals("всем", session.contextWord())

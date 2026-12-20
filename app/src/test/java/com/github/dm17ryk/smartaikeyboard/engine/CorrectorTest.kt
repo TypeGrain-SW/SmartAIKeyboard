@@ -788,9 +788,13 @@ class CorrectorTest {
                 assertEquals(typed, Corrector.Kept.ABBREVIATION, r.kept)
             }
         }
-        // Alone, where the case may be meant, and with a touch away from ы, where no word one key off fits.
+        // Alone, where the case may be meant, and with a touch away from ы: at 0.25 of a key toward а,
+        // "Ты" costs more than a correction of a word of two letters may (1.2); at 0.3 it is not found.
         assertEquals("ТВ", ruAbbr.correct("Тв").autoCorrection)
-        assertEquals("ТВ", ruAbbr.correct("Тв", BigramModel.START, listOf(Touch(0f, 0f), Touch(0.3f, 0f))).autoCorrection)
+        for (dx in listOf(0.25f, 0.3f)) {
+            val r = ruAbbr.correct("Тв", BigramModel.START, listOf(Touch(0f, 0f), Touch(dx, 0f)))
+            assertEquals("$dx: ${r.suggestions}", "ТВ", r.autoCorrection)
+        }
         // No word one key away is far more common: the abbreviation goes in.
         assertEquals("РФ", ruAbbr.correct("Рф", BigramModel.START).autoCorrection)
         assertEquals("AI", enAbbr.correct("Ai", BigramModel.START).autoCorrection)

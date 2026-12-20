@@ -342,19 +342,38 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
     if (j == 0) return if (whole) mode else null
     val end = text[j - 1]
     if (end != '.' && end != '?' && end != '!') return mode
-    if (end == '.') {
-        // A period in a word with another period ("e.g.") is an abbreviation.
-        var k = j - 2
-        while (k >= 0) {
-            val c = text[k]
-            if (c == '.') return mode
-            if (!Character.isLetter(c)) break
-            k--
-        }
-        if (k < 0 && !whole) return null
+    if (end == '.') when (isAbbreviationPeriod(text, j - 1, whole)) {
+        true -> return mode
+        null -> return null
+        false -> {}
     }
     return mode or CAP_SENTENCES
 }
+
+/**
+ * Whether the period at [dot] in [text] ends an abbreviation, a word with another period in it
+ * ("e.g."), as [capsModeBefore] tells: then it ends no sentence. Null when the word may begin before
+ * [text] ([whole] false, and only letters lead back to its first character).
+ */
+internal fun isAbbreviationPeriod(text: CharSequence, dot: Int, whole: Boolean): Boolean? {
+    var k = dot - 1
+    while (k >= 0) {
+        val c = text[k]
+        if (c == '.') return true
+        if (!Character.isLetter(c)) break
+        k--
+    }
+    return if (k < 0 && !whole) null else false
+}
+
+/**
+ * Whether a sentence starts at the end of [text], the text before a word, where auto caps starts one
+ * ([capsModeBefore] asked for sentences): at the start of the field or a line, or after a sentence end
+ * and a space, closing and opening marks included ("Да. \""), never after an abbreviation ("e.g. ").
+ * Null when that depends on text before [text] ([whole] false).
+ */
+internal fun sentenceStartsAfter(text: CharSequence, whole: Boolean): Boolean? =
+    capsModeBefore(text, whole, CAP_SENTENCES)?.let { it and (CAP_SENTENCES or CAP_WORDS) != 0 }
 
 private fun isOpening(c: Char): Boolean =
     c == '"' || c == '\'' || Character.getType(c) == Character.START_PUNCTUATION.toInt()
