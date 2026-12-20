@@ -33,7 +33,8 @@ internal object NewYearGeometry {
     /**
      * The badge of a special key in [box], written to [out] as x, y and radius: on the rim of a round key, up
      * and to the right of its middle; in the top right corner of a rounded one. Its radius follows the key's
-     * shorter side, with a least size for small keys that a narrow key (the symbols page's 123) still shrinks.
+     * shorter side, with a least size for small keys (a low keyboard) that a narrow key (the symbols page's 123)
+     * caps by its width.
      */
     fun badge(box: OutlineShape.RoundBox, density: Float, out: FloatArray) {
         val w = box.right - box.left
@@ -41,7 +42,7 @@ internal object NewYearGeometry {
         val m = min(w, h)
         val cx = (box.left + box.right) / 2f
         val cy = (box.top + box.bottom) / 2f
-        val r = max(m * BADGE_SHARE, min(BADGE_MIN_DP * density, m * BADGE_MOST))
+        val r = max(m * BADGE_SHARE, min(BADGE_MIN_DP * density, w * BADGE_MOST))
         val round = box.rx >= w / 2f - 1f && box.ry >= h / 2f - 1f && abs(w - h) < 2f
         if (round) {
             out[0] = cx + m / 2f * BADGE_ON_RIM
@@ -53,10 +54,10 @@ internal object NewYearGeometry {
         out[2] = r
     }
 
-    /** A badge's radius as a share of the key's shorter side, its least radius, and the most that least may take of the side. */
+    /** A badge's radius as a share of the key's shorter side, its least radius, and the most that least may take of the key's width. */
     private const val BADGE_SHARE = 0.21f
     private const val BADGE_MIN_DP = 7.5f
-    private const val BADGE_MOST = 0.19f
+    private const val BADGE_MOST = 0.26f
     /** How far out a round key's badge is, as a share of its radius on each axis. */
     private const val BADGE_ON_RIM = 0.62f
     /** How far in from the corner a rounded key's badge is, in badge radii. */
