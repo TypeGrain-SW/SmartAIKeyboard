@@ -524,10 +524,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
         if (w.corrected || w.picked || typed != word || c == null) return
         if (c.isKnown(counted)) {
-            // The letters landed where the user meant them: learn their touch points.
+            // The letters landed where the user meant them: learn their touch points. Letters picked with the
+            // lens (#401) were not hit by a finger: they teach nothing about where it lands.
             val touches = w.touches
             if (touches != null && touches.size == word.length) {
-                word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it, entry.largeKeys) } }
+                word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
         } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
             c.addUserWord(counted, WordSource.TYPED)
