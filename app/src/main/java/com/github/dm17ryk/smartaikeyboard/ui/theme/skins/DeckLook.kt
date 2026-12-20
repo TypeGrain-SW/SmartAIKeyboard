@@ -308,6 +308,31 @@ enum class DeckTexture {
     /** Thin rings of [DeckLook.ink] up to [DeckLook.scaleDp] across, scattered by the seed: bubbles in a membrane (#483). */
     BUBBLES {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = DeckExtras.bubbles(px, w, h, look, scalePx)
+    },
+
+    /** Light through rippling water: thin bright lines of [DeckLook.ink], [DeckLook.scaleDp] apart give or take (#613). */
+    CAUSTICS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.caustics(px, w, h, look, scalePx)
+    },
+
+    /** Flowing silk, from the blend in its folds to [DeckLook.ink] on its crests, warm in between (#613). */
+    SILK {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.silk(px, w, h, look, scalePx)
+    },
+
+    /** A few soft diagonal sheens of [DeckLook.ink], their edges [DeckLook.scaleDp] soft: lacquer or glass (#613). */
+    SHEEN {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.sheen(px, w, h, look, scalePx)
+    },
+
+    /** Water drops up to [DeckLook.scaleDp] in radius, with a rim, a shadow and a bright dot of [DeckLook.ink] (#613). */
+    DROPS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.drops(px, w, h, look, scalePx)
+    },
+
+    /** The deck darkened toward [DeckLook.ink] round its edges (#613). */
+    VIGNETTE {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.vignette(px, w, h, look)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
@@ -118,8 +119,9 @@ class SkinsTest {
     fun `every legend of every skin keeps 4,5 to 1, a letter also on a pressed key`() {
         for (skin in Skins.ALL) {
             val t = skin.theme
+            // The scattered letter palettes too (#613's powder pans): every one is some letter's.
             val palettes = mapOf("letter" to t.letter, "function" to t.function, "accent" to t.accent) +
-                t.roles.mapKeys { it.key.name }
+                t.roles.mapKeys { it.key.name } + t.letters.mapIndexed { i, p -> "letters[$i]" to p }
             for ((name, p) in palettes) {
                 for (face in faces(p)) assertReadable("${skin.id} $name legend", p.legend, face)
                 // The corner symbol, as KeyboardThemeTest checks every theme's: on the key at rest.
@@ -139,6 +141,31 @@ class SkinsTest {
         val ink = skin.effects.caps.filterIsInstance<CapEffect.Texture>().first { KeyRole.LETTER in it.roles }
         val patch = ThemeColors.mix(skin.theme.letter.top, ink.ink, ink.amount)
         assertReadable("carved_stone legend on its cloud", skin.theme.letter.legend, patch)
+    }
+
+    @Test
+    fun `a legend reads on the face a dome or a glass block paints over its palette`() {
+        // #613: a dome paints the face from its light middle outward, a glass block a liquid under the legend.
+        for (skin in Skins.ALL) for (role in KeyRole.entries) {
+            val caps = skin.effects.capsFor(role)
+            val legend = skin.theme.paletteFor(role, palette(skin.theme, role)).legend
+            caps.filterIsInstance<Dome>().firstOrNull()?.let { d ->
+                // The legend lies in the inner half of the dome.
+                for (face in listOf(d.center, ThemeColors.mix(d.center, d.edge, DOME_LEGEND))) {
+                    assertReadable("${skin.id} $role legend on its dome", legend, face)
+                }
+            }
+            caps.filterIsInstance<GlassBlock>().firstOrNull()?.let { g ->
+                for (face in listOf(g.liquidTop, g.liquidBottom)) assertReadable("${skin.id} $role legend on its liquid", legend, face)
+            }
+        }
+    }
+
+    /** The palette a key of [role] is drawn in before its skin's own [KeyboardTheme.roles]. */
+    private fun palette(t: KeyboardTheme, role: KeyRole): KeyPalette = when (role) {
+        KeyRole.ENTER -> t.accent
+        KeyRole.LETTER, KeyRole.DIGIT, KeyRole.SPACE -> t.letter
+        else -> t.function
     }
 
     @Test
@@ -185,7 +212,12 @@ class SkinsTest {
     /** The face at rest and fully pressed (darkened toward the side). */
     private fun faces(p: KeyPalette) = listOf(p.top, ThemeColors.mix(p.top, p.side, KeyLights.PRESS_DARKEN))
 
-    private fun lighter(a: Int, b: Int) = if (ThemeColors.luminance(a) >= ThemeColors.luminance(b)) a else b
+    private companion object {
+        /** How far out from a dome's light middle a legend reaches, as a share of its blend to the edge. */
+        const val DOME_LEGEND = 0.5f
+    }
+
+    private fun lighter(a: Int, b: Int) =if (ThemeColors.luminance(a) >= ThemeColors.luminance(b)) a else b
 
     private fun assertReadable(what: String, fg: Int, bg: Int) {
         val c = ThemeColors.contrast(fg, bg)
