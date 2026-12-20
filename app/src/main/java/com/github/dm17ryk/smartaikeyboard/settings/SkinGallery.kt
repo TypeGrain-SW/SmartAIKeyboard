@@ -127,7 +127,7 @@ internal class SkinGallery(private val host: SettingsHost) {
         onStyle(host.style)
     }
 
-
+}
 
 /** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
 private val SKIN_SAMPLE = listOf("a", "ж", "א")
