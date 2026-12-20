@@ -363,6 +363,8 @@
     <string name="lens_tool_on">Lens mode is on: touch the keys, slide, and lift to type.</string>
     <string name="lens_tool_off">Lens mode is off.</string>
     <string name="tool_switch_off">%1$s, off</string>
+    <string name="icon_follows_enter_switch">Icon follows the Enter color</string>
+    <string name="icon_follows_enter_note">The app icon takes the color of the theme\'s Enter key: Sky, Mint, Ember, Cobalt, Sage or Brick, whichever is nearest. Off keeps the Sky icon. Material You keeps the themed icon. Some launchers hide the icon for a moment or move it on the home screen when it changes.</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
