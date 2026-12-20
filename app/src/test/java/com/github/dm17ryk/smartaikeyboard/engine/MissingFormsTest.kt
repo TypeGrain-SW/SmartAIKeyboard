@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import java.io.File
 import kotlin.math.ln
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +31,36 @@ class MissingFormsTest {
         val lexicon = TestData.lexicon("ru")
         val missing = ISSUE_WORDS.filterNot(lexicon::contains)
         assertTrue("not in ru.txt: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `a form is known in both its spellings of yo`() {
+        // The corpus writes most words with "е"; the generator adds the "ё" spelling of a form it has
+        // only with "е" (#614), so a word typed either way is known.
+        val lexicon = TestData.lexicon("ru")
+        val missing = listOf(
+            "гололёд", "гололед", "гололёда", "съёмщик", "съемщик", "съёмщика", "обновлённый", "обновленный", "обновлённую", "обновленную",
+        ).filterNot(lexicon::contains)
+        assertTrue("not in ru.txt: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `forms the generator is told to leave out are not in the dictionary`() {
+        val excluded = File(TestData.moduleDir.canonicalFile.parentFile,"tools/dict_paradigms/exclude/ru.txt").readLines(Charsets.UTF_8)
+            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        assertTrue("an empty exclude list", excluded.isNotEmpty())
+        val present = excluded.filter(TestData.lexicon("ru")::contains)
+        assertTrue("excluded forms in ru.txt: ${present.take(10)}", present.isEmpty())
+    }
+
+    @Test
+    fun `a rare generated form takes neither a common fix nor a valid word`() {
+        val ru = TestData.corrector("ru")
+        // "файлы" is typed "фалы" far more often than the nautical "фалы" is meant (#614).
+        assertEquals("файлы", ru.correct("фалы", "скачать").autoCorrection)
+        assertEquals("файлы", ru.correct("фалы", "прикрепить").autoCorrection)
+        // A valid word two edits from a generated form of "плагиатор" stays as typed.
+        assertEquals(null, ru.correct("плантаторов", null).autoCorrection)
     }
 
     @Test
