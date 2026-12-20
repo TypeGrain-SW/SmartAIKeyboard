@@ -118,9 +118,12 @@ internal object Skins482 {
         effects = KeyEffects(
             caps = listOf(
                 // Outlines drawn on the paper: the grid shows through the keys.
-                CapEffect.Translucent(alpha = 0.59f, gloss = false, roles = KeyRole.ALL - KeyRole.ENTER),
+                // Not so clear that the grid's lines cut through the legends (#593).
+                CapEffect.Translucent(alpha = 0.68f, gloss = false, roles = KeyRole.ALL - KeyRole.ENTER),
                 CapEffect.Rim(0xFFFFFFFF.toInt(), 0xFFF0F6FF.toInt(), 0xFFE0ECFF.toInt(), widthDp = 0.75f),
             ),
+            // The paper's blue round each legend, so no grid line runs along its strokes (#593).
+            legendGlow = LegendGlow(0xFF14468C.toInt(), radiusDp = 1.6f),
         ),
         deck = DeckLook(
             0xFF1A54A0.toInt(), 0xFF103A78.toInt(), DeckTexture.GRID, ink = 0xFFFFFFFF.toInt(), scaleDp = 8f, amount = 0.19f,

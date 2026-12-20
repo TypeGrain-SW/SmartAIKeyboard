@@ -66,6 +66,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard letters (Russian; Hebrew right to left) with their corner hints (#266) | phone, split screen | large font, largest font |
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
+| Keyboard: tools panel in Russian, with the translated tool names (#600) | split screen; phone | light; large font |
 | Keyboard: open tool row (#289) | phone | right to left |
 | Keyboard: open tool row with five narrower pins, Clipboard last (#463) | split screen; phone | light, dark; large font, largest font |
 | Keyboard: clipboard panel with three cards, one pinned, and the ABC key (#462) | phone | light, dark, right to left, largest font |
@@ -77,9 +78,14 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: each Key letters style (Dial, Blade, Block, Circuit, Organic) on the English, Russian and Hebrew letters, the light side with small letters above the dark side with capitals (#487), `keyboard/letter_styles/phone_<style>_<language>` | phone | light |
 | Settings: Keys & look's Key letters cards, Dial picked, with the live keyboard (#487), `settings/keys_letters/` | phone | light, dark, right to left |
 | Keyboard: each skin (Space mission, Hazard lab, Industrial) whole, with its key colors, decorations, deck and font, on the English, Russian and Hebrew letters (#494), `keyboard/skins/phone_<skin>_<language>` | phone | dark |
+| Keyboard: every skin on the digits and symbols pages, where its marks, textures and legends land on the other pages (#520), `keyboard/skins/phone_<skin>_digits`, `phone_<skin>_symbols` | phone | dark |
 | Keyboard: the skins engine on its own: every key outline, the cap effects, marks and captions, every deck texture, and deck layers, glow and frames (#494), `keyboard/skins/engine_outlines`, `engine_effects`, `engine_decks`, `engine_deck_frames` | phone | dark |
 | Settings: Keys & look's Skins cards, Space mission worn, with its decorations and background switches and the live keyboard (#494), `settings/keys_skins/` | phone | light, dark, right to left |
+| Keyboard: the spelling and punctuation check's chip on the bar and its open list (English, Russian, Hebrew), and the "Checking…" sign (#126), `keyboard/text_check/` | phone | light (English), dark (Russian), right to left (Hebrew) |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
+| Keyboard: lens mode for low vision, the finger on a letter of the lowest letter row and the lens above it, the key outlined, the emoji key in its place, `keyboard/lens_en/`; in Hebrew, `lens_he/` (#401) | phone | light; right to left |
+| Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
+| Settings: Keys & look's lens mode settings, the lens's offset above the finger and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |
@@ -91,6 +97,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: Themes, with the live keyboard (System mode) | phone | light, dark, right to left |
 | Settings: Themes in Light mode on a dark phone, Dark mode on a light phone, AMOLED (#311) | phone | dark; light; light and right to left |
 | Settings rows that lead somewhere, with descriptions that fill two lines or are cut short (#271), `settings/nav_row/` | phone | light, dark, right to left, large font |
+| Settings: Toolbar buttons (#24), the default bar full with each tool's arrows and switch, then its end with the tools only in the tools panel and Reset to default, `settings/toolbar_buttons/`, `settings/toolbar_buttons_end/` | phone | light, dark, right to left |
 
 The screenshots show the app as released, with a crash relay: each test sets an address that never
 resolves in place of the build's (`RelayShown`, through `CrashRelay.urlForTests`) and clears it after,

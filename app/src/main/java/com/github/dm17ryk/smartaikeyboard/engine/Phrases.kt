@@ -8,12 +8,16 @@ import java.io.BufferedReader
  *
  * Read from assets/phrases/<lang>.txt: one phrase per line, most common first, "#" starts a comment.
  * Phrases are written as they look in the middle of a sentence ("как дела?", "how are you?", "I miss you");
- * a capital typed at the start of the word carries over to what is offered.
+ * a capital typed at the start of the word carries over to what is offered. The phrases the user
+ * typed often ([PersonalModel.learnedPhrases]) are a list of this kind too.
  */
 class Phrases(lines: List<String>) {
 
     private val phrases: List<List<String>> =
         lines.map { line -> line.split(' ').filter { it.isNotEmpty() } }.filter { it.size >= 2 }
+
+    /** Each phrase's words as compared ([bare]), worked out once: a key press only compares them. */
+    private val bareWords: List<List<String>> = phrases.map { phrase -> phrase.map(::bare) }
 
     val size: Int get() = phrases.size
 
@@ -24,25 +28,23 @@ class Phrases(lines: List<String>) {
      * then the order of the list decides. A phrase is offered from its first word only once
      * [MIN_FIRST] letters are typed, so "i" or "no" alone does not bring up a phrase.
      */
-    fun complete(before: List<String>, typed: String): String? {
-        if (typed.isEmpty()) return null
-        val lower = fold(typed)
-        for (k in minOf(before.size, MAX_BEFORE) downTo 0) {
-            if (k == 0 && typed.length < MIN_FIRST) return null
-            val typedWords = before.takeLast(k).map(::fold)
-            for (phrase in phrases) {
-                if (phrase.size <= k || !startsWith(phrase, typedWords)) continue
-                if (!bare(phrase[k]).startsWith(lower)) continue
-                val rest = phrase.drop(k).joinToString(" ")
-                if (fold(rest) == lower) continue // nothing to add
-                return if (typed[0].isUpperCase()) rest.replaceFirstChar { it.uppercaseChar() } else rest
-            }
+    fun complete(before: List<String>, typed: String): String? = complete(listOf(this), before, typed)
+
+    /**
+     * The phrase of this list that matches exactly the [k] words before ([typedWords], as compared) and
+     * starts its next word with [lower], the word [typed] as compared; null when none does.
+     */
+    private fun completeAt(k: Int, typedWords: List<String>, lower: String, typed: String): String? {
+        for (i in phrases.indices) {
+            val words = bareWords[i]
+            if (words.size <= k || !words[k].startsWith(lower)) continue
+            if ((0 until k).any { j -> typedWords[j] != words[j] }) continue
+            val rest = phrases[i].drop(k).joinToString(" ")
+            if (fold(rest) == lower) continue // nothing to add
+            return if (typed[0].isUpperCase()) rest.replaceFirstChar { it.uppercaseChar() } else rest
         }
         return null
     }
-
-    private fun startsWith(phrase: List<String>, typedWords: List<String>): Boolean =
-        typedWords.indices.all { i -> typedWords[i] == bare(phrase[i]) }
 
     companion object {
         val EMPTY = Phrases(emptyList())
@@ -53,6 +55,9 @@ class Phrases(lines: List<String>) {
         /** The most words before the one being typed that a phrase can match: phrases have at most five words. */
         const val MAX_BEFORE = 4
 
+        /** The most words of a phrase: [MAX_BEFORE] typed, and the one being typed. */
+        const val MAX_WORDS = MAX_BEFORE + 1
+
         /** Characters to read before the word being typed: enough for [MAX_BEFORE] words. */
         const val CONTEXT_CHARS = 64
 
@@ -61,6 +66,22 @@ class Phrases(lines: List<String>) {
 
         /** A sentence ends here: the words before it do not belong to the phrase being typed. */
         private const val SENTENCE_END = ".!?\n"
+
+        /**
+         * [complete] over several [lists] at once, as if they were one list in this order: a phrase that
+         * matches more of the words before wins whatever list it is in, then the first list's phrases come
+         * first. Used for the user's own phrases before the shipped list.
+         */
+        fun complete(lists: List<Phrases>, before: List<String>, typed: String): String? {
+            if (typed.isEmpty()) return null
+            val lower = fold(typed)
+            for (k in minOf(before.size, MAX_BEFORE) downTo 0) {
+                if (k == 0 && typed.length < MIN_FIRST) return null
+                val typedWords = before.takeLast(k).map(::fold)
+                for (list in lists) list.completeAt(k, typedWords, lower, typed)?.let { return it }
+            }
+            return null
+        }
 
         /** A word as compared: lowercase, "ё" as "е" (often typed without the dots), one kind of apostrophe. */
         private fun fold(word: String) = word.lowercase().replace('ё', 'е').replace('’', '\'')
@@ -87,6 +108,9 @@ class Phrases(lines: List<String>) {
 
         /** Characters inside a word besides letters: apostrophes ("don't"), hyphens, Hebrew geresh and gershayim. */
         private const val WORD_INNER = "'’-׳״"
+
+        /** [word] can be one word of a phrase: letters, and the marks inside words ([WORD_INNER]). */
+        fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all { it.isLetter() || it in WORD_INNER }
 
         fun load(reader: BufferedReader): Phrases = Phrases(
             reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList(),

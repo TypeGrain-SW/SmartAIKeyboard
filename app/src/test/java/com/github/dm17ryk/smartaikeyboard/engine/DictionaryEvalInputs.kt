@@ -1,0 +1,57 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import kotlin.random.Random
+
+/**
+ * The inputs of the evals that draw their words from the dictionary instead of from a file (#550): the
+ * evals call these functions to sample, and [FrozenEval.consumedWords] calls the same ones, so the frozen
+ * split can never share a word with them.
+ * - The top [TOP_RANKS] words: [CorrectorEvalTest]'s pools and LargeKeysEvalTest's (RegressionSetTest's
+ *   clean words are the first 5000 of them).
+ * - [HebrewPrefixTest]'s PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO].
+ */
+internal object DictionaryEvalInputs {
+
+    /** The tuning evals' typo pools are the dictionary's first [TOP_RANKS] words. */
+    const val TOP_RANKS = 20000
+
+    const val PREFIX_EVAL_SEED = 504
+    /** The PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO], [PREFIX_EVAL_MIN_LETTERS] letters or more. */
+    const val PREFIX_EVAL_FROM = 3000
+    const val PREFIX_EVAL_TO = 60_000
+    const val PREFIX_EVAL_MIN_LETTERS = 5
+    const val PREFIX_EVAL_WORDS = 1000
+
+    /** The first [TOP_RANKS] words of [lexicon], in rank order. */
+    fun topWords(lexicon: Lexicon): List<String> = (0 until minOf(TOP_RANKS, lexicon.size)).map(lexicon::word)
+
+    /** The longest of [prefixes] that [word] starts with and leaves a stem [lex] knows, or null. */
+    fun prefixOf(word: String, lex: Lexicon, prefixes: List<String>): String? = prefixes.sortedByDescending { it.length }.firstOrNull { p ->
+        word.length - p.length >= AttachedPrefixes.MIN_STEM && word.startsWith(p) && lex.contains(word.substring(p.length))
+    }
+
+    /**
+     * PREFIX-EVAL's words: [heldOut] are dictionary words a prefix and another word make ("ב" + "מרגרינה"),
+     * [plain] words no prefix reads. Draws from [rnd], which the eval goes on using for its typos.
+     */
+    class PrefixEvalWords(val heldOut: Set<String>, val plain: List<String>)
+
+    fun hebrewPrefixEval(rnd: Random): PrefixEvalWords {
+        val prefixes = TestData.source("he").rules.wordPrefixes
+        val full = TestData.lexicon("he")
+        val letters = TestData.letterRows("he").flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+        val band = (PREFIX_EVAL_FROM until minOf(PREFIX_EVAL_TO, full.size)).map(full::word)
+            .filter { w -> w.length >= PREFIX_EVAL_MIN_LETTERS && w.all { it in letters } }
+        val heldOut = band.filter { prefixOf(it, full, prefixes) != null }.shuffled(rnd).take(PREFIX_EVAL_WORDS).toSet()
+        val plain = band.filter { w -> w !in heldOut && prefixes.none { w.startsWith(it) && full.contains(w.substring(it.length)) } }
+            .shuffled(rnd).take(PREFIX_EVAL_WORDS)
+        return PrefixEvalWords(heldOut, plain)
+    }
+
+    /** Every word the dictionary-sampled evals of [lang] type or leave out. */
+    fun words(lang: String): Set<String> {
+        val out = HashSet(topWords(TestData.lexicon(lang)))
+        if (lang == "he") hebrewPrefixEval(Random(PREFIX_EVAL_SEED)).let { out += it.heldOut; out += it.plain }
+        return out
+    }
+}

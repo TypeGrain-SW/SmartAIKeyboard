@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.llm
 
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit
+import com.github.dm17ryk.smartaikeyboard.ime.StyleMenu
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +16,8 @@ import java.security.MessageDigest
  */
 class SlangGuidesTest {
     private val russianGuided = listOf(Style.ODESSA, Style.FENYA, Style.PUSHKIN, Style.MAYAKOVSKY, Style.YESENIN, Style.POOH)
-    private val englishGuided = listOf(Style.THIEVES_CANT, Style.POLARI, Style.ELIZABETHAN, Style.HIP_HOP, Style.STREET_TALK)
+    private val englishGuided = listOf(Style.THIEVES_CANT, Style.POLARI, Style.ELIZABETHAN, Style.HIP_HOP, Style.STREET_TALK,
+        Style.WANNABE_STREET, Style.NAIVE_REPORTER, Style.BIRMINGHAM_GANG)
     private val guided = russianGuided + englishGuided
     private val verse =
         listOf(Style.SHAKESPEARE, Style.PUSHKIN, Style.MAYAKOVSKY, Style.YESENIN, Style.ELIZABETHAN, Style.HIP_HOP)
@@ -35,6 +37,9 @@ class SlangGuidesTest {
         assertEquals(SlangGuides.ELIZABETHAN, Style.ELIZABETHAN.guide)
         assertEquals(SlangGuides.HIP_HOP, Style.HIP_HOP.guide)
         assertEquals(SlangGuides.STREET_TALK, Style.STREET_TALK.guide)
+        assertEquals(SlangGuides.WANNABE_STREET, Style.WANNABE_STREET.guide)
+        assertEquals(SlangGuides.NAIVE_REPORTER, Style.NAIVE_REPORTER.guide)
+        assertEquals(SlangGuides.BIRMINGHAM_GANG, Style.BIRMINGHAM_GANG.guide)
         assertTrue(Style.entries.filter { it !in guided }.all { it.guide == null })
     }
 
@@ -190,6 +195,53 @@ class SlangGuidesTest {
         assertTrue(guide.contains("bro, homie, dawg and my G take that role"))
         assertTrue(guide.contains("Mild swearing may stay when the text has it; add no new swearing"))
         assertTrue(guide.contains("No rude or obscene words unless the text has them"))
+    }
+
+    // ------------------------------------------------------------------ three comedy styles (#575)
+
+    private val comedy = mapOf(
+        Style.WANNABE_STREET to "Wannabe street",
+        Style.NAIVE_REPORTER to "Naive reporter",
+        Style.BIRMINGHAM_GANG to "1920s Birmingham gang",
+    )
+
+    @Test
+    fun `the three comedy styles are English fun slangs after street talk, under our own names`() {
+        var ordinal = Style.STREET_TALK.ordinal
+        for ((style, label) in comedy) {
+            assertEquals(label, style.label)
+            assertEquals("en", style.base)
+            assertTrue(style.name, style.forFun && style.group == StyleGroup.SLANG)
+            assertFalse(style.name, style.verse)
+            assertEquals(++ordinal, style.ordinal)
+            assertEquals("en", StyleMenu.targetAfterStyle(style, "ru"))
+            val guide = style.guide!!
+            assertTrue(style.name, guide.contains("Use several of these in every answer"))
+            assertTrue(style.name, guide.contains(SlangGuides.ENGLISH_RULES))
+            // The guide may say "in the manner of", but never names the characters or the show.
+            for (name in listOf("Ali G", "Borat", "Baron Cohen", "Peaky", "Shelby")) {
+                assertFalse("${style.name}: $name", guide.contains(name, ignoreCase = true))
+                assertFalse("${style.name}: $name", style.task(null).contains(name, ignoreCase = true))
+            }
+            val prompt = StylePrompt.user(style, "English", "See you tomorrow.")
+            assertTrue(style.name, prompt.startsWith("Task: Translate this text into English, writing it in the manner of"))
+        }
+    }
+
+    @Test
+    fun `the naive reporter makes no joke about a country, an accent, a nation or a religion`() {
+        val guide = SlangGuides.NAIVE_REPORTER
+        assertTrue(guide.contains("never a people: mention no country, no accent, nothing about a nation or a religion"))
+        for (word in listOf("kazakh", "russia", "foreign", "accent:", "muslim", "jew")) {
+            assertFalse(word, guide.lowercase().contains(word))
+        }
+    }
+
+    @Test
+    fun `the Birmingham gang adds no violence the text does not have`() {
+        val guide = SlangGuides.BIRMINGHAM_GANG
+        assertTrue(guide.contains("Add no violence and no new threat that the text does not have"))
+        assertTrue(guide.contains("if you please"))
     }
 
     @Test

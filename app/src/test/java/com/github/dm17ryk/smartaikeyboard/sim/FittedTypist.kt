@@ -103,7 +103,7 @@ internal class FittedTypist(
         val r = off.r.coerceIn(-MAX_CORRELATION, MAX_CORRELATION)
         val dx = off.mx + shiftX + off.sx * scaleX * z1
         val dy = off.my + shiftY + off.sy * scaleY * (r * z1 + sqrt(1 - r * r) * z2)
-        val x = target.first + dx * keyboard.keyWidth(ch)!!
+        val x = target.first + dx * keyboard.scatterWidth(ch)!!
         // A finger cannot land beyond the edges of the screen: it lands on the edge key.
         return x.coerceIn(EDGE_MARGIN, keyboard.width - EDGE_MARGIN) to target.second + dy * yScale
     }

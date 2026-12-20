@@ -130,7 +130,7 @@ class DumpScrubberTest {
     fun `every field of an entrance stall is kept`() {
         val stall = EntranceAnimator.Stall(
             phase = "noFrame", keys = 36, started = false, running = false, attached = true, shown = false,
-            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, lateMs = 3L,
+            windowVisible = false, scale = 0.5f, firstFrameMs = 12L, frames = 0, vsyncs = 4, lateMs = 3L, played = 7,
         )
         val fields = stall.fields().joinToString(",") { (key, value) ->
             "\"$key\":" + if (value is String) "\"$value\"" else value.toString()
@@ -459,6 +459,29 @@ class DumpScrubberTest {
         assertEquals(
             """{"t":5,"e":"merge","parts":["in",2],"merged":"into","lang":"en"}""",
             words("""{"t":5,"e":"merge","parts":["in","tp"],"context":"they","merged":"into","lang":"en"}"""),
+        )
+        // A split by the next word (#190) keeps its words when made, never the next word or the context;
+        // weighed and kept, it keeps none, as a word left as typed. Without words, only its figures.
+        val split = """{"t":6,"e":"split_back","typed":"into","split":"in to","next":"the","context":"they","lead":7.5,"made":true,"n":3,"lang":"en"}"""
+        assertEquals("""{"t":6,"e":"split_back","typed":"into","split":["in","to"],"lead":7.5,"made":true,"n":3,"lang":"en"}""", words(split))
+        assertEquals(
+            """{"t":7,"e":"split_back","lead":1.5,"made":false,"why":"margin","lang":"en"}""",
+            words("""{"t":7,"e":"split_back","typed":"into","split":"in to","next":"the","lead":1.5,"made":false,"why":"margin","lang":"en"}"""),
+        )
+        assertEquals("""{"t":6,"e":"split_back","lead":7.5,"made":true,"n":3,"lang":"en"}""", DumpScrubber.event(split))
+        // The word before read again by the word after it (#495): its words only when changed, as a split.
+        val recheck = """{"t":8,"e":"recheck","typed":"th","committed":"the","next":"violin","context":"of","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}"""
+        assertEquals(
+            """{"t":8,"e":"recheck","typed":2,"committed":"the","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            words(recheck),
+        )
+        assertEquals(
+            """{"t":9,"e":"recheck","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}""",
+            words("""{"t":9,"e":"recheck","typed":"th","committed":"the","next":"morning","context":"in","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":8,"e":"recheck","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            DumpScrubber.event(recheck),
         )
     }
 

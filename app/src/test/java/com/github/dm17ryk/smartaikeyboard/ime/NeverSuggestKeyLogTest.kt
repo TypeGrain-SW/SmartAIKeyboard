@@ -10,6 +10,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.FrameLayout
+import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
@@ -23,6 +24,8 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -63,6 +66,15 @@ class NeverSuggestKeyLogTest {
             keyboard.close()
         }
         DebugLog.hidden = BlockedWords.EMPTY
+    }
+
+    @Test
+    fun `without the number row every key marks stretched geometry even when letters are hidden`() {
+        StylePrefs.save(ApplicationProvider.getApplicationContext(), KeyboardStyle(numberRow = false))
+        startBlocking()
+        val presses = eventsDuring { type("qa ") }.filter { it.getString("e") == "key" }
+        assertEquals(listOf("*", "*", "SPACE"), presses.map { it.getString("k") })
+        assertTrue(presses.all { it.optBoolean("stretched") && !it.has("large") })
     }
 
     @Test

@@ -10,8 +10,10 @@ import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.UpdatesSection
 import com.github.dm17ryk.smartaikeyboard.settings.debugPage
+import com.github.dm17ryk.smartaikeyboard.settings.obtainiumUpdates
 import com.github.dm17ryk.smartaikeyboard.settings.tokenGuidePage
 import com.github.dm17ryk.smartaikeyboard.update.ReleaseUpdates
+import com.github.dm17ryk.smartaikeyboard.update.UpdateRoute
 
 /**
  * What a build for testers and GitHub has on top of the shared code (#180): Debug mode with its page
@@ -41,11 +43,14 @@ object Distribution {
     fun debugModePage(page: SettingsPage, host: SettingsHost): PageContent =
         if (page == SettingsPage.TOKEN_GUIDE) tokenGuidePage(host) else debugPage(host)
 
-    /** About's Updates (#335), in a build that updates itself from the releases; null otherwise. */
-    fun updatesSection(host: SettingsHost): PageContent? {
-        if (!ReleaseUpdates.enabled) return null
-        val section = UpdatesSection(host.activity)
-        return PageContent(section.view, onStart = section::refresh)
+    /**
+     * About's Updates (#335), in a build that updates itself from the releases; only a line saying
+     * Obtainium updates it when Obtainium installed it (#457); null in a build without the updater.
+     */
+    fun updatesSection(host: SettingsHost): PageContent? = when (ReleaseUpdates.route(host.activity)) {
+        UpdateRoute.NONE -> null
+        UpdateRoute.OBTAINIUM -> PageContent(obtainiumUpdates(host.activity))
+        UpdateRoute.SELF -> UpdatesSection(host.activity).let { PageContent(it.view, onStart = it::refresh) }
     }
 
     /** The home page's "Move now" card, in the bridge only (#456); null in every other build. */

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A German QWERTZ layout for the pack tests (#476): a pack's layout in the app's <keyboard> schema. -->
+<keyboard lang="de" label="De" name="Deutsch">
+    <row>
+        <key l="1" lp="1 ¹ ½" hint="false"/>
+        <key l="2" lp="2 ²" hint="false"/>
+        <key l="3" lp="3 ³" hint="false"/>
+        <key l="4" hint="false"/>
+        <key l="5" hint="false"/>
+        <key l="6" hint="false"/>
+        <key l="7" hint="false"/>
+        <key l="8" hint="false"/>
+        <key l="9" hint="false"/>
+        <key l="0" hint="false"/>
+    </row>
+    <row>
+        <key l="q" lp="%"/>
+        <key l="w" lp="^"/>
+        <key l="e" lp="éèê"/>
+        <key l="r"/>
+        <key l="t"/>
+        <key l="z"/>
+        <key l="u" lp="ü"/>
+        <key l="i"/>
+        <key l="o" lp="ö"/>
+        <key l="p"/>
+        <key l="ü"/>
+    </row>
+    <row>
+        <key l="a" lp="ä"/>
+        <key l="s" lp="ß"/>
+        <key l="d"/>
+        <key l="f"/>
+        <key l="g"/>
+        <key l="h"/>
+        <key l="j"/>
+        <key l="k"/>
+        <key l="l"/>
+        <key l="ö"/>
+        <key l="ä"/>
+    </row>
+    <row>
+        <key l="y"/>
+        <key l="x"/>
+        <key l="c"/>
+        <key l="v"/>
+        <key l="b"/>
+        <key l="n"/>
+        <key l="m"/>
+    </row>
+</keyboard>

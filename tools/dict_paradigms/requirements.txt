@@ -1,0 +1,7 @@
+# Pinned for tools/dict_paradigms/make_paradigms.py (#246). Install into a virtual environment:
+#   python -m venv .venv && .venv/Scripts/python -m pip install -r tools/dict_paradigms/requirements.txt
+pymorphy3==2.0.6
+# OpenCorpora dictionary 0.92, revision 417150 (data: CC BY-SA 3.0; package code: MIT).
+pymorphy3-dicts-ru==2.4.417150.4580142
+dawg2-python==0.9.0
+setuptools==84.2.1

@@ -50,6 +50,36 @@ class KeyGeometryTest {
     }
 
     @Test
+    fun `the large keys layout has equal keys with Shift and Delete as wide, measured in today's key widths`() {
+        // English C (#387): 7/7/7/5 with Shift and Delete, every key a seventh of the width: 10/7 of today's keys.
+        val rows = listOf("qwertyu", "iopasdf", "ghjklzx", "cvbnm").map { r -> r.map { it.toString() } }
+        val g = KeyGeometry.large(rows, shiftKey = true, standardKeysAcross = 10)
+        val key = 10.0 / 7
+        assertEquals(key, g.keyWidth, eps)
+        assertEquals(0.5 * key, x(g, 'q'), eps)
+        assertEquals(1.5 * key, x(g, 'c'), eps) // after Shift, one key wide
+        assertEquals(x(g, 'w'), x(g, 'c'), eps)
+        assertEquals(key, g.distance('q', 'w')!!, eps)
+        // A keyboard as tall as today's: rows as far apart as today's.
+        assertEquals(1.35, g.distance('q', 'i')!!, eps)
+        // Today's keyboard is measured in its own key widths.
+        assertEquals(1.0, TestData.geometry("en").keyWidth, eps)
+        // Rows drawn taller (a page with fewer rows, #387) are farther apart.
+        assertEquals(1.35 * 1.25, KeyGeometry.large(rows, shiftKey = true, standardKeysAcross = 10, rowStretch = 1.25).distance('q', 'i')!!, eps)
+    }
+
+    @Test
+    fun `the usual layout without its number row keeps its keys, the rows farther apart`() {
+        val rows = TestData.letterRows("en")
+        val usual = KeyGeometry.standard(rows, shiftKey = true)
+        val taller = KeyGeometry.standard(rows, shiftKey = true, rowStretch = 1.3)
+        assertEquals(x(usual, 'q'), x(taller, 'q'), eps)
+        assertEquals(usual.distance('q', 'w')!!, taller.distance('q', 'w')!!, eps)
+        assertEquals(1.3 * (y(usual, 'a') - y(usual, 'q')), y(taller, 'a') - y(taller, 'q'), eps)
+        assertEquals(1.0, taller.keyWidth, eps)
+    }
+
+    @Test
     fun `english and russian keep their Shift and their key positions`() {
         for (lang in listOf("en", "ru")) {
             assertTrue(lang, TestData.shiftKey(lang))

@@ -15,10 +15,13 @@ build must use its own name and icon.
 
 Key sounds
 ----------
-Every key sound except the phone's own click is made at run time by the code
-in app/src/main/java/com/github/dm17ryk/smartaikeyboard/sound. That code is
-their source, under the same license as the rest of the code. No recordings
-or third-party sounds are used.
+Every key sound except the phone's own click and the recorded packs is made
+at run time by the code in app/src/main/java/com/github/dm17ryk/smartaikeyboard/sound.
+That code is their source, under the same license as the rest of the code.
+The recorded packs in app/src/main/assets/sound_packs (real keyboard, toots,
+piggy, cough, alien voice, spoken letters, rude jokes) are the project
+owner's own recordings, under the same license. No third-party sounds are
+used.
 
 Third-party material shipped in the app
 ---------------------------------------
@@ -30,6 +33,13 @@ Word frequency lists (app/src/main/assets/dict/{en,ru,he}.txt)
   Common misspellings listed in app/src/main/assets/misspell are left out of
   the lists when they are loaded.
   The changed lists are shared under the same license.
+
+Russian word forms (added to app/src/main/assets/dict/ru.txt)
+  Forms of the list's words that it lacked, generated from the OpenCorpora
+  dictionary, https://opencorpora.org/ (revision 417150, read with pymorphy3,
+  tools/dict_paradigms).
+  License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0); the list
+  with them is shared under CC BY-SA 4.0, a later version of that license.
 
 Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/

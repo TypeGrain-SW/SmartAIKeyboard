@@ -69,6 +69,28 @@ object ThemeColors {
         return target
     }
 
+    /**
+     * A color that keeps [MIN_CONTRAST] on every one of [grounds] (a textured deck's colors, #593): [preferred]
+     * when it does, else [preferred] mixed toward [toward] as little as that takes, else [toward] pushed toward
+     * black or white, whichever reads better on the worst of them.
+     */
+    fun readableOn(grounds: List<Int>, preferred: Int, toward: Int = preferred): Int {
+        fun worst(c: Int) = grounds.minOfOrNull { contrast(c, it) } ?: Double.MAX_VALUE
+        if (worst(preferred) >= MIN_CONTRAST) return preferred
+        for (i in 1..READABLE_STEPS) {
+            val c = mix(preferred, toward, i.toFloat() / READABLE_STEPS)
+            if (worst(c) >= MIN_CONTRAST) return c
+        }
+        val target = if (worst(BLACK) >= worst(WHITE)) BLACK else WHITE
+        for (i in 1..READABLE_STEPS) {
+            val c = mix(toward, target, i.toFloat() / READABLE_STEPS)
+            if (worst(c) >= MIN_CONTRAST) return c
+        }
+        return target
+    }
+
+    private const val READABLE_STEPS = 20
+
     /** A softer color for corner symbols: as close to [background] as readability allows, from [legend]. */
     fun hintOn(background: Int, legend: Int): Int {
         var t = 0.45f

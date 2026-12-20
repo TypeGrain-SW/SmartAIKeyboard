@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.ime.ArtChoices
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsGridView
@@ -17,7 +18,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /** What the keyboard shows in an image, and in which layout language. */
 enum class KeyboardScreen(
@@ -34,6 +37,11 @@ enum class KeyboardScreen(
     val responsiveKeys: Boolean = true,
     /** The Letter size setting, in percent. */
     val legendPct: Int = 100,
+    /** The large keys layout (#387), as set on the Size page. */
+    val largeKeysLayout: Boolean = false,
+    /** The Number row setting of the usual layout and of the large keys layout (#387). */
+    val numberRow: Boolean = true,
+    val largeNumberRow: Boolean = false,
     /** The sign kept on the currency key (#41), as set in Typing; null is Automatic, by the language. */
     val currencyKey: String? = null,
     /** The picture behind the keys (#163), with its see-through glass keys. */
@@ -42,6 +50,12 @@ enum class KeyboardScreen(
     val shape: KeyShape? = null,
     /** Realistic mechanical keycaps, as set in Keys & look. */
     val mechanical: Boolean = false,
+    /** Lens mode for low vision (#401), as the Lens tool switches it. */
+    val lensMode: Boolean = false,
+    /** The finger in lens mode on the key labelled or named so (#401), the lens above it; null for none. */
+    val lensOver: String? = null,
+    /** With [lensOver], that key's extra characters open and the finger on this one of them (#401); -1 for none. */
+    val lensExtra: Int = -1,
 ) {
     LETTERS_EN("letters_en"),
     LETTERS_HE("letters_he", language = "he"),
@@ -52,6 +66,10 @@ enum class KeyboardScreen(
     EMOJI("emoji", keys = false),
     /** Every tool as a tile: the toolbar's grid button. */
     TOOLS("tools", keys = false),
+    /** The same with lens mode on (#401): the Lens tile filled, as a switch that is on. */
+    TOOLS_LENS_ON("tools_lens_on", keys = false, lensMode = true),
+    /** The same in Russian (#600): the tool names are translated, and fit their tiles. */
+    TOOLS_RU("tools_ru", language = "ru", keys = false),
     /** The open tool row above the keys: X, the pinned tools (#289's defaults), More, Hide. */
     TOOL_ROW("tool_row"),
     /** One tool's panel in place of the keys: the editing panel. */
@@ -101,14 +119,50 @@ enum class KeyboardScreen(
     LARGE_SYMBOLS("large_symbols", heightPct = 140),
     LARGE_EMOJI("large_emoji", keys = false, heightPct = 140),
     LARGE_ONE_HANDED("large_one_handed", heightPct = 140),
-    /** The Size page's Large keys preset (#386): 130% high, letters at 130% on top of the height's growth. */
+    /** The Size page's Large keys preset (#386): 130% high, letters at 115% on top of the height's growth. */
     LARGE_KEYS_PRESET("large_keys_preset", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT, legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT),
+    /**
+     * The large keys layout (#387): no digit row, the letters in four rows of fewer, wider keys, the digits
+     * in the top keys' corners; at 100% and with the Large keys preset, in English, Russian and Hebrew.
+     * Where its keys would be too wide (a phone turned, a tablet) the standard layout stays.
+     */
+    LARGE_LAYOUT_EN("large_layout_en", largeKeysLayout = true),
+    LARGE_LAYOUT_RU("large_layout_ru", language = "ru", largeKeysLayout = true),
+    LARGE_LAYOUT_HE("large_layout_he", language = "he", largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_EN("large_layout_preset_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_RU("large_layout_preset_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_PRESET_HE("large_layout_preset_he", language = "he", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The same with Shift on: its capitals, the largest letters, moved down like the standard layout's. */
+    LARGE_LAYOUT_CAPS_EN("large_layout_caps_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    LARGE_LAYOUT_CAPS_RU("large_layout_caps_ru", language = "ru", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true),
+    /** The large keys layout with its Number row on: the digit row above the four letter rows, the keyboard taller. */
+    LARGE_LAYOUT_NUMBER_ROW_EN("large_layout_number_row_en", heightPct = KeyboardStyle.LARGE_KEYS_HEIGHT_PCT,
+        legendPct = KeyboardStyle.LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true, largeNumberRow = true),
+    /** The usual layout with its Number row off: three letter rows, taller, the digits in the top keys' corners. */
+    NO_NUMBER_ROW_EN("no_number_row_en", numberRow = false),
+    NO_NUMBER_ROW_HE("no_number_row_he", language = "he", numberRow = false),
     /** The 123 page typing Russian, its currency key Automatic (#41): ₽ between # and _. */
     DIGITS_RU("digits_ru", language = "ru"),
     /** The 123 page typing Hebrew, Automatic (#41): ₪. */
     DIGITS_HE("digits_he", language = "he"),
     /** The 123 page typing English with € kept on the currency key (#41). */
     DIGITS_EURO("digits_euro", currencyKey = "€"),
+    /**
+     * Lens mode (#401): the finger on a letter of the lowest letter row, the lens above it showing the keys
+     * twice their size with that key outlined; in English and in Hebrew, right to left. The emoji key is
+     * in its place.
+     */
+    LENS_EN("lens_en", lensMode = true, lensOver = "b"),
+    LENS_HE("lens_he", language = "he", lensMode = true, lensOver = "ב"),
+    /** The finger on the top letter row: no room above it, so the lens is beside the finger. */
+    LENS_TOP_EN("lens_top_en", lensMode = true, lensOver = "t"),
+    /** A hold on "c" opened its extra characters, the finger on the second, enlarged in the lens. */
+    LENS_EXTRAS_EN("lens_extras_en", lensMode = true, lensOver = "c", lensExtra = 1),
 }
 
 data class KeyboardCase(val screen: KeyboardScreen, val device: Device, val look: Look) {
@@ -132,15 +186,22 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
     @Test
     fun keyboard() {
         applyScreen(case.device, case.look)
+        // The strings follow the phone's language; the other Russian screens only need its layout.
+        if (case.screen == KeyboardScreen.TOOLS_RU) {
+            RuntimeEnvironment.setQualifiers("+ru")
+            Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+        }
         val screen = case.screen
         val style = KeyboardStyle(
             commaKey = screen.commaKey, periodKey = screen.periodKey,
             heightPct = screen.heightPct, responsiveKeys = screen.responsiveKeys, legendPct = screen.legendPct,
+            largeKeysLayout = screen.largeKeysLayout, numberRow = screen.numberRow, largeNumberRow = screen.largeNumberRow,
         ).let { if (screen.backdrop != Backdrop.NONE) it.withBackdrop(screen.backdrop) else it }
             .let { s -> screen.shape?.let { s.withShape(it) } ?: s }
             .let { if (screen.mechanical) it.copy(mechanical = true) else it }
         if (style != KeyboardStyle()) StylePrefs.save(ApplicationProvider.getApplicationContext(), style)
         screen.currencyKey?.let { TypingPrefs(ApplicationProvider.getApplicationContext()).currencyKey = it }
+        if (screen.lensMode) TypingPrefs(ApplicationProvider.getApplicationContext()).lensMode = true
         // Closed after the image, also when it or a check fails: the service's threads stop.
         KeyboardHarness(case.look).use { draw(it) }
     }
@@ -156,7 +217,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             KeyboardScreen.DIGITS_RU, KeyboardScreen.DIGITS_HE, KeyboardScreen.DIGITS_EURO -> keyboard.showDigits()
             KeyboardScreen.SYMBOLS, KeyboardScreen.LARGE_SYMBOLS -> keyboard.showSymbols()
             KeyboardScreen.EMOJI, KeyboardScreen.LARGE_EMOJI -> keyboard.openEmoji()
-            KeyboardScreen.TOOLS -> keyboard.openTools()
+            KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU -> {
+                keyboard.keyboardView.setAutoShift(true)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            }
+            KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU -> keyboard.openTools()
             KeyboardScreen.TOOL_ROW -> keyboard.openToolRow()
             KeyboardScreen.EDIT_PANEL -> keyboard.useTool(Tool.EDIT)
             KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE -> keyboard.openClipboard(if (case.look.rtl) CLIPS_HE else CLIPS, pinned = 1)
@@ -173,6 +238,11 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             }
             else -> Unit
         }
+        // The finger on a key in lens mode (#401), still; or its extra characters open, the finger on one.
+        case.screen.lensOver?.let { label ->
+            check(keyboard.keyboardView.showLensOver(label, case.screen.lensExtra)) { "no lens over \"$label\" in ${case.image}" }
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
         val density = keyboard.input.resources.displayMetrics.density
         val window = keyboard.input.parent as android.view.View
         println(
@@ -184,7 +254,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             LayoutChecks.sideButtons(keyboard.input as android.view.ViewGroup, density) +
             (if (case.screen.keys) LayoutChecks.keys(keyboard.keysContainer, density)
             else LayoutChecks.clipped(keyboard.keysContainer) + LayoutChecks.texts(keyboard.keysContainer)) +
-            if (case.screen == KeyboardScreen.TOOLS) toolTiles(keyboard, density) else emptyList()
+            if (case.screen in TILE_SCREENS) toolTiles(keyboard, density) else emptyList()
 
         capture(keyboard.window, case.image)
         // Once drawn: the labels sit on the keycaps' faces only after the keycaps are drawn.
@@ -204,9 +274,14 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                     (if (layout.height + grid.paddingTop + grid.paddingBottom > scroll.height) ", scrolls" else ""),
             )
         }
-        // Each tile is read as its tool's description, translated for the tools that have one (#289).
+        // Each tile is read as its tool's description, translated for the tools that have one (#289); a
+        // switch with its state (#401): the Lens tile is on while lens mode is.
         val context = keyboard.keysContainer.context
-        return LayoutChecks.toolTiles(keyboard.keysContainer, Tool.entries.map { it.description(context) }, density)
+        val labels = Tool.entries.map { tool ->
+            if (tool in Tools.SWITCHES) tool.switchDescription(context, tool == Tool.LENS && case.screen.lensMode)
+            else tool.description(context)
+        }
+        return LayoutChecks.toolTiles(keyboard.keysContainer, labels, density)
     }
 
     companion object {
@@ -219,6 +294,9 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
 
         /** The screens drawn in one-handed mode (#30), the keys on the right. */
         private val ONE_HANDED_SCREENS = setOf(KeyboardScreen.ONE_HANDED, KeyboardScreen.LARGE_ONE_HANDED)
+
+        /** The screens showing the tools panel, whose tiles are checked. */
+        private val TILE_SCREENS = setOf(KeyboardScreen.TOOLS, KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU)
 
         /** A smiling face drawn in black lines on white: a picture that draws the same everywhere. */
         fun smiley(): Luma {
@@ -270,18 +348,35 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.LARGE_KEYS, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.LARGE_KEYS_PRESET, Device.PHONE, Look.LIGHT),
             ) + largePages.flatMap { s -> listOf(Device.PHONE, Device.TABLET10_LAND).map { KeyboardCase(s, it, Look.LIGHT) } }
+            // The large keys layout (#387): each language on a phone, Hebrew right to left; English also dark,
+            // in the largest font, and on a phone turned and a large tablet turned, where the standard layout stays.
+            val largeLayout = listOf(
+                KeyboardScreen.LARGE_LAYOUT_EN, KeyboardScreen.LARGE_LAYOUT_RU, KeyboardScreen.LARGE_LAYOUT_PRESET_EN, KeyboardScreen.LARGE_LAYOUT_PRESET_RU,
+                KeyboardScreen.LARGE_LAYOUT_CAPS_EN, KeyboardScreen.LARGE_LAYOUT_CAPS_RU,
+                KeyboardScreen.LARGE_LAYOUT_NUMBER_ROW_EN, KeyboardScreen.NO_NUMBER_ROW_EN,
+            ).map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                listOf(KeyboardScreen.LARGE_LAYOUT_HE, KeyboardScreen.LARGE_LAYOUT_PRESET_HE, KeyboardScreen.NO_NUMBER_ROW_HE)
+                    .map { KeyboardCase(it, Device.PHONE, Look.RTL) } +
+                listOf(Look.DARK, Look.LARGEST_FONT).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, Device.PHONE, it) } +
+                (Device.FEW - Device.PHONE).map { KeyboardCase(KeyboardScreen.LARGE_LAYOUT_EN, it, Look.LIGHT) }
             // The currency key (#41): Russian and English with € on a light phone, Hebrew right to left.
             val currency = listOf(
                 KeyboardCase(KeyboardScreen.DIGITS_RU, Device.PHONE, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.DIGITS_HE, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.DIGITS_EURO, Device.PHONE, Look.LIGHT),
             )
+            // Lens mode (#401): the lens above the finger in English, light, and Hebrew right to left; beside it
+            // on the top row, and over the extra characters picked with it, light.
+            val lens = listOf(KeyboardScreen.LENS_EN, KeyboardScreen.LENS_TOP_EN, KeyboardScreen.LENS_EXTRAS_EN)
+                .map { KeyboardCase(it, Device.PHONE, Look.LIGHT) } +
+                KeyboardCase(KeyboardScreen.LENS_HE, Device.PHONE, Look.RTL)
             val own = setOf(
                 KeyboardScreen.LETTERS_EN, KeyboardScreen.LETTERS_HE, KeyboardScreen.EMOTICON_OFFER_HE, KeyboardScreen.STYLE_OWN,
                 KeyboardScreen.CLIPBOARD, KeyboardScreen.CLIPBOARD_PICTURE, KeyboardScreen.CLIPBOARD_SHAPE,
+                KeyboardScreen.TOOLS_LENS_ON, KeyboardScreen.TOOLS_RU,
             ) +
                 spaceKeysEn + spaceKeysHe + listOf(KeyboardScreen.TALL, KeyboardScreen.TALL_KEPT_KEYS) +
-                large.map { it.screen } + currency.map { it.screen }
+                large.map { it.screen } + largeLayout.map { it.screen } + currency.map { it.screen } + lens.map { it.screen }
             val rest = KeyboardScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { KeyboardCase(s, d, it) } } }
             // The tools grid follows the window (#267): also the shortest window, right to left, and a
@@ -291,6 +386,12 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
                 KeyboardCase(KeyboardScreen.TOOLS, Device.SPLIT, Look.LIGHT),
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.RTL),
                 KeyboardCase(KeyboardScreen.TOOLS, Device.PHONE, Look.LARGE_FONT),
+                // The Lens tile on (#401): filled with the accent, light and dark.
+                KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_LENS_ON, Device.PHONE, Look.DARK),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.SPLIT, Look.LIGHT),
+                KeyboardCase(KeyboardScreen.TOOLS_RU, Device.PHONE, Look.LARGE_FONT),
                 KeyboardCase(KeyboardScreen.TOOL_ROW, Device.PHONE, Look.RTL),
                 // The narrower pinned tools with Clipboard among them (#463): a short screen, and the fonts
                 // (the row's icons keep their size; the rest of the keyboard grows).
@@ -309,7 +410,7 @@ class KeyboardScreenshotTest(private val case: KeyboardCase) {
             val emoticonOffer = KeyboardCase(KeyboardScreen.EMOTICON_OFFER_HE, Device.PHONE, Look.RTL)
             // The Fix & style panel's own instruction (#328): light, dark and Hebrew, right to left.
             val styleOwn = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { KeyboardCase(KeyboardScreen.STYLE_OWN, Device.PHONE, it) }
-            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + currency
+            return letters + bigFonts + rest + tools + abc + emoticonOffer + styleOwn + spaceKeys + height + large + largeLayout + currency + lens
         }
     }
 }

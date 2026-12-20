@@ -44,6 +44,8 @@ internal object Skins479 {
                 CapEffect.Gloss(alpha = 0.18f, share = 0.42f, insetDp = 1.3f),
                 CapEffect.InnerLine(0x46FFDCB4, insetDp = 0.3f, widthDp = 0.55f),
             ),
+            // Smoke round each legend, so the lamp's light under the cap does not wash it out (#593).
+            legendGlow = LegendGlow(0xE6140E0C.toInt(), radiusDp = 1.6f),
         ),
         // Dark smoke with faint amber traces; under every key its switch and a warm amber lamp whose light
         // rises through the cap and spills onto the deck and the next row.

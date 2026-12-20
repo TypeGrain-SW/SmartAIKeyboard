@@ -84,7 +84,10 @@ object DumpScrubber {
      */
     val FIELDS: Map<String, Map<String, Kind>> = mapOf(
         // row: which row a letter key is in (debug.WordFree, #336), never which letter.
-        "key" to mapOf("k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID),
+        "key" to mapOf(
+            "k" to Kind.KEY, "mode" to ID, "dx" to N, "dy" to N, "hold" to N, "row" to ID,
+            "large" to B, "stretched" to B,
+        ),
         // Where a slow key's time went, and the phone's state on the first one (#292): numbers and names only.
         "slow_key" to mapOf(
             "k" to Kind.KEY, "ms" to N, "wait" to N,
@@ -132,11 +135,19 @@ object DumpScrubber {
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
         "quick_fix_undo" to mapOf("outcome" to ID),
+        // The spelling and punctuation check (#126): counts and rule ids, never the text.
+        "text_check" to mapOf("found" to N, "rules" to Kind.COUNT, LANG, "ms" to N),
+        "text_check_list" to mapOf("shown" to N, "found" to N, "opened" to B),
+        "text_check_apply" to mapOf("rule" to ID, "count" to N, "outcome" to ID),
+        "text_check_ignore" to mapOf("count" to N),
+        "text_check_pack" to mapOf(LANG, "error" to ID),
         "translate" to mapOf("engine" to ID, "from" to ID, "to" to ID, "chars" to N),
         "translate_download" to mapOf("wifiOnly" to B, "from" to ID),
         "font_download_failed" to mapOf("font" to ID, "weight" to N, "status" to N, "error" to ID),
         "font_read_failed" to mapOf("font" to ID, "error" to ID),
         "gap" to mapOf("dx" to N, "dy" to N),
+        // A hold of the lens key (#401): how it ended (typed, outside, home), how long and how many keys it passed; never the key.
+        "lens" to mapOf("outcome" to ID, "ms" to N, "moves" to N),
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
@@ -144,6 +155,8 @@ object DumpScrubber {
         "entrance_stall" to mapOf(
             "phase" to ID, "keys" to N, "started" to B, "running" to B, "attached" to B, "shown" to B,
             "windowVisible" to B, "scale" to N, "firstFrameMs" to N, "frames" to N, "lateMs" to N,
+            // Frames that came while it waited, and entrances played: stalls per show (#544).
+            "vsyncs" to N, "played" to N,
         ),
         "space_after_punct" to mapOf(LANG),
         "pick_up" to mapOf("undone" to B, LANG),
@@ -172,6 +185,15 @@ object DumpScrubber {
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
+        // A dictionary word split in two by the word after it (#190): its lead, made or why not (margin, rejected).
+        "split_back" to mapOf("lead" to N, "made" to B, "why" to ID, "n" to N, LANG),
+        // The word before the last one read again with the word after it (#495): its lead and the next
+        // word's part of it, how it went (auto, offer, tap, rejected), its number (n, when made) and the
+        // earlier word's (of); as a word event, the typed length and how far the word went.
+        "recheck" to mapOf(
+            "lead" to N, "evidence" to N, "made" to B, "how" to ID, "n" to N, "of" to N,
+            "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, LANG,
+        ),
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
@@ -204,6 +226,8 @@ object DumpScrubber {
         "word" to mapOf("typed" to W, "committed" to W, "candidates" to WordKind.CANDIDATES),
         "contraction" to mapOf("typed" to W, "committed" to W),
         "merge" to mapOf("parts" to WordKind.WORDS, "merged" to W),
+        "split_back" to mapOf("typed" to W, "split" to W),
+        "recheck" to mapOf("typed" to W, "committed" to W),
         "undo" to mapOf("committed" to W, "restored" to W),
         "learn_undo" to mapOf("restored" to W, "learned" to W),
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
@@ -212,9 +236,15 @@ object DumpScrubber {
         "cursor_pick" to mapOf("typed" to W, "picked" to W),
     )
 
-    /** A word event keeps its words only when it was corrected; the other events of [WORD_FIELDS] always. */
-    private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean =
-        name != "word" || (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
+    /**
+     * A word event keeps its words only when it was corrected, a split by the next word (#190) or a
+     * word read again with it (#495) only when it was made; the other events of [WORD_FIELDS] always.
+     */
+    private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean = when (name) {
+        "word" -> (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
+        "split_back", "recheck" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
+        else -> true
+    }
 
     /** The tags the app's own code logs under; a line under any other tag is dropped. */
     val OWN_TAGS = setOf(
@@ -542,6 +572,8 @@ object DumpScrubber {
             "clipboard history not read; trying again next time",
             "clipboard history not saved",
             // CorrectorRepository
+            "request $lang ready=$bool loading=$bool large=$bool rows=$n stretchPct=$n",
+            "discard load $lang closed=$bool superseded=$bool gen=$n/$n",
             "cannot load corrector for $lang",
             "corrector $lang: $n words, $n learned, $n removed, context $bool, in $n ms",
             "cannot save the learned words of $lang",

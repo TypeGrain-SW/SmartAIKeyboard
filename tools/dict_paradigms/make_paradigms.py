@@ -1,0 +1,505 @@
+"""Adds the missing forms of the dictionary's own words to app/src/main/assets/dict/<lang>.txt (#246).
+
+The dictionary is a subtitle frequency list cut at a minimum count (CORPUS_MIN_COUNT), so it keeps the
+common forms of a word and drops the rest: it has "моторику" but not "моторики", "обучались" but not
+"обучалось", "хрустит" but not "хрустеть". This script reads every word of the list with a morphology
+dictionary, finds the lexemes (a word with all its forms) the list has forms of, and adds the forms
+it lacks when they are likely enough to be typed, with a count derived from the lexeme's own counts.
+
+Usage (see README.md in this folder for the setup and the pinned versions):
+  python -I tools/dict_paradigms/make_paradigms.py <lang> [--dict PATH] [--write] [--report PATH]
+
+  Without --write it only prints what it would add. Run it again on its own output and it gives the
+  same file: the lines after the GENERATED_MARKER line are the generated ones and are dropped and made
+  again (the corpus lines all have CORPUS_MIN_COUNT or more, see assets/dict/NOTICE.txt). The keyboard
+  knows the generated words like any other, but its letter model learns from the corpus words only
+  (Lexicon.countedWords).
+
+How a form's count is worked out:
+  - Each corpus word is read with the morphology dictionary (only words it knows; its guesses for
+    unknown words are not used). A word that is a form of one lexeme only is that lexeme's own
+    evidence. A word that can be forms of several lexemes gives its count to each by the
+    morphology's P(tag|word) times the lexeme's own evidence (plus one): "секретарю" goes to the
+    noun "секретарь", not to the verb "секретарить" that no word of the list is a form of only.
+    Lexemes never inflected here (SKIP_LEXEME: names, places, abbreviations, ...) take their part too.
+  - Each form has a slot: its part of speech and inflection (case, number, person, tense, mood,
+    voice, and gender where it inflects), without the lexeme's fixed traits. A slot's share is the
+    part of a lexeme's uses that falls on it, over the lexemes with SHARE_MIN_LEXEME_COUNT uses or
+    more, per kind of lexeme (share_class: a reflexive verb is seldom used in the first person).
+  - A lexeme's size is its uses in the list divided by the shares of the slots the list has of it
+    (at least MIN_SEEN_SHARE); a missing form is expected EST = size * share of its slots.
+  - A form is added when EST >= MIN_EST; its count is EST rounded, capped at CORPUS_MIN_COUNT - 1 (it
+    is missing from the list, so its corpus count was below the cut) and raised to GENERATED_MIN_COUNT.
+    So every added form ranks below every corpus word, and a rare lexeme adds only its common forms.
+  - Groups of forms that many lexemes do not use (RussianMorphology.group: the plural of a noun,
+    short forms, comparatives, participles, ...) are added only when the list shows the lexeme in
+    that group: GROUP_MIN_USES uses of words that can only be that group, or of words that can be
+    read in it when most lexemes of the same ending show the group in forms of its own (GROUP_RATE_*).
+  - Never added: forms the morphology marks as archaic, distorted, misspelt or a spelling variant
+    (SKIP_FORM), and known misspellings (assets/misspell/<lang>.txt).
+  - "ё": a form is added spelt with "е", as the subtitles write it, and with "ё" as well, so that a
+    form typed either way is known (the word list itself has the "е" spelling of most words).
+  - Derived lexemes (DERIVATIONS, per language): a lexeme the morphology dictionary has, made from
+    a lexeme of the list by a regular suffix ("печатать" -> "печатание"), gets the share of its
+    source's size that such lexemes have (the median over the pairs the list has both of).
+  - seeds/<lang>.txt: lemmas checked by hand that the list has no form of ("стилизация", "линукс"),
+    or too few uses for the forms people type, each with a size added to its lexeme's. A third column
+    "all" adds every form of the lexeme whatever its expected count (#595); a participle ("обновлённый")
+    names its whole paradigm and is sized like a qualitative adjective.
+"""
+import argparse
+import os
+import re
+import statistics
+import sys
+from collections import Counter, defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+
+# The corpus lines of the dictionary have this count or more (assets/dict/NOTICE.txt).
+CORPUS_MIN_COUNT = 20
+# The line after the corpus lines that starts the generated ones (Lexicon.GENERATED_MARKER): the
+# keyboard knows those words, but its letter model learns from the corpus words only.
+GENERATED_MARKER = '#generated'
+MARKER_NOTE = 'word forms added by tools/dict_paradigms (#246), not counted in the corpus'
+# Least count a form must be expected to have in the corpus to be added.
+MIN_EST = 10.0
+# Lowest count a generated form is given. The keyboard scores every generated form as the rarest
+# corpus word (Lexicon.build keeps the corpus cut the ceiling of every word it lacks), so the counts
+# of the forms only rank them among themselves (completions, ties).
+GENERATED_MIN_COUNT = 15
+# Lexemes this often used (summed over their forms) are the ones the slot shares are counted on.
+SHARE_MIN_LEXEME_COUNT = 2000
+# Fewest such lexemes a kind of lexeme needs for shares of its own.
+SHARE_MIN_LEXEMES = 30
+# Uses the list must show of a lexeme in a group of forms (RussianMorphology.group) before the other
+# forms of that group are added; a word that can be read in several groups counts by its readings' odds.
+GROUP_MIN_USES = 10
+# A group shown only by words that can be read otherwise counts when, of the lexemes (with at least
+# GROUP_RATE_MIN_LEXEME_COUNT uses) whose lemma ends in the same GROUP_RATE_ENDING letters, at least
+# GROUP_RATE_MIN show it in words that can only be that group (or fewer than GROUP_RATE_MIN_LEXEMES
+# such lexemes tell).
+GROUP_RATE_MIN = 0.5
+GROUP_RATE_MIN_LEXEME_COUNT = 200
+GROUP_RATE_ENDING = 3
+GROUP_RATE_MIN_LEXEMES = 10
+# A lexeme whose seen forms hold less than this share of it is sized as if they held this much:
+# a lexeme seen only in a rare form would otherwise be estimated huge.
+MIN_SEEN_SHARE = 0.05
+# A seed line "lemma<TAB>size<TAB>all" adds every form of the lexeme (short forms and comparatives of
+# an adjective too, plural of a noun), not only those expected MIN_EST times (#595). The "наи-", "по-"
+# and superlative forms ("наифутуристичнейший") are left out: nobody types them.
+SEED_ALL_FORMS = 'all'
+RARE_GROUP = re.compile('наи|Supr|Cmp2')
+
+
+class RussianMorphology:
+    """Russian lexemes from pymorphy3 and the OpenCorpora dictionary (pinned in requirements.txt)."""
+
+    # Lexemes of these kinds are never inflected here (the keyboard has its own list of names).
+    SKIP_LEXEME = {'Name', 'Surn', 'Patr', 'Geox', 'Orgn', 'Trad', 'Abbr', 'Init', 'Erro', 'Dist', 'Arch'}
+    # Forms with these marks are never added: archaic, misspelt, distorted, spelling variants.
+    SKIP_FORM = {'Erro', 'Dist', 'Arch', 'Infr', 'V-be', 'V-en', 'V-ie', 'V-bi', 'V-ey', 'V-oy', 'V-ej', 'V-sh',
+                 'Fimp', 'Prdx', 'Vpre', 'Coll'}
+    # The inflection traits of a form that make its slot; the others are the lexeme's own.
+    SLOT_TRAITS = ('case', 'number', 'person', 'tense', 'mood', 'voice', 'involvement')
+    GENDER_INFLECTS = {'ADJF', 'ADJS', 'PRTF', 'PRTS', 'VERB', 'NUMR', 'NPRO'}
+
+    # Derived lexemes: (source part of speech, source ending, derived ending, derived part of speech).
+    DERIVATIONS = [
+        ('INFN', 'ать', 'ание', 'NOUN'),
+        ('INFN', 'ять', 'яние', 'NOUN'),
+        ('INFN', 'еть', 'ение', 'NOUN'),
+        ('INFN', 'ить', 'ение', 'NOUN'),
+    ]
+
+    def __init__(self):
+        import pymorphy3
+        self.morph = pymorphy3.MorphAnalyzer(lang='ru')
+
+    @staticmethod
+    def fold(word):
+        return word.replace('ё', 'е')
+
+    def readings(self, word):
+        """[(lexeme key, score, parse, skip, groups)] of the dictionary's readings of [word], one per
+        lexeme: score is the morphology's P(tag|word) summed over the lexeme's readings, groups splits
+        it by group of forms ([group]); skip marks a lexeme never inflected here (SKIP_LEXEME), which
+        still takes its part of the word's count."""
+        scores = defaultdict(float)
+        groups = defaultdict(Counter)
+        parses = {}
+        for p in self.morph.parse(word):
+            if not p.is_known or type(p.methods_stack[0][0]).__name__ != 'DictionaryAnalyzer':
+                continue
+            key = self.key(p)
+            score = max(p.score, 1e-6)
+            scores[key] += score
+            groups[key][self.group(p.tag, p.word, p.normal_form)] += score
+            parses.setdefault(key, p)
+        return [(k, s, parses[k], self.skipped(parses[k]), groups[k]) for k, s in scores.items()]
+
+    def skipped(self, parse):
+        return bool(self.SKIP_LEXEME & (set(parse.tag.grammemes) | set(parse.normalized.tag.grammemes)))
+
+    @staticmethod
+    def key(p):
+        """The lexeme of a reading: its lemma and paradigm; a guessed one by its lemma and tag."""
+        if type(p.methods_stack[0][0]).__name__ == 'DictionaryAnalyzer':
+            return (p.normal_form, p.methods_stack[0][2])
+        return (p.normal_form, str(p.normalized.tag))
+
+    def slot(self, tag):
+        traits = [tag.POS or '-']
+        traits += [getattr(tag, t) or '-' for t in self.SLOT_TRAITS]
+        traits.append((tag.gender or '-') if tag.POS in self.GENDER_INFLECTS else '-')
+        for extra in ('Supr', 'Cmp2', 'Qual'):
+            if extra in tag:
+                traits.append(extra)
+        return ','.join(traits)
+
+    # Forms a lexeme does not always have, or that many lexemes never use: they are added only when
+    # the list shows the lexeme in that group (GROUP_MIN_USES): the plural of a noun ("скуки" is no
+    # reason for "скуках"), short forms and comparatives of an adjective ("международнее"), participles,
+    # gerunds and the "let us" imperative of a verb, superlatives ("наивысочайших").
+    GATED = {'ADJS', 'COMP', 'PRTF', 'PRTS', 'GRND'}
+
+    def group(self, tag, word, lemma):
+        """The group of forms a form ([tag], [word] of the lexeme of [lemma]) is in; None for the forms
+        every lexeme of its kind has."""
+        pos = tag.POS
+        if pos == 'NOUN' and tag.number == 'plur' and 'Pltm' not in tag:
+            return 'NOUN,plur'
+        if word.startswith('наи') and not lemma.startswith('наи'):
+            return f'{pos},наи'
+        if pos in self.GATED or 'Supr' in tag or 'Cmp2' in tag or tag.involvement == 'incl':
+            return ','.join(str(x) for x in (pos, tag.voice, tag.tense, tag.involvement,
+                                              'Supr' if 'Supr' in tag else None, 'Cmp2' if 'Cmp2' in tag else None))
+        return None
+
+    def forms(self, parse):
+        """[(form, slot, addable, group)] of the whole lexeme of [parse]."""
+        out = []
+        for f in parse.lexeme:
+            grammemes = set(f.tag.grammemes)
+            addable = not (self.SKIP_FORM & grammemes) and f.word.isalpha()
+            out.append((f.word, self.slot(f.tag), addable, self.group(f.tag, f.word, parse.normal_form)))
+        return out
+
+    def lexeme_pos(self, parse):
+        return parse.normalized.tag.POS
+
+    def share_class(self, parse):
+        """The kind of lexeme whose forms are used alike: a reflexive verb is seldom in the first person,
+        an animate noun is more often in the vocative-like nominative than an inanimate one."""
+        tag = parse.normalized.tag
+        pos = tag.POS
+        if pos == 'INFN':
+            return f'{pos},{tag.aspect},{tag.transitivity},{"refl" if parse.normal_form.endswith(("ся", "сь")) else "-"}'
+        if pos == 'NOUN':
+            return f'{pos},{tag.animacy},{tag.gender},{"Pltm" if "Pltm" in tag else "-"}'
+        if pos == 'ADJF':
+            return f'{pos},{"Qual" if "Qual" in tag else "-"}'
+        return pos
+
+    def derived(self, parse):
+        """Parses of the lexemes [parse]'s lemma derives by DERIVATIONS, known to the dictionary."""
+        lemma = parse.normal_form
+        pos = self.lexeme_pos(parse)
+        out = []
+        for src_pos, src_end, dst_end, dst_pos in self.DERIVATIONS:
+            if pos != src_pos or not lemma.endswith(src_end):
+                continue
+            target = lemma[:-len(src_end)] + dst_end
+            for p in self.morph.parse(target):
+                if (p.is_known and type(p.methods_stack[0][0]).__name__ == 'DictionaryAnalyzer'
+                        and p.normal_form == target and p.tag.POS == dst_pos
+                        and not (self.SKIP_LEXEME & set(p.tag.grammemes))):
+                    out.append(p)
+                    break
+        return out
+
+    def seed(self, lemma):
+        """A parse of the lemma [lemma] for a hand-checked seed, the dictionary's or a guessed one."""
+        for p in self.morph.parse(lemma):
+            if p.normal_form == lemma and p.tag == p.normalized.tag:
+                return p
+        return None
+
+    def participle_forms(self, word):
+        """[(form, adjective slot, addable)] of the participle paradigm [word] is the masculine nominative
+        of ("обновлённый": all cases, numbers and genders of the same voice and tense), each slot named
+        as the slot of the same form of a qualitative adjective, whose shares size it; [] if [word] is no
+        such participle. A participle has no lexeme of its own (its lemma is the verb), so a seed cannot
+        name it as a lemma."""
+        for p in self.morph.parse(word):
+            t = p.tag
+            if (p.is_known and t.POS == 'PRTF' and t.case == 'nomn' and t.number == 'sing' and t.gender == 'masc'
+                    and p.word == word):
+                out = []
+                for f in p.lexeme:
+                    ft = f.tag
+                    if ft.POS == 'PRTF' and (ft.voice, ft.tense, ft.aspect) == (t.voice, t.tense, t.aspect):
+                        addable = not (self.SKIP_FORM & set(ft.grammemes)) and f.word.isalpha()
+                        out.append((f.word, self.adjective_slot(ft), addable))
+                return out
+        return []
+
+    def adjective_slot(self, tag):
+        """The slot of the qualitative adjective form with the case, number and gender of [tag]."""
+        return self.slot(self.morph.TagClass(
+            ','.join(['ADJF', 'Qual', tag.case, tag.number] + ([tag.gender] if tag.gender else []))))
+
+
+BACKENDS = {'ru': RussianMorphology}
+NOT_NOW = {
+    'en': 'English inflects little (plural, -s, -ed, -ing) and the list has nearly all common forms; '
+          'see README.md.',
+    'he': 'no morphology data with a license that allows shipping the generated words (Hspell is '
+          'AGPL, the MILA lexicon is for research only); see README.md.',
+}
+
+
+def read_dict(path):
+    """The corpus lines of the dictionary and the generated ones (after GENERATED_MARKER)."""
+    corpus, generated = {}, {}
+    part = corpus
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            if line.startswith(GENERATED_MARKER):
+                part = generated
+                continue
+            word, _, count = line.rstrip('\n').partition('\t')
+            if not count:
+                continue
+            if part is corpus and int(count) < CORPUS_MIN_COUNT:
+                sys.exit(f'{path}: "{word}" counts {count}, below the corpus cut, before {GENERATED_MARKER}')
+            part[word] = int(count)
+    return corpus, generated
+
+
+def read_pairs(path):
+    """Lines "word<TAB>value" of [path]; comment lines (#) and blank lines skipped."""
+    out = []
+    if not os.path.isfile(path):
+        return out
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            line = line.split('#', 1)[0].strip()
+            if line:
+                word, _, value = line.partition('\t')
+                out.append((word.strip(), value.strip()))
+    return out
+
+
+class Lexeme:
+    """A lexeme of the morphology dictionary and what the word list shows of it."""
+
+    def __init__(self, parse, forms, fold):
+        self.parse = parse
+        self.forms = forms              # [(form, slot, addable, group)]
+        self.seen = Counter()           # folded form -> the part of its count given to this lexeme
+        self.extra_mass = 0.0           # a size given from outside (a seed or a derivation)
+        self.seeded = False             # a hand-checked lemma of seeds/<lang>.txt
+        self.all_forms = False          # a seed marked SEED_ALL_FORMS: every form is added, whatever its share
+        self.group_uses = Counter()     # group of forms -> the uses the list shows of it
+        self.pure_uses = Counter()      # the same, of words that can be read in that group only
+        self.slots = defaultdict(set)   # folded form -> its slots
+        for form, slot, _, _ in forms:
+            self.slots[fold(form)].add(slot)
+
+    def seen_groups(self, trusted):
+        """The groups of forms the list shows the lexeme in (GROUP_MIN_USES); the core forms (None)
+        always count, and a hand-checked lemma has its plural too. A group shown only by words that
+        can be read in another group as well counts when [trusted] says so."""
+        groups = {None} | {group for group, uses in self.group_uses.items()
+                           if self.pure_uses[group] >= GROUP_MIN_USES or (uses >= GROUP_MIN_USES and trusted(self, group))}
+        return groups | {'NOUN,plur'} if self.seeded else groups
+
+
+def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
+    if lang in NOT_NOW:
+        sys.exit(f'{lang}: not now - {NOT_NOW[lang]}')
+    if lang not in BACKENDS:
+        sys.exit(f'{lang}: no morphology backend')
+    m = BACKENDS[lang]()
+    corpus, _ = read_dict(dict_path)
+    known = {m.fold(w) for w in corpus}
+    misspelt = {m.fold(w) for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
+    lexemes = {}
+
+    def lexeme(key, parse):
+        lx = lexemes.get(key)
+        if lx is None:
+            lx = lexemes[key] = Lexeme(parse, m.forms(parse), m.fold)
+        return lx
+
+    # A word that is a form of one lexeme only is that lexeme's own evidence; a word that can be forms
+    # of several gives its count to each by P(tag|word) times the lexeme's own evidence (plus one), so
+    # "секретарю" goes to "секретарь" and not to the verb "секретарить", seen in no form of its own.
+    readings = {word: m.readings(word) for word in corpus}
+    own = Counter()
+    for word, rs in readings.items():
+        if len(rs) == 1:
+            own[rs[0][0]] += corpus[word]
+    for word, rs in readings.items():
+        weights = [score * (own[key] + 1) for key, score, _, _, _ in rs]
+        total = sum(weights)
+        for (key, score, parse, skip, groups), weight in zip(rs, weights):
+            if skip:
+                continue
+            lx = lexeme(key, parse)
+            uses = corpus[word] * weight / total
+            lx.seen[m.fold(word)] += uses
+            for group, group_score in groups.items():
+                lx.group_uses[group] += uses * group_score / score
+                if len(groups) == 1:
+                    lx.pure_uses[group] += uses
+
+    # Slot shares per kind of lexeme (and per part of speech, for a kind with too few lexemes),
+    # over the well-counted lexemes.
+    share_num = defaultdict(Counter)
+    share_den = Counter()
+    share_lexemes = Counter()
+    for lx in lexemes.values():
+        total = sum(lx.seen.values())
+        if total < SHARE_MIN_LEXEME_COUNT:
+            continue
+        for kind in (m.lexeme_pos(lx.parse), m.share_class(lx.parse)):
+            for form, count in lx.seen.items():
+                slots = lx.slots.get(form, ())
+                for slot in slots:
+                    share_num[kind][slot] += count / len(slots)
+            share_den[kind] += total
+            share_lexemes[kind] += 1
+    share = {kind: {s: c / share_den[kind] for s, c in slots.items()} for kind, slots in share_num.items()}
+
+    # How often lexemes of an ending show a group of forms in words that can only be that group
+    # (well-counted lexemes): most nouns in "-ость" are never seen in a form that is only plural, so
+    # "выносливости" (which can be plural) is no reason to add "выносливостей".
+    group_rate_num, group_rate_den = Counter(), Counter()
+    for lx in lexemes.values():
+        if sum(lx.seen.values()) < GROUP_RATE_MIN_LEXEME_COUNT:
+            continue
+        for group in lx.group_uses:
+            if group is not None:
+                k = (group, lx.parse.normal_form[-GROUP_RATE_ENDING:])
+                group_rate_den[k] += 1
+                group_rate_num[k] += lx.pure_uses[group] >= GROUP_MIN_USES
+
+    def trusted(lx, group):
+        k = (group, lx.parse.normal_form[-GROUP_RATE_ENDING:])
+        return group_rate_den[k] < GROUP_RATE_MIN_LEXEMES or group_rate_num[k] >= GROUP_RATE_MIN * group_rate_den[k]
+
+    def shares(lx):
+        kind = m.share_class(lx.parse)
+        return share[kind] if share_lexemes[kind] >= SHARE_MIN_LEXEMES else share.get(m.lexeme_pos(lx.parse), {})
+
+    def shares_of_kind(kind):
+        return share.get(kind, {})
+
+    def mass(lx):
+        """The lexeme's expected uses in all its forms, from the forms the list has, and its slot shares."""
+        pos_share = shares(lx)
+        seen_share = sum(pos_share.get(s, 0.0) for f in lx.seen for s in lx.slots.get(f, ()))
+        seen = sum(lx.seen.values())
+        return seen / max(seen_share, MIN_SEEN_SHARE) + lx.extra_mass, pos_share
+
+    # Derived lexemes, sized by the median share of its source's size such a lexeme has where the list has both.
+    derivations = [(lx, m.key(d), d) for lx in list(lexemes.values()) for d in m.derived(lx.parse)]
+    ratios = [mass(lexemes[key])[0] / mass(src)[0] for src, key, _ in derivations if key in lexemes]
+    ratio = statistics.median(ratios) if ratios else 0.0
+    derived = 0
+    for src, key, d in derivations:
+        if key not in lexemes or not lexemes[key].seen:
+            lexeme(key, d).extra_mass += mass(src)[0] * ratio
+            derived += 1
+
+    seeds = read_pairs(os.path.join(HERE, 'seeds', f'{lang}.txt'))
+    seed_words = {}
+    participle_seeds = {}
+    for lemma, value in seeds:
+        size, _, flag = value.partition('\t')
+        size = float(size)
+        p = m.seed(lemma)
+        if p is None:
+            forms = m.participle_forms(lemma) if hasattr(m, 'participle_forms') else []
+            if forms:
+                participle_seeds[lemma] = (forms, size)
+            else:
+                seed_words[lemma] = size
+        else:
+            lx = lexeme(m.key(p), p)
+            lx.extra_mass += size
+            lx.seeded = True
+            lx.all_forms = flag.strip() == SEED_ALL_FORMS
+
+    out = {}
+    for lx in lexemes.values():
+        total, pos_share = mass(lx)
+        groups = lx.seen_groups(trusted)
+        if lx.all_forms:
+            groups |= {g for _, _, _, g in lx.forms if g is None or not RARE_GROUP.search(g)}
+        show = explain and any(m.fold(f) in explain for f, _, _, _ in lx.forms)
+        if show:
+            print(f'EXPLAIN {lx.parse.normal_form} ({m.lexeme_pos(lx.parse)}): seen {dict(lx.seen)}, '
+                  f'size {total:.1f}, extra {lx.extra_mass:.1f}, groups {sorted(map(str, groups))}', file=sys.stderr)
+        for form, slots in lx.slots.items():
+            if form in known or form in misspelt:
+                continue
+            spellings = {f for f, _, ok, g in lx.forms if ok and g in groups and m.fold(f) == form}
+            est = total * sum(pos_share.get(s, 0.0) for s in slots)
+            if show and form in explain:
+                print(f'EXPLAIN   {form}: slots {sorted(slots)}, expected {est:.1f}, addable {bool(spellings)}', file=sys.stderr)
+            if not spellings or (est < min_est and not lx.all_forms):
+                continue
+            count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(est)))
+            for w in {form} | {s for s in spellings if 'ё' in s}:
+                out[w] = max(out.get(w, 0), count)
+    # A seeded participle: every form of its paradigm, sized like the forms of a qualitative adjective.
+    adjective_shares = shares_of_kind('ADJF,Qual')
+    for forms, size in participle_seeds.values():
+        for form, slot, addable in forms:
+            if not addable or m.fold(form) in known or m.fold(form) in misspelt:
+                continue
+            count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size * adjective_shares.get(slot, 0.0))))
+            for w in {m.fold(form), form}:
+                out[w] = max(out.get(w, 0), count)
+    for word, size in seed_words.items():
+        if m.fold(word) not in known:
+            out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
+    if verbose:
+        print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
+              f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds; '
+              f'{len(out)} forms to add', file=sys.stderr)
+    return corpus, out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('lang')
+    ap.add_argument('--dict', help='default: app/src/main/assets/dict/<lang>.txt')
+    ap.add_argument('--write', action='store_true', help='write the dictionary with the added forms')
+    ap.add_argument('--report', help='write the added forms ("word<TAB>count") to this file')
+    ap.add_argument('--min-est', type=float, default=MIN_EST, help=f'least expected count of a form added (default {MIN_EST})')
+    ap.add_argument('--explain', nargs='*', default=(), help='print how these forms are judged')
+    args = ap.parse_args()
+    path = args.dict or os.path.join(REPO, 'app/src/main/assets/dict', f'{args.lang}.txt')
+    corpus, added = build(args.lang, path, explain=set(args.explain), min_est=args.min_est)
+    ordered = sorted(added.items(), key=lambda kv: (-kv[1], kv[0]))
+    if args.report:
+        with open(args.report, 'w', encoding='utf-8', newline='\n') as f:
+            f.writelines(f'{w}\t{c}\n' for w, c in ordered)
+    if args.write:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.writelines(f'{w}\t{c}\n' for w, c in corpus.items())
+            if ordered:
+                f.write(f'{GENERATED_MARKER} {MARKER_NOTE}\n')
+            f.writelines(f'{w}\t{c}\n' for w, c in ordered)
+    by_count = Counter(c for _, c in ordered)
+    print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}')
+
+
+if __name__ == '__main__':
+    main()

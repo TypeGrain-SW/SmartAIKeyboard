@@ -17,6 +17,8 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.about.InstallSource
+import com.github.dm17ryk.smartaikeyboard.about.Installers
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.LogRun
 import com.github.dm17ryk.smartaikeyboard.debug.LogSendStatus
@@ -60,9 +62,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
+import java.util.Locale
 
 /**
  * A page of Settings in an image; [crash] keeps a crash first, so home shows its card. [highlight]
@@ -100,6 +104,10 @@ enum class SettingsScreen(
     val moveCard: Boolean = false,
     /** The sign kept on the currency key (#41), saved before the page opens; null is Automatic. */
     val currencyKey: String? = null,
+    /** Obtainium installed the build (#457): About says it updates it, in place of the updater. */
+    val obtainium: Boolean = false,
+    /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
+    val russian: Boolean = false,
 ) {
     HOME("home", null),
     /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
@@ -111,6 +119,8 @@ enum class SettingsScreen(
     ABOUT("about", SettingsPage.ABOUT),
     /** About with a new version to install (#335): its card under the build info. */
     ABOUT_UPDATE("about_update", SettingsPage.ABOUT, updateOffer = true),
+    /** About of a build Obtainium installed (#457): Installed from Obtainium, and Updates says Obtainium updates it. */
+    ABOUT_OBTAINIUM("about_obtainium", SettingsPage.ABOUT, obtainium = true),
     /** The first-run step, "Help make Typegrain better" (#260). */
     HELP_US("help_us", SettingsPage.HELP_US),
     /** Help & feedback with "Send crash reports automatically" pointed out. */
@@ -179,10 +189,16 @@ enum class SettingsScreen(
     /** Typing's Currency key with € kept (#41): the row of signs to pick from. */
     TYPING_CURRENCY_ONE("typing_currency_one", SettingsPage.TYPING, atRes = R.string.currency_key_section, currencyKey = "€"),
     /**
-     * Keys & look's Size section, with the live keyboard: the Large keys button (#386), then the Keyboard
-     * height slider with Responsive keys under it (#25).
+     * Keys & look's Size section, with the live keyboard: the Large keys for low vision and Number row
+     * switches (#386, #387), then the Keyboard height slider with Responsive keys under it (#25).
      */
-    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.large_keys_button),
+    KEYS_SIZE("keys_size", SettingsPage.KEYS, atRes = R.string.low_vision_switch),
+    /**
+     * Keys & look's lens mode settings (#401): its note, how far above the finger the lens is, and
+     * Speak the key in focus with its note; in English, Hebrew and Russian.
+     */
+    KEYS_LENS("keys_lens", SettingsPage.KEYS, atRes = R.string.lens_heading),
+    KEYS_LENS_RU("keys_lens_ru", SettingsPage.KEYS, atRes = R.string.lens_heading, russian = true),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
     /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
@@ -199,6 +215,18 @@ enum class SettingsScreen(
     KEYS_LETTERS("keys_letters", SettingsPage.KEYS, atRes = R.string.letters_heading, style = KeyboardStyle(letterStyle = LetterStyle.DIAL)),
     /** Keys & look's Skins (#494): the cards, Space mission worn, and its decorations and background switches. */
     KEYS_SKINS("keys_skins", SettingsPage.KEYS, atRes = R.string.skins_heading, style = KeyboardStyle().withSkin(Skins.byId("space_mission")!!)),
+    /**
+     * Sound & vibration's Sound (#529): Follow the skin first, chosen, saying what the skin worn (Hazard lab)
+     * plays, then every pack, the volume and the try-it row.
+     */
+    SOUND("sound", SettingsPage.VIBRATION, style = KeyboardStyle().withSkin(Skins.byId("hazard_lab")!!)),
+    /**
+     * Toolbar buttons (#24) with nothing saved: the five default tools on the bar, each with its arrows
+     * and switch, the bar full, then the first tools that are only in the tools panel.
+     */
+    TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
+    /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
+    TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -225,6 +253,10 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
     @Test
     fun settings() {
         applyScreen(case.device, case.look)
+        if (case.screen.russian) {
+            RuntimeEnvironment.setQualifiers("+ru")
+            Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+        }
         val app = ApplicationProvider.getApplicationContext<Context>()
         // The first-run step must not take over the page an image is meant to show.
         FirstRunHelp.step(app).markShown()
@@ -247,12 +279,14 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             .putExtra(SettingsActivity.EXTRA_HIGHLIGHT, case.screen.highlight?.key)
         // Destroyed after the image, also when it or a check fails (ActivityController is AutoCloseable).
         if (case.screen.moveCard) AppMove.roleForTests = MoveRole.BRIDGE
+        if (case.screen.obtainium) InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
         try {
             Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
                 draw(controller.setup().get())
             }
         } finally {
             AppMove.roleForTests = null
+            InstallSource.forTests = null
         }
         idle()
         CatalogScreens.clear()
@@ -456,16 +490,23 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Typing's Currency key (#41): Automatic on the phone, light, dark and Hebrew; one sign kept, light and Hebrew.
             val currency = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY, Device.PHONE, it) } +
                 listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_CURRENCY_ONE, Device.PHONE, it) }
-            // Keys & look's Large keys button, height slider and Responsive keys (#25, #386): the phone, light and Hebrew.
-            val size = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look's low vision and number row switches (#387): the phone, light, dark and Hebrew.
+            val size = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SIZE, Device.PHONE, it) }
+            // Keys & look's lens mode settings (#401): the phone, light, Hebrew, and Russian.
+            val lens = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LENS, Device.PHONE, it) } +
+                SettingsCase(SettingsScreen.KEYS_LENS_RU, Device.PHONE, Look.LIGHT)
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
             // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
             val skins = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SKINS, Device.PHONE, it) }
+            // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
+            val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
+            // About of a build Obtainium installed (#457): the phone, light, dark and Hebrew, whose line is translated.
+            val obtainium = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_OBTAINIUM, Device.PHONE, it) }
             // Typing (#120): the phone, light, dark and Hebrew, whose note is translated.
             val typing = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING, Device.PHONE, it) }
             // The send's result under Send logs now (#368): the phone, light, dark and Hebrew, whose count is translated.
@@ -481,22 +522,27 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.DICTIONARY, SettingsScreen.NEVER_SUGGEST,
                 SettingsScreen.DEBUG_LOGS_SENT, SettingsScreen.HOME_DEBUG,
                 SettingsScreen.MODELS, SettingsScreen.MODELS_LIST, SettingsScreen.MODELS_FILTERS, SettingsScreen.MODEL, SettingsScreen.DOWNLOADS,
-                SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE,
+                SettingsScreen.MODELS_YOURS, SettingsScreen.AI, SettingsScreen.ABOUT_UPDATE, SettingsScreen.ABOUT_OBTAINIUM,
                 SettingsScreen.HOME, SettingsScreen.HELP_US, SettingsScreen.SPOTLIGHT,
                 SettingsScreen.EMOTICONS, SettingsScreen.EMOTICONS_END, SettingsScreen.FEEDBACK,
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.MOVE_CARD,
-                SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE,
+                SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
+                SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
+                SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU,
             )
+            // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
+            val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // Backup and restore (#58): the phone, light, dark and Hebrew.
             val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens
         }
     }
 }
