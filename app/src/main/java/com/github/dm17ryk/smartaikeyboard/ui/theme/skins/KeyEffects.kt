@@ -31,8 +31,12 @@ data class KeyEffects(
     }
 }
 
-/** A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark). */
-data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f)
+/**
+ * A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark).
+ * With [overRim], it is a crisp outline [radiusDp] wide round a typewriter key's letters instead, which keeps them
+ * readable where they reach onto the metal rim: they are fitted larger, their edges up to the rim's inner edge (#598).
+ */
+data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f, val overRim: Boolean = false)
 
 /**
  * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical
@@ -168,6 +172,12 @@ sealed interface CapEffect {
     /**
      * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
      * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     *
+     * With [middle] it is a shade instead, on the face's middle under the legend and kept to the face, drawn
+     * over the film and the gloss: a dark [color] dims them where the legend lies, so it reads (#598).
+     * Under a label of a width the key reports (the space bar's language name), a shade with [labelReach] reaches
+     * that many times half the label's width either side of the middle, when that is wider: a long name lies on it
+     * end to end. 0 keeps it [widthDp] wide.
      */
     data class Spot(
         val color: Int,
@@ -176,6 +186,8 @@ sealed interface CapEffect {
         val softDp: Float = 2f,
         val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val middle: Boolean = false,
+        val labelReach: Float = 0f,
     ) : CapEffect
 
     /**

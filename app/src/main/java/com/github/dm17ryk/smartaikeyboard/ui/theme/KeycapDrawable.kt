@@ -16,6 +16,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
@@ -114,6 +115,19 @@ class KeycapDrawable(
 
     /** Which key this is for a New Year skin's snow (#535), from where it is: every key's drift its own. */
     var newYearSeed: (() -> Int)? = null
+    /**
+     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
+     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
+     * its shade under the label is as wide as it.
+     */
+    var legendHalfWidth: Float = 0f
+        set(value) {
+            if (value == field) return
+            field = value
+            decor?.labelHalf = value
+            skinCap?.labelHalf = value
+            invalidateSelf()
+        }
 
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
@@ -765,6 +779,36 @@ class KeycapDrawable(
         val offset = faceOffset() ?: 0f
         press = saved
         return offset
+    }
+
+    /**
+     * The face inside a rimmed key's rim at rest, were the key [w] x [h] px, from the face's centre (#598): a
+     * label kept on it stays off the metal. Null for the other shapes.
+     */
+    fun restingRoundFace(w: Int, h: Int): RoundFace? {
+        if (!shape.rimmed || morph || w <= 0 || h <= 0) return null
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            return RoundFace(out.width() / 2f, out.height() / 2f, radius(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
+     * The face inside a rimmed key's rim as it is drawn now, pressed or not, from the bounds' centre (#598);
+     * null for the other shapes or without bounds.
+     */
+    @VisibleForTesting
+    internal fun roundFaceNow(): RoundFace? {
+        val b = bounds
+        if (!shape.rimmed || morph || b.isEmpty) return null
+        typewriterGeometry()
+        return RoundFace(face.width() / 2f, face.height() / 2f, radius(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
     }
 
     /**

@@ -108,7 +108,27 @@ class SpaceBarView @JvmOverloads constructor(
         left.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
         right.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
         keycap.onFaceMoved = { dy -> center.translationY = dy; left.translationY = dy; right.translationY = dy }
+        reportNameWidth()
     }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        reportNameWidth()
+    }
+
+    /**
+     * Tells the keycap how wide the language name is drawn (#598): a skin's marks round it and its shade under it
+     * follow a long name ("Русский") as they do a short one. As laid out, "…" and all; measured before the first layout.
+     */
+    private fun reportNameWidth() {
+        val cap = background as? com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable ?: return
+        val shown = center.text
+        val width = center.layout?.takeIf { it.lineCount > 0 }?.getLineWidth(0) ?: center.paint.measureText(shown, 0, shown.length)
+        cap.legendHalfWidth = if (shown.isEmpty()) 0f else width / 2f
+    }
+
+    /** Gives the language name a skin's glow or shadow round its letters (#478), as the keys' legends have (#598). */
+    fun setLegendGlow(radiusPx: Float, dyPx: Float, color: Int) = center.setShadowLayer(radiusPx, 0f, dyPx, color)
 
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
@@ -116,6 +136,7 @@ class SpaceBarView @JvmOverloads constructor(
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
         center.text = name
+        reportNameWidth()
     }
 
     /** Смещение метки языка (px), безопасно — только translationX */

@@ -372,8 +372,12 @@ class DynamicKeyboardView(
         val color = Backlight.glow(palette.top, legend, pct)
         // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
         val own = style.effects.legendGlow
+        // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
+        val rim = own?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
+        (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
+            rim != null -> tv.setShadowLayer(0f, 0f, 0f, 0)
             own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
@@ -594,9 +598,11 @@ class DynamicKeyboardView(
      */
     private var letterPage = true
     private fun shifted(): Boolean = cased && isShiftActive()
-    private fun displayMain(text: String): String = when {
+    private fun displayMain(text: String): String = displayMain(text, shifted())
+    /** How a key's [text] is shown, with Shift on or off ([shift]). */
+    private fun displayMain(text: String, shift: Boolean): String = when {
         !cased -> text
-        shifted() || style.uppercaseLegends -> toUpper(text)
+        shift || style.uppercaseLegends -> toUpper(text)
         else -> toLower(text)
     }
     private fun displayAlt(alt: String): String {
@@ -1314,6 +1320,8 @@ class DynamicKeyboardView(
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
+            // A skin's own glow or shadow (#478) on the language name too, as on the page keys' labels (#598).
+            style.effects.legendGlow?.let { g -> it.setLegendGlow(g.radiusDp * density, g.dyDp * density, g.color) }
         }
 
         val controller = SpaceSwipeController(
@@ -1471,7 +1479,9 @@ class DynamicKeyboardView(
     /** Puts a capital on [tv] lower, at its current size; twice the drop: the label is centred, so top padding moves it down by half of it. */
     private fun dropCapital(tv: TextView) {
         val shown = tv.text.toString()
-        val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
+        // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
+        val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
+        val drop = if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
         val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
         tv.translationY += drop - shift
@@ -1496,15 +1506,31 @@ class DynamicKeyboardView(
     /** Measures where the legends of [fit] are on a key [w] x [h] px, the label on the keycap's face (#266). */
     private fun measureLegends(fit: KeyLegend, cap: KeycapDrawable, w: Int, h: Int) {
         val faceDy = measuredAt(cap, w, h) { cap.restingFaceOffset() }
-        fit.measure(w, h, faceDy, gap = density * LEGEND_GAP_DP) { it != toLower(it) }
+        // A typewriter key's label keeps inside the round face, off the metal rim (#598): at rest and with Shift.
+        // A label outlined for the rim is larger: its edges reach the rim's inner edge.
+        val face = cap.restingRoundFace(w, h)
+        val label = fit.forms.first()
+        val faceGap = if ((fit.main as? OutlinedLegendView)?.outlined == true) -RoundFace.RIM_REACH_DP else RoundFace.GAP_DP
+        // A ring glyph and its letter are laid out on that face; the label's view is moved onto it, a large key's lower.
+        // A key too small for both (a narrow one-handed row) shows the plain letter: it never takes the page's labels down to nothing.
+        (fit.main as? StyledLegendView)?.let { styled ->
+            val ringFace = face?.copy(centerDy = -fit.labelDrop)
+            styled.plainText = ringFace != null && !styled.ringFits(ringFace, fit.forms, fit.fullPx, density * faceGap)
+            styled.roundFace = ringFace.takeUnless { styled.plainText }
+        }
+        fit.measure(
+            w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * faceGap,
+            restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
+        ) { it != toLower(it) }
     }
 
     /**
      * Draws every label of the page at one size, as large as its keys allow up to the font size, and
-     * each hint as large as its label leaves room for (#266); capitals drop by their new height.
+     * each hint as large as its label leaves room for (#266); capitals drop by their new height. With
+     * Shift on, a typewriter key's round face may leave its capital less room (#598).
      */
     private fun fitLegends() {
-        val share = LegendFit.pageShare(legends.mapNotNull { it.fit }, LegendFit.labelFloor(systemFontScale))
+        val share = LegendFit.pageShare(legends.mapNotNull { it.fit }, LegendFit.labelFloor(systemFontScale), shifted())
         legends.forEach { it.apply(share) }
         letterViews.forEach { dropCapital(it.mainLabel) }
     }
@@ -1585,6 +1611,8 @@ class DynamicKeyboardView(
         fullPx = legendPx(14f)
         typeface = legendFont()
         isAllCaps = false
+        // A skin's own glow or shadow (#478) on its page keys' labels too, which may lie on the same light facets (#598).
+        style.effects.legendGlow?.let { setShadowLayer(it.radiusDp * density, 0f, it.dyDp * density, it.color) }
         stateListAnimator = null
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
@@ -1601,6 +1629,8 @@ class DynamicKeyboardView(
         background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
         followFace(cap)
+        // Its label sinks with the face while the key is held, as the letters do (#598).
+        followPress(cap)
     }
 
     /** What a special key is for, as a skin colors and decorates it (#494). */
@@ -1619,9 +1649,13 @@ class DynamicKeyboardView(
      * The view of a key's label: plain text in the legend font, or the letter drawn in the chosen letter
      * style (#487). Popups and corner symbols stay in the font.
      */
-    private fun labelView(): TextView =
+    private fun labelView(): TextView = when {
         // The letter styles draw the letters of a letters page: on the symbols page π stays a symbol (#593).
-        if (style.letterStyle == LetterStyle.NORMAL || !letterPage) TextView(context) else StyledLegendView(context, style.letterStyle)
+        style.letterStyle != LetterStyle.NORMAL && letterPage -> StyledLegendView(context, style.letterStyle)
+        // A typewriter skin's letters are outlined where they reach onto the rim (#598).
+        style.effects.legendGlow?.overRim == true -> OutlinedLegendView(context)
+        else -> TextView(context)
+    }
 
     /**
      * Whether a key typing [label] may carry a skin's mark on a chosen key (#494): a digit, or a letter of a
@@ -1705,6 +1739,8 @@ class DynamicKeyboardView(
             dropCapital(v.mainLabel)
             v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.text = displayAlt(it) } }
         }
+        // Shift may change the page's label size: a typewriter key's capital may need a smaller one (#598).
+        if (legends.isNotEmpty() && legends.all { it.fit != null }) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }
         spaceBar?.setLanguageName(langLabel)
     }
