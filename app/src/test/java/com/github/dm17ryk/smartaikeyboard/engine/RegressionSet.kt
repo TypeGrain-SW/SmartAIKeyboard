@@ -10,7 +10,9 @@ import java.io.File
  * A line is `id | previous | typed | action | target | status | source`; `#` starts a comment and a
  * `# version: N` / `# max-wrong: N` comment is a setting of the file.
  *
- * - previous: `-` for no word before, `^` for a sentence start, otherwise the word before.
+ * - previous: `-` for no word before, `^` for a sentence start, otherwise the word before. Where the
+ *   capital of a sentence start came from is marked (#605): `^auto` when auto caps put it in,
+ *   `^shift` when the user typed it with Shift; plain `^` reads as `^shift`.
  * - action: [Action.FIX] auto-corrects to the target, [Action.SUGGEST] keeps the word and shows the
  *   target on the strip, [Action.KEEP] leaves the word as typed, [Action.MERGE] joins the two parts
  *   of `left+right` into the target.
@@ -36,6 +38,8 @@ object RegressionSet {
         val target: String?,
         val status: Status,
         val source: String,
+        /** The first capital of [typed] came from auto caps at a sentence start (`^auto`). */
+        val autoCapital: Boolean = false,
     )
 
     class Result(val case: Case, val outcome: Outcome, val got: String) {
@@ -76,8 +80,8 @@ object RegressionSet {
             val target = f[4].takeUnless { it == "-" }
             require((action == Action.KEEP) == (target == null)) { "regression_$lang.txt line ${n + 1}: a target is for every action but keep" }
             require(action != Action.MERGE || '+' in f[2]) { "regression_$lang.txt line ${n + 1}: merge needs left+right" }
-            val previous = when (f[1]) { "-" -> null; "^" -> BigramModel.START; else -> f[1] }
-            cases += Case(f[0], previous, f[2], action, target, status, f[6])
+            val previous = when (f[1]) { "-" -> null; "^", "^auto", "^shift" -> BigramModel.START; else -> f[1] }
+            cases += Case(f[0], previous, f[2], action, target, status, f[6], autoCapital = f[1] == "^auto")
         }
         require(version > 0) { "regression_$lang.txt has no '# version: N'" }
         require(maxWrong != Int.MAX_VALUE) { "regression_$lang.txt has no '# max-wrong: N'" }
@@ -98,7 +102,7 @@ object RegressionSet {
                 else -> Result(case, Outcome.LEFT, "-")
             }
         }
-        val r = corrector.correct(case.typed, case.previous)
+        val r = corrector.correct(case.typed, case.previous, autoCapital = case.autoCapital)
         val auto = r.autoCorrection
         val got = auto ?: "-"
         return when (case.action) {
