@@ -213,6 +213,13 @@ class AutocorrectSession(
      */
     private var pickedUp = false
 
+    /**
+     * The first letter of the word being typed got its capital from auto caps, not from the user's
+     * Shift (#605); a word picked up again has no such letter. See [Corrector.correct].
+     */
+    var autoCapital = false
+        private set
+
     /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
     private data class EntryStart(val typed: String, val committed: String)
 
@@ -220,7 +227,13 @@ class AutocorrectSession(
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
      * it was part of an identifier, so it is never written as a name ([inIdentifier], #370).
      */
-    private class Late(val context: String?, val touches: List<Touch?>, val id: Int, val identifier: Boolean)
+    private class Late(
+        val context: String?,
+        val touches: List<Touch?>,
+        val id: Int,
+        val identifier: Boolean,
+        val autoCapital: Boolean,
+    )
 
     private val word = StringBuilder()
     /** Where each letter of [word] was touched; null for letters that came without a touch. */
@@ -416,7 +429,8 @@ class AutocorrectSession(
         return previousWordOf(before.substring(0, before.length - typed.length), atFieldStart)
     }
 
-    fun onLetter(text: String, touch: Touch? = null) {
+    /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
+    fun onLetter(text: String, touch: Touch? = null, autoCapital: Boolean = false) {
         // A period that gets its space (#40) ends a sentence: the letter is not glued to it, so the word
         // before it is no address to put back as typed.
         if (word.isEmpty() && !spaceDue) restoreBeforeMark(text, letter = true)
@@ -435,7 +449,9 @@ class AutocorrectSession(
             trace("space_after_punct", emptyList())
         }
         spaceDue = false
-        val picked = if (word.isEmpty()) pickUpWord() else 0
+        val fresh = word.isEmpty()
+        val picked = if (fresh) pickUpWord() else 0
+        if (fresh && picked == 0) this.autoCapital = autoCapital
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)
@@ -485,6 +501,7 @@ class AutocorrectSession(
      */
     private fun pickUpWord(): Int {
         replacesUndone = false
+        autoCapital = false
         // Read once: whether a word is picked up, and whether the new one goes in before letters.
         val after = if (correctionEnabled) target.textAfter(1) else null
         beforeLetters = after?.firstOrNull()?.let(::isWordChar) == true
@@ -934,6 +951,7 @@ class AutocorrectSession(
         val typed = if (correctable) unmixed(asTyped) else asTyped
         val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
         val touched = touches.toList()
+        val capital = autoCapital
         val replaces = takeReplaces()
         word.setLength(0)
         touches.clear()
@@ -946,7 +964,7 @@ class AutocorrectSession(
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val result = if (address) null else c?.correct(typed, context, touched)
+        val result = if (address) null else c?.correct(typed, context, touched, capital)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
@@ -986,7 +1004,7 @@ class AutocorrectSession(
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, touched, id, identifier) else null
+        val late = if (correctable && c == null && !address) Late(context, touched, id, identifier, capital) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result))
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
@@ -1241,7 +1259,7 @@ class AutocorrectSession(
             // The word before it as it is now, corrected or not.
             val context = if (i == 0) late.context else checked[i - 1].committed
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches)
+            val result = c.correct(p.typed, context, late.touches, late.autoCapital)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
                 ?: p.committed
@@ -1562,11 +1580,11 @@ class AutocorrectSession(
             // a sentence start: also behind the marks of a quote ("Да. \"").
             if (sentenceStartsAfter(text, atFieldStart) == true) return BigramModel.START
             val last = trimmed.last()
-            if (last in SENTENCE_END) {
-                // Not after the period of an abbreviation ("e.g. "), where auto caps starts none either.
-                val abbreviation = last == '.' && isAbbreviationPeriod(trimmed, trimmed.length - 1, atFieldStart) == true
-                return if (abbreviation) null else BigramModel.START
-            }
+            // Every . ! ? ends a sentence here, as in the text the context model learned from: also
+            // "Wait... ", "example.com. " and "e.g. ", where auto caps, as Android's, starts none (a
+            // period after a word with a period in it). Read at a sentence start, such a word is still
+            // corrected as one ("yhe" -> "the"); the capital rule of #605 waits for auto caps anyway.
+            if (last in SENTENCE_END) return BigramModel.START
             if (!last.isLetter()) return null
             var start = trimmed.length
             while (start > 0 && trimmed[start - 1].isLetter()) start--

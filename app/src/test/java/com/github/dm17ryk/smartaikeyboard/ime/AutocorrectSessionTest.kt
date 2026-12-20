@@ -858,36 +858,75 @@ class AutocorrectSessionTest {
         // Behind the marks of a quote, auto caps starts a sentence: so does the context.
         assertEquals(start, AutocorrectSession.previousWordOf("Да. \"", atFieldStart = true))
         assertEquals(start, AutocorrectSession.previousWordOf("Да.) ", atFieldStart = true))
-        // The period of an abbreviation ends no sentence there.
-        assertEquals(null, AutocorrectSession.previousWordOf("e.g. ", atFieldStart = true))
-        assertEquals(null, AutocorrectSession.previousWordOf("это т.е. ", atFieldStart = true))
+        // Every period ends a sentence for the context, as in the text it learned from, also where
+        // auto caps starts none: an ellipsis, a domain's last period, an abbreviation's.
+        assertEquals(start, AutocorrectSession.previousWordOf("Wait... ", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("Visit example.com. ", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("e.g. ", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("это т.е. ", atFieldStart = true))
         // A period with no space yet still ends a sentence, as before.
         assertEquals(start, AutocorrectSession.previousWordOf("Да.", atFieldStart = true))
     }
 
-    /** A session with the abbreviations on, its editor holding [before] already. */
-    private fun abbreviationSession(lang: String, before: String): Pair<FakeEditor, AutocorrectSession> {
-        val corrector = TestData.corrector(lang, withAbbreviations = true)
+    /** A session with the abbreviations on, or off, its editor holding [before] already. */
+    private fun abbreviationSession(
+        lang: String,
+        before: String,
+        abbreviations: Boolean = true,
+    ): Pair<FakeEditor, AutocorrectSession> {
+        val corrector = TestData.corrector(lang, withAbbreviations = abbreviations)
         val editor = FakeEditor().apply { commit(before) }
         return editor to AutocorrectSession(editor) { corrector }
     }
 
-    private fun typeInto(session: AutocorrectSession, s: String) {
-        for (ch in s) if (ch == ' ') session.onSpace() else session.onLetter(ch.toString())
+    /** Types [s]; with [autoCapital] auto caps put in the capital of its first letter. */
+    private fun typeInto(session: AutocorrectSession, s: String, autoCapital: Boolean = false) {
+        s.forEachIndexed { i, ch ->
+            if (ch == ' ') session.onSpace() else session.onLetter(ch.toString(), autoCapital = autoCapital && i == 0)
+        }
+    }
+
+    @Test
+    fun `a word after an ellipsis or a domain is still corrected at a sentence start (#605)`() {
+        for (abbreviations in listOf(false, true)) {
+            for (before in listOf("Wait... ", "Visit example.com. ")) {
+                val (editor, session) = abbreviationSession("en", before, abbreviations)
+                typeInto(session, "yhe ")
+                assertEquals("abbreviations $abbreviations", "${before}the ", editor.toString())
+            }
+        }
     }
 
     @Test
     fun `a word auto caps capitalised behind a quote is at a sentence start (#605)`() {
         val (editor, session) = abbreviationSession("ru", "Да. \"")
-        typeInto(session, "Тв ")
+        typeInto(session, "Тв ", autoCapital = true)
         assertEquals("Да. \"Ты ", editor.toString())
     }
 
     @Test
     fun `a capital after an abbreviation's period is the user's own (#605)`() {
+        // Auto caps starts no sentence after "e.g.": the capital came from the user's Shift.
         val (editor, session) = abbreviationSession("en", "e.g. ")
         typeInto(session, "Un ")
         assertEquals("e.g. UN ", editor.toString())
+    }
+
+    @Test
+    fun `only a capital auto caps put in gives way to the word at a sentence start (#605)`() {
+        val (auto, autoSession) = abbreviationSession("en", "")
+        typeInto(autoSession, "Un ", autoCapital = true)
+        assertEquals("In ", auto.toString())
+        // Typed with Shift, at the start of the field, "Un" is the abbreviation.
+        val (manual, manualSession) = abbreviationSession("en", "")
+        typeInto(manualSession, "Un ")
+        assertEquals("UN ", manual.toString())
+        // A capital of the sentence is the first letter's alone: one typed later is the user's.
+        val (later, laterSession) = abbreviationSession("en", "")
+        laterSession.onLetter("U")
+        laterSession.onLetter("n", autoCapital = true)
+        laterSession.onSpace()
+        assertEquals("UN ", later.toString())
     }
 
     @Test

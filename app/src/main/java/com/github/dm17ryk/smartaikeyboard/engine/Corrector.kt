@@ -533,8 +533,8 @@ class Corrector(
         else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?): Result {
-        val computed = compute(typed, previous, touches)
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+        val computed = compute(typed, previous, touches, autoCapital)
         return withoutBlocked(named(computed), computed)
     }
 
@@ -654,6 +654,7 @@ class Corrector(
         val typed: String,
         val previous: String?,
         val touches: List<Touch?>?,
+        val autoCapital: Boolean,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -721,11 +722,18 @@ class Corrector(
     /**
      * Corrections for [typed]. [previous] is the word before it ([BigramModel.START] at the start of
      * a sentence, null when unknown); with a context model it reranks the candidates. [touches] are
-     * where each letter's key was hit (same length as [typed]), when known.
+     * where each letter's key was hit (same length as [typed]), when known. [autoCapital] is true
+     * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] (#605).
      */
-    fun correct(typed: String, previous: String? = null, touches: List<Touch?>? = null): Result {
+    fun correct(
+        typed: String,
+        previous: String? = null,
+        touches: List<Touch?>? = null,
+        autoCapital: Boolean = false,
+    ): Result {
         val me = personal
-        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L, geometry)
+        val request =
+            Request(typed, previous, touches?.toList(), autoCapital, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -733,11 +741,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches)
+                    return answer(typed, previous, touches, autoCapital)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital) }
         latest = request to task
         task.run()
         return await(task)
@@ -752,7 +760,7 @@ class Corrector(
             throw e.cause ?: e
         }
 
-    private fun compute(typed: String, previous: String?, touches: List<Touch?>?): Result {
+    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
         val lower = typed.lowercase()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
@@ -1053,8 +1061,13 @@ class Corrector(
         // more common ([commonNeighbour]: "ты") goes in instead, also where the judgement above kept
         // the word (a fix the user made by hand is never trusted for a dictionary word, #498, so one
         // fix of "тв" to "ты" kept "тв", and "ТВ" went in). Typed in capitals, it is the abbreviation.
+        // Only when auto caps put the capital in ([autoCapital]): one the user typed with Shift is
+        // theirs. And only with a context model that knows sentence starts ([context]): without one,
+        // [commonNeighbour] would weigh the words by their overall frequency, which says nothing of
+        // a sentence start.
+        val sentenceStart = autoCapital && context != null && isSentenceCase(typed, previous)
         val sentenceFix = common?.takeIf {
-            wouldPutIn && auto == null && short && isSentenceCase(typed, previous) && !list.hits(it.text) &&
+            wouldPutIn && auto == null && short && sentenceStart && !list.hits(it.text) &&
                 // No further from the keys than any correction of a word this short may be.
                 !tooFarForShortWord(lower, it.cost)
         }

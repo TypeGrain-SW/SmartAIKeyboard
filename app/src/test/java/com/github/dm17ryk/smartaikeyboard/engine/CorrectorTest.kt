@@ -769,12 +769,31 @@ class CorrectorTest {
         // and "ТВ" went in at the start of a sentence. "Ты", far more common there, goes in instead.
         val c = TestData.corrector("ru", withAbbreviations = true)
         c.personal = PersonalModel("ru").apply { learnFix("тв", "ты") }
-        val r = c.correct("Тв", BigramModel.START)
+        val r = c.correct("Тв", BigramModel.START, autoCapital = true)
         assertEquals("${r.suggestions}", "Ты", r.autoCorrection)
         assertEquals("${r.suggestions}", listOf("Ты", "ТВ"), r.suggestions.take(2).map { it.text })
         // The same where nothing kept the word, and in English: "Un" there is "In".
-        assertEquals("Ты", ruAbbr.correct("Тв", BigramModel.START).autoCorrection)
-        assertEquals("In", enAbbr.correct("Un", BigramModel.START).autoCorrection)
+        assertEquals("Ты", ruAbbr.correct("Тв", BigramModel.START, autoCapital = true).autoCorrection)
+        assertEquals("In", enAbbr.correct("Un", BigramModel.START, autoCapital = true).autoCorrection)
+    }
+
+    @Test
+    fun `a capital typed with Shift is the user's, so the abbreviation goes in (#605)`() {
+        // With "Capitalize the start of sentences" off, the user's own Shift put the capital in.
+        assertEquals("UN", enAbbr.correct("Un", BigramModel.START).autoCorrection)
+        assertEquals("ИИ", ruAbbr.correct("Ии", BigramModel.START).autoCorrection)
+        // The same request but for the Shift's source is not answered from the last one.
+        assertEquals("In", enAbbr.correct("Un", BigramModel.START, autoCapital = true).autoCorrection)
+        assertEquals("UN", enAbbr.correct("Un", BigramModel.START, autoCapital = false).autoCorrection)
+    }
+
+    @Test
+    fun `without a context model nothing tells a sentence start, so the abbreviation goes in (#605)`() {
+        // The words' overall frequency says nothing of a sentence start.
+        val plain = TestData.corrector("en", withContext = false, withAbbreviations = true)
+        assertEquals("UN", plain.correct("Un", BigramModel.START, autoCapital = true).autoCorrection)
+        val ru = TestData.corrector("ru", withContext = false, withAbbreviations = true)
+        assertEquals("ТВ", ru.correct("Тв", BigramModel.START, autoCapital = true).autoCorrection)
     }
 
     @Test
@@ -783,7 +802,7 @@ class CorrectorTest {
         c.personal = PersonalModel("ru").apply { learnFix("тв", "ты") }
         for (corrector in listOf(ruAbbr, c)) {
             for (typed in listOf("ТВ", "ИИ")) {
-                val r = corrector.correct(typed, BigramModel.START)
+                val r = corrector.correct(typed, BigramModel.START, autoCapital = true)
                 assertNull("$typed: ${r.suggestions}", r.autoCorrection)
                 assertEquals(typed, Corrector.Kept.ABBREVIATION, r.kept)
             }
@@ -792,13 +811,13 @@ class CorrectorTest {
         // "Ты" costs more than a correction of a word of two letters may (1.2); at 0.3 it is not found.
         assertEquals("ТВ", ruAbbr.correct("Тв").autoCorrection)
         for (dx in listOf(0.25f, 0.3f)) {
-            val r = ruAbbr.correct("Тв", BigramModel.START, listOf(Touch(0f, 0f), Touch(dx, 0f)))
+            val r = ruAbbr.correct("Тв", BigramModel.START, listOf(Touch(0f, 0f), Touch(dx, 0f)), autoCapital = true)
             assertEquals("$dx: ${r.suggestions}", "ТВ", r.autoCorrection)
         }
         // No word one key away is far more common: the abbreviation goes in.
-        assertEquals("РФ", ruAbbr.correct("Рф", BigramModel.START).autoCorrection)
-        assertEquals("AI", enAbbr.correct("Ai", BigramModel.START).autoCorrection)
-        assertEquals("TV", enAbbr.correct("Tv", BigramModel.START).autoCorrection)
+        assertEquals("РФ", ruAbbr.correct("Рф", BigramModel.START, autoCapital = true).autoCorrection)
+        assertEquals("AI", enAbbr.correct("Ai", BigramModel.START, autoCapital = true).autoCorrection)
+        assertEquals("TV", enAbbr.correct("Tv", BigramModel.START, autoCapital = true).autoCorrection)
     }
 
     @Test
