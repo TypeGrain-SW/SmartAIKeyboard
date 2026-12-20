@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugSync
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.debug.TokenStore
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.ui.KeyHaptics
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -65,6 +66,8 @@ fun debugPage(host: SettingsHost): PageContent {
         installId.text = if (id == null) "Install id: none yet (made when logs are first turned on)" else "Install id: $id"
     }
     showInstallId()
+    // Google Play saying the user is too young turns Debug mode off before the page is drawn (#451).
+    AgeGate.enforce(ctx)
     // What Debug mode records, what never, where it goes and who reads it, and how to stop (#307).
     val texts = TokenGuide()
     val root = ctx.column {
@@ -200,7 +203,8 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
             moveTo(on)
             changed(on)
         }
-        if (on) ctx.confirmDebugOn(apply) else ctx.confirmDebugOff(apply)
+        // Debug mode sends its full log, so the age question comes first when never answered (#451).
+        if (on) ctx.whenOldEnough { ctx.confirmDebugOn(apply) } else ctx.confirmDebugOff(apply)
     }
     return switch
 }
