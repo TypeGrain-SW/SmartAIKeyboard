@@ -766,6 +766,49 @@ class AutocorrectSession(
         }
     }
 
+    /** A space goes in before the next word ([spaceDue]): a comma or period was just typed after a word. */
+    val spacePending: Boolean get() = spaceDue
+
+    /**
+     * The user tapped a word the neural model predicted while no word was being typed (#489): [text]
+     * goes in, after the space a comma or period is due ([spaceDue]), and is followed by a space as
+     * after [pick]. It is journaled as a word the user chose, so it is learned like one typed.
+     */
+    fun pickPrediction(text: String, id: Int = takeWordId()) {
+        if (word.isNotEmpty()) return pick(text, id = id)
+        keepRestored()
+        correctedAtMark = null
+        colonTook = 0
+        if (spaceDue) target.commit(" ")
+        spaceDue = false
+        restored = null
+        target.commit(text + autoSpace.pickTrailing)
+        previousWords = emptyList()
+        undo = null
+        head = null
+        onWordChanged("")
+        if (correctionEnabled) onCommitted(CommittedWord(text, text, corrected = false, touches = null, picked = true, id = id))
+    }
+
+    /**
+     * The user took the sentence re-check's offer (#495): the text right before the cursor, [oldTail],
+     * becomes [newTail] (the same text with one word changed). False, with nothing changed, when the
+     * text before the cursor is no longer [oldTail] or a word is being typed. Nothing is learned.
+     */
+    fun replaceBefore(oldTail: String, newTail: String): Boolean {
+        if (word.isNotEmpty() || target.textBefore(oldTail.length)?.toString() != oldTail) return false
+        keepRestored()
+        spaceDue = false
+        colonTook = 0
+        target.deleteBefore(oldTail.length)
+        target.commit(newTail)
+        previousWords = emptyList()
+        undo = null
+        head = null
+        onWordChanged("")
+        return true
+    }
+
     /**
      * The user tapped the emoji suggested for the word being typed (#42), or a phrase it starts
      * (#140): [text] takes the word's place, followed by a space as after [pick]. Unlike [pick] this is

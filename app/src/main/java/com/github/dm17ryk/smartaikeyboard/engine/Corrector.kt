@@ -692,6 +692,17 @@ class Corrector(
     fun inDictionary(word: String): Boolean = lexicon.contains(word.lowercase())
 
     /**
+     * The context score a dictionary word gets as a candidate after [previous], before any edit cost
+     * or personal bonus: what the sentence re-check (#495) weighs a word kept as typed by. Null for a
+     * word the dictionary does not have.
+     */
+    fun contextScore(word: String, previous: String?): Double? {
+        val id = lexicon.rank(word.lowercase()) ?: return null
+        val context = previous?.let { bigrams?.contextId(it) }
+        return if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
+    }
+
+    /**
      * Whether [a] and [b] are letters a slip of the finger swaps: keys next to each other, a diagonal
      * one included ([NEIGHBOUR_KEY_DISTANCE]), or two forms of one key ("е" and "ё", a Hebrew final
      * letter and its usual form). Rows drawn farther apart keep their neighbours (#514). The personal

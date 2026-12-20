@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.BuildConfig
 import com.github.dm17ryk.smartaikeyboard.ime.AutoSpace
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
@@ -60,6 +61,16 @@ class TypingPrefs(context: Context) {
     var emojiSuggestions: Boolean
         get() = prefs.getBoolean(KEY_EMOJI, true)
         set(v) = prefs.edit().putBoolean(KEY_EMOJI, v).apply()
+
+    /**
+     * Neural predictions (beta, #489): the next word after a space, completions and the order of the
+     * strip's words from the whole sentence typed so far, and the offer to fix an earlier word of a
+     * finished sentence (#495). On by default in debug builds, off in release builds; it does
+     * something only for a language whose neural model the app has.
+     */
+    var neuralPredictions: Boolean
+        get() = prefs.getBoolean(KEY_NEURAL, BuildConfig.DEBUG)
+        set(v) = prefs.edit().putBoolean(KEY_NEURAL, v).apply()
 
     /** Typed emoticons offer their emoji, and an emoji put in offers its emoticon (#288). */
     var emoticons: Boolean
@@ -201,6 +212,7 @@ class TypingPrefs(context: Context) {
         const val KEY_PERSONAL = "personal_suggestions"
         const val KEY_EMOJI = "emoji_suggestions"
         const val KEY_EMOTICONS = "emoticons"
+        const val KEY_NEURAL = "neural_predictions"
         const val KEY_LONG_PRESS_BY_USE = "long_press_by_use"
         const val KEY_CURRENCY_KEY = "currency_key"
         /** [KEY_CURRENCY_KEY]'s value for Automatic. */

@@ -45,6 +45,12 @@ Word pair counts (app/src/main/assets/dict/*.bigrams.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/
   License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR).
 
+Neural word models (app/src/debug/assets/nlm/*.nlm, debug builds only)
+  Trained for Typegrain on the Tatoeba sentence collection, https://tatoeba.org/
+  (CC BY 2.0 FR), and on Wikipedia sentences, https://dumps.wikimedia.org/
+  (Creative Commons Attribution-ShareAlike 4.0, CC BY-SA 4.0). The models are
+  shared under CC BY-SA 4.0; see app/src/debug/assets/nlm/NOTICE.txt.
+
 Proper nouns (app/src/main/assets/names/*.txt)
   Counted from the Tatoeba sentence collection, https://tatoeba.org/: the words
   its sentences write with a capital letter away from a sentence's start

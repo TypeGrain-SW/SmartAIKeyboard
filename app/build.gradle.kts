@@ -357,6 +357,11 @@ roborazzi {
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("changes")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("screenshotRun", screenshotRun)
+    // NeuralEvalTest (#489) runs only when asked: -PnlmEval=<positions per language>.
+    (findProperty("nlmEval") as String?)?.let {
+        systemProperty("nlmEval", it)
+        outputs.upToDateWhen { false }
+    }
     if (screenshotRun) {
         filter.includeTestsMatching(screenshotTests)
         maxHeapSize = "3g"

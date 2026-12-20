@@ -121,6 +121,15 @@ class PersonalModel(val lang: String) {
         return min(MAX_PAIR_BONUS, PAIR_WEIGHT * ln(1 + c))
     }
 
+    /** Every word the user typed, with its count (the neural predictions' personal layer, #489). */
+    fun forEachWord(action: (word: String, count: Double) -> Unit) = words.forEach { (w, c) -> action(w, c) }
+
+    /** Every pair of words the user typed one after the other, with its count (#489). */
+    fun forEachPair(action: (previous: String, word: String, count: Double) -> Unit) = pairs.forEach { (key, c) ->
+        val tab = key.indexOf('\t')
+        if (tab > 0) action(key.substring(0, tab), key.substring(tab + 1), c)
+    }
+
     /** In how many fields the user kept [typed] over the keyboard's correction of it (#410). */
     fun keptOverCorrectionCount(typed: String): Double = keptOverCorrection[typed] ?: 0.0
 

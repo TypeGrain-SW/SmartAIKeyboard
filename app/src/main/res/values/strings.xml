@@ -395,6 +395,8 @@
     <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
     <string name="capitalize_names">Capitalize names</string>
     <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>
+    <string name="neural_predictions">Neural predictions (beta)</string>
+    <string name="neural_predictions_note">A small language model on your phone suggests the next word after a space and orders the suggestions by the whole sentence you typed. At the end of a sentence it may offer to fix an earlier word: tap the offer to take it. It learns from your words only while learning is on, and nothing leaves your phone.</string>
     <string name="faster_delete">Faster delete while holding</string>
     <string name="faster_delete_note">Hold Delete: it deletes letters, then whole words, then sentences. Off: it keeps deleting letters. Slide left on Delete to pick words, or up to pick sentences.</string>
 

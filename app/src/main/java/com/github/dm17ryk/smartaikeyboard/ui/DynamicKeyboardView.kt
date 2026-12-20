@@ -527,6 +527,12 @@ class DynamicKeyboardView(
     var enterAction: Int = EditorInfo.IME_ACTION_UNSPECIFIED
     private fun isShiftActive(): Boolean = shiftMode != ShiftMode.OFF
 
+    /** Shift is on (once or locked): the next letter comes out in capitals. */
+    val shiftOn: Boolean get() = isShiftActive()
+
+    /** Caps Lock is on: every letter comes out in capitals. */
+    val capsLocked: Boolean get() = shiftMode == ShiftMode.LOCKED
+
     /** Метка языка — теперь отображается в кастомном SpaceBarView */
     var langLabel: String = "En"
         set(value) {

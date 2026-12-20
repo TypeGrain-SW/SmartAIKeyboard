@@ -16,6 +16,9 @@ import com.google.android.material.button.MaterialButton
 
 // Pages about how typing feels and behaves: sound and vibration, typing helpers, autocorrect.
 
+/** The assets folder of the neural models (#489, AssetSource's): bundled in debug builds only for now. */
+private const val NEURAL_ASSETS = "nlm"
+
 fun vibrationPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val style = host.style
@@ -272,6 +275,11 @@ fun autocorrectPage(host: SettingsHost): PageContent {
         addView(explain)
 
         addView(ctx.section("Suggestions"))
+        // Only where the app has a neural model (#489): debug builds for now.
+        if (!ctx.assets.list(NEURAL_ASSETS).isNullOrEmpty()) {
+            addView(ctx.switch(ctx.getString(R.string.neural_predictions), prefs.neuralPredictions) { prefs.neuralPredictions = it })
+            addView(ctx.note(ctx.getString(R.string.neural_predictions_note)))
+        }
         addView(ctx.switch("Personal suggestions", prefs.personalSuggestions) { prefs.personalSuggestions = it })
         addView(ctx.note("Use what was learned from your typing: the words and phrases you use most and the typos you usually make. Off: only the dictionary and your saved words count."))
         addView(ctx.switch("Emoji suggestions", prefs.emojiSuggestions) { prefs.emojiSuggestions = it })

@@ -25,6 +25,10 @@ import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralModel
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralPredictor
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralSuggestions
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralText
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
@@ -238,6 +242,10 @@ class LlmKeyboardService : InputMethodService() {
      * the field), so a Cut of it is not taken for the keyboard's. A key's edit is handled by [keyEdited].
      */
     private fun beforeEdit() {
+        // The underline of an offer's target is no edit of the text (#564): nothing below applies to it.
+        if (markEditing) return
+        // Any other edit ends that underline first: composing text is what the editor replaces.
+        clearTargetMark()
         if (historyAllowed && !applyingHistory && !cursorText.active) {
             if (historyBehind || expected.state?.let(::selectionHolds) == false) takeFieldSnapshot()
             history.split()
@@ -455,7 +463,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
-        session.onCommitted = { learner.onCommitted(it) }
+        session.onCommitted = { learner.onCommitted(it); noteRecentWord(it) }
         session.onUndone = { restored, learned -> learner.onUndone(restored, learned) }
         session.rejectedHere = learner::rejectedHere
         // Before the first dictionary loads, so it never offers one of them (#45).
@@ -542,6 +550,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(keysCheck)
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
+            neuralWorker.shutdownNow() // neural predictions only (#489)
             correctors.shutdown() // the saves queued so far are still written
             stylePanel?.destroy()
             quickFix?.destroy()
@@ -622,6 +631,7 @@ class LlmKeyboardService : InputMethodService() {
      * the undo history (#367) is told here: the field changed, in a way known only for some keys.
      */
     override fun sendDownUpKeyEvents(keyEventCode: Int) {
+        clearTargetMark() // the editor's own handling of the key may take composing text (#564)
         editedSinceReport = true
         pickedCursor = -1
         cursorWord = null
@@ -654,6 +664,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        clearTargetMark() // the strip offer goes, and its underline with it (#564)
         strip?.dismissList()
         toolbar?.dismissMenu()
         windowShown = false // the next show opens the keyboard again, with its entrance
@@ -922,6 +933,14 @@ class LlmKeyboardService : InputMethodService() {
         clipKey = key.takeIf { shown }
         clipEventKey = eventKey.takeIf { shown }
         toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null, clipPicture)
+        // A new copy takes the toolbar back from the neural predictions (#489).
+        if (shown && predictionsShown) {
+            predictionsShown = false
+            clearTargetMark()
+            recheckEdit = null
+            strip?.show(emptyList())
+            toolbar?.setTyping(false)
+        }
         if (shown) mainHandler.postDelayed(clipExpiry, window - (now - copiedAt))
     }
 
@@ -1195,6 +1214,9 @@ class LlmKeyboardService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         cancelLens()
+        // A restart of the field may keep the underline of an offer that is gone now (#564).
+        clearTargetMark()
+        markCursor = -1
         cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
@@ -1347,6 +1369,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        clearTargetMark() // the offer goes with the keyboard: so does its underline (#564)
         strip?.dismissList()
         toolbar?.dismissMenu()
         if (finishingInput) { takeFieldSnapshot(); logFieldText("finish") }
@@ -1402,10 +1425,12 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         cancelLens()
+        clearTargetMark() // #564
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
         learner.newField()
+        recentWords.clear() // what the sentence re-check knew of this field (#495)
         fieldWindow = null
         fieldKey = null
         // The field is gone, and its history with it (#367).
@@ -1756,6 +1781,12 @@ class LlmKeyboardService : InputMethodService() {
         // A selection the keyboard's edits did not make (a tap, the handles, a word selected, the app):
         // its next edit goes there (#381).
         val movedByOthers = expected.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // The report of an underline's own edit (#564): the cursor where it was, nothing else sent since.
+        val markEdit = markCursor
+        markCursor = -1
+        val markReport = markEdit >= 0 && !editedSinceReport && newSelStart == markEdit && newSelEnd == markEdit
+        // The cursor left the place an offer's underline was made for: the underline goes.
+        targetMark?.let { if (newSelStart != it.cursor || newSelEnd != it.cursor) clearTargetMark(if (newSelStart == newSelEnd) newSelStart else -1) }
         // A selection past the end of the text: the app changed it, even if the read due finds the same
         // text again (it wrote, then emptied the field): what is read next is where Undo stops (#381).
         if (historyAllowed && expected.changedElsewhere) historyUnsure = true
@@ -1771,10 +1802,12 @@ class LlmKeyboardService : InputMethodService() {
         val stepEnds = historyAllowed && (newSelStart != newSelEnd || movedByOthers || maybeCleared(newSelStart, newSelEnd))
         handlingReport = true
         try {
-            cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd) }
+            cursorText.during { selectionUpdated(newSelStart, newSelEnd, candidatesEnd, markReport) }
         } finally {
             handlingReport = false
         }
+        // An offer shown before the editor reported the keyboard's last edit gets its underline now (#564).
+        if (!markReport) placeTargetMark()
         if (stepEnds) readOwed = true
         // Edits made while handling it (finishing the word being typed) move no cursor: the next report is the user's.
         editedSinceReport = false
@@ -1785,12 +1818,16 @@ class LlmKeyboardService : InputMethodService() {
     private fun maybeCleared(newSelStart: Int, newSelEnd: Int): Boolean =
         historyAllowed && newSelStart == 0 && newSelEnd == 0 && history.present?.text?.isNotEmpty() == true
 
-    /** [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor. */
-    private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int) {
+    /**
+     * [onUpdateSelection]'s work: the session, Shift, the emoji chip and the swap offer follow the cursor.
+     * [markReport]: the report of an offer's underline (#564), which moved nothing.
+     */
+    private fun selectionUpdated(newSelStart: Int, newSelEnd: Int, candidatesEnd: Int, markReport: Boolean) {
         // No edit of the keyboard's own since the last report, or not where a pick at the cursor put it: the
         // user put the cursor here (a tap, a cursor handle), or the app did (#385).
         val pickedElsewhere = pickedCursor >= 0 && (newSelStart != pickedCursor || newSelEnd != pickedCursor)
-        val userMoved = (!editedSinceReport || pickedElsewhere) && !awaitingCursor
+        val userMoved = (!editedSinceReport || pickedElsewhere) && !awaitingCursor && !markReport
+        val selectionMoved = newSelStart != selStart || newSelEnd != selEnd
         selStart = newSelStart
         selEnd = newSelEnd
         selectionFresh = true
@@ -1830,9 +1867,14 @@ class LlmKeyboardService : InputMethodService() {
         if (!composing) toolbar?.showEmoji(emojiAfterSpace())
         // Or the emoticon or emoji offered for a swap (#288): the offer follows the text before the cursor.
         // And the word the cursor was put in or next to gets its candidates (#385).
-        val cursorWordChanged = !composing && noteCursorWord(userMoved, newSelStart, newSelEnd)
+        // The report of an offer's underline keeps the word the cursor was put in as it is.
+        val cursorWordChanged = !composing && !markReport && noteCursorWord(userMoved, newSelStart, newSelEnd)
         // The fix offered for the word before the last one ends with the move (#495).
-        val recheckEnded = recheckShown && session.recheckOffered == null
+        val recheckEndedOld = recheckShown && session.recheckOffered == null
+        // The user moved the cursor away: the re-check offer for the sentence before it goes, its underline with it (#564).
+        val recheckEndedNlm = !composing && userMoved && selectionMoved && recheckEdit != null
+        if (recheckEndedNlm) recheckEdit = null
+        val recheckEnded = recheckEndedOld || recheckEndedNlm
         if (!composing && (swapOffer != null || cursorWordChanged || recheckEnded)) showSuggestions("")
     }
 
@@ -2170,6 +2212,9 @@ class LlmKeyboardService : InputMethodService() {
     private fun handleKeyEvent(ev: DynamicKeyboardView.KeyEvent) = cursorText.during { handleKey(ev) }
 
     private fun handleKey(ev: DynamicKeyboardView.KeyEvent) {
+        // Any key but Shift ends the underline of a strip offer's target (#564) before it edits anything:
+        // the editor would put the key's letter in place of the underlined (composing) text.
+        if (ev.special != SpecialKey.SHIFT) clearTargetMark()
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
@@ -2419,6 +2464,7 @@ class LlmKeyboardService : InputMethodService() {
         session.autoSpace = typingPrefs.autoSpace
         emojiSuggestionsOn = typingPrefs.emojiSuggestions
         emoticonsOn = typingPrefs.emoticons
+        neuralOn = typingPrefs.neuralPredictions
         correctors.configure(strength.boldness, typingPrefs.personalSuggestions, typingPrefs.capitalizeNames)
         reloadDictionaryIfChanged()
     }
@@ -2712,10 +2758,13 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     private fun requestSuggestions(word: String) {
+        // The strip moves on: the offer it showed is gone, and the underline of its target (#564).
+        clearTargetMark()
         val generation = suggestionGeneration.incrementAndGet()
         suggestionsWord = null // the visible suggestions are for an older word until the new ones arrive
         val cursorWordWasShown = cursorWordShown
         cursorWordShown = false
+        predictionsShown = false
         val s = strip ?: return
         val offer = swapOfferFor(word)
         noteSwapOffer(offer)
@@ -2745,7 +2794,12 @@ class LlmKeyboardService : InputMethodService() {
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
             recheck != null -> renderRecheckOffer(recheck.first, recheck.second)
-            corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
+            corrector == null || word.isEmpty() -> {
+                s.show(emptyList())
+                loggedStrip = null
+                // The next word (#489), never over a panel.
+                if (corrector != null && neuralOn && !panelOpen && !emojiOpen && !clipOpen && !artOpen) showPredictions(corrector, generation)
+            }
             else -> {
                 // Read the editor on the main thread.
                 val context = session.contextWord()
@@ -2755,6 +2809,9 @@ class LlmKeyboardService : InputMethodService() {
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
+                // The text before the word, for the neural model's order of the strip (#489).
+                val neuralBefore = if (neuralOn) textBeforeWord(word) else null
+                val learning = session.learningEnabled
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
                     val result = corrector.correct(checked, context, touches)
@@ -2766,6 +2823,15 @@ class LlmKeyboardService : InputMethodService() {
                         ?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
+                    }
+                    // The neural order follows on its own thread: the strip never waits for it.
+                    if (neuralBefore != null) neuralWorker.executeOrDrop {
+                        if (suggestionGeneration.get() != generation) return@executeOrDrop
+                        val ranked = neuralRerank(lang, corrector, neuralBefore, result, learning)?.takeIf { it != result }
+                            ?: return@executeOrDrop
+                        mainHandler.post {
+                            if (suggestionGeneration.get() == generation) renderSuggestions(word, ranked, emoji, phrase)
+                        }
                     }
                 }
             }
@@ -2870,6 +2936,315 @@ class LlmKeyboardService : InputMethodService() {
         )
     }
 
+    // ------------------------------------------------------------------ neural predictions (#489, #495)
+
+    /** The user's switch (Settings > Autocorrect > Neural predictions), read with the other typing settings. */
+    private var neuralOn = false
+
+    /**
+     * The neural model's thread: slower than the corrector, so the strip shows the corrector's
+     * answer first and the model's order when it is ready. Every use of a model runs here.
+     */
+    private val neuralWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "neural") }
+
+    /** Neural models per language, read on [neuralWorker] on first use; empty: that language has none. */
+    private val neural = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<NeuralSuggestions>>()
+
+    private fun neuralFor(lang: String): NeuralSuggestions? = neural.getOrPut(lang) {
+        val model = try {
+            BuiltInLanguages.source(assets, lang).openNeuralModel()?.use { NeuralModel.read(it) }
+        } catch (e: java.io.IOException) {
+            android.util.Log.w(TAG, "cannot read the neural model of $lang", e)
+            null
+        }
+        java.util.Optional.ofNullable(model?.let { NeuralSuggestions(NeuralPredictor(it)) })
+    }.orElse(null)
+
+    /** The words the model may put on the strip: known to the corrector, none of the Never suggest words. */
+    private fun neuralAccepts(corrector: Corrector): (String) -> Boolean = { w -> corrector.isKnown(w) && w !in corrector.blocked }
+
+    /** The personal layer reads what the corrector uses of the user's words (nothing when that is off). */
+    private fun usePersonal(nlm: NeuralSuggestions, corrector: Corrector) {
+        nlm.personal.update(corrector.personal.takeIf { corrector.usePersonal })
+    }
+
+    /** The text before [word], the word being typed, read from the editor; null when it cannot be told. */
+    private fun textBeforeWord(word: String): String? {
+        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS + word.length, 0)?.toString() ?: return null
+        return if (before.endsWith(word)) before.dropLast(word.length) else null
+    }
+
+    /**
+     * On [neuralWorker]: [result]'s alternatives in the neural model's order, with its completions
+     * (#489); null when [lang] has no model or it failed. What Space commits never changes.
+     */
+    private fun neuralRerank(lang: String, corrector: Corrector, before: String, result: Corrector.Result, learning: Boolean): Corrector.Result? {
+        val nlm = neuralFor(lang) ?: return null
+        return try {
+            usePersonal(nlm, corrector)
+            if (!learning) nlm.personal.noteMessage(emptyList())
+            nlm.rerank(before, result, neuralAccepts(corrector))
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "neural order failed", e)
+            null
+        }
+    }
+
+    /** The words put in lately, as the journal has them, for the sentence re-check (#495); memory only. */
+    private val recentWords = ArrayDeque<CommittedWord>()
+
+    private fun noteRecentWord(word: CommittedWord) {
+        recentWords.addLast(word)
+        while (recentWords.size > RECENT_WORDS) recentWords.removeFirst()
+    }
+
+    /**
+     * The sentence [before] just finished, for the re-check: [tail] is the text from its first word to
+     * the cursor, [words] its words where they are in [tail], [typed] what was typed for each (from the
+     * journal, or the word itself), [picked] those the user chose from the strip, [previous] the word
+     * before the sentence.
+     */
+    private class FinishedSentence(
+        val tail: String,
+        val words: List<MatchResult>,
+        val typed: List<String>,
+        val picked: List<Boolean>,
+    )
+
+    private fun finishedSentence(before: String): FinishedSentence? {
+        var end = before.length
+        while (end > 0 && (before[end - 1].isWhitespace() || before[end - 1] in SENTENCE_MARKS)) end--
+        if (end == 0) return null
+        val body = before.substring(0, end)
+        val start = body.length - NeuralText.currentSentence(body).length
+        val tail = before.substring(start)
+        val words = WORD_IN_TEXT.findAll(tail).toList()
+        if (words.size < 2 || words.size > MAX_RECHECK_WORDS) return null
+        val typed = ArrayList<String>(words.size)
+        val picked = ArrayList<Boolean>(words.size)
+        var j = recentWords.size - 1
+        for (i in words.indices.reversed()) {
+            val entry = recentWords.getOrNull(j)
+            if (entry != null && entry.committed == words[i].value && ' ' !in entry.typed) {
+                typed += entry.typed
+                picked += entry.picked
+                j--
+            } else {
+                typed += words[i].value
+                picked += false
+            }
+        }
+        return FinishedSentence(tail, words, typed.reversed(), picked.reversed())
+    }
+
+    /**
+     * The re-check's offer (#495): [word] for one of the sentence's, which turns [oldTail], before the
+     * cursor, into [newTail]; [range] is where that word is in [oldTail], underlined while offered (#564).
+     */
+    private class RecheckEdit(val word: String, val oldTail: String, val newTail: String, val range: IntRange) {
+        /** The word to replace, counted from the cursor, for its underline. */
+        val target get() = MarkWanted(range.first - oldTail.length, range.last + 1 - oldTail.length, oldTail)
+    }
+
+    /** On [neuralWorker]: the re-check of [s], or null when it offers nothing. */
+    private fun recheckOffer(nlm: NeuralSuggestions, corrector: Corrector, s: FinishedSentence): RecheckEdit? {
+        val checked = s.words.indices.map { i ->
+            val previous = if (i == 0) com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START else s.words[i - 1].value
+            val result = corrector.correct(s.typed[i], previous)
+            val c = NeuralSuggestions.checked(corrector, s.typed[i], previous, result, committed = s.words[i].value)
+            if (s.picked[i]) c.copy(options = emptyList()) else c
+        }
+        val offer = nlm.recheck(checked) ?: return null
+        val range = s.words[offer.index].range
+        return RecheckEdit(offer.to, s.tail, s.tail.replaceRange(range, offer.to), range)
+    }
+
+    /** The re-check offer the strip shows, if any. */
+    private var recheckEdit: RecheckEdit? = null
+
+    /** The strip shows neural predictions ([renderPredictions]) until the next suggestions replace them. */
+    private var predictionsShown = false
+
+    /**
+     * No word is being typed: the neural model's next words (#489), and at the end of a sentence the
+     * re-check's offer (#495), worked out on [neuralWorker]. Only where a word may start: after a
+     * space, at the start of the field or a line, or where a space is due after a comma.
+     */
+    private fun showPredictions(corrector: Corrector, generation: Int) {
+        recheckEdit = null
+        val before = connection?.getTextBeforeCursor(NEURAL_CONTEXT_CHARS, 0)?.toString() ?: return
+        val last = before.lastOrNull()
+        if (last != null && !last.isWhitespace() && !session.spacePending) return
+        val lang = currentLangCode()
+        val learning = session.learningEnabled
+        val sentence = if (NeuralText.endsSentence(before) && before.isNotBlank()) finishedSentence(before) else null
+        val upper = dyn.capsLocked
+        val capital = dyn.shiftOn
+        neuralWorker.executeOrDrop {
+            if (suggestionGeneration.get() != generation) return@executeOrDrop
+            val nlm = neuralFor(lang) ?: return@executeOrDrop
+            val started = System.nanoTime()
+            val (words, offer) = try {
+                usePersonal(nlm, corrector)
+                val next = nlm.nextWords(before, PREDICTIONS, learning, neuralAccepts(corrector))
+                next to sentence?.let { recheckOffer(nlm, corrector, it) }
+            } catch (e: RuntimeException) {
+                android.util.Log.w(TAG, "neural predictions failed", e)
+                return@executeOrDrop
+            }
+            val ms = (System.nanoTime() - started) / 1_000_000
+            val cased = words.map { w ->
+                when {
+                    upper -> w.uppercase()
+                    capital -> w.replaceFirstChar { it.titlecase() }
+                    else -> w
+                }
+            }
+            mainHandler.post {
+                if (suggestionGeneration.get() == generation && session.currentWord.isEmpty()) renderPredictions(cased, offer, ms)
+            }
+        }
+    }
+
+    /** Predictions in the strip: the best in the middle; a re-check offer, if any, on the left. */
+    private fun renderPredictions(words: List<String>, offer: RecheckEdit?, ms: Long) {
+        val s = strip ?: return
+        if (words.isEmpty() && offer == null) return
+        // A copy just made stays on offer in the toolbar: the predictions wait for the next word.
+        if (toolbar?.clipShown == true) return
+        val empty = SuggestionStripView.Item("", "")
+        val items = words.map { SuggestionStripView.Item(it, prediction = true) }
+        // The offer shows the word it puts in; tapping it changes the earlier word, checked again then.
+        val fix = offer?.let { SuggestionStripView.Item(it.word, label = "\u21BA ${it.word}", highlighted = true, recheck = true) }
+        recheckEdit = offer
+        val left = fix ?: items.getOrNull(1) ?: empty
+        val middle = items.getOrNull(0) ?: empty
+        val right = (if (fix != null) items.getOrNull(1) else items.getOrNull(2)) ?: empty
+        val ranked = listOfNotNull(fix) + items
+        s.show(listOf(left, middle, right), ranked)
+        // The word the offer would replace is underlined in the message while it is offered (#564).
+        offerTarget(offer?.target)
+        toolbar?.setTyping(true)
+        predictionsShown = true
+        suggestionsWord = ""
+        loggedStrip = null
+        DebugLog.event("nlm_predict", "shown" to items.size, "offer" to (fix != null), "ms" to ms, "lang" to currentLangCode())
+    }
+
+    /** A tapped prediction goes in as a whole word, with the space after it; typing learns it as a pick. */
+    private fun pickPrediction(item: SuggestionStripView.Item) {
+        val ic = connection ?: return
+        lastSpaceAt = 0L
+        clearTargetMark()
+        recheckEdit = null
+        val id = session.takeWordId()
+        // Word-free: only the word's length and number.
+        DebugLog.event("nlm_pick", "len" to item.text.length, "n" to id, "lang" to currentLangCode())
+        sessionEdit(ic) { session.pickPrediction(item.text, id) }
+    }
+
+    /**
+     * A tapped re-check offer (#495) changes the word in the sentence just finished, if the text before
+     * the cursor is still what it was worked out for; otherwise nothing changes.
+     */
+    private fun pickRecheck(item: SuggestionStripView.Item) {
+        val ic = connection ?: return
+        val edit = recheckEdit?.takeIf { it.word == item.text } ?: return
+        recheckEdit = null
+        // Its underline goes before the word is replaced: the editor keeps composing text out of deletes (#564).
+        clearTargetMark()
+        lastSpaceAt = 0L
+        var done = false
+        sessionEdit(ic) { done = session.replaceBefore(edit.oldTail, edit.newTail) }
+        DebugLog.event("nlm_recheck", "applied" to done, "lang" to currentLangCode())
+        if (!done) showSuggestions(session.currentWord)
+    }
+
+    // ------------------------------------------------------------------ an offer's target underlined (#564)
+
+    /**
+     * Text a strip offer would replace, apart from the word being typed (that one is the editor's
+     * composing text already): [from] to [to], counted from the cursor, and [before], when not null,
+     * the text right before the cursor that the offer was worked out for.
+     */
+    private class MarkWanted(val from: Int, val to: Int, val before: String?)
+
+    /** The underline in the editor: [start] to [end] marked as composing text, the cursor at [cursor]. */
+    private class TargetMark(val start: Int, val end: Int, val cursor: Int)
+
+    /** What the strip's offer would replace, underlined once the cursor is known ([placeTargetMark]). */
+    private var markWanted: MarkWanted? = null
+
+    /** The underline the editor shows now; null for none. */
+    private var targetMark: TargetMark? = null
+
+    /** The underline's own edits are being sent: they change no text, and [beforeEdit] leaves them alone. */
+    private var markEditing = false
+
+    /**
+     * Where the cursor was when the underline was last put or taken away, with no report since; -1 for
+     * none. A report of that place is the underline's own: nothing moved ([onUpdateSelection]).
+     */
+    private var markCursor = -1
+
+    /** The strip shows an offer for [wanted] now (null: for nothing apart from the word being typed). */
+    private fun offerTarget(wanted: MarkWanted?) {
+        clearTargetMark()
+        markWanted = wanted
+        placeTargetMark()
+    }
+
+    /**
+     * Marks [markWanted] as the editor's composing text, which editors underline: Android's own keyboard
+     * marks a word it offers fixes for so. Only where that is safe:
+     * - no word is being typed, and the editor holds no composing text, as [ExpectedField] knows: an
+     *   editor that kept composing text against the keyboard ([composingNotOurs]) may keep this too;
+     * - the cursor is where the last report put it, nothing sent since, and the text before it is still
+     *   what the offer was worked out for.
+     * The editor puts typed text in place of composing text, so the underline ends before any edit
+     * ([beforeEdit], [handleKey], [sendDownUpKeyEvents]): the next letter never replaces the marked
+     * word. An editor that refuses it, or shows no underline, changes nothing else.
+     */
+    private fun placeTargetMark() {
+        val wanted = markWanted ?: return
+        if (targetMark != null || session.currentWord.isNotEmpty() || composingNotOurs) return
+        if (!selectionFresh || selStart < 0 || selStart != selEnd) return
+        if (expected.state == null || !expected.composingKnownNow || expected.composing != null) return
+        val start = selStart + wanted.from
+        val end = selStart + wanted.to
+        if (start < 0 || end <= start) return
+        val ic = connection ?: return
+        val reported = reportedCursor(ic)
+        if (reported != null && reported != selStart) return
+        if (wanted.before != null && ic.getTextBeforeCursor(wanted.before.length, 0)?.toString() != wanted.before) return
+        markEditing = true
+        try {
+            if (ic.setComposingRegion(start, end)) {
+                targetMark = TargetMark(start, end, selStart)
+                markCursor = selStart
+            }
+        } finally {
+            markEditing = false
+        }
+    }
+
+    /**
+     * The underline goes, with the offer it was for: the marked text stays as it is, none of it composing.
+     * [cursor]: where the cursor is, so the editor's report of this is not taken for a move.
+     */
+    private fun clearTargetMark(cursor: Int = targetMark?.cursor ?: -1) {
+        markWanted = null
+        if (targetMark == null) return
+        targetMark = null
+        markEditing = true
+        try {
+            connection?.finishComposingText()
+        } finally {
+            markEditing = false
+        }
+        markCursor = cursor
+    }
+
     // ------------------------------------------------------------------ the word at the cursor (#385)
 
     /** Candidates for [found], the word the cursor was put in: checked off the main thread, as a typed word is. */
@@ -2908,6 +3283,8 @@ class LlmKeyboardService : InputMethodService() {
         toolbar?.showEmoji(null)
         val extra = offer.extra.map { SuggestionStripView.Item(it, atCursor = true) }
         s.show(items, listOf(items[1], items[0], items[2]) + extra)
+        // The word a pick would replace is underlined in the message while its candidates show (#564).
+        offerTarget(MarkWanted(-found.before, found.after, null))
         toolbar?.setTyping(true)
         suggestionsWord = ""
         cursorWordShown = true
@@ -2932,6 +3309,8 @@ class LlmKeyboardService : InputMethodService() {
         val found = cursorWord ?: return
         val ic = connection ?: return
         cursorWord = null
+        // The word's underline goes first: the editor keeps composing text out of deletes (#564).
+        clearTargetMark()
         // Read live: text selected since the last selection report means no word at the cursor now.
         val now = findCursorWord(live = true)
         if (now?.word != found.word || now.before != found.before) {
@@ -2977,6 +3356,8 @@ class LlmKeyboardService : InputMethodService() {
         val typed = session.currentWord
         // A tap on suggestions computed for an older word would replace letters typed since.
         if (suggestionsWord != typed) return
+        if (item.prediction) return pickPrediction(item)
+        if (item.recheck) return pickRecheck(item)
         if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
         if (item.fixes != null) return pickRecheck()
@@ -3704,6 +4085,8 @@ class LlmKeyboardService : InputMethodService() {
      * does the closing, as Android's own Back does.
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // A hardware keyboard's key that types or moves the cursor ends a strip offer's underline too (#564).
+        if (event.isPrintingKey || keyCode in HARD_EDIT_KEYS) clearTargetMark()
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
             val menu = when {
                 toolbar?.menuShowing == true -> BackCloses.UNDO_MENU
@@ -3978,6 +4361,25 @@ class LlmKeyboardService : InputMethodService() {
 
     companion object {
         private const val TAG = "LlmKeyboardService"
+        /** How much text before the cursor the neural model reads (#489): it uses the last sentence of it. */
+        private const val NEURAL_CONTEXT_CHARS = 300
+        /** How many words put in lately are kept for the sentence re-check (#495). */
+        private const val RECENT_WORDS = 40
+        /** Next words on the strip when no word is being typed. */
+        private const val PREDICTIONS = 3
+        /** A longer sentence is not re-checked: too slow for the strip. */
+        private const val MAX_RECHECK_WORDS = 20
+        /** The marks that end a sentence, for the re-check. */
+        private const val SENTENCE_MARKS = ".!?\u2026"
+        /** Hardware keys apart from the printing ones that edit or move the cursor: they end an offer's underline (#564). */
+        private val HARD_EDIT_KEYS = setOf(
+            KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+        )
+        /** A word in the text, with an apostrophe inside it ("don't"). */
+        private val WORD_IN_TEXT = Regex("\\p{L}+(?:['\u2019]\\p{L}+)*")
         /** A key handled this slowly holds up the next touch noticeably (debug mode logs it). */
         private const val SLOW_KEY_MS = 50L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */

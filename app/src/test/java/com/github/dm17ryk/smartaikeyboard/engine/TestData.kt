@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import com.github.dm17ryk.smartaikeyboard.engine.nlm.NeuralModel
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.layout.LetterCase
@@ -114,6 +115,17 @@ object TestData {
     }
 
     fun geometry(lang: String): KeyGeometry = KeyGeometry(letterRows(lang), shiftKey(lang))
+
+    /** Where the debug build's neural models are (#489): only debug builds bundle them for now. */
+    val neuralAssetsDir: File = File(moduleDir, "src/debug/assets")
+
+    private val neuralModels = HashMap<String, NeuralModel>()
+
+    /** The debug build's neural model of [lang], read as the app reads it; fails when there is none. */
+    fun neuralModel(lang: String): NeuralModel = neuralModels.getOrPut(lang) {
+        val source = AssetSource(lang, list = { File(neuralAssetsDir, it).list() }, openAsset = { File(neuralAssetsDir, it).inputStream() })
+        source.openNeuralModel()?.use { NeuralModel.read(it) } ?: error("no neural model for '$lang'")
+    }
 
     fun bigrams(lang: String): BigramModel = bigramModels.getOrPut(lang) {
         required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon(lang)) }
