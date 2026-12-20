@@ -16,7 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BalanceWheel
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BrushedFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CompassRose
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.HourMarks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Knurl
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Pave
@@ -32,6 +34,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLayer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Dome
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Drops
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Dust
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FaceScanlines
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Facets
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
@@ -48,6 +51,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.MarkPlace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.PressHatch
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins112
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SparkEdge
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Webbing
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -65,7 +69,7 @@ import java.time.Duration
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
  * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
  * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, for #482 and #484 `engine_craft.png`, for
- * #613 `engine_beauty.png`, and for #612 `engine_atelier.png`.
+ * #613 `engine_beauty.png`, for #612 `engine_atelier.png`, for #607 `engine_cockpit.png`, and for #609 `engine_field.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -377,6 +381,66 @@ class SkinEngineScreenshotTest {
         row(sheet, "RULE MARKS", flat.copy(effects = KeyEffects(decor = listOf(
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.RULE), ink = gold, sizeDp = 40f, place = MarkPlace.FLANKS),
         ))))
+    }
+
+    /**
+     * The cockpit pieces (#607): brushed metal on the face, a compass rose under the Enter's legend, and the
+     * burl and teak decks, in `keyboard/skins/engine_cockpit.png`.
+     */
+    @Test
+    fun cockpit() = sheet("keyboard/skins/engine_cockpit.png") { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val density = sheet.resources.displayMetrics.density
+        row(sheet, "BRUSHED FACE + COMPASS ROSE", flat.copy(effects = KeyEffects(caps = listOf(
+            BrushedFace(0x46FFFFFF, 0x40000000, roles = KeyRole.ALL - KeyRole.ENTER),
+            CompassRose(light = 0x60FFFFFF, dark = 0x50000000, ring = 0x60000000, roles = setOf(KeyRole.ENTER)),
+        ))))
+        val decks = listOf(
+            "BURL" to DeckLook(0xFF46200C.toInt(), 0xFF2C1206.toInt(), DeckTexture.BURL, ink = 0xFFB0703C.toInt(), scaleDp = 9f, amount = 1f, seed = 607),
+            "TEAK" to DeckLook(0xFF96603A.toInt(), 0xFF8A5832.toInt(), DeckTexture.TEAK, ink = 0xFF22140A.toInt(), scaleDp = 14.5f, amount = 1f, seed = 607),
+        )
+        for ((name, look) in decks) {
+            sheet.addView(TextView(sheet.context).apply {
+                text = name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(16, 8, 16, 8)
+                background = DeckDrawable(look, density)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, (96 * density).toInt()))
+        }
+    }
+
+    /**
+     * The field pieces (#609): sand settled on the face, webbing straps under a row of keys, and the woven,
+     * scuffed and mossy decks, in `keyboard/skins/engine_field.png`.
+     */
+    @Test
+    fun field() = sheet("keyboard/skins/engine_field.png") { sheet ->
+        val density = sheet.resources.displayMetrics.density
+        row(sheet, "DUST", base.copy(effects = KeyEffects(caps = listOf(
+            Dust(0xC8D2B888.toInt(), 0xE6E2CCA0.toInt(), from = 0.3f, grains = 60, roles = KeyRole.ALL - KeyRole.ENTER),
+        ))))
+        val straps = row(sheet, "WEBBING STRAPS", base)
+        straps.setPadding(8, (10 * density).toInt(), 8, (10 * density).toInt())
+        straps.background = DeckDrawable(DeckLook(0xFF222614.toInt()), density).withBed(
+            KeyBed(light = 0xBE000000.toInt(), blurDp = 1.9f, top = 0.1f, belowDp = 1.9f,
+                straps = Webbing(light = 0xFF9C9A68.toInt(), dark = 0xFF545632.toInt(), thread = 0xFF3A3A20.toInt())),
+            straps, density, base.cornerRatio,
+        )
+        val decks = listOf(
+            "WEAVE" to DeckLook(0xFF222614.toInt(), texture = DeckTexture.WEAVE, ink = 0xFF424628.toInt(), scaleDp = 19f, amount = 1f, seed = 609),
+            "SCUFFS" to DeckLook(0xFFAA9064.toInt(), texture = DeckTexture.SCUFFS, ink = 0xFFD6C092.toInt(), scaleDp = 19f, amount = 1f, seed = 609),
+            "MOSS" to DeckLook(0xFF383E20.toInt(), texture = DeckTexture.MOSS, ink = 0xFF543C1E.toInt(), scaleDp = 1f, amount = 1f, seed = 609),
+        )
+        for ((name, look) in decks) {
+            sheet.addView(TextView(sheet.context).apply {
+                text = name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(16, 8, 16, 8)
+                background = DeckDrawable(look, density)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, (96 * density).toInt()))
+        }
     }
 
     private fun sheet(image: String, settleMs: Long = 0L, fill: (LinearLayout) -> Unit) {

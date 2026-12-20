@@ -547,6 +547,15 @@
     <string name="skin_velvet">Красный бархат</string>
     <string name="skin_satin">Чёрный атлас</string>
     <string name="skin_ice">Лёд</string>
+    <string name="skin_gunmetal_cockpit">Кабина, тёмный металл</string>
+    <string name="skin_navy_gold">Тёмно-синий и золото</string>
+    <string name="skin_burl_wood">Капокорень</string>
+    <string name="skin_yacht_teak">Штурвал яхты</string>
+    <string name="skin_space_station">Космическая станция</string>
+    <string name="skin_field_moss">Кейс во мху</string>
+    <string name="skin_plate_carrier">Плитоноска</string>
+    <string name="skin_night_rain">Ночной дождь</string>
+    <string name="skin_desert_case">Песчаный кейс</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>

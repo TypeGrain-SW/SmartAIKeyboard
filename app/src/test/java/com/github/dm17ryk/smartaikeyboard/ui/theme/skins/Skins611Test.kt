@@ -15,10 +15,11 @@ import org.junit.Test
 class Skins611Test {
 
     @Test
-    fun `the gem skins are together in the gallery, just before the retro skins`() {
+    fun `the gem skins are together in the gallery, just after the atelier skins and before the retro skins`() {
         val group = Skins611.ALL + Skins610.ALL
         val at = Skins.ALL.indexOf(Skins611.ALL.first())
         assertEquals(group, Skins.ALL.subList(at, at + group.size))
+        assertEquals(Skins612.ALL.last(), Skins.ALL[at - 1])
         for (skin in Skins611.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 

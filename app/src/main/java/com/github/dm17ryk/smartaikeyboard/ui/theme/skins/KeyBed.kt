@@ -33,6 +33,8 @@ import kotlin.math.min
  *
  * [stem] (0 for none) stands each key on a short metal stem of that color (#613), [stemDp] wide, showing
  * [stemBelowDp] under the face, on a round foot with its shadow; a wide key (the space bar) stands on two.
+ *
+ * [straps] (null for none) runs webbing across the deck between the rows, under everything else here (#609).
  */
 data class KeyBed(
     val light: Int = 0,
@@ -51,6 +53,7 @@ data class KeyBed(
     val stemBelowDp: Float = 2f,
     /** How far right of the key the light is moved (#610): a hard printed shadow cast to one side. */
     val shiftDp: Float = 0f,
+    val straps: Webbing? = null,
 )
 
 /**
@@ -158,6 +161,7 @@ class KeyBedDrawable(
         }
         val hot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bed.core; maskFilter = blur(bed.blurDp) }
         val box = RectF()
+        bed.straps?.let { WebbingStraps.draw(c, where, caps.size, w, it, density) }
         caps.forEachIndexed { i, cap ->
             box.set(where[4 * i], where[4 * i + 1], where[4 * i + 2], where[4 * i + 3])
             // A halo of the key's own, under everything else here (#478).

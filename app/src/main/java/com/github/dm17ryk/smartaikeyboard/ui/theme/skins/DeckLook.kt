@@ -357,6 +357,31 @@ enum class DeckTexture {
     /** Frost ferns of [DeckLook.ink] growing in from the corners and the bottom, about [DeckLook.scaleDp] long (#610). */
     FROST {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.frost(px, w, h, look, scalePx)
+    },
+
+    /** Burl wood: a swirling figure of wavy rings in [DeckLook.ink], its blotches [DeckLook.scaleDp] across, with dark knots (#607). */
+    BURL {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = CockpitDecks.burl(px, w, h, look, scalePx)
+    },
+
+    /** A teak deck: planks [DeckLook.scaleDp] wide down the deck, laid end to end, caulked in [DeckLook.ink] (#607). */
+    TEAK {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = CockpitDecks.teak(px, w, h, look, scalePx)
+    },
+
+    /** Woven nylon: a fine plain weave with cloudy wear [DeckLook.scaleDp] across toward [DeckLook.ink] (#609). */
+    WEAVE {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = FieldDecks.weave(px, w, h, look, scalePx)
+    },
+
+    /** A scuffed moulded case: mottling [DeckLook.scaleDp] across toward [DeckLook.ink] and short scratches (#609). */
+    SCUFFS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = FieldDecks.scuffs(px, w, h, look, scalePx)
+    },
+
+    /** Moss cushions with pine twigs (their bark [DeckLook.ink]) in the deck's corners, [DeckLook.scaleDp] their size (#609). */
+    MOSS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = FieldDecks.moss(px, w, h, look, scalePx)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

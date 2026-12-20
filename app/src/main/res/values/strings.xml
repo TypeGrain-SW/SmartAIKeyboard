@@ -647,6 +647,15 @@
     <string name="skin_velvet">Red velvet</string>
     <string name="skin_satin">Black satin</string>
     <string name="skin_ice">Ice</string>
+    <string name="skin_gunmetal_cockpit">Gunmetal cockpit</string>
+    <string name="skin_navy_gold">Navy and gold</string>
+    <string name="skin_burl_wood">Burl wood</string>
+    <string name="skin_yacht_teak">Yacht helm</string>
+    <string name="skin_space_station">Space station</string>
+    <string name="skin_field_moss">Moss case</string>
+    <string name="skin_plate_carrier">Plate carrier</string>
+    <string name="skin_night_rain">Night rain</string>
+    <string name="skin_desert_case">Desert case</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
