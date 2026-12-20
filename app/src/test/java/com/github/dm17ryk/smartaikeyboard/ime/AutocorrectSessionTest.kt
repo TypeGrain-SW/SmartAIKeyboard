@@ -868,13 +868,14 @@ class AutocorrectSessionTest {
         assertEquals(start, AutocorrectSession.previousWordOf("Да.", atFieldStart = true))
     }
 
-    /** A session with the abbreviations on, or off, its editor holding [before] already. */
+    /** A session with the abbreviations on, or off, its editor holding [before] already, with the user's [personal] model. */
     private fun abbreviationSession(
         lang: String,
         before: String,
         abbreviations: Boolean = true,
+        personal: com.github.dm17ryk.smartaikeyboard.engine.PersonalModel? = null,
     ): Pair<FakeEditor, AutocorrectSession> {
-        val corrector = TestData.corrector(lang, withAbbreviations = abbreviations)
+        val corrector = TestData.corrector(lang, withAbbreviations = abbreviations).also { it.personal = personal }
         val editor = FakeEditor().apply { commit(before) }
         return editor to AutocorrectSession(editor) { corrector }
     }
@@ -937,6 +938,19 @@ class AutocorrectSessionTest {
         laterSession.onLetter("n", autoCapital = true)
         laterSession.onSpace()
         assertEquals("UN ", later.toString())
+    }
+
+    @Test
+    fun `after a learned fix a short abbreviation does not replace a word mid-sentence (#615)`() {
+        // One fix of "тв" to "ты" by hand: the corrector picks "ты" after "что" but holds it back (#498).
+        fun learned() = com.github.dm17ryk.smartaikeyboard.engine.PersonalModel("ru").apply { learnFix("тв", "ты") }
+        val (editor, session) = abbreviationSession("ru", "Я знаю, что ", personal = learned())
+        typeInto(session, "тв ")
+        assertEquals("Я знаю, что тв ", editor.toString())
+        // Typed in capitals, it is the abbreviation.
+        val (caps, capsSession) = abbreviationSession("ru", "Я знаю, что ", personal = learned())
+        typeInto(capsSession, "ТВ ")
+        assertEquals("Я знаю, что ТВ ", caps.toString())
     }
 
     @Test
