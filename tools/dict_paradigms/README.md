@@ -61,7 +61,16 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   surnames, place names and abbreviations (`assets/names` has its own list); a known misspelling
   of `assets/misspell/<lang>.txt`.
 - "ё": a form is written with "е", as the subtitles write it, and with "ё" as well ("замерзни"
-  and "замёрзни"), so that it is known however it is typed.
+  and "замёрзни"), so that it is known however it is typed. The keyboard compares letters as typed,
+  so this holds for a form the list has under the other spelling too: "гололёд" is added next to the
+  corpus's "гололед" (#614). Only a spelling the list lacks exactly is added.
+- `exclude/<lang>.txt`: forms never added, one per line. They are the forms that made the corrector
+  worse when added (#614): a rare word that took away a fix to a much more common word one or two
+  edits away ("фалы" for "файлы"), or took a valid word the list lacks ("плантаторов" became
+  "плагиаторов"). They are found by running the corrector (TestData.correctorWithout) on the
+  dictionary with and without the generated forms, over every added form (the fix it used to make)
+  and over the valid words near them; a form of a lexeme the list shows 2000 times or more stays.
+  Run that sweep again after a large addition.
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",

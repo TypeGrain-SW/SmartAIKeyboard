@@ -91,6 +91,10 @@ MIN_SEEN_SHARE = 0.05
 # an adjective too, plural of a noun), not only those expected MIN_EST times (#595). The "наи-", "по-"
 # and superlative forms ("наифутуристичнейший") are left out: nobody types them.
 SEED_ALL_FORMS = 'all'
+# Whether the "ё" (or "е") spelling of a form the list has in the other spelling is added (#614), for a
+# seeded lexeme. For every lexeme it added about a thousand forms and cost the keyboard 1.2 points of
+# the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
+YO_COMPLETION = True
 RARE_GROUP = re.compile('наи|Supr|Cmp2')
 
 
@@ -326,6 +330,10 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     m = BACKENDS[lang]()
     corpus, _ = read_dict(dict_path)
     known = {m.fold(w) for w in corpus}
+    exact = set(corpus)
+    # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a
+    # form left out would block the same fix.
+    excluded = {m.fold(w) for w, _ in read_pairs(os.path.join(HERE, 'exclude', f'{lang}.txt'))}
     misspelt = {m.fold(w) for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
     lexemes = {}
 
@@ -446,7 +454,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
             print(f'EXPLAIN {lx.parse.normal_form} ({m.lexeme_pos(lx.parse)}): seen {dict(lx.seen)}, '
                   f'size {total:.1f}, extra {lx.extra_mass:.1f}, groups {sorted(map(str, groups))}', file=sys.stderr)
         for form, slots in lx.slots.items():
-            if form in known or form in misspelt:
+            if form in misspelt or (form in known and not (YO_COMPLETION and lx.seeded)):
                 continue
             spellings = {f for f, _, ok, g in lx.forms if ok and g in groups and m.fold(f) == form}
             est = total * sum(pos_share.get(s, 0.0) for s in slots)
@@ -454,20 +462,28 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
                 print(f'EXPLAIN   {form}: slots {sorted(slots)}, expected {est:.1f}, addable {bool(spellings)}', file=sys.stderr)
             if not spellings or (est < min_est and not lx.all_forms):
                 continue
+            # A form the list has under its "е" spelling is known by that spelling only: the keyboard
+            # compares letters as typed, so its "ё" spelling is added too (#614), and the other way
+            # round. What the list has exactly is never added.
+            spelt = {form} | {s for s in spellings if 'ё' in s}
+            if form in known:
+                spelt -= exact
             count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(est)))
-            for w in {form} | {s for s in spellings if 'ё' in s}:
-                out[w] = max(out.get(w, 0), count)
+            for w in spelt:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
     # A seeded participle: every form of its paradigm, sized like the forms of a qualitative adjective.
     adjective_shares = shares_of_kind('ADJF,Qual')
     for forms, size in participle_seeds.values():
         for form, slot, addable in forms:
-            if not addable or m.fold(form) in known or m.fold(form) in misspelt:
+            if not addable or m.fold(form) in misspelt:
                 continue
             count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size * adjective_shares.get(slot, 0.0))))
-            for w in {m.fold(form), form}:
-                out[w] = max(out.get(w, 0), count)
+            for w in {m.fold(form), form} - exact:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
     for word, size in seed_words.items():
-        if m.fold(word) not in known:
+        if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '

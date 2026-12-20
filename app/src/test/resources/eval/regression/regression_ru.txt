@@ -52,6 +52,9 @@ ru-hole-4 | - | гиыку | fix | гифку | pass | #595
 ru-hole-5 | - | обглвленнуй | fix | обновленную | gap | #595, the form is a candidate now, but "обновленный" (a corpus word) outscores it: scoring, not the dictionary
 ru-hole-6 | - | ыутуристично | fix | футуристично | pass | #595
 ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the colloquial а spelling of an adjective the list has with о
+ru-hole-8 | скачать | фалы | fix | файлы | pass | #614, a rare generated word must not take a common fix
+ru-hole-9 | прикрепить | фалы | fix | файлы | pass | #614, the same after another word
+ru-keep-7 | - | плантаторов | keep | - | pass | #614, a valid word two edits from a generated form stays
 # --- known gaps, each with its issue
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
