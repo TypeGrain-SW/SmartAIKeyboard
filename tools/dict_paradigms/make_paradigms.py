@@ -331,7 +331,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     corpus, _ = read_dict(dict_path)
     known = {m.fold(w) for w in corpus}
     exact = set(corpus)
-    excluded = {w for w, _ in read_pairs(os.path.join(HERE, 'exclude', f'{lang}.txt'))}
+    # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a
+    # form left out would block the same fix.
+    excluded = {m.fold(w) for w, _ in read_pairs(os.path.join(HERE, 'exclude', f'{lang}.txt'))}
     misspelt = {m.fold(w) for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
     lexemes = {}
 
@@ -467,8 +469,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
             if form in known:
                 spelt -= exact
             count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(est)))
-            for w in spelt - excluded:
-                out[w] = max(out.get(w, 0), count)
+            for w in spelt:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
     # A seeded participle: every form of its paradigm, sized like the forms of a qualitative adjective.
     adjective_shares = shares_of_kind('ADJF,Qual')
     for forms, size in participle_seeds.values():
@@ -476,10 +479,11 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
             if not addable or m.fold(form) in misspelt:
                 continue
             count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size * adjective_shares.get(slot, 0.0))))
-            for w in {m.fold(form), form} - exact - excluded:
-                out[w] = max(out.get(w, 0), count)
+            for w in {m.fold(form), form} - exact:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
     for word, size in seed_words.items():
-        if word not in exact and word not in excluded and m.fold(word) not in known:
+        if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '

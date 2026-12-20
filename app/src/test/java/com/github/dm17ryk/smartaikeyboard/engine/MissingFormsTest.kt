@@ -49,7 +49,11 @@ class MissingFormsTest {
         val excluded = File(TestData.moduleDir.canonicalFile.parentFile,"tools/dict_paradigms/exclude/ru.txt").readLines(Charsets.UTF_8)
             .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         assertTrue("an empty exclude list", excluded.isNotEmpty())
-        val present = excluded.filter(TestData.lexicon("ru")::contains)
+        // Both spellings of "е" and "ё": the twin of an excluded form would block the same fix.
+        // Only the generated words: a corpus word stays whatever the list says (an excluded "мёр" has the
+        // corpus word "мер" for a twin).
+        val folded = excluded.map { it.replace('ё', 'е') }.toSet()
+        val present = parts.second.map { it.first }.filter { it.replace('ё', 'е') in folded }
         assertTrue("excluded forms in ru.txt: ${present.take(10)}", present.isEmpty())
     }
 
