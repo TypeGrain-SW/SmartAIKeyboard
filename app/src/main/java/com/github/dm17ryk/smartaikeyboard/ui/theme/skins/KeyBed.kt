@@ -165,7 +165,8 @@ class KeyBedDrawable(
             c.restore()
             if (bed.switchInk ushr 24 != 0) switch(c, box, stroke)
             if (bed.light ushr 24 == 0) return@forEachIndexed
-            cap.restingFaceIn(box.width().toInt(), box.height().toInt(), face)
+            // A round key's circle, not its face's box: a tall one casts no dark tail (#612).
+            cap.restingCapIn(box.width().toInt(), box.height().toInt(), face)
             face.offset(box.left, box.top)
             shape.set(
                 face.left - bed.sideDp * density,

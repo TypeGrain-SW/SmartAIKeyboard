@@ -85,6 +85,12 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private var builtW = -1f
     private var builtH = -1f
 
+    /** A new corner at the same size (#434): the paths that follow the face's outline are built again on the next draw. */
+    fun reset() {
+        builtW = -1f
+        atelier?.reset()
+    }
+
     /** On the face, under the decorations: the dial or quilting of #612, the crystal's facets, and the hatching of a pressed key. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
         atelier?.drawFace(canvas, face, box, press)

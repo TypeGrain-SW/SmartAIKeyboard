@@ -12,8 +12,6 @@ data class KeyEffects(
     val decor: List<KeyDecor> = emptyList(),
     /** A glow round the legends when the backlight gives them none (#478): neon and laser light. */
     val legendGlow: LegendGlow? = null,
-    /** A role's own outline instead of the skin's (#612): a pill Enter among round keys. */
-    val outlines: Map<KeyRole, KeyOutline> = emptyMap(),
 ) {
     /** The cap effects that apply to a key of [role]. */
     fun capsFor(role: KeyRole): List<CapEffect> = caps.filter { role in it.roles }
@@ -24,7 +22,7 @@ data class KeyEffects(
     /** The small word a key of [role] carries under its legend (see [KeyDecor.Caption]); null for none. */
     fun captionFor(role: KeyRole): KeyDecor.Caption? = decor.firstOrNull { it is KeyDecor.Caption && role in it.roles } as KeyDecor.Caption?
 
-    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null && outlines.isEmpty()
+    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null
 
     companion object {
         val NONE = KeyEffects()
@@ -330,6 +328,7 @@ class CapLook(
          * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
          * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
          * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint].
+         * [outlines] gives some kinds of key their own outline instead of [outline] (see [Skin.outlines]).
          */
         fun of(
             outline: KeyOutline,
@@ -341,8 +340,9 @@ class CapLook(
             text: ((Int) -> String)? = null,
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
+            outlines: Map<KeyRole, KeyOutline> = emptyMap(),
         ): CapLook? {
-            val o = if (plainCap) effects.outlines[role] ?: outline else KeyOutline.ROUNDED
+            val o = if (plainCap) outlines[role] ?: outline else KeyOutline.ROUNDED
             val caps = when {
                 plainCap -> effects.capsFor(role)
                 roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }

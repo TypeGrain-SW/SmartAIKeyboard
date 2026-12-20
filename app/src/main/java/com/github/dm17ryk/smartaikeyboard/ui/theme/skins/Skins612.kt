@@ -75,8 +75,9 @@ internal object Skins612 {
                 Stitch(0xE696969C.toInt(), shadow = 0x96000000.toInt(), insetDp = 2.2f, roles = NOT_ENTER),
             ),
         ),
-        // Red satin in deep folds, darker at the edges; a dark shadow under each pillow.
-        deck = DeckLook(0xFF8A0C1C.toInt(), 0xFF500612.toInt(), DeckTexture.SILK, ink = 0xFFFF9C9C.toInt(), scaleDp = 80f, amount = 1f, seed = 612,
+        // Red satin in deep folds, darker at the edges; a dark shadow under each pillow. Its crests are a deep
+        // rose, so the light strip and panel text keeps 4.5:1 on the brightest of them (DeckPanelColorsTest).
+        deck = DeckLook(0xFF8A0C1C.toInt(), 0xFF500612.toInt(), DeckTexture.SILK, ink = 0xFFC04050.toInt(), scaleDp = 80f, amount = 1f, seed = 612,
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.35f)),
             bed = KeyBed(light = 0xC81E0004.toInt(), blurDp = 2f, top = 0.1f, belowDp = 1.7f)),
         font = SERIF,
@@ -152,8 +153,9 @@ internal object Skins612 {
             // Gold rules with a small diamond either side of the space bar's mark.
             decor = listOf(KeyDecor.Marks(SPACE, listOf(MarkKind.RULE), ink = 0xFFB08438.toInt(), sizeDp = 60f, place = MarkPlace.FLANKS)),
         ),
-        // Emerald satin in deep folds, darker at the edges; a dark shadow under each key.
-        deck = DeckLook(0xFF023220.toInt(), 0xFF011C12.toInt(), DeckTexture.SILK, ink = 0xFF14C88C.toInt(), scaleDp = 60f, amount = 1f, seed = 12,
+        // Emerald satin in deep, broad folds, darker at the edges; a dark shadow under each key. Its crests are a
+        // deep emerald, so the light strip and panel text and their softer notes keep 4.5:1 on the brightest of them (DeckPanelColorsTest).
+        deck = DeckLook(0xFF023220.toInt(), 0xFF011C12.toInt(), DeckTexture.SILK, ink = 0xFF096A45.toInt(), scaleDp = 80f, amount = 1f, seed = 12,
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.4f)),
             bed = KeyBed(light = 0xC8001408.toInt(), blurDp = 2f, top = 0.1f, belowDp = 1.7f)),
         font = SERIF,
@@ -193,9 +195,9 @@ internal object Skins612 {
                 CapEffect.InnerLine(0x46000000, insetDp = 0.75f, widthDp = 0.33f, roles = NOT_ENTER),
                 ROSE_GOLD.copy(roles = NOT_ENTER),
             ),
-            // The Enter is a pill among the round keys, as the mockup's gem.
-            outlines = mapOf(KeyRole.ENTER to KeyOutline.PILL),
         ),
+        // The Enter is a pill among the round keys, as the mockup's gem.
+        outlines = mapOf(KeyRole.ENTER to KeyOutline.PILL),
         // Pink satin with soft folds; a rosy shadow under each pearl.
         deck = DeckLook(0xFFC48082.toInt(), 0xFFC48082.toInt(), DeckTexture.SILK, ink = 0xFFFFF2EE.toInt(), scaleDp = 50f, amount = 1f, seed = 21,
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.2f)),
@@ -227,7 +229,7 @@ internal object Skins612 {
         effects = KeyEffects(
             caps = greenGlass(CHROME.copy(widthDp = 1.7f), CapEffect.InnerLine(0xC8003C1E.toInt(), insetDp = 0.85f, widthDp = 0.4f, roles = ENTER)) +
                 listOf(
-                    BalanceWheel(x = 0.79f, radius = 0.15f, roles = ENTER),
+                    BalanceWheel(radius = 0.15f, roles = ENTER),
                     // Navy sunburst dials with hour marks, a dark line inside a knurled steel bezel.
                     Sunburst(0xFF081032.toInt(), 0xFF16286A.toInt(), 0xFF3656AC.toInt(), roles = NOT_ENTER),
                     HourMarks(0xD2D6DCE8.toInt(), insetDp = 1.7f, roles = NOT_ENTER),
@@ -235,9 +237,9 @@ internal object Skins612 {
                     CHROME.copy(widthDp = 1.7f, roles = NOT_ENTER),
                     KNURL,
                 ),
-            // The Enter is a pill dial among the round ones.
-            outlines = mapOf(KeyRole.ENTER to KeyOutline.PILL),
         ),
+        // The Enter is a pill dial among the round ones.
+        outlines = mapOf(KeyRole.ENTER to KeyOutline.PILL),
         // Dark brushed steel, darker at the edges; a deep shadow under each dial.
         deck = DeckLook(0xFF262A34.toInt(), 0xFF1A1E26.toInt(), DeckTexture.BRUSHED, ink = 0xFF4A505E.toInt(), scaleDp = 1.5f, amount = 0.8f, seed = 19,
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.4f)),
