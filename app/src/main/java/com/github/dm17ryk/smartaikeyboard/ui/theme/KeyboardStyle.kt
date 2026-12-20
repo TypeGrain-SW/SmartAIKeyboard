@@ -217,7 +217,8 @@ data class KeyboardStyle(
             palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
             cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
             look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
-                spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
+                spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
+                outlines = roleOutlines),
         )
     }
 
@@ -234,6 +235,14 @@ data class KeyboardStyle(
         val depth = if (shape == skin.shape) depthPct else OWN
         return copy(shape = skin.shape, mechanical = false, cornerPct = corner, depthPct = depth)
     }
+
+    /**
+     * The chosen skin's own outlines for some kinds of key (#612, [Skin.outlines]: a pill Enter among round keys),
+     * while its [outline] is the one drawn. They go with the outline, not with the [effects]: turning the
+     * decorations off keeps them, and a new shape ([withShape], also from a theme's own shape) drops them.
+     */
+    val roleOutlines: Map<KeyRole, KeyOutline>
+        get() = chosenSkin?.takeIf { it.outline == outline }?.outlines.orEmpty()
 
     /**
      * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its

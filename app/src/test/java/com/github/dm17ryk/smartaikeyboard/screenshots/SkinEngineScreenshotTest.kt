@@ -15,7 +15,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BalanceWheel
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.HourMarks
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Knurl
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Pave
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Quilt
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Stitch
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Sunburst
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
@@ -57,8 +64,8 @@ import java.time.Duration
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
  * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
- * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, for #482 and #484 `engine_craft.png`, and
- * for #613 `engine_beauty.png`.
+ * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, for #482 and #484 `engine_craft.png`, for
+ * #613 `engine_beauty.png`, and for #612 `engine_atelier.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -340,6 +347,36 @@ class SkinEngineScreenshotTest {
                 background = DeckDrawable(look, density)
             }, LinearLayout.LayoutParams(MATCH_PARENT, (56 * density).toInt()))
         }
+    }
+
+    /**
+     * The atelier pieces (#612): quilting under a stitched seam, a watch dial's sunburst with its hour marks and
+     * knurled bezel, a halo of set stones, the balance wheel beside the Enter's legend, and the baroque scroll and
+     * the ruled line marks, in `keyboard/skins/engine_atelier.png`.
+     */
+    @Test
+    fun atelier() = sheet("keyboard/skins/engine_atelier.png") { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val gold = 0xFFE2B662.toInt()
+        row(sheet, "QUILT + STITCH", flat.copy(effects = KeyEffects(caps = listOf(
+            Quilt(crease = 0xE6000000.toInt(), light = 0x1EFFFFFF, stitch = 0xBE808086.toInt()),
+            Stitch(0xE696969C.toInt(), shadow = 0x96000000.toInt()),
+        ))))
+        row(sheet, "CIRCLE + SUNBURST + HOUR MARKS + KNURL", flat.copy(outline = KeyOutline.CIRCLE, effects = KeyEffects(caps = listOf(
+            Sunburst(0xFF081032.toInt(), 0xFF16286A.toInt(), 0xFF3656AC.toInt()),
+            HourMarks(0xD2D6DCE8.toInt()),
+            Knurl(0x96282C36.toInt()),
+        ))))
+        row(sheet, "PILL + PAVE + BALANCE WHEEL", flat.copy(outline = KeyOutline.PILL, effects = KeyEffects(caps = listOf(
+            Pave(0xFFE6EAF2.toInt(), setting = 0xC86E3C32.toInt(), light = 0xE6FFFFFF.toInt(), roles = KeyRole.ALL - KeyRole.ENTER),
+            BalanceWheel(roles = setOf(KeyRole.ENTER)),
+        ))))
+        row(sheet, "SCROLL MARKS", flat.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.SCROLL), ink = gold, sizeDp = 19f, place = MarkPlace.FLANKS),
+        ))))
+        row(sheet, "RULE MARKS", flat.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.RULE), ink = gold, sizeDp = 40f, place = MarkPlace.FLANKS),
+        ))))
     }
 
     private fun sheet(image: String, settleMs: Long = 0L, fill: (LinearLayout) -> Unit) {

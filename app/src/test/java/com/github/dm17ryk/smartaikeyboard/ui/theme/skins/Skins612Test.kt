@@ -2,9 +2,13 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,12 +32,14 @@ class Skins612Test {
             for (role in KeyRole.entries) {
                 val p = palette(t, role)
                 val caps = skin.effects.capsFor(role)
-                val faces = mutableListOf(p.top, ThemeColors.mix(p.top, p.side, KeyLights.PRESS_DARKEN))
+                // Each face at rest and pressed, as it is drawn: the keycap and a dome darken toward the side
+                // (BeautyCaps), a dial toward its own dark (AtelierCaps).
+                val faces = pressed(p.top, p.side).toMutableList()
                 caps.filterIsInstance<Dome>().firstOrNull()?.let { d ->
-                    faces += d.center
-                    faces += ThemeColors.mix(d.center, d.edge, DOME_LEGEND)
+                    faces += pressed(d.center, p.side)
+                    faces += pressed(ThemeColors.mix(d.center, d.edge, DOME_LEGEND), p.side)
                 }
-                caps.filterIsInstance<Sunburst>().firstOrNull()?.let { s -> faces += listOf(s.light, s.mid, s.dark) }
+                caps.filterIsInstance<Sunburst>().firstOrNull()?.let { s -> for (c in listOf(s.light, s.mid, s.dark)) faces += pressed(c, s.dark) }
                 for (face in faces) {
                     val c = ThemeColors.contrast(p.legend, face)
                     assertTrue("${skin.id} $role: %.2f < 4.5 (%08X on %08X)".format(c, p.legend, face), c >= ThemeColors.MIN_CONTRAST)
@@ -48,6 +54,41 @@ class Skins612Test {
             assertTrue(skin.id, skin.effects.decor.all { it.roles == setOf(KeyRole.SPACE) })
         }
     }
+
+    @Test
+    fun `a skin's own outline for a kind of key goes to that key only`() {
+        val pill = mapOf(KeyRole.ENTER to KeyOutline.PILL)
+        val effects = Skins612.WATCH_DIAL.effects
+        assertEquals(KeyOutline.PILL, CapLook.of(KeyOutline.CIRCLE, effects, KeyRole.ENTER, 0, plainCap = true, outlines = pill)!!.outline)
+        for (role in KeyRole.entries - KeyRole.ENTER) {
+            assertEquals(role.name, KeyOutline.CIRCLE, CapLook.of(KeyOutline.CIRCLE, effects, role, 0, plainCap = true, outlines = pill)!!.outline)
+        }
+        // A round, soft or mechanical key keeps its own cap.
+        assertNull(CapLook.of(KeyOutline.CIRCLE, KeyEffects.NONE, KeyRole.ENTER, 0, plainCap = false, outlines = pill))
+        // No outlines of its own: the skin's outline for every key, and nothing for a plain key.
+        assertEquals(KeyOutline.CIRCLE, CapLook.of(KeyOutline.CIRCLE, KeyEffects.NONE, KeyRole.ENTER, 0, plainCap = true, outlines = emptyMap())!!.outline)
+        assertNull(CapLook.of(KeyOutline.ROUNDED, KeyEffects.NONE, KeyRole.ENTER, 0, plainCap = true, outlines = emptyMap()))
+    }
+
+    @Test
+    fun `the pill Enter stays with the round outline, not with the decorations`() {
+        for (skin in listOf(Skins612.PEARL_ROSE, Skins612.WATCH_DIAL)) {
+            val worn = KeyboardStyle().withSkin(skin)
+            assertEquals(skin.id, mapOf(KeyRole.ENTER to KeyOutline.PILL), worn.roleOutlines)
+            // Decorations off: still a pill among round keys.
+            val plain = worn.copy(effects = KeyEffects.NONE)
+            assertEquals(skin.id, mapOf(KeyRole.ENTER to KeyOutline.PILL), plain.roleOutlines)
+            val enter = CapLook.of(plain.outline, plain.effects, KeyRole.ENTER, 0, plainCap = true, outlines = plain.roleOutlines)
+            assertEquals(skin.id, KeyOutline.PILL, enter?.outline)
+            // A new shape, or a theme bringing its own, makes the keys rounded rectangles: the Enter too.
+            assertEquals(skin.id, emptyMap<KeyRole, KeyOutline>(), worn.withShape(KeyShape.FLAT).roleOutlines)
+            val themed = Themes.ALL.first { it.skin != null }
+            assertEquals(skin.id, emptyMap<KeyRole, KeyOutline>(), worn.withTheme(themed).roleOutlines)
+        }
+    }
+
+    /** [face] at rest and fully pressed, darkened toward [toward] as the keycap darkens it. */
+    private fun pressed(face: Int, toward: Int) = listOf(face, ThemeColors.mix(face, toward, KeyLights.PRESS_DARKEN))
 
     private fun palette(t: KeyboardTheme, role: KeyRole): KeyPalette =
         t.roles[role] ?: when (role) {

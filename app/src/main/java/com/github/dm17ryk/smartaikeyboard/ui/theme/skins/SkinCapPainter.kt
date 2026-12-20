@@ -149,6 +149,16 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private var shaderW = -1f
     private var shaderH = -1f
 
+    /**
+     * A new corner (the slider, #434): the outline and every path built along it (the bevel, the inner line,
+     * the sparks, the seam, knurling and stones) are built again on the next draw, though the size is the same.
+     */
+    fun reset() {
+        outline.reset()
+        shaderW = -1f
+        extras?.reset()
+    }
+
     /** How much of the face and side is drawn (a clear cap shows the deck through it). */
     val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
 
