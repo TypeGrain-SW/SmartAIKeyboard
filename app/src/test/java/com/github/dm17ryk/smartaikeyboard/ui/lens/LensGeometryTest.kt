@@ -23,9 +23,9 @@ class LensGeometryTest {
         assertEquals(600f * LensGeometry.MAX_SHARE, h, 0.01f)
     }
 
-    /** [LensGeometry.place] with a 20 px side gap and lenses at least 150 px wide. */
+    /** [LensGeometry.place] with a 20 px side gap. */
     private fun place(finger: LensPoint, w: Float = 400f, h: Float = 200f, offset: Float = 50f) =
-        LensGeometry.place(finger, w, h, offset, sideGap = 20f, minW = 150f, area = area)
+        LensGeometry.place(finger, w, h, offset, sideGap = 20f, area = area)
 
     @Test
     fun `the lens is above the finger, its bottom the offset above it, centred on it`() {
@@ -55,15 +55,22 @@ class LensGeometryTest {
     }
 
     @Test
-    fun `at the side the lens is narrower where the room is less, never below its least width`() {
+    fun `at the side the lens is narrower where the room is less, never over the finger`() {
         // The finger in the middle: 480 px each side, less than the 600 px lens.
         val narrow = place(LensPoint(500f, 100f), w = 600f)
         assertEquals(480f, narrow.width, 0.01f)
         assertTrue("clear of the finger", narrow.right <= 480f + 0.01f || narrow.left >= 520f - 0.01f)
-        // Less room than the least width: the least width, kept inside the keys.
-        val tight = LensGeometry.place(LensPoint(500f, 100f), 600f, 200f, 50f, sideGap = 20f, minW = 700f, area = area)
-        assertEquals(600f, tight.width, 0.01f)
-        assertTrue(tight.left >= 0f && tight.right <= 1000f)
+    }
+
+    @Test
+    fun `on the number pad's top row the lens beside the finger takes only the room there`() {
+        // Four keys of 100 px, the finger on "2": 134 px of room at the left and 234 at the right, a 360 px lens.
+        val pad = LensRect(0f, 0f, 400f, 400f)
+        val finger = LensPoint(150f, 50f)
+        val lens = LensGeometry.place(finger, 360f, 200f, 50f, sideGap = 16f, area = pad)
+        assertEquals(234f, lens.width, 0.01f)
+        assertTrue("right of the finger and its gap: $lens", lens.left >= finger.x + 16f - 0.01f)
+        assertTrue("inside the pad: $lens", lens.right <= pad.right + 0.01f)
     }
 
     @Test

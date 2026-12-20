@@ -84,6 +84,39 @@ class LensSessionTest {
     }
 
     @Test
+    fun `extra characters opened under the finger - lifting in place types none, moving off and back picks it`() {
+        // Three rows of tall cells fit neither above nor below the key: drawn from the top, one under the finger.
+        val s = session()
+        val grid = LensExtrasGrid.layout(15, row[4], 100f, 120f, 0f, keyboard)
+        val under = grid.at(s.finger)
+        assertTrue("an option under the finger: the case to guard", under >= 0)
+        s.openExtras(grid)
+        assertEquals(-1, s.extraFocused)
+        assertEquals(LensChange.NONE, s.move(LensPoint(s.finger.x + 2f, s.finger.y + 1f)))
+        assertEquals(LensOutcome.CANCEL_EXTRAS to null, s.release(s.finger))
+
+        val again = session()
+        again.openExtras(grid)
+        val other = (under + 1) % grid.cells.size
+        again.move(grid.cells[other].centre)
+        assertEquals(other, again.extraFocused)
+        again.move(grid.cells[under].centre)
+        assertEquals("left once, it can be picked", under, again.extraFocused)
+        assertEquals(LensOutcome.EXTRA to under, again.release(grid.cells[under].centre))
+    }
+
+    @Test
+    fun `off the keys no key is in focus, and coming back focuses it again`() {
+        val s = LensSession(row, LensRect(0f, 300f, 1000f, 400f), LensPoint(450f, 350f))
+        assertEquals(4, s.focused)
+        assertEquals(LensChange.KEY, s.move(LensPoint(450f, 250f)))
+        assertEquals(-1, s.focused)
+        assertTrue(s.outside)
+        assertEquals(LensChange.KEY, s.move(LensPoint(450f, 350f)))
+        assertEquals(4, s.focused)
+    }
+
+    @Test
     fun `no keys, nothing typed`() {
         val s = LensSession(emptyList(), keyboard, LensPoint(10f, 10f))
         assertEquals(-1, s.focused)

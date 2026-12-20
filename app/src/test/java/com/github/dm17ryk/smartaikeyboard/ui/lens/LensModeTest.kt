@@ -11,6 +11,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.ime.PadKind
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
@@ -68,9 +70,9 @@ class LensModeTest {
     /** Every key's frame by what the lens names it, found once the keys are built. */
     private val frames = mutableMapOf<String, View>()
 
-    private fun build(style: KeyboardStyle) {
+    private fun build(style: KeyboardStyle, page: () -> Unit = { keyboard.buildInto(keys, KeyboardLoader.load(activity, R.xml.layout_en_qwerty)) }) {
         keyboard.style = style
-        keyboard.buildInto(keys, KeyboardLoader.load(activity, R.xml.layout_en_qwerty))
+        page()
         idle()
         // A finger on each frame in turn, in lens mode: the key in focus names it.
         frames.clear()
@@ -262,6 +264,86 @@ class LensModeTest {
     }
 
     @Test
+    fun `a lift the system cancelled (a rejected palm) types nothing`() {
+        val space = keyNamed(name(R.string.key_name_space))
+        val first = centreOf(space)
+        val second = floatArrayOf(first[0] + 20f, first[1])
+        pointers(space, MotionEvent.ACTION_DOWN, 0 to first)
+        pointers(space, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0 to first, 1 to second)
+        pointers(space, MotionEvent.ACTION_POINTER_UP, FLAG_CANCELED, 0 to first, 1 to second)
+        assertFalse(keyboard.lensOpen)
+        pointers(space, MotionEvent.ACTION_UP, 1 to second)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+        // One finger, its lift cancelled.
+        val q = key("q")
+        pointers(q, MotionEvent.ACTION_DOWN, 0 to centreOf(q))
+        assertTrue(keyboard.lensOpen)
+        pointers(q, MotionEvent.ACTION_UP, FLAG_CANCELED, 0 to centreOf(q))
+        assertFalse(keyboard.lensOpen)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `closed while a finger is down (the field changed), its lift types nothing`() {
+        val q = key("q")
+        down(q)
+        move(key("w"))
+        keyboard.closeLens()
+        assertFalse(keyboard.lensOpen)
+        move(key("e"))
+        up(key("e"))
+        assertFalse(keyboard.lensOpen)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+        // The next touch is a new one.
+        tap("r")
+        assertEquals(listOf("r"), events.map { it.text })
+    }
+
+    @Test
+    fun `off the keys past the hold time and back, a hold opens the extra characters again`() {
+        val c = key("c")
+        down(c)
+        val above = screenOf(keys).let { floatArrayOf(centreOf(c)[0], it[1] - 40f) }
+        moveTo(c, above)
+        assertNull("no key in focus off the keys", lens.focusedLabel)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertFalse(lens.extrasOpen)
+        moveTo(c, centreOf(c))
+        assertEquals("c", lens.focusedLabel)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue("a new hold on the key", lens.extrasOpen)
+    }
+
+    @Test
+    fun `the currency key's extra characters - lifting in place types none`() {
+        build(keyboard.style) { keyboard.buildInto(keys, CurrencyKey.applyTo(KeyboardLoader.load(activity, R.xml.digits), "$")) }
+        // Its options open in three rows (here below the key; where none fits, over it: LensSessionTest).
+        val currency = key("$")
+        down(currency)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue(lens.extrasOpen)
+        assertTrue("three rows of options", lens.extraCells.map { it.top }.distinct().size >= 3)
+        assertNull("none in focus as they open", lens.focusedExtra)
+        moveTo(currency, centreOf(currency).let { floatArrayOf(it[0] + 1f, it[1] + 1f) })
+        assertNull("not picked by staying put", lens.focusedExtra)
+        up(currency)
+        assertFalse(keyboard.lensOpen)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `on the number pad's top row the lens is beside the finger, never over it`() {
+        build(keyboard.style) { keyboard.buildPadInto(keys, KeyboardLoader.load(activity, PadKind.NUMBER.layout), 3) }
+        val two = key("2")
+        down(two)
+        val frame = lens.frame!!
+        val finger = centreIn(two)
+        assertTrue("beside: $frame, finger at ${finger.toList()}", finger[0] < frame.left || finger[0] > frame.right)
+        up(two)
+        assertEquals("2", events.single().text)
+    }
+
+    @Test
     fun `lifting in the room below the keys cancels`() {
         // Responsive keys off and a taller keyboard: an empty strip under the keys, still in their container.
         build(keyboard.style.copy(responsiveKeys = false, heightPct = KeyboardStyle.HEIGHT_RANGE.last))
@@ -390,13 +472,16 @@ class LensModeTest {
     }
 
     /** A touch of several fingers on [view]: each a pointer id and where it is on the screen. */
-    private fun pointers(view: View, action: Int, vararg fingers: Pair<Int, FloatArray>) {
+    private fun pointers(view: View, action: Int, vararg fingers: Pair<Int, FloatArray>) = pointers(view, action, 0, *fingers)
+
+    /** As [pointers], with the event's [flags] (as FLAG_CANCELED, a rejected palm). */
+    private fun pointers(view: View, action: Int, flags: Int, vararg fingers: Pair<Int, FloatArray>) {
         val now = SystemClock.uptimeMillis()
         val props = fingers.map { (id, _) ->
             MotionEvent.PointerProperties().apply { this.id = id; toolType = MotionEvent.TOOL_TYPE_FINGER }
         }.toTypedArray()
         val coords = fingers.map { (_, p) -> MotionEvent.PointerCoords().apply { x = p[0]; y = p[1]; pressure = 1f; size = 1f } }.toTypedArray()
-        val ev = MotionEvent.obtain(now, now, action, fingers.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        val ev = MotionEvent.obtain(now, now, action, fingers.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags)
         val at = screenOf(view)
         ev.offsetLocation(-at[0].toFloat(), -at[1].toFloat())
         view.dispatchTouchEvent(ev)
@@ -425,5 +510,7 @@ class LensModeTest {
 
     private companion object {
         const val STEPS = 6
+        /** MotionEvent.FLAG_CANCELED (API 33). */
+        const val FLAG_CANCELED = 0x20
     }
 }

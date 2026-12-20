@@ -67,9 +67,10 @@ object LensGeometry {
      * The lens [w] x [h] px for a finger at [finger]: above it, its bottom edge [offset] px above the
      * finger, centred on it and moved in at the sides of [area]. Where it does not fit above (the top rows),
      * it goes to the side with more room, [sideGap] px clear of the finger and as high as [area] allows;
-     * narrower there when the room is less than [w], but never narrower than [minW].
+     * narrower there when the room is less than [w]. Never over the finger: on a narrow page (the number
+     * pad) the room beside it may be less than a lens would like, and the lens takes only that room.
      */
-    fun place(finger: LensPoint, w: Float, h: Float, offset: Float, sideGap: Float, minW: Float, area: LensRect): LensRect {
+    fun place(finger: LensPoint, w: Float, h: Float, offset: Float, sideGap: Float, area: LensRect): LensRect {
         val bottom = finger.y - offset
         if (bottom - h >= area.top) {
             val left = (finger.x - w / 2f).coerceIn(area.left, maxOf(area.left, area.right - w))
@@ -78,7 +79,7 @@ object LensGeometry {
         val top = area.top
         val roomLeft = finger.x - sideGap - area.left
         val roomRight = area.right - finger.x - sideGap
-        val width = minOf(w, maxOf(roomLeft, roomRight)).coerceAtLeast(minOf(w, minW))
+        val width = minOf(w, maxOf(roomLeft, roomRight)).coerceAtLeast(0f)
         val left = if (roomLeft >= roomRight) {
             (finger.x - sideGap - width).coerceAtLeast(area.left)
         } else {

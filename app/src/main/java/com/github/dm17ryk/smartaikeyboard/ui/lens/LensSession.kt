@@ -17,17 +17,22 @@ enum class LensChange { NONE, KEY, EXTRA }
 
 /**
  * One touch in lens mode (#401), without views: the focus is the key under the finger, one to one
- * ([focused], an index of [cells], each a key with half the gaps around it). Once a hold opens the extra
- * characters ([openExtras]) the finger picks among them instead ([extraFocused]: -1 between and outside
- * them). Lifting outside [keys] cancels. All in the keys' container's px.
+ * ([focused], an index of [cells], each a key with half the gaps around it; none while the finger is off
+ * [keys], so coming back is a new focus and a new hold). Once a hold opens the extra characters
+ * ([openExtras]) the finger picks among them instead ([extraFocused]: -1 between and outside them); one
+ * already under the finger when they open is picked only once the finger has left it, so lifting in place
+ * never types one. Lifting outside [keys] cancels. All in the keys' container's px.
  */
 class LensSession(private val cells: List<LensRect>, private val keys: LensRect, start: LensPoint) {
     var finger: LensPoint = start
         private set
 
-    /** The key in focus, an index of the cells; -1 when there are none. */
-    var focused: Int = LensPick.at(cells, start)
+    /** The key in focus, an index of the cells; -1 when there are none or the finger is off the keys. */
+    var focused: Int = keyAt(start)
         private set
+
+    /** The extra character under the finger as they opened, not picked until the finger leaves it; else -1. */
+    private var notYet = -1
 
     /** The extra characters open, or null. */
     var extras: LensExtrasGrid? = null
@@ -49,24 +54,30 @@ class LensSession(private val cells: List<LensRect>, private val keys: LensRect,
         finger = p
         val grid = extras
         if (grid != null) {
-            val now = grid.at(p)
+            val under = grid.at(p)
+            if (under != notYet) notYet = -1
+            val now = if (under == notYet) -1 else under
             if (now == extraFocused) return LensChange.NONE
             extraFocused = now
             changes++
             return LensChange.EXTRA
         }
-        val now = LensPick.at(cells, p)
+        val now = keyAt(p)
         if (now == focused) return LensChange.NONE
         focused = now
         changes++
         return LensChange.KEY
     }
 
-    /** A hold opened the focused key's extra characters, laid out as [grid]. */
+    /** A hold opened the focused key's extra characters, laid out as [grid]: none in focus yet. */
     fun openExtras(grid: LensExtrasGrid) {
         extras = grid
-        extraFocused = grid.at(finger)
+        notYet = grid.at(finger)
+        extraFocused = -1
     }
+
+    /** The key under [p] (the nearest one in a gap), or -1 off the keys. */
+    private fun keyAt(p: LensPoint): Int = if (keys.contains(p)) LensPick.at(cells, p) else -1
 
     /** The finger was lifted at [p]: what that does, and the key or extra character it types (else null). */
     fun release(p: LensPoint): Pair<LensOutcome, Int?> {

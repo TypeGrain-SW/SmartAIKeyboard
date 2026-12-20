@@ -1194,6 +1194,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        cancelLens()
         cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
@@ -1300,6 +1301,15 @@ class LlmKeyboardService : InputMethodService() {
         }
     }
 
+    /**
+     * The field changed (#401): a finger down in lens mode types nothing when it lifts, its touch is ignored
+     * to its end, and nothing waiting to be said is said (the new field may be a password field).
+     */
+    private fun cancelLens() {
+        if (::dyn.isInitialized) dyn.closeLens()
+        lensSpeech?.stop()
+    }
+
     /** Lets go of the lens's speech engine (#401): the keyboard hides or speech is off. */
     private fun releaseLensSpeech() {
         lensSpeech?.shutdown()
@@ -1391,6 +1401,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        cancelLens()
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)

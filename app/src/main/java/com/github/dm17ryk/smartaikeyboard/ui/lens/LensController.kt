@@ -73,7 +73,6 @@ class LensController(
         val lensArea: LensRect,
         val lensW: Float,
         val lensH: Float,
-        val minW: Float,
         val density: Float,
         val openedAt: Long,
     ) {
@@ -136,12 +135,16 @@ class LensController(
             return true
         }
         val index = ev.findPointerIndex(o.pointer)
+        // A lift the system cancelled (a palm rejected, Android 13+) types nothing.
+        val cancelled = (ev.flags and FLAG_CANCELED) != 0
         when (action) {
             MotionEvent.ACTION_MOVE -> if (index >= 0) pointAt(ev, index)?.let(::move)
-            MotionEvent.ACTION_POINTER_UP -> if (ev.actionIndex == index) pointAt(ev, index)?.let(::lift) ?: close()
+            MotionEvent.ACTION_POINTER_UP -> if (ev.actionIndex == index) {
+                if (cancelled) close() else pointAt(ev, index)?.let(::lift) ?: close()
+            }
             MotionEvent.ACTION_UP -> {
                 owner = null
-                if (index >= 0) pointAt(ev, index)?.let(::lift) ?: close() else close()
+                if (index >= 0 && !cancelled) pointAt(ev, index)?.let(::lift) ?: close() else close()
             }
             MotionEvent.ACTION_CANCEL -> {
                 owner = null
@@ -211,7 +214,7 @@ class LensController(
         val session = LensSession(cells, rows, at)
         val o = Open(
             session, source, pointer, host, all, faces, drawable, area, lensArea, w, h,
-            minW = pitch * size.zoom * MIN_KEYS_ACROSS, density = density, openedAt = SystemClock.uptimeMillis(),
+            density = density, openedAt = SystemClock.uptimeMillis(),
         )
         open = o
         host.overlay.add(drawable)
@@ -301,7 +304,7 @@ class LensController(
     private fun show(o: Open) {
         val s = o.session
         val frame = LensGeometry.place(
-            s.finger, o.lensW, o.lensH, offsetPx(), maxOf(offsetPx(), MIN_SIDE_GAP_DP * o.density), o.minW, o.lensArea,
+            s.finger, o.lensW, o.lensH, offsetPx(), maxOf(offsetPx(), MIN_SIDE_GAP_DP * o.density), o.lensArea,
         )
         o.drawable.frame = frame
         o.drawable.focus = LensGeometry.source(s.finger, frame.width, frame.height, size.zoom, o.area)
@@ -355,9 +358,9 @@ class LensController(
     private companion object {
         /** Beside the finger (the top rows), the lens keeps at least this far from it, in dp. */
         const val MIN_SIDE_GAP_DP = 16f
-        /** A lens pushed narrower at the side still shows this many keys across. */
-        const val MIN_KEYS_ACROSS = 1.5f
         /** The room around the extra characters, as the popup's. */
         const val EXTRAS_PAD_DP = 6f
+        /** MotionEvent.FLAG_CANCELED (API 33): the pointer's lift was cancelled, as a rejected palm. */
+        const val FLAG_CANCELED = 0x20
     }
 }

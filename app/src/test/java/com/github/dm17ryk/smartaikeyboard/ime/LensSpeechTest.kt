@@ -2,16 +2,20 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.MergedManifest
 import com.github.dm17ryk.smartaikeyboard.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowTextToSpeech
 import java.util.Locale
 
 /**
@@ -100,10 +104,87 @@ class LensSpeechTest {
         assertEquals(Locale.getDefault(), LensSpeech.localeOf(""))
     }
 
+    @Test
+    fun `stopped, the speaker stops (the field changed)`() {
+        speech.stop()
+        assertTrue(speaker.stopped)
+    }
+
+    @Test
+    fun `only a voice on the phone is chosen, in the language asked, never a network one`() {
+        val network = voice("he-network", Locale.forLanguageTag("he-IL"), network = true)
+        val notInstalled = voice("he-later", Locale.forLanguageTag("he-IL"), features = setOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+        val hebrew = voice("he-local", Locale("iw", "IL"))
+        val english = voice("en-local", Locale.US)
+        assertEquals(hebrew, LensSpeech.offlineVoice(listOf(network, notInstalled, hebrew, english), Locale.forLanguageTag("he")))
+        // No Hebrew voice on the phone: the phone's language, then US English.
+        val phone = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+            assertEquals(english, LensSpeech.offlineVoice(listOf(network, notInstalled, english), Locale.forLanguageTag("he")))
+        } finally {
+            Locale.setDefault(phone)
+        }
+        // Only network voices: none, and nothing is said.
+        assertNull(LensSpeech.offlineVoice(listOf(network, voice("en-network", Locale.US, network = true)), Locale.US))
+    }
+
+    @Test
+    fun `with only a network voice the engine is never asked to speak`() {
+        ShadowTextToSpeech.addVoice(voice("en-network", Locale.US, network = true))
+        val real = LensSpeech(context, language = { "en" }, allowed = { true })
+        ready()
+        real.keyFocused("q", 0)
+        assertTrue(engine().spokenTextList.isEmpty())
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        val again = LensSpeech(context, language = { "en" }, allowed = { true })
+        ready()
+        again.keyFocused("q", 0)
+        assertEquals(listOf("q"), engine().spokenTextList)
+    }
+
+    @Test
+    fun `what waits for the engine is not said once the field became a password field, or after a stop`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        var password = false
+        val real = LensSpeech(context, language = { "en" }, allowed = { !password })
+        val tts = engine()
+        real.keyFocused("q", 0) // asked before the engine is ready: it waits
+        password = true
+        shadowOf(tts).onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertTrue("not said in the password field", shadowOf(tts).spokenTextList.isEmpty())
+
+        val other = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts2 = engine()
+        other.keyFocused("w", 0)
+        other.stop()
+        shadowOf(tts2).onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertTrue("dropped by the stop", shadowOf(tts2).spokenTextList.isEmpty())
+
+        val third = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts3 = engine()
+        third.keyFocused("e", 0)
+        shadowOf(tts3).onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertEquals("said once ready, the field still allowed", listOf("e"), shadowOf(tts3).spokenTextList)
+    }
+
+    /** The engine the last [LensSpeech] made. */
+    private fun engine(): TextToSpeech = ShadowTextToSpeech.getLastTextToSpeechInstance()
+
+    /** The last engine made says it is ready. */
+    private fun ready() = shadowOf(engine()).onInitListener.onInit(TextToSpeech.SUCCESS)
+
+    private val TextToSpeech.spokenTextList: List<String> get() = shadowOf(this).spokenTextList
+
+    private fun voice(name: String, locale: Locale, network: Boolean = false, features: Set<String> = emptySet()) =
+        Voice(name, locale, Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network, features)
+
     private class FakeSpeaker : LensSpeaker {
         val said = mutableListOf<Pair<String, Locale>>()
         var shut = false
+        var stopped = false
         override fun say(text: String, locale: Locale) { said += text to locale }
+        override fun stop() { stopped = true }
         override fun shutdown() { shut = true }
     }
 }
