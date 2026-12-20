@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipPictures
 import com.github.dm17ryk.smartaikeyboard.ime.LongPressPicks
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.sticker.StickerStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -45,6 +46,8 @@ class BackupRulesTest {
         "sharedpref:${ArtChoices.FILE}.xml",
         // The user's own background photo (#163).
         "file:${BackdropPhoto.DIR}",
+        // The user's stickers (#541): cut from their own pictures, faces included.
+        "file:${StickerStore.DIR}",
         // Crash reports waiting to be offered (#171): stay on the phone until reported or dismissed.
         "file:${CrashStore.DIR}",
         // The crash relay's consent and automatic sending (#248): a restored or new phone asks again.

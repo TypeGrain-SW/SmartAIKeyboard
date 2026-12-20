@@ -737,4 +737,40 @@
     <string name="sound_quiet_volume" formatted="false">The volume is at 0%.</string>
     <string name="sound_quiet_silent">The phone is on silent or vibrate, so the keys are quiet.</string>
     <string name="sound_quiet_phone_click">The phone click is quiet on silent or vibrate.</string>
+    <!-- Sticker maker (#541) -->
+    <string name="sticker_page_title">My stickers</string>
+    <string name="sticker_page_desc">Cut anything out of your own pictures: an emblem, a pet, a face</string>
+    <string name="sticker_new">New sticker</string>
+    <string name="sticker_empty">No stickers yet. Pick a picture and cut out what you like.</string>
+    <string name="sticker_private">Your stickers stay on this phone. They are not in Android\'s backup and are never sent anywhere.</string>
+    <string name="sticker_delete_title">Delete this sticker?</string>
+    <string name="sticker_delete">Delete</string>
+    <string name="sticker_item">Sticker %1$d</string>
+    <string name="sticker_cut_title">Cut it out</string>
+    <string name="sticker_style_title">Make it a sticker</string>
+    <string name="sticker_tool_lasso">Lasso</string>
+    <string name="sticker_tool_erase">Erase</string>
+    <string name="sticker_tool_restore">Restore</string>
+    <string name="sticker_tool_color">Color</string>
+    <string name="sticker_hint_lasso">Draw around what you want to keep.</string>
+    <string name="sticker_hint_erase">Rub out what you do not want.</string>
+    <string name="sticker_hint_restore">Paint back what was cut by mistake.</string>
+    <string name="sticker_hint_color">Tap the background: its color goes.</string>
+    <string name="sticker_hint_zoom">Two fingers zoom in for fine edges.</string>
+    <string name="sticker_brush">Brush size</string>
+    <string name="sticker_undo">Undo</string>
+    <string name="sticker_redo">Redo</string>
+    <string name="sticker_start_over">Start over</string>
+    <string name="sticker_next">Next</string>
+    <string name="sticker_edge">Edge</string>
+    <string name="sticker_edge_none">None</string>
+    <string name="sticker_edge_white">White</string>
+    <string name="sticker_edge_color">Color</string>
+    <string name="sticker_edge_width">Edge width</string>
+    <string name="sticker_shadow">Shadow</string>
+    <string name="sticker_save">Save to my stickers</string>
+    <string name="sticker_saved">Saved to your stickers.</string>
+    <string name="sticker_save_failed">The sticker could not be saved.</string>
+    <string name="sticker_nothing_kept">Nothing is left. Undo or start over.</string>
+    <string name="sticker_unreadable">This picture could not be read.</string>
 </resources>

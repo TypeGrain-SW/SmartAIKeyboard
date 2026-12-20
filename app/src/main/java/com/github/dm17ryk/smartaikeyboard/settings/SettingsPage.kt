@@ -28,6 +28,11 @@ enum class SettingsPage(
     THEMES("🎨", "Themes", "Light, dark or AMOLED mode, and color themes in collections", true),
     BACKGROUND("🖼️", "Background", "Wood, metal, moods or your own photo behind the keys", true),
     KEYS("⌨️", "Keys & look", "Key shape, mechanical keycaps, case, size and letters", true, previewOnTop = true),
+    /** The user's own stickers, cut out of their pictures (#541). */
+    STICKERS(
+        "✂️", "My stickers", "Cut anything out of your own pictures: an emblem, a pet, a face", false,
+        titleRes = R.string.sticker_page_title, descriptionRes = R.string.sticker_page_desc,
+    ),
     LIGHTS("💡", "Lights", "Backlight, lighting effects, reflections and the pressed key", true, previewOnTop = true),
     VIBRATION("🔊", "Sound & vibration", "Key sounds, and how strongly the keys vibrate", true),
     TYPING("✍️", "Typing", "Capitals, double-space period, cursor control, key preview", true),
@@ -173,6 +178,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.THEMES -> themesPage(host)
     SettingsPage.BACKGROUND -> backgroundPage(host)
     SettingsPage.KEYS -> keysPage(host)
+    SettingsPage.STICKERS -> stickersPage(host)
     SettingsPage.LIGHTS -> lightsPage(host)
     SettingsPage.VIBRATION -> vibrationPage(host)
     SettingsPage.TYPING -> typingPage(host)
