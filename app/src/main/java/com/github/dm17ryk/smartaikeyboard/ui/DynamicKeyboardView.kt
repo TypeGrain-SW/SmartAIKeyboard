@@ -1062,9 +1062,11 @@ class DynamicKeyboardView(
         // lens showed it when the finger went down. Its extra characters are the long press's, in the same
         // order; a key without any offers none. What is typed is what the lens showed as they opened, even
         // when Shift changed since; the pick is recorded as written.
+        // A capital that auto caps put in is told apart from the user's Shift (#605), as for a finger's tap.
         val typeTapped = { out: String ->
+            val auto = isAutoShifted()
             consumeOneShot()
-            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
+            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis(), autoCapital = auto))
         }
         var lensOrdered: List<String> = emptyList()
         var lensShown: List<String> = emptyList()
@@ -1081,8 +1083,9 @@ class DynamicKeyboardView(
                 val shown = lensShown.getOrNull(i)
                 if (option != null && shown != null) {
                     longPressOrder?.picked(page, k.label, option)
+                    val auto = isAutoShifted()
                     consumeOneShot()
-                    onKey(KeyEvent(text = shown))
+                    onKey(KeyEvent(text = shown, autoCapital = auto))
                 }
             },
             typeShown = typeTapped,
