@@ -61,7 +61,53 @@ internal object CraftMarks {
                     }
                 }
             }
+            MarkKind.SCROLL -> scroll(cx, cy, s, mirrored = !toLeft, fill, stroke)
+            MarkKind.RULE -> {
+                // A hairline with a small diamond at the end away from the middle.
+                stroke.moveTo(cx - s / 2f, cy)
+                stroke.lineTo(cx + s / 2f, cy)
+                val x = cx + sx * s / 2f
+                val d = s * RULE_DIAMOND
+                fill.moveTo(x - d, cy); fill.lineTo(x, cy - d); fill.lineTo(x + d, cy); fill.lineTo(x, cy + d); fill.close()
+            }
             else -> Unit
+        }
+    }
+
+    /**
+     * A baroque S-scroll [s] across round [cx], [cy] (#612): a curl at each end, the left one opening downward
+     * and the right one upward, joined by a smooth stem with a pair of small leaves; [mirrored] for the right one
+     * of a pair.
+     */
+    private fun scroll(cx: Float, cy: Float, s: Float, mirrored: Boolean, fill: Path, stroke: Path) {
+        val f = if (mirrored) -1f else 1f
+        val l = s * SCROLL_STEM
+        val r = s * SCROLL_CURL
+        fun x(dx: Float) = cx + f * dx
+        // The left curl: from the bottom of its circle round and in to its eye; the right one the other way up.
+        curl(x(-l / 2f), cy - r * SCROLL_RISE, r, PI.toFloat() / 2f, f, stroke)
+        curl(x(l / 2f), cy + r * SCROLL_RISE, r, -PI.toFloat() / 2f, f, stroke)
+        stroke.moveTo(x(-l / 2f), cy - r * SCROLL_RISE + r)
+        stroke.cubicTo(x(-l / 2f + l * SCROLL_PULL), cy - r * SCROLL_RISE + r, x(l / 2f - l * SCROLL_PULL), cy + r * SCROLL_RISE - r,
+            x(l / 2f), cy + r * SCROLL_RISE - r)
+        // Two small leaves on the stem's middle.
+        val lw = s * LEAF_W
+        val lh = s * LEAF_H
+        for (k in 0..1) {
+            val ly = cy + (if (k == 0) -1f else 1f) * s * LEAF_OFF
+            fill.addOval(cx - lw, ly - lh, cx + lw, ly + lh, Path.Direction.CW)
+        }
+    }
+
+    /** A curl round [x], [y] from radius [r] at angle [start], turning (clockwise when [f] is 1) and closing in. */
+    private fun curl(x: Float, y: Float, r: Float, start: Float, f: Float, into: Path) {
+        for (i in 0..CURL_STEPS) {
+            val t = i / CURL_STEPS.toFloat()
+            val a = start + t * CURL_TURNS * TAU
+            val rr = r * (1f - CURL_CLOSE * t)
+            val px = x + f * cos(a) * rr
+            val py = y + sin(a) * rr
+            if (i == 0) into.moveTo(px, py) else into.lineTo(px, py)
         }
     }
 
@@ -75,4 +121,16 @@ internal object CraftMarks {
     private const val CRACK_STEPS = 4
     private const val CRACK_JITTER = 0.14f
     private const val CRACK_TWIG = 0.3f
+    /** A scroll's stem and its curls' radius as shares of the mark, how far the curls sit off the line and pull the stem. */
+    private const val SCROLL_STEM = 0.72f
+    private const val SCROLL_CURL = 0.13f
+    private const val SCROLL_RISE = 0.2f
+    private const val SCROLL_PULL = 0.45f
+    private const val CURL_TURNS = 1.15f
+    private const val CURL_CLOSE = 0.78f
+    private const val CURL_STEPS = 40
+    private const val LEAF_W = 0.05f
+    private const val LEAF_H = 0.032f
+    private const val LEAF_OFF = 0.065f
+    private const val RULE_DIAMOND = 0.035f
 }

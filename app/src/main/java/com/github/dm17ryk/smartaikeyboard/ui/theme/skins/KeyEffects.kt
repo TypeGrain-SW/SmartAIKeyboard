@@ -12,6 +12,8 @@ data class KeyEffects(
     val decor: List<KeyDecor> = emptyList(),
     /** A glow round the legends when the backlight gives them none (#478): neon and laser light. */
     val legendGlow: LegendGlow? = null,
+    /** A role's own outline instead of the skin's (#612): a pill Enter among round keys. */
+    val outlines: Map<KeyRole, KeyOutline> = emptyMap(),
 ) {
     /** The cap effects that apply to a key of [role]. */
     fun capsFor(role: KeyRole): List<CapEffect> = caps.filter { role in it.roles }
@@ -22,7 +24,7 @@ data class KeyEffects(
     /** The small word a key of [role] carries under its legend (see [KeyDecor.Caption]); null for none. */
     fun captionFor(role: KeyRole): KeyDecor.Caption? = decor.firstOrNull { it is KeyDecor.Caption && role in it.roles } as KeyDecor.Caption?
 
-    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null
+    val isEmpty: Boolean get() = caps.isEmpty() && decor.isEmpty() && legendGlow == null && outlines.isEmpty()
 
     companion object {
         val NONE = KeyEffects()
@@ -202,9 +204,11 @@ enum class DecorArea {
  * A small mark drawn on a key. The later ones (#484): a pen's [SWASH] (one curve, as wide as the mark; the
  * right one of a pair turns the other way), a [RUNE] (a stave crossed once), a [TICK] (a short stroke
  * toward the corner it is in), a wax [SEAL] (a disc with an uneven edge), a [RING] and a [CRACK] in stone;
- * and a [THIN_RING] drawn with the marks' line, a bubble in a membrane (#483).
+ * and a [THIN_RING] drawn with the marks' line, a bubble in a membrane (#483). For #612: a baroque [SCROLL]
+ * (an S with a curl at each end, as wide as the mark; the right one of a pair mirrored) and a [RULE] (a hairline
+ * as wide as the mark with a small diamond at its outer end).
  */
-enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK, THIN_RING }
+enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK, THIN_RING, SCROLL, RULE }
 
 /** Where marks go on the face. */
 enum class MarkPlace {
@@ -338,7 +342,7 @@ class CapLook(
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
         ): CapLook? {
-            val o = if (plainCap) outline else KeyOutline.ROUNDED
+            val o = if (plainCap) effects.outlines[role] ?: outline else KeyOutline.ROUNDED
             val caps = when {
                 plainCap -> effects.capsFor(role)
                 roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }
