@@ -772,6 +772,8 @@ class CorrectorTest {
         val r = c.correct("Тв", BigramModel.START, autoCapital = true)
         assertEquals("${r.suggestions}", "Ты", r.autoCorrection)
         assertEquals("${r.suggestions}", listOf("Ты", "ТВ"), r.suggestions.take(2).map { it.text })
+        // Typed with Shift, the capital is the user's, and "ТВ" goes in as before.
+        assertEquals("ТВ", c.correct("Тв", BigramModel.START).autoCorrection)
         // The same where nothing kept the word, and in English: "Un" there is "In".
         assertEquals("Ты", ruAbbr.correct("Тв", BigramModel.START, autoCapital = true).autoCorrection)
         assertEquals("In", enAbbr.correct("Un", BigramModel.START, autoCapital = true).autoCorrection)

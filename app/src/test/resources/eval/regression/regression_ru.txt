@@ -56,8 +56,10 @@ ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the collo
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
-ru-abbrev-2 | ^auto | Тв | fix | Ты | pass | #605, the capital of a sentence start is no evidence for the abbreviation
-ru-abbrev-5 | ^shift | Тв | fix | Ты | pass | #605, with Shift too: a one-slip fix in context (#508) beats the abbreviation
+# ru-abbrev-2 (Тв at a sentence start) is gone: Тв there is Ты by #508 whatever its capital, and the
+# case of #605 needs a learned fix (тв -> ты, #498), which this set has no personal model for. It
+# is tested in CorrectorTest, "at a sentence start the capital is no evidence for a short abbreviation".
+ru-abbrev-5 | ^shift | Тв | fix | Ты | pass | #508 at a sentence start: a one-slip fix in context beats the abbreviation, whatever the capital
 ru-abbrev-6 | ^auto | Ии | fix | Им | pass | #605, the far more common word one key away goes in
 ru-abbrev-7 | ^shift | Ии | fix | ИИ | pass | #605, a capital typed with Shift is the user's: the abbreviation goes in
 ru-abbrev-3 | ^ | ТВ | keep | - | pass | #605, an abbreviation typed in capitals stays

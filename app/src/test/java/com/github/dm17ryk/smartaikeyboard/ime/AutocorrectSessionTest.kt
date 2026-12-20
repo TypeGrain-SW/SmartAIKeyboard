@@ -899,9 +899,13 @@ class AutocorrectSessionTest {
 
     @Test
     fun `a word auto caps capitalised behind a quote is at a sentence start (#605)`() {
-        val (editor, session) = abbreviationSession("ru", "Да. \"")
-        typeInto(session, "Тв ", autoCapital = true)
-        assertEquals("Да. \"Ты ", editor.toString())
+        val (editor, session) = abbreviationSession("en", "Hi. \"")
+        typeInto(session, "Un ", autoCapital = true)
+        assertEquals("Hi. \"In ", editor.toString())
+        // With the user's Shift it is the abbreviation: the rule above, not the context alone, made "In".
+        val (manual, manualSession) = abbreviationSession("en", "Hi. \"")
+        typeInto(manualSession, "Un ")
+        assertEquals("Hi. \"UN ", manual.toString())
     }
 
     @Test
