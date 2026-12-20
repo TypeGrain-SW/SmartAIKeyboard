@@ -349,10 +349,30 @@ class DynamicKeyboardView(
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)
                     .also { it.bottomInsetPx = bottomInsetPx }
         }
-        // A New Year skin's garland of lights and the special keys' badges lie over all the keys (#535).
-        container.foreground = style.effects.newYear?.let { decor ->
-            NewYearOverlay(decor, style.outline, style.cornerRatio, density, container) { legendFont() }
+        newYearOverlay(container)
+    }
+
+    /**
+     * A New Year skin's garland of lights and the special keys' badges lie over all the keys of [container]
+     * (#535): in its overlay, under the lens drawn there too (#401). The one there stays for new keys while the
+     * pictures are the same (its image is drawn again, not made again); none without a New Year skin.
+     */
+    private fun newYearOverlay(container: LinearLayout) {
+        val decor = style.effects.newYear
+        val old = NewYearOverlay.of(container)
+        if (old != null && decor != null && old.drawsFor(decor, style.outline, style.cornerRatio, density)) {
+            old.keysChanged()
+            return
         }
+        if (old != null) {
+            container.overlay.remove(old)
+            old.release()
+            container.setTag(R.id.new_year_overlay, null)
+        }
+        if (decor == null) return
+        val overlay = NewYearOverlay(decor, style.outline, style.cornerRatio, density, container, { legendFont() }) { entrance.playing }
+        container.setTag(R.id.new_year_overlay, overlay)
+        container.overlay.add(overlay)
     }
 
     /** Stops the light animation while the keyboard is hidden; an open lens (#401) closes. */

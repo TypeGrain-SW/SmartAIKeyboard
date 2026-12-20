@@ -81,6 +81,18 @@ class OutlineGeometryTest {
     }
 
     @Test
+    fun `a bauble letter stays a circle however wide its cell, its other keys are circle keys`() {
+        // A phone turned sideways: letters about 1.7 times as wide as tall (#535).
+        val s = OutlineGeometry.shape(KeyOutline.BAUBLE, 0f, 0f, 170f, 100f, 0.2f, 0) as OutlineShape.RoundBox
+        assertEquals(100f, s.right - s.left, EPS)
+        assertEquals(85f, (s.left + s.right) / 2f, EPS)
+        assertEquals(50f, s.rx, EPS)
+        for (role in listOf(KeyRole.LETTER, KeyRole.DIGIT, KeyRole.PUNCT)) assertEquals(KeyOutline.BAUBLE, KeyOutline.BAUBLE.forRole(role))
+        for (role in listOf(KeyRole.SPACE, KeyRole.SHIFT, KeyRole.ENTER)) assertEquals(KeyOutline.CIRCLE, KeyOutline.BAUBLE.forRole(role))
+        assertEquals(KeyOutline.ORB, KeyOutline.ORB.forRole(KeyRole.SPACE))
+    }
+
+    @Test
     fun `an outline saved by a newer version reads as the rounded one`() {
         assertEquals(KeyOutline.ROUNDED, KeyOutline.byName("STARBURST"))
         assertEquals(KeyOutline.ROUNDED, KeyOutline.byName(null))

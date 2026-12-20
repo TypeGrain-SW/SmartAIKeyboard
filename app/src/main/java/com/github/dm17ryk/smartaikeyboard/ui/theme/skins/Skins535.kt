@@ -40,9 +40,10 @@ internal object Skins535 {
         letters: List<KeyPalette> = emptyList(),
     ): KeyboardTheme {
         val punct = roles.getValue(KeyRole.PUNCT)
-        // The theme's own letter palette is the punctuation keys': the comma's corner hint (the microphone)
-        // then takes the theme's hint at the legend's full strength, readable on a glossy cap too; a blended
-        // hint falls under 4.5:1 where the gloss lightens the cap. The letters keep theirs by role.
+        // Every corner hint is in its key's legend color at full strength (fullHints): a softer, blended one
+        // falls under 4.5:1 where the gloss or the face's light top lightens the cap, just where the hint lies
+        // (NewYearHintsTest measures it on the drawn keys). The theme's own letter palette is the punctuation
+        // keys'; the letters keep theirs by role.
         // The suggestions lie on the deck: the letters' legend where it reads there (white on a dark deck),
         // else the punctuation keys' (navy on the light silver and blue deck).
         val strip = listOf(letter.legend, punct.legend).firstOrNull { ThemeColors.contrast(it, deck) >= STRIP_CONTRAST }
@@ -53,6 +54,7 @@ internal object Skins535 {
             hint = punct.legend, stripText = strip, popup = letter.top, popupText = letter.legend,
             collection = COLLECTION, roles = if (letters.isEmpty()) roles + (KeyRole.LETTER to letter) else roles, letters = letters,
             spread = if (letters.isEmpty()) KeyboardTheme.Spread.ROWS else KeyboardTheme.Spread.SCATTER,
+            fullHints = true,
         )
     }
 
@@ -81,7 +83,7 @@ internal object Skins535 {
         return Skin(
             id = "newyear_$id", name = name, theme = theme,
             shape = if (ornaments) KeyShape.FLAT else KeyShape.CHICLET,
-            outline = if (ornaments) KeyOutline.CIRCLE else KeyOutline.ROUNDED,
+            outline = if (ornaments) KeyOutline.BAUBLE else KeyOutline.ROUNDED,
             corner = if (ornaments) null else 0.24f,
             effects = effects, deck = deck.copy(newYear = effects.newYear), font = FONT,
         )
@@ -141,7 +143,7 @@ internal object Skins535 {
 
     val SILVER_BLUE = skin("silver_blue", R.string.skin_newyear_silver_blue,
         theme("silver_blue", "New Year silver and blue", false, 0xFFD2E3F2.toInt(), BLUE, SILVER_BLUE_ROLES), SILVER_BLUE_DECK,
-        glass(WHITE, 0xFFC4CDD9.toInt(), 0xFF6F7C90.toInt(), 0.6f, NewYearDecor(SILVER_BLUE_COLORS, ornaments = true, seed = 536)))
+        glass(WHITE, 0xFFC4CDD9.toInt(), 0xFF6F7C90.toInt(), 0.48f, NewYearDecor(SILVER_BLUE_COLORS, ornaments = true, seed = 536)))
 
     val SILVER_BLUE_SNOW = skin("silver_blue_snow", R.string.skin_newyear_silver_blue_snow,
         theme("silver_blue_snow", "New Year silver and blue snowy", false, 0xFFD2E3F2.toInt(), BLUE, SILVER_BLUE_ROLES), SILVER_BLUE_DECK,
@@ -170,7 +172,7 @@ internal object Skins535 {
         twig = 0xFF3A2A1E.toInt(), needleDark = 0xFF123A28.toInt(), needleLight = 0xFF225E40.toInt(), needleTip = 0xFF8FB8D0.toInt(), tipShare = 0.3f,
         wire = 0xFF2A3350.toInt(), wireShade = 0x80000000.toInt(), socket = 0xFF39425E.toInt(),
         bulbs = listOf(0xFFFF4FA3.toInt(), 0xFFFFB63A.toInt(), 0xFF3FE0FF.toInt(), 0xFF8CFF5A.toInt(), 0xFFB07CFF.toInt()),
-        glowReach = 2.6f, glowAlpha = 0xC0,
+        glowReach = 2.6f, glowAlpha = 0x90,
         capLight = 0xFFFFF0B0.toInt(), capMid = 0xFFE0AE40.toInt(), capDark = 0xFF8A5E10.toInt(),
         snowBottom = 0xFFD8E4F6.toInt(),
         badgeGround = 0xFFFFF3D6.toInt(), badgeRing = 0xFFE0AE40.toInt(), badgeInk = 0xFF1A1440.toInt(),
@@ -178,7 +180,7 @@ internal object Skins535 {
 
     val NIGHT = skin("night", R.string.skin_newyear_night,
         theme("night", "New Year night", true, 0xFF081030.toInt(), JEWELS[0], NIGHT_ROLES, letters = JEWELS), NIGHT_DECK,
-        glass(0xFFFFE6A8.toInt(), 0xFFB08A3A.toInt(), 0xFF5A4012.toInt(), 0.38f, NewYearDecor(NIGHT_COLORS, ornaments = true, flakeCount = 30, seed = 537)))
+        glass(0xFFFFE6A8.toInt(), 0xFFB08A3A.toInt(), 0xFF5A4012.toInt(), 0.3f, NewYearDecor(NIGHT_COLORS, ornaments = true, flakeCount = 30, seed = 537)))
 
     val NIGHT_SNOW = skin("night_snow", R.string.skin_newyear_night_snow,
         theme("night_snow", "New Year night snowy", true, 0xFF081030.toInt(), JEWELS[0], NIGHT_ROLES, letters = JEWELS), NIGHT_DECK,

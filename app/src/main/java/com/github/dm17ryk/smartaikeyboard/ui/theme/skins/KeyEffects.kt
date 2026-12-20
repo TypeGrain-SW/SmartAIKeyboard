@@ -343,7 +343,7 @@ class CapLook(
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
         ): CapLook? {
-            val o = if (plainCap) outline else KeyOutline.ROUNDED
+            val o = if (plainCap) outline.forRole(role) else KeyOutline.ROUNDED
             val caps = when {
                 plainCap -> effects.capsFor(role)
                 roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }

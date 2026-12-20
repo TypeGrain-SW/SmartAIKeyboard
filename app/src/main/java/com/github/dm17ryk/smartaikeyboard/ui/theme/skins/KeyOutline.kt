@@ -54,7 +54,17 @@ enum class KeyOutline {
     /** A frame drawn by hand: a rounded rectangle whose edges wander a little, its own for every key. */
     ROUGH,
     /** A stone block: its corners chipped off, each by its own amount, its own for every key. */
-    CHIPPED;
+    CHIPPED,
+    /**
+     * A glass tree ornament (#535): [CIRCLE] on every key but the letters, digits and punctuation ([forRole]),
+     * which stay circles as wide as the cell's shorter side however wide the cell: a phone turned sideways
+     * makes its letters wider than a circle key may be.
+     */
+    BAUBLE;
+
+    /** The outline a key of [role] is drawn with: a [BAUBLE] on a key that is not a character is a [CIRCLE]. */
+    fun forRole(role: KeyRole): KeyOutline =
+        if (this == BAUBLE && role != KeyRole.LETTER && role != KeyRole.DIGIT && role != KeyRole.PUNCT) CIRCLE else this
 
     /** Whether each key gets its own outline from its seed (the key's id). */
     val seeded: Boolean get() = this == BLOB || this == SHARD || this == CUT || this == NOTCHES || this == ROUGH || this == CHIPPED
@@ -132,10 +142,8 @@ object OutlineGeometry {
         val cy = (t + b) / 2f
         return when (outline) {
             KeyOutline.ROUNDED -> min(w, h).times(cornerRatio).let { OutlineShape.RoundBox(l, t, r, b, it, it) }
-            KeyOutline.CIRCLE -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else {
-                val d = min(w, h) / 2f
-                OutlineShape.RoundBox(cx - d, cy - d, cx + d, cy + d, d, d)
-            }
+            KeyOutline.CIRCLE -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else circle(cx, cy, min(w, h) / 2f)
+            KeyOutline.BAUBLE -> circle(cx, cy, min(w, h) / 2f)
             KeyOutline.PILL -> pill(l, t, r, b)
             KeyOutline.OVAL -> OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
             KeyOutline.OVAL_PILL -> if (w > h * CIRCLE_MAX_ASPECT) pill(l, t, r, b) else OutlineShape.RoundBox(l, t, r, b, w / 2f, h / 2f)
@@ -179,7 +187,7 @@ object OutlineGeometry {
         fun set(x0: Float, y0: Float, x1: Float, y1: Float) { out[0] = x0; out[1] = y0; out[2] = x1; out[3] = y1 }
         when (outline) {
             KeyOutline.ROUNDED -> set(l, t, r, b)
-            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE, KeyOutline.OVAL_PILL, KeyOutline.ORB -> {
+            KeyOutline.CIRCLE, KeyOutline.PILL, KeyOutline.OVAL, KeyOutline.BUBBLE, KeyOutline.OVAL_PILL, KeyOutline.ORB, KeyOutline.BAUBLE -> {
                 // The square inside a circle, the rectangle inside an ellipse (corners at 45 degrees).
                 val box = shape(outline, l, t, r, b, 0f, 0) as OutlineShape.RoundBox
                 val kx = box.rx * (1f - SQRT_HALF)
@@ -241,6 +249,9 @@ object OutlineGeometry {
         }
         return inside
     }
+
+    /** A circle of radius [d] round [cx], [cy]. */
+    private fun circle(cx: Float, cy: Float, d: Float) = OutlineShape.RoundBox(cx - d, cy - d, cx + d, cy + d, d, d)
 
     private fun pill(l: Float, t: Float, r: Float, b: Float): OutlineShape.RoundBox {
         val rad = min(r - l, b - t) / 2f
