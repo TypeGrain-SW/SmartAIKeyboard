@@ -866,14 +866,55 @@ class CorrectorTest {
     }
 
     @Test
-    fun `a learned fix leaves the sentence-start rule and the word alone as they were (#615)`() {
+    fun `a learned fix alone leaves the sentence-start rule and the words that ask for the abbreviation as they were (#615)`() {
+        // A model that learned the fix and nothing else.
         val c = ruAbbrAfterFix()
         // #605: with auto caps, "Тв" at a sentence start is "Ты", as before.
         assertEquals("Ты", c.correct("Тв", BigramModel.START, autoCapital = true).autoCorrection)
-        // Alone, and after a word that goes with it, nothing argues against the abbreviation (#508).
+        // Where nothing picks "ты", nothing argues against the abbreviation (#508): with no word
+        // before, and after a word that goes with it.
         for (previous in listOf(null, "по", "смотреть")) {
             assertEquals("$previous тв", "ТВ", c.correct("тв", previous).autoCorrection)
         }
+    }
+
+    @Test
+    fun `with the word the fix taught counted, тв stays as typed alone and after по too (#615)`() {
+        // Learning a fix also counts the word it put in (FinalEditLearner: learnWord). With "ты" counted,
+        // the corrector picks it for a lone "тв" too ([commonNeighbour]), the fix holds it back (#498),
+        // and the held-back pick keeps "ТВ" out: "тв" stays, "ты" and "ТВ" lead the strip.
+        val c = TestData.corrector("ru", withAbbreviations = true)
+        c.personal = PersonalModel("ru").apply { learnFix("тв", "ты"); learnWord(null, "ты") }
+        // The same after words that go with the abbreviation ("по тв"): "ты" is picked there as well.
+        for (previous in listOf(null, "по", "смотреть", "что")) {
+            val r = c.correct("тв", previous)
+            assertNull("$previous тв: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous тв: ${r.suggestions}", listOf("ты", "ТВ"), r.suggestions.take(2).map { it.text })
+        }
+    }
+
+    @Test
+    fun `a held-back pick does not keep out an abbreviation of three letters or more (#615)`() {
+        // "i gpt": the corrector picks "got" (one slip), and a fix of "gpt" to "got" holds it back...
+        val plain = TestData.corrector("en")
+        plain.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        assertEquals("got", TestData.corrector("en").correct("gpt", "i").autoCorrection)
+        val held = plain.correct("gpt", "i")
+        assertNull("${held.suggestions}", held.autoCorrection)
+        assertEquals(Corrector.Kept.KNOWN, held.kept)
+        // ...but one that long is typed on purpose (#508): "GPT" goes in as before.
+        val c = TestData.corrector("en", withAbbreviations = true)
+        c.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        assertEquals("GPT", c.correct("gpt", "i").autoCorrection)
+    }
+
+    @Test
+    fun `in English a held-back learned fix keeps a short abbreviation out too (#615)`() {
+        val c = TestData.corrector("en", withAbbreviations = true)
+        c.personal = PersonalModel("en").apply { learnFix("un", "in") }
+        val r = c.correct("un", "is")
+        assertNull("${r.suggestions}", r.autoCorrection)
+        assertEquals("${r.suggestions}", listOf("in", "UN"), r.suggestions.take(2).map { it.text })
     }
 
     @Test

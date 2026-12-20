@@ -1004,7 +1004,7 @@ class Corrector(
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
             // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
-        // A word the user fixed to this one by hand, untrusted (#498): picked here, but held back.
+        // The word the user once fixed this one to by hand, untrusted (#498): picked here, but held back.
         val heldFix = byName.text?.takeIf {
             askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it))
         }
@@ -1077,10 +1077,10 @@ class Corrector(
                 // No further from the keys than any correction of a word this short may be.
                 !tooFarForShortWord(lower, it.cost)
         }
-        // A word one slip away that the judgement above picked but held back for a fix the user made
-        // by hand (#498) still argues against a short one, as the pick itself would (#615): one fix of
-        // "тв" to "ты" kept "тв" after "что", and "ТВ" went in. The typed word stays, the abbreviation
-        // only offered; the rule of #605 above still puts the far more common word in.
+        // A word that the judgement above picked but held back for a fix the user made by hand (#498)
+        // still argues against a short one, as the pick itself would (#615): one fix of "тв" to "ты"
+        // kept "тв" after "что", and "ТВ" went in. The typed word stays, the abbreviation only
+        // offered; the rule of #605 above still puts the far more common word in.
         val heldSlip = heldFix != null && short
         val sure = wouldPutIn && sentenceFix == null && !heldSlip
         val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
