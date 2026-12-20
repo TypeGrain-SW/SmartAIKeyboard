@@ -90,6 +90,19 @@ class LensGeometryTest {
     }
 
     @Test
+    fun `with the finger at the selected key's edge, a narrow lens still shows the key's middle`() {
+        val area = LensRect(0f, 0f, 400f, 300f)
+        val key = LensRect(100f, 100f, 200f, 160f)
+        // 80 x 120 px at twice the size: 40 x 60 px of the keys, 20 and 30 px each side of the point.
+        val finger = LensPoint(198f, 130f)
+        assertEquals("only the finger: no key", 198f, LensGeometry.source(finger, 80f, 120f, 2f, area).x, 0.01f)
+        val framed = LensGeometry.source(finger, 80f, 120f, 2f, area, key)
+        assertEquals("moved just enough to hold 140..160, the key's middle", 160f, framed.x, 0.01f)
+        assertEquals("the finger's height already holds it", 130f, framed.y, 0.01f)
+        assertEquals("at the key's middle, nothing moves", 150f, LensGeometry.source(LensPoint(150f, 130f), 80f, 120f, 2f, area, key).x, 0.01f)
+    }
+
+    @Test
     fun `keys smaller than the lens's view are centred`() {
         assertEquals(LensPoint(500f, 300f), LensGeometry.source(LensPoint(10f, 5f), 4000f, 2000f, 2f, area))
     }

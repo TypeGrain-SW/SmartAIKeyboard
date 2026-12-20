@@ -1049,10 +1049,14 @@ class DynamicKeyboardView(
             popup.showMulti(cell, options)
         }
         val labelForTap = { outputFor(k.label) }
-        // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log. Its
-        // extra characters are the long press's, in the same order; a key without any offers none. What is
-        // typed is what the lens showed as they opened, even when Shift changed since; the pick is recorded
-        // as written.
+        // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log, as the
+        // lens showed it when the finger went down. Its extra characters are the long press's, in the same
+        // order; a key without any offers none. What is typed is what the lens showed as they opened, even
+        // when Shift changed since; the pick is recorded as written.
+        val typeTapped = { out: String ->
+            consumeOneShot()
+            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
+        }
         var lensOrdered: List<String> = emptyList()
         var lensShown: List<String> = emptyList()
         lensTargets += LensTarget(
@@ -1072,11 +1076,8 @@ class DynamicKeyboardView(
                     onKey(KeyEvent(text = shown))
                 }
             },
-        ) {
-            val out = labelForTap()
-            consumeOneShot()
-            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
-        }
+            typeShown = typeTapped,
+        ) { typeTapped(labelForTap()) }
         var touch: Touch? = null
         // When this key went down. Not MotionEvent.downTime: with two fingers on two keys, the
         // second key's events keep the downTime of the whole gesture, the first finger's press.

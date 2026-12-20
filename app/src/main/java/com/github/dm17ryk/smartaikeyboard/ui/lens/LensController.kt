@@ -15,7 +15,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
  * name a voice says for it as a string resource ([nameRes], 0 when [label] is the name), whether it types a
  * character ([character]: its width sets the lens's), its extra characters as its long press offers them
  * now ([extras], empty for none), how one of them is typed ([typeExtra], by its index) and what a tap on
- * it does ([type]).
+ * it does ([type]). A key that types its label has [typeShown]: the lens gives it the label as the lens
+ * showed it when the finger went down, so the case typed is the case seen even when Shift changed since.
  */
 class LensTarget(
     val view: View,
@@ -24,6 +25,7 @@ class LensTarget(
     val nameRes: Int = 0,
     val extras: () -> List<String> = { emptyList() },
     val typeExtra: (Int) -> Unit = {},
+    val typeShown: ((String) -> Unit)? = null,
     val type: () -> Unit,
 )
 
@@ -66,6 +68,8 @@ class LensController(
         val pointer: Int,
         val host: ViewGroup,
         val targets: List<LensTarget>,
+        /** Each target's label as the lens's picture shows it: taken with the picture. */
+        val shown: List<String>,
         val faces: List<LensRect>,
         val drawable: LensDrawable,
         val area: LensRect,
@@ -103,6 +107,16 @@ class LensController(
 
     /** Where the lens is drawn now, in the keys' container's px; null while it is closed. For the tests. */
     val frame: LensRect? get() = open?.drawable?.frame
+
+    /** The part of the keys the lens shows now, in the keys' container's px; null while closed. For the tests. */
+    val shownArea: LensRect?
+        get() = open?.let { o ->
+            val f = o.drawable.frame
+            val c = o.drawable.focus
+            val halfW = f.width / (2f * size.zoom)
+            val halfH = f.height / (2f * size.zoom)
+            LensRect(c.x - halfW, c.y - halfH, c.x + halfW, c.y + halfH)
+        }
 
     /** The label of the key in focus, or null. For the tests. */
     val focusedLabel: String? get() = open?.let { o -> o.targets.getOrNull(o.session.focused)?.label?.invoke() }
@@ -228,7 +242,7 @@ class LensController(
         val rows = LensRect(cells.minOf { it.left }, cells.minOf { it.top }, cells.maxOf { it.right }, cells.maxOf { it.bottom })
         val session = LensSession(cells, rows, at)
         val o = Open(
-            session, source, pointer, host, all, faces, drawable, area, lensArea, w, h,
+            session, source, pointer, host, all, all.map { it.label() }, faces, drawable, area, lensArea, w, h,
             density = density, openedAt = SystemClock.uptimeMillis(),
         )
         open = o
@@ -305,11 +319,16 @@ class LensController(
         // Never what was typed: the outcome, the time and the moves only.
         DebugLog.event("lens", "outcome" to outcome.id, "ms" to heldMs, "moves" to changes)
         when (outcome) {
-            LensOutcome.TYPE -> o.targets.getOrNull(picked ?: return)?.let { target ->
+            LensOutcome.TYPE -> {
+                val i = picked ?: return
+                val target = o.targets.getOrNull(i) ?: return
                 // The key's own press and release: its sound and vibration, as a tap.
                 target.view.isPressed = true
                 target.view.isPressed = false
-                target.type()
+                // A key that types its label types it as the lens showed it.
+                val typeShown = target.typeShown
+                val shown = o.shown.getOrNull(i)
+                if (typeShown != null && shown != null) typeShown(shown) else target.type()
             }
             LensOutcome.EXTRA -> o.targets.getOrNull(o.session.focused)?.typeExtra?.invoke(picked ?: return)
             LensOutcome.CANCEL_OUTSIDE, LensOutcome.CANCEL_EXTRAS -> voice()?.stop()
@@ -333,8 +352,10 @@ class LensController(
         // offset would leave the side lens a sliver on a narrow keyboard.
         val frame = LensGeometry.place(s.finger, o.lensW, o.lensH, offsetPx(), SIDE_GAP_DP * o.density, o.lensArea)
         o.drawable.frame = frame
-        o.drawable.focus = LensGeometry.source(s.finger, frame.width, frame.height, size.zoom, o.area)
-        o.drawable.selected = if (s.extras != null) s.extras?.cells?.getOrNull(s.extraFocused) else o.faces.getOrNull(s.focused)
+        val selected = if (s.extras != null) s.extras?.cells?.getOrNull(s.extraFocused) else o.faces.getOrNull(s.focused)
+        // Picked under the finger, framed by the key: its label stays in the lens near the key's edge too.
+        o.drawable.focus = LensGeometry.source(s.finger, frame.width, frame.height, size.zoom, o.area, selected)
+        o.drawable.selected = selected
         o.drawable.cancelling = s.cancelling
         o.extras?.let {
             it.focused = s.extraFocused

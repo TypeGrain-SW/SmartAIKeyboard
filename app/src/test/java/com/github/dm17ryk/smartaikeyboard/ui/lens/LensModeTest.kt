@@ -346,6 +346,17 @@ class LensModeTest {
         assertTrue("beside: $frame, finger at ${finger.toList()}", finger[0] < frame.left || finger[0] > frame.right)
         up(two)
         assertEquals("2", events.single().text)
+        events.clear()
+        // Near the key's right edge: still "2", and the lens shows the middle of the key, where "2" is drawn.
+        val edge = centreOf(two).let { floatArrayOf(screenOf(two)[0] + two.width - 3f, it[1]) }
+        send(two, MotionEvent.ACTION_DOWN, edge)
+        assertEquals("2", lens.focusedLabel)
+        val shown = lens.shownArea!!
+        val middle = centreIn(two)[0]
+        val label = 0.15f * two.width
+        assertTrue("the label's middle in view: $shown, key middle at $middle", shown.left <= middle - label && shown.right >= middle + label)
+        upAt(two, edge)
+        assertEquals("2", events.single().text)
     }
 
     @Test
@@ -494,6 +505,17 @@ class LensModeTest {
         val finger = centreIn(t)
         assertTrue("beside: $frame, finger at ${finger.toList()}", finger[0] < frame.left || finger[0] > frame.right)
         assertTrue("at least two keys wide: $frame, key ${t.width}", frame.width >= 2f * t.width)
+    }
+
+    @Test
+    fun `a letter is typed as the lens showed it, also when Shift went off meanwhile`() {
+        keyboard.setAutoShift(true)
+        val a = key("a")
+        down(a)
+        assertEquals("A", lens.focusedLabel)
+        keyboard.setAutoShift(false) // the editor moved the cursor: auto-Shift is off now
+        up(a)
+        assertEquals("A", events.single().text)
     }
 
     @Test

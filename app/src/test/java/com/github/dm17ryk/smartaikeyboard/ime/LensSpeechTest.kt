@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.text.InputType
@@ -168,6 +169,48 @@ class LensSpeechTest {
         assertEquals("said once ready, the field still allowed", listOf("e"), shadowOf(tts3).spokenTextList)
     }
 
+    @Test
+    fun `the extra characters' opening is said to its end, then only the latest one in focus`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        // The engine still starting: the opening and two quick focuses wait.
+        val starting = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts = engine()
+        starting.extrasOpened()
+        starting.extraFocused("é")
+        starting.extraFocused("è")
+        ready()
+        assertEquals("the opening first, not cut off", listOf(OPEN), tts.spokenTextList)
+        idle() // the opening ends
+        assertEquals(listOf(OPEN, "è"), tts.spokenTextList)
+
+        // The engine ready: two quick focuses right after the opening.
+        val running = LensSpeech(context, language = { "en" }, allowed = { true })
+        val tts2 = engine()
+        ready()
+        running.extrasOpened()
+        running.extraFocused("é")
+        running.extraFocused("è")
+        assertEquals(listOf(OPEN), tts2.spokenTextList)
+        idle()
+        assertEquals(listOf(OPEN, "è"), tts2.spokenTextList)
+        // After the opening, each focus cuts off the one before it at once.
+        running.extraFocused("ê")
+        assertEquals(listOf(OPEN, "è", "ê"), tts2.spokenTextList)
+    }
+
+    @Test
+    fun `with no voice for the keyboard's language, names are said in the language of the voice that speaks`() {
+        ShadowTextToSpeech.addVoice(voice("en-local", Locale.US))
+        val hebrewKeys = LensSpeech(context, language = { "he" }, allowed = { true })
+        val tts = engine()
+        ready()
+        hebrewKeys.keyFocused("Delete", R.string.key_name_delete)
+        hebrewKeys.extrasOpened()
+        assertEquals(listOf(context.getString(R.string.key_name_delete), OPEN), tts.spokenTextList)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
     /** The engine the last [LensSpeech] made. */
     private fun engine(): TextToSpeech = ShadowTextToSpeech.getLastTextToSpeechInstance()
 
@@ -179,11 +222,16 @@ class LensSpeechTest {
     private fun voice(name: String, locale: Locale, network: Boolean = false, features: Set<String> = emptySet()) =
         Voice(name, locale, Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network, features)
 
+    private companion object {
+        const val OPEN = "Extra characters open"
+    }
+
+    /** A speaker with a voice for every language: says each text in the language asked. */
     private class FakeSpeaker : LensSpeaker {
         val said = mutableListOf<Pair<String, Locale>>()
         var shut = false
         var stopped = false
-        override fun say(text: String, locale: Locale) { said += text to locale }
+        override fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String) { said += text(locale) to locale }
         override fun stop() { stopped = true }
         override fun shutdown() { shut = true }
     }

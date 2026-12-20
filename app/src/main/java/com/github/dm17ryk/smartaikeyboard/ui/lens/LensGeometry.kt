@@ -90,16 +90,29 @@ object LensGeometry {
 
     /**
      * The point of the keys drawn at the centre of a lens [w] x [h] px enlarging [zoom] times: [focus],
-     * moved in at the edges of [area] so the lens shows keys to its own edge rather than empty space
-     * past the last key. The key at [focus] stays in the lens, off its centre.
+     * moved so the middle of the [selected] key (where its label is) stays in the lens when the finger is near
+     * its edge and the lens is narrow, then moved in at the edges of [area] so the lens shows keys to its own
+     * edge rather than empty space past the last key. The key at [focus] stays in the lens, off its centre.
      */
-    fun source(focus: LensPoint, w: Float, h: Float, zoom: Float, area: LensRect): LensPoint {
+    fun source(focus: LensPoint, w: Float, h: Float, zoom: Float, area: LensRect, selected: LensRect? = null): LensPoint {
         val halfW = w / (2f * zoom)
         val halfH = h / (2f * zoom)
+        val x = selected?.let { keepMiddle(focus.x, it.left, it.right, halfW) } ?: focus.x
+        val y = selected?.let { keepMiddle(focus.y, it.top, it.bottom, halfH) } ?: focus.y
         return LensPoint(
-            if (area.width <= 2f * halfW) area.centre.x else focus.x.coerceIn(area.left + halfW, area.right - halfW),
-            if (area.height <= 2f * halfH) area.centre.y else focus.y.coerceIn(area.top + halfH, area.bottom - halfH),
+            if (area.width <= 2f * halfW) area.centre.x else x.coerceIn(area.left + halfW, area.right - halfW),
+            if (area.height <= 2f * halfH) area.centre.y else y.coerceIn(area.top + halfH, area.bottom - halfH),
         )
+    }
+
+    /**
+     * [at], the centre of a view [half] px each side of it, moved as little as needed to hold the middle of
+     * [from]..[to]: all of it up to half the view, around its centre.
+     */
+    private fun keepMiddle(at: Float, from: Float, to: Float, half: Float): Float {
+        val centre = (from + to) / 2f
+        val kept = minOf((to - from) / 2f, half / 2f)
+        return at.coerceIn(centre + kept - half, centre - kept + half)
     }
 
     /** The middle value of [values] (the lower one of the middle two); [default] when there are none. */

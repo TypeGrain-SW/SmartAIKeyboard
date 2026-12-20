@@ -2,7 +2,10 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.lens.LensVoice
@@ -10,8 +13,12 @@ import java.util.Locale
 
 /** What speaks for [LensSpeech]: the system's text to speech, or a fake in the tests. */
 interface LensSpeaker {
-    /** Says [text] in [locale] (or the closest the engine has), cutting off whatever is being said. */
-    fun say(text: String, locale: Locale)
+    /**
+     * Says what [text] gives in the language of the voice that speaks: one for [locale], or the closest the
+     * phone has (it may be another language). It cuts off whatever is being said, except an [announcement]
+     * still being said: what comes after one waits for its end, only the latest of it. Blank text is not said.
+     */
+    fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String)
 
     /** Stops what is being said and drops what waits for the engine (the field changed). */
     fun stop()
@@ -25,7 +32,8 @@ interface LensSpeaker {
  * ([language], "en", "ru" or "he"), with the names of the function keys in that language; then, after a
  * hold, that the extra characters opened and each one as it gets focus. Nothing is said while [allowed]
  * is false (a password or other private field), nothing said is logged, and only a voice on the phone
- * speaks: never one that needs the network.
+ * speaks: never one that needs the network. The names and the announcement are in the language of the
+ * voice that speaks, also when the phone has none for the keyboard's language.
  */
 class LensSpeech(
     private val context: Context,
@@ -33,28 +41,26 @@ class LensSpeech(
     private val allowed: () -> Boolean,
     private val speaker: LensSpeaker = TtsSpeaker(context, allowed),
 ) : LensVoice {
-    /** The keyboard's language's resources, for the key names; kept while the language stays. */
-    private var localized: Pair<String, Context>? = null
+    /** The resources in a voice's language, for the key names; kept while that language stays. */
+    private var localized: Pair<Locale, Context>? = null
 
     override fun keyFocused(label: String, nameRes: Int) {
         if (nameRes != 0) say { it.getString(nameRes) } else say { label }
     }
 
-    override fun extrasOpened() = say { it.getString(R.string.lens_extras_open) }
+    override fun extrasOpened() = say(announcement = true) { it.getString(R.string.lens_extras_open) }
 
     override fun extraFocused(text: String) = say { text }
 
-    private fun say(text: (Context) -> String) {
+    private fun say(announcement: Boolean = false, text: (Context) -> String) {
         if (!allowed()) return
-        val code = language()
-        val words = text(localizedFor(code)).takeIf { it.isNotBlank() } ?: return
-        speaker.say(words, localeOf(code))
+        speaker.say(localeOf(language()), announcement) { voice -> text(localizedFor(voice)) }
     }
 
-    private fun localizedFor(code: String): Context {
-        localized?.takeIf { it.first == code }?.let { return it.second }
-        val config = Configuration(context.resources.configuration).apply { setLocale(localeOf(code)) }
-        return context.createConfigurationContext(config).also { localized = code to it }
+    private fun localizedFor(locale: Locale): Context {
+        localized?.takeIf { it.first == locale }?.let { return it.second }
+        val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
+        return context.createConfigurationContext(config).also { localized = locale to it }
     }
 
     /**
@@ -93,48 +99,103 @@ class LensSpeech(
 /**
  * The system's text to speech for [LensSpeech]: what is asked before the engine is ready is said once it
  * is, if [allowed] still is (the field may have changed meanwhile); the voice is one on the phone, never a
- * network one ([LensSpeech.offlineVoice]); with none, nothing is said.
+ * network one ([LensSpeech.offlineVoice]); with none, nothing is said. An announcement is said to its end:
+ * the latest focus asked meanwhile waits for it, also while the engine starts.
  */
 private class TtsSpeaker(context: Context, private val allowed: () -> Boolean) : LensSpeaker {
+    private class Said(val locale: Locale, val announcement: Boolean, val text: (Locale) -> String)
+
+    private val main = Handler(Looper.getMainLooper())
     private var ready = false
-    private var waiting: Pair<String, Locale>? = null
+    /** Asked before the engine is ready: an announcement, if any, then the latest focus. */
+    private val waiting = mutableListOf<Said>()
+    /** The utterance id of the announcement being said, or null. */
+    private var announcing: String? = null
+    /** The latest focus asked while [announcing]: said once it ends. */
+    private var next: Said? = null
+    private var announcements = 0
     private var spokenIn: Locale? = null
     private var voice: Voice? = null
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
-        val pending = waiting
-        waiting = null
-        if (ready && allowed()) pending?.let { (text, locale) -> say(text, locale) }
+        val pending = waiting.toList()
+        waiting.clear()
+        if (ready && allowed()) pending.forEach(::speak)
     }
 
-    override fun say(text: String, locale: Locale) {
-        if (!ready) {
-            waiting = text to locale
+    init {
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) = ended(utteranceId)
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = ended(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = ended(utteranceId)
+        })
+    }
+
+    override fun say(locale: Locale, announcement: Boolean, text: (voice: Locale) -> String) {
+        val said = Said(locale, announcement, text)
+        if (ready) return speak(said)
+        // An announcement makes what waited before it stale; a focus replaces the focus that waited.
+        if (announcement) waiting.clear() else waiting.removeAll { !it.announcement }
+        waiting += said
+    }
+
+    private fun speak(said: Said) {
+        if (!said.announcement && announcing != null) {
+            next = said
             return
         }
-        if (locale != spokenIn) {
-            spokenIn = locale
-            val voices = runCatching { tts.voices }.getOrNull().orEmpty()
-            voice = LensSpeech.offlineVoice(voices, locale)?.takeIf { tts.setVoice(it) == TextToSpeech.SUCCESS }
+        val spoken = voiceFor(said.locale) ?: return
+        val words = said.text(spoken).takeIf { it.isNotBlank() } ?: return
+        val id = if (said.announcement) "$ANNOUNCEMENT${++announcements}" else UTTERANCE
+        if (said.announcement) {
+            announcing = id
+            next = null
         }
-        if (voice == null) return
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE)
+        tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    /** The locale of the voice that speaks for [wanted] (set on the engine), or null with none on the phone. */
+    private fun voiceFor(wanted: Locale): Locale? {
+        if (wanted != spokenIn) {
+            spokenIn = wanted
+            val voices = runCatching { tts.voices }.getOrNull().orEmpty()
+            voice = LensSpeech.offlineVoice(voices, wanted)?.takeIf { tts.setVoice(it) == TextToSpeech.SUCCESS }
+        }
+        return voice?.locale
+    }
+
+    /** The engine finished [id] (on its own thread): after the announcement, the focus that waited. */
+    private fun ended(id: String?) {
+        main.post {
+            if (id == null || id != announcing) return@post
+            announcing = null
+            val waited = next
+            next = null
+            if (waited != null && allowed()) speak(waited)
+        }
     }
 
     override fun stop() {
-        waiting = null
+        waiting.clear()
+        next = null
+        announcing = null
         if (ready) tts.stop()
     }
 
     override fun shutdown() {
         ready = false
-        waiting = null
+        waiting.clear()
+        next = null
+        announcing = null
         tts.stop()
         tts.shutdown()
     }
 
     private companion object {
         const val UTTERANCE = "lens"
+        const val ANNOUNCEMENT = "lens-announcement-"
     }
 }
