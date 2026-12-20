@@ -148,25 +148,53 @@ class SkinsTest {
         // #613: a dome paints the face from its light middle outward, a glass block a liquid under the legend.
         for (skin in Skins.ALL) for (role in KeyRole.entries) {
             val caps = skin.effects.capsFor(role)
-            val legend = skin.theme.paletteFor(role, palette(skin.theme, role)).legend
+            val p = skin.theme.paletteFor(role, palette(skin.theme, role))
             caps.filterIsInstance<Dome>().firstOrNull()?.let { d ->
-                // The legend lies in the inner half of the dome.
+                // The legend lies in the inner half of the dome; a press darkens the dome toward the side.
                 for (face in listOf(d.center, ThemeColors.mix(d.center, d.edge, DOME_LEGEND))) {
-                    assertReadable("${skin.id} $role legend on its dome", legend, face)
+                    for (f in pressed(face, p)) assertReadable("${skin.id} $role legend on its dome", p.legend, f)
                 }
             }
             caps.filterIsInstance<GlassBlock>().firstOrNull()?.let { g ->
-                for (face in listOf(g.liquidTop, g.liquidBottom)) assertReadable("${skin.id} $role legend on its liquid", legend, face)
+                for (face in listOf(g.liquidTop, g.liquidBottom)) {
+                    for (f in pressed(face, p)) assertReadable("${skin.id} $role legend on its liquid", p.legend, f)
+                }
             }
         }
     }
 
-    /** The palette a key of [role] is drawn in before its skin's own [KeyboardTheme.roles]. */
+    @Test
+    fun `a see-through face's legend reads over the deck's darkest patch and the shadow under the key`() {
+        // #613's aqua gel: the face lets the deck show through, under it the key's own soft shadow.
+        for (skin in Skins613.ALL) {
+            val deck = skin.deck ?: continue
+            val darkest = DeckTextures.render(deck, PANEL_W, PANEL_H, DENSITY).minByOrNull { ThemeColors.luminance(it or OPAQUE) }!! or OPAQUE
+            val bed = deck.bed?.light ?: 0
+            val under = ThemeColors.mix(darkest, bed or OPAQUE, (bed ushr 24) / 255f)
+            for (role in KeyRole.entries) {
+                val clear = skin.effects.capsFor(role).filterIsInstance<CapEffect.Translucent>().firstOrNull() ?: continue
+                val p = skin.theme.paletteFor(role, palette(skin.theme, role))
+                // The face's own shading toward its foot darkens it a little more, at its strongest.
+                val shade = skin.effects.capsFor(role).filterIsInstance<CapEffect.FaceShade>().firstOrNull()?.bottom ?: 0
+                for (top in faces(p)) {
+                    val face = ThemeColors.mix(ThemeColors.mix(under, top, clear.alpha), shade or OPAQUE, (shade ushr 24) / 255f)
+                    assertReadable("${skin.id} $role legend through its face", p.legend, face)
+                    assertReadable("${skin.id} $role hint through its face", skin.theme.hintFor(p), face)
+                }
+            }
+        }
+    }
+
+    /** The palette a key of [role] is drawn in before its skin's own [KeyboardTheme.roles], as the keyboard picks it. */
     private fun palette(t: KeyboardTheme, role: KeyRole): KeyPalette = when (role) {
         KeyRole.ENTER -> t.accent
-        KeyRole.LETTER, KeyRole.DIGIT, KeyRole.SPACE -> t.letter
+        // Punctuation sits in the letter rows and takes the letters' palette (DynamicKeyboardView.makeKeyCell).
+        KeyRole.LETTER, KeyRole.DIGIT, KeyRole.SPACE, KeyRole.PUNCT -> t.letter
         else -> t.function
     }
+
+    /** [face] at rest and fully pressed, a press darkening it toward [p]'s side as the cap does. */
+    private fun pressed(face: Int, p: KeyPalette) = listOf(face, ThemeColors.mix(face, p.side, KeyLights.PRESS_DARKEN))
 
     @Test
     fun `decorations go only to the keys of their roles`() {
@@ -215,6 +243,11 @@ class SkinsTest {
     private companion object {
         /** How far out from a dome's light middle a legend reaches, as a share of its blend to the edge. */
         const val DOME_LEGEND = 0.5f
+        /** A phone's keys at xxhdpi, in px, for a deck rendered whole. */
+        const val PANEL_W = 1200
+        const val PANEL_H = 800
+        const val DENSITY = 3f
+        const val OPAQUE = 0xFF000000.toInt()
     }
 
     private fun lighter(a: Int, b: Int) =if (ThemeColors.luminance(a) >= ThemeColors.luminance(b)) a else b

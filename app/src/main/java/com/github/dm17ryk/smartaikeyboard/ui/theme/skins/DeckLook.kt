@@ -321,6 +321,7 @@ enum class DeckTexture {
     /** Flowing silk, from the blend in its folds to [DeckLook.ink] on its crests, warm in between (#613). */
     SILK {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.silk(px, w, h, look, scalePx)
+        override val broad: Boolean get() = true
     },
 
     /** A few soft diagonal sheens of [DeckLook.ink], their edges [DeckLook.scaleDp] soft: lacquer or glass (#613). */
@@ -340,6 +341,13 @@ enum class DeckTexture {
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */
     abstract fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float)
+
+    /**
+     * Whether its pattern is broad: bands a good part of a panel wide, with nothing sparse or thin in them
+     * (silk's folds). A part of a panel does not show all of it, and its lightest patches are wide enough
+     * to carry a whole line of text (see the panels' colors, DeckPanelColors).
+     */
+    open val broad: Boolean get() = false
 
     companion object {
         fun byName(name: String?): DeckTexture = entries.firstOrNull { it.name == name } ?: SOLID

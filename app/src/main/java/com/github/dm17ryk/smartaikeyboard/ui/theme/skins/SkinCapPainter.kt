@@ -288,7 +288,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         if (spot?.middle == false) drawSpot(canvas, face, box)
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
-        beauty?.drawOver(canvas, box)
+        beauty?.drawOver(canvas, face, box)
     }
 
     /**

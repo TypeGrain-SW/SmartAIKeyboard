@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTextures
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +47,23 @@ class DeckPanelColorsTest {
             if (cards.all { ThemeColors.contrast(style.theme.accent.top, it) >= DeckPanelColors.EDGE_CONTRAST }) {
                 assertEquals(at, style.theme.accent.top, c.pinnedEdge)
             }
+        }
+    }
+
+    @Test
+    fun `on silk the panels' text and softer notes read on its brightest crest`() {
+        // #613's pearl and caramel: a crest is wide enough to hold the clipboard's whole footer line, so no
+        // share of the lightest pixels may be left out there.
+        val silky = Skins.ALL.filter { s -> s.deck?.let { d -> d.texture.broad || d.layers.any { it.texture.broad } } == true }
+        assertTrue("pearl and caramel's silk is broad", silky.any { it.id == "pearl_caramel" })
+        for (skin in silky) for (density in DENSITIES) for ((wDp, hDp) in PANELS) {
+            val style = KeyboardStyle().withSkin(skin)
+            val c = DeckPanelColors(style.theme, style, density)
+            val px = DeckTextures.render(skin.deck!!, (wDp * density).toInt(), (hDp * density).toInt(), density)
+            val lightest = px.maxBy { ThemeColors.luminance(it or OPAQUE) } or OPAQUE
+            val at = "${skin.id} @$density ${wDp}x$hDp dp"
+            assertReadable("$at text on the lightest crest", c.text, lightest)
+            assertReadable("$at hint on the lightest crest", c.hint, lightest)
         }
     }
 
@@ -108,5 +126,8 @@ class DeckPanelColorsTest {
     private companion object {
         /** Phone screens from xhdpi to between xxhdpi and xxxhdpi (the goldens are xxhdpi). */
         val DENSITIES = listOf(2f, 2.625f, 3f, 3.5f)
+        /** The keys' area a panel covers, in dp: a small and a large phone, and a phone held sideways. */
+        val PANELS = listOf(360 to 240, 420 to 290, 760 to 200)
+        const val OPAQUE = 0xFF000000.toInt()
     }
 }
