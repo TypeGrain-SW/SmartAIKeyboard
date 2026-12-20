@@ -531,6 +531,10 @@
     <string name="skin_burl_wood">עץ שורש</string>
     <string name="skin_yacht_teak">הגה יאכטה</string>
     <string name="skin_space_station">תחנת חלל</string>
+    <string name="skin_field_moss">מארז עם טחב</string>
+    <string name="skin_plate_carrier">מנשא לוחות</string>
+    <string name="skin_night_rain">גשם לילי</string>
+    <string name="skin_desert_case">מארז מדברי</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>

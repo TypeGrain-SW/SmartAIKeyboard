@@ -530,6 +530,10 @@
     <string name="skin_burl_wood">Капокорень</string>
     <string name="skin_yacht_teak">Штурвал яхты</string>
     <string name="skin_space_station">Космическая станция</string>
+    <string name="skin_field_moss">Кейс во мху</string>
+    <string name="skin_plate_carrier">Плитоноска</string>
+    <string name="skin_night_rain">Ночной дождь</string>
+    <string name="skin_desert_case">Песчаный кейс</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>

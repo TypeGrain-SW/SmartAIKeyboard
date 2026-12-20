@@ -77,6 +77,11 @@ object SoundChoice {
         "burl_wood" to SoundProfile.WOOD,
         "yacht_teak" to SoundProfile.WOOD,
         "space_station" to SoundProfile.STEEL,
+        // Field kit (#609): rubbery keys in a moss-grown case, a carrier's webbing, wet keys at night, a dusty case.
+        "field_moss" to SoundProfile.THOCK,
+        "plate_carrier" to SoundProfile.TACTILE,
+        "night_rain" to SoundProfile.LINEAR,
+        "desert_case" to SoundProfile.STONE,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */
