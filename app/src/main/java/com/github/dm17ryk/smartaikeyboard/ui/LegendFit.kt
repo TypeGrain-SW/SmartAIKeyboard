@@ -198,6 +198,12 @@ data class RoundFace(val halfW: Float, val halfH: Float, val radius: Float, val 
          * the face round them, so they never touch the metal.
          */
         const val GAP_DP = 2f
+
+        /**
+         * How far past the face a label outlined for the rim (a skin's legend glow with overRim) may reach, in dp: the
+         * corners of its letters' box onto the rim's inner edge, the letters' body on the face (#598).
+         */
+        const val RIM_REACH_DP = 1f
     }
 }
 

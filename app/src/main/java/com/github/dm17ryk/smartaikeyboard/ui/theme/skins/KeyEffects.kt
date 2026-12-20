@@ -29,8 +29,12 @@ data class KeyEffects(
     }
 }
 
-/** A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark). */
-data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f)
+/**
+ * A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark).
+ * With [overRim], it is a crisp outline [radiusDp] wide round a typewriter key's letters instead, which keeps them
+ * readable where they reach onto the metal rim: they are fitted larger, their edges up to the rim's inner edge (#598).
+ */
+data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f, val overRim: Boolean = false)
 
 /**
  * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical

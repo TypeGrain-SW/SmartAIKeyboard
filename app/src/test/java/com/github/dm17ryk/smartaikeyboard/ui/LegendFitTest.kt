@@ -146,6 +146,9 @@ class LegendFitTest {
         assertFalse(round.holds(40f, 40f, gap = 0f))
         // On the circle, but not the gap in from it.
         assertFalse(round.holds(30f, 40f, gap = 2f))
+        // A label outlined for the rim may reach past the face, onto the rim's inner edge.
+        assertTrue(round.holds(31f, 40f, gap = -1f))
+        assertFalse(round.holds(32f, 40f, gap = -1f))
         // A pill is straight along its middle, round at its ends.
         assertTrue(pill.holds(75f, 0f, gap = 0f))
         assertTrue(pill.holds(30f, 49f, gap = 0f))

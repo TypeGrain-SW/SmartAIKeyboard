@@ -57,7 +57,9 @@ enum class LegendPage(val id: String, val xml: Int, val language: String? = null
  * A legend's strokes are found by drawing its view twice, its text black and then white with no glow: what
  * changes is the text, and how much it changes is how much of a pixel the text covers. The ground a reader
  * sees the strokes against is the drawn keyboard in a band [RING_DP] wide round them, the text's own edge
- * pixels left out; its legend color is the drawn color inside the strokes. A legend passes when all but the
+ * pixels left out; its legend color is the drawn color inside the strokes. A typewriter skin's outline round
+ * its letters ([com.github.dm17ryk.smartaikeyboard.ui.OutlinedLegendView]) keeps its own color in both
+ * drawings, so it is ground: what the letters are read against where they reach onto the rim. A legend passes when all but the
  * [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle may come that close, a gloss or a
  * facet under the strokes may not. Only the space bar's swipe arrows are left out: they are its hints.
  */

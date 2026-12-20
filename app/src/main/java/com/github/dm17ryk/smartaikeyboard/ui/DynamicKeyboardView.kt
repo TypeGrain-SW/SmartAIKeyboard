@@ -354,8 +354,12 @@ class DynamicKeyboardView(
         val color = Backlight.glow(palette.top, legend, pct)
         // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
         val own = style.effects.legendGlow
+        // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
+        val rim = own?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
+        (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
+            rim != null -> tv.setShadowLayer(0f, 0f, 0f, 0)
             own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
@@ -1346,10 +1350,12 @@ class DynamicKeyboardView(
     private fun measureLegends(fit: KeyLegend, cap: KeycapDrawable, w: Int, h: Int) {
         val faceDy = measuredAt(cap, w, h) { cap.restingFaceOffset() }
         // A typewriter key's label keeps inside the round face, off the metal rim (#598): at rest and with Shift.
+        // A label outlined for the rim is larger: its edges reach the rim's inner edge.
         val face = cap.restingRoundFace(w, h)
         val label = fit.forms.first()
+        val faceGap = if ((fit.main as? OutlinedLegendView)?.outlined == true) -RoundFace.RIM_REACH_DP else RoundFace.GAP_DP
         fit.measure(
-            w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * RoundFace.GAP_DP,
+            w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * faceGap,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
         ) { it != toLower(it) }
     }
@@ -1467,9 +1473,13 @@ class DynamicKeyboardView(
      * The view of a key's label: plain text in the legend font, or the letter drawn in the chosen letter
      * style (#487). Popups and corner symbols stay in the font.
      */
-    private fun labelView(): TextView =
+    private fun labelView(): TextView = when {
         // The letter styles draw the letters of a letters page: on the symbols page π stays a symbol (#593).
-        if (style.letterStyle == LetterStyle.NORMAL || !letterPage) TextView(context) else StyledLegendView(context, style.letterStyle)
+        style.letterStyle != LetterStyle.NORMAL && letterPage -> StyledLegendView(context, style.letterStyle)
+        // A typewriter skin's letters are outlined where they reach onto the rim (#598).
+        style.effects.legendGlow?.overRim == true -> OutlinedLegendView(context)
+        else -> TextView(context)
+    }
 
     /**
      * Whether a key typing [label] may carry a skin's mark on a chosen key (#494): a digit, or a letter of a
