@@ -350,6 +350,39 @@ class Corrector(
          */
         val commonNeighbourContextRatio: Double = ln(5.0),
         /**
+         * Below this frequency (log share of all words), a typed dictionary word of three letters or
+         * more ([MIN_VERY_RARE_LETTERS]) gives way to its [commonNeighbour] where the word before
+         * asks for that word ([veryRareContextRatio]), without the user's own words to back it
+         * ([commonPick], #512): a word this rare, one neighbouring key from a word 50 times as
+         * common, is more often a slip than meant. "кхал" (0.21 in a million) after "Сейчас" is "ехал".
+         * Swept (#512) over every word of the context eval's sentences: of the dictionary words rarer
+         * than 2 in a million typed right, 0.25 in a million changed none more in English (of 475) and
+         * Russian (of 1159) and 2 more of 977 in Hebrew; of every neighbouring-key slip of those
+         * words that makes such a rare word, it fixed 394 (en), 187 (ru) and 426 (he) more for 34, 39
+         * and 154 more wrong ones. 0.5 changed one more Russian word ("о сём") and 7 more Hebrew ones;
+         * 1 and 2 in a million 9 and 14 more Hebrew ones than 0.25, and 2 one English one ("a yelp").
+         * Words of two letters as well put in 397 (en), 50 (ru) and 161 (he) more wrong words for 18,
+         * 12 and 18 more fixed: two letters are one slip from many words.
+         */
+        val veryRareLogProb: Double = ln(0.25e-6),
+        /**
+         * How many times (log) more likely after the word before the neighbour of such a word must be
+         * ([veryRareLogProb], #512). The context of a word this rare almost always favours the common
+         * word: in the sweep (at 1 in a million) 50 changed the same words as 20, and 5 one more
+         * Hebrew word, at a sentence start ("השמר").
+         */
+        val veryRareContextRatio: Double = ln(20.0),
+        /**
+         * Below this frequency, a pick of the typed dictionary word's [commonNeighbour] that the
+         * corrector makes on its own is not held back for a fix the user made by hand (#498, #512),
+         * unless the user has written the typed word: the user changed this very word to that word
+         * before, and a word this rare one neighbouring key from one 50 times as common is a slip,
+         * not a word reworded. "ге" (0.94 in a million) after a fix to "не". 2 in a million, about
+         * twice that: "тв" (16) and "ана" (5.5) stay held back. No evals have the user's fixes; only
+         * a pair the user has fixed by hand is affected.
+         */
+        val heldRareLogProb: Double = ln(2e-6),
+        /**
          * How many times (log) more likely after the word before than anywhere a word one letter
          * longer than a typed dictionary word must be to read the typed word as it with its last
          * letter lost, where the typed word's ending fits there ([notCompleted], #523): 10 times.
@@ -955,6 +988,8 @@ class Corrector(
         val nameLike = looksLikeName(typed, previous)
         // A dictionary word one key away and far more common than the typed rare word (#244).
         val common = if (!known || kept || nameLike) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
+        // So rare a word that the word before alone may decide for [common] (#512).
+        val veryRare = common != null && context != null && veryRareSlip(lower, common, ::lp)
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1030,9 +1065,10 @@ class Corrector(
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: Pick(null, Kept.KNOWN)
-                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
+                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare))
             }
-            else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount))
+            else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
+                farKeyDiscount, veryRare))
         }
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
@@ -1046,8 +1082,11 @@ class Corrector(
             // [ranked] holds every word of [best] (as [byWordBefore] scored it); the fallback only spares a crash.
             ?.let { asked -> ranked.firstOrNull { it.text == asked.text } ?: asked }
         // The word the user once fixed this one to by hand, untrusted (#498): picked here, but held back.
+        // Not the word one key away from a typed word so rare, and never written, that the fix only agrees with the pick (#512).
+        val rareSlipFixed = common != null && rarerThan(lower, config.heldRareLogProb) && (me == null || me.wordCount(lower) <= 0.0)
         val heldFix = byName.text?.takeIf {
-            askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it))
+            askedFor == null && it in learned && it !in trusted && (known || PersonalModel.shortFix(lower, it)) &&
+                !(rareSlipFixed && it == common?.text)
         }
         val pick = when {
             askedFor != null -> Pick(null, Kept.FORM)
@@ -1583,7 +1622,8 @@ class Corrector(
      * times as likely after the word before ([lp] is in context); the best one, if any (#244: "ага",
      * 80 times as common as "ана"). Context alone does not tell such pairs apart well: in the evals,
      * replacing the rare word on these grounds changed about as many correct words as it fixed typos
-     * (in Hebrew more), so [commonPick] also asks for the user's own words.
+     * (in Hebrew more), so [commonPick] also asks for the user's own words, unless the typed word
+     * is very rare ([veryRareSlip], #512).
      */
     private fun commonNeighbour(typed: String, id: Int, ranked: List<Suggestion>, lp: (Int) -> Double): Suggestion? {
         val typedLogProb = lexicon.logProb(id)
@@ -1599,8 +1639,27 @@ class Corrector(
     }
 
     /**
+     * Whether the typed dictionary word [typed], with its [common] neighbour ([commonNeighbour]), is
+     * so rare that the word before alone may decide for [common] (#512): it is rarer than
+     * [Config.veryRareLogProb], has [MIN_VERY_RARE_LETTERS] letters or more (a shorter word is one
+     * slip from many words), and [common] is [Config.veryRareContextRatio] times as likely after the
+     * word before ([lp] is in context).
+     */
+    private fun veryRareSlip(typed: String, common: Suggestion, lp: (Int) -> Double): Boolean {
+        val id = lexicon.rank(typed) ?: return false
+        val other = lexicon.rank(common.text) ?: return false
+        return letterCount(typed) >= MIN_VERY_RARE_LETTERS && rarerThan(typed, config.veryRareLogProb) &&
+            lp(other) - lp(id) >= config.veryRareContextRatio
+    }
+
+    /** Whether the dictionary has [word] less often than [logProb] (log share of all words). */
+    private fun rarerThan(word: String, logProb: Double): Boolean = lexicon.logProb(word)?.let { it < logProb } == true
+
+    /**
      * [common] ([commonNeighbour]) in place of the typed rare word [typed] when the user's own words
-     * agree: they type [common] and have never written [typed] (#244). Otherwise [usual].
+     * agree: they type [common] and have never written [typed] (#244). Otherwise [usual]. A
+     * [veryRare] word ([veryRareSlip], #512) needs no words of the user's for [common], only that
+     * the user has never written it.
      *
      * The user's words only lower the bar the typed word sets, to [common]'s own score: [common]
      * must still win over every other reading in [pool] as any correction does ([pickAutoCorrection]).
@@ -1617,10 +1676,13 @@ class Corrector(
         boldness: Double,
         afterOtherScript: Boolean,
         farKeyDiscount: (Suggestion) -> Double,
+        veryRare: Boolean,
     ): Pick {
         val me = habits
-        if (usual.text != null || common == null || me == null) return usual
-        if (me.wordCount(common.text) < 1.0 || me.wordCount(typed) > 0.0) return usual
+        if (usual.text != null || common == null) return usual
+        if (me != null && me.wordCount(typed) > 0.0) return usual
+        val userTypesCommon = me != null && me.wordCount(common.text) >= 1.0
+        if (!userTypesCommon && !veryRare) return usual
         val bar = common.score - config.oovMargin - boldness / 2
         val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
@@ -3242,6 +3304,8 @@ class Corrector(
          * slip away ([Corrector.unknownWordCap]): one or two letters are one slip from many words.
          */
         private const val MIN_ONE_SLIP = 3
+        /** Shortest very rare dictionary word the word before alone may replace ([veryRareSlip], #512). */
+        private const val MIN_VERY_RARE_LETTERS = 3
         /** Shortest unknown word a spelling slip may put right on its own ([spellingSlipPick], #497). */
         private const val MIN_SPELLING_SLIP = 4
         /** Shortest abbreviation recognised after a Hebrew prefix ("בצהל"). */
