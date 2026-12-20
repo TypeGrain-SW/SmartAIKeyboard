@@ -728,7 +728,8 @@ class LlmKeyboardService : InputMethodService() {
         val handChanged = oneHand.reload()
         // And the Currency key (#41): a 123 page left open shows the sign it was built with until rebuilt.
         val currencyChanged = newMode == Mode.NUM && builtCurrencySign != currencySign()
-        if (saved != dyn.style || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
+        // The keyboard keeps the style as its keys are drawn (a New Year skin's own keys, #535): compared as such.
+        if (!saved.drawnAs(dyn.style) || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
             currencyChanged
         ) {
             applyStyle(saved)
