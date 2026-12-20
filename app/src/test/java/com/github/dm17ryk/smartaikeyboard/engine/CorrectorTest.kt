@@ -334,6 +334,24 @@ class CorrectorTest {
         assertEquals(1, Corrector.slipCount("tommorpw", "tommorow"))
         val r = en.correct("tommorpw")
         assertEquals(r.suggestions.toString(), "tomorrow", r.autoCorrection)
+        // "tomorrow" leads by far more than 2.5, so the step is raised past any lead: counted as
+        // three slips it would be held back (farSlips), counted as one it needs no lead at all.
+        val strict = TestData.corrector("en", config = Corrector.Config(farSlipLead = 100.0))
+        val s = strict.correct("tommorpw")
+        assertEquals(s.suggestions.toString(), "tomorrow", s.autoCorrection)
+    }
+
+    @Test
+    fun `a hyphen left out is no slip for the several-slips rule (#543)`() {
+        // "помлемк": л for о and к for у, and the hyphen of "по-моему" left out. The typing cost
+        // charges the hyphen half a letter (hyphenMissCost): two slips, not three.
+        assertEquals(2, Corrector.slipCount("помлемк", "по-моему"))
+        val strict = TestData.corrector("ru", config = Corrector.Config(farSlipLead = 100.0))
+        val r = strict.correct("помлемк")
+        assertEquals(r.suggestions.toString(), "по-моему", r.autoCorrection)
+        // A third slip besides the hyphen needs the lead: with this step none is enough.
+        val far = strict.correct("кдпвиаьур", "обычных")
+        assertEquals(far.suggestions.toString(), Corrector.Kept.FAR_SLIPS, far.kept)
     }
 
     // ------------------------------------------------------------ a word in another script (#195)
