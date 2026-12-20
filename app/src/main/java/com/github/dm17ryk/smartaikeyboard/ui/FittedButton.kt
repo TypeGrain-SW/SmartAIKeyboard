@@ -7,14 +7,16 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.TypedValue
 import android.widget.Button
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 
 /**
  * A function key with a text label ("123", "ABC", "{&="), drawn at [fullPx] or as much smaller as it
  * takes to fit the key (#386): on a big keyboard the larger label stops at a narrow key's edges, and is
  * never cut off. On a round typewriter key it sits in the middle of the face and keeps inside it, off the
- * metal rim (#598). A label that fits is drawn at exactly [fullPx], as before. The panels' ABC key
- * ([AbcButton], #462) is one too.
+ * metal rim (#598). A label that fits is drawn at exactly [fullPx], as before. Given its keycap
+ * ([followPress]), it sinks with the face while the key is held. The panels' ABC key ([AbcButton], #462) is
+ * one too.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
 internal open class FittedButton(context: Context) : Button(context) {
@@ -29,7 +31,28 @@ internal open class FittedButton(context: Context) : Button(context) {
      * How far down the label is drawn from where its padding centres it, in px (negative: up): onto the middle
      * of a round typewriter key's face (#598), which is higher than the middle of the key. 0 on the other keys.
      */
-    private var onFace = 0f
+    @VisibleForTesting
+    internal var onFace = 0f
+        private set
+
+    /** How far the label has sunk with the cap's face below where it rests, in px (0 while the key is up). */
+    @VisibleForTesting
+    internal var labelTravel = 0f
+        private set
+
+    /**
+     * Sinks the label with [cap]'s face while the key is held, as the letter keys' labels sink (#598): a round
+     * typewriter cap goes down by several dp, and a label left where it rests would stick out over its rim.
+     */
+    fun followPress(cap: KeycapDrawable) {
+        cap.onFaceMoved = { dy -> sinkLabel(dy - cap.restingFaceOffset()) }
+    }
+
+    protected fun sinkLabel(travel: Float) {
+        if (travel == labelTravel) return
+        labelTravel = travel
+        invalidate()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = KeyFit.boxShare(
@@ -42,10 +65,12 @@ internal open class FittedButton(context: Context) : Button(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    /** The label, on the face's middle ([onFace]) and sunk with it ([labelTravel]); the keycap behind it is drawn before. */
     override fun onDraw(canvas: Canvas) {
-        if (onFace == 0f) return super.onDraw(canvas)
+        val dy = onFace + labelTravel
+        if (dy == 0f) return super.onDraw(canvas)
         val saved = canvas.save()
-        canvas.translate(0f, onFace)
+        canvas.translate(0f, dy)
         super.onDraw(canvas)
         canvas.restoreToCount(saved)
     }

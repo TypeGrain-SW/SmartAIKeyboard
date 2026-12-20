@@ -40,19 +40,25 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
-/** Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols. */
-enum class LegendPage(val id: String, val xml: Int, val language: String? = null) {
+/**
+ * Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols.
+ * [letters] is the letters layout whose language the space bar names: the page's own, or on the digits and
+ * symbols the one the keyboard was on before; Russian there, the longest name.
+ */
+enum class LegendPage(val id: String, val xml: Int, val language: String? = null, val letters: Int = xml) {
     EN("en", R.xml.layout_en_qwerty, "en"),
     RU("ru", R.xml.layout_ru_jcuken, "ru"),
     HE("he", R.xml.layout_he_hebrew, "he"),
-    DIGITS("digits", R.xml.digits),
-    SYMBOLS("symbols", R.xml.symbols),
+    DIGITS("digits", R.xml.digits, letters = R.xml.layout_ru_jcuken),
+    SYMBOLS("symbols", R.xml.symbols, letters = R.xml.layout_ru_jcuken),
 }
 
 /**
  * Every key legend of every skin keeps 4.5:1 on every page (#598), measured on the keyboard as it is drawn:
  * the gloss, facets, rainbow film, textures and marks under the legend, and its glow or shadow, all count.
- * The page is built as the skin screenshots build it ([SkinsScreenshotTest], [SkinPagesScreenshotTest]).
+ * The page is built as the skin screenshots build it ([SkinsScreenshotTest], [SkinPagesScreenshotTest]), its
+ * space bar naming the language as the keyboard service does ("Русский", not "En"): a long name reaches further
+ * across the key than a short one, and it must be measured.
  *
  * A legend's strokes are found by drawing its view twice, its text black and then white with no glow: what
  * changes is the text, and how much it changes is how much of a pixel the text covers. Its legend color is the
@@ -88,7 +94,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             putFontOnPhone(activity)
             val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
-            build(activity, keys)
+            val language = languageName(activity)
+            build(activity, keys, language)
             idle()
             val density = activity.resources.displayMetrics.density
             val legends = descendants(keys).filterIsInstance<TextView>().filter { isLegend(it) }.toList()
@@ -98,16 +105,24 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
                 measure(tv, keys, seen, density)
                     ?: throw AssertionError("$skinId ${page.id}: the legend '${tv.text}' could not be measured: no strokes, or no ground round them")
             }
+            assertTrue("$skinId ${page.id}: the space bar's '$language' was not measured", all.any { it.label == language })
             val low = all.filter { it.contrast < ThemeColors.MIN_CONTRAST }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
         }
         idle()
     }
 
-    private fun build(activity: Activity, keys: LinearLayout) {
+    /** The language name the keyboard service puts on the space bar for the page's [LegendPage.letters]. */
+    private fun languageName(context: Context): String {
+        val spec = KeyboardLoader.load(context, page.letters)
+        return spec.name.ifBlank { spec.label.ifBlank { ".." } }
+    }
+
+    private fun build(activity: Activity, keys: LinearLayout, language: String) {
         DynamicKeyboardView(activity) { }.apply {
             style = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false))
                 .withSkin(skin).shown(systemNight = true)
+            langLabel = language
             if (page.language == null) {
                 // As the keyboard service sets these pages up.
                 bottomModeLabel = "ABC"

@@ -286,18 +286,27 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         extras?.drawOver(canvas, face, box)
     }
 
+    /**
+     * Half the width of the label in the face's middle, in px (the space bar's language name, #598); 0 when not
+     * known. A shade with [CapEffect.Spot.labelReach] grows with it.
+     */
+    var labelHalf = 0f
+
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
     private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
         val s = spot ?: return
         val p = spotPaint ?: return
         canvas.save()
+        var half = (s.widthDp / 2f + s.softDp) * density
         if (s.middle) {
             canvas.clipPath(face)
             canvas.translate(box.centerX(), box.centerY())
+            // A pixel past the label's ends, times its reach.
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
         } else {
             canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
         }
-        canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
+        canvas.scale(half, (s.heightDp / 2f + s.softDp) * density)
         canvas.drawCircle(0f, 0f, 1f, p)
         canvas.restore()
     }

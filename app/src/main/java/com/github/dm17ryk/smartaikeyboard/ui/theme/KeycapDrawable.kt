@@ -87,6 +87,20 @@ class KeycapDrawable(
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
 
+    /**
+     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
+     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
+     * its shade under the label is as wide as it.
+     */
+    var legendHalfWidth: Float = 0f
+        set(value) {
+            if (value == field) return
+            field = value
+            decor?.labelHalf = value
+            skinCap?.labelHalf = value
+            invalidateSelf()
+        }
+
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
 
@@ -753,6 +767,18 @@ class KeycapDrawable(
         } finally {
             b.set(saved)
         }
+    }
+
+    /**
+     * The face inside a rimmed key's rim as it is drawn now, pressed or not, from the bounds' centre (#598);
+     * null for the other shapes or without bounds.
+     */
+    @VisibleForTesting
+    internal fun roundFaceNow(): RoundFace? {
+        val b = bounds
+        if (!shape.rimmed || morph || b.isEmpty) return null
+        typewriterGeometry()
+        return RoundFace(face.width() / 2f, face.height() / 2f, radius(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
     }
 
     /**

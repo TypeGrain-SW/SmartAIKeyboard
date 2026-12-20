@@ -53,6 +53,17 @@ internal class DecorPainter(look: CapLook, private val outline: KeyOutline, priv
 
     fun reset() { builtW = -1f }
 
+    /**
+     * Half the width of the label in the face's middle, in px (the space bar's language name, #598); 0 when not
+     * known. Marks round it ([MarkPlace.FLANK_PAIRS], [MarkPlace.FLANK_PAIRS_OUT]) keep clear of its ends.
+     */
+    var labelHalf = 0f
+        set(value) {
+            if (abs(value - field) < 0.5f) return
+            field = value
+            reset()
+        }
+
     /** Draws the decorations on [face], whose rounded corners are [radius] px. */
     fun draw(canvas: Canvas, face: RectF, radius: Float) {
         val w = face.width()
@@ -80,7 +91,7 @@ internal class DecorPainter(look: CapLook, private val outline: KeyOutline, priv
             a.path.reset(); b.path.reset()
             when (d) {
                 is KeyDecor.Stripes -> stripes(d, w, h, a.path, b.path)
-                is KeyDecor.Marks -> DecorMarks.add(d, w, h, density, SeededRandom(seed * 31 + i * 7 + 11), spot, a.path, b.path).also {
+                is KeyDecor.Marks -> DecorMarks.add(d, w, h, density, SeededRandom(seed * 31 + i * 7 + 11), spot, a.path, b.path, labelHalf).also {
                     b.paint.strokeWidth = it
                 }
                 is KeyDecor.Caption -> text.textSize = h * d.size

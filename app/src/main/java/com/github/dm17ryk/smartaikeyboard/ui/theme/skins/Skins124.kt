@@ -62,8 +62,10 @@ internal object Skins124 {
                 // The gloss and the lighter top fade into the white legend's top: a berry shade dims them under it (#598).
                 CapEffect.Spot(0x66780A40, widthDp = 27f, heightDp = 25f, softDp = 3f, roles = LEGEND_KEYS, middle = true),
                 CapEffect.Spot(0x66780A40, widthDp = 32f, heightDp = 19f, softDp = 3f, roles = setOf(KeyRole.MODE), middle = true),
-                // And under the space bar's language name, between its hearts.
-                CapEffect.Spot(0x66780A40, widthDp = 40f, heightDp = 19f, softDp = 3f, roles = setOf(KeyRole.SPACE), middle = true),
+                // And under the space bar's language name, between its hearts, as wide as the name: a long one lies on
+                // its dark middle end to end, the tops and bottoms of its letters too (#598).
+                CapEffect.Spot(0x66780A40, widthDp = 40f, heightDp = 19f, softDp = 3f, roles = setOf(KeyRole.SPACE), middle = true,
+                    labelReach = 2.1f),
                 // A white rim round every cap.
                 CapEffect.Rim(0xFFFFF6FA.toInt(), 0xFFFFF6FA.toInt(), 0xFFFFF6FA.toInt(), widthDp = 1.2f),
             ),

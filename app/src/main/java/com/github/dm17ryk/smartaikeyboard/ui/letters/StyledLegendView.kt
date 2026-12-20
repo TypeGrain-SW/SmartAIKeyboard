@@ -38,8 +38,21 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     private var pathsSize = 0f
     private var paths: LetterPaths? = null
 
+    /**
+     * Drawn as plain text, in the legend font (#598): a round key too small for a ring glyph (#483) and its
+     * letter ([ringFits]) shows the letter itself. It is fitted as text too ([pathsAt]).
+     */
+    var plainText = false
+        set(value) {
+            if (field == value) return
+            field = value
+            pathsFor = null
+            invalidate()
+        }
+
     /** The letter as drawn: its paths when the style draws it, else null (drawn as text). */
     internal fun shownPaths(): LetterPaths? {
+        if (plainText) return null
         val shown = text
         val size = textSize
         if (shown !== pathsFor || size != pathsSize) {
@@ -55,7 +68,8 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
      * fitting measures these, not the font, as the styled letter keeps its own proportions whatever the
      * legend font is (a wide W stays wide under a condensed font).
      */
-    fun pathsAt(label: String, textPx: Float): LetterPaths? = LetterPaths.of(context, label, letterStyle, textPx)
+    fun pathsAt(label: String, textPx: Float): LetterPaths? =
+        if (plainText) null else LetterPaths.of(context, label, letterStyle, textPx)
 
     /**
      * A rimmed key's round face (#598), its centre [RoundFace.centerDx], [RoundFace.centerDy] px from this
@@ -74,8 +88,25 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
      * on the face, [gap] px in from its edge, and above the ring. The ring is as large as the face makes it,
      * whatever the text size: only the letter follows it. Null when [label] is not drawn as a ring glyph.
      */
-    fun ringLetterShare(face: RoundFace, label: String, textPx: Float, gap: Float): Float? {
-        if (letterStyle != LetterStyle.RINGS || pathsAt(label, textPx) == null) return null
+    fun ringLetterShare(face: RoundFace, label: String, textPx: Float, gap: Float): Float? =
+        if (plainText) null else ringShare(face, label, textPx, gap)
+
+    /**
+     * Whether a ring glyph and its letter have room on [face] (#598): each of [labels] the style draws as a ring
+     * glyph keeps its letter, at the share of [textPx] it fits at ([ringLetterShare]), at least [MIN_RING_LETTER_DP]
+     * tall. A narrow key may leave the letter no room at all above the ring; it shows the plain letter instead
+     * ([plainText]), so that one key never takes every label of the page down with it. True for the other styles.
+     */
+    fun ringFits(face: RoundFace, labels: List<String>, textPx: Float, gap: Float): Boolean {
+        val least = MIN_RING_LETTER_DP * resources.displayMetrics.density
+        return labels.all { label -> ringShare(face, label, textPx, gap)?.let { it * textPx * CORNER_SIZE >= least } ?: true }
+    }
+
+    /** Whether a ring glyph is drawn on a round key's [roundFace] (#598), where the face places it, not the text's baseline. */
+    val ringOnFace: Boolean get() = roundFace != null && letterStyle == LetterStyle.RINGS && shownPaths() != null
+
+    private fun ringShare(face: RoundFace, label: String, textPx: Float, gap: Float): Float? {
+        if (letterStyle != LetterStyle.RINGS || LetterPaths.of(context, label, letterStyle, textPx) == null) return null
         val ring = RingOnFace(face)
         val p = Paint(cornerPaint).apply { typeface = this@StyledLegendView.typeface; textSize = textPx * CORNER_SIZE }
         val r = Rect().also { p.getTextBounds(label, 0, label.length, it) }
@@ -219,5 +250,10 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         const val FACE_RING = 0.5f
         const val FACE_RING_Y = 0.25f
         const val FACE_LETTER_TOP = 0.82f
+        /**
+         * The smallest a ring glyph's letter is drawn on a round face, in dp of text size (about 8 dp on a phone's
+         * keys, as on the large keys layout's); a key with less room shows the plain letter.
+         */
+        const val MIN_RING_LETTER_DP = 6f
     }
 }

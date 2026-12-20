@@ -1326,7 +1326,9 @@ class DynamicKeyboardView(
     /** Puts a capital on [tv] lower, at its current size; twice the drop: the label is centred, so top padding moves it down by half of it. */
     private fun dropCapital(tv: TextView) {
         val shown = tv.text.toString()
-        val drop = if (shown != toLower(shown)) capitalDrop(tv) else 0
+        // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
+        val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
+        val drop = if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
         val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
         tv.translationY += drop - shift
@@ -1357,7 +1359,12 @@ class DynamicKeyboardView(
         val label = fit.forms.first()
         val faceGap = if ((fit.main as? OutlinedLegendView)?.outlined == true) -RoundFace.RIM_REACH_DP else RoundFace.GAP_DP
         // A ring glyph and its letter are laid out on that face; the label's view is moved onto it, a large key's lower.
-        (fit.main as? StyledLegendView)?.roundFace = face?.copy(centerDy = -fit.labelDrop)
+        // A key too small for both (a narrow one-handed row) shows the plain letter: it never takes the page's labels down to nothing.
+        (fit.main as? StyledLegendView)?.let { styled ->
+            val ringFace = face?.copy(centerDy = -fit.labelDrop)
+            styled.plainText = ringFace != null && !styled.ringFits(ringFace, fit.forms, fit.fullPx, density * faceGap)
+            styled.roundFace = ringFace.takeUnless { styled.plainText }
+        }
         fit.measure(
             w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * faceGap,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
@@ -1459,6 +1466,8 @@ class DynamicKeyboardView(
         background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
         followFace(cap)
+        // Its label sinks with the face while the key is held, as the letters do (#598).
+        followPress(cap)
     }
 
     /** What a special key is for, as a skin colors and decorates it (#494). */

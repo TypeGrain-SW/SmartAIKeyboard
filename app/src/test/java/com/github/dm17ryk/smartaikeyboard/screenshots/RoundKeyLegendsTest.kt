@@ -1,0 +1,194 @@
+package com.github.dm17ryk.smartaikeyboard.screenshots
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Looper
+import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.FittedButton
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
+import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+import kotlin.math.abs
+
+/**
+ * Legends on round typewriter keys (#598), as drawn:
+ * - a page key's label (123) sinks with its face while the key is held, and stays inside the face held and up;
+ * - a key too narrow for a ring glyph and its letter shows the plain letter, and the page's labels keep a size;
+ * - Shift leaves a ring glyph where the face puts it, also on the large keys layout's lower labels.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class RoundKeyLegendsTest {
+    @Test
+    fun pageKeyLabelSinksWithThePressedFace() {
+        applyScreen(Device.PHONE, Look.DARK)
+        for (height in HEIGHTS) {
+            val look = KeyboardStyle(entrance = false, showHints = false).withShape(KeyShape.TYPEWRITER)
+                .copy(mechanical = true, depthPct = 100, heightPct = height)
+            keyboard(look, R.xml.layout_en_qwerty) { _, keys ->
+                val key = descendants(keys).filterIsInstance<FittedButton>().first { it.text.toString() == "123" }
+                val cap = key.background as KeycapDrawable
+                val gap = RoundFace.GAP_DP * key.resources.displayMetrics.density
+                assertEquals("$height%: 123's label is off its resting face while up", 0f, key.labelTravel, SLACK_PX)
+                assertOnFace("$height%: 123 up", key, cap, gap)
+                press(key, true)
+                assertTrue("$height%: 123's label stays up while the key is held (moved ${key.labelTravel} px)", key.labelTravel > SLACK_PX)
+                assertOnFace("$height%: 123 held", key, cap, gap)
+                press(key, false)
+                assertEquals("$height%: 123's label does not come back up", 0f, key.labelTravel, SLACK_PX)
+                assertOnFace("$height%: 123 let go", key, cap, gap)
+            }
+        }
+    }
+
+    @Test
+    fun narrowRingKeysShowThePlainLetter() {
+        applyScreen(Device.PHONE, Look.DARK)
+        RuntimeEnvironment.setQualifiers("+ru")
+        val look = KeyboardStyle(entrance = false, showHints = false, letterStyle = LetterStyle.RINGS).withShape(KeyShape.TYPEWRITER)
+        val width = (NARROW_DP * RuntimeEnvironment.getApplication().resources.displayMetrics.density).toInt()
+        keyboard(look, R.xml.layout_ru_jcuken, widthPx = width) { _, keys ->
+            val letters = descendants(keys).filterIsInstance<StyledLegendView>().filter { it.isShown }.toList()
+            assertTrue("${letters.size} letter keys", letters.size >= MIN_LETTERS)
+            val plain = letters.filter { it.plainText }
+            assertTrue("no key is too narrow for its ring at $NARROW_DP dp: the fallback is not reached", plain.isNotEmpty())
+            plain.forEach {
+                assertNull("'${it.text}' is drawn as a ring glyph", it.shownPaths())
+                assertNull("'${it.text}' keeps a face for a ring", it.roundFace)
+            }
+            val legends = descendants(keys).filterIsInstance<TextView>().filter { it.isShown && it.text.isNotBlank() }.toList()
+            val none = legends.filter { it.textSize < MIN_TEXT_PX }.map { "'${it.text}' ${it.textSize}" }
+            assertTrue("legends drawn at no size: $none", none.isEmpty())
+        }
+    }
+
+    @Test
+    fun shiftLeavesRingGlyphsOnTheirFaces() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val look = KeyboardStyle(entrance = false, showHints = false, letterStyle = LetterStyle.RINGS).withShape(KeyShape.TYPEWRITER)
+            .withLargeKeys()
+        keyboard(look, R.xml.layout_en_qwerty) { keyboard, keys ->
+            assertTrue("not the large keys layout", keyboard.letterPage(KeyboardLoader.load(keys.context, R.xml.layout_en_qwerty)).largeKeys)
+            for (shift in listOf(false, true, false)) {
+                keyboard.setAutoShift(shift)
+                settle(keys)
+                val rings = descendants(keys).filterIsInstance<StyledLegendView>().filter { it.isShown && it.ringOnFace }.toList()
+                assertTrue("Shift $shift: ${rings.size} ring glyphs", rings.size >= MIN_RINGS)
+                val off = rings.map { it.text to offFace(it) }.filter { abs(it.second) > SLACK_PX }
+                assertTrue("Shift $shift: ring glyphs off their faces (px): $off", off.isEmpty())
+            }
+        }
+    }
+
+    /**
+     * Builds the letters of [layout] in [look] as the keyboard service does ([DynamicKeyboardView.letterPage]),
+     * [widthPx] wide (0: the screen's width, as a one-handed keyboard's keys get less), then runs [check].
+     */
+    private fun keyboard(look: KeyboardStyle, layout: Int, widthPx: Int = 0, check: (DynamicKeyboardView, LinearLayout) -> Unit) {
+        Robolectric.buildActivity(Activity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            val keys = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val width = if (widthPx > 0) widthPx else MATCH_PARENT
+            activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(width, WRAP_CONTENT)) })
+            val keyboard = DynamicKeyboardView(activity) { }.apply {
+                style = look
+                keysWidthPx = widthPx
+                buildInto(keys, letterPage(KeyboardLoader.load(activity, layout)))
+                pauseLights()
+            }
+            settle(keys)
+            check(keyboard, keys)
+        }
+        idle()
+    }
+
+    /** Runs what is due, lays [keys] out again as fitting their labels may ask, and draws them (the caps get their bounds). */
+    private fun settle(keys: View) {
+        idle()
+        val root = keys.rootView
+        repeat(LAYOUTS) {
+            root.measure(MeasureSpec.makeMeasureSpec(root.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(root.height, MeasureSpec.EXACTLY))
+            root.layout(root.left, root.top, root.right, root.bottom)
+            idle()
+        }
+        keys.draw(Canvas(Bitmap.createBitmap(keys.width, keys.height, Bitmap.Config.ARGB_8888)))
+    }
+
+    private fun press(key: View, down: Boolean) {
+        key.isPressed = down
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PRESS_SETTLE_MS)) // the keycap's press runs as an animation
+        key.draw(Canvas(Bitmap.createBitmap(key.width, key.height, Bitmap.Config.ARGB_8888)))
+    }
+
+    /**
+     * Fails with [what] unless the label of [key], where it is drawn (centred in its padding, moved onto the face
+     * and sunk with it), keeps [gap] px inside its cap's face as the cap is drawn now, give or take a pixel.
+     */
+    private fun assertOnFace(what: String, key: FittedButton, cap: KeycapDrawable, gap: Float) {
+        val face = checkNotNull(cap.roundFaceNow()) { "$what: not a round key" }
+        val shown = key.text.toString()
+        val ink = Rect().also { key.paint.getTextBounds(shown, 0, shown.length, it) }
+        val left = key.compoundPaddingLeft + checkNotNull(key.layout) { "$what: not laid out" }.getLineLeft(0)
+        val baseline = key.baseline + key.onFace + key.labelTravel
+        val cx = key.width / 2f + face.centerDx
+        val cy = key.height / 2f + face.centerDy
+        val corners = listOf(left + ink.left, left + ink.right).flatMap { x -> listOf(baseline + ink.top, baseline + ink.bottom).map { x to it } }
+        val out = corners.filterNot { (x, y) -> face.holds(x - cx, y - cy, gap - SLACK_PX) }
+        assertTrue("$what: the label's corners $out are over the rim", out.isEmpty())
+    }
+
+    /**
+     * How far, in px, the face [ring] lays its ring glyph out on is from its key's face as the cap draws it at rest:
+     * the view's place (its move with the face, and any capital's) and its [StyledLegendView.roundFace].
+     */
+    private fun offFace(ring: StyledLegendView): Float {
+        val cell = ring.parent as ViewGroup
+        val cap = (0 until cell.childCount).map { cell.getChildAt(it).background }.filterIsInstance<KeycapDrawable>().first()
+        val face = checkNotNull(cap.restingRoundFace(cell.width, cell.height))
+        val drawn = ring.top + ring.translationY + ring.height / 2f + ring.roundFace!!.centerDy
+        return drawn - (cell.height / 2f + face.centerDy)
+    }
+
+    private companion object {
+        /** The keyboard heights (percent) at which the page keys' label had the least room on a round face. */
+        val HEIGHTS = listOf(70, 74)
+        /** A narrow one-handed row's width: about 12 dp per Russian key. */
+        const val NARROW_DP = 170
+        const val MIN_LETTERS = 30
+        const val MIN_RINGS = 20
+        /** Smaller than any label on a keyboard: none is drawn at no size. */
+        const val MIN_TEXT_PX = 1f
+        /** The rounding of a view's padding and baseline to whole pixels. */
+        const val SLACK_PX = 1f
+        /** Layout passes: one for the new labels, one for what fitting them asks for. */
+        const val LAYOUTS = 2
+        /** Longer than a keycap's press and release animations. */
+        const val PRESS_SETTLE_MS = 500L
+    }
+}

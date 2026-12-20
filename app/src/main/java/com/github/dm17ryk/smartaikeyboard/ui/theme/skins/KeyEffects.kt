@@ -173,6 +173,9 @@ sealed interface CapEffect {
      *
      * With [middle] it is a shade instead, on the face's middle under the legend and kept to the face, drawn
      * over the film and the gloss: a dark [color] dims them where the legend lies, so it reads (#598).
+     * Under a label of a width the key reports (the space bar's language name), a shade with [labelReach] reaches
+     * that many times half the label's width either side of the middle, when that is wider: a long name lies on it
+     * end to end. 0 keeps it [widthDp] wide.
      */
     data class Spot(
         val color: Int,
@@ -182,6 +185,7 @@ sealed interface CapEffect {
         val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
         val middle: Boolean = false,
+        val labelReach: Float = 0f,
     ) : CapEffect
 
     /**
