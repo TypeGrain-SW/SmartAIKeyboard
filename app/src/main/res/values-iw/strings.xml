@@ -526,6 +526,11 @@
     <string name="skin_crystal_gold">קריסטל שחור, זהב</string>
     <string name="skin_crystal_silver">קריסטל שחור, כסף</string>
     <string name="skin_diamond_platinum">יהלום, פלטינה</string>
+    <string name="skin_gunmetal_cockpit">תא טייס, מתכת כהה</string>
+    <string name="skin_navy_gold">כחול כהה וזהב</string>
+    <string name="skin_burl_wood">עץ שורש</string>
+    <string name="skin_yacht_teak">הגה יאכטה</string>
+    <string name="skin_space_station">תחנת חלל</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>

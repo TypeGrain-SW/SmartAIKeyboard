@@ -15,8 +15,11 @@ import org.junit.Test
 class Skins611Test {
 
     @Test
-    fun `the gem skins are last in the gallery`() {
-        assertEquals(Skins611.ALL, Skins.ALL.takeLast(Skins611.ALL.size))
+    fun `the gem skins are together in the gallery, just after the atelier skins`() {
+        // Later families follow them (#607's cockpits).
+        val at = Skins.ALL.indexOf(Skins611.ALL.first())
+        assertEquals(Skins611.ALL, Skins.ALL.subList(at, at + Skins611.ALL.size))
+        assertEquals(Skins612.ALL.last(), Skins.ALL[at - 1])
         for (skin in Skins611.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 

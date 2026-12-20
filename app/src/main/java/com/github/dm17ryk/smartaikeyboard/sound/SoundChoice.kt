@@ -71,6 +71,12 @@ object SoundChoice {
         "crystal_gold" to SoundProfile.GOLD,
         "crystal_silver" to SoundProfile.STEEL,
         "diamond_platinum" to SoundProfile.LINEAR,
+        // Cockpits (#607): panel switches, a gilt cabin, burl and teak, a steel station.
+        "gunmetal_cockpit" to SoundProfile.CLICKY,
+        "navy_gold" to SoundProfile.GOLD,
+        "burl_wood" to SoundProfile.WOOD,
+        "yacht_teak" to SoundProfile.WOOD,
+        "space_station" to SoundProfile.STEEL,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */

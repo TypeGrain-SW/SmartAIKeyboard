@@ -16,7 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BalanceWheel
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BrushedFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CompassRose
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.HourMarks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Knurl
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Pave
@@ -65,7 +67,7 @@ import java.time.Duration
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
  * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
  * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, for #482 and #484 `engine_craft.png`, for
- * #613 `engine_beauty.png`, and for #612 `engine_atelier.png`.
+ * #613 `engine_beauty.png`, for #612 `engine_atelier.png`, and for #607 `engine_cockpit.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -364,6 +366,33 @@ class SkinEngineScreenshotTest {
         row(sheet, "RULE MARKS", flat.copy(effects = KeyEffects(decor = listOf(
             KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.RULE), ink = gold, sizeDp = 40f, place = MarkPlace.FLANKS),
         ))))
+    }
+
+    /**
+     * The cockpit pieces (#607): brushed metal on the face, a compass rose under the Enter's legend, and the
+     * burl and teak decks, in `keyboard/skins/engine_cockpit.png`.
+     */
+    @Test
+    fun cockpit() = sheet("keyboard/skins/engine_cockpit.png") { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val density = sheet.resources.displayMetrics.density
+        row(sheet, "BRUSHED FACE + COMPASS ROSE", flat.copy(effects = KeyEffects(caps = listOf(
+            BrushedFace(0x46FFFFFF, 0x40000000, roles = KeyRole.ALL - KeyRole.ENTER),
+            CompassRose(light = 0x60FFFFFF, dark = 0x50000000, ring = 0x60000000, roles = setOf(KeyRole.ENTER)),
+        ))))
+        val decks = listOf(
+            "BURL" to DeckLook(0xFF46200C.toInt(), 0xFF2C1206.toInt(), DeckTexture.BURL, ink = 0xFFB0703C.toInt(), scaleDp = 9f, amount = 1f, seed = 607),
+            "TEAK" to DeckLook(0xFF96603A.toInt(), 0xFF8A5832.toInt(), DeckTexture.TEAK, ink = 0xFF22140A.toInt(), scaleDp = 14.5f, amount = 1f, seed = 607),
+        )
+        for ((name, look) in decks) {
+            sheet.addView(TextView(sheet.context).apply {
+                text = name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(16, 8, 16, 8)
+                background = DeckDrawable(look, density)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, (96 * density).toInt()))
+        }
     }
 
     private fun sheet(image: String, settleMs: Long = 0L, fill: (LinearLayout) -> Unit) {

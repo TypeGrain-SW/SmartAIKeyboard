@@ -21,7 +21,8 @@ class Skins612Test {
 
     @Test
     fun `the atelier skins are together in the gallery, just before the gems`() {
-        assertEquals(Skins612.ALL + Skins611.ALL, Skins.ALL.takeLast(Skins612.ALL.size + Skins611.ALL.size))
+        val at = Skins.ALL.indexOf(Skins612.ALL.first())
+        assertEquals(Skins612.ALL + Skins611.ALL, Skins.ALL.subList(at, at + Skins612.ALL.size + Skins611.ALL.size))
         for (skin in Skins612.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 

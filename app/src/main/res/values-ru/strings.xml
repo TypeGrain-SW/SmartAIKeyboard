@@ -525,6 +525,11 @@
     <string name="skin_crystal_gold">Чёрный кристалл, золото</string>
     <string name="skin_crystal_silver">Чёрный кристалл, серебро</string>
     <string name="skin_diamond_platinum">Бриллиант, платина</string>
+    <string name="skin_gunmetal_cockpit">Кабина, тёмный металл</string>
+    <string name="skin_navy_gold">Тёмно-синий и золото</string>
+    <string name="skin_burl_wood">Капокорень</string>
+    <string name="skin_yacht_teak">Штурвал яхты</string>
+    <string name="skin_space_station">Космическая станция</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
