@@ -19,8 +19,11 @@ internal object BeautyDecks {
         val s1 = max(4f, scalePx)
         val s2 = s1 * FINE_SCALE
         for (y in 0 until h) for (x in 0 until w) {
-            val a = ridge(smooth(x / s1, y / s1, look.seed)).pow(SHARP)
-            val b = ridge(smooth(x / s2, y / s2, look.seed + 1)).pow(SHARP_FINE) * FINE_SHARE
+            // Powers 12 and 14 by multiplying: a pixel costs no pow call (see [silk]).
+            val r1 = ridge(smooth(x / s1, y / s1, look.seed))
+            val r2 = ridge(smooth(x / s2, y / s2, look.seed + 1))
+            val a = pow12(r1)
+            val b = pow12(r2) * r2 * r2 * FINE_SHARE
             val c = (a + b).coerceAtMost(1f)
             if (c > MIN_SHARE) DeckTextures.blendAt(px, y * w + x, look.ink, look.amount * c)
         }
@@ -31,24 +34,53 @@ internal object BeautyDecks {
      * band's width, with finer bands and strands along them. The deck runs from its own blend in the folds
      * to [DeckLook.ink] on the crests, its red rising first, then its green, then its blue: warm midtones,
      * as caramel or bronze silk shows.
+     *
+     * It runs on the main thread when a skin is put on (the drawable then keeps the image), so a pixel costs
+     * no pow call: the whole powers are multiplied out and the channels' curves read from tables, blended
+     * between their steps, which keeps the look to within a level of a channel.
      */
     fun silk(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) {
         val u = max(8f, scalePx)
         val ink = look.ink
+        val red = curve(RED_CURVE)
+        val green = curve(GREEN_CURVE)
+        val blue = curve(BLUE_CURVE)
         for (y in 0 until h) for (x in 0 until w) {
             val p = x / (u * SILK_X) + y / (u * SILK_Y) + SILK_WARP * smooth(x / (u * SILK_NOISE), y / (u * SILK_NOISE), look.seed)
-            val broad = (0.5f + 0.5f * sin(TAU * p)).pow(4)
-            val fine = (0.5f + 0.5f * sin(TAU * (p * FINE_BANDS + FINE_PHASE))).pow(10)
+            val b = 0.5f + 0.5f * sin(TAU * p)
+            val b2 = b * b
+            val broad = b2 * b2
+            val f = 0.5f + 0.5f * sin(TAU * (p * FINE_BANDS + FINE_PHASE))
+            val f2 = f * f
+            val f4 = f2 * f2
+            val fine = f4 * f4 * f2
             val strands = sin(TAU * (p * STRANDS + STRAND_WARP * smooth(x / (u * STRAND_NOISE), y / (u * STRAND_NOISE), look.seed + 3)))
             val v = (BROAD_SHARE * broad + FINE_BAND_SHARE * fine + STRAND_SHARE * strands * (STRAND_BASE + broad)).coerceIn(0f, 1f)
             val i = y * w + x
             val base = px[i]
             val warm = (base and -0x1000000) or
-                (channel(base, ink, 16, v.pow(RED_CURVE)) shl 16) or
-                (channel(base, ink, 8, v.pow(GREEN_CURVE)) shl 8) or
-                channel(base, ink, 0, v.pow(BLUE_CURVE))
+                (channel(base, ink, 16, at(red, v)) shl 16) or
+                (channel(base, ink, 8, at(green, v)) shl 8) or
+                channel(base, ink, 0, at(blue, v))
             px[i] = DeckTextures.mix(base, warm, look.amount) or (base and -0x1000000)
         }
+    }
+
+    /** [n] to the 12th power, by multiplying. */
+    private fun pow12(n: Float): Float {
+        val n2 = n * n
+        val n4 = n2 * n2
+        return n4 * n4 * n4
+    }
+
+    /** v to the [power] for v from 0 to 1 in [CURVE_STEPS] steps: a table for [at]. */
+    private fun curve(power: Float) = FloatArray(CURVE_STEPS + 1) { (it / CURVE_STEPS.toFloat()).pow(power) }
+
+    /** [table]'s value at [v] (0..1), blended between its two nearest steps. */
+    private fun at(table: FloatArray, v: Float): Float {
+        val s = v * CURVE_STEPS
+        val i = s.toInt().coerceAtMost(CURVE_STEPS - 1)
+        return table[i] + (table[i + 1] - table[i]) * (s - i)
     }
 
     /**
@@ -127,10 +159,11 @@ internal object BeautyDecks {
         return (x + (y - x) * t).toInt().coerceIn(0, 0xFF)
     }
 
+    /** The finer caustic field's size to the first's; its lines are sharpened to the 14th power, the first's to the 12th. */
     private const val FINE_SCALE = 0.62f
-    private const val SHARP = 12f
-    private const val SHARP_FINE = 14f
     private const val FINE_SHARE = 0.6f
+    /** Steps in a channel curve's table: enough that blending between them is within a level of the curve. */
+    private const val CURVE_STEPS = 256
     private const val MIN_SHARE = 0.004f
 
     /** Silk's bands: how far across and down one runs, and how much the noise bends them, in [scalePx]. */

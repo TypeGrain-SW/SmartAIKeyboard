@@ -524,6 +524,10 @@
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
+    <string name="skin_eyeshadow_palette">Палетка теней</string>
+    <string name="skin_aqua_gel">Аква-гель</string>
+    <string name="skin_pearl_caramel">Жемчуг и карамель</string>
+    <string name="skin_perfume_glass">Флакон духов</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
     <string name="skin_tw_mint_chrome">Мята и хром</string>

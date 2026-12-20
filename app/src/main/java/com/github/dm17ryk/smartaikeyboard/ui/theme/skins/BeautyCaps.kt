@@ -78,9 +78,10 @@ data class GlassBlock(
 
 /**
  * Beads of water on the face (#613): up to [count] drops, each there by [chance], [minDp] to [maxDp] in
- * radius, kept off the middle where the legend is. Each is a clear [body] with a [rim], a [shadow] below and
- * to the right, a lit lower arc and a [light] dot at its top left; the key's own, by its seed. With [x] and
- * [y] (shares of the face, 0..1) one drop of [maxDp] sits just there instead: a drop of caramel.
+ * radius, kept off the middle where the legend is and, with [clearCorner], off the top right corner where a
+ * long-press symbol is. Each is a clear [body] with a [rim], a [shadow] below and to the right, a lit lower
+ * arc and a [light] dot at its top left; the key's own, by its seed. With [x] and [y] (shares of the face,
+ * 0..1) one drop of [maxDp] sits just there instead: a drop of caramel. Drops stay inside the face's outline.
  */
 data class Drops(
     val count: Int = 2,
@@ -93,6 +94,7 @@ data class Drops(
     val light: Int = 0xF0FFFFFF.toInt(),
     val x: Float = -1f,
     val y: Float = -1f,
+    val clearCorner: Boolean = true,
     override val roles: Set<KeyRole> = KeyRole.ALL,
 ) : CapEffect
 
@@ -162,12 +164,13 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
         }
     }
 
-    /** Over everything on the face: the drops. */
-    fun drawOver(canvas: Canvas, box: RectF) {
+    /** Over everything on [face] (in [box]): the drops, inside its outline, so none spills past a rounded corner. */
+    fun drawOver(canvas: Canvas, face: Path, box: RectF) {
         val d = drops ?: return
         build(box.width(), box.height())
         if (dropCount == 0) return
         canvas.save()
+        canvas.clipPath(face)
         canvas.translate(box.left, box.top)
         dropFill.color = d.shadow
         canvas.drawPath(dropShadow, dropFill)
@@ -220,6 +223,9 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
             // The legend's room in the middle: a wide key's label is short, so a share of its width is enough.
             val keepX = w * if (w > 2f * h) WIDE_KEEP else KEEP_X
             val keepY = h * KEEP_Y
+            // The long-press symbol's corner: a drop, its shadow or its rim there would cross the symbol.
+            val cornerX = w - min(w * CORNER_SHARE, density * CORNER_DP)
+            val cornerY = min(h * CORNER_SHARE, density * CORNER_DP)
             repeat(d.count) {
                 if (rng.next() >= d.chance) return@repeat
                 val r = lo + (hi - lo) * rng.next()
@@ -228,6 +234,8 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
                     val x = r + rng.next() * (w - 2f * r)
                     val y = ry + rng.next() * (h - 2f * ry)
                     if (abs(x - w / 2f) < keepX && abs(y - h / 2f) < keepY) continue
+                    // Its shadow reaches a little right of and below the drop.
+                    if (d.clearCorner && x + r * (1f + SHADOW_DX) > cornerX && y - ry < cornerY) continue
                     addDrop(x, y, r, ry)
                     radii += r
                     break
@@ -314,6 +322,12 @@ internal class BeautyCaps(look: CapLook, private val density: Float) {
         const val KEEP_X = 0.38f
         const val KEEP_Y = 0.34f
         const val WIDE_KEEP = 0.25f
+        /**
+         * The long-press symbol's corner, from the face's top right: a 10 sp symbol 2 dp in, so about this
+         * many dp each way, at most this share of the face's width or height on a small key.
+         */
+        const val CORNER_DP = 16f
+        const val CORNER_SHARE = 0.45f
         /** A drop's height to its width. */
         const val OVAL_MIN = 0.82f
         const val OVAL_MAX = 1.12f

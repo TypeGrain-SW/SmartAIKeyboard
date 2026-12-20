@@ -296,7 +296,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         }
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
-        beauty?.drawOver(canvas, box)
+        beauty?.drawOver(canvas, face, box)
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {

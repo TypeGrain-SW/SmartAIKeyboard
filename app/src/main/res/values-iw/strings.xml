@@ -525,6 +525,10 @@
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
+    <string name="skin_eyeshadow_palette">פלטת צלליות</string>
+    <string name="skin_aqua_gel">ג׳ל אקווה</string>
+    <string name="skin_pearl_caramel">פנינה וקרמל</string>
+    <string name="skin_perfume_glass">זכוכית בושם</string>
     <string name="skin_caption_shift">שיפט</string>
     <string name="skin_caption_symbols">סמלים</string>
     <string name="skin_tw_mint_chrome">מנטה וכרום</string>
