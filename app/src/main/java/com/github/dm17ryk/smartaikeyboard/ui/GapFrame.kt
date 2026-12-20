@@ -34,8 +34,15 @@ class GapFrame(
         clipToPadding = false
     }
 
+    /**
+     * Sees every touch here first (lens mode, #401): true takes it from the key, which then sees none
+     * of that finger's touch.
+     */
+    var interceptTouch: ((MotionEvent) -> Boolean)? = null
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) beforePress?.invoke()
+        if (interceptTouch?.invoke(ev) == true) return true
         return super.dispatchTouchEvent(ev)
     }
 

@@ -342,6 +342,27 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
+    <!-- Lens mode for low vision (#401): its settings under Keys & look > Size, and what its speech says when
+         a hold opens the extra characters; values-ru and values-iw have them too -->
+    <string name="lens_heading">Lens for low vision</string>
+    <string name="lens_note">Turn lens mode on and off with the Lens tool (the grid button on the toolbar; you can pin it). In lens mode, touch the keys and move your finger: a lens above it shows the keys twice as large, with the key under your finger outlined. Lift your finger to type that key. Hold a key to open its extra characters, then slide to one and lift; lift away from them to cancel. Swipes and other gestures are off in lens mode.</string>
+    <string name="lens_offset_slider">Lens above the finger</string>
+    <string name="lens_offset_note">How far above your finger the lens is. Raise it if your finger covers the lens. Near the top of the keyboard the lens moves to the side.</string>
+    <string name="lens_speech_switch">Speak the key in focus</string>
+    <string name="lens_speech_note">In lens mode, says the key under your finger aloud in the keyboard\'s language, says when the extra characters open, and names each one you reach. Nothing is said in password fields.</string>
+    <string name="lens_extras_open">Extra characters open</string>
+    <!-- Key names the lens says aloud (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">Delete</string>
+    <string name="key_name_space">Space</string>
+    <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">Emoji</string>
+    <!-- The Lens tool in the tools panel (#401): a switch for lens mode, and what it says when switched -->
+    <string name="tool_lens">Lens</string>
+    <string name="tool_lens_desc">Lens mode</string>
+    <string name="lens_tool_on">Lens mode is on: touch the keys, slide, and lift to type.</string>
+    <string name="lens_tool_off">Lens mode is off.</string>
+    <string name="tool_switch_off">%1$s, off</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>

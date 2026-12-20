@@ -17,6 +17,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.View
 import android.view.ViewGroup
@@ -55,6 +56,10 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
 import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
+import com.github.dm17ryk.smartaikeyboard.ui.lens.LensController
+import com.github.dm17ryk.smartaikeyboard.ui.lens.LensExtrasLook
+import com.github.dm17ryk.smartaikeyboard.ui.lens.LensTarget
+import com.github.dm17ryk.smartaikeyboard.ui.lens.LensVoice
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.hintLegend
@@ -347,8 +352,11 @@ class DynamicKeyboardView(
         }
     }
 
-    /** Stops the light animation while the keyboard is hidden. */
-    fun pauseLights() = lights.stop()
+    /** Stops the light animation while the keyboard is hidden; an open lens (#401) closes. */
+    fun pauseLights() {
+        lights.stop()
+        lens.release()
+    }
 
     /** Resumes the light animation when the keyboard is shown again. */
     fun resumeLights() = lights.start()
@@ -413,6 +421,67 @@ class DynamicKeyboardView(
     // ---------- настройки режима (минимальные поля, без изменения моделей) ----------
     /** Shows the emoji key next to the mode switch in the bottom row. */
     var emojiKey: Boolean = true
+
+    /**
+     * Lens mode for low vision (#401), switched by the Lens tool: touches on the keys move a focus under
+     * the finger, shown enlarged in a lens above it, and lifting types the key in focus ([LensController]).
+     * No gestures meanwhile. Under TalkBack's touch exploration it stays out of the way: the keys work as
+     * TalkBack expects. Takes effect at the next touch.
+     */
+    var lensMode: Boolean = false
+
+    /** What says the lens's focus aloud (#401), or null with speech off. */
+    var lensVoice: LensVoice? = null
+
+    /** Every key of the page the lens can pick (#401), as built. */
+    private val lensTargets = mutableListOf<LensTarget>()
+
+    /** The lens of [lensMode] (#401). */
+    private val lens = LensController(
+        container = { root },
+        targets = { lensTargets },
+        holdMs = { style.longPressMs.toLong() },
+        offsetPx = { style.lensOffsetDp * density },
+        deck = { style.theme.deck },
+        extrasLook = {
+            LensExtrasLook(style.theme.popup, style.theme.popupText, KeyPopup.SELECTED_COLOR, KeyPopup.OPTION_SP * legendScale * scaledDensity)
+        },
+        tick = { if (vibrates()) haptics.tick() },
+        longPressed = ::doHapticLong,
+        voice = { lensVoice },
+    )
+
+    private val scaledDensity: Float get() = density * context.resources.configuration.fontScale
+
+    /** Whether a finger is down in lens mode, the lens shown (#401). */
+    val lensOpen: Boolean get() = lens.isOpen
+
+    /** The lens's controller, for the tests (#401): where it is drawn, what is in focus. */
+    internal val lensForTests: LensController get() = lens
+
+    /**
+     * Shows the lens with the finger on the key named [label] (a letter as it types, or Shift, Delete,
+     * Space, Enter, Emoji), still, for the screenshot tests (#401); with [extra] at 0 or more, that key's
+     * extra characters open, the finger on that one. False without such a key.
+     */
+    fun showLensOver(label: String, extra: Int = -1): Boolean =
+        lens.showAt({ it.label() == label || (it.nameRes != 0 && context.getString(it.nameRes) == label) }, extra)
+
+    /** Hides the lens without typing (#401). */
+    fun closeLens() = lens.close()
+
+    /** Whether lens mode takes the touches now (#401): on, and TalkBack is not exploring by touch. */
+    private fun lensTakesTouches(): Boolean {
+        if (!lensMode) return false
+        val a11y = context.getSystemService(AccessibilityManager::class.java)
+        return !(a11y?.isEnabled == true && a11y.isTouchExplorationEnabled)
+    }
+
+    /**
+     * The touch a key picked with the lens gives the corrector (#401): its centre, an exact touch, marked as
+     * picked so the touch model does not learn it as where the finger lands.
+     */
+    private val lensTouch = Touch(0f, 0f, picked = true)
 
     /**
      * The page is the 123 or the symbols page, not letters: it shows the comma and period keys whatever
@@ -632,6 +701,7 @@ class DynamicKeyboardView(
         val weighted = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
             leftMargin = halfGap; rightMargin = halfGap
         }
+        // The pad's function keys can be picked with the lens too (#401), each as its tap.
         when (k.special) {
             PAD_DELETE -> addDeleteColumn(row, halfGap)
             PAD_ENTER -> {
@@ -640,6 +710,9 @@ class DynamicKeyboardView(
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.ENTER)) }
                 }
                 row.addView(b, weighted); specialIconButtons[SpecialKey.ENTER] = b
+                lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_enter) }, nameRes = R.string.key_name_enter) {
+                    onKey(KeyEvent(special = SpecialKey.ENTER))
+                }
             }
             PAD_SPACE -> {
                 val b = iconButton(SpecialKey.SPACE, style.theme.function, KeySound.SPACE).apply {
@@ -648,11 +721,16 @@ class DynamicKeyboardView(
                     setOnClickListener { onKey(KeyEvent(special = SpecialKey.SPACE)) }
                 }
                 row.addView(b, weighted)
+                lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_space) }, nameRes = R.string.key_name_space) {
+                    onKey(KeyEvent(special = SpecialKey.SPACE))
+                }
             }
             PAD_ABC -> {
-                val b = textFunctionButton(SpecialKey.MODE_ALPHA, k.label.ifEmpty { "ABC" })
+                val label = k.label.ifEmpty { "ABC" }
+                val b = textFunctionButton(SpecialKey.MODE_ALPHA, label)
                 b.setOnClickListener { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
                 row.addView(b, weighted); specialTextButtons[SpecialKey.MODE_ALPHA] = b
+                lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
             }
             else -> {
                 val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i)
@@ -691,6 +769,8 @@ class DynamicKeyboardView(
     /** Clears [container] and sets up the look, lights and vibration for a new page of keys. */
     private fun startBuild(container: LinearLayout, spec: KeyboardSpec, letterRows: Int, keyHeight: Int) {
         entrance.finish() // gives back the keys' own background before the new keys are built
+        lens.release() // it shows the keys being taken away
+        lensTargets.clear()
         container.removeAllViews()
         root = null
         root = container
@@ -843,6 +923,12 @@ class DynamicKeyboardView(
         }
         // A touch during the entrance puts every keycap in place first, then types as usual.
         frame.beforePress = entrance::finish
+        // Lens mode (#401): the lens takes the touches on the keys, no key sees them.
+        // Each key's touch stays where it went down, to its end, also when lens mode is turned on or off meanwhile.
+        frame.interceptTouch = { ev ->
+            val takes = lensTakesTouches()
+            (lens.busy || takes) && lens.onTouch(frame, ev, mayStart = takes)
+        }
         val inner = FrameLayout.LayoutParams(
             if (lp.width == 0) ViewGroup.LayoutParams.MATCH_PARENT else lp.width,
             lp.height,
@@ -978,6 +1064,35 @@ class DynamicKeyboardView(
             popup.showMulti(cell, options)
         }
         val labelForTap = { outputFor(k.label) }
+        // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log, as the
+        // lens showed it when the finger went down. Its extra characters are the long press's, in the same
+        // order; a key without any offers none. What is typed is what the lens showed as they opened, even
+        // when Shift changed since; the pick is recorded as written.
+        val typeTapped = { out: String ->
+            consumeOneShot()
+            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
+        }
+        var lensOrdered: List<String> = emptyList()
+        var lensShown: List<String> = emptyList()
+        lensTargets += LensTarget(
+            buttonBg, character = true, label = labelForTap,
+            extras = {
+                val raw = optionsFrom(k)
+                lensOrdered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
+                lensShown = lensOrdered.map { displayAlt(it) }
+                lensShown
+            },
+            typeExtra = { i ->
+                val option = lensOrdered.getOrNull(i)
+                val shown = lensShown.getOrNull(i)
+                if (option != null && shown != null) {
+                    longPressOrder?.picked(page, k.label, option)
+                    consumeOneShot()
+                    onKey(KeyEvent(text = shown))
+                }
+            },
+            typeShown = typeTapped,
+        ) { typeTapped(labelForTap()) }
         var touch: Touch? = null
         // When this key went down. Not MotionEvent.downTime: with two fingers on two keys, the
         // second key's events keep the downTime of the whole gesture, the first finger's press.
@@ -1058,6 +1173,10 @@ class DynamicKeyboardView(
         }
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = halfGap; rightMargin = halfGap }
         row.addView(b, lp); specialIconButtons[SpecialKey.SHIFT] = b
+        // Picked with the lens (#401): as a tap.
+        lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_shift) }, nameRes = R.string.key_name_shift) {
+            setShiftMode(if (shiftMode == ShiftMode.OFF) ShiftMode.ONE_SHOT else ShiftMode.OFF)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1073,6 +1192,7 @@ class DynamicKeyboardView(
         }
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = halfGap; rightMargin = halfGap }
         row.addView(b, lp)
+        lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = which)) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1157,6 +1277,11 @@ class DynamicKeyboardView(
         }
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = halfGap; rightMargin = halfGap }
         row.addView(b, lp); specialIconButtons[SpecialKey.DELETE] = b
+        // Picked with the lens (#401): one delete, forward with a Shift the user turned on, as a tap.
+        lensTargets += LensTarget(b, character = false, label = { context.getString(R.string.key_name_delete) }, nameRes = R.string.key_name_delete) {
+            forward = SpecialKey.SHIFT in specialIconButtons && isShiftActive() && !autoShifted
+            deleteOnce()
+        }
     }
 
     /** Whether the screen point at height [rawY] is above the keys (a slide from Delete left them). */
@@ -1219,6 +1344,12 @@ class DynamicKeyboardView(
             leftMargin = leftM; rightMargin = rightM
         }
         parent.addView(spaceBar, lp)
+        // Picked with the lens (#401): a tap on its middle, so it is never taken for a slip off a letter (#304).
+        spaceBar?.let { bar ->
+            lensTargets += LensTarget(bar, character = false, label = { context.getString(R.string.key_name_space) }, nameRes = R.string.key_name_space) {
+                onKey(KeyEvent(special = SpecialKey.SPACE, touch = lensTouch))
+            }
+        }
         // на случай старых обращений по карте:
         specialTextButtons[SpecialKey.SPACE] = Button(context).apply { text = langLabel }
     }
@@ -1239,6 +1370,9 @@ class DynamicKeyboardView(
         }
         parent.addView(b, lp)
         specialIconButtons[which] = b
+        // Enter and the emoji key picked with the lens (#401), as a tap: emoji open from the lens too.
+        val name = if (enter) R.string.key_name_enter else R.string.key_name_emoji
+        lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1257,6 +1391,7 @@ class DynamicKeyboardView(
         }
         parent.addView(b, lp)
         specialTextButtons[which] = b
+        lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = which)) }
     }
 
     fun addSpecialDot(

@@ -247,6 +247,25 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">שורת ספרות</string>
     <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
+    <!-- Lens mode for low vision (#401) -->
+    <string name="lens_heading">זכוכית מגדלת לראייה ירודה</string>
+    <string name="lens_note">מפעילים ומכבים את מצב הזכוכית המגדלת בכלי ״זכוכית מגדלת״ (כפתור הרשת בסרגל; אפשר להצמיד אותו). במצב הזכוכית המגדלת, געו במקשים והזיזו את האצבע: זכוכית מגדלת מעל האצבע מראה את המקשים פי שניים, והמקש שמתחת לאצבע מסומן. הרימו את האצבע כדי להקליד אותו. החזיקו מקש כדי לפתוח את התווים הנוספים שלו, החליקו אל אחד מהם והרימו; הרימו הרחק מהם כדי לבטל. החלקות ומחוות אחרות כבויות במצב הזכוכית המגדלת.</string>
+    <string name="lens_offset_slider">הזכוכית מעל האצבע</string>
+    <string name="lens_offset_note">כמה גבוה מעל האצבע נמצאת הזכוכית המגדלת. הגדילו אם האצבע מסתירה אותה. ליד החלק העליון של המקלדת הזכוכית זזה הצידה.</string>
+    <string name="lens_speech_switch">הקראת המקש שבמיקוד</string>
+    <string name="lens_speech_note">במצב הזכוכית המגדלת, אומר בקול את המקש שמתחת לאצבע בשפת המקלדת, מודיע כשהתווים הנוספים נפתחים ומקריא כל אחד מהם. בשדות סיסמה לא נאמר דבר.</string>
+    <string name="lens_extras_open">תווים נוספים פתוחים</string>
+    <!-- Key names the lens says aloud (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">מחיקה</string>
+    <string name="key_name_space">רווח</string>
+    <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">אימוג׳י</string>
+    <string name="tool_lens">זכוכית מגדלת</string>
+    <string name="tool_lens_desc">מצב זכוכית מגדלת</string>
+    <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>
+    <string name="lens_tool_off">מצב הזכוכית המגדלת כבוי.</string>
+    <string name="tool_switch_off">%1$s, כבוי</string>
     <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>

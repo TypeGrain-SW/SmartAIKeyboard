@@ -24,7 +24,7 @@ class KeyPopup(private val context: Context) {
 
     private var background = 0xFF333333.toInt()
     private var textColor = 0xFFFFFFFF.toInt()
-    private var selectedColor = 0xFF3D7BFF.toInt()
+    private var selectedColor = SELECTED_COLOR
 
     /**
      * How much larger than at 100% the preview and the options are drawn: the keys' legends' growth with
@@ -203,15 +203,17 @@ class KeyPopup(private val context: Context) {
         pw.showAsDropDown(anchor, xOff, -(anchor.height + h))
     }
 
-    private companion object {
-        const val MAX_COLUMNS = 5
-        const val MIN_CELL_DP = 36
-        const val PAD_DP = 6
+    companion object {
+        private const val MAX_COLUMNS = 5
+        private const val MIN_CELL_DP = 36
+        private const val PAD_DP = 6
         /** An option shrunk to fit keeps this much room at each side of its cell. */
-        const val OPTION_INSET_DP = 2
+        private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
-        const val PREVIEW_SP = 26f
+        private const val PREVIEW_SP = 26f
         const val OPTION_SP = 22f
+        /** The picked option's color, also in lens mode's extra characters (#401). */
+        const val SELECTED_COLOR = 0xFF3D7BFF.toInt()
     }
 }
 

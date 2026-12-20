@@ -85,6 +85,9 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: Keys & look's Skins cards scrolled to the New Year cards, Red and gold worn, so their previews show the real letter colours (#535), `settings/keys_skins_newyear/` | phone | light, dark, right to left |
 | Keyboard: the spelling and punctuation check's chip on the bar and its open list (English, Russian, Hebrew), and the "Checking…" sign (#126), `keyboard/text_check/` | phone | light (English), dark (Russian), right to left (Hebrew) |
 | Keyboard with a case above a 48dp navigation bar (#323): every case style; one-handed and the editing panel with the aluminium case, `keyboard/case_nav_bar/` | phone | light, dark |
+| Keyboard: lens mode for low vision, the finger on a letter of the lowest letter row and the lens above it, the key outlined, the emoji key in its place, `keyboard/lens_en/`; in Hebrew, `lens_he/` (#401) | phone | light; right to left |
+| Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
+| Settings: Keys & look's lens mode settings, the lens's offset above the finger and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |

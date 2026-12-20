@@ -45,6 +45,13 @@ data class KeyboardStyle(
     val largeNumberRow: Boolean = false,
     /** The size settings as they were when [largeKeysLayout] was turned on, given back when it is turned off. */
     val sizeBeforeLargeKeys: SizeBefore? = null,
+    /**
+     * Lens mode for low vision (#401, switched by the Lens tool): how far above the finger the lens's
+     * bottom edge is, in dp ([LENS_OFFSET_RANGE]); fingers differ.
+     */
+    val lensOffsetDp: Int = DEFAULT_LENS_OFFSET_DP,
+    /** Lens mode (#401): says the key in focus aloud, and the extra characters as they open and get focus. */
+    val lensSpeech: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -349,6 +356,8 @@ data class KeyboardStyle(
         BEFORE_HEIGHT to (sizeBeforeLargeKeys?.heightPct?.toString() ?: ""),
         BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
         BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
+        LENS_OFFSET to lensOffsetDp.toString(),
+        LENS_SPEECH to lensSpeech.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -422,6 +431,13 @@ data class KeyboardStyle(
         const val BEFORE_HEIGHT = "large_keys_before_height"
         const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
         const val BEFORE_LEGEND = "large_keys_before_legend"
+        const val LENS_OFFSET = "lens_offset_dp"
+        const val LENS_SPEECH = "lens_speech"
+        /**
+         * The lens key's setting before lens mode (#401): no longer read, and removed from the stored
+         * settings when they are loaded.
+         */
+        const val LEGACY_LENS_KEY = "lens_key"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -496,6 +512,21 @@ data class KeyboardStyle(
         val PHOTO_POS_RANGE = 0..100
         val PHOTO_DIM_RANGE = 0..85
         val PHOTO_BLUR_RANGE = 0..100
+
+        /**
+         * How far above the finger the lens is (#401): 0 to 96 dp in steps of 4, 24 dp by default, a little
+         * more than a fingertip's half so the key under the finger stays in sight.
+         */
+        val LENS_OFFSET_RANGE = 0..96
+        const val LENS_OFFSET_STEP = 4
+        const val DEFAULT_LENS_OFFSET_DP = 24
+
+        /** [dp] as a lens offset the slider offers: clamped to [LENS_OFFSET_RANGE], to the nearest step. */
+        fun lensOffsetStep(dp: Int): Int {
+            val from = LENS_OFFSET_RANGE.first
+            val steps = ((dp.coerceIn(LENS_OFFSET_RANGE) - from) / LENS_OFFSET_STEP.toFloat()).roundToInt()
+            return from + steps * LENS_OFFSET_STEP
+        }
         const val DEFAULT_TINT = 0xFF303030.toInt()
 
         /** The long-press time (#39): 150 to 800 ms in steps of 50, 300 ms as before the setting. */
@@ -538,6 +569,8 @@ data class KeyboardStyle(
                     val legend = m[BEFORE_LEGEND]?.toIntOrNull()?.coerceIn(LEGEND_RANGE)
                     if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
                 },
+                lensOffsetDp = m[LENS_OFFSET]?.toIntOrNull()?.let(::lensOffsetStep) ?: d.lensOffsetDp,
+                lensSpeech = bool(LENS_SPEECH, d.lensSpeech),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),
