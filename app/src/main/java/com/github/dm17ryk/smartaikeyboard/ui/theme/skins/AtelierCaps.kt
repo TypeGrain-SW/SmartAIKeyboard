@@ -60,7 +60,8 @@ data class Sunburst(
 
 /**
  * A dial's twelve hour marks in [color] on a round face (#612), the dial [insetDp] inside its edge: longer and
- * [widthDp] wide at 12, 3, 6 and 9, thinner between them. A wide key (not round) gets none.
+ * [widthDp] wide at 12, 3, 6 and 9, thinner between them. A key wide enough to be drawn as a pill gets none (see
+ * [OutlineGeometry.CIRCLE_MAX_ASPECT]); a tall one is still a circle and gets them round its middle.
  */
 data class HourMarks(
     val color: Int,
@@ -92,12 +93,12 @@ data class Pave(
 ) : CapEffect
 
 /**
- * A watch's balance wheel showing in the key (#612): a gold wheel [radius] of the face's height across its
- * middle, its middle [x] of the face's width in, with three spokes, a hairspring under it and a steel bridge over
- * it held by two blue screws, a red jewel in its middle.
+ * A watch's balance wheel showing in the key (#612): a gold wheel of up to [radius] of the face's height, with
+ * three spokes, a hairspring under it and a steel bridge over it held by two blue screws, a red jewel in its
+ * middle. It sits in the room between the legend's box and the face's right edge, smaller when that room is
+ * short; a key without room for it (round, or tall and narrow) shows none.
  */
 data class BalanceWheel(
-    val x: Float = 0.79f,
     val radius: Float = 0.15f,
     override val roles: Set<KeyRole> = KeyRole.ALL,
 ) : CapEffect
@@ -145,6 +146,14 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
     private val glints = Path()
     private var builtW = -1f
     private var builtH = -1f
+    /** Where the balance wheel goes on the face: its middle's x and its radius; 0 for no room. */
+    private var wheelX = 0f
+    private var wheelR = 0f
+
+    /** A new corner (the slider, #434) changes the face's outline at the same size: built again on the next draw. */
+    fun reset() {
+        builtW = -1f
+    }
 
     /** On the face (clipped to it): the sunburst, darkened as the key is pressed ([press] 0..1), and the quilting. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
@@ -218,8 +227,15 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
             fill.color = p.light
             canvas.drawPath(glints, fill)
         }
-        wheel?.let { drawWheel(canvas, box.width(), box.height(), it) }
         canvas.restore()
+        if (wheel != null && wheelR > 0f) {
+            // Inside the face, so no part of it passes the bezel.
+            canvas.save()
+            canvas.clipPath(face)
+            canvas.translate(box.left, box.top)
+            drawWheel(canvas, wheelX, box.height() / 2f, wheelR)
+            canvas.restore()
+        }
     }
 
     /** The paths for a face of [box]'s size; nothing when the size is the same. */
@@ -236,6 +252,25 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         hours?.let { buildHours(it, w, h) }
         knurl?.let { buildKnurl(it, w, h) }
         pave?.let { buildPave(it, w, h) }
+        wheel?.let { placeWheel(it, w, h) }
+    }
+
+    /**
+     * The balance wheel's place on a face [w] x [h]: in the middle of the room between the legend's box (the
+     * centred icon box, [LEGEND_HALF_DP] each side, growing with taller keys as their legends do) and the bezel,
+     * as large as [BalanceWheel.radius] lets it, smaller to fit; none when it would be under [WHEEL_MIN] of that.
+     */
+    private fun placeWheel(b: BalanceWheel, w: Float, h: Float) {
+        wheelR = 0f
+        val legend = maxOf(LEGEND_HALF_DP * density, h * LEGEND_HALF_SHARE)
+        val from = w / 2f + legend + WHEEL_GAP_DP * density
+        val to = w - WHEEL_EDGE_DP * density
+        val full = h * b.radius
+        // The bridge reaches furthest from the middle: it sets the room the wheel takes.
+        val r = min(full, (to - from) / (2f * WHEEL_REACH))
+        if (r < full * WHEEL_MIN) return
+        wheelR = r
+        wheelX = (from + to) / 2f
     }
 
     /** [path] (a face of [w] x [h] at 0, 0) shrunk [by] px on every side, into [into]. */
@@ -263,7 +298,7 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
     private fun buildHours(m: HourMarks, w: Float, h: Float) {
         majorTicks.reset()
         minorTicks.reset()
-        if (w > h * ROUND_MAX || h > w * ROUND_MAX) return
+        if (w > h * OutlineGeometry.CIRCLE_MAX_ASPECT) return
         val r = min(w, h) / 2f - m.insetDp * density
         if (r <= 0f) return
         for (i in 0 until HOURS) {
@@ -324,11 +359,8 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         } while (measure.nextContour())
     }
 
-    /** The balance wheel on a face [w] x [h] at 0, 0: everything drawn with a few shapes, nothing kept. */
-    private fun drawWheel(canvas: Canvas, w: Float, h: Float, b: BalanceWheel) {
-        val cx = w * b.x
-        val cy = h / 2f
-        val r = h * b.radius
+    /** The balance wheel of radius [r] round [cx], [cy]: everything drawn with a few shapes, nothing kept. */
+    private fun drawWheel(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val d = density
         fill.color = WHEEL_SHADOW
         canvas.drawCircle(cx + 0.3f * d, cy + 0.6f * d, r * 1.08f, fill)
@@ -400,8 +432,6 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         const val QUILT_DASH = 1.07f
         const val QUILT_GAP = 0.8f
         const val QUILT_STITCH = 0.37f
-        /** A face is round (gets hour marks) while neither side is more than this many times the other. */
-        const val ROUND_MAX = 1.4f
         const val HOURS = 12
         const val MAJOR_FROM = 0.8f
         const val MINOR_FROM = 0.84f
@@ -411,6 +441,15 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         const val SETTING_DP = 0.17f
         const val GLINT_AT = 0.3f
         const val GLINT_SIZE = 0.35f
+        /** Half the legend's box: the 24 dp icon box, and its share of a taller key's height (its legend grows too). */
+        const val LEGEND_HALF_DP = 12f
+        const val LEGEND_HALF_SHARE = 0.24f
+        /** The room left between the legend's box and the wheel, and between the wheel and the face's edge. */
+        const val WHEEL_GAP_DP = 1f
+        const val WHEEL_EDGE_DP = 3f
+        /** How far the bridge reaches from the wheel's middle, in radii; the smallest wheel drawn, of its full size. */
+        const val WHEEL_REACH = 1.12f
+        const val WHEEL_MIN = 0.75f
         const val RIM_SHARE = 0.2f
         const val SPOKE_AT = 0.4f
         const val BRIDGE_AT = -0.49f

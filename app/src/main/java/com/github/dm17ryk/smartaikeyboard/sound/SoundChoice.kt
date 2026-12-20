@@ -51,6 +51,11 @@ object SoundChoice {
         "calligraphy" to SoundProfile.SOFT_TAP,
         "parchment" to SoundProfile.SOFT_TAP,
         "carved_stone" to SoundProfile.STONE,
+        // Beauty (#613): a soft pressed powder, water, smooth pearls clicking, a warm glass-and-gold chime.
+        "eyeshadow_palette" to SoundProfile.SOFT_TAP,
+        "aqua_gel" to SoundProfile.BUBBLE,
+        "pearl_caramel" to SoundProfile.STONE,
+        "perfume_glass" to SoundProfile.GOLD,
         // The cute animal keys (#528, PR #553; ids as that PR names them): the owner's decision is that
         // Piggy grunts with his recorded piggy pack, and the paw prints and backsides toot.
         "piggy" to SoundProfile.PIGGY,
