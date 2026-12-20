@@ -569,8 +569,8 @@ class Corrector(
         else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?): Result {
-        val computed = compute(typed, previous, touches)
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+        val computed = compute(typed, previous, touches, autoCapital)
         return withoutBlocked(named(computed), computed)
     }
 
@@ -694,6 +694,7 @@ class Corrector(
         val typed: String,
         val previous: String?,
         val touches: List<Touch?>?,
+        val autoCapital: Boolean,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -761,11 +762,19 @@ class Corrector(
     /**
      * Corrections for [typed]. [previous] is the word before it ([BigramModel.START] at the start of
      * a sentence, null when unknown); with a context model it reranks the candidates. [touches] are
-     * where each letter's key was hit (same length as [typed]), when known.
+     * where each letter's key was hit (same length as [typed]), when known. [autoCapital] is true
+     * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] at the
+     * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
      */
-    fun correct(typed: String, previous: String? = null, touches: List<Touch?>? = null): Result {
+    fun correct(
+        typed: String,
+        previous: String? = null,
+        touches: List<Touch?>? = null,
+        autoCapital: Boolean = false,
+    ): Result {
         val me = personal
-        val request = Request(typed, previous, touches?.toList(), changes.get(), me, me?.version ?: 0L, geometry)
+        val request =
+            Request(typed, previous, touches?.toList(), autoCapital, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -773,11 +782,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches)
+                    return answer(typed, previous, touches, autoCapital)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital) }
         latest = request to task
         task.run()
         return await(task)
@@ -792,7 +801,7 @@ class Corrector(
             throw e.cause ?: e
         }
 
-    private fun compute(typed: String, previous: String?, touches: List<Touch?>?): Result {
+    private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
         val lower = typed.lowercase()
         if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
@@ -1075,8 +1084,9 @@ class Corrector(
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
-        // or a short one is a slip of another word in its context (below): then it is only offered, second. The strip shows the first two suggestions next to
-        // the word itself (see LlmKeyboardService.renderSuggestions), so second is always in view.
+        // or a short one is a slip of another word in its context or at a sentence start (below): then
+        // it is only offered, second. The strip shows the first two suggestions next to the word itself
+        // (see LlmKeyboardService.renderSuggestions), so second is always in view.
         val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION)
         val others = shown.filter { it.text != abbreviation.form }
         // A short one the dictionary also has as a word was judged above as that word, in its context
@@ -1084,12 +1094,37 @@ class Corrector(
         // neighbours), that word goes in and the abbreviation is only offered. Alone, or after a word
         // it goes with ("по тв"), nothing replaces it and it is put in as before. A longer one is
         // typed on purpose, though the word before may prefer a word one slip away ("i gpt", "to usa").
-        val slipOfWord = auto != null && known && lower.length <= MAX_SHORT_ABBREVIATION
-        val sure = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
+        val short = known && lower.length <= MAX_SHORT_ABBREVIATION
+        val slipOfWord = auto != null && short
+        val wouldPutIn = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
+        // At a sentence start the capital is the sentence's, not the abbreviation's (#605): "Тв" there
+        // is no evidence for "ТВ". Where the abbreviation would go in, a word one key away that is far
+        // more common ([commonNeighbour]: "ты") goes in instead, also where the judgement above kept
+        // the word (a fix the user made by hand is never trusted for a dictionary word, #498, so one
+        // fix of "тв" to "ты" kept "тв", and "ТВ" went in). Typed in capitals, it is the abbreviation.
+        // Only when auto caps put the capital in for a sentence ([autoCapital]): one the user typed
+        // with Shift is theirs, and so is a field's capital for every word after "e.g. ", which the
+        // context below still reads as a sentence start. In such a field a real sentence start counts:
+        // the capital there is the sentence's as well. And only with a context model that knows sentence starts ([context]): without one,
+        // [commonNeighbour] would weigh the words by their overall frequency, which says nothing of
+        // a sentence start.
+        val sentenceStart = autoCapital && context != null && isSentenceCase(typed, previous)
+        val sentenceFix = common?.takeIf {
+            wouldPutIn && auto == null && short && sentenceStart && !list.hits(it.text) &&
+                // No further from the keys than any correction of a word this short may be.
+                !tooFarForShortWord(lower, it.cost)
+        }
+        val sure = wouldPutIn && sentenceFix == null
+        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
+        // The word that goes in leads the others, the abbreviation right after it.
+        val rest = when {
+            sentenceFix == null -> others
+            others.any { it.text == replaced } -> others.sortedByDescending { it.text == replaced }
+            else -> listOf(sentenceFix.copy(text = replaced!!)) + others
+        }
         val suggestions =
-            if (sure) (listOf(offered) + others).take(config.maxResults)
-            else (others.take(OFFERED_AT) + offered + others.drop(OFFERED_AT)).take(config.maxResults)
-        val replaced = if (sure) abbreviation.form else auto?.let { matchCase(typed, it) }
+            if (sure) (listOf(offered) + rest).take(config.maxResults)
+            else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
         return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null })
     }
 
@@ -1963,7 +1998,7 @@ class Corrector(
         val scriptLead = top.score - maxOf(scriptNext?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && afterOtherScript && scriptLead < config.otherScriptLead) return Pick(null, Kept.OTHER_SCRIPT)
         if (top.score < maxOf(typedScore + config.oovMargin, typedFloor)) return Pick(null, Kept.TYPED)
-        if (!habit && typed.length <= 2 && top.cost > 1.2) return Pick(null, Kept.SHORT)
+        if (!habit && tooFarForShortWord(typed, top.cost)) return Pick(null, Kept.SHORT)
         // Another spelling of the top word ("всё" for "все") or the top word with a lost last letter
         // fixes the typo as well: the runner-up that makes a close call is the next word that is
         // really different, and one that needs a whole slip more than the top word does not make
@@ -2203,6 +2238,13 @@ class Corrector(
      */
     private fun untypedLetterLead(s: Suggestion): Double =
         maxOf(0.0, config.alpha * missCost(s.text.last(), s.text.getOrNull(s.text.length - 2)) - config.completionPenalty)
+
+    /**
+     * Whether a correction costing [cost] is too far from [typed], a word of two letters or fewer, to
+     * replace it on its own ([MAX_SHORT_WORD_COST]): such a word is one slip from too many others.
+     */
+    private fun tooFarForShortWord(typed: String, cost: Double): Boolean =
+        typed.length <= 2 && cost > MAX_SHORT_WORD_COST
 
     /**
      * The furthest a correction leading every other reading by [lead] may be from a typed word of
@@ -3200,6 +3242,8 @@ class Corrector(
          * letters are one key from the most common short words ("тв" and "ты", "un" and "in").
          */
         private const val MAX_SHORT_ABBREVIATION = 2
+        /** Most a correction of a word of two letters or fewer may cost to replace it on its own. */
+        private const val MAX_SHORT_WORD_COST = 1.2
         /** Where an abbreviation that is only offered goes among the suggestions: second, always shown. */
         private const val OFFERED_AT = 1
         /** Bottom-row letters sit about 1.45 key widths above the space bar. */
@@ -3404,6 +3448,17 @@ class Corrector(
         internal fun isAcronym(typed: String): Boolean {
             val letters = typed.filter(Char::isLetter)
             return letters.length >= 2 && letters.all(Char::isUpperCase)
+        }
+
+        /**
+         * Whether [typed] starts a sentence ([previous] is [BigramModel.START]) with a capital first
+         * letter and no other capital: the case the start of a sentence gives any word, so it tells
+         * nothing of an abbreviation ("Тв" for "тв", #605). "ТВ" and "тв" are not.
+         */
+        internal fun isSentenceCase(typed: String, previous: String?): Boolean {
+            if (previous != BigramModel.START) return false
+            val letters = typed.filter(Char::isLetter)
+            return letters.length >= 2 && letters.first().isUpperCase() && letters.drop(1).none(Char::isUpperCase)
         }
 
         /**
