@@ -198,8 +198,8 @@ class CorrectorEvalTest {
      * ([Typos.slipsWithTouches]). Common words of five letters or more with three and with four
      * in-word slips, and held-out rare words with one to three, all with no word before. A rare word
      * is meant as typed, so whatever replaces it is wrong. For each replacement that
-     * [Corrector.Config.farSlipLead] holds back (the word is kept for [Corrector.Kept.COST] and the
-     * corrector without that lead puts a word in), the report says whether it was right. A wrong
+     * [Corrector.Config.farSlipLead] holds back (the word is kept for [Corrector.Kept.FAR_SLIPS] and the
+     * corrector without the rule, [Corrector.Config.nearSlips] past any count, puts a word in), the report says whether it was right. A wrong
      * word put in costs the user an undo and the word typed again, a right one held back a tap in
      * the strip: the lead must hold back fewer than two right corrections for each wrong one.
      */
@@ -207,7 +207,7 @@ class CorrectorEvalTest {
     fun `several slips (#543)`() {
         val held = listOf("en", "ru", "he").map { lang ->
             val corrector = TestData.corrector(lang, withContext = false)
-            val noLead = TestData.corrector(lang, Corrector.Config(farSlipLead = 0.0), withContext = false)
+            val noLead = TestData.corrector(lang, Corrector.Config(nearSlips = Int.MAX_VALUE), withContext = false)
             val lexicon = TestData.lexicon(lang)
             val geometry = TestData.geometry(lang)
             val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
@@ -248,7 +248,7 @@ class CorrectorEvalTest {
             total++
             val r = corrector.correct(typed, null, touches)
             when (r.autoCorrection) {
-                null -> if (r.kept == Corrector.Kept.COST) {
+                null -> if (r.kept == Corrector.Kept.FAR_SLIPS) {
                     when (noLead.correct(typed, null, touches).autoCorrection) {
                         null -> Unit
                         meant -> heldRight++

@@ -1140,7 +1140,7 @@ class AutocorrectSession(
     private fun heldBack(c: Corrector?, result: Corrector.Result?): Set<String> {
         if (!autoCorrectEnabled || c == null || result == null || result.typedIsKnown || result.autoCorrection != null) return emptySet()
         when (result.kept) {
-            Corrector.Kept.TYPED, Corrector.Kept.MARGIN, Corrector.Kept.COST -> Unit
+            Corrector.Kept.TYPED, Corrector.Kept.MARGIN, Corrector.Kept.COST, Corrector.Kept.FAR_SLIPS -> Unit
             else -> return emptySet()
         }
         return result.suggestions.asSequence().filter { it.kind == Corrector.Kind.CORRECTION }
