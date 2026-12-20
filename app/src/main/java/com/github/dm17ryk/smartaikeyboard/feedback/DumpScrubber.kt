@@ -146,6 +146,8 @@ object DumpScrubber {
         "font_download_failed" to mapOf("font" to ID, "weight" to N, "status" to N, "error" to ID),
         "font_read_failed" to mapOf("font" to ID, "error" to ID),
         "gap" to mapOf("dx" to N, "dy" to N),
+        // A hold of the lens key (#401): how it ended (typed, outside, home), how long and how many keys it passed; never the key.
+        "lens" to mapOf("outcome" to ID, "ms" to N, "moves" to N),
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),

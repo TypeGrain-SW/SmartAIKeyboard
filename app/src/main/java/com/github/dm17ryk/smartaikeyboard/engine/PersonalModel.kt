@@ -7,8 +7,11 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 
-/** Where a key was touched, relative to its centre, in key widths (x to the right, y down). */
-data class Touch(val dx: Float, val dy: Float)
+/**
+ * Where a key was touched, relative to its centre, in key widths (x to the right, y down). [picked]: the key
+ * was picked with the lens (#401), not hit: scored as an exact touch, never learned as where the finger lands.
+ */
+data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
 
 /**
  * What the keyboard has learned about its user in one language, kept on the phone:

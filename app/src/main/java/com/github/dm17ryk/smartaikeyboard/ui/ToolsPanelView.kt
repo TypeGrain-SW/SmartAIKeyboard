@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
@@ -68,7 +69,7 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito) filled. The
+     * Shows [tools] as tiles; the [pinned] ones are outlined, the [switchedOn] ones (Incognito, Lens) filled. The
      * pinned ones the bar has no room for at this window's width ([leftOut], #463) have a dashed outline
      * and say so.
      */
@@ -122,11 +123,9 @@ class ToolsPanelView(context: Context) : LinearLayout(context) {
         val switched = tool in switchedOn
         val on = tool in pinned
         val hidden = on && tool in leftOut
-        contentDescription = when {
-            switched -> context.getString(R.string.tool_switched_on_desc, tool.title(context))
-            hidden -> context.getString(R.string.tools_tile_left_out, tool.description(context))
-            else -> tool.description(context)
-        }
+        // A switch (Incognito, Lens) is read with its state, on or off (#401).
+        val described = if (tool in Tools.SWITCHES) tool.switchDescription(context, switched) else tool.description(context)
+        contentDescription = if (hidden) context.getString(R.string.tools_tile_left_out, described) else described
         isFocusable = false
         // A switch that is on fills its tile with the accent, as the toolbar marks an open panel.
         val ink = if (switched) accentIcon else textColor
