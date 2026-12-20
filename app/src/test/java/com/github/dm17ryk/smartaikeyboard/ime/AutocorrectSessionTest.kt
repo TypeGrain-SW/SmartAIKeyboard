@@ -910,6 +910,12 @@ class AutocorrectSessionTest {
         val (editor, session) = abbreviationSession("en", "e.g. ")
         typeInto(session, "Un ")
         assertEquals("e.g. UN ", editor.toString())
+        // A field that capitalises every word gets one from auto caps there too: no sentence's.
+        for (before in listOf("e.g. ", "Wait... ")) {
+            val (words, wordsSession) = abbreviationSession("en", before)
+            typeInto(wordsSession, "Un ", autoCapital = true)
+            assertEquals("${before}UN ", words.toString())
+        }
     }
 
     @Test

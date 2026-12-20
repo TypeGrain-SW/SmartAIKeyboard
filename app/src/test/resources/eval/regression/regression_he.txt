@@ -4,7 +4,7 @@
 # max-wrong: 0
 #
 # id | previous | typed | action | target | status | source
-# previous: - none, ^ sentence start, else the word before. merge: typed is "left+right".
+# previous: - none, ^ sentence start (^auto: auto caps put its capital in, ^shift or ^: the user's Shift), else the word before. merge: typed is "left+right".
 # action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
 # status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
 #

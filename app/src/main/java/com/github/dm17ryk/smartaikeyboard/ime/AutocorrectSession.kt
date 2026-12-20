@@ -215,10 +215,21 @@ class AutocorrectSession(
 
     /**
      * The first letter of the word being typed got its capital from auto caps, not from the user's
-     * Shift (#605); a word picked up again has no such letter. See [Corrector.correct].
+     * Shift, at the start of a sentence (#605); a word picked up again has no such letter. A field
+     * that capitalises every word (CAP_WORDS) gets one after "e.g. " too, where no sentence starts:
+     * that capital does not count. See [Corrector.correct].
      */
     var autoCapital = false
         private set
+
+    /**
+     * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
+     * ([sentenceStartsAfter]): not after "e.g. " or "Wait... ", whatever the field asks for.
+     */
+    private fun sentenceStartsAtCursor(): Boolean {
+        val before = target.textBefore(CONTEXT_CHARS)?.toString() ?: return false
+        return sentenceStartsAfter(before, before.length < CONTEXT_CHARS) == true
+    }
 
     /** The words of a journal entry before its last word: as typed and as put in (see [Previous.entryStart]). */
     private data class EntryStart(val typed: String, val committed: String)
@@ -451,7 +462,7 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
-        if (fresh && picked == 0) this.autoCapital = autoCapital
+        if (fresh && picked == 0) this.autoCapital = autoCapital && sentenceStartsAtCursor()
         restored = null // a letter typed onto restored text edits it: nothing is learned from the undo
         if (word.isEmpty()) attached = target.textBefore(1)?.lastOrNull()?.let { isWordChar(it) || it in APOSTROPHES } == true
         word.append(text)

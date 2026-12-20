@@ -723,7 +723,8 @@ class Corrector(
      * Corrections for [typed]. [previous] is the word before it ([BigramModel.START] at the start of
      * a sentence, null when unknown); with a context model it reranks the candidates. [touches] are
      * where each letter's key was hit (same length as [typed]), when known. [autoCapital] is true
-     * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] (#605).
+     * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] at the
+     * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
      */
     fun correct(
         typed: String,
@@ -1061,8 +1062,10 @@ class Corrector(
         // more common ([commonNeighbour]: "ты") goes in instead, also where the judgement above kept
         // the word (a fix the user made by hand is never trusted for a dictionary word, #498, so one
         // fix of "тв" to "ты" kept "тв", and "ТВ" went in). Typed in capitals, it is the abbreviation.
-        // Only when auto caps put the capital in ([autoCapital]): one the user typed with Shift is
-        // theirs. And only with a context model that knows sentence starts ([context]): without one,
+        // Only when auto caps put the capital in for a sentence ([autoCapital]): one the user typed
+        // with Shift is theirs, and so is a field's capital for every word after "e.g. ", which the
+        // context below still reads as a sentence start. In such a field a real sentence start counts:
+        // the capital there is the sentence's as well. And only with a context model that knows sentence starts ([context]): without one,
         // [commonNeighbour] would weigh the words by their overall frequency, which says nothing of
         // a sentence start.
         val sentenceStart = autoCapital && context != null && isSentenceCase(typed, previous)

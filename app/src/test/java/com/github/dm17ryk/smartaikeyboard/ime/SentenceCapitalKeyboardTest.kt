@@ -87,10 +87,33 @@ class SentenceCapitalKeyboardTest {
         assertEquals("UN ", field.text.toString())
     }
 
+    @Test
+    fun `in a field that capitalises every word, the capital after an abbreviation's period is no sentence's`() {
+        // The field asks for a capital on every word, so auto caps gives "un" one after "e.g. "; no
+        // sentence starts there, though, so the capital is no reason to drop the abbreviation.
+        start(InputType.TYPE_TEXT_FLAG_CAP_WORDS, "e.g. ")
+        assertTrue("the field capitalises every word", shiftOn())
+        tap("u")
+        tap("n")
+        space()
+        assertEquals("e.g. UN ", field.text.toString())
+    }
+
+    @Test
+    fun `in a field that capitalises every word, a real sentence start is still the sentence's capital`() {
+        // At a sentence start the capital is the sentence's as well as the word's: the word goes in.
+        start(InputType.TYPE_TEXT_FLAG_CAP_WORDS, "Hi. ")
+        assertTrue(shiftOn())
+        tap("u")
+        tap("n")
+        space()
+        assertEquals("Hi. In ", field.text.toString())
+    }
+
     // ------------------------------------------------------------------ the keyboard and the field
 
-    /** The keyboard on an empty field that capitalises sentences. */
-    private fun start() {
+    /** The keyboard on a field holding [text], its caps asked for by [caps] (an InputType flag). */
+    private fun start(caps: Int = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, text: String = "") {
         applyScreen(Device.PHONE, Look.LIGHT)
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start("en")
@@ -100,10 +123,16 @@ class SentenceCapitalKeyboardTest {
                 it,
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
             )
+            it.setText(text)
+            it.setSelection(text.length)
         }
+        reportedStart = text.length
+        reportedEnd = text.length
         val info = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            inputType = InputType.TYPE_CLASS_TEXT or caps
             packageName = "org.example.chat"
+            initialSelStart = text.length
+            initialSelEnd = text.length
         }
         serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
         serviceField("mInputEditorInfo", info)
