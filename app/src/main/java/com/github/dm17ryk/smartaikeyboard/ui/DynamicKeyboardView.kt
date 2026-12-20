@@ -1177,6 +1177,8 @@ class DynamicKeyboardView(
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
             )
+            // A skin's own glow or shadow (#478) on the language name too, as on the page keys' labels (#598).
+            style.effects.legendGlow?.let { g -> it.setLegendGlow(g.radiusDp * density, g.dyDp * density, g.color) }
         }
 
         val controller = SpaceSwipeController(
@@ -1354,6 +1356,8 @@ class DynamicKeyboardView(
         val face = cap.restingRoundFace(w, h)
         val label = fit.forms.first()
         val faceGap = if ((fit.main as? OutlinedLegendView)?.outlined == true) -RoundFace.RIM_REACH_DP else RoundFace.GAP_DP
+        // A ring glyph and its letter are laid out on that face; the label's view is moved onto it, a large key's lower.
+        (fit.main as? StyledLegendView)?.roundFace = face?.copy(centerDy = -fit.labelDrop)
         fit.measure(
             w, h, faceDy, gap = density * LEGEND_GAP_DP, face = face, faceGap = density * faceGap,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),

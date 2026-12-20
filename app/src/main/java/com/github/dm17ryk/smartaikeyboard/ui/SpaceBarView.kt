@@ -110,6 +110,9 @@ class SpaceBarView @JvmOverloads constructor(
         keycap.onFaceMoved = { dy -> center.translationY = dy; left.translationY = dy; right.translationY = dy }
     }
 
+    /** Gives the language name a skin's glow or shadow round its letters (#478), as the keys' legends have (#598). */
+    fun setLegendGlow(radiusPx: Float, dyPx: Float, color: Int) = center.setShadowLayer(radiusPx, 0f, dyPx, color)
+
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
 

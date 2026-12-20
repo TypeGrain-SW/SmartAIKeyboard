@@ -55,13 +55,21 @@ enum class LegendPage(val id: String, val xml: Int, val language: String? = null
  * The page is built as the skin screenshots build it ([SkinsScreenshotTest], [SkinPagesScreenshotTest]).
  *
  * A legend's strokes are found by drawing its view twice, its text black and then white with no glow: what
- * changes is the text, and how much it changes is how much of a pixel the text covers. The ground a reader
- * sees the strokes against is the drawn keyboard in a band [RING_DP] wide round them, the text's own edge
- * pixels left out; its legend color is the drawn color inside the strokes. A typewriter skin's outline round
- * its letters ([com.github.dm17ryk.smartaikeyboard.ui.OutlinedLegendView]) keeps its own color in both
- * drawings, so it is ground: what the letters are read against where they reach onto the rim. A legend passes when all but the
- * [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle may come that close, a gloss or a
- * facet under the strokes may not. Only the space bar's swipe arrows are left out: they are its hints.
+ * changes is the text, and how much it changes is how much of a pixel the text covers. Its legend color is the
+ * drawn color inside the strokes. The ground a reader sees the letter against is the keyboard as drawn, in a
+ * band [RING_DP] wide round the letter, the text's own edge pixels left out; every pixel of it is judged as
+ * drawn, glows and all. What a glow does decides where the letter ends:
+ * - A halo (a neon skin's light round its letters) brings the pixels it lies on, within its glow's radius of the
+ *   strokes, nearer the legend's color: it is the letter's own light, part of the letter, and the band starts
+ *   outside it.
+ * - A shadow sets the letter off: it is ground, judged as drawn.
+ * - A typewriter skin's outline round its letters ([com.github.dm17ryk.smartaikeyboard.ui.OutlinedLegendView])
+ *   keeps its own color in both drawings of the text, so it is ground: what the letters are read against
+ *   where they reach onto the rim.
+ *
+ * A legend passes when all but the [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle
+ * may come that close, a gloss or a facet under the strokes may not. A legend that cannot be measured fails.
+ * Only the space bar's swipe arrows are left out: they are its hints.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -86,7 +94,10 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             val legends = descendants(keys).filterIsInstance<TextView>().filter { isLegend(it) }.toList()
             assertTrue("$skinId ${page.id}: no legends found", legends.size >= MIN_LEGENDS)
             val seen = Drawn(drawn(keys), withoutGlows(legends) { drawn(keys) })
-            val all = legends.mapNotNull { tv -> measure(tv, keys, seen, density) }
+            val all = legends.map { tv ->
+                measure(tv, keys, seen, density)
+                    ?: throw AssertionError("$skinId ${page.id}: the legend '${tv.text}' could not be measured: no strokes, or no ground round them")
+            }
             val low = all.filter { it.contrast < ThemeColors.MIN_CONTRAST }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
         }
@@ -134,24 +145,49 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         if (w <= 0 || h <= 0) return null
         val cover = coverage(tv, place, dx, dy, w, h)
         fun pixel(b: Bitmap, i: Int) = b.getPixel(i % w + dx, i / w + dy) or OPAQUE
+        // The strokes: what the text covers at least half of; a hairline that covers no pixel half, its most.
+        val most = cover.maxOrNull() ?: 0f
+        if (most < 2 * NONE) return null
+        val stroke = minOf(HALF, most / 2)
         // The legend's color: as drawn inside its strokes, where the text covers the pixel whole.
         val inside = (0 until w * h).filter { cover[it] >= FULL }.map { pixel(page.shown, it) }
         val legend = if (inside.size >= MIN_INSIDE) inside.sortedBy { ThemeColors.luminance(it) }[inside.size / 2] else tv.currentTextColor or OPAQUE
-        // The ground round the strokes: pixels the text does not touch, up to RING_DP from a stroke.
-        val reach = max(1, ceil(RING_DP * density).toInt())
-        val near = BooleanArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
-            if (cover[y * w + x] < HALF) continue
-            for (yy in max(0, y - reach)..minOf(h - 1, y + reach)) for (xx in max(0, x - reach)..minOf(w - 1, x + reach)) near[yy * w + xx] = true
+        // A halo is the legend's own light, part of the letter as it is read: a pixel its glow brings nearer the
+        // legend's color than the key is, within the glow's reach of the strokes (a key's own sparkle, drawn anew
+        // each time, is not). A shadow, which sets the letter off, is ground.
+        val strokes = BooleanArray(w * h) { cover[it] >= stroke }
+        val glowReach = if (tv.shadowRadius > 0f) ceil(tv.shadowRadius + abs(tv.shadowDy) + density).toInt() else 0
+        val lit = dilate(strokes, w, h, glowReach)
+        val glyph = BooleanArray(w * h) { i ->
+            strokes[i] || lit[i] && cover[i] <= NONE && halo(legend, pixel(page.shown, i), pixel(page.bare, i))
         }
-        val ground = (0 until w * h).filter { near[it] && cover[it] <= NONE }
+        // The ground round the letter: pixels the text does not touch, up to RING_DP from it, as drawn.
+        val near = dilate(glyph, w, h, max(1, ceil(RING_DP * density).toInt()))
+        val ground = (0 until w * h).filter { near[it] && !glyph[it] && cover[it] <= NONE }
         if (ground.isEmpty()) return null
-        // A glow either sets the legend off (a shadow, judged with it) or is the legend's own light (a neon
-        // halo, judged by what it lies on): each pixel by whichever keeps the more contrast.
-        val ratios = ground.map { i ->
-            max(ThemeColors.contrast(legend, pixel(page.shown, i)), ThemeColors.contrast(legend, pixel(page.bare, i)))
-        }.sorted()
+        val ratios = ground.map { i -> ThemeColors.contrast(legend, pixel(page.shown, i)) }.sorted()
         return Measured(tv.text.toString(), ratios[(ratios.size * SPARE).toInt()], ratios.first())
+    }
+
+    /** The pixels of a [w] x [h] [mask] and those up to [reach] px from them (a square round each). */
+    private fun dilate(mask: BooleanArray, w: Int, h: Int, reach: Int): BooleanArray {
+        if (reach <= 0) return mask.copyOf()
+        val out = BooleanArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            if (!mask[y * w + x]) continue
+            for (yy in max(0, y - reach)..minOf(h - 1, y + reach)) for (xx in max(0, x - reach)..minOf(w - 1, x + reach)) out[yy * w + xx] = true
+        }
+        return out
+    }
+
+    /**
+     * Whether a pixel drawn [shown] with the legends' glows and [bare] without them is a halo round a legend
+     * [legend] in color: the glow changes it visibly ([HALO]), and brings it nearer the legend. A fainter tail of
+     * the glow is ground, judged as drawn.
+     */
+    private fun halo(legend: Int, shown: Int, bare: Int): Boolean {
+        val change = max(abs((shown shr 16 and 0xFF) - (bare shr 16 and 0xFF)), max(abs((shown shr 8 and 0xFF) - (bare shr 8 and 0xFF)), abs((shown and 0xFF) - (bare and 0xFF))))
+        return change > HALO * 255 && ThemeColors.contrast(legend, shown) < ThemeColors.contrast(legend, bare)
     }
 
     /** Runs [draw] with the glow of every one of [legends] off, then puts them back. */
@@ -197,6 +233,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
                 canvas.drawColor(GREY)
                 canvas.translate(-left.toFloat(), -top.toFloat())
                 canvas.concat(place)
+                // As its parent draws it: scrolled, as a one-line label (the space bar's language name) may be.
+                canvas.translate(-tv.scrollX.toFloat(), -tv.scrollY.toFloat())
                 tv.draw(canvas)
             }
         }
@@ -242,6 +280,9 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         private const val FULL = 0.98f
         private const val HALF = 0.5f
         private const val NONE = 0.02f
+
+        /** How much a glow changes a pixel (a share of full scale) for it to be part of the letter's halo. */
+        private const val HALO = 0.1f
 
         /** Fewer pixels inside the strokes than this: a hairline, judged in its own text color. */
         private const val MIN_INSIDE = 3

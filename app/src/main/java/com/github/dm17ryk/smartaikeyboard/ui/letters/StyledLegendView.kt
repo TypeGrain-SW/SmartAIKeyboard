@@ -5,11 +5,14 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Build
 import android.view.View
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
+import com.github.dm17ryk.smartaikeyboard.ui.KeyFit
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import kotlin.math.min
 
@@ -55,6 +58,37 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     fun pathsAt(label: String, textPx: Float): LetterPaths? = LetterPaths.of(context, label, letterStyle, textPx)
 
     /**
+     * A rimmed key's round face (#598), its centre [RoundFace.centerDx], [RoundFace.centerDy] px from this
+     * view's: a ring glyph (#483) and its letter are laid out on it, not on the key's cell, whose corners are
+     * on the metal rim. Null on the other shapes.
+     */
+    var roundFace: RoundFace? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /**
+     * On a rimmed key's [face] (#598), the largest share of [textPx] at which [label]'s ring glyph letter fits:
+     * on the face, [gap] px in from its edge, and above the ring. The ring is as large as the face makes it,
+     * whatever the text size: only the letter follows it. Null when [label] is not drawn as a ring glyph.
+     */
+    fun ringLetterShare(face: RoundFace, label: String, textPx: Float, gap: Float): Float? {
+        if (letterStyle != LetterStyle.RINGS || pathsAt(label, textPx) == null) return null
+        val ring = RingOnFace(face)
+        val p = Paint(cornerPaint).apply { typeface = this@StyledLegendView.typeface; textSize = textPx * CORNER_SIZE }
+        val r = Rect().also { p.getTextBounds(label, 0, label.length, it) }
+        // Centred across, its top (the font's ascent) at the ring letter's place.
+        val half = p.measureText(label) / 2f
+        val baseline = -p.ascent()
+        val ink = KeyFit.Ink(r.left - half, baseline + r.top, r.right - half, baseline + r.bottom)
+        val onFace = KeyFit.faceShare(face, listOf(ink), dx = 0f, dy = ring.letterTop, gap = gap)
+        val aboveRing = if (ink.bottom > 0f) (ring.top - gap - ring.letterTop) / ink.bottom else Float.MAX_VALUE
+        return minOf(onFace, aboveRing).coerceAtLeast(0f)
+    }
+
+    /**
      * The glow is a shadow on a path, which a hardware canvas draws only from Android 9 (API 28). Below
      * it, a glowing styled letter draws in its own software layer, so it keeps its glow there too; on
      * API 28 and later, and without a glow, nothing changes.
@@ -95,14 +129,17 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     /**
      * A ring glyph (#483) is laid out by the key, not the text: a faint ring round the marks, centred a
      * little below the key's middle and as large as the key allows, so the corner letter above stays clear.
+     * On a rimmed key's [roundFace] (#598), by the face: see [RingOnFace].
      */
     private fun drawRingGlyph(canvas: Canvas, p: LetterPaths) {
-        val r = min(width * RING_ACROSS, height * RING_DOWN)
+        val face = roundFace
+        val onFace = face?.let { RingOnFace(it) }
+        val r = onFace?.radius ?: min(width * RING_ACROSS, height * RING_DOWN)
         if (r <= 0f) return
         val k = textSize / GlyphSkeletons.PX_PER_EM
         val scale = r / (RingGlyphs.RADIUS * k)
-        val cx = width / 2f
-        val cy = height * RING_Y
+        val cx = width / 2f + (face?.centerDx ?: 0f)
+        val cy = if (face != null && onFace != null) height / 2f + face.centerDy + onFace.centreY else height * RING_Y
         ringPaint.color = ColorUtils.setAlphaComponent(currentTextColor, RING_ALPHA)
         ringPaint.strokeWidth = r * RING_WIDTH
         canvas.drawCircle(cx, cy, r * RING_OUT, ringPaint)
@@ -117,6 +154,8 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
     /**
      * The ring glyphs (#483) are a made-up script: the real letter stands small in the key's top corner at
      * the start of the line, in the legend's color a little faded and without its glow, so it is read first.
+     * A rimmed key's round face (#598) has no free corner: there it stands at the top of the face, in the
+     * middle, above the ring, as a round key's hint does.
      */
     private fun drawCornerLetter(canvas: Canvas) {
         val shown = text?.toString().orEmpty()
@@ -126,6 +165,13 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         // Paler than a light legend (darker than a dark one), so it reads as a note beside the glyph.
         val c = currentTextColor
         cornerPaint.color = ColorUtils.blendARGB(c, if (ColorUtils.calculateLuminance(c) > LIGHT) Color.WHITE else Color.BLACK, CORNER_BLEND)
+        val face = roundFace
+        if (face != null) {
+            cornerPaint.textAlign = Paint.Align.CENTER
+            val y = height / 2f + face.centerDy + RingOnFace(face).letterTop - cornerPaint.ascent()
+            canvas.drawText(shown, width / 2f + face.centerDx, y, cornerPaint)
+            return
+        }
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         cornerPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
         val x = if (rtl) width * (1f - CORNER_X) else width * CORNER_X
@@ -133,7 +179,21 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         canvas.drawText(shown, x, y, cornerPaint)
     }
 
-    private companion object {
+    /**
+     * A ring glyph (#483) on a rimmed key's round [face] (#598), px from the face's centre, y down: its marks
+     * reach [radius] round a point [centreY] below the centre, its faint ring a little further ([top] is the
+     * ring's top edge), and its letter's top (the font's ascent) is at [letterTop]. Ring and letter stay on
+     * the face, the letter between the ring and the face's top.
+     */
+    internal class RingOnFace(face: RoundFace) {
+        private val reach = min(face.halfW, face.halfH)
+        val radius = reach * FACE_RING
+        val centreY = reach * FACE_RING_Y
+        val top = centreY - radius * (RING_OUT + RING_WIDTH / 2f)
+        val letterTop = -reach * FACE_LETTER_TOP
+    }
+
+    internal companion object {
         /**
          * The corner letter's size as a share of the legend's, and where it stands as shares of the key's cell:
          * far enough in that a tall letter (f, b) stays clear of a cut corner's frame (#598).
@@ -151,5 +211,13 @@ class StyledLegendView(context: Context, private val letterStyle: LetterStyle) :
         const val RING_OUT = 1.03f
         const val RING_WIDTH = 0.05f
         const val RING_ALPHA = 70
+        /**
+         * On a round face (#598), as shares of the face's radius: the marks' reach, how far below the centre
+         * they are centred, and how far above it the letter's top is. The ring's bottom and the letter's top
+         * stay about a fifth of the radius in from the face's edge.
+         */
+        const val FACE_RING = 0.5f
+        const val FACE_RING_Y = 0.25f
+        const val FACE_LETTER_TOP = 0.82f
     }
 }

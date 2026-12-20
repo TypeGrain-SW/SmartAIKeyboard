@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.util.TypedValue
@@ -11,8 +12,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 /**
  * A function key with a text label ("123", "ABC", "{&="), drawn at [fullPx] or as much smaller as it
  * takes to fit the key (#386): on a big keyboard the larger label stops at a narrow key's edges, and is
- * never cut off. On a round typewriter key it also keeps inside the face, off the metal rim (#598). A
- * label that fits is drawn at exactly [fullPx], as before. The panels' ABC key ([AbcButton], #462) is one too.
+ * never cut off. On a round typewriter key it sits in the middle of the face and keeps inside it, off the
+ * metal rim (#598). A label that fits is drawn at exactly [fullPx], as before. The panels' ABC key
+ * ([AbcButton], #462) is one too.
  */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
 internal open class FittedButton(context: Context) : Button(context) {
@@ -23,6 +25,12 @@ internal open class FittedButton(context: Context) : Button(context) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, value)
         }
 
+    /**
+     * How far down the label is drawn from where its padding centres it, in px (negative: up): onto the middle
+     * of a round typewriter key's face (#598), which is higher than the middle of the key. 0 on the other keys.
+     */
+    private var onFace = 0f
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = KeyFit.boxShare(
             room(widthMeasureSpec, paddingLeft + paddingRight),
@@ -32,6 +40,14 @@ internal open class FittedButton(context: Context) : Button(context) {
         val px = fullPx * minOf(room, faceShare(widthMeasureSpec, heightMeasureSpec)).coerceAtMost(1f)
         if (textSize != px) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (onFace == 0f) return super.onDraw(canvas)
+        val saved = canvas.save()
+        canvas.translate(0f, onFace)
+        super.onDraw(canvas)
+        canvas.restoreToCount(saved)
     }
 
     /** The room a measure spec leaves the label inside [padding]; no limit when the parent sets none. */
@@ -49,25 +65,34 @@ internal open class FittedButton(context: Context) : Button(context) {
 
     /**
      * On a round typewriter key, the largest share of [fullPx] the label's letters fit its face at, clear of
-     * the rim (#598); no limit on other keys or when the parent sets no size.
+     * the rim (#598), the label moved ([onFace]) to the middle of the face; no limit on other keys or when the
+     * parent sets no size.
+     *
+     * A key that moves its label itself ([KeycapDrawable.movesLegend]: over a skin's caption) keeps it where
+     * its padding puts it, and the label is fitted there.
      */
     private fun faceShare(widthSpec: Int, heightSpec: Int): Float {
+        onFace = 0f
         if (MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED || MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) {
             return Float.MAX_VALUE
         }
         val w = MeasureSpec.getSize(widthSpec)
         val h = MeasureSpec.getSize(heightSpec)
-        val face = (background as? KeycapDrawable)?.restingRoundFace(w, h) ?: return Float.MAX_VALUE
+        val cap = background as? KeycapDrawable ?: return Float.MAX_VALUE
+        val face = cap.restingRoundFace(w, h) ?: return Float.MAX_VALUE
         val shown = text.toString()
         val p = Paint(paint).apply { textSize = fullPx }
         val m = p.fontMetrics
         val bounds = Rect().also { p.getTextBounds(shown, 0, shown.length, it) }
-        // The line is centred in the key, so its baseline is this far below the middle; the text is centred across.
+        // The line is centred in what the padding leaves, so its baseline is this far below that middle; the
+        // text is centred across.
         val baseline = if (includeFontPadding) -(m.top + m.bottom) / 2f else -(m.ascent + m.descent) / 2f
         val half = p.measureText(shown) / 2f
         val ink = KeyFit.Ink(bounds.left - half, baseline + bounds.top, bounds.right - half, baseline + bounds.bottom)
+        // Where the padding centres the line, from the face's centre.
         val dx = paddingLeft + (w - paddingLeft - paddingRight) / 2f - w / 2f - face.centerDx
         val dy = paddingTop + (h - paddingTop - paddingBottom) / 2f - h / 2f - face.centerDy
-        return KeyFit.faceShare(face, listOf(ink), dx, dy, RoundFace.GAP_DP * resources.displayMetrics.density)
+        if (!cap.movesLegend) onFace = -dy
+        return KeyFit.faceShare(face, listOf(ink), dx, dy + onFace, RoundFace.GAP_DP * resources.displayMetrics.density)
     }
 }

@@ -298,6 +298,8 @@ internal class KeyLegend(
         // On a round face (#598): a form's letters, from the label's centre, as drawn (a capital lower).
         fun onFace(form: String): Float {
             val f = face ?: return Float.MAX_VALUE
+            // A ring glyph (#483) is laid out by the face, whatever the label's size: only its letter follows that size.
+            styled?.ringLetterShare(f, form, fullPx, faceGap)?.let { return it }
             val baseline = (if (isCapital(form)) drop.toFloat() else 0f) + centredBaseline
             val ink = styled?.pathsAt(form, fullPx)?.bounds?.let { KeyFit.Ink(it.left, baseline + it.top, it.right, baseline + it.bottom) }
                 ?: run {
