@@ -251,6 +251,7 @@ enum class SettingsScreen(
     TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
     /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
     TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
+    /**
      * My sounds (#542): Your sounds with a saved pack in use and its buttons, then Make new sounds: how to
      * record, the Length row, Record and Pick a file, and what is kept.
      */
