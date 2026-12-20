@@ -20,6 +20,7 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Under the keys | `DeckLook.bed`, `KeyBed` | drawn by the deck where the keys are (`KeyBedDrawable`, redrawn only when they move or change): a blurred light that spills past each key onto the deck and the keys next to it and shows through clear caps, with a hot core; an outer glow from under flat keys; the switch seen through a clear cap; the keys' own halos marked `under` (an empty bed is made for them, with or without a deck): the one way for a glow to spread past a key's cell, drawn before any key so no key paints over another's glow; a short metal `stem` under each key on a round foot, two under a wide key (#613); under a round (`CIRCLE`) key the light follows its circle, not its face's box (#612) |
 | Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
+| New Year (#535) | `KeyEffects.newYear` (`NewYearDecor`), `NewYearArt`, `NewYearKeyPainter`, `NewYearOverlay`, `DeckLook.newYear` | snowflakes and two fir branches on the deck; snow lying on each key's top, kept above its legend (the snowy caps); a picture on the special keys (a star on Shift, a snowman on Delete, a bell on the page switches, a clock at midnight on the emoji key, a gift box on Enter), whose own icon or label becomes a small badge in its corner; over all the keys a garland of glowing lights along every row, hooked on each glass ornament's metal cap. The garland is drawn into one image for where the keys are, again only when they move; the badges follow the key's icon as it is now (Shift's states) |
 
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
 none of the new paths, and all non-skin screenshots stay the same.
@@ -39,6 +40,7 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #124 Sweet candy, Glow, Mix | all: built (gloss and white rim, rose-gold rims, hearts and sparkles, heart-grid deck with pink light under the keys, outer glow) | the legends' drop shadow and glow |
 | #613 Eyeshadow palette, Aqua gel, Pearl and caramel, Perfume glass | all: built (powder pans with shell ridges and shimmer in rose-gold rims, frosted gel with water drops on caustic water, pearl domes with a faint rainbow in gold rims on caramel silk, faceted glass blocks of liquid on gold stems; a green glass Enter glowing under the keys in all four; soft shadows under the flat keys from the deck's `bed`) | the strip's ornaments (mirror, brush, blush swipe, leaf, blossom, citrus peel); the space bar's "typegrain" with rules (it shows the language); the Enter's bezel plate; drops that cross a key's edge; frosted blur; Palatino (PT Serif stands in) |
 | #612 Quilted leather, Navy baroque, Ivory on emerald, Mother-of-pearl, Watch dial | all: built (black leather pillows stitched round with a quilted space bar on red satin, navy lacquer with gold rims and gold scrolls on navy velvet, ivory keys with gold rims and ruled lines on emerald satin, round mother-of-pearl keys in rose gold with a pavé Enter on pink satin, round sunburst dials with hour marks in knurled steel and a balance wheel by the Enter's legend on brushed steel; a green glass Enter glowing under the keys in all five; serif capitals) | the red and emerald satins' crests are deeper than the mockups' so the strip and panel text keeps 4.5:1 on them; no makers' marks, monograms, chains or crowns (generic crafts only); the balance wheel shows only on an Enter wide enough for it beside its legend; Hebrew letters in the phone's own serif |
+| #535 New Year: red and gold, silver and blue, night; glass ornaments or snowy caps | all six: built as six skins (the engine has no per-skin choice, so each colour scheme and key style is its own skin). Silver and blue with snowy caps had no mockup of its own: it takes the silver and blue colours with the snowy caps of the other two | the lights glow but do not twinkle: they are drawn lit and still |
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,
 which the mockups do not draw). The keyboard keeps the user's own setting.
@@ -58,7 +60,7 @@ Hebrew from the system fallback):
 | book serif (Walnut and brass; Palatino in Eyeshadow palette, Pearl and caramel, Perfume glass; the #612 skins' serif capitals) | PT Serif |
 | old-style book serif (Parchment, Carved stone) | EB Garamond (downloaded) |
 | calligraphic script (Calligraphy) | Marck Script (downloaded) |
-| soft rounded sans (Bubbles, Candy) | Nunito |
+| soft rounded sans (Bubbles, Candy, New Year) | Nunito |
 | thin terminal monospace (Phosphor) | Cousine (downloaded; Press Start 2P is too heavy at key size) |
 
 The skin screenshots put the font file from `app/src/test/resources/skin_fonts/` on the test phone, so they
@@ -128,9 +130,9 @@ built-in one:
 | Laser | Pixel |
 | Honeycomb light and dark, Crystal shards | Wooden block |
 | Carved stone, Pearl and caramel, Mother-of-pearl | Stone |
-| Perfume glass, Navy baroque | Gold |
+| Perfume glass, Navy baroque, Red and gold baubles, Night baubles (#535) | Gold |
 | Ivory on emerald | Mahjong tiles |
-| Watch dial | Steel |
-| Blueprint, Calligraphy, Parchment, Eyeshadow palette, Quilted leather | Soft tap |
+| Silver and blue baubles (#535), Watch dial | Steel |
+| Blueprint, Calligraphy, Parchment, Eyeshadow palette, Quilted leather, the three snowy New Year skins (#535) | Soft tap |
 | Piggy (#528, still to come) | Piggy |
 | Paws and backsides (#528, still to come) | Real toots |

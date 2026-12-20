@@ -528,6 +528,12 @@
     <string name="skin_aqua_gel">Аква-гель</string>
     <string name="skin_pearl_caramel">Жемчуг и карамель</string>
     <string name="skin_perfume_glass">Флакон духов</string>
+    <string name="skin_newyear_red_gold">Красно-золотые шары</string>
+    <string name="skin_newyear_silver_blue">Серебристо-синие шары</string>
+    <string name="skin_newyear_night">Ночные шары</string>
+    <string name="skin_newyear_red_gold_snow">Красное золото в снегу</string>
+    <string name="skin_newyear_silver_blue_snow">Серебро и синь в снегу</string>
+    <string name="skin_newyear_night_snow">Снежная ночь</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
     <string name="skin_tw_mint_chrome">Мята и хром</string>

@@ -529,6 +529,12 @@
     <string name="skin_aqua_gel">ג׳ל אקווה</string>
     <string name="skin_pearl_caramel">פנינה וקרמל</string>
     <string name="skin_perfume_glass">זכוכית בושם</string>
+    <string name="skin_newyear_red_gold">כדורי קישוט באדום וזהב</string>
+    <string name="skin_newyear_silver_blue">כדורי קישוט בכסף וכחול</string>
+    <string name="skin_newyear_night">כדורי קישוט של לילה</string>
+    <string name="skin_newyear_red_gold_snow">אדום וזהב מושלגים</string>
+    <string name="skin_newyear_silver_blue_snow">כסף וכחול מושלגים</string>
+    <string name="skin_newyear_night_snow">לילה מושלג</string>
     <string name="skin_caption_shift">שיפט</string>
     <string name="skin_caption_symbols">סמלים</string>
     <string name="skin_tw_mint_chrome">מנטה וכרום</string>
