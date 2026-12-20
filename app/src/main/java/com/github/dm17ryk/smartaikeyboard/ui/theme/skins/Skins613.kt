@@ -110,7 +110,8 @@ internal object Skins613 {
             letter = AQUA_KEY,
             function = AQUA_KEY,
             accent = GREEN_KEY,
-            hint = 0xFF0A5060.toInt(), stripText = AQUA_INK, stripDivider = 0x6428828C,
+            // Deep enough to read through the gel over the deck's darkest drop and the key's shadow (SkinsTest).
+            hint = 0xFF0A4C5C.toInt(), stripText = AQUA_INK, stripDivider = 0x6428828C,
             popup = 0xFFE6F8FC.toInt(), popupText = AQUA_INK,
             collection = COLLECTION,
         ),
@@ -118,8 +119,9 @@ internal object Skins613 {
         corner = 0.185f,
         effects = KeyEffects(
             caps = listOf(
-                // The Enter's drops first: [CapLook.cap] takes the first of a kind for a key.
-                Drops(count = 7, chance = 1f, minDp = 1f, maxDp = 2.2f, body = 0x28FFFFFF, shadow = 0x3C000000, roles = ENTER),
+                // The Enter's drops first: [CapLook.cap] takes the first of a kind for a key. It has no
+                // long-press symbol, so its drops may sit in its top right corner too.
+                Drops(count = 7, chance = 1f, minDp = 1f, maxDp = 2.2f, body = 0x28FFFFFF, shadow = 0x3C000000, clearCorner = false, roles = ENTER),
             ) + greenGlass(GREEN_EDGE_RIM, GREEN_LIGHT_LINE) + listOf(
                 // Frosted gel: see-through, thick at the edge (a bright lip above, a deeper band below), glossy.
                 CapEffect.Translucent(alpha = 0.6f, gloss = false, roles = NOT_ENTER),
@@ -178,8 +180,9 @@ internal object Skins613 {
                 GOLD_RIM.copy(roles = NOT_ENTER),
             ),
         ),
-        // Caramel silk in flowing folds, darker at the edges; a deep shadow under each pearl.
-        deck = DeckLook(0xFF200E06.toInt(), 0xFF200E06.toInt(), DeckTexture.SILK, ink = 0xFFFAD29C.toInt(), scaleDp = 100f, amount = 1f, seed = 61,
+        // Caramel silk in flowing folds, darker at the edges; a deep shadow under each pearl. Its crests are
+        // soft caramel, as the mockup's folds, so the panels' light text reads on the brightest of them.
+        deck = DeckLook(0xFF200E06.toInt(), 0xFF200E06.toInt(), DeckTexture.SILK, ink = 0xFF865E38.toInt(), scaleDp = 100f, amount = 1f, seed = 61,
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.47f)),
             bed = KeyBed(light = 0xBE140800.toInt(), blurDp = 2.3f, top = 0.1f, belowDp = 2f)),
         font = SERIF,
