@@ -1,0 +1,17 @@
+# The spelling and punctuation check's rules for every language (#126).
+# Each language adds its own in <lang>.txt (and may turn one of these off with "off <id>").
+# Format: engine/RulePack.kt. Confidence: high and medium are shown, low is kept for later.
+# Precision before recall: a rule here must not fire on correct text.
+
+# "word ," -> "word,"
+rule space-before space_before high , . ! ? : ;
+# "yes,no" -> "yes, no" (letters on both sides only: not "1,5", not an address)
+rule space-after space_after high , ;
+# "end.Next" -> "end. Next" (a small letter before, a capital after)
+rule space-after-end space_after_capital high . ! ?
+# "two  spaces" -> "two spaces"
+rule double-space double_space high
+# "the the" -> "the" (the words of repeat-ok may be doubled)
+rule repeated-word repeated_word medium ok=repeat-ok
+# "hello. how are you" -> "hello. How are you"
+rule sentence-capital sentence_capital medium

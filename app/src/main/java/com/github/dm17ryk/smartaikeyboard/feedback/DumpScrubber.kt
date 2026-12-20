@@ -135,6 +135,12 @@ object DumpScrubber {
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
         "quick_fix_undo" to mapOf("outcome" to ID),
+        // The spelling and punctuation check (#126): counts and rule ids, never the text.
+        "text_check" to mapOf("found" to N, "rules" to Kind.COUNT, LANG, "ms" to N),
+        "text_check_list" to mapOf("shown" to N, "found" to N, "opened" to B),
+        "text_check_apply" to mapOf("rule" to ID, "count" to N, "outcome" to ID),
+        "text_check_ignore" to mapOf("count" to N),
+        "text_check_pack" to mapOf(LANG, "error" to ID),
         "translate" to mapOf("engine" to ID, "from" to ID, "to" to ID, "chars" to N),
         "translate_download" to mapOf("wifiOnly" to B, "from" to ID),
         "font_download_failed" to mapOf("font" to ID, "weight" to N, "status" to N, "error" to ID),

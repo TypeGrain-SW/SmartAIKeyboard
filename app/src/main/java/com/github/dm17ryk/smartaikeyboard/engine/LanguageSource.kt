@@ -21,6 +21,8 @@ enum class LanguageEntry {
     PHRASES,
     /** Emoji suggestions (#42). */
     EMOJI,
+    /** The language's own rules of the text check ([RulePack], #126); the rules of every language are [RulePack.COMMON]. */
+    CHECK_RULES,
 }
 
 /**
@@ -66,6 +68,7 @@ class AssetSource(
         LanguageEntry.NAMES -> "names" to "$id.txt"
         LanguageEntry.PHRASES -> "phrases" to "$id.txt"
         LanguageEntry.EMOJI -> "emoji" to "$id.txt"
+        LanguageEntry.CHECK_RULES -> RulePack.DIR to "$id.txt"
     }
 
     private companion object {

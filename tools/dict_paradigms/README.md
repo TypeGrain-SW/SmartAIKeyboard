@@ -65,7 +65,12 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",
-  "линукс"), or too few uses for the forms people type, each given a size.
+  "линукс"), or too few uses for the forms people type, each given a size. A third column `all`
+  (`стык<TAB>200<TAB>all`) adds every form of the lexeme, however rare (short forms and
+  comparatives of an adjective, the plural of a noun; not "наи-" or superlative forms), each with a
+  count from 15 to 19. A participle ("обновлённый": its lemma is the verb, so no lemma can name it)
+  is seeded by its masculine nominative and adds its whole paradigm, sized like a qualitative
+  adjective (#595).
 
 ## Languages
 

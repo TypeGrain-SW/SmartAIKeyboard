@@ -1,0 +1,11 @@
+# Hebrew rules of the spelling and punctuation check (#126), on top of common.txt.
+# Hebrew has no capitals, so the capital rules of common.txt find nothing here.
+
+# Final letters: a final one inside a word, or a regular one at its end ("שלומ" -> "שלום").
+# Arguments: the final letters, then their regular forms in the same order. A regular pe at the end
+# is the sound p of a borrowed word ("פיליפ"), so it is left alone.
+rule final-letters final_letters high ךםןףץ כמנפצ end_skip=פ
+
+# Words that may be written twice: "מאוד מאוד", "לאט לאט", "יום יום".
+list repeat-ok מאוד כן לא די רגע טוב נו אוי וואו הרבה קצת לאט אט שוב חה ביי יום שנה אחד אחת
+list repeat-ok מעט צעד ממש עוד מה יחד פעם זה
