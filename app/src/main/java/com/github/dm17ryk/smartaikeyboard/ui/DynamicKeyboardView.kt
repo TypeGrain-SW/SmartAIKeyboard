@@ -467,8 +467,11 @@ class DynamicKeyboardView(
         return !(a11y?.isEnabled == true && a11y.isTouchExplorationEnabled)
     }
 
-    /** The touch a key picked with the lens gives the corrector (#401): its centre, an exact touch. */
-    private val lensTouch = Touch(0f, 0f)
+    /**
+     * The touch a key picked with the lens gives the corrector (#401): its centre, an exact touch, marked as
+     * picked so the touch model does not learn it as where the finger lands.
+     */
+    private val lensTouch = Touch(0f, 0f, picked = true)
 
     /**
      * The page is the 123 or the symbols page, not letters: it shows the comma and period keys whatever

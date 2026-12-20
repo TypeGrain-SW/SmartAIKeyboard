@@ -111,7 +111,9 @@ class LensModeTest {
         assertFalse(keyboard.lensOpen)
         val typed = events.single()
         assertEquals("g", typed.text)
-        assertEquals(Touch(0f, 0f), typed.touch)
+        // Scored as a touch on its centre, and marked as a pick: the touch model learns nothing from it
+        // (PersonalLearningTest: letters picked with the lens).
+        assertEquals(Touch(0f, 0f, picked = true), typed.touch)
         assertNull("no hold, so the log shows no landing", typed.holdMs)
     }
 
