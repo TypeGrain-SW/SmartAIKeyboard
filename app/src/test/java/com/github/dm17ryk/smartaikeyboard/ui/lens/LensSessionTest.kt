@@ -73,6 +73,17 @@ class LensSessionTest {
     }
 
     @Test
+    fun `an extra character drawn outside the key rows is still typed`() {
+        // Only the row counts as keys: the extra characters open above it, outside.
+        val s = LensSession(row, LensRect(0f, 300f, 1000f, 400f), LensPoint(450f, 350f))
+        val grid = LensExtrasGrid.layout(3, row[4], 100f, 100f, 0f, keyboard)
+        s.openExtras(grid)
+        val cell = grid.cells[2].centre
+        assertTrue("above the row", cell.y < 300f)
+        assertEquals(LensOutcome.EXTRA to 2, s.release(cell))
+    }
+
+    @Test
     fun `no keys, nothing typed`() {
         val s = LensSession(emptyList(), keyboard, LensPoint(10f, 10f))
         assertEquals(-1, s.focused)

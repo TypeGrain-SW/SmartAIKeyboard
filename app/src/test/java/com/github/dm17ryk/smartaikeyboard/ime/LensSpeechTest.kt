@@ -1,9 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
+import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.MergedManifest
 import com.github.dm17ryk.smartaikeyboard.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +32,11 @@ class LensSpeechTest {
         allowed = { field?.let { FieldPrivacy.of(it).remembers } == true },
         speaker = speaker,
     )
+
+    @Test
+    fun `the manifest asks to see the speech engines, as Android 11 and later need`() {
+        assertTrue(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE in MergedManifest.queriedActions())
+    }
 
     @Test
     fun `the key in focus is said in the keyboard's language`() {

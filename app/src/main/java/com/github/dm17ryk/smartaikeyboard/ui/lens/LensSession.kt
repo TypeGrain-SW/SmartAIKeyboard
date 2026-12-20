@@ -72,9 +72,10 @@ class LensSession(private val cells: List<LensRect>, private val keys: LensRect,
     fun release(p: LensPoint): Pair<LensOutcome, Int?> {
         move(p)
         return when {
+            // With the extra characters open they decide, wherever they are drawn: one in focus, or a cancel.
+            extras != null && extraFocused >= 0 -> LensOutcome.EXTRA to extraFocused
+            extras != null -> LensOutcome.CANCEL_EXTRAS to null
             outside -> LensOutcome.CANCEL_OUTSIDE to null
-            extras != null && extraFocused < 0 -> LensOutcome.CANCEL_EXTRAS to null
-            extras != null -> LensOutcome.EXTRA to extraFocused
             focused < 0 -> LensOutcome.CANCEL_OUTSIDE to null
             else -> LensOutcome.TYPE to focused
         }

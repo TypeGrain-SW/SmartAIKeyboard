@@ -62,6 +62,8 @@ class LensController(
         val session: LensSession,
         /** The view whose touches these are: other fingers are ignored meanwhile. */
         val source: View?,
+        /** The finger that opened the lens: only its moves and its lift count, also within [source]. */
+        val pointer: Int,
         val host: ViewGroup,
         val targets: List<LensTarget>,
         val faces: List<LensRect>,
@@ -80,6 +82,12 @@ class LensController(
     }
 
     private var open: Open? = null
+
+    /**
+     * The frame whose touch the lens took, until that touch ends: when the lens's finger lifts while another
+     * finger stays down on the same frame, the rest of the touch is swallowed, not left to the key.
+     */
+    private var owner: View? = null
 
     /** The picture of the keys, kept from one touch to the next while the keys' size stays. */
     private var picture: Bitmap? = null
@@ -105,24 +113,47 @@ class LensController(
     /**
      * A touch on the keys in lens mode, from [source] (the key's frame). True when lens mode took it: a
      * finger down starts the lens; its moves, its lift and any other finger while it is down are the lens's.
-     * A touch that began before lens mode (no lens open) is left to the key.
+     * Only the finger that went down first counts, also when a second one lands on the same key (the space
+     * bar): its moves move the focus, and its own lift types or cancels. A touch that began before lens mode
+     * (no lens open) is left to the key.
      */
     fun onTouch(source: View, ev: MotionEvent): Boolean {
         val o = open
         // Another finger while one is down: ignored (its own frame sees it as a finger down).
         if (o != null && source !== o.source && o.source?.isAttachedToWindow == true) return true
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+        val action = ev.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
             close()
-            return start(source, local(ev.rawX, ev.rawY) ?: return false)
+            owner = null
+            val started = start(source, local(ev.rawX, ev.rawY) ?: return false, ev.getPointerId(0))
+            if (started) owner = source
+            return started
         }
-        if (o == null || source !== o.source) return false
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> local(ev.rawX, ev.rawY)?.let(::move)
-            MotionEvent.ACTION_UP -> local(ev.rawX, ev.rawY)?.let(::lift) ?: close()
-            MotionEvent.ACTION_CANCEL -> close()
+        if (o == null || source !== o.source) {
+            // The rest of a touch whose lens has ended, its finger lifted while another stayed down: swallowed.
+            if (source !== owner) return false
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) owner = null
+            return true
+        }
+        val index = ev.findPointerIndex(o.pointer)
+        when (action) {
+            MotionEvent.ACTION_MOVE -> if (index >= 0) pointAt(ev, index)?.let(::move)
+            MotionEvent.ACTION_POINTER_UP -> if (ev.actionIndex == index) pointAt(ev, index)?.let(::lift) ?: close()
+            MotionEvent.ACTION_UP -> {
+                owner = null
+                if (index >= 0) pointAt(ev, index)?.let(::lift) ?: close() else close()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                owner = null
+                close()
+            }
         }
         return true
     }
+
+    /** Where [ev]'s pointer at [index] is, in the keys' container's px (raw coordinates of any pointer). */
+    private fun pointAt(ev: MotionEvent, index: Int): LensPoint? =
+        local(ev.rawX - ev.x + ev.getX(index), ev.rawY - ev.y + ev.getY(index))
 
     /**
      * Shows the lens with the finger on [target]'s key, still, for the screenshot tests; with [extra] at 0 or
@@ -133,7 +164,7 @@ class LensController(
         close()
         val host = container() ?: return false
         val key = targets().firstOrNull(target) ?: return false
-        if (!start(null, rectIn(host, cellOf(key.view)).centre, timed = false)) return false
+        if (!start(null, rectIn(host, cellOf(key.view)).centre, pointer = 0, timed = false)) return false
         if (extra < 0) return true
         val o = open ?: return false
         openExtras(o)
@@ -158,7 +189,7 @@ class LensController(
         picture = null
     }
 
-    private fun start(source: View?, at: LensPoint, timed: Boolean = true): Boolean {
+    private fun start(source: View?, at: LensPoint, pointer: Int, timed: Boolean = true): Boolean {
         val host = container() ?: return false
         if (host.width <= 0 || host.height <= 0) return false
         val all = targets().filter { it.view.isAttachedToWindow && it.view.width > 0 }
@@ -175,9 +206,11 @@ class LensController(
         val drawable = LensDrawable(snapshot(host), size.zoom, density, deck()).apply { setBounds(0, 0, host.width, host.height) }
         val rim = LensDrawable.RIM_OUTER_DP * density / 2f
         val lensArea = LensRect(area.left + rim, area.top + rim, area.right - rim, area.bottom - rim)
-        val session = LensSession(cells, area, at)
+        // Lifting outside the key rows cancels; the room below them (a keyboard taller than its keys) is not keys.
+        val rows = LensRect(cells.minOf { it.left }, cells.minOf { it.top }, cells.maxOf { it.right }, cells.maxOf { it.bottom })
+        val session = LensSession(cells, rows, at)
         val o = Open(
-            session, source, host, all, faces, drawable, area, lensArea, w, h,
+            session, source, pointer, host, all, faces, drawable, area, lensArea, w, h,
             minW = pitch * size.zoom * MIN_KEYS_ACROSS, density = density, openedAt = SystemClock.uptimeMillis(),
         )
         open = o

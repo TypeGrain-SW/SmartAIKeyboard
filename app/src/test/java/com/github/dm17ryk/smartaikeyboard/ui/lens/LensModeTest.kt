@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ui.lens
 import android.app.Activity
 import android.os.Looper
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -222,6 +223,61 @@ class LensModeTest {
     }
 
     @Test
+    fun `two fingers on the space bar - only the first moves the focus, and its lift types`() {
+        val space = keyNamed(name(R.string.key_name_space))
+        val enter = centreOf(keyNamed(name(R.string.key_name_enter)))
+        val n = centreOf(key("n"))
+        val first = centreOf(space)
+        val second = floatArrayOf(first[0] + 20f, first[1])
+        pointers(space, MotionEvent.ACTION_DOWN, 0 to first)
+        pointers(space, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0 to first, 1 to second)
+        // The second finger moves to "n": the focus stays; the first moves to Enter: the focus follows it.
+        pointers(space, MotionEvent.ACTION_MOVE, 0 to first, 1 to n)
+        assertEquals(name(R.string.key_name_space), lens.focusedLabel)
+        pointers(space, MotionEvent.ACTION_MOVE, 0 to enter, 1 to n)
+        assertEquals(name(R.string.key_name_enter), lens.focusedLabel)
+        // The first finger lifts on Enter: Enter is typed, the lens closes.
+        pointers(space, MotionEvent.ACTION_POINTER_UP, 0 to enter, 1 to n)
+        assertFalse(keyboard.lensOpen)
+        assertEquals(listOf(SpecialKey.ENTER), events.map { it.special })
+        // The second finger's moves and lift do nothing more.
+        pointers(space, MotionEvent.ACTION_MOVE, 1 to first)
+        pointers(space, MotionEvent.ACTION_UP, 1 to first)
+        assertEquals(listOf(SpecialKey.ENTER), events.map { it.special })
+    }
+
+    @Test
+    fun `two fingers on the space bar - the first lifting off the keys cancels, whatever the second does`() {
+        val space = keyNamed(name(R.string.key_name_space))
+        val first = centreOf(space)
+        val second = floatArrayOf(first[0] + 20f, first[1])
+        val above = screenOf(keys).let { floatArrayOf(it[0] + 50f, it[1] - 40f) }
+        pointers(space, MotionEvent.ACTION_DOWN, 0 to first)
+        pointers(space, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0 to first, 1 to second)
+        pointers(space, MotionEvent.ACTION_MOVE, 0 to above, 1 to second)
+        pointers(space, MotionEvent.ACTION_POINTER_UP, 0 to above, 1 to second)
+        assertFalse(keyboard.lensOpen)
+        pointers(space, MotionEvent.ACTION_UP, 1 to second)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
+    fun `lifting in the room below the keys cancels`() {
+        // Responsive keys off and a taller keyboard: an empty strip under the keys, still in their container.
+        build(keyboard.style.copy(responsiveKeys = false, heightPct = KeyboardStyle.HEIGHT_RANGE.last))
+        val space = keyNamed(name(R.string.key_name_space))
+        val rowsBottom = screenOf(space)[1] + space.height
+        val keysBottom = screenOf(keys)[1] + keys.height
+        assertTrue("room below the keys: $rowsBottom < $keysBottom", keysBottom - rowsBottom > 10)
+        down(space)
+        val strip = floatArrayOf(centreOf(space)[0], keysBottom - 4f)
+        moveTo(space, strip)
+        upAt(space, strip)
+        assertFalse(keyboard.lensOpen)
+        assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
+    }
+
+    @Test
     fun `the lens is above the finger, as far as the setting says`() {
         val space = keyNamed(name(R.string.key_name_space))
         val finger = centreIn(space)
@@ -326,6 +382,21 @@ class LensModeTest {
     private fun send(view: View, action: Int, raw: FloatArray) {
         val now = SystemClock.uptimeMillis()
         val ev = MotionEvent.obtain(now, now, action, raw[0], raw[1], 0)
+        val at = screenOf(view)
+        ev.offsetLocation(-at[0].toFloat(), -at[1].toFloat())
+        view.dispatchTouchEvent(ev)
+        ev.recycle()
+        idle()
+    }
+
+    /** A touch of several fingers on [view]: each a pointer id and where it is on the screen. */
+    private fun pointers(view: View, action: Int, vararg fingers: Pair<Int, FloatArray>) {
+        val now = SystemClock.uptimeMillis()
+        val props = fingers.map { (id, _) ->
+            MotionEvent.PointerProperties().apply { this.id = id; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        }.toTypedArray()
+        val coords = fingers.map { (_, p) -> MotionEvent.PointerCoords().apply { x = p[0]; y = p[1]; pressure = 1f; size = 1f } }.toTypedArray()
+        val ev = MotionEvent.obtain(now, now, action, fingers.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         val at = screenOf(view)
         ev.offsetLocation(-at[0].toFloat(), -at[1].toFloat())
         view.dispatchTouchEvent(ev)
