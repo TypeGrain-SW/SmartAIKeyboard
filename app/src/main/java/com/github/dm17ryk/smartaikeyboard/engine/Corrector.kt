@@ -1035,8 +1035,9 @@ class Corrector(
             ?: return Result(typed, shown, auto?.let { matchCase(typed, it) }, known, typedScore, pick.kept)
         // An abbreviation is written one way whatever the case typed. It replaces the word and leads
         // the suggestions, unless it is also an ordinary word ("us"), the user turned it back before,
-        // or a short one is a slip of another word in its context (below): then it is only offered, second. The strip shows the first two suggestions next to
-        // the word itself (see LlmKeyboardService.renderSuggestions), so second is always in view.
+        // or a short one is a slip of another word in its context or at a sentence start (below): then
+        // it is only offered, second. The strip shows the first two suggestions next to the word itself
+        // (see LlmKeyboardService.renderSuggestions), so second is always in view.
         val offered = Suggestion(abbreviation.form, 0.0, 0.0, Kind.CORRECTION)
         val others = shown.filter { it.text != abbreviation.form }
         // A short one the dictionary also has as a word was judged above as that word, in its context
@@ -1044,12 +1045,28 @@ class Corrector(
         // neighbours), that word goes in and the abbreviation is only offered. Alone, or after a word
         // it goes with ("по тв"), nothing replaces it and it is put in as before. A longer one is
         // typed on purpose, though the word before may prefer a word one slip away ("i gpt", "to usa").
-        val slipOfWord = auto != null && known && lower.length <= MAX_SHORT_ABBREVIATION
-        val sure = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
+        val short = known && lower.length <= MAX_SHORT_ABBREVIATION
+        val slipOfWord = auto != null && short
+        val wouldPutIn = !abbreviation.ambiguous && lower !in userWords && lower !in keptWords && !slipOfWord
+        // At a sentence start the capital is the sentence's, not the abbreviation's (#605): "Тв" there
+        // is no evidence for "ТВ". Where the abbreviation would go in, a word one key away that is far
+        // more common ([commonNeighbour]: "ты") goes in instead, also where the judgement above kept
+        // the word (a fix the user made by hand is never trusted for a dictionary word, #498, so one
+        // fix of "тв" to "ты" kept "тв", and "ТВ" went in). Typed in capitals, it is the abbreviation.
+        val sentenceFix = common?.takeIf {
+            wouldPutIn && auto == null && short && isSentenceCase(typed, previous) && !list.hits(it.text)
+        }
+        val sure = wouldPutIn && sentenceFix == null
+        val replaced = if (sure) abbreviation.form else (auto ?: sentenceFix?.text)?.let { matchCase(typed, it) }
+        // The word that goes in leads the others, the abbreviation right after it.
+        val rest = when {
+            sentenceFix == null -> others
+            others.any { it.text == replaced } -> others.sortedByDescending { it.text == replaced }
+            else -> listOf(sentenceFix.copy(text = replaced!!)) + others
+        }
         val suggestions =
-            if (sure) (listOf(offered) + others).take(config.maxResults)
-            else (others.take(OFFERED_AT) + offered + others.drop(OFFERED_AT)).take(config.maxResults)
-        val replaced = if (sure) abbreviation.form else auto?.let { matchCase(typed, it) }
+            if (sure) (listOf(offered) + rest).take(config.maxResults)
+            else (rest.take(OFFERED_AT) + offered + rest.drop(OFFERED_AT)).take(config.maxResults)
         return Result(typed, suggestions, replaced, known, typedScore, pick.kept.takeIf { replaced == null })
     }
 
@@ -3289,6 +3306,17 @@ class Corrector(
         internal fun isAcronym(typed: String): Boolean {
             val letters = typed.filter(Char::isLetter)
             return letters.length >= 2 && letters.all(Char::isUpperCase)
+        }
+
+        /**
+         * Whether [typed] starts a sentence ([previous] is [BigramModel.START]) with a capital first
+         * letter and no other capital: the case the start of a sentence gives any word, so it tells
+         * nothing of an abbreviation ("Тв" for "тв", #605). "ТВ" and "тв" are not.
+         */
+        internal fun isSentenceCase(typed: String, previous: String?): Boolean {
+            if (previous != BigramModel.START) return false
+            val letters = typed.filter(Char::isLetter)
+            return letters.length >= 2 && letters.first().isUpperCase() && letters.drop(1).none(Char::isUpperCase)
         }
 
         /**

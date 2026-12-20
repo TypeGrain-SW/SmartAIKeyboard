@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -758,6 +759,52 @@ class CorrectorTest {
         // one slip away ("i got", "to us").
         assertEquals("GPT", enAbbr.correct("gpt", "i").autoCorrection)
         assertEquals("USA", enAbbr.correct("usa", "to").autoCorrection)
+    }
+
+    // ------------------------------------------------------------ a short abbreviation at a sentence start (#605)
+
+    @Test
+    fun `at a sentence start the capital is no evidence for a short abbreviation (#605)`() {
+        // One fix of "тв" to "ты" by hand is never trusted for a dictionary word (#498): it kept "тв",
+        // and "ТВ" went in at the start of a sentence. "Ты", far more common there, goes in instead.
+        val c = TestData.corrector("ru", withAbbreviations = true)
+        c.personal = PersonalModel("ru").apply { learnFix("тв", "ты") }
+        val r = c.correct("Тв", BigramModel.START)
+        assertEquals("${r.suggestions}", "Ты", r.autoCorrection)
+        assertEquals("${r.suggestions}", listOf("Ты", "ТВ"), r.suggestions.take(2).map { it.text })
+        // The same where nothing kept the word, and in English: "Un" there is "In".
+        assertEquals("Ты", ruAbbr.correct("Тв", BigramModel.START).autoCorrection)
+        assertEquals("In", enAbbr.correct("Un", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `an abbreviation typed in capitals or away from a sentence start stays (#605)`() {
+        val c = TestData.corrector("ru", withAbbreviations = true)
+        c.personal = PersonalModel("ru").apply { learnFix("тв", "ты") }
+        for (corrector in listOf(ruAbbr, c)) {
+            for (typed in listOf("ТВ", "ИИ")) {
+                val r = corrector.correct(typed, BigramModel.START)
+                assertNull("$typed: ${r.suggestions}", r.autoCorrection)
+                assertEquals(typed, Corrector.Kept.ABBREVIATION, r.kept)
+            }
+        }
+        // Alone, where the case may be meant, and with a touch away from ы, where no word one key off fits.
+        assertEquals("ТВ", ruAbbr.correct("Тв").autoCorrection)
+        assertEquals("ТВ", ruAbbr.correct("Тв", BigramModel.START, listOf(Touch(0f, 0f), Touch(0.3f, 0f))).autoCorrection)
+        // No word one key away is far more common: the abbreviation goes in.
+        assertEquals("РФ", ruAbbr.correct("Рф", BigramModel.START).autoCorrection)
+        assertEquals("AI", enAbbr.correct("Ai", BigramModel.START).autoCorrection)
+        assertEquals("TV", enAbbr.correct("Tv", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `sentence case is a capital first letter at a sentence start (#605)`() {
+        assertTrue(Corrector.isSentenceCase("Тв", BigramModel.START))
+        assertFalse(Corrector.isSentenceCase("ТВ", BigramModel.START))
+        assertFalse(Corrector.isSentenceCase("тв", BigramModel.START))
+        assertFalse(Corrector.isSentenceCase("Тв", null))
+        assertFalse(Corrector.isSentenceCase("Тв", "что"))
+        assertFalse(Corrector.isSentenceCase("Т", BigramModel.START))
     }
 
     // ------------------------------------------------------------ a known short word typed as meant (#523)

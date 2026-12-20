@@ -56,6 +56,9 @@ ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the collo
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
+ru-abbrev-2 | ^ | Тв | fix | Ты | pass | #605, the capital of a sentence start is no evidence for the abbreviation
+ru-abbrev-3 | ^ | ТВ | keep | - | pass | #605, an abbreviation typed in capitals stays
+ru-abbrev-4 | ^ | ИИ | keep | - | pass | #605, an abbreviation typed in capitals stays
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
 ru-hole-2 | - | безнаказаностси | fix | безнаказанность | gap | #246, a dictionary hole
