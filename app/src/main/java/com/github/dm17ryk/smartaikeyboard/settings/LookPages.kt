@@ -197,13 +197,6 @@ fun keysPage(host: SettingsHost): PageContent {
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
         addView(lowVisionSwitch)
         addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
-        // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
-        addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
-        addView(ctx.note(ctx.getString(R.string.lens_note)))
-        addView(lensOffsetSlider)
-        addView(ctx.note(ctx.getString(R.string.lens_offset_note)))
-        addView(lensSpeechSwitch)
-        addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
         addView(numberRowSwitch)
         addView(ctx.note(ctx.getString(R.string.number_row_note)))
         addView(heightSlider)
@@ -213,6 +206,13 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(legendSlider)
         addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
         addView(ctx.slider("Key spring", KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
+        addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
+        addView(ctx.note(ctx.getString(R.string.lens_note)))
+        addView(lensOffsetSlider)
+        addView(ctx.note(ctx.getString(R.string.lens_offset_note)))
+        addView(lensSpeechSwitch)
+        addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
 
         addView(ctx.section("Legends"))
         addView(ctx.subheading("Font"))

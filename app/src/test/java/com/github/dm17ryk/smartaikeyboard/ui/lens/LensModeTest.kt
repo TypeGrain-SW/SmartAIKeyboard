@@ -211,9 +211,11 @@ class LensModeTest {
     @Test
     fun `a second finger is ignored while one is down`() {
         down(key("q"))
-        down(key("p"))
+        // A second finger on "p": its own frame gets its touches.
+        val p = key("p")
+        send(p, MotionEvent.ACTION_DOWN, centreOf(p))
         assertEquals("q", lens.focusedLabel)
-        up(key("p"))
+        send(p, MotionEvent.ACTION_UP, centreOf(p))
         assertTrue(keyboard.lensOpen)
         up(key("q"))
         assertEquals("q", events.single().text)
@@ -304,9 +306,17 @@ class LensModeTest {
         up(frame)
     }
 
-    private fun down(view: View) = send(view, MotionEvent.ACTION_DOWN, centreOf(view))
-    private fun move(view: View) = moveTo(view, centreOf(view))
-    private fun up(view: View) = upAt(view, centreOf(view))
+    /** The frame the finger went down on: Android sends it the finger's moves and lift, wherever it goes. */
+    private var finger: View? = null
+
+    private fun down(view: View) {
+        finger = view
+        send(view, MotionEvent.ACTION_DOWN, centreOf(view))
+    }
+
+    /** The finger moves to [view]'s centre, or lifts there. */
+    private fun move(view: View) = moveTo(finger!!, centreOf(view))
+    private fun up(view: View) = upAt(finger!!, centreOf(view))
 
     /** The finger that went down on [source] moves to [raw]: its frame gets the move, as Android sends it. */
     private fun moveTo(source: View, raw: FloatArray) = send(source, MotionEvent.ACTION_MOVE, raw)
