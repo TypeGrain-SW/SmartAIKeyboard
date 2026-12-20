@@ -73,6 +73,8 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private val gems = GemCaps(look, density).takeUnless { it.isEmpty }
     /** The keyhole, bow and glare of #610; they follow the face's size, not its corner. */
     private val retro = RetroCaps(look, density).takeUnless { it.isEmpty }
+    /** The sports caps, dial buttons and safety cover of #608. */
+    private val motor = MotorCaps(look, density).takeUnless { it.isEmpty }
     /** The brushed metal and the compass rose of #607. */
     private val cockpit = CockpitCaps(look, density).takeUnless { it.isEmpty }
     /** The settled sand of #609. */
@@ -81,7 +83,7 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     /** Whether it has nothing to draw. */
     val isEmpty: Boolean get() =
         sparks == null && facets == null && scan == null && hatch == null && atelier == null && gems == null && retro == null &&
-            cockpit == null && sand == null
+            motor == null && cockpit == null && sand == null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
@@ -108,6 +110,7 @@ internal class CapExtras(look: CapLook, private val density: Float) {
      */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
         gems?.drawFace(canvas, face, box, press)
+        motor?.drawFace(canvas, face, box, press)
         atelier?.drawFace(canvas, face, box, press)
         cockpit?.drawFace(canvas, face, box)
         sand?.drawFace(canvas, face, box)
@@ -145,6 +148,7 @@ internal class CapExtras(look: CapLook, private val density: Float) {
         gems?.drawOver(canvas, face, box)
         atelier?.drawOver(canvas, face, box)
         retro?.drawOver(canvas, face, box)
+        motor?.drawOver(canvas, face, box)
         if (sparks == null && scan == null) return
         build(face, box)
         scan?.let { s ->

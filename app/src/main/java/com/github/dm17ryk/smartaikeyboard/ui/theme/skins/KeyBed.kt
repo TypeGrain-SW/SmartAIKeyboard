@@ -54,6 +54,8 @@ data class KeyBed(
     /** How far right of the key the light is moved (#610): a hard printed shadow cast to one side. */
     val shiftDp: Float = 0f,
     val straps: Webbing? = null,
+    /** Rails or seams along the gaps between the rows (#608), over the lights; null for none. */
+    val rails: KeyRails? = null,
 )
 
 /**
@@ -187,6 +189,12 @@ class KeyBedDrawable(
                 c.drawRoundRect(shape, r, r, glow)
             }
             if (bed.core ushr 24 != 0) c.drawCircle(shape.centerX(), shape.centerY(), bed.coreDp * density, hot)
+        }
+        bed.rails?.let { r ->
+            val faces = caps.mapIndexed { i, cap ->
+                RectF().also { f -> cap.restingFaceIn((where[4 * i + 2] - where[4 * i]).toInt(), (where[4 * i + 3] - where[4 * i + 1]).toInt(), f); f.offset(where[4 * i], where[4 * i + 1]) }
+            }
+            KeyRailsPainter(r, density).draw(c, faces, w)
         }
         // The stems over every key's shadow, so a row's shadow does not fall on the stems of the row above.
         if (bed.stem ushr 24 != 0) {

@@ -10,15 +10,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The retro skins (#610): last in the gallery, a glass Enter each, the keyhole and the bow clear of the
+ * The retro skins (#610): together in the gallery, a glass Enter each, the keyhole and the bow clear of the
  * Enter's arrow, and every legend at 4.5:1 or more on all its face shows, at rest and pressed: the palette,
  * the shade toward its foot, the gloss over its top and a glass dome's light middle and half way out.
  */
 class Skins610Test {
 
     @Test
-    fun `the retro skins are last in the gallery`() {
-        assertEquals(Skins610.ALL, Skins.ALL.takeLast(Skins610.ALL.size))
+    fun `the retro skins are together in the gallery before the motorsport ones`() {
+        val group = Skins610.ALL + Skins608.ALL
+        val at = Skins.ALL.indexOf(Skins610.ALL.first())
+        assertEquals(group, Skins.ALL.subList(at, at + group.size))
         for (skin in Skins610.ALL) assertTrue(skin.id, skin.theme.id.startsWith(Skins.THEME_PREFIX))
     }
 

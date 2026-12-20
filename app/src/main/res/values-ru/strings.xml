@@ -556,6 +556,10 @@
     <string name="skin_plate_carrier">Плитоноска</string>
     <string name="skin_night_rain">Ночной дождь</string>
     <string name="skin_desert_case">Песчаный кейс</string>
+    <string name="skin_carbon_wheel">Карбоновый руль</string>
+    <string name="skin_blue_carbon">Синий карбон</string>
+    <string name="skin_red_supercar">Красный суперкар</string>
+    <string name="skin_grand_tourer">Гранд-турер</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
