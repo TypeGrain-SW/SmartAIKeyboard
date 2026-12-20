@@ -198,6 +198,38 @@ class Corrector(
          */
         val longWordLead: Double = 5.0,
         /**
+         * Slips ([slipCount]: letters typed in place of others, left out, added or swapped, whatever
+         * the keys) a correction may be from the typed word and replace it with no lead of its own
+         * ([farSlipLead], #543): the near fixes.
+         */
+        val nearSlips: Int = 2,
+        /**
+         * Score lead over the next different candidate and over keeping the typed word that a
+         * correction needs for each slip past [nearSlips] before it replaces the word on its own;
+         * with less it is only offered (#543). Touches on the edges of keys make each slip cheap,
+         * so the cost alone let a word five slips away in on the phone: "песпттание" ->
+         * "печатаете" (3.0, [autoMaxCost]) and "ьаблерлне" -> "таблеток", and both times the word
+         * meant was one the dictionary lacks. With such touches (CorrectorTest) they cost 3.0 and
+         * 3.4 and lead by 6.8 and 7.1. 2.5 (7.5 for five slips) is the
+         * least round step that keeps both (2 lets both in). ("печатание" is in the dictionary
+         * since #246: three slips away, it now comes first.) Typed that way, with the touches on
+         * the key borders (CorrectorEvalTest, several slips), common words with three and four
+         * slips and rare words with one to three, it holds back 179 (en), 194 (ru) and 220 (he)
+         * right corrections and 127, 123 and 195 wrong ones that every other rule would let in:
+         * 53 to 61% right, under the two in
+         * three above which holding back costs more than it spares, as a wrong word costs an undo
+         * and the word typed again and a right one held back a tap in the strip. 3 holds back a
+         * larger share of right ones, and a lead only from four slips on (3.75 or 5 each, enough
+         * for the two phone words) held back mostly right ones (85 to 92%). In the corrector and
+         * context evals the figures move by 0.1 to 0.2 points at most, wrong and harm down; in
+         * the typing simulator (first measured, before #246) the fitted typist fixed 0.3 (ru) and
+         * 0.7 (he) points fewer typos. A completion's untyped ending is no slip ([slipCount]).
+         * "идиокоатия" -> "демократия" (four slips, "идиократия" meant) leads by 7.4 with such
+         * touches, over the 5.0 asked: only a step near 4 would hold it, which holds back far more
+         * right fixes.
+         */
+        val farSlipLead: Double = 2.5,
+        /**
          * Score lead over the next different candidate and over keeping the typed word that a
          * correction of a Latin word needs when the word before is written in another script ("про
          * gpt": Cyrillic, then Latin). A Latin word inside Russian or Hebrew text is usually a name
@@ -413,8 +445,13 @@ class Corrector(
     enum class Kept(val tag: String) {
         /** No candidate could replace it. */
         NO_CANDIDATE("none"),
-        /** The best correction is too far from what was typed. */
+        /** The best correction is too far from what was typed: it costs too much. */
         COST("cost"),
+        /**
+         * The best correction would go in by every other rule, but it needs more slips than its lead
+         * covers ([Config.farSlipLead], #543): it is only offered.
+         */
+        FAR_SLIPS("farSlips"),
         /** A Latin word after another script, and the correction's lead is not clear ([Config.otherScriptLead]). */
         OTHER_SCRIPT("otherScript"),
         /**
@@ -589,6 +626,10 @@ class Corrector(
 
     /** Pairs of letters that are practically the same key ([LanguageRules.sameKeyLetters]). */
     private val sameKey: Map<Char, Char> = equivalentLetters + finalForms
+
+    /** The known misspellings of each right form ([misspellings], #404), for [farSlipsLead]. */
+    private val misspellingsOf: Map<String, List<String>> =
+        misspellings.words.groupBy { misspellings.fixOf(it)!!.lowercase() }
 
     /** The same text for spellings of one word that differ only in [equivalentLetters] ("всё", "все"). Lower case. */
     private fun spellingKey(word: String): String = LanguageRules.spellingKey(word, equivalentLetters)
@@ -1976,6 +2017,21 @@ class Corrector(
             !isSameWord(it, top, pool) &&!(bySlips && slipsOf(it) - slipsOf(top) >= config.closeCallSlip)
         }
         if (runnerUp != null && top.score - runnerUp.score < config.autoMargin) return Pick(null, Kept.MARGIN)
+        // Last, once every other rule lets the word in: a word several slips away needs a lead for
+        // each slip (#543) over the typed word and the next different reading below it. Not the same
+        // word (another spelling, or with its last letter lost), not the word with one letter more
+        // or less at the end ([isOneLetterLonger]: it needs every slip the pick needs, so it does
+        // not dispute them), and not a reading above it that the rules above already set aside for
+        // it ([withoutLostLetter], [fewerSlipsReading]): "кдпвиаьур" after "обычных" is
+        // "клавиатур", whatever "клавиатуры" and "клавиатуре" score.
+        if (!habit && top.kind != Kind.SPLIT) {
+            val below = pool.firstOrNull {
+                it !== top && it.score <= top.score && !isSameWord(it, top, pool) &&
+                    !isOneLetterLonger(it.text, top.text) && !isOneLetterLonger(top.text, it.text)
+            }
+            val farLead = top.score - maxOf(below?.score ?: Double.NEGATIVE_INFINITY, typedScore)
+            if (farLead < farSlipsLead(typed, top)) return Pick(null, Kept.FAR_SLIPS)
+        }
         if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text, top.score - typedFloor)
         return Pick(top.text)
     }
@@ -2149,6 +2205,10 @@ class Corrector(
      */
     private fun slipsOf(s: Suggestion): Double = s.cost + if (s.kind == Kind.COMPLETION) config.missCost else 0.0
 
+    /** [longer] is [shorter] with one letter more at the end ("клавиатуры", "клавиатур"), any case. */
+    private fun isOneLetterLonger(longer: String, shorter: String): Boolean =
+        longer.length == shorter.length + 1 && longer.startsWith(shorter, ignoreCase = true)
+
     /** [a] and [b] are one word: the same one, another spelling of it, or it with a lost last letter. */
     private fun isSameWord(a: Suggestion, b: Suggestion, pool: List<Suggestion>): Boolean =
         a === b || spellingKey(a.text) == spellingKey(b.text) ||
@@ -2204,6 +2264,30 @@ class Corrector(
         val extraLetters = length - config.autoMaxCostLetters
         if (extraLetters <= 0 || lead < config.longWordLead) return config.autoMaxCost
         return config.autoMaxCost + config.autoMaxCostPerLetter * extraLetters
+    }
+
+    /**
+     * The lead [word] needs to replace [typed] on its own for its number of slips: none up to
+     * [Config.nearSlips], then [Config.farSlipLead] for each slip more (#543). Slips are counted
+     * as [slipCount] counts them, letters that are one key ([equivalentLetters]: ё and е) as one.
+     * A Hebrew final form and its letter are two keys of the layout, and a press on the other one
+     * counts as a slip: counted as one letter, the several-slips eval put in more wrong Hebrew words
+     * (3 slips +0.8, 4 slips +1.2, rare words changed +1.0) and fixed almost no more. A completion's ending past the typed letters is priced by the
+     * completion rules ([Config.completionPenalty], [untypedLetterLead] for a lost last letter,
+     * #576), not counted again as slips: "клпвиаьур" -> "клавиатуре" after "на" is two slips. The
+     * right form of a known misspelling counts from the misspelling the user typed with slips
+     * ([misspellingSlips], #404): "tommorpw" is one slip from "tommorow", not three from "tomorrow".
+     */
+    private fun farSlipsLead(typed: String, word: Suggestion): Double {
+        val lowerTyped = typed.lowercase()
+        val lowerWord = word.text.lowercase()
+        val prefix = word.kind == Kind.COMPLETION
+        var slips = slipCount(lowerTyped, lowerWord, prefix, equivalentLetters)
+        if (slips > config.nearSlips) {
+            for (wrong in misspellingsOf[lowerWord].orEmpty()) slips = minOf(slips, slipCount(lowerTyped, wrong, prefix, equivalentLetters))
+        }
+        val past = slips - config.nearSlips
+        return if (past <= 0) Double.NEGATIVE_INFINITY else config.farSlipLead * past
     }
 
     /**
@@ -3335,6 +3419,38 @@ class Corrector(
             if (typed.length != word.length) return false
             val diff = typed.indices.filter { typed[it] != word[it] }
             return diff.size == 2 && diff[1] == diff[0] + 1 && typed[diff[0]] == word[diff[1]] && typed[diff[1]] == word[diff[0]]
+        }
+
+        /**
+         * How many slips turn [word] into [typed], whatever the keys: letters typed in place of
+         * others, left out or added, and two neighbouring letters swapped, each one slip (#543).
+         * The pairs of [sameKey] (Russian ё and е) count as one letter. A Hebrew final form and its
+         * letter (ם and מ) are two keys and stay two letters ([farSlipsLead]). A hyphen of
+         * [word] left out is no slip: the typing cost charges it half a letter
+         * ([Config.hyphenMissCost]), less than any slip.
+         * [prefix]: [word] is a completion, and the letters after the start of it that [typed]
+         * reads best are its ending, not slips ("клпвиаьур" -> "клавиатуре", two).
+         */
+        internal fun slipCount(typed: String, word: String, prefix: Boolean = false, sameKey: Map<Char, Char> = emptyMap()): Int {
+            fun base(c: Char): Char = sameKey[c] ?: c
+            val t = CharArray(typed.length) { base(typed[it]) }
+            val w = CharArray(word.length) { base(word[it]) }
+            fun leftOut(j: Int): Int = if (w[j] == '-') 0 else 1
+            var before = IntArray(w.size + 1) // the row for typed[..i-2]
+            var prev = IntArray(w.size + 1) // the row for typed[..i-1]
+            for (j in 1..w.size) prev[j] = prev[j - 1] + leftOut(j - 1)
+            for (i in 1..t.size) {
+                val row = IntArray(w.size + 1)
+                row[0] = i
+                for (j in 1..w.size) {
+                    val same = if (t[i - 1] == w[j - 1]) 0 else 1
+                    var v = minOf(prev[j] + 1, row[j - 1] + leftOut(j - 1), prev[j - 1] + same)
+                    if (i > 1 && j > 1 && t[i - 1] == w[j - 2] && t[i - 2] == w[j - 1]) v = minOf(v, before[j - 2] + 1)
+                    row[j] = v
+                }
+                before = prev; prev = row
+            }
+            return if (prefix) prev.min() else prev[w.size]
         }
 
         /** Whether [typed] is written in capitals only, two letters or more: an acronym ("GOP", #108). */
