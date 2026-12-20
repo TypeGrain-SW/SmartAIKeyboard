@@ -221,29 +221,45 @@ class CorrectorTest {
 
     @Test
     fun `a word five slips away is offered, not put in, with touches on the key edges (#543)`() {
-        // Seen on the phone: a word the dictionary lacks typed with slips, its touches on the edges of
-        // the keys, so each slip costs little ("печатание" and a made-up word were meant). The word
-        // in the strip is five slips away, costs about autoMaxCost (3.0 and 3.4) and leads every
-        // other reading by about 7: under farSlipLead for each slip past nearSlips.
+        // Seen on the phone: a made-up word ("таблероне") typed with slips, its touches on the edges
+        // of the keys, so each slip costs little. The word in the strip is five slips away, costs
+        // about autoMaxCost (3.4) and leads every other reading by about 7: under farSlipLead for
+        // each slip past nearSlips.
         val config = Corrector.Config()
-        val cases = listOf(
-            Triple("песпттание", mapOf(2 to 'ч', 3 to 'а', 7 to 'е', 8 to 'т'), "печатаете"),
-            Triple("ьаблерлне", mapOf(0 to 'т', 5 to 'т', 6 to 'о', 8 to 'к'), "таблеток"),
-        )
+        val typed = "ьаблерлне"
+        val touches = towards("ru", typed, mapOf(0 to 'т', 5 to 'т', 6 to 'о', 8 to 'к'))
         val bold = TestData.corrector("ru", Corrector.Config(farSlipLead = 0.0))
-        for ((typed, meant, word) in cases) {
-            val touches = towards("ru", typed, meant)
-            for (previous in listOf(null, BigramModel.START)) {
-                val r = ru.correct(typed, previous, touches)
-                val top = r.suggestions.first()
-                assertEquals("$typed: ${r.suggestions}", word, top.text)
-                assertEquals(5, Corrector.slipCount(typed, word))
-                assertTrue("$typed: cost ${top.cost}", top.cost <= config.autoMaxCost + 0.5)
-                assertNull("$typed: ${r.suggestions}", r.autoCorrection)
-                assertEquals(Corrector.Kept.COST, r.kept)
-                // Without the lead per slip it went in, as on the phone.
-                assertEquals("$typed without farSlipLead", word, bold.correct(typed, previous, touches).autoCorrection)
-            }
+        for (previous in listOf(null, BigramModel.START)) {
+            val r = ru.correct(typed, previous, touches)
+            val top = r.suggestions.first()
+            assertEquals(r.suggestions.toString(), "таблеток", top.text)
+            assertEquals(5, Corrector.slipCount(typed, top.text))
+            assertTrue("cost ${top.cost}", top.cost <= config.autoMaxCost + 0.5)
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.COST, r.kept)
+            // Without the lead per slip it went in, as on the phone.
+            assertEquals("without farSlipLead", "таблеток", bold.correct(typed, previous, touches).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `the word meant comes before a word five slips away once the dictionary has it (#543)`() {
+        // The other phone word: "песпттание" for "печатание", then missing from the dictionary (#246),
+        // went in as "печатаете", five slips away. With "печатание" in the dictionary it is three
+        // slips away and comes first. With the same touches it leads "печатаете" by only 2.1, under
+        // farSlipLead for its third slip, so it is offered; typed with the keys hit at their centres
+        // it leads by 4.2 and goes in (the regression set, ru-far-1).
+        val typed = "песпттание"
+        val touches = towards("ru", typed, mapOf(2 to 'ч', 3 to 'а', 7 to 'е', 8 to 'т'))
+        val bold = TestData.corrector("ru", Corrector.Config(farSlipLead = 0.0))
+        for (previous in listOf(null, BigramModel.START)) {
+            val r = ru.correct(typed, previous, touches)
+            assertEquals(r.suggestions.toString(), listOf("печатание", "печатаете"), r.suggestions.take(2).map { it.text })
+            assertEquals(3, Corrector.slipCount(typed, "печатание"))
+            assertNull(r.suggestions.toString(), r.autoCorrection)
+            assertEquals(Corrector.Kept.COST, r.kept)
+            assertEquals("without farSlipLead", "печатание", bold.correct(typed, previous, touches).autoCorrection)
+            assertEquals("печатание", ru.correct(typed, previous).autoCorrection)
         }
     }
 
@@ -271,6 +287,10 @@ class CorrectorTest {
         assertEquals(2, Corrector.slipCount("שלמו", "שלום")) // מ for ו and ו for ם: no swap
         assertEquals(4, Corrector.slipCount("", "word"))
         assertEquals(4, Corrector.slipCount("word", ""))
+        // A completion: the ending never typed is no slip (#576's "клавиатуре" after "на").
+        assertEquals(3, Corrector.slipCount("клпвиаьур", "клавиатуре"))
+        assertEquals(2, Corrector.slipCount("клпвиаьур", "клавиатуре", prefix = true))
+        assertEquals(1, Corrector.slipCount("wprd", "words", prefix = true))
     }
 
     // ------------------------------------------------------------ a word in another script (#195)

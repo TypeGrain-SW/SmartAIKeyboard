@@ -211,16 +211,21 @@ class Corrector(
          * "печатаете" (3.0, [autoMaxCost]) and "ьаблерлне" -> "таблеток", and both times the word
          * meant was one the dictionary lacks. With such touches (CorrectorTest) they cost 3.0 and
          * 3.4 and lead by 6.8 and 7.1. 2.5 (7.5 for five slips) is the
-         * least round step that keeps both (2 lets both in). Typed that way, with the touches on
+         * least round step that keeps both (2 lets both in). ("печатание" is in the dictionary
+         * since #246: three slips away, it now comes first.) Typed that way, with the touches on
          * the key borders (CorrectorEvalTest, several slips), common words with three and four
-         * slips and rare words with one to three, it holds back 217 (en), 230 (ru) and 228 (he)
-         * right corrections and 139, 178 and 191 wrong ones: 54 to 61% right, under the two in
+         * slips and rare words with one to three, it holds back 211 (en), 228 (ru) and 220 (he)
+         * right corrections and 130, 135 and 190 wrong ones: 54 to 63% right, under the two in
          * three above which holding back costs more than it spares, as a wrong word costs an undo
          * and the word typed again and a right one held back a tap in the strip. 3 holds back a
          * larger share of right ones, and a lead only from four slips on (3.75 or 5 each, enough
-         * for the two phone words) held back mostly right ones (85 to 92%). With one slip no
-         * figure of the corrector and context evals moves; in the typing simulator the fitted
-         * typist fixes 0.3 (ru) and 0.7 (he) points fewer typos.
+         * for the two phone words) held back mostly right ones (85 to 92%). In the corrector and
+         * context evals the figures move by 0.1 to 0.2 points at most, wrong and harm down; in
+         * the typing simulator (first measured, before #246) the fitted typist fixed 0.3 (ru) and
+         * 0.7 (he) points fewer typos. A completion's untyped ending is no slip ([slipCount]).
+         * "идиокоатия" -> "демократия" (four slips, "идиократия" meant) leads by 7.4 with such
+         * touches, over the 5.0 asked: only a step near 4 would hold it, which holds back far more
+         * right fixes.
          */
         val farSlipLead: Double = 2.5,
         /**
@@ -1946,7 +1951,7 @@ class Corrector(
         val next = pool.firstOrNull { it !== top && spellingKey(it.text) != topKey }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
         if (!habit && (top.cost > maxCost || top.cost > autoMaxCostFor(typed.length, lead))) return Pick(null, Kept.COST)
-        if (!habit && top.kind != Kind.SPLIT && lead < farSlipsLead(typed, top.text)) return Pick(null, Kept.COST)
+        if (!habit && top.kind != Kind.SPLIT && lead < farSlipsLead(typed, top)) return Pick(null, Kept.COST)
         val scriptNext = if (top.text in noRival) next else pool.firstOrNull {
             it !== top && spellingKey(it.text) != topKey && it.text !in noRival
         }
@@ -2188,10 +2193,13 @@ class Corrector(
 
     /**
      * The lead [word] needs to replace [typed] on its own for its number of slips: none up to
-     * [Config.nearSlips], then [Config.farSlipLead] for each slip more (#543).
+     * [Config.nearSlips], then [Config.farSlipLead] for each slip more (#543). The ending a
+     * completion adds was never typed, so it is no slip (#576: "клпвиаьур" -> "клавиатуре" after
+     * "на" is two slips, not three).
      */
-    private fun farSlipsLead(typed: String, word: String): Double {
-        val past = slipCount(typed, word) - config.nearSlips
+    private fun farSlipsLead(typed: String, word: Suggestion): Double {
+        val slips = slipCount(typed.lowercase(), word.text.lowercase(), prefix = word.kind == Kind.COMPLETION)
+        val past = slips - config.nearSlips
         return if (past <= 0) Double.NEGATIVE_INFINITY else config.farSlipLead * past
     }
 
@@ -3327,8 +3335,10 @@ class Corrector(
         /**
          * How many slips turn [word] into [typed], whatever the keys: letters typed in place of
          * others, left out or added, and two neighbouring letters swapped, each one slip (#543).
+         * [prefix]: [word] is a completion, and the letters after the start of it that [typed]
+         * reads best were never typed: they are not slips ("клпвиаьур" -> "клавиатуре", two).
          */
-        internal fun slipCount(typed: String, word: String): Int {
+        internal fun slipCount(typed: String, word: String, prefix: Boolean = false): Int {
             var before = IntArray(word.length + 1) // the row for typed[..i-2]
             var prev = IntArray(word.length + 1) { it } // the row for typed[..i-1]
             for (i in 1..typed.length) {
@@ -3342,7 +3352,7 @@ class Corrector(
                 }
                 before = prev; prev = row
             }
-            return prev[word.length]
+            return if (prefix) prev.min() else prev[word.length]
         }
 
         /** Whether [typed] is written in capitals only, two letters or more: an acronym ("GOP", #108). */

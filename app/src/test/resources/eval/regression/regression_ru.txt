@@ -24,6 +24,7 @@ ru-lost-3 | тебе | понравилс | fix | понравился | pass | 
 ru-ending-1 | обычных | клпвиаьур | fix | клавиатур | pass | #576, the form of the typed length, not one with an untyped ending
 ru-start-1 | ^ | Каома | fix | Карма | pass | #247
 ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowel written by its sound
+ru-far-1 | - | песпттание | fix | печатание | pass | #543, the word meant, in the dictionary since #246, three slips away; it went in as "печатаете", five away
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
@@ -38,6 +39,8 @@ ru-rare-2 | - | автофокус | keep | - | pass | heldout_ru
 ru-rare-3 | - | айсберге | keep | - | pass | heldout_ru
 ru-rare-4 | - | активистам | keep | - | pass | heldout_ru
 ru-rare-5 | - | алмазными | keep | - | pass | heldout_ru
+ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word five slips from "таблеток"
+ru-far-3 | - | идиокоатия | keep | - | pass | #543, "идиократия" meant, not in the dictionary; "демократия" is four slips away
 # --- glued and split words
 ru-split-1 | - | нехватало | fix | не хватало | pass | #503, a good split
 ru-split-2 | - | долбоебиз | keep | - | pass | #503, an unknown word that ends in a short word
@@ -53,8 +56,6 @@ ru-hole-5 | - | обглвленнуй | fix | обновленную | gap | #5
 ru-hole-6 | - | ыутуристично | fix | футуристично | pass | #595
 ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the colloquial а spelling of an adjective the list has with о
 # --- known gaps, each with its issue
-ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
-ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
 ru-close-1 | и | вема | fix | веса | gap | #509, a near-exact touch loses a close call
 ru-hole-1 | - | безнаказанось | fix | безнаказанность | gap | #246, a dictionary hole
