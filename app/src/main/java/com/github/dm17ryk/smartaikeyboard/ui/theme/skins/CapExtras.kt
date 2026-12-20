@@ -69,9 +69,11 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private val seed = look.seed
     /** The stitching, quilting, dials, knurling, stones and balance wheel of #612. */
     private val atelier = AtelierCaps(look, density).takeUnless { it.isEmpty }
+    /** The step-cut stones in their settings of #611. */
+    private val gems = GemCaps(look, density).takeUnless { it.isEmpty }
 
     /** Whether it has nothing to draw. */
-    val isEmpty: Boolean get() = sparks == null && facets == null && scan == null && hatch == null && atelier == null
+    val isEmpty: Boolean get() = sparks == null && facets == null && scan == null && hatch == null && atelier == null && gems == null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
@@ -87,6 +89,7 @@ internal class CapExtras(look: CapLook, private val density: Float) {
 
     /** On the face, under the decorations: the dial or quilting of #612, the crystal's facets, and the hatching of a pressed key. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
+        gems?.drawFace(canvas, face, box, press)
         atelier?.drawFace(canvas, face, box, press)
         val lit = hatch != null && press > 0f
         if (facets == null && !lit) return
@@ -119,6 +122,7 @@ internal class CapExtras(look: CapLook, private val density: Float) {
 
     /** Over everything on the face: the stitching, dials and stones of #612, the scanlines, then the sparks along the outline. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {
+        gems?.drawOver(canvas, face, box)
         atelier?.drawOver(canvas, face, box)
         if (sparks == null && scan == null) return
         build(face, box)
