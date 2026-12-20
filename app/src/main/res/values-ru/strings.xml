@@ -531,6 +531,11 @@
     <string name="skin_honey_light">Соты, светлые</string>
     <string name="skin_honey_dark">Соты, тёмные</string>
     <string name="skin_blueprint">Чертёж</string>
+    <string name="skin_quilted_red">Стёганая кожа</string>
+    <string name="skin_navy_baroque">Синее барокко</string>
+    <string name="skin_ivory_emerald">Слоновая кость на изумруде</string>
+    <string name="skin_pearl_rose">Перламутр</string>
+    <string name="skin_watch_dial">Циферблат</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
