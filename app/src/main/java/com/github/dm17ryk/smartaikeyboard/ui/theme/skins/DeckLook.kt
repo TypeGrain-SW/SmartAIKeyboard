@@ -354,6 +354,16 @@ enum class DeckTexture {
     /** Frost ferns of [DeckLook.ink] growing in from the corners and the bottom, about [DeckLook.scaleDp] long (#610). */
     FROST {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = RetroDecks.frost(px, w, h, look, scalePx)
+    },
+
+    /** Carbon fibre in a twill weave, its tows [DeckLook.scaleDp] wide and lit toward [DeckLook.ink] (#608). */
+    CARBON {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = MotorDecks.carbon(px, w, h, look, scalePx)
+    },
+
+    /** Pebbled leather, its grains [DeckLook.scaleDp] across and creased toward [DeckLook.ink] (#608). */
+    LEATHER {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = MotorDecks.leather(px, w, h, look, scalePx)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */

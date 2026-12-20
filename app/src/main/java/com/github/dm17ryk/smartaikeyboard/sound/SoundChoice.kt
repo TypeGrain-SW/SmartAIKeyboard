@@ -78,6 +78,10 @@ object SoundChoice {
         "velvet" to SoundProfile.SOFT_TAP,
         "satin" to SoundProfile.CARDS,
         "ice" to SoundProfile.STEEL,
+        "carbon_wheel" to SoundProfile.LINEAR,
+        "blue_carbon" to SoundProfile.STEEL,
+        "red_supercar" to SoundProfile.CLICKY,
+        "grand_tourer" to SoundProfile.THOCK,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */
