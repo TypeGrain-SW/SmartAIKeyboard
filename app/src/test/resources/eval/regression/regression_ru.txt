@@ -46,6 +46,12 @@ ru-merge-2 | - | о+крытия | merge | открытия | pass | #499
 ru-merge-3 | - | шр+фты | merge | шрифты | pass | #499
 ru-merge-4 | - | ан+мауия | merge | анимация | pass | #499, a space for a letter and one more slip
 ru-merge-5 | - | пол+зрвптеля | merge | пользователя | pass | #499, a space for a letter and two more slips
+# --- dictionary holes filled (#595): a one-slip typo of a form that was missing
+ru-hole-3 | - | сьыка | fix | стыка | pass | #595
+ru-hole-4 | - | гиыку | fix | гифку | pass | #595
+ru-hole-5 | - | обглвленнуй | fix | обновленную | gap | #595, the form is a candidate now, but "обновленный" (a corpus word) outscores it: scoring, not the dictionary
+ru-hole-6 | - | ыутуристично | fix | футуристично | pass | #595
+ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the colloquial а spelling of an adjective the list has with о
 # --- known gaps, each with its issue
 ru-far-1 | - | песпттание | keep | - | gap | #543, a far replacement of an unknown long word
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word kept (its twin ru-far-1 is still replaced)
