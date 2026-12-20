@@ -20,6 +20,7 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 | Under the keys | `DeckLook.bed`, `KeyBed` | drawn by the deck where the keys are (`KeyBedDrawable`, redrawn only when they move or change): a blurred light that spills past each key onto the deck and the keys next to it and shows through clear caps, with a hot core; an outer glow from under flat keys; the switch seen through a clear cap; the keys' own halos marked `under` (an empty bed is made for them, with or without a deck): the one way for a glow to spread past a key's cell, drawn before any key so no key paints over another's glow |
 | Strip | `KeyboardTheme.stripText`, `stripDivider`, `DeckLook.stripFrame` | the suggestion text and divider colors, and a frame round the strip alone |
 | Font | `SkinFont` | any `LegendFont` (downloaded when picked), weight, italic, capitals |
+| New Year (#535) | `KeyEffects.newYear` (`NewYearDecor`), `NewYearArt`, `NewYearKeyPainter`, `NewYearOverlay`, `DeckLook.newYear` | snowflakes and two fir branches on the deck; snow lying on each key's top, kept above its legend (the snowy caps); a picture on the special keys (a star on Shift, a snowman on Delete, a bell on the page switches, a clock at midnight on the emoji key, a gift box on Enter), whose own icon or label becomes a small badge in its corner; over all the keys a garland of glowing lights along every row, hooked on each glass ornament's metal cap. The garland is drawn into one image for where the keys are, again only when they move; the badges follow the key's icon as it is now (Shift's states) |
 
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
 none of the new paths, and all non-skin screenshots stay the same.
@@ -37,6 +38,7 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #112 Typewriter: black chrome, mint chrome, vintage | all: built. Round keys in chrome or gold rims, the light on the plate round each key (`Halo`) and a wide soft band of it under each row (the deck's `bed`), the dome's glint, the space bar's light strip, brushed and wood decks | |
 | #122 Pastel bubbles, Sculpted, Soap | all: built. Scattered pastels with gloss, a face deepening downward and bevel, oval soap bubbles with a jelly-candy body (a fading per-key film from the rim inward, a sheen, a rim, a bold highlight arc and a soft glow), rows that tilt (`CapSculpt` of the mockup's profile) | the mockups' frosted blur behind a soap bubble and the soft glow round its legend; Pastel and Sculpted Enter take a dark legend (the mockups' white is 2.3:1) |
 | #124 Sweet candy, Glow, Mix | all: built (gloss and white rim, rose-gold rims, hearts and sparkles, heart-grid deck with pink light under the keys, outer glow) | the legends' drop shadow and glow |
+| #535 New Year: red and gold, silver and blue, night; glass ornaments or snowy caps | all six: built as six skins (the engine has no per-skin choice, so each colour scheme and key style is its own skin). Silver and blue with snowy caps had no mockup of its own: it takes the silver and blue colours with the snowy caps of the other two | the lights glow but do not twinkle: they are drawn lit and still |
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,
 which the mockups do not draw). The keyboard keeps the user's own setting.
@@ -56,7 +58,7 @@ Hebrew from the system fallback):
 | book serif (Walnut and brass) | PT Serif |
 | old-style book serif (Parchment, Carved stone) | EB Garamond (downloaded) |
 | calligraphic script (Calligraphy) | Marck Script (downloaded) |
-| soft rounded sans (Bubbles, Candy) | Nunito |
+| soft rounded sans (Bubbles, Candy, New Year) | Nunito |
 | thin terminal monospace (Phosphor) | Cousine (downloaded; Press Start 2P is too heavy at key size) |
 
 The skin screenshots put the font file from `app/src/test/resources/skin_fonts/` on the test phone, so they
@@ -133,6 +135,8 @@ built-in one:
 | Laser | Pixel |
 | Honeycomb light and dark, Crystal shards | Wooden block |
 | Carved stone | Stone |
-| Blueprint, Calligraphy, Parchment | Soft tap |
+| Red and gold baubles, Night baubles (#535) | Gold |
+| Silver and blue baubles (#535) | Steel |
+| Blueprint, Calligraphy, Parchment, the three snowy New Year skins (#535) | Soft tap |
 | Piggy (#528, still to come) | Piggy |
 | Paws and backsides (#528, still to come) | Real toots |

@@ -1,0 +1,159 @@
+package com.github.dm17ryk.smartaikeyboard.ui
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins535
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The New Year skins (#535) on the keyboard: the special keys' own legends give way to the pictures (shown
+ * again as badges), the garland is drawn once for where the keys are and not on every draw, the snow knows
+ * where each letter's legend is, and other skins have none of it.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+class NewYearKeysTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun `the pictured keys hide their own legend`() {
+        val root = build(Skins535.RED_GOLD)
+        val icons = views(root).filterIsInstance<ImageButton>().filter { (it.background as? KeycapDrawable)?.showsPicture == true }
+        val roles = icons.map { (it.background as KeycapDrawable).newYearRole }.toSet()
+        assertEquals(setOf(KeyRole.SHIFT, KeyRole.DELETE, KeyRole.EMOJI, KeyRole.ENTER), roles)
+        icons.forEach { assertEquals("icon of ${(it.background as KeycapDrawable).newYearRole}", 0, it.imageAlpha) }
+        val mode = views(root).filterIsInstance<Button>().single { (it.background as? KeycapDrawable)?.showsPicture == true }
+        assertEquals(Color.TRANSPARENT, mode.currentTextColor)
+    }
+
+    @Test
+    fun `the garland is drawn once, not on every draw`() {
+        val root = build(Skins535.NIGHT)
+        val overlay = root.foreground as NewYearOverlay
+        val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        repeat(3) { root.draw(Canvas(bmp)) }
+        assertEquals(1, overlay.renders)
+    }
+
+    @Test
+    fun `a letter's snow stays above its legend`() {
+        val root = build(Skins535.RED_GOLD_SNOW)
+        root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)))
+        val letters = views(root).filter { v ->
+            val cap = v.background as? KeycapDrawable
+            cap?.newYearRole == KeyRole.LETTER && v !is ViewGroup
+        }
+        assertTrue("letters found", letters.size >= 26)
+        letters.forEach { v ->
+            val top = (v.background as KeycapDrawable).newYearLegendTop!!.invoke()
+            assertTrue("legend top $top inside the key of height ${v.height}", top > 0f && top < v.height * 0.75f)
+        }
+        // Every key its own drift.
+        val seeds = letters.map { (it.background as KeycapDrawable).newYearSeed!!.invoke() }
+        assertEquals(seeds.size, seeds.toSet().size)
+    }
+
+    @Test
+    fun `a badge never changes the key's own scaled icon`() {
+        // Keys taller than 100% draw their icons scaled (#386): a wrapper the badge must not paint through.
+        val root = build(Skins535.RED_GOLD, KeyboardStyle(entrance = false, showHints = false, heightPct = 130))
+        val icons = views(root).filterIsInstance<ImageButton>().filter { (it.background as? KeycapDrawable)?.showsPicture == true }
+        assertTrue("the icons are scaled", icons.isNotEmpty() && icons.all { it.drawable is ScaledIcon })
+        val before = icons.map { Triple(it.drawable, it.drawable.alpha, Rect(it.drawable.bounds)) }
+        repeat(2) { root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888))) }
+        icons.zip(before).forEach { (b, was) ->
+            val role = (b.background as KeycapDrawable).newYearRole
+            assertSame("$role keeps its icon", was.first, b.drawable)
+            assertEquals("$role icon stays hidden", 0, b.imageAlpha)
+            assertEquals("$role icon's alpha", was.second, b.drawable.alpha)
+            assertEquals("$role icon's bounds", was.third, b.drawable.bounds)
+        }
+    }
+
+    @Test
+    fun `mechanical keys and a rimmed shape keep the New Year look`() {
+        // The owner's phone: mechanical keys on, and a shape chosen after the skin (#535).
+        for (shape in listOf(KeyShape.TYPEWRITER, KeyShape.ROUND)) {
+            val worn = KeyboardStyle(entrance = false, showHints = false).withSkin(Skins535.RED_GOLD)
+                .withShape(shape).copy(mechanical = true)
+            val root = buildStyled(worn)
+            val caps = views(root).mapNotNull { it.background as? KeycapDrawable }
+            assertTrue("$shape: letters wear baubles", caps.count { it.newYearRole == KeyRole.LETTER } >= 26)
+            assertEquals("$shape: pictured keys", 5, caps.count { it.showsPicture })
+            val overlay = root.foreground as NewYearOverlay
+            root.draw(Canvas(Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)))
+            assertEquals("$shape: the garland is drawn", 1, overlay.renders)
+            // The gallery's cards and the panels' ABC key draw through the style's own keycap.
+            assertNotNull("$shape: a card's key", worn.keycap(worn.theme.letter, 3f).newYearRole)
+            // The options themselves stay, for the next skin.
+            assertTrue(worn.mechanical)
+            assertEquals(shape, worn.shape)
+        }
+    }
+
+    @Test
+    fun `other skins keep the user's mechanical keys`() {
+        val worn = KeyboardStyle().withSkin(Skins.byId("space_mission")!!).copy(mechanical = true)
+        assertSame(worn, worn.keysDrawn())
+    }
+
+    @Test
+    fun `other skins draw no New Year pictures`() {
+        val root = build(null)
+        assertNull(root.foreground)
+        assertTrue(views(root).none { (it.background as? KeycapDrawable)?.newYearRole != null })
+    }
+
+    /** The English letters drawn in [skin] (the plain keyboard for null), laid out. */
+    private fun build(skin: Skin?, plain: KeyboardStyle = KeyboardStyle(entrance = false, showHints = false)): ViewGroup =
+        buildStyled(if (skin == null) plain else plain.withSkin(skin))
+
+    /** The English letters drawn in [style], laid out. */
+    private fun buildStyled(style: KeyboardStyle): ViewGroup {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+        val keyboard = DynamicKeyboardView(activity) { }
+        keyboard.style = style
+        keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
+        keyboard.pauseLights()
+        idle()
+        return container
+    }
+
+    private fun views(root: View): List<View> =
+        listOf(root) + if (root is ViewGroup) (0 until root.childCount).flatMap { views(root.getChildAt(it)) } else emptyList()
+}

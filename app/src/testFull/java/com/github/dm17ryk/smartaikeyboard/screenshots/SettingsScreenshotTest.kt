@@ -232,6 +232,14 @@ enum class SettingsScreen(
     /** Keys & look's Skins (#494): the cards, Space mission worn, and its decorations and background switches. */
     KEYS_SKINS("keys_skins", SettingsPage.KEYS, atRes = R.string.skins_heading, style = KeyboardStyle().withSkin(Skins.byId("space_mission")!!)),
     /**
+     * Keys & look's Skins at the six New Year cards (#535), Red and gold baubles worn: each card's letters in the
+     * colors the keyboard gives its letter keys (red, blue, the night's scattered colors), not its punctuation's.
+     */
+    KEYS_SKINS_NEWYEAR(
+        "keys_skins_newyear", SettingsPage.KEYS, atRes = R.string.skin_newyear_red_gold,
+        style = KeyboardStyle().withSkin(Skins.byId("newyear_red_gold")!!),
+    ),
+    /**
      * Sound & vibration's Sound (#529): Follow the skin first, chosen, saying what the skin worn (Hazard lab)
      * plays, then every pack, the volume and the try-it row.
      */
@@ -393,9 +401,20 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val target = descendants(activity.window.decorView).filterIsInstance<TextView>()
                 .first { it.text == text || it.text == text.uppercase() }
             val page = scroll.getChildAt(0) as ViewGroup
-            // The step's section heading sits just above its title: it shows too.
-            val above = page.getChildAt((page.indexOfChild(target) - 1).coerceAtLeast(0))
-            scroll.scrollTo(0, above.top)
+            val index = page.indexOfChild(target)
+            if (index >= 0) {
+                // The step's section heading sits just above its title: it shows too.
+                val above = page.getChildAt((index - 1).coerceAtLeast(0))
+                scroll.scrollTo(0, above.top)
+            } else {
+                // A text inside a section (a card's name): its card at the top, with a little room above it.
+                val box = android.graphics.Rect()
+                target.getDrawingRect(box)
+                page.offsetDescendantRectToMyCoords(target, box)
+                val card = (target.parent as? android.view.View)?.height ?: 0
+                // A tenth of the screen above the card.
+                scroll.scrollTo(0, (box.bottom - card - scroll.height / 10).coerceAtLeast(0))
+            }
             idle()
         }
         capture(activity, case.image)
@@ -573,7 +592,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
             // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
-            val skins = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_SKINS, Device.PHONE, it) }
+            val skins = listOf(SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
             val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
             // My sounds (#542), its packs and sounds just cut: the phone, light, dark and Hebrew.
@@ -604,7 +624,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.MOVE_CARD,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND, SettingsScreen.HOME_CARDS,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU,
