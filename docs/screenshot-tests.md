@@ -88,6 +88,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings: Keys & look's lens mode settings, the lens's offset above the finger and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
+| Settings home with its announcement (the new key sounds, a Carved stone keys picture) and a "Did you know?" tip above the categories (#181), `settings/home_cards/`; every other Settings image has both cards closed | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |
 | Settings: first-run step "Help make Typegrain better" | phone, phone turned, small tablet, large tablet turned | light, dark, right to left |
 | Settings: "Send crash reports automatically" pointed out (its Turn it on) | phone | light, dark |
