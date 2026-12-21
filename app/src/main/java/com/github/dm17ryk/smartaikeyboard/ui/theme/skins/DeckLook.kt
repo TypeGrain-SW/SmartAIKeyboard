@@ -30,6 +30,8 @@ data class DeckLook(
     val stripFrame: DeckFrame? = null,
     /** A New Year skin's snowflakes and fir branches over the deck (#535); null for none. */
     val newYear: NewYearDecor? = null,
+    /** A key's light spilling over its neighbours, drawn over the keys (#609): a lit key in the dark. */
+    val spill: DeckSpill? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)
@@ -49,6 +51,29 @@ data class DeckLayer(
  * out over [radius] (a share of its longer side): a nebula's glow, a lamp, a screen's hot spot.
  */
 data class DeckGlow(val color: Int, val x: Float = 0.5f, val y: Float = 0.5f, val radius: Float = 0.6f)
+
+/**
+ * The light of [color] a lit key at [x], [y] (shares of the deck's width and height) spills over the keys
+ * round it (#609), as light in the dark does: drawn over the keys, legends and all, so its alpha is low
+ * enough for every legend under it to read. It is strongest just outside a [hole] round the key (a share of
+ * [radius]), which keeps the key's own face clear, and fades out over [radius] (a share of the deck's longer side).
+ */
+data class DeckSpill(val color: Int, val x: Float, val y: Float, val radius: Float, val hole: Float = 0.15f) {
+    /** How much of [color]'s alpha shows [d] from the middle (a share of [radius]): none in the hole, all just past it, none at the radius. */
+    fun share(d: Float): Float {
+        val peak = hole + RISE
+        return when {
+            d <= hole || d >= 1f -> 0f
+            d < peak -> (d - hole) / RISE
+            else -> { val t = 1f - (d - peak) / (1f - peak); t * t }
+        }
+    }
+
+    private companion object {
+        /** How far past the hole the light takes to come up full, a share of the radius. */
+        const val RISE = 0.1f
+    }
+}
 
 /** How a [DeckFrame] runs round the deck. */
 enum class FrameStyle {

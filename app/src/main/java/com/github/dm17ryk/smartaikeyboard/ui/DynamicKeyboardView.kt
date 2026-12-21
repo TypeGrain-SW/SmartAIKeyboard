@@ -48,6 +48,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckSpillDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
@@ -328,10 +329,15 @@ class DynamicKeyboardView(
      * Draws what the keys have behind them (background, case or the skin's deck) in [container] behind a panel
      * shown there in place of the keys, for the current style (#593): the emoji and clipboard panels let it through.
      */
-    fun drawBehindPanel(container: LinearLayout) = applyCase(container)
+    fun drawBehindPanel(container: LinearLayout) = applyCase(container, keys = false)
 
-    /** Draws the background, the case or the plain deck behind the keys and makes room for a case frame. */
-    private fun applyCase(container: LinearLayout) {
+    /**
+     * Draws the background, the case or the plain deck behind the keys and makes room for a case frame; over
+     * the [keys], a lit key's light spilling onto its neighbours (#609), which a panel in their place does not get.
+     */
+    private fun applyCase(container: LinearLayout, keys: Boolean = true) {
+        val spill = style.deck?.spill?.takeIf { keys && style.case == KeyboardCase.NONE && style.backdrop == Backdrop.NONE }
+        container.foreground = spill?.let { DeckSpillDrawable(it) }
         val base = basePadding.getOrPut(container) {
             intArrayOf(container.paddingLeft, container.paddingTop, container.paddingRight)
         }
