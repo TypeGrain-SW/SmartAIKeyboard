@@ -268,4 +268,60 @@ class CursorTextTest {
         assertEquals(0, capsModeBefore("word ", whole = false, reqModes = 0x4000))
         assertEquals(0x1000, capsModeBefore("", whole = false, reqModes = 0x1000))
     }
+
+    // #642: emoji between a sentence end and the cursor do not hide the sentence start.
+    private val sentenceTexts = listOf(
+        "abc. 😀 ", // . 😀
+        "abc!😀😀 ", // !😀😀, no space before
+        "abc? 👍🏽 ", // ? 👍🏽 (skin tone)
+        "abc. 👨‍👩‍👧 ", // . 👨‍👩‍👧 (ZWJ family)
+        "abc. ❤️ ", // . ❤️ (variation selector)
+        "abc. 🇺🇸 ", // . 🇺🇸 (flag)
+        "abc. 1️⃣ ", // . 1️⃣ (keycap)
+        "abc. 😀 👍 ", // emoji with a space between
+        "Привет. 😀 ",
+        "Что?! 👍🏽 ",
+        "Привет.😀😀 ",
+    )
+
+    @Test
+    fun `a sentence starts after an end mark followed by emoji`() {
+        for (text in sentenceTexts) {
+            assertEquals("\"$text\"", true, sentenceStartsAfter(text, whole = true))
+            assertEquals("\"$text\" caps", 0x4000, capsModeBefore(text, whole = true, reqModes = 0x4000))
+        }
+    }
+
+    @Test
+    fun `emoji with no end mark before them do not end a sentence`() {
+        for (text in listOf("abc 😀 ", "abc,😀 ", "Привет 👍🏽 ", "abc ❤️ ")) {
+            assertEquals("\"$text\"", false, sentenceStartsAfter(text, whole = true))
+            assertEquals("\"$text\" caps", 0, capsModeBefore(text, whole = true, reqModes = 0x4000))
+        }
+    }
+
+    @Test
+    fun `emoji alone at the field start or right at the cursor are no sentence start`() {
+        assertEquals(0, capsModeBefore("😀 ", whole = true, reqModes = 0x4000))
+        // No space after the emoji yet: a sentence starts only after a space.
+        assertEquals(0, capsModeBefore("abc. 😀", whole = true, reqModes = 0x4000))
+        // An abbreviation stays one, with emoji after it.
+        assertEquals(0, capsModeBefore("e.g. 😀 ", whole = true, reqModes = 0x4000))
+    }
+
+    @Test
+    fun `emoji after an end mark respect a switched-off auto caps`() {
+        assertEquals(0, capsModeBefore("abc. 😀 ", whole = true, reqModes = 0))
+        assertNull(capsModeBefore("abc. 😀 ", whole = false, reqModes = 0x4000)) // "x.abc." is an abbreviation
+        assertEquals(0x4000, capsModeBefore("x abc. 😀 ", whole = false, reqModes = 0x4000))
+    }
+
+    @Test
+    fun `the corrector reads a word after end mark and emoji at a sentence start`() {
+        for (text in sentenceTexts) {
+            assertEquals("\"$text\"", com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START,
+                AutocorrectSession.previousWordOf(text, atFieldStart = true))
+        }
+        assertNull(AutocorrectSession.previousWordOf("abc 😀 ", atFieldStart = true))
+    }
 }

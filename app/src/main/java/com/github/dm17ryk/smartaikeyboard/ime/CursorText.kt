@@ -337,6 +337,8 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
     if (reqModes and CAP_SENTENCES == 0) return if (i != j) mode or CAP_WORDS else mode
     // A sentence starts only after a space.
     if (i == j) return mode
+    // Back over emoji (and the spaces between them) to the end mark before them (#642).
+    j = skipEmojiBack(text, j)
     // Back over closing punctuation.
     while (j > 0 && isClosing(text[j - 1])) j--
     if (j == 0) return if (whole) mode else null
@@ -364,6 +366,38 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
  */
 internal fun sentenceStartsAfter(text: CharSequence, whole: Boolean): Boolean? =
     capsModeBefore(text, whole, CAP_SENTENCES)?.let { it and (CAP_SENTENCES or CAP_WORDS) != 0 }
+
+/**
+ * [end] moved back over the emoji before it and the spaces among and before them: a whole sequence
+ * counts as one (ZWJ joins, variation selectors, skin tones, keycaps, flags, tags). [end] itself when
+ * no emoji is there, so text with no emoji reads as before, and an emoji alone ends no sentence: what
+ * stands before them decides ([capsModeBefore]).
+ */
+private fun skipEmojiBack(text: CharSequence, end: Int): Int {
+    var k = end
+    var found = false
+    while (k > 0) {
+        val cp = Character.codePointBefore(text, k)
+        when {
+            isEmojiPart(cp) -> { found = true; k -= Character.charCount(cp) }
+            found && isKeycapBase(cp, text.getOrNull(k)) -> k--
+            found && (cp == ' '.code || cp == '\t'.code) -> k--
+            else -> break
+        }
+    }
+    return if (found) k else end
+}
+
+/** "1", "#" or "*" right before a variation selector or U+20E3: the base of a keycap emoji. */
+private fun isKeycapBase(cp: Int, next: Char?): Boolean =
+    (cp in '0'.code..'9'.code || cp == '#'.code || cp == '*'.code) && (next == '️' || next == '⃣')
+
+private fun isEmojiPart(cp: Int): Boolean = when {
+    cp == 0x200D || cp == 0xFE0F || cp == 0xFE0E || cp == 0x20E3 -> true // ZWJ, variation selectors, keycap
+    cp in 0xE0020..0xE007F -> true // tags (subdivision flags)
+    cp in 0x1F3FB..0x1F3FF -> true // skin tones
+    else -> cp > 0xFF && Character.getType(cp) == Character.OTHER_SYMBOL.toInt()
+}
 
 private fun isOpening(c: Char): Boolean =
     c == '"' || c == '\'' || Character.getType(c) == Character.START_PUNCTUATION.toInt()
