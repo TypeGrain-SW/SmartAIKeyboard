@@ -3,13 +3,11 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -29,6 +27,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * [emoji]: [text] is an emoji found for the code being typed (":rose", #42).
      * [replaces]: [text] takes the place of this emoticon or emoji right before the cursor (#288).
      * [atCursor]: [text] is a candidate for the word the cursor was put in, not for a typed word (#385).
+     * [fixes]: [text] takes the place of this word, the one before the last word typed (#495).
+     * [description]: what a screen reader says for the slot, when not its label.
      */
     data class Item(
         val text: String,
@@ -38,6 +38,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         val emoji: Boolean = false,
         val replaces: String? = null,
         val atCursor: Boolean = false,
+        val fixes: String? = null,
+        val description: String? = null,
     )
 
     var onPick: (Item) -> Unit = {}
@@ -60,23 +62,15 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     private var theme = Themes.GRAPHITE
     private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
     private var textScale = 1f
-    private val popup = SuggestionPopup(this)
+    private val popup = HoldPopup(this)
     internal val listShowing get() = popup.showing
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private var downX = 0f
-    private var downY = 0f
-    private var tracking = false
-    private var held = false
-    private val hold = Runnable {
-        if (tracking && popup.show(rankedItems, theme, textScale)) {
-            held = true
-            // End the ordinary slot tap. Its UP now belongs exclusively to the list.
-            val now = SystemClock.uptimeMillis()
-            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
-            super.dispatchTouchEvent(cancel)
-            cancel.recycle()
-        }
+    private val hold = HoldGesture(this, popup, { longPressMs }, ::openList, { super.dispatchTouchEvent(it) }) { x ->
+        rankedItems.isNotEmpty() && (emojiSlot.visibility != VISIBLE || x < emojiSlot.left || x >= emojiSlot.right)
     }
+
+    private fun openList() = popup.show(rankedItems.map { item ->
+        HoldPopup.Row(item.label, item.highlighted) { onPick(item) }
+    }, theme, textScale)
 
     // Expose the named action on each spoken word, without enabling a second long-press timer.
     private val listAction = object : AccessibilityDelegate() {
@@ -90,7 +84,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
-            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) popup.show(rankedItems, theme, textScale)
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) openList()
             else super.performAccessibilityAction(host, action, args)
     }
 
@@ -164,7 +158,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
 
     /** [items] are the physical slots. [ranked] starts with the first choice and can contain more words. */
     fun show(items: List<Item>, ranked: List<Item> = items) {
-        val words = ranked.filter { it.text.isNotEmpty() && !it.emoji && it.replaces == null }
+        val words = ranked.filter { it.text.isNotEmpty() && !it.emoji && it.replaces == null && it.fixes == null }
             .distinctBy { it.text }.take(MAX_ROWS)
         if (words != rankedItems) dismissList()
         lastItems = items
@@ -172,6 +166,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         slots.forEachIndexed { i, tv ->
             val item = items.getOrNull(i)
             tv.text = item?.label ?: ""
+            tv.contentDescription = item?.description
             val highlighted = item?.highlighted == true && item.label.isNotEmpty()
             tv.setTextColor(if (highlighted) accentText else text)
             tv.background = if (highlighted) android.graphics.drawable.InsetDrawable(
@@ -197,49 +192,9 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     /** Observe the whole words area, including gaps and vacant slots, but leave the emoji alone. */
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            removeCallbacks(hold)
-            held = false
-            downX = event.x
-            downY = event.y
-            tracking = rankedItems.isNotEmpty() &&
-                (emojiSlot.visibility != VISIBLE || downX < emojiSlot.left || downX >= emojiSlot.right)
-            if (tracking) postDelayed(hold, longPressMs.toLong())
-        }
-        if (held) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> popup.slide(event.rawX, event.rawY, release = false)
-                MotionEvent.ACTION_UP -> {
-                    held = false
-                    tracking = false
-                    popup.slide(event.rawX, event.rawY, release = true)
-                }
-                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                    held = false
-                    dismissList()
-                }
-            }
-            return true
-        }
-        val wasTracking = tracking
-        when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
-                removeCallbacks(hold)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                removeCallbacks(hold)
-                tracking = false
-            }
-        }
-        return super.dispatchTouchEvent(event) || wasTracking
-    }
+    override fun dispatchTouchEvent(event: MotionEvent) = hold.dispatch(event)
 
-    internal fun dismissList() {
-        removeCallbacks(hold)
-        tracking = false
-        popup.dismiss()
-    }
+    internal fun dismissList() = hold.dismiss()
 
     override fun onDetachedFromWindow() {
         dismissList()
@@ -258,4 +213,20 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         const val ACCENT = 0xFF4FC3F7.toInt()
         const val STATUS = 0xFF9E9E9E.toInt()
     }
+}
+
+/**
+ * The strip's label for a re-check offer (#495): the arrow goes from [earlier] to [fix]. The slot's text
+ * runs right to left when it starts with a right-to-left letter (the text view's default: first strong
+ * character), then [earlier] is on the right, and an arrow glyph is not mirrored: it must point left.
+ */
+fun recheckOfferLabel(earlier: String, fix: String): String {
+    val rtl = earlier.firstNotNullOfOrNull {
+        when (Character.getDirectionality(it)) {
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> false
+            else -> null
+        }
+    } ?: false
+    return "$earlier ${if (rtl) '←' else '→'} $fix"
 }

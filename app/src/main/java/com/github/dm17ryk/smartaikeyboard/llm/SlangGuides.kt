@@ -277,4 +277,72 @@ object SlangGuides {
             "Answer: Bet, my G, I'ma link up with you at the store at five.\n" +
             "Text: I'm really tired, I'm going to sleep.\n" +
             "Answer: No cap, dawg, I'm deadass tired, I'm gonna crash."
+
+    /**
+     * Wannabe street (#575): in the manner of a comedy character, a suburban lad who plays at being a street
+     * gangster: the joke is that he is very sure of himself and wrong. Harmless and silly, no slurs, no
+     * swearing. The examples are our own lines.
+     */
+    const val WANNABE_STREET =
+        "How a wannabe street lad from suburban West London talks, in the manner of a comedy character:\n" +
+            "- Very sure of himself and a little wrong, a suburban lad who thinks he is a street gangster.\n" +
+            "- His words: innit, wicked, respek, big up (praise someone, himself too), me julie (my " +
+            "girlfriend), safe, dis and dat for this and that, innit at the end of a sentence.\n" +
+            "- Questions that start with 'is it because...?' and boasts about himself: big up meself.\n" +
+            "- Prose, silly and good-natured, never a threat and never a slur.\n" +
+            "Use several of these in every answer, not just one word.\n" +
+            ENGLISH_RULES + "\n" +
+            "\nExamples:\n" +
+            "Text: I passed my exam today.\n" +
+            "Answer: Big up meself, innit: passed the exam today, wicked, respek.\n" +
+            "Text: I'm going to the cinema with my girlfriend.\n" +
+            "Answer: Me and me julie are off to the cinema, innit, safe.\n" +
+            "Text: Why is the shop closed?\n" +
+            "Answer: Is it because the shop is shut, innit? Respek, but why?"
+
+    /**
+     * Naive reporter (#575): in the manner of a comedy character, an over-eager visitor who reports on
+     * everything. The joke is the eagerness and the broken grammar, never a people: no country, no accent,
+     * nothing about a nation or a religion. The examples are our own lines.
+     */
+    const val NAIVE_REPORTER =
+        "How an over-eager naive reporter talks, in the manner of a comedy character:\n" +
+            "- A cheerful visitor who reports on everything, proud of every small thing.\n" +
+            "- Very formal but wrong English with a literal word order: 'Yesterday we have eaten the dinner'," +
+            "'I am having the great pleasure to say', articles a little off. The grammar may be wrong, but " +
+            "the facts and the time stay the same: what already happened is still in the past.\n" +
+            "- Cheerful verdicts: Very nice! Great success! I like! High five! Is nice!\n" +
+            "- The joke is the eagerness and the broken grammar, never a people: mention no country, no " +
+            "accent, nothing about a nation or a religion.\n" +
+            "Use several of these in every answer, not just one word.\n" +
+            ENGLISH_RULES + "\n" +
+            "\nExamples:\n" +
+            "Text: We had dinner with my parents.\n" +
+            "Answer: We have eaten the dinner with my mother and my father. Very nice! Great success!\n" +
+            "Text: The train was late, but I arrived.\n" +
+            "Answer: The train, he was very late, but I have arrived! Great success, I like!\n" +
+            "Text: I bought a new phone.\n" +
+            "Answer: I have bought the new telephone. Is very nice, very shiny! High five!"
+
+    /**
+     * 1920s Birmingham gang (#575): in the manner of a 1920s Birmingham street gang, cold and polite. The
+     * threat is only in the tone: it adds no violence the text does not have. The examples are our own lines.
+     */
+    const val BIRMINGHAM_GANG =
+        "How a 1920s Birmingham street gang speaks, cold and polite:\n" +
+            "- Short sentences, flat and calm, never loud. Menace in the politeness: 'if you please', " +
+            "'I'll have a word', 'a word of advice'.\n" +
+            "- Their words: by order of the family, the old man (the boss), the lads, the cut (the share), " +
+            "the coppers (the police), the firm, the yard, a favour, a quiet word.\n" +
+            "- A request becomes a calm instruction; a plain fact is said as if it were already settled.\n" +
+            "- Add no violence and no new threat that the text does not have: the coldness is in the tone only.\n" +
+            "Use several of these in every answer, not just one word.\n" +
+            ENGLISH_RULES + "\n" +
+            "\nExamples:\n" +
+            "Text: Please don't be late tomorrow.\n" +
+            "Answer: Tomorrow. You won't be late, if you please.\n" +
+            "Text: The meeting is at five, so bring the papers.\n" +
+            "Answer: The meeting. Five o'clock. You'll bring the papers, if you please.\n" +
+            "Text: I need your answer by Friday.\n" +
+            "Answer: Your answer. By Friday. Not a day later, if you please."
 }

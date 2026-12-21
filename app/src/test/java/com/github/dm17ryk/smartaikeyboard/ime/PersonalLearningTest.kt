@@ -551,6 +551,46 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `letters picked with the lens and kept teach nothing about where the finger lands`() {
+        // Enough taps for an offset of 'т' to be known; 'ы' is never touched by a finger.
+        repeat(20) {
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0.3f, 0f), null)))
+            learner.finish("ты")
+        }
+        val before = model.touchOffset('т')!!
+        assertNull("nothing learned yet for 'ы'", model.touchOffset('ы'))
+        // Lens mode (#401): every letter a pick on the key's centre.
+        repeat(20) {
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0f, 0f, picked = true), Touch(0f, 0f, picked = true))))
+            learner.finish("ты")
+        }
+        assertEquals(before, model.touchOffset('т'))
+        assertNull(model.touchOffset('ы'))
+    }
+
+    @Test
+    fun `a letter picked with the lens is scored as a touch on the key's centre`() {
+        val en = TestData.corrector("en")
+        fun suggestions(touch: Touch) = en.correct("thw", touches = listOf(touch, touch, touch)).suggestions.map { it.text to it.score }
+        assertEquals(suggestions(Touch(0f, 0f)), suggestions(Touch(0f, 0f, picked = true)))
+    }
+
+    @Test
+    fun `deferred touches follow each word's layout even when the same field changes layout`() {
+        repeat(20) {
+            model.largeKeys = false
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0.2f, 0f), null)))
+            model.largeKeys = true
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(-0.3f, 0f), null)))
+            learner.finish("ты ты")
+            assertTrue(model.largeKeys)
+        }
+        assertEquals(-0.3, model.touchOffset('т')!!.first, 0.001)
+        model.largeKeys = false
+        assertEquals(0.2, model.touchOffset('т')!!.first, 0.001)
+    }
+
+    @Test
     fun `a touch near the edge of a key makes its neighbour on that side cheaper`() {
         val en = TestData.corrector("en")
         fun scoreOfThe(dx: Float): Double = en.correct("thw", touches = listOf(null, null, Touch(dx, 0f)))
@@ -621,6 +661,25 @@ class PersonalLearningTest {
         assertEquals(1.0, loaded.keptOverCorrectionCount("привкт"), 0.0)
         assertEquals(0.2, loaded.touchOffset('т')!!.first, 0.001)
         assertNotEquals(1.0, loaded.confusionFactor('ы', 'в'))
+    }
+
+    @Test
+    fun `the large keys layout learns its own touches and keeps them apart when saved`() {
+        repeat(20) { model.learnTouch('т', Touch(0.2f, -0.1f)) }
+        val before = model.version
+        model.largeKeys = true
+        assertTrue("a result for the other layout's touches is not reused", model.version > before)
+        assertNull("nothing learned on the large keys yet", model.touchOffset('т'))
+        repeat(20) { model.learnTouch('т', Touch(-0.3f, 0.05f)) }
+        assertEquals(-0.3, model.touchOffset('т')!!.first, 0.001)
+
+        val text = StringBuilder().also { model.save(it) }.toString()
+        val loaded = PersonalModel.load("ru", text.reader().buffered())
+        assertEquals(0.2, loaded.touchOffset('т')!!.first, 0.001) // the standard layout by default
+        loaded.largeKeys = true
+        assertEquals(-0.3, loaded.touchOffset('т')!!.first, 0.001)
+        model.largeKeys = false
+        assertEquals(0.2, model.touchOffset('т')!!.first, 0.001)
     }
 
     @Test

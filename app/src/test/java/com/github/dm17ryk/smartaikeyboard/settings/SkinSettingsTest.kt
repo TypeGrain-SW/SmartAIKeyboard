@@ -3,10 +3,12 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.SpaceBarView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
@@ -21,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The Skins section of Keys & look (#494, #496 review): the switches for a skin's decorations and background
@@ -70,6 +73,40 @@ class SkinSettingsTest {
                 .single { it.childCount == KeyboardCase.entries.size }
             assertEquals(cases.getChildAt(KeyboardCase.NONE.ordinal).id, cases.checkedButtonId)
             assertEquals(KeyboardCase.NONE, StylePrefs.load(app).case)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-port")
+    fun `choosing a skin preserves the low vision preview, number row and saved sizes`() {
+        val before = KeyboardStyle(heightPct = 90, responsiveKeys = false, legendPct = 105)
+        onKeysPage(before) { root ->
+            fun previewRows(): List<Int> {
+                val space = descendants(root).filterIsInstance<SpaceBarView>().single()
+                val bottom = generateSequence(space.parent) { it.parent }.filterIsInstance<LinearLayout>().first()
+                val keyboard = bottom.parent as LinearLayout
+                return (0 until keyboard.indexOfChild(bottom)).map { (keyboard.getChildAt(it) as LinearLayout).childCount }
+            }
+            val lowVision = switchOrNull(root, app.getString(R.string.low_vision_switch))!!
+            val numbers = switchOrNull(root, app.getString(R.string.number_row_switch))!!
+            lowVision.performClick()
+            idle()
+            val label = app.getString(skin.name)
+            descendants(root).first { it.contentDescription == label && it.hasOnClickListeners() }.performClick()
+            idle()
+            assertTrue(lowVision.isChecked && !numbers.isChecked)
+            assertEquals(listOf(7, 7, 7, 7), previewRows())
+            numbers.performClick()
+            idle()
+            assertEquals(listOf(10, 7, 7, 7, 7), previewRows())
+            lowVision.performClick()
+            idle()
+            assertEquals(listOf(10, 10, 9, 9), previewRows())
+            val restored = StylePrefs.load(app)
+            assertTrue(restored.wears(skin))
+            assertEquals(before.heightPct, restored.heightPct)
+            assertEquals(before.responsiveKeys, restored.responsiveKeys)
+            assertEquals(before.legendPct, restored.legendPct)
         }
     }
 

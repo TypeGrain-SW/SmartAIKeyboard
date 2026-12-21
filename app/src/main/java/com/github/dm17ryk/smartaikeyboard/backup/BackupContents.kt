@@ -49,7 +49,7 @@ data class Leave(val why: String) : BackupPolicy
  * Every SharedPreferences file of the app is classified in [files], as SettingsReset classifies them
  * (BackupContentsTest checks both lists hold the same files, and SettingsResetTest checks those are all
  * the files the code opens). On disk, only the saved words ([WORDS_DIR]) and what was learned from
- * typing ([LEARNED_DIR]) go in. Never: the clipboard history (private copies), the background photo
+ * typing ([LEARNED_DIR]) go in. Never: the clipboard history (text and pictures), the background photo
  * (a personal picture, and large), crash reports, debug logs, the feedback outbox, downloaded models,
  * fonts and language packs (large, and downloaded again), caches. These follow the Android auto-backup
  * rules (backup_rules.xml), with one difference made on purpose: the words and what was learned, kept
@@ -77,8 +77,12 @@ object BackupContents {
             keys = (KeyboardStyle().toMap().keys - PHOTO_KEYS.keys).associateWith { STRING },
             stays = PHOTO_KEYS,
         ),
+        // The sound (#529) and, for backups made before it, the profile it replaced (read when no sound is stored).
         SoundPrefs.FILE to Include(
-            mapOf(SoundPrefs.KEY_PROFILE to STRING, SoundPrefs.KEY_VOLUME to INT, SoundPrefs.KEY_MUTE_SILENT to BOOLEAN),
+            mapOf(
+                SoundPrefs.KEY_PACK to STRING, SoundPrefs.KEY_PROFILE to STRING,
+                SoundPrefs.KEY_VOLUME to INT, SoundPrefs.KEY_MUTE_SILENT to BOOLEAN,
+            ),
         ),
         // The pinned tools and the version of their format, which go together (Tools.migrate).
         LlmKeyboardService.TOOL_PREFS to Include(
@@ -93,6 +97,7 @@ object BackupContents {
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
                 TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
+                TypingPrefs.KEY_TEXT_CHECK to STRING,
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PICK to BOOLEAN,
@@ -104,6 +109,8 @@ object BackupContents {
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,
                 TypingPrefs.KEY_CLIPBOARD_KEEP to STRING,
                 TypingPrefs.KEY_GROUP_TOOLS to BOOLEAN,
+                TypingPrefs.KEY_SEPARATE_REDO to BOOLEAN,
+                TypingPrefs.KEY_LENS_MODE to BOOLEAN,
             ),
             stays = mapOf(
                 TypingPrefs.KEY_INCOGNITO to "incognito is a mode of the moment: a restore neither starts nor ends it",

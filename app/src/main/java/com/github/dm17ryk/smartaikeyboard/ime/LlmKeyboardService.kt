@@ -23,12 +23,15 @@ import com.github.dm17ryk.smartaikeyboard.engine.EmojiSearch
 import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Phrases
+import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
+import com.github.dm17ryk.smartaikeyboard.ui.recheckOfferLabel
 import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EditPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
+import com.github.dm17ryk.smartaikeyboard.ui.HoldPopup
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
@@ -50,6 +53,7 @@ import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
+import com.github.dm17ryk.smartaikeyboard.settings.TextCheckMode
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -73,6 +77,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 
@@ -139,7 +144,6 @@ class LlmKeyboardService : InputMethodService() {
     private var artTool = Tool.PICTURE_ART
     /** The one-tap Fix errors and Punctuation tools (#289); made the first time one is used. */
     private var quickFix: QuickFixController? = null
-    private val toolPrefs by lazy { getSharedPreferences(TOOL_PREFS, MODE_PRIVATE) }
     private var pinnedTools = Tools.DEFAULT_PINNED
     /** One-handed mode (#30): narrower keys at one side, with the strip of its buttons at the other. */
     private val oneHand by lazy {
@@ -168,7 +172,13 @@ class LlmKeyboardService : InputMethodService() {
         get() = currentInputConnection?.let { EditTrackingConnection(it, keyTiming, cursorText, expected, ::beforeEdit, ::pasteText) }
 
     /** The text the editor's Paste puts in, when known; see [pastedText]. */
-    private fun pasteText(): String? = pastedText(clipboard?.primaryClip)
+    private fun pasteText(): String? = pastedText(primaryClip())
+
+    private fun primaryClip() = try {
+        clipboard?.primaryClip
+    } catch (e: RuntimeException) {
+        null // not the active keyboard (SecurityException), or a clip too big to pass over
+    }
 
     /** The field's own undo history (#367), for the toolbar's Undo and Redo; see [EditHistory]. */
     private val history = EditHistory()
@@ -407,7 +417,7 @@ class LlmKeyboardService : InputMethodService() {
         super.onCreate()
         languages = KeyboardLanguage.all(this)
         val sysLang = resources.configuration.locales[0].language
-        currentLangIndex = languages.indexOfFirst { it.label.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
+        currentLangIndex = languages.indexOfFirst { it.id.equals(sysLang, true) }.let { if (it >= 0) it else 0 }
         dyn = DynamicKeyboardView(this) { ev -> timedKey(ev) }
         // The long-press option picked most comes first (#120), counted only where the field may learn.
         dyn.longPressOrder = PickedFirstOrder(
@@ -518,6 +528,7 @@ class LlmKeyboardService : InputMethodService() {
         getSharedPreferences(NeverSuggest.FILE, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(neverSuggestListener)
         MainThreadWatch.update(false)
         watchClipboard(false)
+        releaseLensSpeech()
         try {
             // The framework ends the open field here (#400): onFinishInputView and onFinishInput learn
             // from its last text and queue the saves, so the workers and panels must still be alive.
@@ -534,6 +545,7 @@ class LlmKeyboardService : InputMethodService() {
             correctors.shutdown() // the saves queued so far are still written
             stylePanel?.destroy()
             quickFix?.destroy()
+            textCheck?.destroy()
             translatePanel?.destroy()
             artPanel?.destroy()
         }
@@ -643,6 +655,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onWindowHidden() {
         strip?.dismissList()
+        toolbar?.dismissMenu()
         windowShown = false // the next show opens the keyboard again, with its entrance
         cursorWord = null
         session.reset() // the word being typed stays as typed and joins the journal
@@ -656,6 +669,7 @@ class LlmKeyboardService : InputMethodService() {
         closeStyle() // and stops a running style
         stylePanel?.keyboardHidden() // a hot phone also unloads the model (#148)
         quickFix?.keyboardHidden() // a running fix stops too (#289)
+        textCheck?.keyboardHidden() // and the text check with its chip (#126)
         closeTranslate()
         translatePanel?.keyboardHidden()
         closeTools()
@@ -666,15 +680,19 @@ class LlmKeyboardService : InputMethodService() {
         artPanel?.keyboardHidden() // a hot phone also unloads the model (#148)
         toolbar?.collapse()
         dyn.pauseLights()
+        releaseLensSpeech() // made again when the keyboard shows (#401)
         MainThreadWatch.update(false)
         watchClipboard(false)
         mainHandler.removeCallbacks(clipExpiry) // onStartInputView checks again when it comes back
+        toolbar?.offerPictureCopy(null)
+        pictureOfferAt = null
         mainHandler.removeCallbacks(keysCheck)
         super.onWindowHidden()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        toolbar?.offerPictureCopy(null)
         // Text from password fields never goes to the model, so the panel closes when the field becomes
         // a password too, even on a restart of the same field. Fields that ask for no learning keep the
         // tools (#303): they run on the phone, and nothing is learned or kept there.
@@ -682,15 +700,16 @@ class LlmKeyboardService : InputMethodService() {
         aiAllowed = !noAi
         if (!restarting) { closeEmoji(); closeTools(); closeClipboard(); closeEdit(); closeArt(); toolbar?.collapse(); deviceStateDue = true }
         if (!restarting || noAi) { closeStyle(); closeTranslate(); quickFix?.fieldChanged() }
+        // What the text check found was found in the field as it was (#126).
+        textCheck?.fieldChanged()
         // Draw me reads the field and may ask the model: it closes too, and its request is cancelled.
         if (noAi && artTool == Tool.DRAW_ME) closeArt()
         // An art panel left open by a restart into a private field remembers nothing from now on.
         if (restarting && !rememberAllowed(info)) artPanel?.stopRemembering()
         toolbar?.setAiVisible(!noAi)
         toolbar?.setGrouped(typingPrefs.groupTools)
+        toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
-        toolbar?.setSwitchedOn(switchedOnTools())
-        if (toolsOpen) refreshToolsPanel()
         // The settings screen may have changed the look since the keys were built, and with the
         // System mode the phone's dark mode may have switched (#46).
         val saved = StylePrefs.loadShown(this)
@@ -709,7 +728,8 @@ class LlmKeyboardService : InputMethodService() {
         val handChanged = oneHand.reload()
         // And the Currency key (#41): a 123 page left open shows the sign it was built with until rebuilt.
         val currencyChanged = newMode == Mode.NUM && builtCurrencySign != currencySign()
-        if (saved != dyn.style || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
+        // The keyboard keeps the style as its keys are drawn (a New Year skin's own keys, #535): compared as such.
+        if (!saved.drawnAs(dyn.style) || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
             currencyChanged
         ) {
             applyStyle(saved)
@@ -718,6 +738,10 @@ class LlmKeyboardService : InputMethodService() {
             mode = newMode
             rerender()
         }
+        // After the style: lens mode (#401) and its speech as stored, and the Lens tool showing it.
+        applyLensMode()
+        toolbar?.setSwitchedOn(switchedOnTools())
+        if (toolsOpen) refreshToolsPanel()
         // The pressed-key color may follow the app being typed in (#48); its icon is read only then.
         dyn.appColor = if (saved.lighting.usesAppColor) appIconColors.of(info?.packageName) else null
         // Holding Space and sliding up or down moves between lines only where there are lines (#402).
@@ -795,6 +819,8 @@ class LlmKeyboardService : InputMethodService() {
     private val clipboard: ClipboardManager? by lazy { getSystemService(ClipboardManager::class.java) }
     /** The text the clipboard chip pastes; null when the chip is hidden. */
     private var clipText: CharSequence? = null
+    private var clipPicture: ClipImage? = null
+    private var pictureOfferAt: Long? = null
     /** The key of the copy on the chip (its history key, or before Android 8 [clipSeenKey]); null when hidden. */
     private var clipKey: String? = null
     /** [clipKey] when it is the copy's history key ([ClipHistory.eventKey], Android 8 and later), else null. */
@@ -836,12 +862,10 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun refreshClipChip(copied: Boolean = false) {
         mainHandler.removeCallbacks(clipExpiry)
-        val clip = try {
-            clipboard?.primaryClip
-        } catch (e: RuntimeException) {
-            null // not the active keyboard (SecurityException), or a clip too big to pass over
-        }
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+        val clip = primaryClip()
+        val primary = PrimaryCopy.read(clip)
+        val text = primary.text
+        val picture = primary.picture?.takeUnless { it.authority == ClipPictures.authority(this) }
         pruneClipStore() // also when the clipboard is empty
         val now = System.currentTimeMillis()
         val desc = clip?.description
@@ -849,16 +873,21 @@ class LlmKeyboardService : InputMethodService() {
         val clipTime = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc?.timestamp else null
         // Before Android 8 the chip times a copy from when the keyboard first saw it (now, for a copy
         // just reported), told apart in memory only by its length and first characters; never saved.
-        val seenKey = if (clipTime == null) text?.let { "${it.length}:${it.subSequence(0, minOf(it.length, ClipChip.SCAN_CHARS))}" } else null
+        val seenKey = if (clipTime == null) {
+            text?.let { "${it.length}:${it.subSequence(0, minOf(it.length, ClipChip.SCAN_CHARS))}" }
+                ?: picture?.let { "picture:${it.hashCode()}" }
+        } else null
         if (seenKey != null && (copied || seenKey != clipSeenKey)) { clipSeenKey = seenKey; clipSeenAt = now }
         val copiedAt = clipTime ?: clipSeenAt
         // EXTRA_IS_SENSITIVE (Android 13): set by password managers and code generators. In password
         // and private fields the chip is masked too, since copies from older apps carry no such mark.
-        val sensitive = desc?.extras?.getBoolean(EXTRA_IS_SENSITIVE) == true ||
+        val sensitive = primary.sensitive ||
             currentInputEditorInfo?.let { !FieldPrivacy.of(it).remembers } == true
         // The history (#22) keeps every copy it sees, fresh or not, but never a sensitive one; see
         // ClipHistory.action for phones without clip times.
-        val eventKey = if (clipTime != null) text?.let { ClipHistory.eventKey(clipTime, it.length) } else null
+        val eventKey = if (clipTime != null && (text != null || picture != null)) {
+            ClipHistory.eventKey(clipTime, text?.length ?: -1)
+        } else null
         if (text != null) recordClip(text, copiedAt, eventKey, copied, sensitive)
         val key = eventKey ?: seenKey
         val historyOn = typingPrefs.clipboardHistory
@@ -872,14 +901,29 @@ class LlmKeyboardService : InputMethodService() {
         // the user deletes or clears its card, and it never offers a copy too long to have one (#405).
         // A pasted copy goes too.
         val window = ClipChip.window(historyOn, typingPrefs.clipboardKeep.ms)
-        val offered = ClipChip.isFresh(copiedAt, now, window) && ClipChip.offered(key, dismissedKey, copied) &&
-            ClipChip.fits(historyOn, text?.length ?: 0)
-        val label = if (offered) ClipChip.label(text, sensitive) else null
+        val offered = ClipChip.isFresh(copiedAt, now, window) && ClipChip.offered(key, dismissedKey, copied)
+        val label = if (offered && ClipChip.fits(historyOn, text?.length ?: 0)) ClipChip.label(text, sensitive) else null
+        val allowed = historyOn && !sensitive &&
+            Incognito.keepCopy(copiedAt, typingPrefs.incognito, typingPrefs.incognitoEndedAt)
+        pictureOfferAt = copiedAt.takeIf { picture != null && allowed && offered }
+        if (picture != null && historyOn && (clipTime != null || copied)) {
+            val keep = allowed && ClipChip.isFresh(copiedAt, now, typingPrefs.clipboardKeep.ms)
+            ClipStore.capture(this, picture, copiedAt, keep) { image ->
+                if (destroyed) return@capture
+                DebugLog.event("image_clip", "width" to image.width, "height" to image.height, "bytes" to image.bytes)
+                pruneClipStore()
+                if (clipOpen) refreshClipPanel()
+                // The clipboard may have changed, the chip dismissed or the keyboard closed mid-read.
+                if (pictureOfferAt == image.copiedAt) refreshClipChip()
+            }
+        }
+        clipPicture = pictureOfferAt?.let { at -> ClipStore.items(this).firstOrNull { it.image?.copiedAt == at }?.image }
         clipText = text.takeIf { label != null }
-        clipKey = key.takeIf { label != null }
-        clipEventKey = eventKey.takeIf { label != null }
-        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null)
-        if (label != null) mainHandler.postDelayed(clipExpiry, window - (now - copiedAt))
+        val shown = label != null || clipPicture != null
+        clipKey = key.takeIf { shown }
+        clipEventKey = eventKey.takeIf { shown }
+        toolbar?.showClip(label, if (label != null && text != null) ClipChip.describe(text, sensitive) else null, clipPicture)
+        if (shown) mainHandler.postDelayed(clipExpiry, window - (now - copiedAt))
     }
 
     /**
@@ -901,6 +945,8 @@ class LlmKeyboardService : InputMethodService() {
         // Never the pre-Android 8 key: it holds text. With the history off nothing is saved (#22).
         if (typingPrefs.clipboardHistory) clipEventKey?.let { ClipStore.dismiss(this, it) }
         clipText = null
+        clipPicture = null
+        pictureOfferAt = null
         clipKey = null
         clipEventKey = null
         mainHandler.removeCallbacks(clipExpiry)
@@ -911,12 +957,16 @@ class LlmKeyboardService : InputMethodService() {
     private fun pasteClip() {
         refreshClipChip() // the copy may have changed or expired since the chip was drawn
         val text = clipText ?: return
+        pasteToolbarText(text)
+        DebugLog.event("clip_paste", "chars" to text.length)
+    }
+
+    private fun pasteToolbarText(text: CharSequence) {
         val ic = connection ?: return
         session.reset()
         ic.commitText(text, 1)
         hideClipChip()
         lastSpaceAt = 0L
-        DebugLog.event("clip_paste", "chars" to text.length)
         updateAutoCaps()
         emojiInserted() // a pasted emoji offers its text form (#288)
     }
@@ -1132,7 +1182,7 @@ class LlmKeyboardService : InputMethodService() {
             style.theme, style.deck?.stripFrame, style.longPressMs,
             textScale = style.legendPct / 100f * KeyboardSize.legendScale(style),
         )
-        toolbar?.applyTheme(style.theme)
+        toolbar?.applyTheme(style.theme, style.longPressMs, style.legendPct / 100f * KeyboardSize.legendScale(style))
         emojiPanel?.applyTheme(style.theme, style)
         stylePanel?.applyTheme(style.theme, style)
         translatePanel?.applyTheme(style.theme, style)
@@ -1145,6 +1195,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        cancelLens()
         cursorText.fieldStarted()
         emojiJustInserted = false
         justSwapped = false
@@ -1213,7 +1264,62 @@ class LlmKeyboardService : InputMethodService() {
         Incognito.rememberAllowed(privateField = !FieldPrivacy.of(info).remembers, incognito = typingPrefs.incognito)
 
     /** The switch tools that are on, for the toolbar and the tools panel to highlight. */
-    private fun switchedOnTools(): Set<Tool> = if (typingPrefs.incognito) setOf(Tool.INCOGNITO) else emptySet()
+    private fun switchedOnTools(): Set<Tool> = Tools.switchedOn(typingPrefs.incognito, typingPrefs.lensMode)
+
+    /**
+     * The Lens tool (#401): switches lens mode, and says so on the tools panel or in a short toast. The keys
+     * take it at the next touch; nothing is built again.
+     */
+    private fun switchLens() {
+        val on = LensTool.toggle(this)
+        applyLensMode()
+        toolbar?.setSwitchedOn(switchedOnTools())
+        val note = getString(if (on) R.string.lens_tool_on else R.string.lens_tool_off)
+        if (toolsOpen) {
+            toolsPanel?.showNote(note)
+            refreshToolsPanel()
+        } else {
+            Toast.makeText(this, note, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Lens mode (#401) and its speech as stored, given to the keys; speech is let go when it is off. */
+    private fun applyLensMode() {
+        val on = typingPrefs.lensMode
+        dyn.lensMode = on
+        if (!on) dyn.closeLens()
+        val speaks = on && dyn.style.lensSpeech
+        if (speaks) {
+            dyn.lensVoice = lensSpeech ?: LensSpeech(
+                this,
+                language = { currentLangCode() },
+                // Never in a password or private field, nor with no field known.
+                allowed = { currentInputEditorInfo?.let { FieldPrivacy.of(it).remembers } == true },
+            ).also { lensSpeech = it }
+        } else {
+            dyn.lensVoice = null
+            releaseLensSpeech()
+        }
+    }
+
+    /**
+     * The field changed (#401): a finger down in lens mode types nothing when it lifts, its touch is ignored
+     * to its end, and nothing waiting to be said is said (the new field may be a password field).
+     */
+    private fun cancelLens() {
+        if (::dyn.isInitialized) dyn.closeLens()
+        lensSpeech?.stop()
+    }
+
+    /** Lets go of the lens's speech engine (#401): the keyboard hides or speech is off. */
+    private fun releaseLensSpeech() {
+        lensSpeech?.shutdown()
+        lensSpeech = null
+        if (::dyn.isInitialized) dyn.lensVoice = null
+    }
+
+    /** What says the lens's focus aloud (#401), made when lens mode and its speech are on. */
+    private var lensSpeech: LensSpeech? = null
 
     /** The Incognito tool (#36): switches incognito, and says so on the tools panel or in a short toast. */
     private fun switchIncognito() {
@@ -1243,6 +1349,7 @@ class LlmKeyboardService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         strip?.dismissList()
+        toolbar?.dismissMenu()
         if (finishingInput) { takeFieldSnapshot(); logFieldText("finish") }
         super.onFinishInputView(finishingInput)
     }
@@ -1295,6 +1402,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        cancelLens()
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
@@ -1316,6 +1424,7 @@ class LlmKeyboardService : InputMethodService() {
      * once it has started, as the state Undo goes back to.
      */
     private fun startHistory(info: EditorInfo?, restarting: Boolean) {
+        toolbar?.dismissMenu()
         historyAllowed = info != null && FieldPrivacy.of(info).aiTools
         if (restarting && historyAllowed) history.fieldReplaced() else history.clear()
         historyBehind = false
@@ -1422,9 +1531,88 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event("undo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
 
+    /** Read only on demand. Password fields never supply a word or selection to the popup. */
+    private fun editingActions(): List<HoldPopup.Row> {
+        val ic = connection ?: return emptyList()
+        val field = if (historyAllowed) readField(ic) else null
+        val correction = session.correctionToTakeBack?.takeIf {
+            field != null && field == correctionField && session.correctionToken === boundCorrection && !composingNotOurs
+        }
+        val clip = primaryClip()
+        val paste = clip != null && (0 until clip.itemCount).any {
+            val item = clip.getItemAt(it)
+            !item.text.isNullOrEmpty() || item.uri != null || item.intent != null
+        }
+        // With the separate Redo button on, Redo already has its own key and is not repeated here.
+        val redo = historyAllowed && history.canRedo && !typingPrefs.separateRedo
+        val menu = UndoMenu(field, redo, paste, correction != null)
+        return menu.items.map { item ->
+            val title = getString(item.label)
+            val label = if (item == UndoItem.UNDO_FIX && correction != null) {
+                val (committed, original) = correction
+                "$title  ${committed.trim()} → ${original.trim()}"
+            } else title
+            HoldPopup.Row(label, icon = item.icon) { chooseEdit(menu, item) }
+        }
+    }
+
+    private fun chooseEdit(menu: UndoMenu, item: UndoItem) {
+        DebugLog.event("undo_menu", "item" to item.name.lowercase())
+        // Check for a changed field on the raw connection first: the `connection` getter marks the history
+        // for an edit, which must not happen when the choice is dropped.
+        val field = menu.field
+        if (field != null && field != readField(currentInputConnection ?: return)) return
+        val ic = connection ?: return
+        when (item) {
+            UndoItem.REDO -> redoEdit()
+            // A stale correction must never fall through to undoing an unrelated edit.
+            UndoItem.UNDO_FIX -> historyTap { takeBackCorrection(it, fromMenu = true) ?: "none" }
+            UndoItem.SELECT_ALL -> editAction(EditAction.SELECT_ALL)
+            UndoItem.COPY -> editAction(EditAction.COPY)
+            UndoItem.CUT -> editAction(EditAction.CUT)
+            UndoItem.PASTE -> {
+                // A dismissed or expired chip does not mean the system clipboard is empty.
+                val clip = primaryClip() ?: return
+                val text = if (clip.itemCount == 1) clip.getItemAt(0).text else null
+                if (!text.isNullOrEmpty()) pasteToolbarText(text) else editAction(EditAction.PASTE)
+            }
+            UndoItem.TRANSLATE -> useTool(Tool.TRANSLATE)
+            UndoItem.REWRITE -> useTool(Tool.STYLE)
+            UndoItem.SELECT_WORD, UndoItem.CASE -> {
+                val range = menu.target ?: return
+                if (field == null || composingNotOurs) return
+                val start = range.first
+                val end = range.last + 1
+                ic.beginBatchEdit()
+                try {
+                    ic.finishComposingText()
+                    session.reset()
+                    lastSpaceAt = 0L
+                    if (!menu.selected && !ic.setSelection(start, end)) return
+                    if (item == UndoItem.CASE && selected(ic, field.text, start, end)) {
+                        val replacement = menu.nextCase()
+                        if (ic.commitText(replacement, 1)) {
+                            if (menu.selected) {
+                                ic.setSelection(start, start + replacement.length)
+                            } else {
+                                // Keep the cursor where it was inside the word (ß -> SS can change the length).
+                                val cursor = start + (field.selStart - start).coerceIn(0, replacement.length)
+                                ic.setSelection(cursor, cursor)
+                            }
+                        }
+                    }
+                } finally {
+                    ic.endBatchEdit()
+                }
+            }
+        }
+    }
+
+    private fun redoEdit() = historyTap { ic -> stepTo(ic, history.redo()) }
+
     /** The toolbar's Redo: puts back what Undo took back. */
     private fun redoTap() {
-        val what = historyTap { ic -> stepTo(ic, history.redo()) } ?: return
+        val what = redoEdit() ?: return
         DebugLog.event("redo_tap", "what" to what, "undo" to history.undoSteps, "redo" to history.redoSteps)
     }
 
@@ -1477,7 +1665,7 @@ class LlmKeyboardService : InputMethodService() {
      * is read back before Redo and the learning count on it. Null when there is no correction to take
      * back here: the tap is then an ordinary undo.
      */
-    private fun takeBackCorrection(ic: InputConnection): String? {
+    private fun takeBackCorrection(ic: InputConnection, fromMenu: Boolean = false): String? {
         val (committed, original) = session.correctionToTakeBack ?: return null
         // Only where it was made: the field just as the correction left it ([bindCorrection]). A tap
         // whose report is still to come may have put the cursor after the same word elsewhere.
@@ -1498,7 +1686,7 @@ class LlmKeyboardService : InputMethodService() {
         sessionEdit(ic) {
             // The text to replace, named outright; see [stepTo]. An editor that refuses gets nothing written.
             named = ic.setComposingRegion(start, end)
-            if (named) taken = session.undoCorrection()
+            if (named) taken = session.undoCorrection(logWords = !fromMenu)
             if (!taken) ic.finishComposingText()
         }
         if (!named) {
@@ -1579,6 +1767,8 @@ class LlmKeyboardService : InputMethodService() {
         // have cleared the field: the next key reads the field first if the read due has not run.
         // Marked once the report is handled: the edits it makes itself (the word being typed kept as it
         // is) are not read for.
+        // The text check's findings are of the text that went when the app cleared the field.
+        if (newSelStart == 0 && newSelEnd == 0) textCheck?.cursorAtStart()
         val stepEnds = historyAllowed && (newSelStart != newSelEnd || movedByOthers || maybeCleared(newSelStart, newSelEnd))
         handlingReport = true
         try {
@@ -1642,7 +1832,9 @@ class LlmKeyboardService : InputMethodService() {
         // Or the emoticon or emoji offered for a swap (#288): the offer follows the text before the cursor.
         // And the word the cursor was put in or next to gets its candidates (#385).
         val cursorWordChanged = !composing && noteCursorWord(userMoved, newSelStart, newSelEnd)
-        if (!composing && (swapOffer != null || cursorWordChanged)) showSuggestions("")
+        // The fix offered for the word before the last one ends with the move (#495).
+        val recheckEnded = recheckShown && session.recheckOffered == null
+        if (!composing && (swapOffer != null || cursorWordChanged || recheckEnded)) showSuggestions("")
     }
 
     /**
@@ -1752,8 +1944,17 @@ class LlmKeyboardService : InputMethodService() {
             t.setAiVisible(aiAllowed)
             t.onHide = { requestHideSelf(0) }
             t.onPasteClip = { pasteClip() }
+            t.onPastePicture = {
+                val shown = clipPicture
+                refreshClipChip()
+                if (shown != null && shown == clipPicture) pastePicture(shown)
+            }
+            t.onOpenClipboard = { openClipboard() }
             t.onEmoji = { e -> addEmojiAfterWord(e) }
             t.onNotice = { quickFix?.tapNotice() }
+            t.onCheck = { textCheck?.tapChip() }
+            t.setSeparateRedo(typingPrefs.separateRedo)
+            t.editingActions = ::editingActions
             t.onUndo = { undoTap() }
             t.onRedo = { redoTap() }
             t.feedback = { v -> tapFeedback(v) }
@@ -1764,6 +1965,7 @@ class LlmKeyboardService : InputMethodService() {
         updateUndoButtons()
         // The old toolbar showed a one-tap tool's progress or notice: that tool stops with it.
         quickFix?.fieldChanged()
+        textCheck?.fieldChanged() // and the text check's chip (#126)
         // A new input view starts with its keys; the old panel belonged to the old view.
         emojiPanel?.dismiss()
         emojiPanel = null
@@ -1824,7 +2026,10 @@ class LlmKeyboardService : InputMethodService() {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
                 val lang = languages[currentLangIndex]
-                val spec = KeyboardLoader.load(this, lang.resId)
+                val standard = KeyboardLoader.load(this, lang.resId)
+                // The large keys layout (#387) when it is on and fits; the corrector follows its keys.
+                val spec = letterSpec(standard)
+                useLetterKeys(currentLangCode(), standard, spec)
                 dyn.langLabel = lang.name.ifBlank { lang.label.ifBlank { ".." } }
 
                 // В буквенном режиме: нижний левый — "123", слева в последней строке — обычный Shift
@@ -1853,7 +2058,7 @@ class LlmKeyboardService : InputMethodService() {
                 // Always the comma and period keys: where they are when turned off on the letters (#119).
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
             Mode.SYM -> {
                 val spec = KeyboardLoader.load(this, R.xml.symbols)
@@ -1865,10 +2070,18 @@ class LlmKeyboardService : InputMethodService() {
                 dyn.leftEdgeToggle = SpecialKey.MODE_NUM
                 dyn.symbolPage = true
 
-                dyn.buildInto(container, spec)
+                dyn.buildInto(container, spec, activeLetterRows())
             }
-            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout))
+            Mode.PAD -> dyn.buildPadInto(container, KeyboardLoader.load(this, (padKind ?: PadKind.NUMBER).layout), activeLetterRows())
         }
+    }
+
+    /** Resolve the letters at the current width even when the field opens directly on a pad. */
+    private fun activeLetterRows(): Int {
+        // Only large keys with digits can exceed the standard page height. A wide window may still fall back.
+        if (!dyn.style.largeKeysLayout || !dyn.style.largeNumberRow) return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        val lang = languages.getOrNull(currentLangIndex) ?: return KeyboardSize.LETTER_PAGE_KEY_ROWS
+        return letterSpec(KeyboardLoader.load(this, lang.resId)).rows.size
     }
 
     /**
@@ -1964,7 +2177,8 @@ class LlmKeyboardService : InputMethodService() {
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
-            DebugLog.event("key", *keyLogFields(ev, mode.name, row, hidesKey(ev)).toTypedArray())
+            val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
+            DebugLog.event("key", *fields.toTypedArray())
         }
         // A key that types or deletes ends the offer of a just-inserted emoji or a just-made swap (#288).
         val edits = ev.special == null || ev.special in EDIT_KEYS
@@ -2015,7 +2229,7 @@ class LlmKeyboardService : InputMethodService() {
                 if (mode == Mode.ALPHA && !languageNoted && isWordPart(out)) { languageNoted = true; rememberLanguage() }
                 sessionEdit(ic) {
                     dropLostWord(ic)
-                    if (isWordPart(out)) session.onLetter(out, ev.touch) else session.onSeparator(out)
+                    if (isWordPart(out)) session.onLetter(out, ev.touch, ev.autoCapital) else session.onSeparator(out)
                 }
             }
         }
@@ -2024,6 +2238,69 @@ class LlmKeyboardService : InputMethodService() {
         // Nor are the candidates for the word the cursor was put in, which any key ends (#385).
         if ((edits || cursorWordShown) && session.currentWord.isEmpty()) showSuggestions("")
         if (ev.special != SpecialKey.SHIFT) keyTiming.measure(KeyTiming.Phase.DRAW) { updateAutoCaps() }
+        if (edits) checkAfterKey(ev)
+    }
+
+    // ------------------------------------------------------------------ the text check (#126)
+
+    /** The spelling and punctuation check; made at the first key that edits. */
+    private var textCheck: TextCheckController? = null
+
+    /**
+     * A key typed or deleted text: the text check runs after it, soon when it ended a sentence or a
+     * few words, else after a pause. Only a timer is set here: nothing is read or checked per key.
+     */
+    private fun checkAfterKey(ev: DynamicKeyboardView.KeyEvent) {
+        val key = when (ev.special) {
+            SpecialKey.SPACE -> TextCheckController.Key.WORD_END
+            SpecialKey.ENTER -> TextCheckController.Key.SENTENCE_END
+            null -> if (ev.text?.lastOrNull()?.let { it in SENTENCE_ENDS } == true) TextCheckController.Key.SENTENCE_END else TextCheckController.Key.TYPED
+            else -> TextCheckController.Key.TYPED
+        }
+        val check = textCheck ?: TextCheckController(this, TextCheckHost(), ::rulePack).also { textCheck = it }
+        check.keyHandled(key)
+    }
+
+    /** The text check's rules for [lang] (#126): the rules of every language with the language's own. Runs on the check's thread. */
+    private fun rulePack(lang: String): RulePack =
+        assets.open(RulePack.COMMON).bufferedReader(Charsets.UTF_8).let { RulePack.load(it, BuiltInLanguages.source(assets, lang)) }
+
+    private inner class TextCheckHost : TextCheckController.Host {
+        private val shared = StyleHost()
+        override val inputConnection get() = connection // marks the tracked cursor stale (#188)
+        override val selStart get() = this@LlmKeyboardService.selStart
+        override val selEnd get() = this@LlmKeyboardService.selEnd
+
+        /** The setting is on, and the field is one typed with correction (not a password, address or number). */
+        override fun checkAllowed(): Boolean {
+            val info = currentInputEditorInfo ?: return false
+            return typingPrefs.textCheck == TextCheckMode.SUGGEST && allowsCorrection(info) && !translateTyping && !styleSearching
+        }
+
+        override fun language() = currentLangCode()
+
+        /** As Shift does (updateAutoCaps): the user's setting, and a field that starts sentences with a capital. */
+        override fun capitals(): Boolean {
+            val info = currentInputEditorInfo ?: return false
+            if (!dyn.style.autoCaps) return false
+            val modes = info.inputType and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+            return (modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 || (modes == 0 && allowsCorrection(info))
+        }
+
+        override fun composingNotOurs() = this@LlmKeyboardService.composingNotOurs
+
+        override fun finishWord() = shared.finishWord()
+
+        override fun showChip(text: String?, description: String?) {
+            toolbar?.showCheck(text, description)
+        }
+
+        override fun openList(rows: List<HoldPopup.Row>): Boolean = toolbar?.openCheckList(rows) == true
+
+        override fun dismissList() {
+            toolbar?.dismissCheckList()
+        }
     }
 
     /**
@@ -2090,9 +2367,9 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun applyStartLanguage(info: EditorInfo): Boolean {
         val code = appLanguages.startLanguage(
-            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.code },
+            typingPrefs.startLanguage, typingPrefs.fixedLanguage, info.packageName, languages.map { it.id },
         ) ?: return false
-        val index = languages.indexOfFirst { it.code == code }
+        val index = languages.indexOfFirst { it.id == code }
         if (index < 0 || index == currentLangIndex) return false
         session.reset()
         currentLangIndex = index
@@ -2102,9 +2379,9 @@ class LlmKeyboardService : InputMethodService() {
 
     // ------------------------------------------------------------------ автокоррекция
 
-    /** Language code of the active letter layout ("en", "ru", "he"), from the layout's label. */
+    /** Language id of the active letter layout ("en", "ru", "he"; [KeyboardLanguage.id]). */
     private fun currentLangCode(): String =
-        languages.getOrNull(currentLangIndex)?.label?.lowercase().orEmpty()
+        languages.getOrNull(currentLangIndex)?.id.orEmpty()
 
     private fun currentCorrector(): Corrector? = correctors.get(currentLangCode())
 
@@ -2165,17 +2442,31 @@ class LlmKeyboardService : InputMethodService() {
 
     private fun requestCorrector() {
         val lang = languages.getOrNull(currentLangIndex) ?: return
-        val spec = KeyboardLoader.load(this, lang.resId)
-        val letterRows = spec.rows.drop(1).map { row -> row.keys.map { it.label } } // row 0 = digits
+        val standard = KeyboardLoader.load(this, lang.resId)
         val code = currentLangCode()
         // A word in another alphabet is not picked up into this one (#245).
-        session.script = ScriptNormalizer.mainScript(letterRows.flatten())
-        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
-        correctors.request(code, letterRows, shiftKey = spec.cased)
-        // Where letter keys sit, for the word-free fields of the debug log (#336).
-        logLayout = runCatching { WordFree.Layout(letterRows, spec.cased) }.getOrNull()
+        session.script = ScriptNormalizer.mainScript(standard.letterRows.flatMap { row -> row.keys.map { it.label } })
+        useLetterKeys(code, standard, letterSpec(standard))
         // So the main thread never reads the files.
         suggestionWorker.executeOrDrop { emojiHintsFor(code); phrasesFor(code) }
+    }
+
+    /** The letter page as drawn from its layout file's [standard] page ([DynamicKeyboardView.letterPage], #387). */
+    private fun letterSpec(standard: KeyboardSpec): KeyboardSpec = dyn.letterPage(standard)
+
+    /**
+     * Tells the corrector of [code] where the letter keys of [shown] are: the standard page's or the
+     * large keys layout's (#387), measured against [standard]'s keys, its rows as far apart as they are
+     * drawn. It only moves the keys of a loaded corrector, so it is cheap on every build of the page.
+     */
+    private fun useLetterKeys(code: String, standard: KeyboardSpec, shown: KeyboardSpec) {
+        val letterRows = shown.letterRows.map { row -> row.keys.map { it.label } }
+        val across = if (shown.largeKeys) standard.letterRows.maxOf { it.keys.size } else null
+        // Key positions follow the page as drawn: without Shift where letters have no case (#297).
+        val keys = CorrectorRepository.Keys(letterRows, shown.cased, across, dyn.rowStretch(shown))
+        correctors.request(code, keys)
+        // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
+        logLayout = runCatching { WordFree.Layout(letterRows, keys.geometry()) }.getOrNull()
     }
 
     // ------------------------------------------------------------------ phrase suggestions (#140)
@@ -2437,7 +2728,10 @@ class LlmKeyboardService : InputMethodService() {
         val atCursor = cursorWord?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
         // Candidates already shown for it stay in view while they are worked out again.
         val keepCursorWord = atCursor != null && cursorWordWasShown
-        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord)))
+        // A fix for the word before the last one (#495), right after that word is finished.
+        val recheck = session.recheckOffered?.takeIf { word.isEmpty() && offer == null && !panelOpen && !emojiOpen && !clipOpen && !artOpen }
+        recheckShown = false
+        toolbar?.setTyping(!(panelOpen || !session.correctionEnabled || (word.isEmpty() && offer == null && !keepCursorWord && recheck == null)))
         val corrector = if (session.correctionEnabled) currentCorrector() else null
         s.showEmoji(null)
         toolbar?.showEmoji(if (word.isEmpty()) emojiAfterSpace() else null)
@@ -2451,6 +2745,7 @@ class LlmKeyboardService : InputMethodService() {
                 loggedStrip = null
             }
             atCursor != null && corrector != null -> showCursorWord(atCursor, corrector, generation)
+            recheck != null -> renderRecheckOffer(recheck.first, recheck.second)
             corrector == null || word.isEmpty() -> { s.show(emptyList()); loggedStrip = null }
             else -> {
                 // Read the editor on the main thread.
@@ -2458,21 +2753,60 @@ class LlmKeyboardService : InputMethodService() {
                 val wordsBefore = wordsBeforeTyped(word)
                 // The same touches Space will use, so the middle suggestion is what Space commits.
                 val touches = session.currentTouches()
+                val autoCapital = session.autoCapital
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches)
+                    val result = corrector.correct(checked, context, touches, autoCapital)
                     val emoji = emojiFor(lang, word)
-                    // Never a phrase with one of the user's Never suggest words (#45).
-                    val phrase = wordsBefore?.let { phrasesFor(lang).complete(it, word) }?.takeUnless(corrector.blocked::hits)
+                    // The user's own phrases first (those with a Never suggest word already left out, so a
+                    // shipped one can stand in), then the shipped list; never a phrase with one of the
+                    // user's Never suggest words (#45).
+                    val phrase = wordsBefore?.let { Phrases.complete(listOf(corrector.learnedPhrases(), phrasesFor(lang)), it, word) }
+                        ?.takeUnless(corrector.blocked::hits)
                     mainHandler.post {
                         if (suggestionGeneration.get() == generation) renderSuggestions(word, result, emoji, phrase)
                     }
                 }
             }
         }
+    }
+
+    /** The strip shows the fix offered for the word before the last one ([AutocorrectSession.recheckOffered]). */
+    private var recheckShown = false
+
+    /**
+     * The fix offered for [earlier], the word before the last one (#495): [fix] in the middle slot, shown
+     * as the change it makes; a tap puts it in ([pickRecheck]). The session logged the offer.
+     */
+    private fun renderRecheckOffer(earlier: String, fix: String) {
+        val empty = SuggestionStripView.Item("", "")
+        val item = SuggestionStripView.Item(
+            fix, label = recheckOfferLabel(earlier, fix), fixes = earlier,
+            description = getString(R.string.recheck_offer_description, earlier, fix),
+        )
+        strip?.showEmoji(null)
+        strip?.show(listOf(empty, item, empty))
+        suggestionsWord = ""
+        recheckShown = true
+        loggedStrip = null
+    }
+
+    /** The fix offered for the word before the last one was tapped: it takes that word's place (#495). */
+    private fun pickRecheck() {
+        val ic = connection ?: return
+        lastSpaceAt = 0L
+        // Read live: text selected since the last selection report would be replaced by the fix too, so the
+        // cursor has moved and the offer is gone (the session checks it again, for its own callers).
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            session.onCursorMoved()
+            showSuggestions(session.currentWord)
+            return
+        }
+        sessionEdit(ic) { session.takeRecheckOffer() }
+        showSuggestions(session.currentWord)
     }
 
     /**
@@ -2647,6 +2981,7 @@ class LlmKeyboardService : InputMethodService() {
         if (suggestionsWord != typed) return
         if (item.atCursor) return pickAtCursor(item)
         if (item.replaces != null) return pickSwap(item)
+        if (item.fixes != null) return pickRecheck()
         if (item.emoji) {
             // The emoji takes the code's place, colon included; it counts as used, like a tap in the panel.
             val ic = connection ?: return
@@ -2714,6 +3049,7 @@ class LlmKeyboardService : InputMethodService() {
         (panel.parent as? android.view.ViewGroup)?.removeView(panel)
         dyn.finishEntrance() // the keys leave now: no snaps or switch plate left behind the panel
         container.removeAllViews()
+        dyn.drawBehindPanel(container) // the current skin's deck, which the emoji and clipboard panels show (#593)
         val fallback = (EMOJI_PANEL_DP * resources.displayMetrics.density).toInt()
         panelAreaPx = if (height > 0) height else fallback
         artTallerApplied = false
@@ -2862,19 +3198,13 @@ class LlmKeyboardService : InputMethodService() {
         toolsPanel?.setTools(tools, pinnedTools, switchedOnTools(), pinsLeftOut().toSet())
     }
 
-    /**
-     * The pinned tools as saved. Once per install, a bar still saved as the defaults before #289 is
-     * moved to the new defaults; a bar the user picked stays ([Tools.migrate]).
-     */
-    private fun savedPins(): List<Tool> {
-        if (toolPrefs.getInt(KEY_PINS_VERSION, 0) < Tools.PINS_VERSION) {
-            val migrated = Tools.migrate(toolPrefs.getString(KEY_PINNED, null))
-            toolPrefs.edit().putString(KEY_PINNED, migrated).putInt(KEY_PINS_VERSION, Tools.PINS_VERSION).apply()
-        }
-        return Tools.parse(toolPrefs.getString(KEY_PINNED, null))
-    }
+    /** The pinned tools as saved, shared with Settings' Toolbar buttons page (#24): see [PinnedTools.load]. */
+    private fun savedPins(): List<Tool> = PinnedTools.load(this)
 
-    /** Restore defaults (#61) may have reset the pinned tools since the toolbar was built. */
+    /**
+     * Restore defaults (#61), or Settings' Toolbar buttons page (#24), may have changed the pinned tools
+     * since the toolbar was built.
+     */
     private fun reloadPinnedTools() {
         val saved = savedPins()
         if (saved == pinnedTools) return
@@ -2893,7 +3223,7 @@ class LlmKeyboardService : InputMethodService() {
             return
         }
         pinnedTools = next
-        toolPrefs.edit().putString(KEY_PINNED, Tools.format(next)).apply()
+        PinnedTools.save(this, next)
         toolbar?.setPinned(next)
         val title = tool.title(this)
         val note = when {
@@ -2910,12 +3240,12 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * A tool from the bar or the tools panel. A second tap on an open panel's button closes it. The
-     * tool row closes too (#160), except for a switch (Incognito): the row stays, so its new state shows.
-     * A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
+     * tool row closes too (#160), except for a switch (Incognito, Lens): the row stays, so its new state
+     * shows. A one-tap tool (#289) keeps the row while it runs, so a second tap on it stops it.
      */
     private fun useTool(tool: Tool) {
         CrashState.lastTool = tool.name // for a crash dump (#241)
-        if (tool != Tool.INCOGNITO && !tool.oneTap) toolbar?.collapse()
+        if (tool !in Tools.SWITCHES && !tool.oneTap) toolbar?.collapse()
         // One event name per tool: the test guide (#223) counts names only, so each tool needs its own.
         DebugLog.event("tool_${tool.name.lowercase()}")
         when (tool) {
@@ -2939,6 +3269,7 @@ class LlmKeyboardService : InputMethodService() {
             Tool.PICTURE_ART -> if (artOpen && artTool == Tool.PICTURE_ART) dismissArt() else pickPicture()
             Tool.DRAW_ME -> if (artOpen && artTool == Tool.DRAW_ME) closeArt() else drawMe()
             Tool.INCOGNITO -> switchIncognito()
+            Tool.LENS -> switchLens()
             Tool.FIX_ERRORS, Tool.PUNCTUATION -> quickFix(tool)
         }
     }
@@ -3136,16 +3467,22 @@ class LlmKeyboardService : InputMethodService() {
             p.onPin = { item ->
                 val now = System.currentTimeMillis()
                 // The state the card goes to, not a flip, so making the change again gives the same result.
-                changeClips { ClipHistory.setPin(it, item.text, !item.pinned, now) }
+                changeClips { ClipHistory.setPin(it, item, !item.pinned, now) }
             }
             p.onDelete = { item ->
-                changeClips { ClipHistory.delete(it, item.text) }
-                dismissClipChip(item.text)
+                changeClips { ClipHistory.delete(it, item) }
+                if (item.image == null) dismissClipChip(item.text)
+                else if (clipPicture == item.image) hideClipChip()
+                toolbar?.offerPictureCopy(null)
             }
             p.onClear = {
-                val pinned = ClipStore.items(this).filter { it.pinned }.map { it.text }.toSet()
-                changeClips { ClipHistory.clear(it) }
-                clipText?.toString()?.takeIf { it !in pinned }?.let { dismissClipChip(it) }
+                ClipStore.clear(this)
+                pruneClipStore()
+                refreshClipPanel()
+                val pinned = ClipStore.items(this)
+                if (clipPicture != null && pinned.none { it.image == clipPicture }) hideClipChip()
+                clipText?.toString()?.takeIf { text -> pinned.none { it.text == text } }?.let { dismissClipChip(it) }
+                toolbar?.offerPictureCopy(null)
                 p.showNote("Cleared. Pinned cards stay.")
             }
             p.onAbc = { closeClipboard() }
@@ -3205,6 +3542,7 @@ class LlmKeyboardService : InputMethodService() {
      * chip's copy the chip goes, as after a paste from the chip (#405); the card stays.
      */
     private fun pasteFromHistory(item: ClipItem) {
+        item.image?.let { return pastePicture(it) }
         val ic = connection ?: return
         ic.finishComposingText()
         session.reset()
@@ -3214,6 +3552,26 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.event("clip_history_paste", "chars" to item.text.length, "pinned" to item.pinned)
         updateAutoCaps()
         emojiInserted() // a pasted emoji offers its text form (#288)
+    }
+
+    private fun pastePicture(image: ClipImage) {
+        val info = currentInputEditorInfo ?: return
+        val ic = connection ?: return
+        toolbar?.offerPictureCopy(null)
+        if (ClipPictures.commit(this, image, info, ic)) {
+            expected.unknown()
+            cursorText.unknownEdit()
+            session.reset()
+            lastSpaceAt = 0L
+            if (clipPicture == image) hideClipChip()
+            updateAutoCaps()
+        } else {
+            toolbar?.offerPictureCopy {
+                if (!ClipPictures.copy(this, image)) {
+                    Toast.makeText(this, R.string.clip_picture_copy_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ editing panel (#28)
@@ -3304,7 +3662,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         styleOpen = true
         markActive()
-        panel.open(languages.map { it.label })
+        panel.open(languages.map { it.id })
         showSuggestions(session.currentWord)
     }
 
@@ -3350,6 +3708,7 @@ class LlmKeyboardService : InputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
             val menu = when {
+                toolbar?.menuShowing == true -> BackCloses.UNDO_MENU
                 strip?.listShowing == true -> BackCloses.SUGGESTIONS
                 (styleOpen || styleSearching) && stylePanel?.canGoBack == true -> BackCloses.STYLE_MENU
                 artOpen && artPanel?.canGoBack == true -> BackCloses.ART_MENU
@@ -3369,6 +3728,7 @@ class LlmKeyboardService : InputMethodService() {
         if (keyCode == KeyEvent.KEYCODE_BACK && menu != null) {
             backCloses = null
             if (!event.isCanceled) when (menu) {
+                BackCloses.UNDO_MENU -> toolbar?.dismissMenu()
                 BackCloses.SUGGESTIONS -> strip?.dismissList()
                 BackCloses.STYLE_MENU -> stylePanel?.back()
                 BackCloses.ART_MENU -> artPanel?.back()
@@ -3379,7 +3739,7 @@ class LlmKeyboardService : InputMethodService() {
     }
 
     /** What the Back key's up closes, after its down was taken. */
-    private enum class BackCloses { SUGGESTIONS, STYLE_MENU, ART_MENU }
+    private enum class BackCloses { UNDO_MENU, SUGGESTIONS, STYLE_MENU, ART_MENU }
 
     private inner class StyleHost : StylePanelController.Host {
         override val inputConnection get() = connection
@@ -3440,7 +3800,7 @@ class LlmKeyboardService : InputMethodService() {
         showInPlaceOfKeys(panel.view)
         translateOpen = true
         markActive()
-        panel.open(languages.map { it.label })
+        panel.open(languages.map { it.id })
         showSuggestions(session.currentWord)
     }
 
@@ -3561,6 +3921,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun deleteBefore(count: Int) { connection?.deleteSurroundingText(count, 0) }
         override fun textBefore(count: Int): CharSequence? = connection?.getTextBeforeCursor(count, 0)
         override fun textAfter(count: Int): CharSequence? = connection?.getTextAfterCursor(count, 0)
+        override fun hasSelection(): Boolean = !connection?.getSelectedText(0).isNullOrEmpty()
         /**
          * Marks the word as the composing region where it is, like AOSP LatinIME, so it is not
          * deleted and typed again; deletes and composes only when the cursor position is not known
@@ -3619,8 +3980,6 @@ class LlmKeyboardService : InputMethodService() {
 
     companion object {
         private const val TAG = "LlmKeyboardService"
-        /** ClipDescription.EXTRA_IS_SENSITIVE, by value: the constant itself needs Android 13. */
-        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         /** A key handled this slowly holds up the next touch noticeably (debug mode logs it). */
         private const val SLOW_KEY_MS = 50L
         /** How long after a show the keys are checked (#286): past the entrance and the time it may take to start. */
@@ -3641,6 +4000,8 @@ class LlmKeyboardService : InputMethodService() {
         /** The direction of an emoticon swap (#288), as the debug log names it. */
         private const val TO_EMOJI = "to_emoji"
         private const val TO_TEXT = "to_text"
+        /** A key that types one of these ends a sentence: the text check runs soon after it (#126). */
+        private const val SENTENCE_ENDS = ".!?…"
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,
@@ -3673,14 +4034,23 @@ class LlmKeyboardService : InputMethodService() {
          * plain tap of the space bar, letter-key widths from the bar's centre, #304) and `hold` (ms):
          * what the typing simulator (#98) is fitted to. [row]: a letter key's row (#336), or null.
          * [hidden]: the user has Never suggest words (#45, [hidesKey]): `k` is a star, and no row.
+         * [large] and [stretched] mark geometry the simulator cannot fit. Standard keys stay unmarked.
          */
-        fun keyLogFields(ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false): List<Pair<String, Any?>> {
+        fun keyLogFields(
+            ev: DynamicKeyboardView.KeyEvent, mode: String, row: String?, hidden: Boolean = false,
+            large: Boolean = false, stretched: Boolean = false,
+        ): List<Pair<String, Any?>> {
             val touch = ev.touch
             val hold = ev.holdMs
             val landed = if (touch == null || hold == null) emptyList()
             else listOf("dx" to touch.dx.toDouble(), "dy" to touch.dy.toDouble(), "hold" to hold)
-            if (hidden) return listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
-            return listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            val fields = if (hidden) listOf("k" to HIDDEN_KEY, DumpScrubber.KEY_CLASS_FIELD to hiddenKeyClass(ev), "mode" to mode) + landed
+            else listOf("k" to (ev.text ?: ev.special?.name), "mode" to mode) + landed + listOfNotNull(row?.let { "row" to it })
+            return when {
+                large -> fields + ("large" to true)
+                stretched -> fields + ("stretched" to true)
+                else -> fields
+            }
         }
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */

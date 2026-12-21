@@ -11,6 +11,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
+import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
@@ -39,6 +43,21 @@ fun backgroundPage(host: SettingsHost): PageContent {
 internal class BackdropGallery(private val host: SettingsHost) {
     private val ctx = host.activity
     private val typing = TypingPrefs(ctx)
+    private val languages by lazy { KeyboardLanguage.all(ctx) }
+    private val appLanguages by lazy { AppLanguages.of(ctx) }
+    private val keysAcross = mutableMapOf<Int, Int>()
+
+    /** A photo can be positioned without an editor. Use the keyboard's opening language for a new app. */
+    private fun largeKeysAcross(): Int {
+        val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.map { it.id })
+            ?: ctx.resources.configuration.locales[0].language
+        val language = languages.firstOrNull { it.id == code } ?: languages.first()
+        return keysAcross.getOrPut(language.resId) {
+            val standard = KeyboardLoader.load(ctx, language.resId)
+            LargeKeysLayout.keysAcross(LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = true))
+        }
+    }
+
     private val plain = ctx.column()
     private val materials = ctx.column()
     private val moods = ctx.column()
@@ -235,7 +254,9 @@ internal class BackdropGallery(private val host: SettingsHost) {
         val ownNav = ViewCompat.getRootWindowInsets(ctx.window.decorView)
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         // One-handed mode (#30) narrows the keys, and the background behind them, to one side.
-        return KeyboardSize.backdropAspect(s, window, dm.density, ownNav, typing.oneHanded)
+        return if (s.largeKeysLayout && s.largeNumberRow) {
+            KeyboardSize.backdropAspect(s, window, dm.density, ownNav, typing.oneHanded, largeKeysAcross())
+        } else KeyboardSize.backdropAspect(s, window, dm.density, ownNav, typing.oneHanded)
     }
 
     /**

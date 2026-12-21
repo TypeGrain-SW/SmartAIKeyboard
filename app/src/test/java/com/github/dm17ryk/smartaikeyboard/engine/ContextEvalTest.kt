@@ -74,7 +74,15 @@ class ContextEvalTest {
                 .map(::spacedTokens).filter { it.first.size >= 2 }
             val rnd = Random(SEED)
             val extra = IntArray(4); val instead = IntArray(4); val glued = IntArray(4) // fixed/n with ctx, fixed/n without
+            // #499, drawn apart so the figures above stay as they were: a space for a letter with one
+            // more slip in a piece (fixed, wrong, n with context; the same without), and two words
+            // of a sentence, one of them with a slip, glued together (harm).
+            val slipRnd = Random(SEED + 1)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val insteadSlip = IntArray(6); val slipGlued = IntArray(4)
             val wrongExamples = ArrayList<String>()
+            val slipExamples = ArrayList<String>()
+            val slipGluedExamples = ArrayList<String>()
             for ((words, spaced) in sentences) {
                 for (i in 0 until words.size - 1) { // false merges
                     // The keyboard only merges words that stand between spaces: never "can" + "t" in "can't".
@@ -86,6 +94,17 @@ class ContextEvalTest {
                     }
                     glued[3]++
                     if (corrector.tryMerge(words[i], words[i + 1]) != null) glued[2]++
+                    // The same pair with a slip in its longer word, which the dictionary then lacks.
+                    val second = words[i + 1].length >= words[i].length
+                    val word = if (second) words[i + 1] else words[i]
+                    val slipped = Typos.typo(word, Typos.pickOp(slipRnd, Typos.IN_WORD_WEIGHTS), geometry, letters, slipRnd)
+                    if (slipped == null || slipped.isEmpty() || corrector.isKnown(slipped)) continue
+                    val (a, b) = if (second) words[i] to slipped else slipped to words[i + 1]
+                    slipGlued[1]++; slipGlued[3]++
+                    corrector.tryMerge(a, b, previous)?.let {
+                        slipGlued[0]++; if (slipGluedExamples.size < 200) slipGluedExamples += "$previous [$a $b] -> $it"
+                    }
+                    if (corrector.tryMerge(a, b) != null) slipGlued[2]++
                 }
                 val positions = words.indices.filter { words[it].length >= 4 && TestData.lexicon(lang).contains(words[it]) }
                 if (positions.isEmpty()) continue
@@ -97,16 +116,105 @@ class ContextEvalTest {
                 val holes = (1 until w.length - 1).filter { w[it] in nearSpace }
                 if (holes.isNotEmpty()) {
                     val h = holes[rnd.nextInt(holes.size)]
-                    tally(instead, corrector, w.substring(0, h), w.substring(h + 1), previous, w)
+                    val left = w.substring(0, h)
+                    val right = w.substring(h + 1)
+                    tally(instead, corrector, left, right, previous, w)
+                    // One more slip in the longer piece (#499).
+                    val inLeft = left.length >= right.length
+                    val slipped = Typos.typo(if (inLeft) left else right, Typos.pickOp(slipRnd, Typos.IN_WORD_WEIGHTS), geometry, letters, slipRnd)
+                    if (slipped != null && slipped.isNotEmpty()) {
+                        val (a, b) = if (inLeft) slipped to right else left to slipped
+                        insteadSlip[2]++
+                        when (val merged = corrector.tryMerge(a, b, previous)) {
+                            w -> insteadSlip[0]++
+                            null -> {}
+                            else -> { insteadSlip[1]++; if (slipExamples.size < 200) slipExamples += "$previous [$a $b] -> $merged ($w)" }
+                        }
+                        insteadSlip[5]++
+                        when (corrector.tryMerge(a, b)) { w -> insteadSlip[3]++; null -> {}; else -> insteadSlip[4]++ }
+                    }
                 }
             }
             fun pct(a: IntArray, k: Int) = 100.0 * a[k] / maxOf(1, a[k + 1])
+            fun pct3(a: IntArray, k: Int, n: Int) = 100.0 * a[k] / maxOf(1, a[n])
             println("===== $lang accidental spaces")
             println("extra space joined back:      %5.1f%% with context, %5.1f%% without (n=%d)".format(pct(extra, 0), pct(extra, 2), extra[1]))
             println("space instead of letter:      %5.1f%% with context, %5.1f%% without (n=%d)".format(pct(instead, 0), pct(instead, 2), instead[1]))
+            println("space for letter + one slip:  %5.1f%% with context (wrong %4.1f%%), %5.1f%% without (wrong %4.1f%%) (n=%d)".format(
+                pct3(insteadSlip, 0, 2), pct3(insteadSlip, 1, 2), pct3(insteadSlip, 3, 5), pct3(insteadSlip, 4, 5), insteadSlip[2]))
             println("real word pairs glued (harm): %5.2f%% with context, %5.2f%% without (n=%d)".format(pct(glued, 0), pct(glued, 2), glued[1]))
+            println("pairs with a slip glued (harm): %5.2f%% with context, %5.2f%% without (n=%d)".format(pct(slipGlued, 0), pct(slipGlued, 2), slipGlued[1]))
             println("  glued: " + wrongExamples.shuffled(Random(1)).take(15))
+            println("  slip pairs glued: " + slipGluedExamples.shuffled(Random(1)).take(15))
+            println("  slip merges wrong: " + slipExamples.shuffled(Random(1)).take(15))
             assertTrue("$lang: glued ${pct(glued, 0)}", pct(glued, 0) <= MAX_GLUED_PCT)
+        }
+    }
+
+    /**
+     * A dictionary word split in two once the next word is finished ([Corrector.splitBack], #190).
+     * Harm: every dictionary word of the sentences, followed by the next word after a space, read
+     * with the word before it and the word after it: split, it was typed right and broken. Fixed:
+     * two words of a sentence that make a dictionary word together ("а" + "так" = "атак"), typed
+     * glued, with the words on both sides: split back into the very two words. The figures with
+     * margins below and above [Corrector.Config.splitBackMargin] show how the margin was chosen.
+     */
+    @Test
+    fun splitByNextWord() {
+        val margins = listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0)
+        for (lang in listOf("en", "ru", "he")) {
+            val corrector = TestData.corrector(lang)
+            val lexicon = TestData.lexicon(lang)
+            val margin = Corrector.Config().splitBackMargin
+            val sentences = File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)
+                .map(::spacedTokens).filter { it.first.size >= 2 }
+            var checked = 0
+            val harmLeads = ArrayList<Pair<Double, String>>()
+            var glued = 0
+            val fixLeads = ArrayList<Double>()
+            var wrongSplits = 0
+            val missedExamples = ArrayList<String>()
+            val fixedExamples = ArrayList<String>()
+            for ((words, spaced) in sentences) {
+                for (i in 0 until words.size - 1) {
+                    if (!spaced[i + 1]) continue // the next word comes after a space, as the keyboard requires
+                    val previous = previousOf(words, i)
+                    val word = words[i]
+                    if (lexicon.contains(word)) {
+                        checked++
+                        corrector.splitBack(word, previous, words[i + 1])?.let { s ->
+                            harmLeads += s.lead to "$previous [$word] ${words[i + 1]} -> ${s.split}"
+                        }
+                    }
+                    // Two words of the sentence typed glued, when that makes a dictionary word.
+                    if (i + 2 >= words.size || !spaced[i + 2]) continue
+                    val joined = word + words[i + 1]
+                    if (!lexicon.contains(joined)) continue
+                    glued++
+                    val s = corrector.splitBack(joined, previous, words[i + 2])
+                    when {
+                        s == null -> fixLeads += Double.NEGATIVE_INFINITY
+                        s.split == "$word ${words[i + 1]}" -> fixLeads += s.lead
+                        else -> { fixLeads += Double.NEGATIVE_INFINITY; if (s.made) wrongSplits++ }
+                    }
+                    if ((s?.made != true) && missedExamples.size < 200) missedExamples += "$previous [$joined] ${words[i + 2]} (${s?.lead})"
+                    if (s?.made == true && fixedExamples.size < 200) fixedExamples += "$previous [$joined] ${words[i + 2]} -> ${s.split} (%.1f)".format(s.lead)
+                }
+            }
+            val harm = harmLeads.count { it.first > margin }
+            val fixed = fixLeads.count { it > margin }
+            println("===== $lang split by the next word (#190), margin %.1f".format(margin))
+            println("SPLIT BY NEXT WORD %s: words typed right split %d of %d (%.3f%%); glued word pairs split back %d of %d (%.1f%%), split wrong %d".format(
+                lang, harm, checked, 100.0 * harm / maxOf(1, checked), fixed, glued, 100.0 * fixed / maxOf(1, glued), wrongSplits))
+            for (m in margins) {
+                println("  margin %4.1f: typed right split %4d, glued pairs split back %4d of %d".format(
+                    m, harmLeads.count { it.first > m }, fixLeads.count { it > m }, glued))
+            }
+            println("  highest leads of words typed right: " + harmLeads.sortedByDescending { it.first }.take(25)
+                .map { "%.1f %s".format(it.first, it.second) })
+            println("  glued pairs kept: " + missedExamples.shuffled(Random(1)).take(15))
+            println("  glued pairs split back: " + fixedExamples.shuffled(Random(1)).take(15))
+            assertTrue("$lang: words typed right split $harm of $checked", harm <= MAX_SPLIT_BY_NEXT_WORD)
         }
     }
 
@@ -197,9 +305,30 @@ class ContextEvalTest {
         }
         val harmPct = 100.0 * harmed / rare.size
         val harmNoContextPct = 100.0 * harmedNoContext / rare.size
+
+        // Words with an attached prefix that the dictionary lacks ("במרגרינה", #504), one per
+        // sentence that has one, typed with one in-word error. Their own random numbers leave the
+        // figures above as they were; a language without prefixes has none.
+        val prefixedNoContext = Tally("prefixed, no context")
+        val prefixed = Tally("prefixed, previous word")
+        val prefixRnd = Random(SEED + 1)
+        for (words in sentences) {
+            val positions = words.indices.filter { i ->
+                val w = words[i]
+                w.length >= 3 && !lexicon.contains(w) && corrector.isKnown(w) && w.all { it in letters }
+            }
+            if (positions.isEmpty()) continue
+            val i = positions[prefixRnd.nextInt(positions.size)]
+            val intended = words[i]
+            val typed = Typos.typo(intended, Typos.pickOp(prefixRnd, Typos.IN_WORD_WEIGHTS), geometry, letters, prefixRnd) ?: continue
+            if (corrector.isKnown(typed)) continue
+            prefixedNoContext.add(corrector.correct(typed).autoCorrection, intended)
+            prefixed.add(corrector.correct(typed, previousOf(words, i)).autoCorrection, intended)
+        }
         if (verbose) {
             println("===== $lang  (${sentences.size} held-out sentences)")
             listOf(noContext, withContext, realWord).forEach(::println)
+            if (prefixed.total > 0) listOf(prefixedNoContext, prefixed).forEach(::println)
             println("FALSE ALARMS: %.2f%% of %d correctly typed words were changed".format(falseAlarmPct, checked))
             println("  changed:  " + changed.shuffled(Random(1)).take(15))
             println("  not fixed: " + examples.shuffled(Random(1)).take(15))
@@ -233,6 +362,8 @@ class ContextEvalTest {
         const val SWEEP_SENTENCES = 700
         const val MAX_EXTRA_HARM_PCT = 3.0
         const val MAX_GLUED_PCT = 0.5
+        /** Dictionary words of the eval sentences, typed right, that a split by the next word may break (#190). */
+        const val MAX_SPLIT_BY_NEXT_WORD = 0
         const val NEAR_SPACE = 2.0 // same reach as the corrector's letters "above the space bar"
         val WORD = Regex("\\p{L}+")
     }

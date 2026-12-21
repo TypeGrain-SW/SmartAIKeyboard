@@ -46,15 +46,49 @@ class MisspellingsTest {
 
     // ------------------------------------------------------------ the tables themselves
 
+    /** Table words the dictionary file never had: misspellings reported from the phone (#497). */
+    private val reported = mapOf("ru" to setOf("дезайнер"))
+
     @Test
     fun `every wrong word was in the dictionary and has left it`() {
         for (lang in langs) {
             val raw = TestData.rawLexicon(lang)
             val lexicon = TestData.lexicon(lang)
+            val reportedHere = reported[lang].orEmpty()
             for (wrong in TestData.misspellings(lang).words) {
-                assertTrue("$lang $wrong is not in the dictionary file", raw.contains(wrong))
+                if (wrong in reportedHere) {
+                    assertFalse("$lang $wrong is in the dictionary file: not a reported word", raw.contains(wrong))
+                } else {
+                    assertTrue("$lang $wrong is not in the dictionary file", raw.contains(wrong))
+                    assertTrue("$lang $wrong was not left out", wrong in lexicon.leftOut)
+                }
                 assertFalse("$lang $wrong is still a known word", lexicon.contains(wrong))
             }
+        }
+    }
+
+    /** "дезайнер" (#497) is reviewed and put right, and the letter model learns nothing from it. */
+    @Test
+    fun `a reported misspelling is put right and teaches the letter model nothing`() {
+        assertEquals("дизайнер", ru.correct("дезайнер").autoCorrection)
+        assertEquals("Дизайнер", ru.correct("Дезайнер", BigramModel.START).autoCorrection)
+        assertFalse("дезайнер" in TestData.lexicon("ru").leftOut)
+        val whole = CharModel.train(TestData.rawLexicon("ru").countedWords())
+        val model = Languages.charModel(TestData.lexicon("ru"), TestData.misspellings("ru"))
+        assertEquals(whole.logProb("дезайнер"), model.logProb("дезайнер"), 1e-9)
+    }
+
+    /** The table keeps one right form per wrong word: a second line for the same word would silently win (#621 review). */
+    @Test
+    fun `no wrong word is listed twice`() {
+        for (lang in langs) {
+            val wrongs = TestData.source(lang).open(LanguageEntry.MISSPELLINGS)!!.use { reader ->
+                reader.lineSequence().map { it.substringBefore('#').trim() }
+                    .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.first()?.trim()?.lowercase() }
+                    .filter { it.isNotEmpty() }.toList()
+            }
+            val twice = wrongs.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+            assertTrue("$lang: $twice", twice.isEmpty())
         }
     }
 
@@ -241,6 +275,102 @@ class MisspellingsTest {
         assertNull(en.tryMerge("a", "lot"))
     }
 
+    // ------------------------------------------------------------ a hyphen for a space (#621)
+
+    /** "же", "бы" and "ли" are written apart: a form joined to one by a hyphen is put right with the space. */
+    @Test
+    fun `a particle joined by a hyphen becomes two words`() {
+        val cases = listOf(
+            "всё-же" to "всё же", "все-же" to "все же", "так-же" to "так же", "что-же" to "что же",
+            "что-бы" to "чтобы", "если-бы" to "если бы", "так-ли" to "так ли", "всего-лишь" to "всего лишь",
+        )
+        for ((wrong, right) in cases) {
+            assertFalse("$wrong is a known word", ru.isKnown(wrong))
+            for (previous in listOf(null, "как", "я")) {
+                val result = ru.correct(wrong, previous)
+                assertEquals("$wrong after $previous", right, result.autoCorrection)
+                assertEquals("$wrong after $previous", right, result.suggestions.first().text)
+            }
+        }
+        assertEquals("Всё же", ru.correct("Всё-же", BigramModel.START).autoCorrection)
+    }
+
+    /** The issue's check: no dictionary word is a word and a particle written apart, joined by a hyphen. */
+    @Test
+    fun `no dictionary word joins a particle written apart by a hyphen`() {
+        val lexicon = TestData.lexicon("ru")
+        // "угодно" is written apart too ("что угодно", "где угодно"), unlike "-нибудь" and "-либо".
+        val particles = setOf("же", "ж", "бы", "б", "ли", "ль", "угодно")
+        // "г-же" (госпоже), "б-же" (Боже) and "м-ль" (мадемуазель) are abbreviations, not a word and a particle.
+        val words = setOf("г-же", "б-же", "м-ль")
+        val joined = lexicon.words().filter { w ->
+            '-' in w && w !in words && w.substringAfterLast('-') in particles && lexicon.contains(w.substringBeforeLast('-'))
+        }
+        assertTrue("$joined", joined.isEmpty())
+    }
+
+    /** Two words typed together got the hyphenated misspelling with their letters: "всеже" became "все-же" (#621). */
+    @Test
+    fun `particles typed together become two words, not the hyphenated misspelling`() {
+        for (previous in listOf(null, "как")) {
+            val result = ru.correct("всеже", previous)
+            assertEquals("after $previous", "все же", result.autoCorrection)
+            assertTrue("after $previous: ${result.suggestions}", result.suggestions.none { '-' in it.text })
+        }
+    }
+
+    /**
+     * "вмежн" after "как" (#621): the strip offered the misspelling "всё-же", two slips away, and
+     * "важен" went in on the phone. The right form "всё же" is offered in its place, and never put
+     * in on its own (two slips and a space left out).
+     */
+    @Test
+    fun `a hyphen for a space two slips away is offered, never put in`() {
+        val result = ru.correct("вмежн", "как")
+        assertNull(result.autoCorrection)
+        val strip = result.suggestions.take(2).map { it.text }
+        assertTrue("$strip", "всё же" in strip)
+        assertTrue("${result.suggestions}", result.suggestions.none { it.text.endsWith("-же") })
+    }
+
+    /**
+     * Such a right form wins every rule but its own (#621 review): "быолбы" is "было бы" two slips
+     * away, far ahead of every other reading. It is offered first and never put in, and "был бы"
+     * below it does not go in either.
+     */
+    @Test
+    fun `a far right form that wins the pick is only offered`() {
+        for (previous in listOf(null, "как")) {
+            val result = ru.correct("быолбы", previous)
+            assertNull("after $previous", result.autoCorrection)
+            assertEquals("after $previous", Corrector.Kept.OFFERED, result.kept)
+            assertEquals("after $previous", "было бы", result.suggestions.first().text)
+        }
+    }
+
+    /**
+     * It still counts as a reading the word put in must beat (#621 review): after "как", "вмкже" reads
+     * best as "все же", two slips away, so the rare word "вмаже", one slip away but scored below it,
+     * does not go in (it did while the right form was set aside).
+     */
+    @Test
+    fun `a far right form ahead of a correction keeps the typed word`() {
+        val result = ru.correct("вмкже", "как")
+        assertNull(result.autoCorrection)
+        assertEquals("все же", result.suggestions.first().text)
+        assertTrue("${result.suggestions}", result.suggestions.any { it.text == "вмаже" })
+    }
+
+    @Test
+    fun `a hyphen for a space is told from other misspellings`() {
+        assertTrue(Corrector.isHyphenForSpace("все-же", "все же"))
+        assertTrue(Corrector.isHyphenForSpace("потому-что", "потому что"))
+        assertFalse(Corrector.isHyphenForSpace("вобщем", "в общем"))
+        assertFalse(Corrector.isHyphenForSpace("что-нибуть", "что-нибудь"))
+        assertFalse(Corrector.isHyphenForSpace("всё-же", "все же"))
+        assertFalse(Corrector.isHyphenForSpace("что-бы", "чтобы"))
+    }
+
     @Test
     fun `a word the user kept wins over the table`() {
         val c = TestData.corrector("ru")
@@ -255,10 +385,13 @@ class MisspellingsTest {
         assertEquals("в общем", c.correct("вобщем").autoCorrection)
     }
 
-    /** Unknown words are judged as before: the letter model still learns from the whole word list. */
+    /**
+     * Unknown words are judged as before: the letter model still learns from the whole word list
+     * (the words it counted: the forms #246 generated are left out either way, [Lexicon.countedWords]).
+     */
     @Test
     fun `the letter model is the one of the whole word list`() {
-        val whole = CharModel.train(TestData.rawLexicon("ru").words())
+        val whole = CharModel.train(TestData.rawLexicon("ru").countedWords())
         val model = Languages.charModel(TestData.lexicon("ru"), TestData.misspellings("ru"))
         for (w in listOf("вобода", "задумаешь", "вобщем", "лабиринтов")) assertEquals(w, whole.logProb(w), model.logProb(w), 1e-9)
     }
@@ -266,7 +399,7 @@ class MisspellingsTest {
     @Test
     fun `without a table nothing changes`() {
         val lexicon = TestData.rawLexicon("ru")
-        val c = Languages.buildCorrector(LanguageRules.RUSSIAN, lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
+        val c = Languages.buildCorrector(LanguageRules.builtIn("ru"), lexicon, TestData.letterRows("ru"), TestData.shiftKey("ru"))
         assertTrue(c.isKnown("вобщем"))
         assertNull(c.correct("вобщем").autoCorrection)
     }

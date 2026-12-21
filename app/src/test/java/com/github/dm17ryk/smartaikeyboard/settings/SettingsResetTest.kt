@@ -69,12 +69,17 @@ class SettingsResetTest {
             TypingPrefs.KEY_EMOJI to "false",
             TypingPrefs.KEY_EMOTICONS to "false",
             TypingPrefs.KEY_LONG_PRESS_BY_USE to "true",
+            // The spelling and punctuation check (#126).
+            TypingPrefs.KEY_TEXT_CHECK to TextCheckMode.OFF.name,
             // The automatic spaces (#40).
             TypingPrefs.KEY_SPACE_AFTER_COMMA to "false",
             TypingPrefs.KEY_SPACE_AFTER_PERIOD to "true",
             TypingPrefs.KEY_SPACE_AFTER_PICK to "false",
             TypingPrefs.KEY_CURRENCY_KEY to "€",
             TypingPrefs.KEY_GROUP_TOOLS to "false",
+            TypingPrefs.KEY_SEPARATE_REDO to "true",
+            // Lens mode (#401) goes off with the rest.
+            TypingPrefs.KEY_LENS_MODE to "true",
             TypingPrefs.KEY_ONE_HANDED to "left",
             TypingPrefs.KEY_ONE_HANDED_SIDE to "left",
         )

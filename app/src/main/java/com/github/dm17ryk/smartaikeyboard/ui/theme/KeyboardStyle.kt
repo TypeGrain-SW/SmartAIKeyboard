@@ -11,6 +11,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
 
+/** The size settings Large keys for low vision replaces (#387), as they were before it was turned on. */
+data class SizeBefore(val heightPct: Int, val responsiveKeys: Boolean, val legendPct: Int)
+
 /**
  * Everything the user can set about how the keyboard looks and feels. Pure data: [toMap] and
  * [fromMap] are how it is stored (see StylePrefs), so stored values are checked and clamped here.
@@ -30,6 +33,25 @@ data class KeyboardStyle(
     val responsiveKeys: Boolean = true,
     /** Letter size, percent of the default. */
     val legendPct: Int = 100,
+    /**
+     * Large keys for low vision (#386, #387): the large keys layout, the letters in four rows of fewer,
+     * wider keys, only where its keys keep their shape (a phone upright); turned on with the size preset
+     * ([withLargeKeys]) and off with the sizes given back ([withoutLargeKeys]).
+     */
+    val largeKeysLayout: Boolean = false,
+    /** The Number row setting on the standard layout (#387): off, the digits are on the top keys' long press and corners. */
+    val numberRow: Boolean = true,
+    /** The Number row setting on the large keys layout (#387): on, the digit row is above its four rows of letters. */
+    val largeNumberRow: Boolean = false,
+    /** The size settings as they were when [largeKeysLayout] was turned on, given back when it is turned off. */
+    val sizeBeforeLargeKeys: SizeBefore? = null,
+    /**
+     * Lens mode for low vision (#401, switched by the Lens tool): how far above the finger the lens's
+     * bottom edge is, in dp ([LENS_OFFSET_RANGE]); fingers differ.
+     */
+    val lensOffsetDp: Int = DEFAULT_LENS_OFFSET_DP,
+    /** Lens mode (#401): says the key in focus aloud, and the extra characters as they open and get focus. */
+    val lensSpeech: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
     val springPct: Int = 70,
     /** Gap between keys, dp. */
@@ -188,12 +210,40 @@ data class KeyboardStyle(
         spot: KeySpot? = null,
         rows: Int = 0,
         text: ((Int) -> String)? = null,
-    ): KeycapDrawable = KeycapDrawable(
-        palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
-        cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-        look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
-            spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph),
-    )
+    ): KeycapDrawable = keysDrawn().run {
+        KeycapDrawable(
+            palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
+            cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
+            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+                spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
+                outlines = roleOutlines),
+        )
+    }
+
+    /**
+     * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
+     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape, outline
+     * (the ornaments' circle: a shape chosen later resets it) and corner, with no mechanical body, whatever the
+     * user's key options. Those stay saved and come back with any other skin. Any other style is itself.
+     */
+    fun keysDrawn(): KeyboardStyle {
+        val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
+        if (shape == skin.shape && outline == skin.outline && !mechanical) return this
+        val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
+        val depth = if (shape == skin.shape) depthPct else OWN
+        return copy(shape = skin.shape, outline = skin.outline, mechanical = false, cornerPct = corner, depthPct = depth)
+    }
+
+    /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
+    fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn
+
+    /**
+     * The chosen skin's own outlines for some kinds of key (#612, [Skin.outlines]: a pill Enter among round keys),
+     * while its [outline] is the one drawn. They go with the outline, not with the [effects]: turning the
+     * decorations off keeps them, and a new shape ([withShape], also from a theme's own shape) drops them.
+     */
+    val roleOutlines: Map<KeyRole, KeyOutline>
+        get() = chosenSkin?.takeIf { it.outline == outline }?.outlines.orEmpty()
 
     /**
      * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its
@@ -207,12 +257,16 @@ data class KeyboardStyle(
      * all at once. A skin draws its own deck, so the case and the background go; the rim follows the theme.
      */
     fun withSkin(skin: Skin): KeyboardStyle = withShape(skin.shape).copy(
-        cornerPct = skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN,
+        cornerPct = skinCornerPct(skin),
         theme = skin.theme, skin = skin.id, outline = skin.outline, effects = skin.effects, deck = skin.deck,
         font = skin.font.font, legendWeight = skin.font.weight, legendItalic = skin.font.italic,
         uppercaseLegends = skin.font.uppercase, letterStyle = skin.letterStyle,
         case = KeyboardCase.NONE, backdrop = Backdrop.NONE, rimColor = RimColor.THEME, rimFinish = RimFinish.THEME,
     )
+
+    /** [skin]'s own corner as a corner setting; [OWN] for its shape's. */
+    private fun skinCornerPct(skin: Skin): Int =
+        skin.corner?.let { (it / FULL_ROUND * 100).roundToInt().coerceIn(CORNER_RANGE) } ?: OWN
 
     /** The chosen skin (#494); null for none. */
     val chosenSkin: Skin? get() = Skins.byId(skin)
@@ -245,12 +299,40 @@ data class KeyboardStyle(
     }
 
     /**
-     * This style with large keys and letters, for poor eyesight (#386): the Size page's one-tap preset.
-     * It only sets the height, responsive keys and the Letter size, as their own settings would; the
-     * letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * This style with Large keys for low vision turned on (#386, #387): the large keys layout, and the
+     * height, responsive keys and the Letter size of the preset, as their own settings would set them;
+     * the letters then grow with the keys' height too (KeyboardSize.legendScale), on top of that size.
+     * The sizes it replaces are kept for [withoutLargeKeys]. Already on, the style stays as it is.
      */
-    fun withLargeKeys(): KeyboardStyle =
-        copy(heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT)
+    fun withLargeKeys(): KeyboardStyle = if (largeKeysLayout) this else copy(
+        sizeBeforeLargeKeys = SizeBefore(heightPct, responsiveKeys, legendPct),
+        heightPct = LARGE_KEYS_HEIGHT_PCT, responsiveKeys = true, legendPct = LARGE_KEYS_LEGEND_PCT, largeKeysLayout = true,
+    )
+
+    /**
+     * This style with Large keys for low vision turned off: the standard layout, and each size setting as
+     * it was before [withLargeKeys], unless the user has changed it since (then it stays as they set it).
+     * Already off, the style stays as it is.
+     */
+    fun withoutLargeKeys(): KeyboardStyle {
+        if (!largeKeysLayout) return this
+        val before = sizeBeforeLargeKeys
+        return copy(
+            largeKeysLayout = false, sizeBeforeLargeKeys = null,
+            heightPct = if (before != null && heightPct == LARGE_KEYS_HEIGHT_PCT) before.heightPct else heightPct,
+            responsiveKeys = if (before != null && responsiveKeys) before.responsiveKeys else responsiveKeys,
+            legendPct = if (before != null && legendPct == LARGE_KEYS_LEGEND_PCT) before.legendPct else legendPct,
+        )
+    }
+
+    /** The Number row setting of the layout chosen now ([largeKeysLayout] or the standard one), as its switch shows it. */
+    val numberRowSetting: Boolean get() = if (largeKeysLayout) largeNumberRow else numberRow
+
+    /** This style with the Number row setting of the layout chosen now set to [on]; the other layout keeps its own. */
+    fun withNumberRow(on: Boolean): KeyboardStyle = if (largeKeysLayout) copy(largeNumberRow = on) else copy(numberRow = on)
+
+    /** Whether the digit row is shown on the letter page drawn now: the large keys layout's ([large]) or the standard one's. */
+    fun numberRowShown(large: Boolean): Boolean = if (large) largeNumberRow else numberRow
 
     /** This style with the case [c]; a case replaces the background and a skin's deck (#494). */
     fun withCase(c: KeyboardCase): KeyboardStyle = when {
@@ -279,6 +361,15 @@ data class KeyboardStyle(
         HEIGHT to heightPct.toString(),
         RESPONSIVE_KEYS to responsiveKeys.toString(),
         LEGEND to legendPct.toString(),
+        LARGE_KEYS_LAYOUT to largeKeysLayout.toString(),
+        NUMBER_ROW to numberRow.toString(),
+        LARGE_NUMBER_ROW to largeNumberRow.toString(),
+        // Empty when there is nothing to give back, so a value kept from before does not linger.
+        BEFORE_HEIGHT to (sizeBeforeLargeKeys?.heightPct?.toString() ?: ""),
+        BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
+        BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
+        LENS_OFFSET to lensOffsetDp.toString(),
+        LENS_SPEECH to lensSpeech.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
         HAPTIC to hapticPct.toString(),
@@ -346,6 +437,19 @@ data class KeyboardStyle(
         const val HEIGHT = "height_pct"
         const val RESPONSIVE_KEYS = "responsive_keys"
         const val LEGEND = "legend_pct"
+        const val LARGE_KEYS_LAYOUT = "large_keys_layout"
+        const val NUMBER_ROW = "number_row"
+        const val LARGE_NUMBER_ROW = "large_number_row"
+        const val BEFORE_HEIGHT = "large_keys_before_height"
+        const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
+        const val BEFORE_LEGEND = "large_keys_before_legend"
+        const val LENS_OFFSET = "lens_offset_dp"
+        const val LENS_SPEECH = "lens_speech"
+        /**
+         * The lens key's setting before lens mode (#401): no longer read, and removed from the stored
+         * settings when they are loaded.
+         */
+        const val LEGACY_LENS_KEY = "lens_key"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
         const val HAPTIC = "haptic_pct"
@@ -420,6 +524,21 @@ data class KeyboardStyle(
         val PHOTO_POS_RANGE = 0..100
         val PHOTO_DIM_RANGE = 0..85
         val PHOTO_BLUR_RANGE = 0..100
+
+        /**
+         * How far above the finger the lens is (#401): 0 to 96 dp in steps of 4, 24 dp by default, a little
+         * more than a fingertip's half so the key under the finger stays in sight.
+         */
+        val LENS_OFFSET_RANGE = 0..96
+        const val LENS_OFFSET_STEP = 4
+        const val DEFAULT_LENS_OFFSET_DP = 24
+
+        /** [dp] as a lens offset the slider offers: clamped to [LENS_OFFSET_RANGE], to the nearest step. */
+        fun lensOffsetStep(dp: Int): Int {
+            val from = LENS_OFFSET_RANGE.first
+            val steps = ((dp.coerceIn(LENS_OFFSET_RANGE) - from) / LENS_OFFSET_STEP.toFloat()).roundToInt()
+            return from + steps * LENS_OFFSET_STEP
+        }
         const val DEFAULT_TINT = 0xFF303030.toInt()
 
         /** The long-press time (#39): 150 to 800 ms in steps of 50, 300 ms as before the setting. */
@@ -453,6 +572,17 @@ data class KeyboardStyle(
                 heightPct = int(HEIGHT, HEIGHT_RANGE, d.heightPct),
                 responsiveKeys = bool(RESPONSIVE_KEYS, d.responsiveKeys),
                 legendPct = int(LEGEND, LEGEND_RANGE, d.legendPct),
+                largeKeysLayout = bool(LARGE_KEYS_LAYOUT, d.largeKeysLayout),
+                numberRow = bool(NUMBER_ROW, d.numberRow),
+                largeNumberRow = bool(LARGE_NUMBER_ROW, d.largeNumberRow),
+                sizeBeforeLargeKeys = run {
+                    val height = m[BEFORE_HEIGHT]?.toIntOrNull()?.coerceIn(HEIGHT_RANGE)
+                    val responsive = m[BEFORE_RESPONSIVE]?.toBooleanStrictOrNull()
+                    val legend = m[BEFORE_LEGEND]?.toIntOrNull()?.coerceIn(LEGEND_RANGE)
+                    if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
+                },
+                lensOffsetDp = m[LENS_OFFSET]?.toIntOrNull()?.let(::lensOffsetStep) ?: d.lensOffsetDp,
+                lensSpeech = bool(LENS_SPEECH, d.lensSpeech),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),

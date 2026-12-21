@@ -1,10 +1,14 @@
 package com.github.dm17ryk.smartaikeyboard.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
+import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -20,9 +24,13 @@ import android.widget.Space
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.BarItem
+import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import kotlin.math.abs
 
 /**
@@ -32,7 +40,7 @@ import kotlin.math.abs
  * With the tools not grouped, the pinned tools are always on the bar and the strip takes the whole row.
  * A one-tap tool's notice (#289) takes the clipboard chip's place, or the tool row's free space.
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
- * Undo and Redo (#367) end the row in every state, after what [ToolbarState] lists, so they are always
+ * Undo and the optional separate Redo (#367, #517) end the row in every state, after what [ToolbarState] lists, so they are always
  * in the same place; right to left they end it on the left. With Hide, and the grid while the tools are
  * grouped, they are compact (#388, #395), close together.
  */
@@ -45,6 +53,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onHide: () -> Unit = {}
     /** The clipboard chip was tapped: paste the last copied text. */
     var onPasteClip: () -> Unit = {}
+    var onPastePicture: () -> Unit = {}
+    var onOpenClipboard: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
@@ -69,7 +79,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private var pinned = emptyList<Tool>()
     /** The tool whose panel is open (highlighted), or null. */
     private var active: Tool? = null
-    /** The switch tools that are on (Incognito), highlighted like an open panel's button. */
+    /** The switch tools that are on (Incognito, Lens), highlighted like an open panel's button. */
     private var switchedOn = emptySet<Tool>()
     private var toolsOpen = false
     private var aiVisible = true
@@ -87,7 +97,65 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onRedo: () -> Unit = {}
     private var canUndo = false
     private var canRedo = false
-    private val undo = button(R.drawable.ic_tb_undo, context.getString(R.string.toolbar_undo_none_desc)) { if (canUndo) onUndo() }
+    private var separateRedo = false
+    private var theme = Themes.GRAPHITE
+    private var longPressMs = KeyboardStyle.DEFAULT_LONG_PRESS_MS
+    private var textScale = 1f
+    internal var editingActions: () -> List<HoldPopup.Row> = { emptyList() }
+    private val undo = UndoButton()
+    internal val menuShowing get() = undo.popup.showing
+    internal fun dismissMenu() = undo.hold.dismiss()
+
+    // The keyboard window has no AppCompat theme, so the AppCompat image view would only add a theme check and tinting.
+    @SuppressLint("AppCompatCustomView")
+    private inner class UndoButton : ImageView(this@ToolbarView.context) {
+        val popup = HoldPopup(this)
+        // Holding must never turn into Undo, even when there is no action or no room for a popup.
+        val hold = HoldGesture(this, popup, { longPressMs }, { openMenu(); true }, { super.dispatchTouchEvent(it) })
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            setImageResource(R.drawable.ic_tb_undo)
+            scaleType = ScaleType.CENTER_INSIDE
+            setOnClickListener { if (canUndo) { feedback(it); onUndo() } }
+        }
+
+        private fun openMenu() = popup.show(editingActions(), theme, textScale)
+
+        override fun dispatchTouchEvent(event: MotionEvent) = hold.dispatch(event)
+
+        override fun onDetachedFromWindow() {
+            hold.dismiss()
+            super.onDetachedFromWindow()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (canRedo && !separateRedo) {
+                dot.color = accent
+                val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) dp(6) else width - dp(6)
+                canvas.drawCircle(x.toFloat(), height / 2f - dp(10), dp(3).toFloat(), dot)
+            }
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.addAction(AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, context.getString(R.string.undo_menu_more),
+            ))
+        }
+
+        override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
+            if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) openMenu()
+            else super.performAccessibilityAction(action, arguments)
+    }
+
+    fun setSeparateRedo(separate: Boolean) {
+        if (separateRedo == separate) return
+        separateRedo = separate
+        relayout()
+    }
+
     private val redo = button(R.drawable.ic_tb_redo, context.getString(R.string.toolbar_redo_none_desc)) { if (canRedo) onRedo() }
 
     /**
@@ -122,11 +190,45 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         isFocusable = false
         visibility = INVISIBLE
         setOnClickListener { feedback(it); onPasteClip() }
+        setOnLongClickListener { feedback(it); onOpenClipboard(); true }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         } else {
             accessibilityDelegate = LabelHidden
         }
+    }
+
+    private val picture = ClipThumbnail(context).apply {
+        visibility = GONE
+        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setOnClickListener { feedback(it); onPastePicture() }
+        setOnLongClickListener { feedback(it); onOpenClipboard(); true }
+    }
+
+    // Give the message and action the whole strip, even with pinned tools or suggestions showing.
+    private val copyPicture = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        text = context.getString(R.string.clip_picture_unsupported) + "\n" + context.getString(R.string.clip_picture_copy)
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private var copyAction: (() -> Unit)? = null
+    private val endCopyAction = Runnable { offerPictureCopy(null) }
+
+    fun offerPictureCopy(action: (() -> Unit)?) {
+        removeCallbacks(endCopyAction)
+        if (action == null && copyAction == null) return
+        copyAction = action
+        if (action != null) {
+            copyPicture.setOnClickListener {
+                feedback(it)
+                val copy = copyAction
+                offerPictureCopy(null)
+                copy?.invoke()
+            }
+            postDelayed(endCopyAction, 8000L)
+        }
+        relayout()
     }
 
     /** The emoji for the word just typed (#42), before Hide; one tap puts it after the word. Gone when there is none. */
@@ -158,6 +260,43 @@ class ToolbarView(context: Context) : LinearLayout(context) {
 
     /** The notice was tapped: stop, undo, open the model page or dismiss, as the notice says. */
     var onNotice: () -> Unit = {}
+
+    /**
+     * The spelling and punctuation check's chip (#126): "2 suggestions" or "Checking…", after the
+     * clipboard chip; see [showCheck]. A tap opens its list ([openCheckList]) above it.
+     */
+    private val check = TextView(context).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setPadding(dp(12), 0, dp(12), 0)
+        isFocusable = false
+        setOnClickListener { feedback(it); onCheck() }
+    }
+    private val checkList = HoldPopup(check)
+
+    /** The text check's chip was tapped. */
+    var onCheck: () -> Unit = {}
+
+    /** Shows the text check's chip with [text], read as [description], or takes it away when [text] is null. */
+    fun showCheck(text: String?, description: String?) {
+        check.text = text.orEmpty()
+        check.contentDescription = description
+        if (text == null) dismissCheckList()
+        setState(state.withCheck(text != null))
+    }
+
+    /** Opens the text check's list above its chip; false when the chip is not shown or there is no room. */
+    internal fun openCheckList(rows: List<HoldPopup.Row>): Boolean = checkList.show(rows, theme, textScale)
+
+    fun dismissCheckList() = checkList.dismiss()
+
+    /** Whether the text check's list is open. */
+    internal val checkListShowing get() = checkList.showing
+
+    /** The text check's chip, for tests: on the bar only while [showCheck] shows it. */
+    internal val checkChip: TextView get() = check
 
     init {
         orientation = HORIZONTAL
@@ -227,7 +366,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         relayout()
     }
 
-    fun applyTheme(theme: KeyboardTheme) {
+    fun applyTheme(theme: KeyboardTheme, longPressMs: Int = KeyboardStyle.DEFAULT_LONG_PRESS_MS, textScale: Float = 1f) {
+        dismissMenu()
+        dismissCheckList()
+        this.theme = theme
+        this.longPressMs = longPressMs
+        this.textScale = textScale
         setBackgroundColor(theme.deck)
         iconColor = theme.stripText
         accent = theme.accent.top
@@ -239,10 +383,20 @@ class ToolbarView(context: Context) : LinearLayout(context) {
      * Shows the clipboard chip with [label], read as [description] (which never holds the copied text,
      * see [com.github.dm17ryk.smartaikeyboard.ime.ClipChip.describe]), or hides it when [label] is null.
      */
-    fun showClip(label: String?, description: String?) {
+    fun showClip(label: String?, description: String?, image: ClipImage? = null) {
         clip.text = label.orEmpty()
         clip.contentDescription = description.takeIf { label != null }
-        clip.visibility = if (label == null) INVISIBLE else VISIBLE
+        clip.visibility = when {
+            label != null -> VISIBLE
+            image != null -> GONE
+            else -> INVISIBLE
+        }
+        picture.show(image)
+        val visible = image != null
+        if (visible != (picture.visibility == VISIBLE)) {
+            picture.visibility = if (visible) VISIBLE else GONE
+            relayout()
+        }
     }
 
     /** Shows a one-tap tool's notice [text], read as [description], or takes it away when [text] is null. */
@@ -265,6 +419,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** Puts the items [state] asks for in its order; the views themselves are kept. */
     private fun relayout() {
         removeAllViews()
+        if (copyAction != null) {
+            addView(copyPicture, flexParams())
+            refresh()
+            return
+        }
         // Not one of the state's items: always first, whatever the bar shows.
         addView(grabber, LayoutParams(dp(GRABBER_DP), LayoutParams.MATCH_PARENT))
         for (item in state.items(pinned, aiVisible)) {
@@ -273,8 +432,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Close -> addButton(close)
                 is BarItem.Pin -> pinButtons[item.tool]?.let { addButton(it) }
                 BarItem.More -> addButton(more)
-                BarItem.Clip -> addView(clip, flexParams())
+                BarItem.Clip -> {
+                    if (picture.visibility == VISIBLE) addView(picture, flexParams())
+                    addView(clip, flexParams())
+                }
                 BarItem.Notice -> addView(notice, flexParams())
+                BarItem.Check -> addView(check, flexParams())
                 BarItem.Emoji -> addButton(emoji)
                 BarItem.Suggestions -> suggestions?.let { addView(it, flexParams()) }
                 BarItem.Fill -> addView(fill, flexParams())
@@ -283,13 +446,15 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         }
         // Outside the state's items: the same place in every state, the bar's far end (#367).
         addButton(undo)
-        addButton(redo)
+        if (separateRedo) addButton(redo)
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }
 
     private fun refresh() {
-        for (chip in listOf(clip, notice)) {
+        copyPicture.setTextColor(iconColor)
+        copyPicture.setBackgroundColor((iconColor and 0x00FFFFFF) or 0x1A000000)
+        for (chip in listOf(clip, notice, check)) {
             chip.setTextColor(iconColor)
             chip.background = InsetDrawable(
                 GradientDrawable().apply {
@@ -305,11 +470,12 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         paint(hide, false)
         paint(grabber, false)
         paintHistory(undo, canUndo, R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+        undo.invalidate()
         paintHistory(redo, canRedo, R.string.toolbar_redo_desc, R.string.toolbar_redo_none_desc)
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
-                tool in switchedOn -> "${tool.label}, on"
+                tool in Tools.SWITCHES -> tool.switchDescription(context, tool in switchedOn)
                 // A one-tap tool is highlighted while it runs (#289): a second tap stops it.
                 tool == active && tool.oneTap -> context.getString(R.string.quick_fix_running_button_desc, tool.description(context))
                 else -> tool.description(context)
@@ -325,11 +491,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * Undo or Redo: the icon color when [able], else greyed out and disabled, so TalkBack says "disabled"
-     * after the description, which says there is nothing to take back ([noneDesc]).
+     * Dim unavailable taps. The single Undo still accepts a hold and the named accessibility action
+     * when there is nothing to take back (for example Paste in a new field).
      */
     private fun paintHistory(b: ImageView, able: Boolean, desc: Int, noneDesc: Int) {
-        b.isEnabled = able
+        b.isEnabled = able || (b === undo && !separateRedo)
         b.imageTintList = ColorStateList.valueOf(if (able) iconColor else greyed(iconColor))
         b.background = null
         b.contentDescription = context.getString(if (able) desc else noneDesc)
@@ -408,8 +574,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 BarItem.Emoji -> emoji.takeIf { it.visibility != GONE }
                 else -> null
             }
-        } + listOf(undo, redo)
-        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Suggestions }
+        } + if (separateRedo) listOf(undo, redo) else listOf(undo)
+        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Check || it == BarItem.Suggestions }
         return pins.drop(pinsFitting(others, pins.size, buttonRoom(width, needsRoom)))
     }
 

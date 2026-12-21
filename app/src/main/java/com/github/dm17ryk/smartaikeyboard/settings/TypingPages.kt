@@ -68,7 +68,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addOneHanded(ctx)
         addIncognito(ctx)
         addClipboard(ctx)
-        addToolbar(ctx)
+        addToolbar(host)
     }
     return PageContent(root)
 }
@@ -139,7 +139,7 @@ private fun LinearLayout.addCurrencyKey(ctx: Context) {
     // page's direction, so the sign after it stays after it (a Hebrew name in an English note too).
     val bidi = BidiFormatter.getInstance()
     val bySign = KeyboardLanguage.all(ctx).joinToString(" · ") { lang ->
-        bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.code)
+        bidi.unicodeWrap(lang.nameOrLabel()) + " " + CurrencyKey.sign(ctx, null, lang.id)
     }
     val automaticNote = ctx.getString(R.string.currency_key_automatic_note, bySign)
     val fixedNote = ctx.getString(R.string.currency_key_fixed_note)
@@ -191,15 +191,25 @@ private fun LinearLayout.addOneHanded(ctx: Context) {
     addView(ctx.note("Narrower keys at one side of the screen, for typing with one thumb. The buttons beside them move the keys to the other side or back to full width. Also in the tools panel."))
 }
 
-/** The bar above the keys (#160): tools behind the grid button, or always on the bar. */
-private fun LinearLayout.addToolbar(ctx: Context) {
+/**
+ * The bar above the keys (#160): which tools are on it and in what order (#24), then tools behind the
+ * grid button, or always on the bar.
+ */
+private fun LinearLayout.addToolbar(host: SettingsHost) {
+    val ctx = host.activity
     val prefs = TypingPrefs(ctx)
+    val buttons = SettingsPage.TOOLBAR_BUTTONS
     addView(ctx.section("Toolbar"))
+    addView(
+        ctx.navRow(buttons.glyph, ctx.getString(buttons.titleRes), toolbarButtonsSummary(ctx)) { host.open(buttons) },
+        navRowParams(ctx),
+    )
     addView(ctx.switch("Group the tools", prefs.groupTools) { prefs.groupTools = it })
     addView(ctx.note(
         "On: the bar above the keys shows a grid button; tap it to see your tools. While you type, " +
             "the suggestions and the grid share the bar. Off: your pinned tools are always on the bar."
     ))
+    addView(ctx.switch(ctx.getString(R.string.separate_redo), prefs.separateRedo) { prefs.separateRedo = it })
 }
 
 /** The clipboard history (#22): on or off, and how long unpinned copies stay. */
@@ -230,9 +240,9 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
     val modes = StartLanguage.entries
     val languages = KeyboardLanguage.all(ctx)
     val explain = ctx.note(prefs.startLanguage.description)
-    val fixedIndex = languages.indexOfFirst { it.code == prefs.fixedLanguage }.coerceAtLeast(0)
+    val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->
-        prefs.fixedLanguage = languages[i].code
+        prefs.fixedLanguage = languages[i].id
     }.apply { visibility = if (prefs.startLanguage == StartLanguage.FIXED) View.VISIBLE else View.GONE }
     addView(ctx.section("Language"))
     addView(ctx.choiceRow(modes.map { it.title }, prefs.startLanguage.ordinal) { i ->
@@ -240,7 +250,7 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
         explain.text = modes[i].description
         fixedRow.visibility = if (modes[i] == StartLanguage.FIXED) View.VISIBLE else View.GONE
         // "Always one" needs a language from the start: the one shown selected.
-        if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.code
+        if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.id
     })
     addView(explain)
     addView(fixedRow)
@@ -269,6 +279,15 @@ fun autocorrectPage(host: SettingsHost): PageContent {
         // One switch for both ways (#288): the two offers come from one table.
         addView(ctx.switch(ctx.getString(R.string.emoticons_switch), prefs.emoticons) { prefs.emoticons = it })
         addView(ctx.note(ctx.getString(R.string.emoticons_switch_note)))
+
+        // The spelling and punctuation check (#126).
+        addView(ctx.section(ctx.getString(R.string.text_check_title)))
+        val checkModes = TextCheckMode.entries
+        val checkTitles = checkModes.map {
+            ctx.getString(if (it == TextCheckMode.OFF) R.string.text_check_off else R.string.text_check_suggest)
+        }
+        addView(ctx.choiceRow(checkTitles, prefs.textCheck.ordinal) { i -> prefs.textCheck = checkModes[i] })
+        addView(ctx.note(ctx.getString(R.string.text_check_note)))
     }
     return PageContent(root)
 }

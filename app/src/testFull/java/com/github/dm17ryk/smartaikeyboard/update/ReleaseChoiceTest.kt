@@ -34,6 +34,19 @@ class ReleaseChoiceTest {
     }
 
     @Test
+    fun `the lower-case APK name release yml publishes for Obtainium is offered`() {
+        // release.yml names the asset typegrain-<version>.apk (#457), which Obtainium's filter matches.
+        val release = Release(
+            tag = "v0.3.0", prerelease = false, draft = false, notes = "",
+            assets = listOf(ReleaseAsset(7, "typegrain-0.3.0.apk", 1000), ReleaseAsset(8, "typegrain-0.3.0.apk.sha256sum", 90)),
+        )
+        val offer = choose(listOf(release, published("v0.2.0")), "0.1.0")!!
+        assertEquals(v("0.3.0"), offer.version)
+        assertEquals("typegrain-0.3.0.apk", offer.apk.name)
+        assertEquals("typegrain-0.3.0.apk.sha256sum", offer.checksum.name)
+    }
+
+    @Test
     fun `nothing is offered when the installed version is the newest`() {
         assertNull(choose(listOf(published("v0.2.0"), published("v0.1.0")), "0.2.0"))
         assertNull(choose(listOf(published("v0.1.0")), "0.2.0"))

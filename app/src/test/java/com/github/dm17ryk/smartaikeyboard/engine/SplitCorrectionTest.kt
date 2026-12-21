@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
 
@@ -160,15 +161,17 @@ class SplitCorrectionTest {
      * A made-up dictionary of a long word and a short one, with no word pair data: "kormidanow"
      * is a word the dictionary lacks, and also "kormidan" with the short word "ow" ([tail]) after
      * it. The out-of-dictionary prior is set so that the typed word scores [typedOverSplit] above
-     * the split.
+     * the split. [rare]: "kormidan" is a rare word (one in ten million, #503), and the letter model
+     * is the English one, which finds its letters rarer still, so the rare-half check (#397) lets it through.
      */
-    private fun shortTail(typedOverSplit: Double, tail: String = "ow", pairs: Boolean = false): Pair<Corrector, String> {
+    private fun shortTail(typedOverSplit: Double, tail: String = "ow", pairs: Boolean = false, rare: Boolean = false): Pair<Corrector, String> {
         // A word of one letter is common, as most are: as rare as "ow", the word read with an
         // extra letter ("kormidan") would beat the split.
         val tailCount = if (tail.length == 1) 100_000L else 2000L
-        val lexicon = Lexicon.build(mapOf("kormidan" to 2000L, tail to tailCount, "a" to 1_000_000L))
+        val leftCount = if (rare) 1L else 2000L
+        val lexicon = Lexicon.build(mapOf("kormidan" to leftCount, tail to tailCount, "a" to if (rare) 10_000_000L else 1_000_000L))
         val geometry = TestData.geometry("en")
-        val model = CharModel.train(lexicon.words())
+        val model = if (rare) CharModel.train(TestData.lexicon("en").words()) else CharModel.train(lexicon.words())
         val bigrams = if (pairs) BigramModel.load("kormidan $tail\t5".reader().buffered(), lexicon) else null
         val typed = "kormidan$tail"
         val split = Corrector(lexicon, geometry, Corrector.Config(), model, bigrams = bigrams).correct(typed)
@@ -210,6 +213,51 @@ class SplitCorrectionTest {
         assertEquals("kormidan e", one.correct(oneTyped).autoCorrection)
         val (paired, short) = shortTail(typedOverSplit = -0.3, pairs = true)
         assertEquals("kormidan ow", paired.correct(short).autoCorrection)
+    }
+
+    @Test
+    fun `an unknown word that ends in a common short word stays whole after a rare word (#503)`() {
+        // "долбоеб" is in the dictionary 81 times, "из" 446361 times, and the word pair data never
+        // has the two together. The split led keeping the word by 4.6, far above the 0.5 a word of
+        // two letters asks for ([Corrector.Config.shortSplitLead]).
+        for ((c, typed, split) in listOf(
+            Triple(ru, "долбоебиз", "долбоеб из"),
+            // A name-like word read as a rare surname and "is".
+            Triple(en, "giraudis", "giraud is"),
+        )) {
+            for (previous in listOf(null, BigramModel.START)) {
+                val r = c.correct(typed, previous)
+                assertNull("$previous $typed: $r", r.autoCorrection)
+                // At the start of a sentence "giraud is" already scores under the word as typed.
+                val why = if (previous == null) setOf(Corrector.Kept.SHORT_TAIL) else setOf(Corrector.Kept.SHORT_TAIL, Corrector.Kept.TYPED)
+                assertTrue("$previous $typed: ${r.kept}", r.kept in why)
+                // Still offered first: one tap puts the space in.
+                assertEquals("$previous $typed: $r", split, r.suggestions.first().text)
+            }
+        }
+    }
+
+    @Test
+    fun `glued words with pair evidence or a word of one letter still split (#503)`() {
+        // A common pair, a short word first, and a one-letter preposition.
+        assertAuto(ru, "не хватало", "нехватало", BigramModel.START)
+        assertAuto(ru, "не хватало", "нехватало")
+        assertAuto(ru, "в доме", "вдоме", BigramModel.START)
+        assertAuto(ru, "из дома", "издома", BigramModel.START)
+        assertAuto(en, "of the", "ofthe")
+        // A rare word and a word of two letters that the word pair data has together.
+        val (paired, typed) = shortTail(typedOverSplit = -2.0, pairs = true, rare = true)
+        assertEquals("kormidan ow", paired.correct(typed).autoCorrection)
+        // So does a split the user has made by hand more than once.
+        val (learned, _) = shortTail(typedOverSplit = -2.0, rare = true)
+        learned.personal = PersonalModel("en").apply { repeat(2) { learnFix(typed, "kormidan ow") } }
+        assertEquals("kormidan ow", learned.correct(typed).autoCorrection)
+        // Without either, the same split is only offered.
+        val (plain, _) = shortTail(typedOverSplit = -2.0, rare = true)
+        val r = plain.correct(typed)
+        assertNull(r.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.SHORT_TAIL, r.kept)
+        assertEquals("kormidan ow", r.suggestions.first().text)
     }
 
     @Test

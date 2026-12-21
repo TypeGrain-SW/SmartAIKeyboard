@@ -26,8 +26,8 @@ data class SkinFont(
  * gives each row its own cap (see [CapSculpt]) while the shape and its height are the skin's own.
  *
  * Adding a skin is data only: a [Skin] in a list in [Skins.ALL], a theme whose id starts with
- * [Skins.THEME_PREFIX], a name in the strings (en, ru, he) and a screenshot test case (see
- * docs/skins.md).
+ * [Skins.THEME_PREFIX], a name in the strings (en, ru, he), a screenshot test case and its sound pack in
+ * [com.github.dm17ryk.smartaikeyboard.sound.SoundChoice.SKIN_PACKS] (see docs/skins.md).
  */
 data class Skin(
     val id: String,
@@ -35,6 +35,11 @@ data class Skin(
     val theme: KeyboardTheme,
     val shape: KeyShape,
     val outline: KeyOutline = KeyOutline.ROUNDED,
+    /**
+     * A kind of key's own outline instead of [outline] (#612): a pill Enter among round keys. Part of the outline,
+     * not of the [effects]: it stays when the decorations are off, and goes with the outline when the shape changes.
+     */
+    val outlines: Map<KeyRole, KeyOutline> = emptyMap(),
     val effects: KeyEffects = KeyEffects.NONE,
     val deck: DeckLook? = null,
     val font: SkinFont = SkinFont(LegendFont.SANS),
@@ -50,7 +55,7 @@ object Skins {
     const val THEME_PREFIX = "skin_"
 
     val ALL: List<Skin> = Skins480.ALL + Skins479.ALL + Skins124.ALL + Skins112.ALL + Skins122.ALL + Skins478.ALL + Skins483.ALL +
-        Skins482.ALL + Skins484.ALL + Skins516.ALL
+        Skins482.ALL + Skins484.ALL + Skins535.ALL + Skins613.ALL + Skins612.ALL + Skins516.ALL
 
     /** The skin [id]; null when there is none (none chosen, or saved by a newer version). */
     fun byId(id: String?): Skin? = if (id.isNullOrEmpty()) null else ALL.firstOrNull { it.id == id }

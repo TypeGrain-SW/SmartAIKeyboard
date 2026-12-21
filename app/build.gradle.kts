@@ -195,7 +195,9 @@ android {
 // The on-device model's native libraries (native/llm, #131): built by native/llm/build.sh in Qualcomm's
 // toolchain image and published as a release asset, so no binaries live in git. The build downloads
 // the pinned zip and checks its SHA-256; -PllmNativeZip=<path> uses a local build instead (same check
-// unless it is a new build: then pass -PllmNativeSha256=<its hash>).
+// unless it is a new build: then pass -PllmNativeSha256=<its hash>). A local build must be version 5
+// (#645): NativeLlm.nativeGenerate's arguments changed in it, and an older library would most likely
+// crash the :llm process on the first run.
 val llmVersion = rootProject.file("native/llm/VERSION").readText().trim()
 val llmZipName = "typegrain-llm-$llmVersion.zip"
 val llmZipUrl = "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/native-llm-$llmVersion/$llmZipName"
@@ -369,6 +371,16 @@ tasks.withType<Test>().configureEach {
         forkEvery = 100
     }
 }
+// The bundled language manifests (assets/langpacks, #476) are read through the class loader, which on a
+// phone sees the APK's assets/ folder (BundledPacks). The JVM tests get the same paths from this copy on
+// their class path (a dependency of the tests, below), so the rules come from the very files the app ships.
+// A jar: the Android plugin puts local jars on the tests' class path, but not plain folders.
+val testLangpacks = tasks.register<Jar>("testLangpacks") {
+    description = "Puts the bundled language manifests on the unit tests' class path."
+    from("src/main/assets/langpacks") { into("assets/langpacks") }
+    archiveFileName.set("test-langpacks.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("test-langpacks"))
+}
 // A screenshot run keeps its own reports, so one after the unit tests (CI) leaves theirs in place.
 // After evaluation: the Android plugin sets the test tasks' report folders when it makes them.
 afterEvaluate {
@@ -401,6 +413,8 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
     testImplementation(libs.junit)
+    // The bundled language manifests at their APK paths (assets/langpacks/..., testLangpacks above).
+    testImplementation(files(testLangpacks))
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.androidx.test.core)

@@ -16,10 +16,14 @@ class AssetSourceTest {
         LanguageEntry.WORDS -> "dict/$lang.txt"
         LanguageEntry.BIGRAMS -> "dict/$lang.bigrams.txt"
         LanguageEntry.MISSPELLINGS -> "misspell/$lang.txt"
+        // New with #497: no file was read before.
+        LanguageEntry.SPELLING -> "spelling/$lang.txt"
         LanguageEntry.ABBREVIATIONS -> "abbrev/$lang.txt"
         LanguageEntry.NAMES -> "names/$lang.txt"
         LanguageEntry.PHRASES -> "phrases/$lang.txt"
         LanguageEntry.EMOJI -> "emoji/$lang.txt"
+        // New with #126: no file was read before.
+        LanguageEntry.CHECK_RULES -> "rules/$lang.txt"
     }
 
     @Test
@@ -57,9 +61,11 @@ class AssetSourceTest {
                 assertNotNull("$lang $entry", source.open(entry)?.use { it.readLine() })
             }
         }
-        // Hebrew has no misspellings table and no proper nouns (no case).
+        // Hebrew has no misspellings table and no proper nouns (no case), and no spelling slips yet (#497).
         assertNull(TestData.source("he").open(LanguageEntry.MISSPELLINGS))
         assertNull(TestData.source("he").open(LanguageEntry.NAMES))
+        assertNull(TestData.source("he").open(LanguageEntry.SPELLING))
+        for (lang in listOf("en", "ru")) assertNotNull(lang, TestData.source(lang).open(LanguageEntry.SPELLING)?.use { it.readLine() })
     }
 
     @Test

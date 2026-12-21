@@ -82,7 +82,8 @@ internal object Skins480 {
             roles = mapOf(
                 KeyRole.DIGIT to HAZARD_FUNCTION,
                 KeyRole.PUNCT to HAZARD_FUNCTION,
-                KeyRole.SPACE to KeyPalette(0xFFADDD2C.toInt(), 0xFF6F9814.toInt(), 0xFF1C220A.toInt()),
+                // A quieter lime than the mockup's, which outshouted the olive keys (#593).
+                KeyRole.SPACE to KeyPalette(0xFF98BE3C.toInt(), 0xFF5F8019.toInt(), 0xFF1C220A.toInt()),
             ),
         ),
         shape = KeyShape.CHICLET,

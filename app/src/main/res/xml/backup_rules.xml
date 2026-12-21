@@ -29,6 +29,7 @@
     <exclude domain="file" path="crashes" />
     <exclude domain="sharedpref" path="crash_relay.xml" />
     <exclude domain="file" path="clipboard" />
+    <exclude domain="file" path="clips" />
     <exclude domain="file" path="feedback_outbox" />
     <exclude domain="sharedpref" path="feedback_form.xml" />
     <exclude domain="sharedpref" path="own_instructions.xml" />

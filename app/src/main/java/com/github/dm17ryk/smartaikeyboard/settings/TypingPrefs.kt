@@ -23,6 +23,18 @@ enum class AutocorrectStrength(val title: String, val description: String, val b
     }
 }
 
+/** The spelling and punctuation check (#126): off, or suggestions on a chip that change nothing until tapped. */
+enum class TextCheckMode {
+    OFF, SUGGEST;
+
+    companion object {
+        val DEFAULT = SUGGEST
+
+        /** Unknown or missing values fall back to [DEFAULT]. */
+        fun byName(name: String?): TextCheckMode = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
 /**
  * Typing-engine settings, shared by the settings screen and the keyboard service. Stored in the
  * "typing" SharedPreferences file, apart from the look ([com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs]).
@@ -69,6 +81,11 @@ class TypingPrefs(context: Context) {
     var longPressByUse: Boolean
         get() = prefs.getBoolean(KEY_LONG_PRESS_BY_USE, false)
         set(v) = prefs.edit().putBoolean(KEY_LONG_PRESS_BY_USE, v).apply()
+
+    /** The spelling and punctuation check (#126); [TextCheckMode.SUGGEST] by default. */
+    var textCheck: TextCheckMode
+        get() = TextCheckMode.byName(prefs.getString(KEY_TEXT_CHECK, null))
+        set(v) = prefs.edit().putString(KEY_TEXT_CHECK, v.name).apply()
 
     /** A space after a comma, ; ! and ? typed right after a word (#40, [AutoSpace.afterComma]). On by default. */
     var spaceAfterComma: Boolean
@@ -137,10 +154,22 @@ class TypingPrefs(context: Context) {
     val incognitoEndedAt: Long
         get() = prefs.getLong(KEY_INCOGNITO_ENDED_AT, 0L)
 
+    /**
+     * Lens mode for low vision (#401): a touch on the keys moves a focus shown enlarged in a lens above the
+     * finger, and lifting types the key in focus. Off by default; switched with the Lens tool.
+     */
+    var lensMode: Boolean
+        get() = prefs.getBoolean(KEY_LENS_MODE, false)
+        set(v) = prefs.edit().putBoolean(KEY_LENS_MODE, v).apply()
+
     /** Keep the tools behind the toolbar's grid button (#160); off shows the pinned tools all the time. */
     var groupTools: Boolean
         get() = prefs.getBoolean(KEY_GROUP_TOOLS, true)
         set(v) = prefs.edit().putBoolean(KEY_GROUP_TOOLS, v).apply()
+
+    var separateRedo: Boolean
+        get() = prefs.getBoolean(KEY_SEPARATE_REDO, false)
+        set(v) = prefs.edit().putBoolean(KEY_SEPARATE_REDO, v).apply()
 
     /**
      * When the saved words last changed in the settings (a word removed, everything forgotten;
@@ -177,6 +206,7 @@ class TypingPrefs(context: Context) {
         /** [KEY_CURRENCY_KEY]'s value for Automatic. */
         const val CURRENCY_AUTOMATIC = "auto"
         const val KEY_CAPITALIZE_NAMES = "capitalize_names"
+        const val KEY_TEXT_CHECK = "text_check"
         const val KEY_SPACE_AFTER_COMMA = "space_after_comma"
         const val KEY_SPACE_AFTER_PERIOD = "space_after_period"
         const val KEY_SPACE_AFTER_PICK = "space_after_pick"
@@ -188,7 +218,9 @@ class TypingPrefs(context: Context) {
         const val KEY_CLIPBOARD = "clipboard_history"
         const val KEY_CLIPBOARD_KEEP = "clipboard_keep"
         const val KEY_GROUP_TOOLS = "group_tools"
+        const val KEY_SEPARATE_REDO = "separate_redo"
         const val KEY_INCOGNITO = "incognito"
+        const val KEY_LENS_MODE = "lens_mode"
         /** When incognito was last switched off; Restore defaults keeps it (see SettingsReset). */
         const val KEY_INCOGNITO_ENDED_AT = "incognito_ended_at"
     }

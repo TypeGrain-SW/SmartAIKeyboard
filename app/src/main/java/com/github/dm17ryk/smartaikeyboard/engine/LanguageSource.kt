@@ -11,6 +11,8 @@ enum class LanguageEntry {
     BIGRAMS,
     /** `wrong<TAB>right` ([Misspellings]). */
     MISSPELLINGS,
+    /** `typed<TAB>meant<TAB>cost` ([SpellingSlips], #497): letters written for others by their sound. */
+    SPELLING,
     /** [Abbreviations]. */
     ABBREVIATIONS,
     /** [ProperNouns] (#370). */
@@ -19,6 +21,8 @@ enum class LanguageEntry {
     PHRASES,
     /** Emoji suggestions (#42). */
     EMOJI,
+    /** The language's own rules of the text check ([RulePack], #126); the rules of every language are [RulePack.COMMON]. */
+    CHECK_RULES,
 }
 
 /**
@@ -59,10 +63,12 @@ class AssetSource(
         LanguageEntry.WORDS -> DICT_DIR to "$id.txt"
         LanguageEntry.BIGRAMS -> DICT_DIR to "$id.bigrams.txt"
         LanguageEntry.MISSPELLINGS -> "misspell" to "$id.txt"
+        LanguageEntry.SPELLING -> "spelling" to "$id.txt"
         LanguageEntry.ABBREVIATIONS -> "abbrev" to "$id.txt"
         LanguageEntry.NAMES -> "names" to "$id.txt"
         LanguageEntry.PHRASES -> "phrases" to "$id.txt"
         LanguageEntry.EMOJI -> "emoji" to "$id.txt"
+        LanguageEntry.CHECK_RULES -> RulePack.DIR to "$id.txt"
     }
 
     private companion object {

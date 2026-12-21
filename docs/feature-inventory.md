@@ -232,7 +232,13 @@ long-press accent grid (fixed 300 ms), toolbar (emoji / settings / hide), emoji 
 tones, vibration strength + release tick, autocorrect levels Off/Gentle/Normal/Strong, saved-words manager with
 forget-all, learning from final edits and touch points, no learning in password or no-personalized-learning
 fields, password/email/URL fields typed verbatim, opt-in Debug mode (logs + dev-build updates).
-Not present: clipboard, configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
+- Key sounds (#20, #529): Sound & vibration > Sound is "Follow the skin" (each skin brings its sound pack) or any pack, grouped as Mechanical, Materials, Fun and Voices: 17 made in code (Clicky, Tactile, Linear, Thock, Typewriter, Steam typewriter, Soft tap, Wooden block, Stone, Gold, Steel, Playing cards, Mahjong tiles, Bubble pop, Pixel, Little toots, Polite boops), 7 recorded by the owner (Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter in English and Russian, Rude jokes marked 18+ and never a skin's), the phone's click, or None; volume and mute when the phone is silent. A pack is a manifest plus short WAV files (docs/skins.md).
+- ASCII-art banners (#217, part 1): the Translate panel's To menu has six exact encoders, ASCII art: Standard, Small, Big, Slant, Block and Shadow. They draw the typed text in big FIGlet letters with our own FIGfont reader (kerning and smushing), offline. A banner is at most 30 columns wide, so long text wraps at spaces into several banners. Russian is drawn in Latin letters. A word the font cannot draw (Hebrew, emoji) stays as plain text on its own line. The fonts come unchanged from FIGlet 2.2.5 (BSD-3-Clause) and are credited on the About page. banner.flf is left out because its license is unclear.
+- Clipboard (#22, #513) keeps text and pictures for 15 minutes, 1 hour or 6 hours. Pinned items stay until removed. Tap a preview to paste or hold to open Clipboard. If an editor declines a picture, copy it back for the app's Paste command. Pictures stay out of backups.
+- Lens mode for low vision (#401): the Lens tool (a switch, pinnable) turns it on and off (`TypingPrefs.lensMode`). A touch on the keys puts the key under the finger in focus, following it one to one, shown twice its size in a lens above the finger (beside it on the top rows); lifting types it as a tap. A hold opens the key's extra characters, picked the same way; lifting away from them or off the keys cancels. No gestures meanwhile; the emoji key stays. Keys & look > Size sets the lens's offset above the finger and "Speak the key in focus" (text to speech in the keyboard's language, never in password fields, `ime/LensSpeech`). Under TalkBack's explore by touch the keys work as usual. Code in `ui/lens/` (geometry, session rules, drawables, controller); the touches reach it through `GapFrame.interceptTouch`.
+- Toolbar buttons (#24): Settings > Typing > Toolbar buttons lists every tool of the tools panel, each with a switch for the bar and Move up / Move down (also as screen reader actions). It shares the pins with the panel's touch and hold, keeps the bar's limit of 5 and says when the bar is full, and has Reset to default.
+
+Not present: configurable tools, sound, gesture typing, one-handed/float, voice, translation, backup.
 
 Note: the brief said "no auto-caps, no cursor control yet" - the code now has both (`autoCaps`, `spaceCursor`).
 
@@ -260,9 +266,9 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 14 | Emoji size / skin tone default / pinned emojis | yes | font choice | missing | S (after 13) | L |
 | 15 | Kaomoji panel | yes | no | missing | S | L |
 | 16 | GIF / stickers search (online) | space-bar stickers only | GIF + stickers | missing | L | L |
-| 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | missing | M | H |
+| 17 | Clipboard history (pin, expiry, images) | yes (15m-6h) | yes (+search, manual clips, quick paste) | have (#22, #513) | M | H |
 | 18 | Quick-paste last copied item in strip | no | yes | missing | S (after 17) | H |
-| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (fixed toolbar) | M | H |
+| 19 | Toolbar with configurable tools (pick/reorder/group/hide) | yes | yes (reorder) | partial (grouping, pins, Typing > Toolbar buttons to pick and reorder them (#24), optional separate Redo, hold Undo for contextual editing including Case and undoing a fix, #517) | M | H |
 | 20 | Editing panel (arrows, select, copy/cut/paste, undo/redo) | yes | arrow-keys toggle | missing | M | M |
 | 21 | Long-press letter shortcuts (A/C/X/V/Z/Y) | yes | no | missing | S | M |
 | 22 | Cursor control via space bar | yes | yes | have | - | H |
@@ -307,7 +313,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 61 | Reflections / color the pressed key | yes | no | have (#48) | - | L |
 | 62 | Key spring (release speed) | yes | no | have | - | L |
 | 63 | Entrance animation | yes | no | missing | M | L |
-| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | missing | M | M |
+| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | have (#20: 9 profiles; #529: sound packs, Follow the skin) | M | M |
 | 65 | Vibration strength / style / space bar / cursor ticks | yes | ms slider / system default | partial (strength + release tick) | S | M |
 | 66 | Adaptive touch area (neighbour-key correction) | yes | implicit | partial (KeyGeometry in corrector) | M | M |
 | 67 | Translation in keyboard | offline packs | online | missing | L | M |
@@ -330,7 +336,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 
 ## 5. Top 30 missing/partial features ranked by value/effort
 
-1. Clipboard history with pin + expiry (17) - M/H
+1. Clipboard history with pin, expiry and pictures (17) — shipped in #22 and #513
 2. Quick-paste last copied item in suggestion strip (18) - S/H (after 1)
 3. ~~Autocorrect level (1)~~ - done in #16
 4. Incognito toggle (manual) + respect IME_FLAG_NO_PERSONALIZED_LEARNING (73) - S/H

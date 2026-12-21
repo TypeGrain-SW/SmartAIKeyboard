@@ -5,10 +5,13 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.inputmethodservice.InputMethodService
+import android.os.Bundle
 import android.os.PersistableBundle
 import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputContentInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -18,6 +21,10 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.ui.ClipThumbnail
+import com.github.dm17ryk.smartaikeyboard.ui.ClipboardPanelView
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import org.junit.After
@@ -28,6 +35,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The toolbar's copy chip in the real keyboard (#405): it goes once its copy is pasted, from the chip or
@@ -175,6 +185,62 @@ class ClipChipServiceTest {
         assertNull("the chip stays after its copy was pasted from its card", chipLabel())
         refresh()
         assertNull(chipLabel())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `one tap commits the picture and hides the chip without losing its card`() {
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        val received = mutableListOf<InputContentInfo>()
+        val editor = object : InputConnectionWrapper(field.onCreateInputConnection(EditorInfo()), false) {
+            override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean {
+                received.add(inputContentInfo)
+                return true
+            }
+        }
+        serviceField("mStartedInputConnection", editor)
+        checkNotNull(keyboard.service.currentInputEditorInfo).contentMimeTypes = arrayOf("image/*")
+        ClipPictureFixture.set(app)
+        call("refreshClipChip", true)
+        idleUntil("picture on toolbar") { descendants(keyboard.toolbar).any { it is ClipThumbnail && it.drawable != null } }
+        descendants(keyboard.toolbar).filterIsInstance<ClipThumbnail>().single().performClick()
+        refresh()
+        assertEquals(app.packageName + ".clips", received.single().contentUri.authority)
+        assertTrue(descendants(keyboard.toolbar).none { it is ClipThumbnail })
+        assertEquals(960, ClipStore.items(app).single().image?.width)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [HostClipPaths::class], instrumentedPackages = ["androidx.core.content"])
+    fun `mixed copy offers both targets, hold opens Clipboard and a declined paste offers a copy action`() {
+        Robolectric.buildContentProvider(ClipPictureProvider::class.java).create()
+        ClipPictureFixture.set(app, ClipData("", arrayOf("text/plain", "image/png"), ClipData.Item("caption")).apply {
+            addItem(ClipData.Item(ClipPictureFixture.uri))
+        })
+        call("refreshClipChip", true)
+        idleUntil("picture on toolbar") { descendants(keyboard.toolbar).any { it is ClipThumbnail && it.drawable != null } }
+        assertEquals("caption", chipLabel())
+        assertEquals(2, ClipStore.items(app).size)
+        val picture = descendants(keyboard.toolbar).filterIsInstance<ClipThumbnail>().single()
+        assertEquals("Picture, 960 by 640", picture.contentDescription)
+        picture.performLongClick()
+        idle()
+        assertTrue(descendants(keyboard.input).any { it is ClipboardPanelView })
+        val card = descendants(keyboard.keysContainer).first { it.contentDescription == picture.contentDescription && it.isClickable }
+        card.performClick()
+        idle()
+        assertTrue(field.text.isEmpty())
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        assertEquals("caption", clipboard.primaryClip!!.getItemAt(0).text.toString())
+        val action = descendants(keyboard.toolbar).filterIsInstance<TextView>().single { "Copy picture" in it.text }
+        assertTrue("This app doesn't take pictures" in action.text)
+        action.performClick()
+        idle()
+        assertEquals(app.packageName + ".clips", clipboard.primaryClip!!.getItemAt(0).uri?.authority)
+        call("refreshClipChip", true)
+        assertEquals(2, ClipStore.items(app).size)
     }
 
     // ------------------------------------------------------------------ helpers
