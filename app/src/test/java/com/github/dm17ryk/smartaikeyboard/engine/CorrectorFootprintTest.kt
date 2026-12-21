@@ -1,0 +1,148 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import java.io.File
+import java.io.StringReader
+import kotlin.random.Random
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+/**
+ * Opt-in: the heap, load time and `correct()` time of one corrector per language, to compare a change
+ * to the dictionary structures with master (#644). JVM numbers from the unit-test JVM, not phone
+ * numbers. The heap is measured as the #644 spike did: used heap after full collections, before and
+ * after each part loads.
+ *
+ * Run: `FOOTPRINT=1 ./gradlew :app:testDebugUnitTest --tests "*CorrectorFootprintTest*"`. The report
+ * is printed and written to app/build/footprint/report.txt. It uses only the public engine API, so
+ * the same file runs on an older commit for the numbers before a change.
+ */
+class CorrectorFootprintTest {
+
+    @Test
+    fun `heap, load and correct time (opt in)`() {
+        assumeTrue("set FOOTPRINT=1 to measure", System.getenv("FOOTPRINT") == "1")
+        val text = StringBuilder("# Corrector footprint (JVM unit-test run)\n")
+        for (lang in listOf("ru", "en")) text.append(measure(lang))
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("report.txt").writeText(text.toString())
+        println(text)
+    }
+
+    private fun measure(lang: String): String {
+        val out = StringBuilder("\n## $lang\n")
+        val misspellings = TestData.misspellings(lang)
+        val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
+        val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
+        fun loadLexicon() = Lexicon.load(StringReader(wordsText).buffered(), misspellings.words)
+        fun loadPairs(lexicon: Lexicon) = BigramModel.load(StringReader(pairsText).buffered(), lexicon)
+
+        // Heap: each part's growth of the used heap after GC; the median of three loads.
+        val heaps = (1..HEAP_ROUNDS).map {
+            val g0 = usedAfterGc()
+            val lexicon = loadLexicon()
+            val g1 = usedAfterGc()
+            val pairs = loadPairs(lexicon)
+            val g2 = usedAfterGc()
+            val corrector = corrector(lang, lexicon, pairs)
+            val g3 = usedAfterGc()
+            check(corrector.inDictionary(lexicon.word(0)))
+            longArrayOf(g1 - g0, g2 - g1, g3 - g2, g3 - g0)
+        }
+        fun heap(k: Int) = mb(heaps.map { it[k] }.sorted()[heaps.size / 2])
+        out.append("- heap after GC (MB, median of $HEAP_ROUNDS): word list ${heap(0)}, + word pairs ${heap(1)}, " +
+            "+ letter model and corrector ${heap(2)}, whole corrector ${heap(3)}\n")
+
+        // Load times: warm rounds, from the text already in memory.
+        val lexTimes = (1..LOAD_ROUNDS).map { nanos { loadLexicon() } }.drop(1).sorted()
+        val lexicon = loadLexicon()
+        val pairTimes = (1..LOAD_ROUNDS).map { nanos { loadPairs(lexicon) } }.drop(1).sorted()
+        out.append("- load (ms, median / min of ${LOAD_ROUNDS - 1} warm rounds): word list ${ms(lexTimes[lexTimes.size / 2])} / ${ms(lexTimes[0])}, " +
+            "word pairs ${ms(pairTimes[pairTimes.size / 2])} / ${ms(pairTimes[0])}\n")
+
+        // Exact lookups: the typos, the words meant and the words before them.
+        val cases = evalCases(lang, CASES, seed = SEED)
+        val queries = cases.flatMap { listOf(it.typed, it.intended, it.previous) }
+        val rounds = (LOOKUPS + queries.size - 1) / queries.size
+        var sink = 0
+        repeat(rounds) { for (q in queries) sink += lexicon.rank(q) ?: -1 }
+        val lookupTimes = (1..TIME_ROUNDS).map { nanos { repeat(rounds) { for (q in queries) sink += lexicon.rank(q) ?: -1 } } / (rounds * queries.size).toDouble() }.sorted()
+        out.append("- exact lookup (ns, median / min of $TIME_ROUNDS rounds of ${rounds * queries.size}, ${queries.count { !lexicon.contains(it) }} of ${queries.size} words absent): " +
+            "%.1f / %.1f\n".format(lookupTimes[TIME_ROUNDS / 2], lookupTimes[0]))
+
+        // correct(): warmed up on other typos, then the eval typos with the word before them.
+        val corrector = corrector(lang, lexicon, loadPairs(lexicon))
+        for (c in evalCases(lang, WARM_CASES, seed = SEED + 1)) corrector.correct(c.typed, c.previous)
+        val correctTimes = (1..TIME_ROUNDS).map { nanos { for (c in cases) corrector.correct(c.typed, c.previous) } / 1e6 / cases.size }.sorted()
+        out.append("- correct() (ms per word, median / min of $TIME_ROUNDS rounds of ${cases.size} typos): " +
+            "%.3f / %.3f\n".format(correctTimes[TIME_ROUNDS / 2], correctTimes[0]))
+        if (sink == 42) out.append("")
+        return out.toString()
+    }
+
+    private fun corrector(lang: String, lexicon: Lexicon, pairs: BigramModel): Corrector {
+        val misspellings = TestData.misspellings(lang)
+        return Languages.buildCorrector(
+            TestData.source(lang).rules, lexicon, TestData.letterRows(lang), TestData.shiftKey(lang),
+            charModel = Languages.charModel(lexicon, misspellings),
+            bigrams = pairs,
+            abbreviations = TestData.abbreviations(lang),
+            misspellings = misspellings,
+            properNouns = TestData.properNouns(lang),
+            spellingSlips = TestData.spellingSlips(lang),
+        )
+    }
+
+    private inline fun nanos(block: () -> Unit): Long { val t = System.nanoTime(); block(); return System.nanoTime() - t }
+
+    private fun mb(bytes: Long) = "%.1f".format(bytes / 1048576.0)
+
+    private fun ms(nanos: Long) = "%.0f".format(nanos / 1e6)
+
+    /** A typo of a word of the held-out sentences, with the word before it or [BigramModel.START]. */
+    internal data class Case(val typed: String, val previous: String, val intended: String)
+
+    internal companion object {
+        const val SEED = 644
+        const val CASES = 2000
+        const val WARM_CASES = 400
+        const val HEAP_ROUNDS = 3
+        const val LOAD_ROUNDS = 6
+        const val TIME_ROUNDS = 5
+        const val LOOKUPS = 200_000
+        private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
+
+        /** Used heap after a few full collections, in bytes (the #644 spike's method). */
+        fun usedAfterGc(): Long {
+            val rt = Runtime.getRuntime()
+            var last = Long.MAX_VALUE
+            repeat(6) {
+                System.gc()
+                Thread.sleep(60)
+                val used = rt.totalMemory() - rt.freeMemory()
+                if (used >= last && it >= 2) return used
+                last = minOf(last, used)
+            }
+            return last
+        }
+
+        /** [n] typos (no space typos) of the held-out sentences' words that the dictionary has. */
+        fun evalCases(lang: String, n: Int, seed: Int): List<Case> {
+            val lexicon = TestData.lexicon(lang)
+            val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
+            val geometry = TestData.geometry(lang)
+            val rnd = Random(seed)
+            val out = ArrayList<Case>()
+            for (line in File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8)) {
+                val words = WORD.findAll(line.lowercase()).map { it.value }.toList()
+                for ((i, w) in words.withIndex()) {
+                    if (w.length < 3 || !lexicon.contains(w) || !w.all { it in letters }) continue
+                    var op = Typos.pickOp(rnd)
+                    if (op == Typos.Op.EXTRA_SPACE || op == Typos.Op.MISSING_SPACE) op = Typos.Op.NEIGHBOUR
+                    val typed = Typos.typo(w, op, geometry, letters, rnd) ?: continue
+                    out += Case(typed, if (i == 0) BigramModel.START else words[i - 1], w)
+                    if (out.size == n) return out
+                }
+            }
+            return out
+        }
+    }
+}
