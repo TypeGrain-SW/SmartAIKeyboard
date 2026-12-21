@@ -175,11 +175,80 @@ class CorrectorSwitchBackTest {
             load("en", room)
             load("he", room)
             assertEquals("room enough to build Hebrew: English kept", listOf("he", "en"), room.kept())
+            room.dropSpare() // no spare to free: the heap's own room decides alone
             room.request("ru", keys("ru"))
-            assertEquals("not enough to build Russian: both let go first", emptyList<String>(), room.kept())
-            room.awaitWorker()
+            assertEquals("not enough to build Russian: Hebrew let go first", emptyList<String>(), room.kept())
         } finally {
             room.shutdown()
+        }
+    }
+
+    @Test
+    fun `the spare a switch lets go counts towards the room for the next build`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("ru", own)
+            load("en", own)
+            assertEquals("en in use, ru kept", listOf("en", "ru"), own.kept())
+            // Just under what building Hebrew needs, but over it with Russian counted, which this switch lets go.
+            free = CorrectorRepository.need("he") - 1
+            assertTrue(free + CorrectorRepository.size("ru") >= CorrectorRepository.need("he"))
+            own.request("he", keys("he"))
+            assertEquals("English kept while Hebrew is built", listOf("en"), own.kept())
+            load("he", own)
+            assertEquals("he in use, en kept", listOf("he", "en"), own.kept())
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory with a spare held lets the spare go and is tried once more`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            load("he", own)
+            val real = own.builder
+            val builds = mutableListOf<String>()
+            own.builder = { lang, wanted, gen ->
+                builds += lang
+                if (builds.size == 1) throw OutOfMemoryError("a test's build") else real(lang, wanted, gen)
+            }
+            val reported = mutableListOf<Corrector?>()
+            own.onLoaded = { lang, c, _ -> if (lang == "en") reported += c }
+            own.request("en", keys("en")) // Hebrew becomes the spare
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals("tried once more, once", listOf("en", "en"), builds)
+            assertEquals("Hebrew let go for it", listOf("en"), own.kept())
+            assertNotNull("English is there", own.get("en"))
+            assertEquals("reported once, as built", listOf(own.get("en")), reported)
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory with no spare is not tried again`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            var builds = 0
+            own.builder = { _, _, _ ->
+                builds++
+                throw OutOfMemoryError("a test's build")
+            }
+            val reported = mutableListOf<Corrector?>()
+            own.onLoaded = { _, c, _ -> reported += c }
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals("nothing to free: one build only", 1, builds)
+            assertNull(own.get("en"))
+            assertEquals("reported as not found", listOf<Corrector?>(null), reported)
+        } finally {
+            own.shutdown()
         }
     }
 

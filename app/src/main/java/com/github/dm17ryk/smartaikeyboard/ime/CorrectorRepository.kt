@@ -241,9 +241,14 @@ class CorrectorRepository(
             // Ready already: an earlier load of it, queued before a switch away and back, built it (#625).
             if (closed || requestedLang != lang || get(lang) != null) return@executeOrDrop
             val gen = generation
-            val result = runCatching { load(lang, wanted, gen) }
-                .onFailure { Log.e(TAG, "cannot load corrector for $lang", it) }
-                .getOrNull()
+            var attempt = runCatching { builder(lang, wanted, gen) }
+            attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            // Out of memory with a spare held (a 256 MB heap, #625): let the spare go and build once more.
+            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) {
+                attempt = runCatching { builder(lang, wanted, gen) }
+                attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            }
+            val result = attempt.getOrNull()
             // A layout change either reaches this load here or moves the published corrector in request().
             synchronized(cacheLock) {
                 if (closed || requestedLang != lang || generation != gen) {
@@ -285,7 +290,10 @@ class CorrectorRepository(
             back == null -> spare?.let { s -> spareLang?.let { s to it } }
             else -> null
         }
-        val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null) }
+        // The spare held now goes anyway when another one takes its place or none is kept: the room it
+        // frees counts towards the build.
+        val freed = spareLang?.takeIf { spare != null && spare !== candidate?.first }?.let { size(it) } ?: 0L
+        val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
         spare = keep?.first
         spareLang = keep?.second
         corrector = back
@@ -298,10 +306,32 @@ class CorrectorRepository(
     /**
      * Whether a spare may be kept (#625): never on a low-RAM phone. When the language [building] is built
      * next, only while the heap can still grow by what that build needs ([need]) with the spare held; on a
-     * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go).
+     * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go). [freed]:
+     * the bytes of a spare let go by this switch, still counted as used by the heap.
      */
-    private fun maySpare(building: String?): Boolean =
-        !lowRamDevice && (building == null || freeHeap() >= need(building))
+    private fun maySpare(building: String?, freed: Long = 0L): Boolean =
+        // need - freed, not free + freed: a free heap near Long.MAX_VALUE must not overflow.
+        !lowRamDevice && (building == null || freeHeap() >= need(building) - freed)
+
+    /**
+     * Builds a language's corrector: [load], or a test's own (to make a build run out of memory). Called
+     * on the worker only.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var builder: (lang: String, wanted: Keys, gen: Long) -> Corrector? = ::load
+
+    /**
+     * A build of [lang] ran out of memory: lets the spare go so the build can be tried once more (#625).
+     * False when there is no spare (nothing to free: no retry), or [lang] is no longer the one asked for.
+     */
+    private fun dropSpareToRetry(lang: String): Boolean {
+        synchronized(cacheLock) {
+            if (closed || requestedLang != lang || spare == null) return false
+            spare = null
+            spareLang = null
+            return true
+        }
+    }
 
     /** Whether a language is kept loaded for a switch back now: the debug log's `spare` (#625). */
     val hasSpare: Boolean get() = synchronized(cacheLock) { spare != null }
@@ -490,8 +520,10 @@ class CorrectorRepository(
          * corrector ([CORRECTOR_MB]): ru 160 MB, en about 123 MB, he about 85 MB. A language not measured
          * counts as the largest one.
          */
-        fun need(lang: String): Long =
-            ((CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * BUILD_FACTOR * MB).toLong()
+        fun need(lang: String): Long = (size(lang) * BUILD_FACTOR).toLong()
+
+        /** The heap one corrector of [lang] takes, in bytes ([CORRECTOR_MB]); one not measured counts as the largest. */
+        fun size(lang: String): Long = (CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * MB
     }
 }
 
