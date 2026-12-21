@@ -15,7 +15,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
@@ -33,14 +35,34 @@ import java.util.Locale
  */
 internal class SkinGallery(private val host: SettingsHost) {
     private val ctx = host.activity
-    private val body = ctx.column()
+    private val switches = ctx.column()
+
+    /** A card's sample keys, which are drawn again in place when its font comes or the keys turn mechanical. */
+    private class Card(val view: View, val keys: List<SampleKey>)
+
+    /**
+     * Each skin's card, built once with the page (#622). A card shows its own skin, whatever skin is on: a
+     * pick only moves the outline, as building all the cards and their decks again froze the page for seconds.
+     */
+    private val cards = LinkedHashMap<String, Card>()
+
+    /** The skins whose cards show their font's fallback, as it was not on the phone when they were drawn. */
+    private val withoutFont = HashSet<Skin>()
+
+    /** Whether the cards' keys are drawn mechanical: the one key option a skin keeps from the user's style. */
+    private var mechanical = host.style.mechanical
 
     val view: View = ctx.column {
-        addView(body)
+        addView(ctx.twoColumns(Skins.ALL.map { skin -> card(skin, host.style).also { cards[skin.id] = it }.view }))
+        addView(switches)
         addView(ctx.note(ctx.getString(R.string.skins_note)))
     }
 
-    /** The look the cards and switches were drawn for. */
+    /** The outlined card's skin and the outline's color. */
+    private var outlined: Skin? = null
+    private var outlineColor = 0
+
+    /** The look the switches were drawn for. */
     private var drawn: KeyboardStyle? = null
 
     init {
@@ -48,24 +70,49 @@ internal class SkinGallery(private val host: SettingsHost) {
     }
 
     fun onStyle(s: KeyboardStyle) {
+        outline(s)
+        if (s.mechanical != mechanical) {
+            // Only the sample keys change: the cards and their decks stay.
+            mechanical = s.mechanical
+            Skins.ALL.forEach { restyle(it, s) }
+        } else {
+            // A font downloaded meanwhile (here, or for a pick in the Font gallery) that some cards wait for.
+            fontsArrived(s)
+        }
         val d = drawn
         if (d != null && s.skin == d.skin && s.theme == d.theme && s.effects == d.effects && s.deck == d.deck) return
         drawn = s
-        body.removeAllViews()
-        body.addView(ctx.twoColumns(Skins.ALL.map { card(it, s) }))
+        switches.removeAllViews()
         // The saved skin, even under another theme: a theme picked later keeps the skin's decorations and
         // background, so their switches stay (#496 review).
         val skin = s.chosenSkin ?: return
         if (!skin.effects.isEmpty) {
-            body.addView(ctx.switch(ctx.getString(R.string.skins_decor), !s.effects.isEmpty) {
+            switches.addView(ctx.switch(ctx.getString(R.string.skins_decor), !s.effects.isEmpty) {
                 host.update(host.style.copy(effects = if (it) skin.effects else KeyEffects.NONE))
             })
         }
         if (skin.deck != null) {
-            body.addView(ctx.switch(ctx.getString(R.string.skins_deck), s.deck != null) {
+            switches.addView(ctx.switch(ctx.getString(R.string.skins_deck), s.deck != null) {
                 host.update(if (it) withDeck(host.style, skin) else host.style.copy(deck = null))
             })
         }
+    }
+
+    /** Outlines the card of the skin [s] wears, in its theme's accent; only the old and the new card change. */
+    private fun outline(s: KeyboardStyle) {
+        val worn = Skins.ALL.firstOrNull { s.wears(it) }
+        val color = s.theme.accent.top
+        if (worn == outlined && (worn == null || color == outlineColor)) return
+        outlined?.let { mark(it, chosen = false) }
+        outlined = worn
+        outlineColor = color
+        worn?.let { mark(it, chosen = true) }
+    }
+
+    private fun mark(skin: Skin, chosen: Boolean) {
+        val card = cards[skin.id]?.view ?: return
+        card.background = ctx.outline(if (chosen) outlineColor else OUTLINE, if (chosen) 2 else 1)
+        card.isSelected = chosen
     }
 
     /**
@@ -78,13 +125,16 @@ internal class SkinGallery(private val host: SettingsHost) {
     }
 
     /** A card: the skin's keys on its deck, then its name. */
-    private fun card(skin: Skin, s: KeyboardStyle): View {
-       val keys = ctx.skinSample(skin, s.withSkin(skin))
-        val chosen = s.wears(skin)
+    private fun card(skin: Skin, s: KeyboardStyle): Card {
+        val look = s.withSkin(skin)
+        val samples = ArrayList<SampleKey>()
+        // Laid out only: [drawKeys] draws them below.
+        val keys = ctx.skinSampleKeys(skin, look, samples)
         val label = ctx.getString(skin.name)
-        return ctx.column {
+        // Not chosen yet: [outline] marks the chosen card.
+        val view = ctx.column {
             setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
-            background = ctx.outline(if (chosen) s.theme.accent.top else OUTLINE, if (chosen) 2 else 1)
+            background = ctx.outline(OUTLINE, 1)
             addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(TextView(ctx).apply {
                 text = label
@@ -93,7 +143,6 @@ internal class SkinGallery(private val host: SettingsHost) {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
             contentDescription = label
-            isSelected = chosen
             isFocusable = true
             setOnClickListener { pick(skin) }
             // Read out as a button, like the font and letter cards.
@@ -104,6 +153,36 @@ internal class SkinGallery(private val host: SettingsHost) {
                 }
             }
         }
+        return Card(view, samples).also { drawKeys(skin, it, look) }
+    }
+
+    /**
+     * Draws [card]'s sample keys in [look]: its keycaps, and its font, or the font's fallback while it is not on
+     * the phone (then [fontsArrived] draws them again once it is).
+     */
+    private fun drawKeys(skin: Skin, card: Card, look: KeyboardStyle) {
+        ctx.drawSampleKeys(card.keys, look)
+        // Only a typeface read from its file is kept: none kept means the fallback was drawn.
+        if (look.font.downloadable && LegendTypefaces.cached(look.font, look.legendWeight) == null) withoutFont += skin
+        else withoutFont -= skin
+    }
+
+    /** Draws [skin]'s sample keys again in [s]'s key options, in place: the card keeps its outline. */
+    private fun restyle(skin: Skin, s: KeyboardStyle) {
+        val card = cards[skin.id] ?: return
+        drawKeys(skin, card, s.withSkin(skin))
+    }
+
+    /**
+     * Fonts that came to the phone (a skin's, or one downloaded in the Font gallery): the cards that showed their
+     * fallback are drawn in them now. The keyboard takes a skin's font the next time it opens.
+     */
+    fun fontsArrived(s: KeyboardStyle = host.style) {
+        if (withoutFont.isEmpty() || ctx.isDestroyed) return
+        // One look for the file per font and weight.
+        val onPhone = HashMap<Pair<LegendFont, LegendWeight>, Boolean>()
+        withoutFont.filter { onPhone.getOrPut(it.font.font to it.font.weight) { LegendTypefaces.isOnPhone(ctx, it.font.font, it.font.weight) } }
+            .forEach { restyle(it, s) }
     }
 
     /**
@@ -117,14 +196,8 @@ internal class SkinGallery(private val host: SettingsHost) {
         if (!font.downloadable || LegendTypefaces.isOnPhone(ctx, font, weight) || !FontDownloads.providerPresent(ctx)) return
         // The callback holds no screen: it lasts as long as the download.
         val gallery = WeakReference(this)
-        FontDownloads.download(ctx, font, weight) { ok -> gallery.get()?.fontArrived(skin, ok) }
-    }
-
-    /** The skin's font came: the cards are drawn again in it, the keyboard takes it the next time it opens. */
-    private fun fontArrived(skin: Skin, ok: Boolean) {
-        if (!ok || ctx.isDestroyed || !host.style.wears(skin)) return
-        drawn = null
-        onStyle(host.style)
+        // Every card in that font is drawn in it when it comes, whichever skin is on by then.
+        FontDownloads.download(ctx, font, weight) { gallery.get()?.fontsArrived() }
     }
 
 }
@@ -141,6 +214,25 @@ private const val SKIN_SAMPLE_ROW = 1
  * view it is part of speaks for it. A skin card's picture, and an announcement's (#181).
  */
 internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
+    val samples = ArrayList<SampleKey>()
+    return skinSampleKeys(skin, look, samples).also { drawSampleKeys(samples, look) }
+}
+
+/** A sample key: its view and what it is drawn from. */
+private class SampleKey(val view: TextView, val palette: KeyPalette, val role: KeyRole, val label: String)
+
+/** Draws the sample [keys] in [look]: their keycaps and font (#622: a card's are drawn again in place). */
+private fun Context.drawSampleKeys(keys: List<SampleKey>, look: KeyboardStyle) {
+    val density = resources.displayMetrics.density
+    val face = LegendTypefaces.get(this, look.font, look.legendWeight, look.legendItalic)
+    keys.forEach { k ->
+        k.view.typeface = face
+        k.view.background = look.keycap(k.palette, density, k.role, k.label.hashCode())
+    }
+}
+
+/** [skinSample]'s keys laid out on the deck and put in [samples], not drawn yet. */
+private fun Context.skinSampleKeys(skin: Skin, look: KeyboardStyle, samples: MutableList<SampleKey>): LinearLayout {
     val t = look.theme
     val density = resources.displayMetrics.density
     val keys = LinearLayout(this).apply {
@@ -151,17 +243,15 @@ internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
             ?: android.graphics.drawable.ColorDrawable(t.deck)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
-    val face = LegendTypefaces.get(this, look.font, look.legendWeight, look.legendItalic)
     fun key(label: String, palette: KeyPalette, role: KeyRole, weight: Float) = TextView(this).apply {
         text = if (look.uppercaseLegends) label.uppercase(Locale.ROOT) else label
         gravity = Gravity.CENTER
         includeFontPadding = false
-        typeface = face
         setTextColor(palette.legend)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        background = look.keycap(palette, density, role, label.hashCode())
         isClickable = false
         keys.addView(this, LinearLayout.LayoutParams(0, dp(42), weight).apply { setMargins(dp(2), 0, dp(2), 0) })
+        samples += SampleKey(this, palette, role, label)
     }
     // Each letter in the palette the keyboard gives a letter key there: a skin's letter color by role, or its
     // scattered colors. The theme's own letter palette can be another kind of key's (#535).

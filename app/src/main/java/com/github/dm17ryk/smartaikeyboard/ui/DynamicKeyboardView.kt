@@ -70,6 +70,12 @@ import kotlin.math.roundToInt
 
 class DynamicKeyboardView(
     private val context: Context,
+    /**
+     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile: only
+     * for the settings preview (#622), where a pick shows at once. The keyboard itself leaves it off and draws
+     * the deck whole from the first frame. Set once, when the view is made.
+     */
+    val decksInBackground: Boolean = false,
     private val onKey: (KeyEvent) -> Unit
 ) {
     // ВАЖНО: существующий порядок НЕ меняю, новые ключи ДОБАВЛЕНЫ В КОНЕЦ
@@ -348,7 +354,7 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE -> container.background =
                 BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE).withBed(halos, container, density, style.cornerRatio)
-            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density, decksInBackground).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
                 ?: halos?.let { container.background = ColorDrawable(style.theme.deck).withBed(it, container, density, style.cornerRatio) }
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
