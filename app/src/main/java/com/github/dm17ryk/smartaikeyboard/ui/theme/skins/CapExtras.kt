@@ -104,6 +104,13 @@ internal class CapExtras(look: CapLook, private val density: Float) {
         cockpit?.reset()
     }
 
+    /** Whether [hintAt] matters here: only a gem stone sets a plate under the hint (#611). */
+    val takesHint: Boolean get() = gems != null
+
+    /** Where the key's corner hint lies, from the face's top left: a gem's plate goes under it (#611); whether that changes the drawing. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
+        gems?.hintAt(left, top, right, bottom) == true
+
     /**
      * On the face, under the decorations: the dial or quilting of #612, the brushed metal and compass rose of
      * #607, the sand of #609, the crystal's facets, and the hatching of a pressed key.

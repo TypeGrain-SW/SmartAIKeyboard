@@ -23,8 +23,10 @@ import kotlin.math.pow
  * The flat table in the middle runs from [tableTop] to [tableBottom], with a [gloss] (alpha 0..255) on its top
  * left and a faint line of [inner] (ARGB, 0 for none) inside it. [edge] draws the lines between the facets and
  * [glint] lights the inner edge of a facet facing the light. Four claws of [clawLight] to [clawDark],
- * [clawDp] in radius, hold the stone at its cut corners; every fourth key ([sparkle] not 0) sparkles. Each
- * key's own seed varies its facets, as no two stones are cut alike.
+ * [clawDp] in radius, hold the stone at its cut corners; every fourth key ([sparkle] not 0) sparkles, in the
+ * top corner away from the key's corner hint. Each key's own seed varies its facets, as no two stones are cut
+ * alike. The facets run from near [dark] to [light], which no one hint color reads on, so a key's corner hint
+ * lies on a small plate of [plate] (opaque; 0 for none) set in the stone, outlined in [outline].
  */
 data class GemCut(
     val metal: List<Int>,
@@ -44,6 +46,7 @@ data class GemCut(
     val inner: Int = 0,
     val glint: Int = 0xFFFFFFFF.toInt(),
     val sparkle: Int = 0,
+    val plate: Int = 0,
     val rimDp: Float = 2f,
     val clawDp: Float = 1.6f,
     val ringOuter: Float = 0.08f,
@@ -85,6 +88,17 @@ internal class GemCaps(look: CapLook, private val density: Float) {
     private var sparkles = false
     private var builtW = -1f
     private var builtH = -1f
+    /** Where the key's corner hint lies, from the face's top left; empty when the key has none (yet). */
+    private val hint = RectF()
+    private val plate = Path()
+
+    /** Takes where the key's corner hint lies, from the face's top left; whether that changes the drawing. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+        if (gem == null || (hint.left == left && hint.top == top && hint.right == right && hint.bottom == bottom)) return false
+        hint.set(left, top, right, bottom)
+        builtW = -1f // the plate and the sparkle move with it
+        return true
+    }
 
     /** On the face (clipped to it): the setting, the stone's facets and table, darkened as the key is pressed. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
@@ -113,6 +127,12 @@ internal class GemCaps(look: CapLook, private val density: Float) {
         line.strokeWidth = OUTLINE_DP * density
         line.color = g.outline
         canvas.drawPath(stone, line)
+        if (!plate.isEmpty) {
+            fill.color = g.plate
+            canvas.drawPath(plate, fill)
+            line.strokeWidth = EDGE_DP * density
+            canvas.drawPath(plate, line)
+        }
         val p = press.coerceIn(0f, 1f)
         if (p > 0f) {
             fill.color = ColorUtils.setAlphaComponent(BLACK, (OPAQUE * KeyLights.PRESS_DARKEN * p).toInt())
@@ -213,10 +233,21 @@ internal class GemCaps(look: CapLook, private val density: Float) {
             clawPaints[i].shader = RadialGradient(x - cr * CLAW_LIGHT_X, y - cr * CLAW_LIGHT_Y, cr * CLAW_SPREAD,
                 g.clawLight, g.clawDark, Shader.TileMode.CLAMP)
         }
+        // The hint's plate, a little wider than the hint, its corners rounded.
+        plate.reset()
+        if (g.plate ushr 24 != 0 && !hint.isEmpty) {
+            val pad = PLATE_PAD_DP * density
+            val r = PLATE_RADIUS_DP * density
+            plate.addRoundRect(hint.left - pad, hint.top - pad, hint.right + pad, hint.bottom + pad, r, r, Path.Direction.CW)
+        }
         sparkles = g.sparkle ushr 24 != 0 && Math.floorMod(seed, SPARKLE_EVERY) == 0
         if (sparkles) {
-            val sx = (rings[0][14] + rings[0][0]) / 2f + SPARKLE_OFFSET * density
-            val sy = (rings[0][15] + rings[0][1]) / 2f + SPARKLE_OFFSET * density
+            // At the top left cut corner, away from the hint, which keeps to the top right as the keys are laid
+            // out left to right in every locale; should a hint ever lie on the left, the sparkle takes the right.
+            val right = !hint.isEmpty && hint.centerX() < w / 2f
+            val a = if (right) TOP_RIGHT else TOP_LEFT
+            val sx = (rings[0][2 * a.first] + rings[0][2 * a.second]) / 2f + (if (right) -SPARKLE_OFFSET else SPARKLE_OFFSET) * density
+            val sy = (rings[0][2 * a.first + 1] + rings[0][2 * a.second + 1]) / 2f + SPARKLE_OFFSET * density
             val s = SPARKLE_DP * density
             val wst = s * SPARKLE_WAIST
             star.reset()
@@ -276,6 +307,11 @@ internal class GemCaps(look: CapLook, private val density: Float) {
         const val CLAW_SPREAD = 1.6f
         /** The claws on the cut corners: the corners' point pairs on the octagon. */
         val CORNERS = listOf(1 to 2, 3 to 4, 5 to 6, 7 to 0)
+        /** The top cut corners' point pairs on the octagon: the sparkle's places. */
+        val TOP_LEFT = 7 to 0
+        val TOP_RIGHT = 1 to 2
+        const val PLATE_PAD_DP = 1.5f
+        const val PLATE_RADIUS_DP = 2f
         const val SPARKLE_EVERY = 4
         const val SPARKLE_OFFSET = 1.8f
         const val SPARKLE_DP = 5f

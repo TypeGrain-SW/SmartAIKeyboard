@@ -11,7 +11,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
  * The gem skins of #611: black step-cut crystals set in rose gold, gold or silver, and clear diamonds in
  * platinum, after their mockups. Generic gems only: no maker's cut, mark or setting copied. All four share one
  * sign: a glowing green emerald-cut Enter in the skin's own metal. Legends are serif capitals on the stone's
- * flat table, 4.5:1 or more on all of it, also pressed (see Skins611Test).
+ * flat table, 4.5:1 or more on all of it, also pressed. A corner hint lies on a small plate of the table's color
+ * set in the facets, as no one color reads on both their dark and light faces (see Skins611Test).
  */
 internal object Skins611 {
     private const val COLLECTION = "Skins"
@@ -40,7 +41,8 @@ internal object Skins611 {
     private fun onyx(metal: List<Int>, light: Int, glint: Int, claw: Pair<Long, Long>) = GemCut(
         metal = metal, dark = 0xFF020204.toInt(), light = light, tableTop = ONYX_TOP, tableBottom = ONYX_BOTTOM,
         edge = 0x28FFFFFF, outline = 0xE6000000.toInt(), clawLight = claw.first.toInt(), clawDark = claw.second.toInt(),
-        gamma = 1.25f, flash = 0.14f, gloss = 34, inner = 0x18FFFFFF, glint = glint, sparkle = SPARKLE, roles = NOT_ENTER,
+        gamma = 1.25f, flash = 0.14f, gloss = 34, inner = 0x18FFFFFF, glint = glint, sparkle = SPARKLE, plate = ONYX_TOP,
+        roles = NOT_ENTER,
     )
 
     /** The emerald Enter in [metal], with claws of [claw], glowing green onto the deck. */
@@ -137,7 +139,7 @@ internal object Skins611 {
                 tableBottom = 0xFFD4DAE6.toInt(), edge = 0xAAFFFFFF.toInt(), outline = 0xEB464E60.toInt(),
                 clawLight = PLATINUM_CLAW.first.toInt(), clawDark = PLATINUM_CLAW.second.toInt(), gamma = 0.9f, flash = 0.18f,
                 fire = listOf(0xFFFFC4DE, 0xFFB8D8FF, 0xFFFFECB0, 0xFFBEF8DE).map { it.toInt() }, fireShare = 0.35f,
-                inner = 0x3C78849C, sparkle = SPARKLE, roles = NOT_ENTER,
+                inner = 0x3C78849C, sparkle = SPARKLE, plate = DIAMOND.top, roles = NOT_ENTER,
             ),
             decor = rules(DIAMOND_INK),
         ),
