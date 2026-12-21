@@ -59,6 +59,12 @@ data class KeyboardTheme(
     val roles: Map<KeyRole, KeyPalette> = emptyMap(),
     /** The lines between the suggestions (#494); 0 draws them in the letters' side color, as every built-in theme. */
     val stripDivider: Int = 0,
+    /**
+     * Corner symbols in each key's own legend color, not a softer one (#535): a skin whose caps are lightened
+     * where the symbols lie (gloss, a light face) would take a softer one under 4.5:1. False for every
+     * built-in theme.
+     */
+    val fullHints: Boolean = false,
 ) {
     /** The palette of a key of [role] that would otherwise be drawn in [default]. */
     fun paletteFor(role: KeyRole, default: KeyPalette): KeyPalette = roles[role] ?: default
@@ -106,7 +112,11 @@ data class KeyboardTheme(
     }
 
     /** Corner-symbol color for a key drawn with [palette]. */
-    fun hintFor(palette: KeyPalette): Int = if (palette == letter) hint else ThemeColors.hintOn(palette.top, palette.legend)
+    fun hintFor(palette: KeyPalette): Int = when {
+        fullHints -> palette.legend
+        palette == letter -> hint
+        else -> ThemeColors.hintOn(palette.top, palette.legend)
+    }
 }
 
 /**
