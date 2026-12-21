@@ -26,7 +26,9 @@ import kotlin.math.sin
  *
  * [inBackground] (the settings preview, #622): a deck not rendered yet for its size is rendered off the main
  * thread, which took a third of a second there at a keyboard's size; its colors, top to bottom, stand in until
- * it is ready. Only the newest size's image is taken, so a slow render for an older size is dropped.
+ * it is ready. Only the newest request is rendered: a render asked for before it (an older size while the
+ * height is dragged, or the deck of a skin picked before) is skipped, and an image for an older size is not shown.
+ * The preview draws one such deck at a time.
  */
 class DeckDrawable(
     private val look: DeckLook,
@@ -37,6 +39,7 @@ class DeckDrawable(
     private var image: Bitmap? = null
     /** The size an image is being rendered for off the main thread; null when none is awaited. */
     private var awaited: Key? = null
+    /** The colors standing in while the image is rendered; its gradient is made once per size. */
     private val standIn = Paint()
 
     /** The image drawn now; null while it is being rendered (or before the first draw). */
@@ -45,6 +48,9 @@ class DeckDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         image = null
+        standIn.shader = null
+        // An image on its way for another size must not be shown at this one.
+        awaited?.let { if (it.w != bounds.width() || it.h != bounds.height()) awaited = null }
     }
 
     override fun draw(canvas: Canvas) {
@@ -53,7 +59,9 @@ class DeckDrawable(
         if (DeckTextures.isFlat(look)) { canvas.drawColor(look.top); return }
         val bmp = image ?: imageFor(Key(look, b.width(), b.height(), density))?.also { image = it }
         if (bmp == null) {
-            standIn.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), look.top, look.bottom, Shader.TileMode.CLAMP)
+            if (standIn.shader == null) {
+                standIn.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), look.top, look.bottom, Shader.TileMode.CLAMP)
+            }
             canvas.drawRect(b, standIn)
             return
         }
@@ -66,7 +74,14 @@ class DeckDrawable(
         cached(key)?.let { awaited = null; return it }
         if (awaited != key) {
             awaited = key
+            val request = Any()
+            newest = request
             worker.execute {
+                // A newer request came while this one waited: this image would not be shown.
+                if (newest !== request) {
+                    main.post { dropped(key) }
+                    return@execute
+                }
                 val bmp = bitmapFor(key)
                 main.post { arrived(key, bmp) }
             }
@@ -82,6 +97,11 @@ class DeckDrawable(
         awaited = null
         image = bmp
         invalidateSelf()
+    }
+
+    /** A render skipped for a newer one: the next draw of this size asks again. */
+    private fun dropped(key: Key) {
+        if (key == awaited) awaited = null
     }
 
     override fun setAlpha(alpha: Int) { paint.alpha = alpha; standIn.alpha = alpha }
@@ -103,6 +123,10 @@ class DeckDrawable(
         @VisibleForTesting
         internal var worker: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "deck").apply { isDaemon = true } }
         private val main by lazy { Handler(Looper.getMainLooper()) }
+
+        /** The latest render asked for: one asked for earlier is skipped when the worker comes to it. */
+        @Volatile
+        private var newest: Any? = null
 
         /** How many deck images were rendered and kept: a redraw of the same size must not render again. */
         @VisibleForTesting

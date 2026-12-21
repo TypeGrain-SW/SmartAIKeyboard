@@ -3,7 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -11,13 +13,19 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.SpaceBarView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import java.net.URL
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,11 +33,13 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The Skins section of Keys & look (#494, #496 review): the switches for a skin's decorations and background
  * stay after another theme is picked, the background switch replaces a case, and the capitals switch and the
- * case row follow what a skin set. A pick only moves the cards' outline (#622).
+ * case row follow what a skin set. A pick only moves the cards' outline (#622); the cards' keys are drawn again
+ * in place for the mechanical switch and for a font that came.
  */
 @RunWith(RobolectricTestRunner::class)
 class SkinSettingsTest {
@@ -82,28 +92,97 @@ class SkinSettingsTest {
         val a = Skins.ALL.first()
         val b = Skins.ALL.first { it.id != a.id && it.theme.id != a.theme.id }
         onKeysPage(KeyboardStyle().withSkin(a)) { root ->
-            fun cards(): Map<String, View> = Skins.ALL.associate { skin ->
-                val label = app.getString(skin.name)
-                skin.id to descendants(root).first { it.contentDescription == label && it.hasOnClickListeners() }
-            }
-            fun outlined(): List<String> = cards().filterValues { it.isSelected }.keys.toList()
-            val before = cards()
-            assertEquals(listOf(a.id), outlined())
+            val before = cards(root)
+            assertEquals(listOf(a.id), outlined(root))
 
             before.getValue(b.id).performClick()
             idle()
-            val after = cards()
+            val after = cards(root)
             // #622: every card, the tapped one too, is the view drawn with the page.
             Skins.ALL.forEach { assertSame(it.id, before.getValue(it.id), after.getValue(it.id)) }
-            assertEquals(listOf(b.id), outlined())
+            assertEquals(listOf(b.id), outlined(root))
             assertTrue(StylePrefs.load(app).wears(b))
 
             // Back to the first: the outline follows the latest pick, never an earlier one.
             after.getValue(a.id).performClick()
             idle()
-            assertEquals(listOf(a.id), outlined())
+            assertEquals(listOf(a.id), outlined(root))
             assertTrue(StylePrefs.load(app).wears(a))
         }
+    }
+
+    @Test
+    fun `the cards' keys follow the mechanical switch in place, and nothing else draws them again`() {
+        val a = Skins.ALL.first()
+        onKeysPage(KeyboardStyle(mechanical = false).withSkin(a)) { root ->
+            val before = cards(root)
+            val caps = sampleKeys(before.getValue(a.id)).map { it.background }
+
+            // A change the cards do not show (a skin sets its own capitals) leaves their keys as they are.
+            switchOrNull(root, "Capital letters on keys")!!.performClick()
+            idle()
+            sampleKeys(before.getValue(a.id)).zip(caps).forEach { (key, cap) -> assertSame(cap, key.background) }
+
+            switchOrNull(root, "Realistic mechanical keycaps")!!.performClick()
+            idle()
+            assertTrue(StylePrefs.load(app).mechanical)
+            val after = cards(root)
+            Skins.ALL.forEach { assertSame(it.id, before.getValue(it.id), after.getValue(it.id)) }
+            sampleKeys(after.getValue(a.id)).zip(caps).forEach { (key, cap) -> assertNotSame(cap, key.background) }
+            assertEquals(listOf(a.id), outlined(root))
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a skin's font that comes while its card shows the fallback is drawn on the card, in place`() {
+        LegendTypefaces.forget()
+        val x = Skins.ALL.first { it.font.font.downloadable && fontCopy(it) != null }
+        val font = x.font.font
+        assertFalse("the font is on the phone already", LegendTypefaces.isOnPhone(app, font, x.font.weight))
+        onKeysPage(KeyboardStyle().withSkin(x)) { root ->
+            val card = cards(root).getValue(x.id)
+            val fallback = sampleKeys(card).first().typeface
+
+            putFontOnPhone(x)
+            // Any change on the page looks for fonts that came (a download's end does too).
+            switchOrNull(root, "Capital letters on keys")!!.performClick()
+            idle()
+
+            assertSame("the card was built again", card, cards(root).getValue(x.id))
+            val face = LegendTypefaces.get(app, font, x.font.weight, x.font.italic)
+            assertNotSame(fallback, face)
+            sampleKeys(card).forEach { assertSame(face, it.typeface) }
+            assertEquals(listOf(x.id), outlined(root))
+        }
+    }
+
+    @After
+    fun forgetFont() = LegendTypefaces.forget()
+
+    /** Each skin's card on the page. */
+    private fun cards(root: View): Map<String, View> = Skins.ALL.associate { skin ->
+        val label = app.getString(skin.name)
+        skin.id to descendants(root).first { it.contentDescription == label && it.hasOnClickListeners() }
+    }
+
+    private fun outlined(root: View): List<String> = cards(root).filterValues { it.isSelected }.keys.toList()
+
+    /** A card's sample keys: three letters and Enter. */
+    private fun sampleKeys(card: View): List<TextView> {
+        val row = (card as ViewGroup).getChildAt(0) as ViewGroup
+        return (0 until row.childCount).map { row.getChildAt(it) as TextView }
+    }
+
+    /** The test resources' copy of [skin]'s font, when they have one. */
+    private fun fontCopy(skin: Skin): URL? =
+        javaClass.classLoader?.getResource("skin_fonts/${skin.font.font.name.lowercase(Locale.ROOT)}.ttf")
+
+    /** [skin]'s font where its download puts it, as if it had just come. */
+    private fun putFontOnPhone(skin: Skin) {
+        val target = LegendTypefaces.file(app, skin.font.font, skin.font.font.nearest(skin.font.weight))
+        target.parentFile?.mkdirs()
+        fontCopy(skin)!!.openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
     }
 
     @Test

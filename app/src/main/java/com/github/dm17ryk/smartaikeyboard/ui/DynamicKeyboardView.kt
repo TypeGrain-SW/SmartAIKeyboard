@@ -69,6 +69,12 @@ import kotlin.math.roundToInt
 
 class DynamicKeyboardView(
     private val context: Context,
+    /**
+     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile: only
+     * for the settings preview (#622), where a pick shows at once. The keyboard itself leaves it off and draws
+     * the deck whole from the first frame. Set once, when the view is made.
+     */
+    val decksInBackground: Boolean = false,
     private val onKey: (KeyEvent) -> Unit
 ) {
     // ВАЖНО: существующий порядок НЕ меняю, новые ключи ДОБАВЛЕНЫ В КОНЕЦ
@@ -239,12 +245,6 @@ class DynamicKeyboardView(
 
     /** The padding each container had before a case added its frame. */
     private val basePadding = java.util.WeakHashMap<View, IntArray>()
-
-    /**
-     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile (the
-     * settings preview, #622: a pick there shows at once). The keyboard itself draws it whole from the first frame.
-     */
-    var decksInBackground: Boolean = false
 
     /**
      * Room the system navigation bar needs below the keys (set by the IME from window insets).

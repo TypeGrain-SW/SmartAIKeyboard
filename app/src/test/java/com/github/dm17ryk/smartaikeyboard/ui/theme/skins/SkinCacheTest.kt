@@ -79,19 +79,83 @@ class SkinCacheTest {
             deck.setBounds(0, 0, 317, 120)
             deck.draw(canvas)
             assertEquals(2, queued.size)
-            // The older size's image comes first: it is dropped, not shown.
+            // The older size's render comes first: it is skipped, and nothing is shown.
             queued[0].run()
             shadowOf(Looper.getMainLooper()).idle()
             assertNull(deck.shown)
+            assertEquals("the older size is not rendered", before, DeckDrawable.renders)
             queued[1].run()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(317, deck.shown!!.width)
+            assertEquals(before + 1, DeckDrawable.renders)
 
             // A new drawable of the same deck and size (a rebuilt preview) takes the kept image at once.
             val again = DeckDrawable(look, 2f, inBackground = true).apply { setBounds(0, 0, 317, 120) }
             again.draw(canvas)
             assertSame(deck.shown, again.shown)
             assertEquals(2, queued.size)
+        } finally {
+            DeckDrawable.worker = worker
+        }
+    }
+
+    @Test
+    fun `a burst of sizes renders only the last one (#622 review)`() = withQueuedRenders { queued ->
+        val look = DeckLook(0xFF101010.toInt(), 0xFF303030.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 6221)
+        val before = DeckDrawable.renders
+        val deck = DeckDrawable(look, 2f, inBackground = true)
+        // The height slider dragged: a new size every frame, each asking for its render.
+        for (w in 401..410) {
+            deck.setBounds(0, 0, w, 130)
+            deck.draw(canvas)
+        }
+        assertEquals(10, queued.size)
+        queued.forEach { it.run() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("only the newest size is rendered", before + 1, DeckDrawable.renders)
+        assertEquals(410, deck.shown!!.width)
+        // A skipped render asks for nothing more by itself.
+        assertEquals(10, queued.size)
+    }
+
+    @Test
+    fun `skins picked quickly render only the last one's deck (#622 review)`() = withQueuedRenders { queued ->
+        val before = DeckDrawable.renders
+        // Each pick builds the preview again with a new deck: only the last one is still on screen.
+        val decks = (1..4).map { i ->
+            val look = DeckLook(0xFF101010.toInt() + i, 0xFF303030.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 6230 + i)
+            DeckDrawable(look, 2f, inBackground = true).apply { setBounds(0, 0, 333, 120); draw(canvas) }
+        }
+        queued.forEach { it.run() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("only the last pick's deck is rendered", before + 1, DeckDrawable.renders)
+        assertEquals(333, decks.last().shown!!.width)
+        decks.dropLast(1).forEach { assertNull(it.shown) }
+    }
+
+    @Test
+    fun `an image for an older size is not shown at the new one (#622 review)`() = withQueuedRenders { queued ->
+        val look = DeckLook(0xFF101010.toInt(), 0xFF303030.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 6224)
+        val deck = DeckDrawable(look, 2f, inBackground = true).apply { setBounds(0, 0, 351, 120) }
+        deck.draw(canvas)
+        // The size changes, and the older size's image comes before the next frame asks for the new one.
+        deck.setBounds(0, 0, 362, 120)
+        queued.single().run()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull("the older size's image is not taken", deck.shown)
+        deck.draw(canvas)
+        queued.last().run()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(362, deck.shown!!.width)
+    }
+
+    /** Runs [check] with the background renders queued, not run, until it runs them. */
+    private fun withQueuedRenders(check: (MutableList<Runnable>) -> Unit) {
+        val queued = ArrayList<Runnable>()
+        val worker = DeckDrawable.worker
+        DeckDrawable.worker = Executor { queued += it }
+        try {
+            check(queued)
         } finally {
             DeckDrawable.worker = worker
         }
