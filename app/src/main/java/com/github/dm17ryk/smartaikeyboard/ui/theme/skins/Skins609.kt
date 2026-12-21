@@ -162,7 +162,10 @@ internal object Skins609 {
             ),
             glow = DeckGlow(0x6030FF78, x = 0.93f, y = 0.9f, radius = 0.4f),
             bed = KeyBed(light = 0xC8000000.toInt(), blurDp = 1.5f, top = 0.1f, belowDp = 1.5f),
-            stripFrame = DeckFrame(FrameStyle.LINE, 0xFF26382C.toInt(), widthDp = 1f, insetDp = 3f)),
+            stripFrame = DeckFrame(FrameStyle.LINE, 0xFF26382C.toInt(), widthDp = 1f, insetDp = 3f),
+            // The Enter's light over the keys round it, as the mockup's: a green wash on the period, the space
+            // bar's end, M and the delete key, faint enough for their legends.
+            spill = DeckSpill(0x4430FF78, x = 0.92f, y = 0.89f, radius = 0.42f)),
         font = FONT,
     )
 

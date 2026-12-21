@@ -110,7 +110,36 @@ class Skins609Test {
         assertEquals(without[middle], with[middle])
     }
 
-    /** The lowest contrast of any legend of [skin] on any face it lies on, at rest or pressed. */
+    @Test
+    fun `the night rain Enter's light spills over its neighbours and leaves its own face clear`() {
+        val spill = Skins609.NIGHT_RAIN.deck!!.spill!!
+        // Near the Enter, as its deck glow.
+        val glow = Skins609.NIGHT_RAIN.deck!!.glow!!
+        assertTrue(kotlin.math.abs(spill.x - glow.x) < NEAR && kotlin.math.abs(spill.y - glow.y) < NEAR)
+        assertEquals(0f, spill.share(0f))
+        assertEquals(0f, spill.share(spill.hole))
+        assertEquals(0f, spill.share(1f))
+        // Up past the hole to full, then down to nothing at the radius.
+        var top = 0f
+        var at = 0f
+        for (i in 0..100) {
+            val s = spill.share(i / 100f)
+            assertTrue("at ${i / 100f}", s in 0f..1f)
+            if (s > top) { top = s; at = i / 100f }
+        }
+        assertEquals(1f, top, 0.01f)
+        assertTrue(at > spill.hole && at < 0.5f)
+        var last = top
+        for (i in (at * 100).toInt()..100) {
+            val s = spill.share(i / 100f)
+            assertTrue("at ${i / 100f}", s <= last)
+            last = s
+        }
+        // Only the night rain has one.
+        for (skin in Skins609.ALL - Skins609.NIGHT_RAIN) assertEquals(skin.id, null, skin.deck?.spill)
+    }
+
+    /** The lowest contrast of any legend of [skin] on any face it lies on, at rest or pressed, under a spill too. */
     private fun lowestContrast(skin: Skin): Double {
         var lowest = Double.MAX_VALUE
         for (role in KeyRole.entries) {
@@ -128,9 +157,15 @@ class Skins609Test {
             caps.filterIsInstance<Dust>().firstOrNull()?.let { lighten += (it.hazeAt(LEGEND_FOOT) shl 24) or (it.ink and 0x00FFFFFF) }
             val faces = bases.flatMap { listOf(it, over(it, lighten), over(it, darken)) }
             for (face in faces.flatMap { listOf(it, ThemeColors.mix(it, p.side, KeyLights.PRESS_DARKEN)) }) {
-                val c = ThemeColors.contrast(p.legend, face)
-                assertTrue("${skin.id} $role: %.2f < 4.5 (%08X on %08X)".format(c, p.legend, face), c >= ThemeColors.MIN_CONTRAST)
-                lowest = minOf(lowest, c)
+                // A spill is over the legend and the face both, at its strongest.
+                val spills = listOf(p.legend to face) + listOfNotNull(skin.deck?.spill).map { s ->
+                    over(p.legend, listOf(s.color)) to over(face, listOf(s.color))
+                }
+                for ((legend, under) in spills) {
+                    val c = ThemeColors.contrast(legend, under)
+                    assertTrue("${skin.id} $role: %.2f < 4.5 (%08X on %08X)".format(c, legend, under), c >= ThemeColors.MIN_CONTRAST)
+                    lowest = minOf(lowest, c)
+                }
             }
         }
         return lowest
@@ -161,5 +196,7 @@ class Skins609Test {
         const val H = 200
         const val DENSITY = 3f
         const val SHADES = 50
+        /** How close the spill's middle is to the deck glow's, as shares of the deck. */
+        const val NEAR = 0.05f
     }
 }
