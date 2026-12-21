@@ -514,6 +514,7 @@
     <string name="skins_note">סקין קובע בבת אחת את הצבעים, צורת המקשים, הקישוטים, הרקע והאותיות. אפשר לשנות כל אחד מהם אחר כך.</string>
     <string name="skins_decor">קישוטי מקשים</string>
     <string name="skins_deck">רקע הסקין</string>
+    <string name="skin_own_keys_note">אין השפעה כל עוד סקין פעיל: הסקין מצייר מקשים משלו.</string>
     <string name="skin_space_mission">משימת חלל</string>
     <string name="skin_hazard_lab">מעבדה מסוכנת</string>
     <string name="skin_industrial">תעשייתי</string>

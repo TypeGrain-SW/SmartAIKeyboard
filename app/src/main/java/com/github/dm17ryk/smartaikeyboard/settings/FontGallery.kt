@@ -95,9 +95,11 @@ internal class FontGallery(private val host: SettingsHost) {
      * them (25 cards of keycaps take a moment to build). [marks]: update them anyway, for a download's marks.
      */
     private fun draw(s: KeyboardStyle, marks: Boolean) {
-        val d = drawn
-        if (d == null || s.theme != d.theme || s.shape != d.shape || s.mechanical != d.mechanical ||
-            s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.metal != d.metal || s.rimFinish != d.rimFinish) {
+        // The keycaps as the keyboard draws them: a worn skin's own (#623).
+        val k = s.keysDrawn()
+        val d = drawn?.keysDrawn()
+        if (d == null || k.theme != d.theme || k.shape != d.shape || k.mechanical != d.mechanical ||
+            k.cornerRatio != d.cornerRatio || k.depthDp != d.depthDp || k.metal != d.metal || k.rimFinish != d.rimFinish) {
             render(s)
         } else if (marks || s.font != d.font || s.legendWeight != d.legendWeight) {
             drawn = s
@@ -124,7 +126,8 @@ internal class FontGallery(private val host: SettingsHost) {
     }
 
     /** A card: three letters on keycaps in the font, then its name, a cloud mark if needed, and its kind. */
-    private fun card(font: LegendFont, s: KeyboardStyle): View {
+    private fun card(font: LegendFont, style: KeyboardStyle): View {
+        val s = style.keysDrawn()
         val t = s.theme
         val density = ctx.resources.displayMetrics.density
         val samples = SAMPLE.map { letter ->

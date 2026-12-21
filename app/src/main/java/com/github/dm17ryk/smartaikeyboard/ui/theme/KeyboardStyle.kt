@@ -216,25 +216,37 @@ data class KeyboardStyle(
         KeycapDrawable(
             palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
             cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+            // A worn skin's cap goes on a mechanical keycap's face too (#623); without one it keeps its plain face.
+            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !shape.rimmed && (!mechanical || skinWorn),
                 spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
                 outlines = roleOutlines),
         )
     }
 
     /**
-     * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
-     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape, outline
-     * (the ornaments' circle: a shape chosen later resets it) and corner, with no mechanical body, whatever the
-     * user's key options. Those stay saved and come back with any other skin. Any other style is itself.
+     * The style the keys are drawn in: every place that draws keys, panels or their samples goes through it.
+     *
+     * A worn skin ([skinWorn]) draws its own keys (#623): no glowing spectrum letters and no accent Shift and
+     * Delete, whatever the user's key options; its lights on a press stay. Realistic mechanical keycaps only
+     * add their 3D body and long press under the skin's own cap ([KeycapDrawable]). A New Year skin (#535)
+     * paints its baubles or snow caps over its own cap, which a rimmed shape would replace: its keys also keep
+     * the skin's shape, outline (the ornaments' circle: a shape chosen later resets it) and corner. The user's
+     * options stay saved and come back with no skin or a plain theme. Any other style is itself.
      */
     fun keysDrawn(): KeyboardStyle {
-        val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
-        if (shape == skin.shape && outline == skin.outline && !mechanical) return this
+        val skin = chosenSkin?.takeIf { wears(it) } ?: return this
+        val own = if (glowLegends || accentKeys) copy(glowLegends = false, accentKeys = false) else this
+        if (effects.newYear == null || (shape == skin.shape && outline == skin.outline)) return own
         val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
         val depth = if (shape == skin.shape) depthPct else OWN
-        return copy(shape = skin.shape, outline = skin.outline, mechanical = false, cornerPct = corner, depthPct = depth)
+        return own.copy(shape = skin.shape, outline = skin.outline, cornerPct = corner, depthPct = depth)
     }
+
+    /**
+     * Whether a skin is worn (#623): chosen, and its theme still on. Its keys are its own, so the glowing
+     * letters and accent Shift and Delete switches have no effect ([keysDrawn]).
+     */
+    val skinWorn: Boolean get() = chosenSkin?.let { wears(it) } == true
 
     /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
     fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn

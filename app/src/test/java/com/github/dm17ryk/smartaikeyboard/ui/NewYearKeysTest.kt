@@ -216,6 +216,8 @@ class NewYearKeysTest {
             assertEquals("$shape: pictured keys", 5, caps.count { it.showsPicture })
             // The shape chose the rounded outline: the ornaments are round again, letters and the other keys.
             assertEquals("$shape: the keys' outline", KeyOutline.BAUBLE, keyboard.style.outline)
+            // The ornaments hang on a mechanical body: the keycaps add only their 3D walls and long press (#623).
+            assertTrue("$shape: mechanical keys", keyboard.style.mechanical)
             assertTrue("$shape: round letters", caps.filter { it.newYearRole == KeyRole.LETTER }.all { it.newYearOutline == KeyOutline.BAUBLE })
             assertTrue("$shape: round function keys", caps.filter { it.showsPicture }.all { it.newYearOutline == KeyOutline.CIRCLE })
             val overlay = overlayOf(root)
