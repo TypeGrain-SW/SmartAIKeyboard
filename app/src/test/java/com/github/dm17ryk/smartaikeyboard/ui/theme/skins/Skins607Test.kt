@@ -47,6 +47,24 @@ class Skins607Test {
     }
 
     @Test
+    fun `the wood skins' Enters glow strong and wide enough to show past their rims, as the mockups`() {
+        val navy = Skins607.NAVY_GOLD.effects.capsFor(KeyRole.ENTER).filterIsInstance<CapEffect.Halo>().first { it.under }
+        for (skin in listOf(Skins607.BURL_WOOD, Skins607.YACHT_TEAK)) {
+            val halo = skin.effects.capsFor(KeyRole.ENTER).filterIsInstance<CapEffect.Halo>().first { it.under }
+            assertTrue(skin.id, (halo.color ushr 24) > (navy.color ushr 24))
+            assertTrue(skin.id, halo.spreadDp > navy.spreadDp)
+        }
+    }
+
+    @Test
+    fun `the gunmetal Enter's frame line sits in the glass, well inside its bezel`() {
+        val enter = Skins607.GUNMETAL_COCKPIT.effects.capsFor(KeyRole.ENTER)
+        val rim = enter.filterIsInstance<CapEffect.Rim>().first()
+        val line = enter.filterIsInstance<CapEffect.InnerLine>().first()
+        assertTrue("${line.insetDp}", line.insetDp > rim.widthDp + MIN_GLASS_DP)
+    }
+
+    @Test
     fun `status lights sit on the function keys and screws on the space bar`() {
         val functions = setOf(KeyRole.SHIFT, KeyRole.DELETE, KeyRole.MODE, KeyRole.EMOJI)
         for (skin in listOf(Skins607.GUNMETAL_COCKPIT, Skins607.SPACE_STATION)) {
@@ -142,5 +160,7 @@ class Skins607Test {
         const val H = 200
         const val DENSITY = 3f
         const val SHADES = 50
+        /** How much glass the gunmetal Enter shows between its bezel and its frame line, at least. */
+        const val MIN_GLASS_DP = 1.5f
     }
 }
