@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.app.ActivityManager
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
@@ -549,6 +550,19 @@ class LlmKeyboardService : InputMethodService() {
             translatePanel?.destroy()
             artPanel?.destroy()
         }
+    }
+
+    /**
+     * Memory runs low: the corrector kept for a switch back to the language used before (#625) goes
+     * first. Not when the keyboard only hides (UI_HIDDEN): it is kept for the next field.
+     */
+    @Suppress("DEPRECATION") // RUNNING_LOW and RUNNING_CRITICAL still come before Android 14
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val low = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (low && ::correctors.isInitialized) correctors.dropSpare()
     }
 
     /** Whether the keyboard's window is shown: from onWindowShown until onWindowHidden. */
