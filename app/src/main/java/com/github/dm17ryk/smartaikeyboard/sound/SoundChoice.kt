@@ -56,6 +56,13 @@ object SoundChoice {
         "aqua_gel" to SoundProfile.BUBBLE,
         "pearl_caramel" to SoundProfile.STONE,
         "perfume_glass" to SoundProfile.GOLD,
+        // New Year (#535): glass ornaments ring, warm gold or bright silver; snow muffles the snowy keys.
+        "newyear_red_gold" to SoundProfile.GOLD,
+        "newyear_silver_blue" to SoundProfile.STEEL,
+        "newyear_night" to SoundProfile.GOLD,
+        "newyear_red_gold_snow" to SoundProfile.SOFT_TAP,
+        "newyear_silver_blue_snow" to SoundProfile.SOFT_TAP,
+        "newyear_night_snow" to SoundProfile.SOFT_TAP,
         // The cute animal keys (#528, PR #553; ids as that PR names them): the owner's decision is that
         // Piggy grunts with his recorded piggy pack, and the paw prints and backsides toot.
         "piggy" to SoundProfile.PIGGY,
