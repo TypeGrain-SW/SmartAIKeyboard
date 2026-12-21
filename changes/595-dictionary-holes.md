@@ -1,7 +1,7 @@
 title: More Russian word forms the dictionary was missing
 issue: 595
 ---
-The Russian dictionary now has every form of `скин` (`скинах`, `скинам`, `скинами`) and of the verb `влиться` (`вольются`, `вольюсь`, `вольётесь`, `влившийся`, ...). A typo of one of them used to become another word: `мкинах` turned into `руинах`. Now it becomes `скинах`, and `аольются` is no longer pushed into `сольются`: `вольются` is on the suggestion strip.
+The Russian dictionary now has every form of `скин` (`скинах`, `скинам`, `скинами`) and of the verb `влиться` (`вольются`, `вольётесь`, `влившийся`, ...). A typo of one of them used to become another word: `мкинах` turned into `руинах`. Now it becomes `скинах`, and `аольются` is no longer pushed into `сольются`: `вольются` is on the suggestion strip.
 
 Test:
 - In Russian, type `мкинах` and press Space. Check for `скинах`.

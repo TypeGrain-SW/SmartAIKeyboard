@@ -1074,5 +1074,5 @@
 ятаган	200	all
 ящур	200	all
 # #595 (part 3): the forms of two words typed in the 2026-12-20 logs. "скин" above gets every form ("скинах",
-# "скинам", "скинами"); "вольются" is a form of the verb below, and the list has only two others of it.
+# "скинам", "скинами"); "вольются" is a form of the verb below, and the list had only some of its forms.
 влиться	200	all
