@@ -533,6 +533,11 @@ class Corrector(
         BLOCKED("blocked"),
         /** The word before asks for another candidate's form, not the correction's ([formAskedFor], #322). */
         FORM("form"),
+        /**
+         * The best reading is one that is only offered: the right form of a hyphen written for a
+         * space, more than one slip away ("всё же" for "вмежн", #621).
+         */
+        OFFERED("offered"),
     }
 
     data class Result(
@@ -945,9 +950,8 @@ class Corrector(
             // for its right form ("в общем"). A hyphen written for a space ("все-же", #621) is reached
             // as far as the search reaches dictionary words: its right form ("все же") is offered
             // where the misspelling was a candidate before it left the dictionary, never put in.
-            for ((wrong, slip, s) in misspellingSlips(lower, typing, context, search.maxCost)) {
-                val far = slip > config.oneSlipCost
-                if (far && !isHyphenForSpace(wrong, s.text)) continue
+            val reach = maxOf(search.maxCost, config.oneSlipCost)
+            for ((wrong, far, s) in misspellingSlips(lower, typing, context, config.oneSlipCost, reach)) {
                 val offered = s.copy(score = s.score + personalBonus(s.text))
                 offer(offered)
                 if (far) farMisspellings += offered
@@ -1038,14 +1042,17 @@ class Corrector(
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
-                val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty() +
-                    farMisspellings.filter { best[it.text] === it }.map { it.text }
+                val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty()
                 val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
+                // The right form of a hyphen for a space more than one slip away (#621) stays among the
+                // readings, so a word it outscores or nearly ties is not put in; it never goes in itself.
+                val offeredOnly = farMisspellings.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
                 // A word that is only the start of a likelier word still being typed gets no wider margin for fewer slips (#472).
                 val prefixes = completionPrefixes(ranked)
                 val usual = pickAutoCorrection(lower, pickable, search.maxCost, typedScore - boldness,
                     truncated = true, afterOtherScript, farKeyDiscount = farKeyDiscount, typedFloor = typedScore + config.unknownWordLead,
                     noRival = slipSplitTexts, completionPrefixes = prefixes)
+                    .let { if (it.text != null && it.text in offeredOnly) Pick(null, Kept.OFFERED) else it }
                 val slip = if (usual.kept != Kept.TYPED || nameLike || lower.length < MIN_ONE_SLIP) null else oneSlipWord(lower, ranked)
                 // The cap is the most the typed word can score, not an estimate of it: the word one
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
@@ -2880,25 +2887,28 @@ class Corrector(
      * offered, never the misspelling. It is scored like any candidate of its kind, in [context]
      * ([phraseLogProb]), at the cost of typing the misspelling and [Config.misspellingSlipCost] on
      * top. [typed] itself is no misspelling (the table puts that right on its own), nor one the
-     * user kept as a word.
+     * user kept as a word. Past [nearCost], up to [farCost], only a hyphen written for a space
+     * ([isHyphenForSpace], #621) is reached, marked far.
      */
-    private fun misspellingSlips(typed: String, typing: Typing, context: Int?, maxCost: Double): List<MisspellingSlip> {
+    private fun misspellingSlips(typed: String, typing: Typing, context: Int?, nearCost: Double, farCost: Double): List<MisspellingSlip> {
         val out = ArrayList<MisspellingSlip>()
         for (wrong in misspellings.words) {
             if (wrong == typed || wrong in userWords) continue
             val slip = weightedCost(wrong, typing)
-            if (slip > maxCost) continue
+            if (slip > farCost) continue
             val right = misspellings.fixOf(wrong) ?: continue
+            val far = slip > nearCost
+            if (far && !isHyphenForSpace(wrong, right)) continue
             val logProb = phraseLogProb(context, right.split(' ')) ?: continue
             val kind = if (' ' in right) Kind.SPLIT else Kind.CORRECTION
             val cost = slip + config.misspellingSlipCost
-            out += MisspellingSlip(wrong, slip, Suggestion(right, logProb - config.alpha * cost, cost, kind))
+            out += MisspellingSlip(wrong, far, Suggestion(right, logProb - config.alpha * cost, cost, kind))
         }
         return out
     }
 
-    /** A known misspelling [wrong] that the typed word reaches at typing cost [slip], and its right form [right] as offered. */
-    private data class MisspellingSlip(val wrong: String, val slip: Double, val right: Suggestion)
+    /** A known misspelling [wrong] the typed word reaches, [far] past one slip, and its right form [right] as offered. */
+    private data class MisspellingSlip(val wrong: String, val far: Boolean, val right: Suggestion)
 
     /** log P of [words] in a row after [context], each read after the one before it; null when one is no word. */
     private fun phraseLogProb(context: Int?, words: List<String>): Double? {

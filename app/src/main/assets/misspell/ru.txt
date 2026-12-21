@@ -92,11 +92,13 @@
 
 # Particles and phrases joined by a hyphen (#621). "же", "ж", "бы" and "ли" are written apart
 # ("всё же", "если бы", "так ли"); only "-то", "-либо", "-нибудь", "-таки", "-ка" and "кое-" take a
-# hyphen. The space is put back: "так-же" may stand for "также", "что-бы" for "чтобы", but
-# "так же" and "что бы" are words as well, and the hyphen is all that is known to be wrong.
+# hyphen. The space is put back: "так-же" may stand for "также", but "так же" is as common a
+# pair, and the hyphen is all that is known to be wrong. "что-бы" is the one exception: it
+# almost always stands for "чтобы" (about 14 to 1 against "что бы" in the counts).
 # Left out: "г-же" (госпоже), "м-ль" (мадемуазель) and "Б-же" (a way to write "Боже") are words.
 # "как-будто" is a misspelling too, but it is among the first 20000 words: taking it out moves a
-# word of the frozen eval split into the tuning evals' pool (FrozenEvalTest), so it waits for a new split.
+# word of the frozen eval split into the tuning evals' pool (FrozenEvalTest), so it waits for a new
+# split (#639).
 всё-же	всё же
 все-же	все же
 что-же	что же
@@ -106,7 +108,7 @@
 сейчас-же	сейчас же
 давай-же	давай же
 ну-же	ну же
-что-бы	что бы
+что-бы	чтобы
 как-бы	как бы
 кто-бы	кто бы
 если-бы	если бы
@@ -122,6 +124,10 @@
 пока-что	пока что
 как-раз	как раз
 что-угодно	что угодно
+где-угодно	где угодно
+кто-угодно	кто угодно
+кого-угодно	кого угодно
+куда-угодно	куда угодно
 всё-ещё	всё ещё
 все-еще	все еще
 конце-концов	конце концов
