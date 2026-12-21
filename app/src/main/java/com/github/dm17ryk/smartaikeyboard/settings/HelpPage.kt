@@ -27,28 +27,23 @@ fun helpPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val card = crashCard(host)
     val root = ctx.column {
-        addView(ctx.section("Feedback"))
+        addView(ctx.section(R.string.help_feedback_section))
         // With the crash relay, the rows open the in-app form (#278); without it, GitHub as before.
-        addView(ctx.note(
-            if (FeedbackRelay.available) {
-                ctx.getString(R.string.feedback_rows_note_form)
-            } else {
-                "These open GitHub, where the project's issues and discussions are. You post from your own GitHub " +
-                    "account. A bug report comes with the build, phone model and Android version filled in, nothing else."
-            }
-        ))
+        addView(ctx.note(if (FeedbackRelay.available) R.string.feedback_rows_note_form else R.string.help_feedback_note_github))
         feedbackRows(host).forEach { addView(it, navRowParams(ctx)) }
         // The first-run step again (#260): why crash reports help, and these links.
         addView(ctx.navRow("🌱", ctx.getString(R.string.help_us_title), ctx.getString(R.string.help_us_row_desc)) {
             host.open(SettingsPage.HELP_US)
         }, navRowParams(ctx))
 
-        addView(ctx.section("Help"))
-        addView(ctx.note("The wiki, opened right here."))
+        addView(ctx.section(R.string.help_help_section))
+        addView(ctx.note(R.string.help_wiki_note))
         GithubLinks.WIKI_PAGES.forEach { page ->
             addView(ctx.navRow("📖", page.title, page.about) { ctx.openInTab(GithubLinks.wikiPage(page.page)) }, navRowParams(ctx))
         }
-        addView(ctx.navRow("📚", "All pages", "Every page of the wiki") { ctx.openInTab(GithubLinks.ALL_WIKI_PAGES) }, navRowParams(ctx))
+        addView(ctx.navRow("📚", ctx.getString(R.string.help_all_pages), ctx.getString(R.string.help_all_pages_desc)) {
+            ctx.openInTab(GithubLinks.ALL_WIKI_PAGES)
+        }, navRowParams(ctx))
         // The emoticon table (#288), from the same table the keyboard uses.
         val emoticons = SettingsPage.EMOTICONS
         addView(ctx.navRow(emoticons.glyph, ctx.getString(emoticons.titleRes), ctx.getString(R.string.emoticons_row_desc)) {
@@ -121,24 +116,19 @@ private fun reportBug(ctx: Activity) {
         return
     }
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Attach the debug logs?")
-        .setMessage(REPORT_WITH_LOGS_TEXT)
-        .setPositiveButton("Attach logs") { _, _ ->
+        .setTitle(R.string.help_attach_title)
+        .setMessage(R.string.help_attach_text)
+        .setPositiveButton(R.string.help_attach_logs) { _, _ ->
             ctx.shareLogs("Typegrain problem report", ctx.logsText("Typegrain problem report") + "\n\nWhat went wrong:\n") { problem ->
                 if (problem != null) Toast.makeText(ctx, problem, Toast.LENGTH_LONG).show()
             }
         }
-        .setNeutralButton("Open the form") { _, _ -> openForm() }
-        .setNegativeButton("Cancel", null)
+        .setNeutralButton(R.string.help_open_form) { _, _ -> openForm() }
+        .setNegativeButton(R.string.logs_cancel, null)
         .show()
 }
 
-/** Why Attach logs uses the share sheet, and what goes with it. */
-internal const val REPORT_WITH_LOGS_TEXT =
-    "Debug mode is on, so the logs can go with your report. GitHub's form cannot take a file from a link, so " +
-        "Attach logs opens the share sheet instead: pick an app (e-mail, a chat) and say what went wrong. The zip " +
-        "holds the debug logs and the crash reports kept on the phone, and it goes only to the app you pick. " +
-        "Open the form to post on GitHub without the logs."
+// Why Attach logs uses the share sheet, and what goes with it, is the string R.string.help_attach_text.
 
 /**
  * The open-source credits (#115), and the privacy policy and terms of use, opened in a Custom Tab
@@ -146,13 +136,13 @@ internal const val REPORT_WITH_LOGS_TEXT =
  */
 internal fun legalLinks(host: SettingsHost) = host.activity.let { ctx ->
     ctx.column {
-        addView(ctx.section("Legal"))
+        addView(ctx.section(R.string.help_legal_section))
         val openSource = SettingsPage.OPEN_SOURCE
-        addView(ctx.navRow(openSource.glyph, openSource.title, openSource.description) { host.open(openSource) }, navRowParams(ctx))
-        addView(ctx.navRow("🔒", "Privacy policy", "What the app keeps, what it sends, and when") {
+        addView(ctx.navRow(openSource.glyph, ctx.getString(openSource.titleRes), ctx.getString(openSource.descriptionRes)) { host.open(openSource) }, navRowParams(ctx))
+        addView(ctx.navRow("🔒", ctx.getString(R.string.help_us_privacy), ctx.getString(R.string.help_privacy_desc)) {
             ctx.openInTab(GithubLinks.PRIVACY_POLICY)
         }, navRowParams(ctx))
-        addView(ctx.navRow("📜", "Terms of use", "The terms for using Typegrain") {
+        addView(ctx.navRow("📜", ctx.getString(R.string.help_terms), ctx.getString(R.string.help_terms_desc)) {
             ctx.openInTab(GithubLinks.TERMS_OF_USE)
         }, navRowParams(ctx))
     }

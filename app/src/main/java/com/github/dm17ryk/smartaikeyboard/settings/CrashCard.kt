@@ -90,16 +90,19 @@ private fun Activity.crashCardBody(crash: SavedCrash, count: Int, mark: RelayMar
     background = outline()
     setPadding(dp(16), dp(12), dp(16), dp(12))
     addView(TextView(context).apply {
-        text = "${getString(R.string.app_name)} stopped unexpectedly"
+        text = getString(R.string.crash_card_title, getString(R.string.app_name))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
     })
     val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(info.time))
-    val more = if (count > 1) " (newest of $count)" else ""
-    addView(note("${info.kind.label}: ${info.title}, $time$more"))
     addView(note(
-        "The report holds the build, the phone model and the lines of code where it failed, never anything you typed."
+        if (count > 1) {
+            getString(R.string.crash_card_summary_newest, info.kind.label, info.title, time, count)
+        } else {
+            getString(R.string.crash_card_summary, info.kind.label, info.title, time)
+        }
     ))
-    if (info.dump.isNotEmpty()) addView(note(if (info.kind == CrashKind.JAVA) DUMP_NOTE else EXIT_DUMP_NOTE))
+    addView(note(R.string.crash_card_holds))
+    if (info.dump.isNotEmpty()) addView(note(if (info.kind == CrashKind.JAVA) R.string.crash_card_dump_note else R.string.crash_card_exit_dump_note))
     // The relay takes crashes and engine crashes only (RelayPayload.relayKind): a freeze stays on GitHub's form.
     if (CrashRelay.available && RelayPayload.relayKind(info.kind) != null) {
         relayActions(crash, mark, changed)
@@ -108,9 +111,9 @@ private fun Activity.crashCardBody(crash: SavedCrash, count: Int, mark: RelayMar
         githubActions(info)
     }
     addView(row(
-        button("Copy") { copyText("Crash report", CrashReport.text(info)) },
+        button(R.string.undo_menu_copy) { copyText("Crash report", CrashReport.text(info)) },
         // By id: the debug sync may have renamed the file since the card was drawn.
-        button("Dismiss") { store.delete(crash.id); changed() },
+        button(R.string.crash_card_dismiss) { store.delete(crash.id); changed() },
     ))
 }
 
@@ -118,20 +121,16 @@ private fun Activity.crashCardBody(crash: SavedCrash, count: Int, mark: RelayMar
 private fun LinearLayout.githubActions(info: CrashInfo) {
     val ctx = context as Activity
     // Opening the page already hands the report to GitHub (it is in the link); posting makes it public.
-    addView(ctx.note(
-        "Report opens GitHub in your browser with this report filled in, without the dump. GitHub receives it when " +
-            "the page opens; it becomes public only if you post it. Copy shares it, with the dump, without opening " +
-            "GitHub. The report stays here until you dismiss it."
-    ))
+    addView(ctx.note(R.string.crash_card_github_note))
     // Opening the page does not delete the crash: the user may cancel, the page may not load, or
     // the user may want Copy for frames a shortened link left out. The report goes on the clipboard
     // too, without the dump (the form is public), in case the form still comes up empty (#241).
-    addView(ctx.button("Report on GitHub") { ctx.reportOnGithub(info) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    addView(ctx.button(R.string.crash_card_report_github) { ctx.reportOnGithub(info) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 }
 
 /** Opens GitHub's crash form filled in, and copies the report without the dump in case it opens empty. */
 private fun Activity.reportOnGithub(info: CrashInfo) {
-    copyText("Crash report", CrashReport.text(info, withDump = false), note = REPORT_COPIED)
+    copyText("Crash report", CrashReport.text(info, withDump = false), note = getString(R.string.crash_card_report_copied))
     openForm(CrashReport.issueUrl(info))
 }
 
@@ -251,18 +250,10 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
     val ctx = host.activity
     val prefs = CrashPrefs(ctx)
     return ctx.column {
-        addView(ctx.section("Crash reports"))
-        addView(ctx.note(
-            "When ${ctx.getString(R.string.app_name)} stops unexpectedly, Settings offers to report it on GitHub " +
-                "the next time it opens. A report holds the build, the phone model and the lines of code that failed, " +
-                "never what you typed. It also keeps a small dump on the phone: memory, temperature, how long the app " +
-                "ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. In Debug " +
-                "mode it adds the last debug events and the app's own log lines, with every word taken out. The dump " +
-                "is never put in the GitHub link; Copy shows it. Nothing is sent by itself: a report goes out only " +
-                "when you tap Report." + (if (CrashRelay.available) " The one exception is Send crash reports " +
-                "automatically below, once you turn it on; it works with this switch off too." else "")
-        ))
-        addView(ctx.switch("Offer to report crashes", prefs.offer) { on ->
+        addView(ctx.section(R.string.help_us_crash_section))
+        val explanation = ctx.getString(R.string.crash_settings_note, ctx.getString(R.string.app_name))
+        addView(ctx.note(if (CrashRelay.available) explanation + " " + ctx.getString(R.string.crash_settings_note_relay) else explanation))
+        addView(ctx.switch(R.string.crash_settings_offer, prefs.offer) { on ->
             // When the switch moved, not when the job below runs: an earlier look may still be
             // running, and an exit in between belongs to the new choice.
             val changedAt = System.currentTimeMillis()
@@ -285,19 +276,9 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
     }
 }
 
-/** What the dump kept with a crash holds (#241), in plain words. */
-private const val DUMP_NOTE =
-    "A small dump is kept with it: memory, temperature, how long the app ran, the keyboard language, the last " +
-        "tool used, and whether Debug mode and incognito were on. In Debug mode it also has the last debug events " +
-        "and the app's own log lines, with every word taken out. Copy shows it, so you can read it before you share it."
-
-/** The dump of an engine crash or a freeze, read from Android's record at a later start. */
-private const val EXIT_DUMP_NOTE =
-    "A small dump is kept with it: how much memory the process used when it stopped, from Android's record. " +
-        "Copy shows it."
-
-/** Said when Report also copies the report. */
-private const val REPORT_COPIED = "The report is also copied, in case the form opens empty."
+// The notes under a crash are strings: crash_card_dump_note (what the dump kept with a crash holds, #241),
+// crash_card_exit_dump_note (the dump of an engine crash or a freeze, read from Android's record at a later
+// start) and crash_card_report_copied (said when Report also copies the report).
 
 /** Reads the system's exit records and the kept crashes, one job at a time, off the main thread. */
 private val crashWork = Executors.newSingleThreadExecutor { r -> Thread(r, "crash-exits").apply { isDaemon = true } }

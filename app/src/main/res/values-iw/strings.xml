@@ -2,8 +2,9 @@
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
      emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335),
-     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far; every
-     other string falls back to values/strings.xml. -->
+     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated here, and every
+     Settings page's own texts (#604) in strings_settings_*.xml; any other string falls back to
+     values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
     <string name="help_us_row_desc">דוחות קריסה ומשוב: מה הם עושים ואיך שולחים אותם</string>

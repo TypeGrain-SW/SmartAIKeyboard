@@ -108,7 +108,7 @@ fun debugPage(host: SettingsHost): PageContent {
         addView(ctx.section("GitHub token"))
         addView(ctx.note(texts.tokenIntro))
         val guide = SettingsPage.TOKEN_GUIDE
-        addView(ctx.navRow(guide.glyph, "How to get a token", guide.description) { host.open(guide) }, navRowParams(ctx))
+        addView(ctx.navRow(guide.glyph, "How to get a token", ctx.getString(guide.descriptionRes)) { host.open(guide) }, navRowParams(ctx))
         addView(token, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.row(
             ctx.button("Save token") {

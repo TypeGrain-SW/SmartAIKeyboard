@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Keys & look > Themes (#604) -->
+    <string name="look_mode_heading">Mode</string>
+    <string name="look_mode_note">System follows the phone\'s dark mode. Every theme has a light and a dark side, and the mode picks one. AMOLED makes the dark side\'s background pure black and its keys darker.</string>
+
+    <!-- Settings > Keys & look (#604) -->
+    <string name="look_section_key_shape">Key shape</string>
+    <string name="look_corner_rounding">Corner rounding</string>
+    <string name="look_depth">3D height</string>
+    <string name="look_reset_shape">Reset to the shape\'s own</string>
+    <string name="look_section_realism">Realism</string>
+    <string name="look_keycaps">Realistic mechanical keycaps</string>
+    <string name="look_entrance">Entrance animation</string>
+    <string name="look_entrance_note">When the keyboard opens, the keycaps snap onto their switches, with the key sound. A touch ends it at once.</string>
+    <string name="look_case_heading">Keyboard case</string>
+    <string name="look_case_note">A case takes the place of the background behind the keys.</string>
+    <string name="look_section_accents">Accents</string>
+    <string name="look_accent_keys">Shift and Delete in the accent color</string>
+    <string name="look_glow_letters">Glowing spectrum letters</string>
+    <string name="look_section_size">Size</string>
+    <string name="look_key_width">Key width</string>
+    <string name="look_key_gap">Space between keys</string>
+    <string name="look_key_spring">Key spring</string>
+    <string name="look_section_legends">Legends</string>
+    <string name="look_font_heading">Font</string>
+    <string name="look_corner_hints">Symbols in the corner of keys</string>
+    <string name="look_letter_size">Letter size</string>
+    <string name="look_capital_letters">Capital letters on keys</string>
+
+    <!-- Settings > Lights (#604) -->
+    <string name="lights_section_backlight">Backlight</string>
+    <string name="lights_backlight_brightness">Backlight brightness</string>
+    <string name="lights_backlight_note">Up: the letters get whiter and glow. Down: they fade until the light looks off.</string>
+    <string name="lights_function_legends">Function key legends</string>
+    <string name="lights_function_note">Shift, Delete, Enter and the page keys. Lower blends their symbols into the key.</string>
+    <string name="lights_section_rgb">RGB effects</string>
+    <string name="lights_light_brightness">Light brightness</string>
+    <string name="lights_section_reflections">Reflections and pressed key</string>
+    <string name="lights_reflections">Reflections</string>
+    <string name="lights_reflection_strength">Reflection strength</string>
+    <string name="lights_color_pressed">Color the pressed key</string>
+    <string name="lights_pressed_color_heading">Pressed key color</string>
+    <string name="lights_pressed_colors">Pressed-key colors</string>
+    <string name="lights_use_accent">Use the theme\'s accent color</string>
+    <string name="lights_use_app_color">Use the color of the app you type in</string>
+    <string name="lights_keep_shift">Keep Shift lit while it is on</string>
+    <string name="lights_reflections_note">Light comes from colored keys. With no pressed-key color and no effect, only Enter casts it.</string>
+
+    <!-- Settings > Background (#604) -->
+    <string name="backdrop_match_button">Use keys that match the background</string>
+    <string name="backdrop_match_note">Keys turn to tinted glass in the colors of the background, and letters stay easy to read.</string>
+    <string name="backdrop_section_moods">Moods</string>
+    <string name="backdrop_section_photo">Your photo</string>
+    <string name="backdrop_photo_pick_note">Pick a picture from your phone. The keyboard keeps its own copy, which never leaves the phone.</string>
+    <string name="backdrop_choose_photo">Choose a photo</string>
+    <string name="backdrop_frame_note">Drag the frame to choose the part behind the keys; pinch to zoom.</string>
+    <string name="backdrop_zoom">Zoom</string>
+    <string name="backdrop_dim">Dim</string>
+    <string name="backdrop_blur">Blur</string>
+    <string name="backdrop_choose_another">Choose another</string>
+    <string name="backdrop_remove_photo">Remove photo</string>
+    <string name="backdrop_frame_description">Part of the photo behind the keys. Drag to move it, pinch to zoom</string>
+    <string name="backdrop_frame_left">Move frame left</string>
+    <string name="backdrop_frame_right">Move frame right</string>
+    <string name="backdrop_frame_up">Move frame up</string>
+    <string name="backdrop_frame_down">Move frame down</string>
+    <string name="backdrop_frame_state">Frame centre %1$d%% across, %2$d%% down</string>
+
+    <!-- Settings > Fonts (#604) -->
+    <string name="fonts_cloud_note">Fonts with a cloud are downloaded when you tap them. Letters a font does not have are drawn in a matching system font.</string>
+    <string name="fonts_weight_heading">Weight</string>
+    <string name="fonts_weight_missing">%1$s has no %2$s weight.</string>
+    <string name="fonts_weight_or">" or "</string>
+    <string name="fonts_state_downloading">downloading</string>
+    <string name="fonts_state_download_needed">download needed</string>
+    <string name="fonts_card_description">%1$s, %2$s</string>
+    <string name="fonts_weight_not_on_phone">This %1$s weight is not on the phone, and downloading fonts needs Google Play services.</string>
+    <string name="fonts_download_failed">Could not download %1$s. Check the connection and try again.</string>
+</resources>

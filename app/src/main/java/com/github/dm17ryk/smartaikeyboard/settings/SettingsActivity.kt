@@ -157,7 +157,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
      */
     private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !ModelImporter.start(this, uri)) {
-            Toast.makeText(this, "A model file is being copied already. Wait for it to finish.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.activity_model_busy, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -304,7 +304,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             text = if (isRtl) "→" else "←"
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            contentDescription = "Back"
+            contentDescription = getString(R.string.activity_back)
             val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
             setBackgroundResource(ripple.resourceId)
             setOnClickListener { goBack() }
@@ -380,11 +380,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         scroll.post { scroll.scrollTo(0, if (target == null) homeScrollY else 0) }
 
         back.visibility = if (target == null) View.GONE else View.VISIBLE
-        heading.text = when {
-            target == null -> getString(R.string.app_name)
-            target.titleRes != 0 -> getString(target.titleRes)
-            else -> target.title
-        }
+        heading.text = getString(if (target == null) R.string.app_name else target.titleRes)
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (target == null) 26f else 22f)
         // Home: the icon takes the title's place at the start, the title follows after a small gap.
         heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
@@ -482,7 +478,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         private fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
             val screen = shown?.get()?.takeUnless { it.isDestroyed }
             if (saved == null) {
-                Toast.makeText(app, "Could not open that picture. Try another one.", Toast.LENGTH_LONG).show()
+                Toast.makeText(app, R.string.activity_photo_failed, Toast.LENGTH_LONG).show()
                 return
             }
             val style = (screen?.style ?: StylePrefs.load(app)).withNewPhoto(saved.tint, saved.rev)

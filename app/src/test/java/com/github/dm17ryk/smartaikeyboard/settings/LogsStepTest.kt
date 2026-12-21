@@ -110,7 +110,7 @@ class LogsStepTest {
     private fun onLogsStep(activity: SettingsActivity) = wordsBox(activity) != null
     private fun onHelpStep(activity: SettingsActivity) = app.getString(R.string.help_us_skip) in texts(activity)
     /** The home list: the app's name as the title, and its rows. */
-    private fun onHome(activity: SettingsActivity) = texts(activity).let { app.getString(R.string.app_name) in it && SettingsPage.ABOUT.title in it }
+    private fun onHome(activity: SettingsActivity) = texts(activity).let { app.getString(R.string.app_name) in it && app.getString(SettingsPage.ABOUT.titleRes) in it }
 
     private fun button(activity: SettingsActivity, label: Int): Button {
         val text = activity.getString(label)

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On-device AI page (#604) -->
+    <string name="ai_checking_phone">Checking this phone…</string>
+    <string name="ai_intro">Styles run on the phone with a language model, on the NPU when the phone has one. The Translate panel uses it for languages Google\'s packs do not cover, or when you pick AI. Nothing you write leaves the phone.</string>
+    <string name="ai_this_phone">This phone: %1$s</string>
+    <string name="ai_cannot_run">This phone cannot run the on-device model: it needs Android 14 or newer and a 64-bit ARM processor.</string>
+    <string name="ai_change_model">Change model</string>
+    <string name="ai_change_model_desc">Use another model, download the default or add your own</string>
+    <string name="ai_try_it">Try it</string>
+    <string name="ai_try_sample">Yesterday I went to a party, it was a lot of fun, but later I felt ashamed of what I did.</string>
+    <string name="ai_style">Style</string>
+    <string name="ai_language">Language</string>
+    <string name="ai_run_on">Run on</string>
+    <string name="ai_lang_same">Same language</string>
+    <string name="ai_lang_english">English</string>
+    <string name="ai_lang_russian">Russian</string>
+    <string name="ai_lang_hebrew">Hebrew</string>
+    <string name="ai_device_auto">Auto</string>
+    <string name="ai_device_npu" translatable="false">NPU</string>
+    <string name="ai_device_gpu" translatable="false">GPU</string>
+    <string name="ai_device_cpu" translatable="false">CPU</string>
+    <string name="ai_run">Run</string>
+    <string name="ai_stop">Stop</string>
+    <string name="ai_starting">Starting %1$s…</string>
+    <string name="ai_loading">Loading %1$s…</string>
+    <string name="ai_loaded_in">loaded in %1$.1f s</string>
+    <string name="ai_answer_in">answer in %1$.1f s, %2$.0f tokens/s</string>
+    <string name="ai_try_failure">%1$s did not run on the %2$s; it may run on Auto. %3$s</string>
+    <string name="ai_try_info">%1$s · %2$s%3$s</string>
+    <string name="ai_try_done">Done</string>
+
+    <!-- On-device AI page: the model in use (#604) -->
+    <string name="ai_model_used_by">Used by Fix &amp; style and the one-tap tools, and by Translate when AI is picked</string>
+    <string name="ai_last_ran">%1$s · last ran on the %2$s</string>
+    <string name="ai_ready">Ready</string>
+    <string name="ai_file_missing">The file is missing</string>
+    <string name="ai_not_downloaded">Not downloaded: download it on Models</string>
+    <string name="ai_downloading">Downloading: %1$s of %2$s</string>
+    <string name="ai_checking_download">Checking the download…</string>
+
+    <!-- Models page and the model cards (#604) -->
+    <string name="models_intro">The Fix &amp; style panel, the one-tap tools and AI translation run the model chosen here. %1$s is the default: the keyboard\'s styles were tuned on it. Text models only. Every model runs on this phone; nothing you write leaves it.</string>
+    <string name="models_mark_default">Default</string>
+    <string name="models_mark_your_own">Your own</string>
+    <string name="models_mark_in_use">In use</string>
+    <string name="models_on_phone">On this phone</string>
+    <string name="models_your_models">Your models</string>
+    <string name="models_more">More models</string>
+    <string name="models_none_yet">None yet: download one from the list below, or add your own.</string>
+    <string name="models_add_own">Add your own: a file or a link</string>
+    <string name="models_reset">Reset to default</string>
+    <string name="models_refresh_desc">Refresh the list</string>
+    <string name="models_search_hint">Search models</string>
+    <string name="models_sort">Sort: %1$s ▾</string>
+    <string name="models_sort_by">Sort by</string>
+    <string name="models_filters">Filters</string>
+    <string name="models_filters_on">Filters, on</string>
+    <string name="models_copying">Copying %1$s: %2$s</string>
+    <string name="models_copying_of">Copying %1$s: %2$s of %3$s</string>
+    <string name="models_footer">The NPU runs Q4_0 and Q8_0 files; other quantisations run on the GPU or CPU, slower. A model must fit in the phone\'s memory and leave 1 GB of storage free. Sizes in the list are estimates; a model\'s page shows each file\'s exact size.</string>
+    <string name="models_damaged_default">The download was damaged and was deleted. Download it again.</string>
+    <string name="models_use">Use</string>
+    <string name="models_delete">Delete</string>
+    <string name="models_download">Download</string>
+    <string name="models_download_size">Download %1$s</string>
+    <string name="models_trained_for">trained for %1$,d tokens</string>
+    <string name="models_name_in_file">Name in the file: %1$s</string>
+    <string name="models_default_downloading">Downloading now. Its progress, and Cancel, are on the Downloads page.</string>
+    <string name="models_default_checking">Downloaded. Checking the file before it is used…</string>
+    <string name="models_from">From %1$s</string>
+    <string name="models_from_license">From %1$s, %2$s</string>
+    <string name="models_added">Added %1$s</string>
+    <string name="models_not_downloaded_yet">%1$s. Not downloaded yet.</string>
+    <string name="models_file_missing">%1$s. The file is missing.</string>
+    <string name="models_delete_title">Delete %1$s?</string>
+    <string name="models_delete_message">Its file (%1$s) is deleted from this phone. %2$s</string>
+    <string name="models_delete_back_default">You can download it again here.</string>
+    <string name="models_delete_back_own">If the panel uses it, %1$s comes back.</string>
+
+    <!-- Add your own model (#604) -->
+    <string name="models_add_title">Add your own model</string>
+    <string name="models_add_file">A .gguf file on this phone</string>
+    <string name="models_add_link">A download link</string>
+    <string name="models_link_title">Download from a link</string>
+    <string name="models_link_hint" translatable="false">https://huggingface.co/…/model-Q4_K_M.gguf</string>
+    <string name="models_link_message">A link to an instruct or chat model in GGUF form, over https. Its size is shown before it downloads.</string>
+    <string name="models_next">Next</string>
+    <string name="models_link_no_answer">The link did not answer. Check it and the connection, then try again.</string>
+    <string name="models_size_unknown">size not known</string>
+    <string name="models_download_title">Download %1$s?</string>
+    <string name="models_download_message">%1$s, from %2$s. When it is whole, it is checked like a file you pick, then listed.</string>
+    <string name="models_https_only">Only https links can be used.</string>
+
+    <!-- The catalogue on the Models page (#604) -->
+    <string name="catalog_age_now">just now</string>
+    <plurals name="catalog_age_minutes">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="catalog_age_hours">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="catalog_age_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="catalog_loading">Loading the list from Hugging Face…</string>
+    <string name="catalog_offline_empty">Offline. Connect to the internet to see the models on Hugging Face.</string>
+    <string name="catalog_offline_saved">Offline: this is the list saved %1$s.</string>
+    <string name="catalog_unreachable_empty">Hugging Face did not answer. Tap ⟳ to try again.</string>
+    <string name="catalog_unreachable_saved">Hugging Face did not answer: this is the list saved %1$s. Tap ⟳ to try again.</string>
+    <string name="catalog_updating">Updating the list from Hugging Face…</string>
+    <string name="catalog_updated">Public GGUF text models from Hugging Face, updated %1$s.</string>
+    <string name="catalog_for_phone">For this phone</string>
+    <string name="catalog_picks_note_memory">Chosen for this phone\'s %1$s of memory and %2$s free, among the models below.</string>
+    <string name="catalog_picks_note">Chosen for this phone\'s %1$s free, among the models below.</string>
+    <string name="catalog_no_list">The list is not here yet.</string>
+    <string name="catalog_no_fit">None of these models fits this phone. Try other filters.</string>
+    <string name="catalog_pick_facts">about %1$s · %2$s · %3$s</string>
+    <string name="catalog_no_match">No model matches. Change the search or the filters.</string>
+    <string name="catalog_show_more">Show more (%1$d left)</string>
+    <string name="catalog_parameters">%1$s parameters</string>
+    <string name="catalog_context">%1$s context</string>
+    <string name="catalog_about_size">about %1$s</string>
+    <string name="catalog_downloads">%1$s downloads</string>
+    <string name="catalog_likes">%1$s likes</string>
+    <string name="catalog_needs_token">needs a Hugging Face token</string>
+    <string name="catalog_badge_running">%1$s, %2$d running</string>
+    <string name="catalog_not_fit">It would not fit</string>
+    <string name="catalog_getting_files">Getting %1$s\'s files…</string>
+    <string name="catalog_hf_no_answer_open">Hugging Face did not answer. Open the model to try again.</string>
+    <string name="catalog_downloading_see">Downloading %1$s: see Downloads.</string>
+
+    <!-- Filters row (#604) -->
+    <string name="filters_desc">%1$s filter</string>
+    <string name="filters_desc_on">%1$s filter, on</string>
+    <string name="filters_clear_all">Clear all</string>
+    <string name="filters_all">All</string>
+    <string name="filters_all_types">All types</string>
+    <string name="filters_all_sizes">All sizes</string>
+
+    <!-- A model's page (#604) -->
+    <string name="model_open_hf">Open on Hugging Face</string>
+    <string name="model_files">Files</string>
+    <string name="model_files_note">Each file is the same model at another quantisation: smaller files run faster, larger ones write better.</string>
+    <string name="model_getting_files">Getting the files from Hugging Face…</string>
+    <string name="model_offline_files">Offline. Connect to the internet to see the files.</string>
+    <string name="model_hf_no_answer">Hugging Face did not answer.</string>
+    <string name="model_downloads_likes">%1$s downloads · %2$s likes</string>
+    <string name="model_license">License: %1$s</string>
+    <string name="model_license_unknown">not given; read the model\'s page before you use it</string>
+    <string name="model_token_saved">Your token is saved.</string>
+    <string name="model_token_add">Add a token on the Downloads page.</string>
+    <string name="model_gated">Its maker asks you to accept their terms on Hugging Face before you download it. %1$s</string>
+    <string name="model_no_file">This model has no file the keyboard can run.</string>
+    <string name="model_dl_percent">Downloading %1$d %%</string>
+    <string name="model_dl_running">Downloading</string>
+    <string name="model_dl_failed">Failed: see Downloads</string>
+    <string name="model_dl_checking">Checking</string>
+    <string name="model_dl_waiting">Waiting to download</string>
+
+    <!-- Downloads page (#604) -->
+    <string name="downloads_intro">Downloads go on with the screen off; the notification shows how far they are.</string>
+    <string name="downloads_section_running">Downloading</string>
+    <string name="downloads_section_finished">Finished</string>
+    <string name="downloads_section_settings">Download settings</string>
+    <string name="downloads_nothing">Nothing is downloading. Pick a model on the Models page.</string>
+    <string name="downloads_clear_finished">Clear the finished ones</string>
+    <string name="downloads_none_yet">None yet.</string>
+    <string name="downloads_queued">Queued</string>
+    <string name="downloads_paused">Paused</string>
+    <string name="downloads_waiting_wifi">Waiting for Wi-Fi. Allow mobile data below to download now.</string>
+    <string name="downloads_waiting_network">Waiting for a connection.</string>
+    <string name="downloads_checking_file">Checking the file before it is listed…</string>
+    <string name="downloads_added_as">Added as %1$s</string>
+    <string name="downloads_pause">Pause</string>
+    <string name="downloads_resume">Resume</string>
+    <string name="downloads_retry">Retry</string>
+    <string name="downloads_done_note">Done. It is on this phone; choose it on the Models page.</string>
+    <string name="downloads_figures">%1$s of %2$s · %3$d %%</string>
+    <string name="downloads_figures_checking">%1$s · 100 %%</string>
+
+    <!-- Download settings (#604) -->
+    <string name="downloads_mobile_data">Use mobile data</string>
+    <string name="downloads_mobile_data_note">Off: models download only over Wi-Fi, as they are gigabytes. On: also over mobile data, which may cost money.</string>
+    <string name="downloads_mobile_data_running">%1$s is downloading with the choice it started with; Android cannot change it now. To change it, cancel it on this page and download it again (it starts from the beginning).</string>
+    <string name="downloads_mobile_data_idle">%1$s, the default, takes this choice when its download starts.</string>
+    <string name="downloads_token_title">Hugging Face token</string>
+    <string name="downloads_token_note">Only for models whose maker asks you to accept their terms first. Make a read token on huggingface.co (Settings, Access Tokens). It is kept encrypted on this phone and sent only to huggingface.co.</string>
+    <string name="downloads_token_saved">A token is saved.</string>
+    <string name="downloads_token_delete">Delete the token</string>
+    <string name="downloads_token_hint" translatable="false">hf_…</string>
+    <string name="downloads_token_save">Save the token</string>
+    <string name="downloads_token_not_stored">The token could not be stored on this phone.</string>
+</resources>

@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
+import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.math.min
 
 /**
@@ -50,7 +51,7 @@ class SwatchGridView(
         isClickable = true
         isFocusable = true
         // The grid's own name; TalkBack reads each swatch as a child of it.
-        contentDescription = "Pressed-key colors"
+        contentDescription = context.getString(R.string.lights_pressed_colors)
         ViewCompat.setAccessibilityDelegate(this, access)
     }
 

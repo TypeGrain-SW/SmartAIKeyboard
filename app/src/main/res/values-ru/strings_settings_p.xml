@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages' titles and their descriptions on the home list (#604) -->
+<resources>
+    <string name="page_themes">Темы</string>
+    <string name="page_themes_desc">Светлый, тёмный или AMOLED-режим и цветовые темы в коллекциях</string>
+    <string name="page_background">Фон</string>
+    <string name="page_background_desc">Дерево, металл, настроения или ваше фото за клавишами</string>
+    <string name="page_keys">Клавиши и вид</string>
+    <string name="page_keys_desc">Форма клавиш, механические кейкапы, регистр, размер и буквы</string>
+    <string name="page_lights">Подсветка</string>
+    <string name="page_lights_desc">Подсветка, световые эффекты, отражения и нажатая клавиша</string>
+    <string name="page_vibration">Звук и вибрация</string>
+    <string name="page_vibration_desc">Звуки клавиш и сила их вибрации</string>
+    <string name="page_typing">Набор текста</string>
+    <string name="page_typing_desc">Заглавные буквы, точка по двойному пробелу, управление курсором, увеличение нажатой клавиши</string>
+    <string name="page_autocorrect">Автоисправление и подсказки</string>
+    <string name="page_autocorrect_desc">Насколько смело исправляются опечатки, личные подсказки</string>
+    <string name="page_dictionary">Словарь и обучение</string>
+    <string name="page_dictionary_desc">Ваши сохранённые слова, обучение на том, что вы печатаете</string>
+    <string name="page_ai">ИИ на устройстве</string>
+    <string name="page_ai_desc">Языковая модель на телефоне: скачайте её, попробуйте стили и перевод</string>
+    <string name="page_help">Помощь и отзывы</string>
+    <string name="page_help_desc">Сообщите об ошибке, предложите функцию, поделитесь идеей, прочитайте справку</string>
+    <string name="page_debug">Отладка</string>
+    <string name="page_debug_desc">Режим отладки, логи и обновления для разработки</string>
+    <string name="page_open_source">Открытый код</string>
+    <string name="page_open_source_desc">Данные, библиотеки и шрифты в приложении, с их лицензиями</string>
+    <string name="page_about">О приложении</string>
+    <string name="page_about_desc">Версия, лицензии, политика конфиденциальности</string>
+    <string name="page_whats_new">Что нового</string>
+    <string name="page_whats_new_desc">Все изменения по дням, сначала новые</string>
+    <string name="page_test_guide">Что проверить</string>
+    <string name="page_test_guide_desc">Что попробовать в этой сборке, сначала непроверенное</string>
+    <string name="page_learned_words">Выученные слова</string>
+    <string name="page_learned_words_desc">Просмотр, правка и удаление слов, которые выучила клавиатура</string>
+    <string name="page_models">Модели</string>
+    <string name="page_models_desc">Модель по умолчанию, ваши собственные и та, которую использует панель</string>
+    <string name="page_model">Модель</string>
+    <string name="page_model_desc">Файлы модели, лицензия и страница на Hugging Face</string>
+    <string name="page_downloads">Загрузки</string>
+    <string name="page_downloads_desc">Скачиваемые модели и те, что уже на этом телефоне</string>
+    <string name="page_token_guide">Как получить токен GitHub</string>
+    <string name="page_token_guide_desc">Шаг за шагом, с картинками страниц GitHub</string>
+    <string name="page_help_us_desc">Отчёты о сбоях и обратная связь</string>
+    <string name="page_logs_step_desc">Анонимная статистика набора и исправленные слова, предлагается один раз</string>
+    <string name="page_feedback_desc">Ошибка, функция, идея или вопрос, отправляются приватно</string>
+</resources>
