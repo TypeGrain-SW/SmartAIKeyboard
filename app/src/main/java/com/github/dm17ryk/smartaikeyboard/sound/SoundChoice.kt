@@ -73,6 +73,10 @@ object SoundChoice {
         "ivory_emerald" to SoundProfile.MAHJONG,
         "pearl_rose" to SoundProfile.STONE,
         "watch_dial" to SoundProfile.STEEL,
+        // Steampunk typewriters (#522): type bars on a steam typewriter.
+        "steam_walnut" to SoundProfile.STEAM_TYPEWRITER,
+        "steam_black_gold" to SoundProfile.STEAM_TYPEWRITER,
+        "steam_rose_copper" to SoundProfile.STEAM_TYPEWRITER,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */

@@ -128,6 +128,7 @@ built-in one:
 | Industrial, Alien glyphs | Thock |
 | Sculpted rows, Smoked glass | Tactile |
 | Mint and chrome, Walnut and brass, Black chrome | Typewriter |
+| Walnut typewriter, Black lacquer and gold, Rose copper and leather (#522) | Steam typewriter |
 | Pastel and Soap bubbles, the sweet skins, Hologram HUD, Teal jelly, Bio-membrane, Aqua gel | Bubble pop |
 | Laser | Pixel |
 | Honeycomb light and dark, Crystal shards | Wooden block |
