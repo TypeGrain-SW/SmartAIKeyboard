@@ -93,6 +93,10 @@ internal class CapExtras(look: CapLook, private val density: Float) {
         atelier?.reset()
     }
 
+    /** Where the key's corner hint lies, from the face's top left: a gem's plate goes under it (#611); whether that changes the drawing. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
+        gems?.hintAt(left, top, right, bottom) == true
+
     /** On the face, under the decorations: the dial or quilting of #612, the crystal's facets, and the hatching of a pressed key. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
         gems?.drawFace(canvas, face, box, press)

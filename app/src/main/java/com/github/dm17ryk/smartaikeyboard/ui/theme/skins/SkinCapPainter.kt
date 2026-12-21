@@ -159,6 +159,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         extras?.reset()
     }
 
+    /** Where the key's corner hint lies, from the resting face's top left (#611); whether that changes what is drawn. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
+        extras?.hintAt(left, top, right, bottom) == true
+
     /** How much of the face and side is drawn (a clear cap shows the deck through it). */
     val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
 

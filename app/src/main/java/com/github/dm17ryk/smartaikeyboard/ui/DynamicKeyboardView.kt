@@ -1061,8 +1061,12 @@ class DynamicKeyboardView(
             val size = if (cornerIcon != null) (dp(CORNER_ICON_DP) * legendScale).roundToInt() else ViewGroup.LayoutParams.WRAP_CONTENT
             cell.addView(view, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.TOP or Gravity.END })
             // Where it ends up (in the corner, or top centre on round keys) sets how much of each wash reaches it.
+            // A gem skin's stone sets a plate under it there, its sparkle clear of it (#611).
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
-                if (cell.width > 0) cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                if (cell.width > 0) {
+                    cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                    cap.hintAt(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat())
+                }
             }
         }
         // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of
