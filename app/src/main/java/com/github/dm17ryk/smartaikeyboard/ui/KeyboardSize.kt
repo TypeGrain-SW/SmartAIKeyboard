@@ -6,6 +6,8 @@ import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.capsReachDp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -44,14 +46,49 @@ object KeyboardSize {
 
     /**
      * What the keyboard takes besides the page of keys, as [windowFit] counts it: the padding above and
-     * below, the toolbar row and the case frame above and below. The navigation bar's room is left out:
-     * the keyboard knows it only once it is laid out, and the keys must not change height then.
+     * below, the toolbar row, the case frame above and below and the room under the last row
+     * ([bottomMarginPx]). The navigation bar's room is left out: the keyboard knows it only once it is laid
+     * out, and the keys must not change height then.
      */
     fun aroundPagePx(style: KeyboardStyle, density: Float): Int =
-        2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density)
+        2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density) +
+            bottomMarginPx(style, density)
 
     /** The gap above a row of keys. */
     fun rowGapPx(style: KeyboardStyle, density: Float): Int = px(style.gapDp + 2, density)
+
+    /**
+     * The room under the last row of keys, inside the keyboard (#624). A key draws a little past its cell:
+     * its face's light line, a skin's rim, glow or the halo under it. The rows above draw it into the gap
+     * below them; the last row had no gap, so the keyboard's bottom edge cut it off (a gold rim's lowest line).
+     * It is half a row gap, the room every other row has below it (3 dp with the default gap), or more for a
+     * skin whose keys draw further ([capsReachDp]). A key's side and shadow are inside its cell: they need no
+     * room. A skin's spot light is left out on purpose (#637: it should stay on the face). The keys keep their
+     * size and place: the keyboard grows by this much, and [windowFit] counts it.
+     *
+     * The one place this room is worked out: a skin's own band under the keys would widen it here.
+     */
+    fun bottomMarginPx(style: KeyboardStyle, density: Float): Int {
+        val drawn = style.keysDrawn()
+        val reach = ceil((EDGE_REACH_DP + capsReachDp(capsDrawn(drawn))) * density - FLOAT_SLACK).toInt()
+        return maxOf(reach, rowGapPx(drawn, density) / 2)
+    }
+
+    /**
+     * The skin's cap effects the keys of [drawn] draw, as [KeyboardStyle.keycap] gives them: all of them on a
+     * plain cap, a typewriter key's halo and glints, none on morphing or mechanical keys.
+     */
+    private fun capsDrawn(drawn: KeyboardStyle): List<CapEffect> = when {
+        drawn.theme.morph || drawn.mechanical && !drawn.shape.rimmed -> emptyList()
+        drawn.shape.rimmed -> drawn.effects.caps.filter { it is CapEffect.Halo || it is CapEffect.Glint }
+        else -> drawn.effects.caps
+    }
+
+    /**
+     * How far any key draws past its cell without a skin: the light line round its face, a mechanical key's
+     * contact shadow, smoothed edges.
+     */
+    private const val EDGE_REACH_DP = 1f
 
     /** A row of digit or letter keys at its own height, before a short window shortens it ([windowFit]). */
     private const val KEY_ROW_DP = 48
@@ -298,16 +335,18 @@ object KeyboardSize {
     /**
      * Height of the area behind the keys (the suggestion strip above it is not part of it) in a window
      * [windowPx] high: the page with its rows fitted to the window as the keyboard fits them
-     * ([windowFit]) and any room below them ([spaceBelowPx]), the case frame above and below, and the
-     * room kept for a navigation bar [bottomInsetPx] high. [large] says which page fits. Without a
-     * window width, assume the requested layout fits.
+     * ([windowFit]), the room under the last row ([bottomMarginPx]) and any room below them
+     * ([spaceBelowPx]), the case frame above and below, and the room kept for a navigation bar
+     * [bottomInsetPx] high. [large] says which page fits. Without a window width, assume the requested
+     * layout fits.
      */
     fun backdropHeightPx(
         style: KeyboardStyle, density: Float, windowPx: Int, bottomInsetPx: Int, large: Boolean = style.largeKeysLayout,
     ): Int {
         val fit = windowFit(style, density, windowPx)
         val rows = if (large && style.numberRowShown(large = true)) LargeKeysLayout.LETTER_ROWS + 1 else LETTER_PAGE_KEY_ROWS
-        return pageHeightPx(style, density, fit, rows) + spaceBelowPx(style, density, fit) + 2 * caseFramePx(style, density) + bottomInsetPx
+        return pageHeightPx(style, density, fit, rows) + bottomMarginPx(style, density) + spaceBelowPx(style, density, fit) +
+            2 * caseFramePx(style, density) + bottomInsetPx
     }
 
     /** The settings preview uses English (seven across) when no language has been selected. */
