@@ -21,6 +21,8 @@ class ModelKeeperTest {
         val threadSets = mutableListOf<Int>()
         val released = mutableListOf<Long>()
         var fails = false
+        /** False: a native library from before version 5, with no nativeSetThreads. */
+        var canSetThreads = true
         private var next = 1L
 
         override fun load(path: String, device: Int, nCtx: Int, threads: Int): Long {
@@ -29,8 +31,9 @@ class ModelKeeperTest {
             return next++
         }
 
-        override fun setThreads(handle: Long, threads: Int) {
-            threadSets += threads
+        override fun setThreads(handle: Long, threads: Int): Boolean {
+            if (canSetThreads) threadSets += threads
+            return canSetThreads
         }
 
         override fun release(handle: Long) {
@@ -50,7 +53,10 @@ class ModelKeeperTest {
         var now = 0L
         val whys = mutableListOf<Why>()
 
-        /** A request of a feature asking for [contextTokens] (0: the service's own); false when it did not run. */
+        /**
+         * A request of a feature asking for [contextTokens] (0: the service's own); false when it did not
+         * run. Like LlmService.generate, it first releases the model when its idle time is over.
+         */
         fun request(contextTokens: Int = 0, path: String = GEMMA, device: Int = AUTO): Boolean {
             idleTimer()
             val nCtx = LlmService.contextFor(contextTokens)
@@ -193,7 +199,7 @@ class ModelKeeperTest {
     }
 
     @Test
-    fun `low memory releases the model at once`() {
+    fun `the process going to the cached list releases the model at once`() {
         val phone = Phone()
         phone.translate()
         phone.trimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
@@ -261,25 +267,59 @@ class ModelKeeperTest {
     }
 
     @Test
-    fun `a model that does not load is tried again by the next request`() {
+    fun `a model that does not load is tried again by the next request, which says retry`() {
         val phone = Phone()
+        phone.request()
         phone.engine.fails = true
-        assertFalse(phone.request())
+        val failed = phone.keeper.ensure(OTHER, AUTO, LlmService.N_CTX, ThermalPolicy.FULL_THREADS)
+        assertEquals(ModelKeeper.Result.Failed(Why.MODEL), failed) // the failed load says what it was for
         assertEquals(0L, phone.keeper.handle)
         phone.engine.fails = false
-        assertTrue(phone.request())
-        assertEquals(listOf(Why.FIRST), phone.whys)
+        assertTrue(phone.request(path = OTHER))
+        assertEquals(listOf(Why.FIRST, Why.RETRY), phone.whys) // not the stale "model"
+    }
+
+    @Test
+    fun `an engine that cannot set the threads loads the model again and says threads`() {
+        val phone = Phone()
+        phone.engine.canSetThreads = false
+        phone.request()
+        phone.heat(ThermalPolicy.MODERATE)
+        phone.request()
+        phone.request() // still warm: nothing to change
+        assertEquals(listOf(ThermalPolicy.FULL_THREADS, ThermalPolicy.WARM_THREADS), phone.engine.loads.map { it.threads })
+        assertEquals(listOf(Why.FIRST, Why.THREADS), phone.whys)
+    }
+
+    @Test
+    fun `a request after the idle time, the timer not having fired in deep sleep, releases as idle first`() {
+        val phone = Phone()
+        phone.translate()
+        phone.now += 16 * MINUTE // asleep: no timer ran
+        phone.check() // the request's own check (LlmService.generate) finds the idle time over
+        assertEquals(listOf(Why.FIRST, Why.IDLE), phone.whys)
+    }
+
+    @Test
+    fun `low memory is free memory within the margin of the threshold, or the system's own flag`() {
+        val threshold = 512L * MB
+        fun memory(availableMb: Long, low: Boolean = false) = ModelKeeper.Memory(availableMb * MB, threshold, low)
+        assertFalse(ModelKeeper.lowOnMemory(memory(3000)))
+        assertFalse(ModelKeeper.lowOnMemory(memory(512 + 256)))
+        assertTrue(ModelKeeper.lowOnMemory(memory(512 + 255)))
+        assertTrue(ModelKeeper.lowOnMemory(memory(3000, low = true)))
     }
 
     @Test
     fun `every reason has a debug log name and reads back`() {
         Why.entries.forEach { assertEquals(it, Why.ofLogName(it.logName)) }
         assertEquals("hidden_hot", Why.HIDDEN_HOT.logName)
-        assertNull(Why.ofLogName("threads")) // a thread change never loads (#645)
+        assertNull(Why.ofLogName("warm")) // not a reason
     }
 
     private companion object {
         const val MINUTE = 60_000L
+        const val MB = 1024L * 1024
         const val RUN_MS = 3_000L
         const val GEMMA = "/models/gemma.gguf"
         const val OTHER = "/models/user/other.gguf"

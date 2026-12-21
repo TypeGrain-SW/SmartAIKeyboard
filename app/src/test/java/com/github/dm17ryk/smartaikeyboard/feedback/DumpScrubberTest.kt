@@ -284,14 +284,17 @@ class DumpScrubberTest {
             "12-11 10:15:33.003  1234  1273 I CrashRelay: sent 2 crash reports",
             "12-11 10:15:33.004  1234  1274 I TypegrainLlm: Loaded the model (hidden_hot) with 2 threads, context 2048, in 4210 ms",
             "12-11 10:15:33.005  1234  1274 I TypegrainLlm: Released the model (idle)",
+            "12-11 10:15:33.006  1234  1274 I TypegrainLlm: Released the model (memory)",
+            "12-11 10:15:33.007  1234  1274 I TypegrainLlm: Loaded the model (threads) with 2 threads, context 2048, in 4210 ms",
+            "12-11 10:15:33.008  1234  1274 W TypegrainLlm: The native library cannot set the threads; the model loads again instead",
         )
         assertEquals(lines, DumpScrubber.log(lines))
     }
 
     @Test
-    fun `a model load keeps why, how long and how, nothing else`() {
-        val line = """{"t":1,"e":"llm_load","why":"idle","ms":4210,"ctx":2048,"threads":4,"path":"/data/Zebrafish.gguf"}"""
-        assertEquals("""{"t":1,"e":"llm_load","why":"idle","ms":4210,"ctx":2048,"threads":4}""", DumpScrubber.event(line))
+    fun `a model load keeps why, how long, how and whether it failed, nothing else`() {
+        val line = """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"path":"/data/Zebrafish.gguf"}"""
+        assertEquals("""{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true}""", DumpScrubber.event(line))
     }
 
     @Test

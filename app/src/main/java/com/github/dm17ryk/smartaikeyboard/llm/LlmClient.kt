@@ -179,18 +179,14 @@ class LlmClient(context: Context) {
             ))
             return
         }
+        // Every load is logged, also one whose request has gone (its page closed, the keyboard hid) and
+        // one that failed: a failed load's ERROR says why it loaded too.
+        val failedLoad = msg.what == LlmProtocol.ERROR && data.containsKey(LlmProtocol.KEY_WHY)
+        if (msg.what == LlmProtocol.LOADED || failedLoad) logLoad(data, failedLoad)
         val listener = listeners[id] ?: return
         when (msg.what) {
             LlmProtocol.LOADING -> listener.onLoading()
-            LlmProtocol.LOADED -> {
-                val millis = data.getLong(LlmProtocol.KEY_MILLIS)
-                // Debug mode: why the model loaded (#645), how long it took and how; never any text.
-                DebugLog.event(
-                    "llm_load", "why" to data.getString(LlmProtocol.KEY_WHY), "ms" to millis,
-                    "ctx" to data.getInt(LlmProtocol.KEY_N_CTX), "threads" to data.getInt(LlmProtocol.KEY_THREADS),
-                )
-                listener.onLoaded(data.getString(LlmProtocol.KEY_DEVICE).orEmpty(), millis)
-            }
+            LlmProtocol.LOADED -> listener.onLoaded(data.getString(LlmProtocol.KEY_DEVICE).orEmpty(), data.getLong(LlmProtocol.KEY_MILLIS))
             LlmProtocol.PIECE -> listener.onPiece(data.getString(LlmProtocol.KEY_TEXT).orEmpty())
             LlmProtocol.DONE -> {
                 listeners.remove(id)
@@ -210,6 +206,14 @@ class LlmClient(context: Context) {
                 }
             }
         }
+    }
+
+    /** Debug mode: why the model loaded (#645), how long it took, how, and whether it [failed]; never any text. */
+    private fun logLoad(data: Bundle, failed: Boolean) {
+        DebugLog.event(
+            "llm_load", "why" to data.getString(LlmProtocol.KEY_WHY), "ms" to data.getLong(LlmProtocol.KEY_MILLIS),
+            "ctx" to data.getInt(LlmProtocol.KEY_N_CTX), "threads" to data.getInt(LlmProtocol.KEY_THREADS), "failed" to failed,
+        )
     }
 
     /** Ends every open request with [message]; [modelFailed] when the model process went down with them. */

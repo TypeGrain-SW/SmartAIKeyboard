@@ -7,15 +7,16 @@ import android.content.ComponentCallbacks2
  * it is released. Loading takes seconds, so the model stays loaded across features (Translate, the
  * one-tap fixes, the panel, Draw me) and keyboard hides, and is loaded again only when:
  *
- * - nothing is loaded: the first request, or the model was released ([Why.IDLE], [Why.HIDDEN_HOT],
- *   [Why.HOT], [Why.MEMORY], [Why.UNLOAD]);
+ * - nothing is loaded: the first request, the model was released ([Why.IDLE], [Why.HIDDEN_HOT],
+ *   [Why.HOT], [Why.MEMORY], [Why.UNLOAD]), or the last load failed ([Why.RETRY]);
  * - the request is for another model file ([Why.MODEL]) or device choice ([Why.DEVICE]);
  * - the request needs more context than the model was loaded with ([Why.CTX]). A request that needs
  *   less runs on the loaded model and is held to its own context by the engine (NativeLlm.nativeGenerate).
  *
- * A new thread count (the phone warmed up or cooled down) is set on the loaded model ([Engine.setThreads]),
- * never by a reload. The idle release comes [ThermalPolicy.idleMs] after the end of the last request
- * of any feature ([finished], [idleDelay], [releaseIfIdle]).
+ * A new thread count (the phone warmed up or cooled down) is set on the loaded model ([Engine.setThreads]);
+ * only an engine that cannot do that loads it again ([Why.THREADS]). The idle release comes
+ * [ThermalPolicy.idleMs] after the end of the last request of any feature ([finished], [idleDelay],
+ * [releaseIfIdle]); the caller's clock must count deep sleep (SystemClock.elapsedRealtime).
  *
  * Pure, so tests drive it with a fake engine and clock. Used on LlmService's worker thread only.
  */
@@ -25,8 +26,8 @@ internal class ModelKeeper(private val engine: Engine) {
         /** Loads the model; 0 when it did not load. */
         fun load(path: String, device: Int, nCtx: Int, threads: Int): Long
 
-        /** Sets the threads of the next run on the loaded model. */
-        fun setThreads(handle: Long, threads: Int)
+        /** Sets the threads of the next run on the loaded model; false when the engine cannot (it loads again). */
+        fun setThreads(handle: Long, threads: Int): Boolean
 
         fun release(handle: Long)
     }
@@ -41,13 +42,20 @@ internal class ModelKeeper(private val engine: Engine) {
         MODEL,
         /** Another device choice (NPU, GPU, CPU, auto). */
         DEVICE,
+        /**
+         * A new thread count the engine could not set on the loaded model: a native library from before
+         * version 5, which has no NativeLlm.nativeSetThreads.
+         */
+        THREADS,
+        /** The last load failed: this one tries again. */
+        RETRY,
         /** Released after the idle time without a request. */
         IDLE,
         /** Released when the keyboard hid on a hot phone (ThermalPolicy.unloadWhenHidden). */
         HIDDEN_HOT,
         /** Released because the phone got too hot (ThermalPolicy.tooHot). */
         HOT,
-        /** Released because the phone ran low on memory (onTrimMemory, [releasesOnTrim]). */
+        /** Released because the phone ran low on memory ([lowOnMemory]), or the process was cached ([releasesOnTrim]). */
         MEMORY,
         /** Released because a page asked (a model chosen, deleted or downloaded). */
         UNLOAD,
@@ -99,18 +107,23 @@ internal class ModelKeeper(private val engine: Engine) {
             nCtx > now.nCtx -> Why.CTX
             else -> null
         }
-        if (now != null && why == null) {
-            if (now.threads != threads) {
-                engine.setThreads(now.handle, threads)
+        val reason = if (now != null && why == null) {
+            if (now.threads == threads) return Result.Kept
+            if (engine.setThreads(now.handle, threads)) {
                 model = now.copy(threads = threads)
+                return Result.Kept
             }
-            return Result.Kept
+            Why.THREADS
+        } else {
+            why ?: Why.FIRST
         }
-        val reason = why ?: Why.FIRST
         release(reason)
         onLoading(reason)
         val h = engine.load(path, device, nCtx, threads)
-        if (h == 0L) return Result.Failed(reason)
+        if (h == 0L) {
+            released = Why.RETRY
+            return Result.Failed(reason)
+        }
         model = Model(h, path, device, nCtx, threads)
         released = null
         return Result.Loaded(reason)
@@ -150,14 +163,33 @@ internal class ModelKeeper(private val engine: Engine) {
         return true
     }
 
+    /** The phone's memory, as ActivityManager.getMemoryInfo reports it (availMem, threshold, lowMemory). */
+    data class Memory(val available: Long, val threshold: Long, val low: Boolean)
+
     companion object {
         /**
-         * Whether onTrimMemory at [level] frees the model at once: the phone runs low on memory
-         * (RUNNING_LOW, RUNNING_CRITICAL) or the process is in the background list (BACKGROUND and
-         * above). Android 14 sends only UI_HIDDEN and BACKGROUND; the model process has no UI, so
-         * UI_HIDDEN keeps it.
+         * How close free memory may come to the system's low-memory [Memory.threshold] before the model
+         * goes. At the threshold the system starts killing cached apps (the model process is bound by
+         * the keyboard, so the user's recent apps go first), and each run of the model allocates on top
+         * of its weights and KV cache: compute buffers and the prompt batch, about 100-200 MB for Gemma 4
+         * E4B at 2048 tokens. With less than this margin left, the next run would push the phone under
+         * the threshold, so the model's gigabytes go back now instead. A phone with normal headroom (a
+         * gigabyte or more above the threshold) never comes near it.
          */
-        @Suppress("DEPRECATION") // the RUNNING_* levels: still sent before Android 14
+        const val LOW_MEMORY_MARGIN = 256L * 1024 * 1024
+
+        /** Whether [memory] is low enough to release the model (#645): the system says so, or within [LOW_MEMORY_MARGIN]. */
+        fun lowOnMemory(memory: Memory): Boolean = memory.low || memory.available < memory.threshold + LOW_MEMORY_MARGIN
+
+        /**
+         * Whether onTrimMemory at [level] frees the model at once: the process is in the cached list
+         * (BACKGROUND and above), or, on a phone that still sends them, memory runs low (RUNNING_LOW,
+         * RUNNING_CRITICAL). The model runs on Android 14 and newer only (NativeLlm.ensureLoaded), which
+         * send only UI_HIDDEN and BACKGROUND, and BACKGROUND only once the process is cached, which it
+         * is not while a keyboard is bound to it. So low memory is caught by LlmService's own memory
+         * check ([lowOnMemory]), not here. The model process has no UI, so UI_HIDDEN keeps it.
+         */
+        @Suppress("DEPRECATION") // the RUNNING_* levels: deprecated, and not sent from Android 14 on
         fun releasesOnTrim(level: Int): Boolean =
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
                 level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||

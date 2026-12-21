@@ -53,16 +53,17 @@ internal object LlmProtocol {
 
     /**
      * Int in GENERATE: the longest context the model takes; 0 for the service's own (LlmService.N_CTX).
-     * In LOADED: the context the model was loaded with.
+     * In LOADED and a failed load's ERROR: the context the model was loaded with.
      */
     const val KEY_N_CTX = "nCtx"
 
-    /** Int in LOADED: the threads the model was loaded with. */
+    /** Int in LOADED and a failed load's ERROR: the threads the model was loaded with. */
     const val KEY_THREADS = "threads"
 
     /**
-     * String in LOADING and LOADED: why the model was loaded (ModelKeeper.Why.logName, #645), for the
-     * debug log. In UNLOAD: why the client asks for it ([WHY_HIDDEN_HOT]; absent: a page asked).
+     * String in LOADING, LOADED and a failed load's ERROR (with [KEY_MILLIS], [KEY_N_CTX], [KEY_THREADS]):
+     * why the model was loaded (ModelKeeper.Why.logName, #645), for the debug log. In UNLOAD: why the
+     * client asks for it ([WHY_HIDDEN_HOT]; absent: a page asked).
      */
     const val KEY_WHY = "why"
 

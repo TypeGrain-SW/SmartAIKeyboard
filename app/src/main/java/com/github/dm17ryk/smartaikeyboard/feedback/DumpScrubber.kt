@@ -132,8 +132,8 @@ object DumpScrubber {
         ),
         "llm_end" to mapOf("tool" to ID, "outcome" to ID, "thermal" to ID, "tokens" to N, "ms" to N),
         "llm_unload" to mapOf("thermal" to ID),
-        // A model load (#645): why (first, ctx, model, device, idle, hidden_hot, hot, memory, unload), how long, how.
-        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N),
+        // A model load (#645): why (ModelKeeper.Why: first, ctx, idle, retry...), how long, how, and whether it failed.
+        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N, "failed" to B),
         // The own instruction of #328: its length only, never its words.
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
@@ -594,6 +594,7 @@ object DumpScrubber {
             "Stopping request $n: thermal status $thermal",
             "Loaded the model \\($why\\) with $n threads, context $n, in $n ms",
             "Released the model \\($why\\)",
+            "The native library cannot set the threads; the model loads again instead",
             "Could not read /proc/cpuinfo",
             "The on-device model libraries are not available",
             // LogSharing, KeySounds
