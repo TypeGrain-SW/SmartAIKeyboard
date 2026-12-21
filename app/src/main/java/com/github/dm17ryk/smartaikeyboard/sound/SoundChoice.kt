@@ -51,6 +51,11 @@ object SoundChoice {
         "calligraphy" to SoundProfile.SOFT_TAP,
         "parchment" to SoundProfile.SOFT_TAP,
         "carved_stone" to SoundProfile.STONE,
+        // Beauty (#613): a soft pressed powder, water, smooth pearls clicking, a warm glass-and-gold chime.
+        "eyeshadow_palette" to SoundProfile.SOFT_TAP,
+        "aqua_gel" to SoundProfile.BUBBLE,
+        "pearl_caramel" to SoundProfile.STONE,
+        "perfume_glass" to SoundProfile.GOLD,
         // New Year (#535): glass ornaments ring, warm gold or bright silver; snow muffles the snowy keys.
         "newyear_red_gold" to SoundProfile.GOLD,
         "newyear_silver_blue" to SoundProfile.STEEL,

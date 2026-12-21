@@ -619,6 +619,10 @@
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
+    <string name="skin_eyeshadow_palette">Eyeshadow palette</string>
+    <string name="skin_aqua_gel">Aqua gel</string>
+    <string name="skin_pearl_caramel">Pearl and caramel</string>
+    <string name="skin_perfume_glass">Perfume glass</string>
     <!-- New Year skins (#535): glass tree ornaments or keys with snow on top, in three colour schemes. -->
     <string name="skin_newyear_red_gold">Red and gold baubles</string>
     <string name="skin_newyear_silver_blue">Silver and blue baubles</string>
