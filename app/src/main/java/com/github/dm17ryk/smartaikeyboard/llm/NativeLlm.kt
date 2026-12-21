@@ -94,12 +94,61 @@ object NativeLlm {
     external fun nativeLoad(path: String, device: Int, nCtx: Int, nThreads: Int): Long
     external fun nativeLastError(): String
     external fun nativeUsedDevice(handle: Long): String
+    /**
+     * Streams one answer. [nCtx] is the request's own context, prompt and answer together (at most the
+     * loaded one; 0: the loaded one), so a model loaded with a larger context for another request still
+     * holds this one to its own (#645).
+     */
     external fun nativeGenerate(
-        handle: Long, prompt: ByteArray, maxTokens: Int, temperature: Float, topP: Float, seed: Int, callback: PieceCallback,
+        handle: Long, prompt: ByteArray, maxTokens: Int, nCtx: Int, temperature: Float, topP: Float, seed: Int, callback: PieceCallback,
     ): String?
+    /**
+     * Sets the threads of the next nativeGenerate on the loaded model, with no reload (#645). Worker
+     * thread only. Every supported library (version 5) has it; should one not, the call throws
+     * UnsatisfiedLinkError and LlmService loads the model again instead.
+     */
+    external fun nativeSetThreads(handle: Long, nThreads: Int)
     /** Sets the engine's stop flag: a running nativeGenerate stops at its next check. It stays set until [nativeResetCancel]. */
     external fun nativeCancel(handle: Long)
     /** Clears the stop flag before a request starts; nativeGenerate never clears it itself. */
     external fun nativeResetCancel(handle: Long)
     external fun nativeRelease(handle: Long)
+}
+
+/**
+ * What LlmService uses of the engine: [NativeLlm] on the phone ([REAL]); a fake in the tests, which have
+ * no native library (#645). Each call is the NativeLlm one of the same name.
+ */
+internal interface LlmNative {
+    fun ensureLoaded(context: Context): Boolean
+    fun devices(): String
+    fun load(path: String, device: Int, nCtx: Int, threads: Int): Long
+    fun lastError(): String
+    fun usedDevice(handle: Long): String
+    fun generate(
+        handle: Long, prompt: ByteArray, maxTokens: Int, nCtx: Int, temperature: Float, topP: Float, seed: Int,
+        callback: NativeLlm.PieceCallback,
+    ): String?
+    fun setThreads(handle: Long, threads: Int)
+    fun cancel(handle: Long)
+    fun resetCancel(handle: Long)
+    fun release(handle: Long)
+
+    companion object {
+        val REAL: LlmNative = object : LlmNative {
+            override fun ensureLoaded(context: Context) = NativeLlm.ensureLoaded(context)
+            override fun devices() = NativeLlm.nativeDevices()
+            override fun load(path: String, device: Int, nCtx: Int, threads: Int) = NativeLlm.nativeLoad(path, device, nCtx, threads)
+            override fun lastError() = NativeLlm.nativeLastError()
+            override fun usedDevice(handle: Long) = NativeLlm.nativeUsedDevice(handle)
+            override fun generate(
+                handle: Long, prompt: ByteArray, maxTokens: Int, nCtx: Int, temperature: Float, topP: Float, seed: Int,
+                callback: NativeLlm.PieceCallback,
+            ) = NativeLlm.nativeGenerate(handle, prompt, maxTokens, nCtx, temperature, topP, seed, callback)
+            override fun setThreads(handle: Long, threads: Int) = NativeLlm.nativeSetThreads(handle, threads)
+            override fun cancel(handle: Long) = NativeLlm.nativeCancel(handle)
+            override fun resetCancel(handle: Long) = NativeLlm.nativeResetCancel(handle)
+            override fun release(handle: Long) = NativeLlm.nativeRelease(handle)
+        }
+    }
 }

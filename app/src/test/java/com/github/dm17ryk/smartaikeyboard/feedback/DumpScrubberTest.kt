@@ -282,8 +282,25 @@ class DumpScrubberTest {
             "12-11 10:15:33.001  1234  1271 I TypegrainLlm: Stopping request 7: thermal status severe",
             "12-11 10:15:33.002  1234  1272 W TokenStore: Token decrypt failed: AEADBadTagException",
             "12-11 10:15:33.003  1234  1273 I CrashRelay: sent 2 crash reports",
+            "12-11 10:15:33.004  1234  1274 I TypegrainLlm: Loaded the model (hidden_hot) with 2 threads, context 2048, in 4210 ms",
+            "12-11 10:15:33.005  1234  1274 I TypegrainLlm: Released the model (idle)",
+            "12-11 10:15:33.006  1234  1274 I TypegrainLlm: Released the model (memory)",
+            "12-11 10:15:33.007  1234  1274 I TypegrainLlm: Loaded the model (threads) with 2 threads, context 2048, in 4210 ms",
+            "12-11 10:15:33.008  1234  1274 W TypegrainLlm: The native library cannot set the threads; the model loads again instead",
         )
         assertEquals(lines, DumpScrubber.log(lines))
+    }
+
+    @Test
+    fun `a model load keeps why, how long, how, whether it failed and the memory headroom, nothing else`() {
+        val line = """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"headroom":1536,"path":"/data/Zebrafish.gguf"}"""
+        assertEquals(
+            """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"headroom":1536}""",
+            DumpScrubber.event(line),
+        )
+        // The headroom is a number only.
+        val text = """{"t":1,"e":"llm_load","why":"ctx","ms":10,"ctx":2048,"threads":4,"failed":false,"headroom":"/data/x"}"""
+        assertEquals("""{"t":1,"e":"llm_load","why":"ctx","ms":10,"ctx":2048,"threads":4,"failed":false}""", DumpScrubber.event(text))
     }
 
     @Test
@@ -459,6 +476,29 @@ class DumpScrubberTest {
         assertEquals(
             """{"t":5,"e":"merge","parts":["in",2],"merged":"into","lang":"en"}""",
             words("""{"t":5,"e":"merge","parts":["in","tp"],"context":"they","merged":"into","lang":"en"}"""),
+        )
+        // A split by the next word (#190) keeps its words when made, never the next word or the context;
+        // weighed and kept, it keeps none, as a word left as typed. Without words, only its figures.
+        val split = """{"t":6,"e":"split_back","typed":"into","split":"in to","next":"the","context":"they","lead":7.5,"made":true,"n":3,"lang":"en"}"""
+        assertEquals("""{"t":6,"e":"split_back","typed":"into","split":["in","to"],"lead":7.5,"made":true,"n":3,"lang":"en"}""", words(split))
+        assertEquals(
+            """{"t":7,"e":"split_back","lead":1.5,"made":false,"why":"margin","lang":"en"}""",
+            words("""{"t":7,"e":"split_back","typed":"into","split":"in to","next":"the","lead":1.5,"made":false,"why":"margin","lang":"en"}"""),
+        )
+        assertEquals("""{"t":6,"e":"split_back","lead":7.5,"made":true,"n":3,"lang":"en"}""", DumpScrubber.event(split))
+        // The word before read again by the word after it (#495): its words only when changed, as a split.
+        val recheck = """{"t":8,"e":"recheck","typed":"th","committed":"the","next":"violin","context":"of","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}"""
+        assertEquals(
+            """{"t":8,"e":"recheck","typed":2,"committed":"the","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            words(recheck),
+        )
+        assertEquals(
+            """{"t":9,"e":"recheck","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}""",
+            words("""{"t":9,"e":"recheck","typed":"th","committed":"the","next":"morning","context":"in","lead":9.5,"evidence":4.8,"of":2,"len":2,"made":false,"how":"offer","lang":"en"}"""),
+        )
+        assertEquals(
+            """{"t":8,"e":"recheck","lead":13.4,"evidence":6.7,"of":2,"len":2,"made":true,"how":"auto","n":4,"lang":"en"}""",
+            DumpScrubber.event(recheck),
         )
     }
 

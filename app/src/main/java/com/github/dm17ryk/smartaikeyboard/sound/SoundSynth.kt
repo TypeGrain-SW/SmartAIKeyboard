@@ -25,8 +25,14 @@ object SoundSynth {
             SoundProfile.SOFT_TAP -> softTap(kind, dsp)
             SoundProfile.BUBBLE -> bubble(kind, dsp)
             SoundProfile.WOOD -> wood(kind, dsp)
-            SoundProfile.NONE, SoundProfile.SYSTEM -> return null
+            SoundProfile.STONE, SoundProfile.GOLD, SoundProfile.STEEL, SoundProfile.CARDS, SoundProfile.MAHJONG ->
+                MaterialSounds.layers(profile, kind, dsp)
+            SoundProfile.PIXEL, SoundProfile.TOOTS, SoundProfile.BOOPS, SoundProfile.STEAM_TYPEWRITER ->
+                FunSounds.layers(profile, kind, dsp)
+            // Not synthesized (checked above): the phone's click, and the recorded packs.
+            else -> return null
         }
+        if (layers.isEmpty()) return null
         return Dsp.mix(layers, (PEAK.getValue(kind) * level(profile)).toFloat())
     }
 
@@ -44,6 +50,11 @@ object SoundSynth {
         SoundProfile.SOFT_TAP -> 0.75
         SoundProfile.BUBBLE -> 0.7
         SoundProfile.WOOD -> 0.85
+        // Phase 2 (#529): pure and square tones, and the ringing metals.
+        SoundProfile.BOOPS -> 0.7
+        SoundProfile.PIXEL -> 0.6
+        SoundProfile.GOLD, SoundProfile.STEEL -> 0.8
+        SoundProfile.TOOTS -> 0.85
         else -> 1.0
     }
 

@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "id": "real_toots",
+  "gain": 1.0,
+  "sounds": {
+    "letter": {
+      "files": [
+        "letter_0.wav",
+        "letter_1.wav",
+        "letter_2.wav",
+        "letter_3.wav",
+        "letter_4.wav",
+        "letter_5.wav",
+        "letter_6.wav",
+        "letter_7.wav",
+        "letter_8.wav",
+        "letter_9.wav",
+        "letter_10.wav",
+        "letter_11.wav",
+        "letter_12.wav"
+      ],
+      "gain": 1.0
+    },
+    "space": {
+      "files": [
+        "space_0.wav",
+        "space_1.wav"
+      ],
+      "gain": 1.0
+    },
+    "delete": {
+      "files": [
+        "delete_0.wav",
+        "delete_1.wav",
+        "delete_2.wav",
+        "delete_3.wav",
+        "delete_4.wav",
+        "delete_5.wav"
+      ],
+      "gain": 1.0
+    },
+    "enter": {
+      "files": [
+        "enter_0.wav"
+      ],
+      "gain": 1.0
+    }
+  }
+}

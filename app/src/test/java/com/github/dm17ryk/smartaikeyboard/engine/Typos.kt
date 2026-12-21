@@ -41,6 +41,102 @@ internal object Typos {
         return sb.toString()
     }
 
+    /**
+     * [word] with [count] in-word errors ([IN_WORD_WEIGHTS]) and the touch of each typed letter, as
+     * on a phone (#543): a letter typed in place of its neighbour was touched on the border between
+     * the two keys, the others at their centres (null). Null when an error cannot be applied.
+     */
+    fun slipsWithTouches(word: String, count: Int, g: KeyGeometry, letters: List<Char>, rnd: Random): Pair<String, List<Touch?>>? {
+        var typed = word
+        var touches = MutableList<Touch?>(word.length) { null }
+        repeat(count) {
+            val before = typed
+            typed = typo(before, pickOp(rnd, IN_WORD_WEIGHTS), g, letters, rnd) ?: return null
+            val at = before.indices.firstOrNull { it >= typed.length || before[it] != typed[it] } ?: before.length
+            when (typed.length - before.length) {
+                1 -> touches.add(at, null)
+                -1 -> touches.removeAt(at)
+                else -> if (before.indices.count { before[it] != typed[it] } == 1) {
+                    val (tx, ty) = g.center(typed[at]) ?: return null
+                    val (mx, my) = g.center(before[at]) ?: return null
+                    touches[at] = Touch(((mx - tx) / 2).toFloat(), ((my - ty) / 2).toFloat())
+                } else {
+                    touches = touches.toMutableList().also { it[at] = touches[at + 1]; it[at + 1] = touches[at] }
+                }
+            }
+        }
+        return typed to touches
+    }
+
+    /**
+     * One spelling (sound-alike) error of [word] in the language [lang]: the writer knows the word and
+     * its sound but writes a letter the wrong way, so the keys' geometry plays no part (#550). Null
+     * when no rule of the language applies to [word]. Which rules there are: [spellingVariants].
+     */
+    fun spelling(word: String, lang: String, rnd: Random): String? {
+        val variants = spellingVariants(word, lang)
+        return if (variants.isEmpty()) null else variants[rnd.nextInt(variants.size)]
+    }
+
+    /**
+     * Every word [word] turns into under one spelling rule of [lang], without repeats and never the
+     * word itself. A small, well-known set per language:
+     * - en: a doubled letter written single ("beginning" -> "begining") or a single one doubled
+     *   ("writing" -> "writting"), "ie" and "ei" swapped ("receive" -> "recieve"), "-able" and
+     *   "-ible" swapped, a silent letter dropped (kn -> n, wr -> r, final mb -> m).
+     * - ru: "о" and "а" swapped, "е" and "и" swapped (what an unstressed vowel sounds like), "тся" and
+     *   "ться" swapped, a double consonant written single and a single one doubled.
+     * - he: letters that sound the same: ט/ת, כ/ח, ס/ש, א/ע swapped, and a "ו" added or dropped.
+     */
+    fun spellingVariants(word: String, lang: String): List<String> {
+        val out = LinkedHashSet<String>()
+        when (lang) {
+            "en" -> {
+                out += undouble(word); out += doubleSingle(word, EN_VOWELS, EN_DOUBLING)
+                out += swapEach(word, "ie", "ei"); out += swapEach(word, "ei", "ie")
+                out += swapEach(word, "able", "ible"); out += swapEach(word, "ible", "able")
+                out += swapEach(word, "kn", "n"); out += swapEach(word, "wr", "r")
+                if (word.endsWith("mb")) out += word.dropLast(1)
+            }
+            "ru" -> {
+                out += swapEach(word, "о", "а"); out += swapEach(word, "а", "о")
+                out += swapEach(word, "е", "и"); out += swapEach(word, "и", "е")
+                out += swapEach(word, "тся", "ться"); out += swapEach(word, "ться", "тся")
+                out += undouble(word); out += doubleSingle(word, RU_VOWELS, RU_DOUBLING)
+            }
+            "he" -> {
+                for ((a, b) in HE_SOUND_ALIKES) { out += swapEach(word, a, b); out += swapEach(word, b, a) }
+                // A "ו" dropped from inside the word (never the first letter) or put in after a letter.
+                for (i in 1 until word.length) if (word[i] == 'ו') out += word.removeRange(i, i + 1)
+                for (i in 1..word.length) if (i == word.length || word[i] != 'ו') out += word.substring(0, i) + "ו" + word.substring(i)
+            }
+        }
+        out.remove(word)
+        return out.filter { it.length >= 2 }
+    }
+
+    /** [word] with [from] at each place it occurs replaced by [to], one variant per place. */
+    private fun swapEach(word: String, from: String, to: String): List<String> =
+        word.indices.filter { word.startsWith(from, it) }.map { word.substring(0, it) + to + word.substring(it + from.length) }
+
+    /** [word] with each doubled letter written single, one variant per double letter. */
+    private fun undouble(word: String): List<String> =
+        (1 until word.length).filter { word[it] == word[it - 1] && word[it].isLetter() }.map { word.removeRange(it, it + 1) }
+
+    /** [word] with each single [doubling] consonant between two [vowels] doubled, one variant per place. */
+    private fun doubleSingle(word: String, vowels: String, doubling: String): List<String> =
+        (1 until word.lastIndex).filter {
+            word[it] in doubling && word[it - 1] in vowels && word[it + 1] in vowels
+        }.map { word.substring(0, it) + word[it] + word.substring(it) }
+
+    private const val EN_VOWELS = "aeiou"
+    private const val EN_DOUBLING = "bdglmnprst"
+    private const val RU_VOWELS = "аеёиоуыэюя"
+    private const val RU_DOUBLING = "нслмтрк"
+
+    /** Hebrew letter pairs that sound the same (ט/ת, כ/ח, ס/ש, א/ע): either can stand for the other. */
+    private val HE_SOUND_ALIKES = listOf("ט" to "ת", "כ" to "ח", "ס" to "ש", "א" to "ע")
+
     /** A key near [ch], more likely the closer it is. */
     private fun neighbour(ch: Char, g: KeyGeometry, letters: List<Char>, rnd: Random): Char? {
         val near = letters.mapNotNull { other ->

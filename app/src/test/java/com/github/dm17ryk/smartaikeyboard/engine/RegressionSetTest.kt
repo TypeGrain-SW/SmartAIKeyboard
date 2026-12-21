@@ -64,6 +64,32 @@ class RegressionSetTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** #615: the `learned` field needs its prefix and well-formed lower-case fixes, or the load fails. */
+    @Test
+    fun `a learned field is read only with its prefix and well formed fixes`() {
+        assertEquals(listOf("тв" to "ты"), RegressionSet.parseLearned("learned: тв>ты", "t"))
+        assertEquals(listOf("тв" to "ты", "un" to "in"), RegressionSet.parseLearned("learned: тв>ты, un>in", "t"))
+        // Text of a source with a "|" in it, an empty list, a capital, a missing or repeated side.
+        for (bad in listOf("тв>ты", "see #508", "learned:", "learned: тв>Ты", "learned: тв", "learned: тв>", "learned: тв>тв", "learned: тв>ты,")) {
+            val failed = runCatching { RegressionSet.parseLearned(bad, "t") }.isFailure
+            assertTrue("'$bad' must fail", failed)
+        }
+    }
+
+    /** #550: the strip shows [RegressionSet.STRIP_ALTERNATIVES] alternatives, so a third-place target is not shown. */
+    @Test
+    fun `a suggest target third in the candidates counts as left`() {
+        val case = RegressionSet.Case("t1", null, "tpyo", RegressionSet.Action.SUGGEST, "typo", Status.PASS, "#550")
+        val third = RegressionSet.judgeSuggest(case, null, listOf("two", "tyo", "typo"), "tpyo")
+        assertEquals(Outcome.LEFT, third.outcome)
+        val second = RegressionSet.judgeSuggest(case, null, listOf("two", "typo", "tyo"), "tpyo")
+        assertEquals(Outcome.SUGGESTED, second.outcome)
+        // The typed word does not take a slot: with it first, the target in the third place of the list is shown.
+        val typedFirst = RegressionSet.judgeSuggest(case, null, listOf("tpyo", "two", "typo"), "tpyo")
+        assertEquals(Outcome.SUGGESTED, typedFirst.outcome)
+        assertEquals(Outcome.WRONG, RegressionSet.judgeSuggest(case, "two", listOf("typo"), "tpyo").outcome)
+    }
+
     /**
      * Frequent dictionary words, typed right, must be left alone: with no word before and at a sentence
      * start. Counts the words the corrector would put another word in for; it is the clean-word

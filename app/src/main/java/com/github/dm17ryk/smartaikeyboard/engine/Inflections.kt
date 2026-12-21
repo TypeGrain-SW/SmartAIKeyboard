@@ -17,7 +17,17 @@ import kotlin.math.ln
  * endings after a letter; [unseenLogProb] turns it into the probability of an unseen form. Nothing
  * here knows a language: the endings are whatever the dictionary's words do.
  */
-internal class Inflections(private val lexicon: Lexicon) {
+internal class Inflections(
+    private val lexicon: Lexicon,
+    /** The language's final letter forms and the letter of each ([LanguageRules.finalForms]). */
+    finalForms: Map<Char, Char> = emptyMap(),
+) {
+
+    /** Each letter with a final form -> that form (Hebrew כ -> ך). */
+    private val toFinal: Map<Char, Char> = finalForms.entries.associate { (final, regular) -> regular to final }
+
+    /** Each final form -> its letter (Hebrew ך -> כ). */
+    private val toRegular: Map<Char, Char> = finalForms
 
     /** Word ids by their last letter and by their last two letters (the keys). */
     private val byEnding: Map<String, IntArray>
@@ -97,22 +107,18 @@ internal class Inflections(private val lexicon: Lexicon) {
 
         /** Most words a rule is measured on, so that a new rule costs little while typing. */
         private const val MAX_WORDS = 1000
+    }
 
-        /** Letters written differently at the end of a word (Hebrew final forms) -> that end form. */
-        private val FINAL_FORMS: Map<Char, Char> = mapOf('כ' to 'ך', 'מ' to 'ם', 'נ' to 'ן', 'פ' to 'ף', 'צ' to 'ץ')
-        private val REGULAR_FORMS: Map<Char, Char> = FINAL_FORMS.entries.associate { (regular, final) -> final to regular }
+    private fun regularLetter(ch: Char): Char = toRegular[ch] ?: ch
 
-        private fun regularLetter(ch: Char): Char = REGULAR_FORMS[ch] ?: ch
-
-        /**
-         * [stem] with [ending], the letter where they meet written as it is at the end of a word or
-         * inside one: Hebrew "מלכ" + "" -> "מלך", "מלך" + "ים" -> "מלכים".
-         */
-        fun join(stem: String, ending: String): String {
-            if (stem.isEmpty()) return ending
-            val last = stem.last()
-            val letter = if (ending.isEmpty()) FINAL_FORMS[last] ?: last else regularLetter(last)
-            return if (letter == last) stem + ending else stem.dropLast(1) + letter + ending
-        }
+    /**
+     * [stem] with [ending], the letter where they meet written as it is at the end of a word or
+     * inside one ([LanguageRules.finalForms]): Hebrew "מלכ" + "" -> "מלך", "מלך" + "ים" -> "מלכים".
+     */
+    fun join(stem: String, ending: String): String {
+        if (stem.isEmpty()) return ending
+        val last = stem.last()
+        val letter = if (ending.isEmpty()) toFinal[last] ?: last else regularLetter(last)
+        return if (letter == last) stem + ending else stem.dropLast(1) + letter + ending
     }
 }

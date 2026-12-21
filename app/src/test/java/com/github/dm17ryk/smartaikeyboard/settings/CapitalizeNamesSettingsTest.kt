@@ -57,7 +57,7 @@ class CapitalizeNamesSettingsTest {
     fun `the keyboard loads the names off the main thread, and the setting off keeps the case typed`() {
         val repository = CorrectorRepository(app) { 0L }
         repository.configure(strength = 0.0, usePersonal = true, capitalizeNames = true)
-        repository.request("en", TestData.letterRows("en"), TestData.shiftKey("en"))
+        repository.request("en", CorrectorRepository.Keys(TestData.letterRows("en"), TestData.shiftKey("en")))
         val deadline = System.currentTimeMillis() + LOAD_TIMEOUT_MS
         while (repository.get("en") == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
         val corrector = repository.get("en")

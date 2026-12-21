@@ -84,6 +84,35 @@ object TestData {
         return LetterCase.resolve(doc.documentElement.getAttribute("cased").ifEmpty { null }, specs)
     }
 
+    /** The layout file of [lang] as the app's loader reads it: every row, digits first. */
+    fun spec(lang: String): KeyboardSpec = spec(layoutFile(lang))
+
+    /** The app's layout file of [lang] under src/main/res/xml. */
+    fun layoutFile(lang: String): File = File(moduleDir, "src/main/res/xml/${layoutFiles.getValue(lang)}")
+
+    /** A layout file in the app's format as KeyboardLoader reads it: keys with their long presses and hints, and the case. */
+    fun spec(file: File): KeyboardSpec {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val rowNodes = doc.getElementsByTagName("row")
+        val rows = (0 until rowNodes.length).map { r ->
+            val keys = (rowNodes.item(r) as Element).getElementsByTagName("key")
+            RowSpec((0 until keys.length).map { k ->
+                val e = keys.item(k) as Element
+                KeySpec(
+                    label = e.getAttribute("l"),
+                    longPress = e.getAttribute("lp").ifEmpty { null },
+                    hint = e.getAttribute("hint") != "false",
+                    special = e.getAttribute("special").ifEmpty { null },
+                )
+            })
+        }
+        val root = doc.documentElement
+        return KeyboardSpec(
+            rows = rows, label = root.getAttribute("label"), name = root.getAttribute("name"),
+            cased = LetterCase.resolve(root.getAttribute("cased").ifEmpty { null }, rows),
+        )
+    }
+
     fun geometry(lang: String): KeyGeometry = KeyGeometry(letterRows(lang), shiftKey(lang))
 
     fun bigrams(lang: String): BigramModel = bigramModels.getOrPut(lang) {
@@ -102,6 +131,20 @@ object TestData {
     fun properNouns(file: File): ProperNouns =
         if (file.isFile) file.bufferedReader(Charsets.UTF_8).use { ProperNouns.load(it) } else ProperNouns.EMPTY
 
+    /**
+     * A [corrector] of [lang] whose dictionary lacks [without] (lower case): for a case from before
+     * the list had those words (the forms #246 added), whose rule it still shows.
+     */
+    fun correctorWithout(lang: String, without: Set<String>): Corrector {
+        val lexicon = required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words + without) }
+        return Languages.buildCorrector(
+            source(lang).rules, lexicon, letterRows(lang), shiftKey(lang),
+            bigrams = required(lang, LanguageEntry.BIGRAMS).use { BigramModel.load(it, lexicon) },
+            misspellings = misspellings(lang),
+            spellingSlips = spellingSlips(lang),
+        )
+    }
+
     fun corrector(
         lang: String,
         config: Corrector.Config = Corrector.Config(),
@@ -119,6 +162,6 @@ object TestData {
             if (withAbbreviations) abbreviations(lang) else Abbreviations.EMPTY,
             misspellings,
             names,
-            slips,
+            spellingSlips = slips,
         )
 }

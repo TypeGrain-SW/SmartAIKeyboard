@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "id": "real_keyboard",
+  "gain": 1.0,
+  "sounds": {
+    "letter": {
+      "files": [
+        "letter_0.wav",
+        "letter_1.wav",
+        "letter_2.wav",
+        "letter_3.wav",
+        "letter_4.wav",
+        "letter_5.wav",
+        "letter_6.wav",
+        "letter_7.wav",
+        "letter_8.wav",
+        "letter_9.wav",
+        "letter_10.wav",
+        "letter_11.wav"
+      ],
+      "gain": 1.0
+    },
+    "space": {
+      "files": [
+        "space_0.wav",
+        "space_1.wav",
+        "space_2.wav"
+      ],
+      "gain": 1.0
+    },
+    "release": {
+      "files": [
+        "release_0.wav",
+        "release_1.wav",
+        "release_2.wav",
+        "release_3.wav",
+        "release_4.wav",
+        "release_5.wav",
+        "release_6.wav",
+        "release_7.wav",
+        "release_8.wav",
+        "release_9.wav",
+        "release_10.wav",
+        "release_11.wav"
+      ],
+      "gain": 1.0
+    }
+  }
+}

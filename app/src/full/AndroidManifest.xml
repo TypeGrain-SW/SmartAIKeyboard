@@ -13,8 +13,14 @@
 
     <!-- The other side of the move (the old id in the new app, the new id in the bridge): its signing
          certificate is checked, and the new app asks whether the old one is still installed. -->
+    <!-- Obtainium (#457): on Android 11+ the installer's name is hidden unless the app is visible,
+         so these let InstallSource see that Obtainium installed the keyboard (UpdateRoute). Its
+         builds: the GitHub one, the F-Droid one and its debug build. Not in the Play build. -->
     <queries>
         <package android:name="${movePeerId}" />
+        <package android:name="dev.imranr.obtainium" />
+        <package android:name="dev.imranr.obtainium.fdroid" />
+        <package android:name="dev.imranr.obtainium.debug" />
     </queries>
 
     <application>

@@ -96,7 +96,8 @@ internal object Skins484 {
         font = SkinFont(LegendFont.EB_GARAMOND, LegendWeight.BOLD),
     )
 
-    private val STONE_KEY = KeyPalette(0xFFA6A298.toInt(), 0xFF605E58.toInt(), 0xFF2C2A26.toInt())
+    // The mockup's legend (2C2A26) is 4.1:1 on the cloudy stone's darker patches: a darker one (#593).
+    private val STONE_KEY = KeyPalette(0xFFA6A298.toInt(), 0xFF605E58.toInt(), 0xFF181613.toInt())
     private val MOSS = setOf(KeyRole.ENTER)
 
     val CARVED_STONE = Skin(

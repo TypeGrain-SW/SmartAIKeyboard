@@ -27,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.BarItem
 import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.ToolbarState
+import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -78,7 +79,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private var pinned = emptyList<Tool>()
     /** The tool whose panel is open (highlighted), or null. */
     private var active: Tool? = null
-    /** The switch tools that are on (Incognito), highlighted like an open panel's button. */
+    /** The switch tools that are on (Incognito, Lens), highlighted like an open panel's button. */
     private var switchedOn = emptySet<Tool>()
     private var toolsOpen = false
     private var aiVisible = true
@@ -260,6 +261,43 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** The notice was tapped: stop, undo, open the model page or dismiss, as the notice says. */
     var onNotice: () -> Unit = {}
 
+    /**
+     * The spelling and punctuation check's chip (#126): "2 suggestions" or "Checking…", after the
+     * clipboard chip; see [showCheck]. A tap opens its list ([openCheckList]) above it.
+     */
+    private val check = TextView(context).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setPadding(dp(12), 0, dp(12), 0)
+        isFocusable = false
+        setOnClickListener { feedback(it); onCheck() }
+    }
+    private val checkList = HoldPopup(check)
+
+    /** The text check's chip was tapped. */
+    var onCheck: () -> Unit = {}
+
+    /** Shows the text check's chip with [text], read as [description], or takes it away when [text] is null. */
+    fun showCheck(text: String?, description: String?) {
+        check.text = text.orEmpty()
+        check.contentDescription = description
+        if (text == null) dismissCheckList()
+        setState(state.withCheck(text != null))
+    }
+
+    /** Opens the text check's list above its chip; false when the chip is not shown or there is no room. */
+    internal fun openCheckList(rows: List<HoldPopup.Row>): Boolean = checkList.show(rows, theme, textScale)
+
+    fun dismissCheckList() = checkList.dismiss()
+
+    /** Whether the text check's list is open. */
+    internal val checkListShowing get() = checkList.showing
+
+    /** The text check's chip, for tests: on the bar only while [showCheck] shows it. */
+    internal val checkChip: TextView get() = check
+
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -330,6 +368,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
 
     fun applyTheme(theme: KeyboardTheme, longPressMs: Int = KeyboardStyle.DEFAULT_LONG_PRESS_MS, textScale: Float = 1f) {
         dismissMenu()
+        dismissCheckList()
         this.theme = theme
         this.longPressMs = longPressMs
         this.textScale = textScale
@@ -398,6 +437,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                     addView(clip, flexParams())
                 }
                 BarItem.Notice -> addView(notice, flexParams())
+                BarItem.Check -> addView(check, flexParams())
                 BarItem.Emoji -> addButton(emoji)
                 BarItem.Suggestions -> suggestions?.let { addView(it, flexParams()) }
                 BarItem.Fill -> addView(fill, flexParams())
@@ -414,7 +454,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private fun refresh() {
         copyPicture.setTextColor(iconColor)
         copyPicture.setBackgroundColor((iconColor and 0x00FFFFFF) or 0x1A000000)
-        for (chip in listOf(clip, notice)) {
+        for (chip in listOf(clip, notice, check)) {
             chip.setTextColor(iconColor)
             chip.background = InsetDrawable(
                 GradientDrawable().apply {
@@ -435,7 +475,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         for ((tool, b) in pinButtons) {
             paint(b, tool == active || tool in switchedOn)
             b.contentDescription = when {
-                tool in switchedOn -> "${tool.label}, on"
+                tool in Tools.SWITCHES -> tool.switchDescription(context, tool in switchedOn)
                 // A one-tap tool is highlighted while it runs (#289): a second tap stops it.
                 tool == active && tool.oneTap -> context.getString(R.string.quick_fix_running_button_desc, tool.description(context))
                 else -> tool.description(context)
@@ -535,7 +575,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                 else -> null
             }
         } + if (separateRedo) listOf(undo, redo) else listOf(undo)
-        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Suggestions }
+        val needsRoom = items.any { it == BarItem.Clip || it == BarItem.Notice || it == BarItem.Check || it == BarItem.Suggestions }
         return pins.drop(pinsFitting(others, pins.size, buttonRoom(width, needsRoom)))
     }
 

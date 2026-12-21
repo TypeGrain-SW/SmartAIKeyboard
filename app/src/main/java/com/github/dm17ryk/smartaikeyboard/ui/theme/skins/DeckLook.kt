@@ -12,6 +12,7 @@ import kotlin.math.sqrt
  * star spacing), [amount] (0..1) how strong it is, and [seed] picks a grain's or a starfield's own pattern.
  * [layers] are more textures over the first, in order (stars over a nebula); [glow] a soft light on the deck
  * and [frame] a line round it. [bed] is what it shows under each key, where the keys are (see [KeyBedDrawable]).
+ * [newYear] draws snowflakes and fir branches over it all (#535).
  */
 data class DeckLook(
     val top: Int,
@@ -27,6 +28,8 @@ data class DeckLook(
     val bed: KeyBed? = null,
     /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
     val stripFrame: DeckFrame? = null,
+    /** A New Year skin's snowflakes and fir branches over the deck (#535); null for none. */
+    val newYear: NewYearDecor? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)
@@ -312,10 +315,43 @@ enum class DeckTexture {
     /** Thin rings of [DeckLook.ink] up to [DeckLook.scaleDp] across, scattered by the seed: bubbles in a membrane (#483). */
     BUBBLES {
         override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = DeckExtras.bubbles(px, w, h, look, scalePx)
+    },
+
+    /** Light through rippling water: thin bright lines of [DeckLook.ink], [DeckLook.scaleDp] apart give or take (#613). */
+    CAUSTICS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.caustics(px, w, h, look, scalePx)
+    },
+
+    /** Flowing silk, from the blend in its folds to [DeckLook.ink] on its crests, warm in between (#613). */
+    SILK {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.silk(px, w, h, look, scalePx)
+        override val broad: Boolean get() = true
+    },
+
+    /** A few soft diagonal sheens of [DeckLook.ink], their edges [DeckLook.scaleDp] soft: lacquer or glass (#613). */
+    SHEEN {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.sheen(px, w, h, look, scalePx)
+    },
+
+    /** Water drops up to [DeckLook.scaleDp] in radius, with a rim, a shadow and a bright dot of [DeckLook.ink] (#613). */
+    DROPS {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.drops(px, w, h, look, scalePx)
+    },
+
+    /** The deck darkened toward [DeckLook.ink] round its edges (#613). */
+    VIGNETTE {
+        override fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float) = BeautyDecks.vignette(px, w, h, look)
     };
 
     /** Paints the texture over [px] (a [w] x [h] ARGB image, already the blend), [scalePx] being [DeckLook.scaleDp] in pixels. */
     abstract fun paint(px: IntArray, w: Int, h: Int, look: DeckLook, scalePx: Float)
+
+    /**
+     * Whether its pattern is broad: bands a good part of a panel wide, with nothing sparse or thin in them
+     * (silk's folds). A part of a panel does not show all of it, and its lightest patches are wide enough
+     * to carry a whole line of text (see the panels' colors, DeckPanelColors).
+     */
+    open val broad: Boolean get() = false
 
     companion object {
         fun byName(name: String?): DeckTexture = entries.firstOrNull { it.name == name } ?: SOLID

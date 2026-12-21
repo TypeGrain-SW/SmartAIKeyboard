@@ -4,7 +4,7 @@
 # max-wrong: 0
 #
 # id | previous | typed | action | target | status | source
-# previous: - none, ^ sentence start, else the word before. merge: typed is "left+right".
+# previous: - none, ^ sentence start (^auto: auto caps put its capital in, ^shift or ^: the user's Shift), else the word before. merge: typed is "left+right".
 # action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
 # status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
 #
@@ -13,6 +13,7 @@ he-basic-1 | - | שלומ | fix | שלום | pass | synthetic, final letter form
 he-basic-2 | - | תודנ | fix | תודה | pass | synthetic, neighbour key
 # --- clean and rare valid words stay as typed
 he-keep-1 | - | שלום | keep | - | pass | dictionary word
+he-keep-2 | מה | שתו | keep | - | pass | #523, a known short word not completed on context alone
 he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he

@@ -113,6 +113,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
     private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
+    /** The dome, glass block, ridges and shimmer of #613. */
+    private val beauty = BeautyCaps(look, density).takeUnless { it.isEmpty }
     private val spot = look.cap<CapEffect.Spot>()
     /** A spot's light as a circle of radius 1, laid on the face by the canvas (#479). */
     private val spotPaint = spot?.let { s ->
@@ -147,11 +149,21 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private var shaderW = -1f
     private var shaderH = -1f
 
+    /**
+     * A new corner (the slider, #434): the outline and every path built along it (the bevel, the inner line,
+     * the sparks, the seam, knurling and stones) are built again on the next draw, though the size is the same.
+     */
+    fun reset() {
+        outline.reset()
+        shaderW = -1f
+        extras?.reset()
+    }
+
     /** How much of the face and side is drawn (a clear cap shows the deck through it). */
     val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
 
     /** Whether it draws its own edge, so the keycap's light lip would be in the way. */
-    val ownEdge: Boolean get() = glow != null || rim != null || bevel != null
+    val ownEdge: Boolean get() = glow != null || rim != null || bevel != null || beauty?.ownEdge == true
 
     /** The room the halo glows in round the key, in px: the cap is drawn that much inside its bounds. */
     val haloPx: Int get() = halo?.takeUnless { it.under }?.let { ceil(it.spreadDp * density).toInt() } ?: 0
@@ -204,10 +216,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     }
 
     /**
-     * On the face, after its shading and before the decorations: the texture, the facets and a pressed key's
-     * hatching ([press] 0..1), the shaded face and the soap film.
+     * On the face, after its shading and before the decorations: the dome, glass block, ridges and shimmer
+     * of #613 (a press darkening them toward [side]), the texture, the facets and a pressed key's hatching
+     * ([press] 0..1), the shaded face and the soap film.
      */
-    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f) {
+    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f, side: Int = 0) {
+        beauty?.drawFace(canvas, face, box, press, side)
         texturePaint?.let { p ->
             local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
             p.shader?.setLocalMatrix(local)
@@ -292,6 +306,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         }
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
+        beauty?.drawOver(canvas, face, box)
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {

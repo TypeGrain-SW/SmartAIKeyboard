@@ -90,6 +90,48 @@
 ух-ты	ух ты
 ну-да	ну да
 
+# Particles and phrases joined by a hyphen (#621). "же", "ж", "бы" and "ли" are written apart
+# ("всё же", "если бы", "так ли"); only "-то", "-либо", "-нибудь", "-таки", "-ка" and "кое-" take a
+# hyphen. The space is put back: "так-же" may stand for "также", but "так же" is as common a
+# pair, and the hyphen is all that is known to be wrong. "что-бы" is the one exception: it
+# almost always stands for "чтобы" (about 14 to 1 against "что бы" in the counts).
+# Left out: "г-же" (госпоже), "м-ль" (мадемуазель) and "Б-же" (a way to write "Боже") are words.
+# "как-будто" is a misspelling too, but it is among the first 20000 words: taking it out moves a
+# word of the frozen eval split into the tuning evals' pool (FrozenEvalTest), so it waits for a new
+# split (#639).
+всё-же	всё же
+все-же	все же
+что-же	что же
+так-же	так же
+такой-же	такой же
+тому-же	тому же
+сейчас-же	сейчас же
+давай-же	давай же
+ну-же	ну же
+что-бы	чтобы
+как-бы	как бы
+кто-бы	кто бы
+если-бы	если бы
+было-бы	было бы
+где-бы	где бы
+почему-бы	почему бы
+так-ли	так ли
+видишь-ли	видишь ли
+видите-ли	видите ли
+всего-лишь	всего лишь
+только-что	только что
+так-что	так что
+пока-что	пока что
+как-раз	как раз
+что-угодно	что угодно
+где-угодно	где угодно
+кто-угодно	кто угодно
+кого-угодно	кого угодно
+куда-угодно	куда угодно
+всё-ещё	всё ещё
+все-еще	все еще
+конце-концов	конце концов
+
 # Spelling mistakes
 сдесь	здесь
 сечас	сейчас
@@ -171,6 +213,7 @@
 скаро	скоро
 отдолжение	одолжение
 имено	именно
+что-нибуть	что-нибудь
 
 # Reported misspellings the dictionary does not have (#497): reviewed by hand like the rest. The
 # spelling slips (assets/spelling) put such words right too; a word listed here needs no lead.

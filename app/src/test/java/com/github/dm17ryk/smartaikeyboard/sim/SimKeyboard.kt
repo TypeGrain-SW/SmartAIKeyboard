@@ -12,7 +12,19 @@ import kotlin.math.hypot
  * [shiftKey] (letters without case: Hebrew, Arabic) the last row starts at the left edge and Delete
  * is one more key of the same width at its right end (#297).
  */
-internal class SimKeyboard(letterRows: List<List<String>>, val shiftKey: Boolean) {
+internal class SimKeyboard(
+    letterRows: List<List<String>>,
+    val shiftKey: Boolean,
+    /**
+     * #387 PHASE 1 EVAL: the keyboard's width in key widths of today's layout (null: its widest row), so a
+     * reflowed layout keeps today's physical size and its keys get wider; rows stay [ROW_HEIGHT] apart.
+     */
+    physicalWidth: Double? = null,
+    /** Shift and Delete as wide as the last row's letters, as DynamicKeyboardView draws them; false: 1.5 key widths each. */
+    private val edgeKeysAsLetters: Boolean = false,
+    /** The width a typist's scatter is measured in for every key (null: the key's own width). */
+    private val scatterUnit: Double? = null,
+) {
 
     sealed interface Hit {
         /**
@@ -29,7 +41,7 @@ internal class SimKeyboard(letterRows: List<List<String>>, val shiftKey: Boolean
         .map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
         .filter { it.isNotEmpty() }
 
-    val width: Double = rows.maxOf { it.size }.toDouble()
+    val width: Double = physicalWidth ?: rows.maxOf { it.size }.toDouble()
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->
@@ -57,7 +69,7 @@ internal class SimKeyboard(letterRows: List<List<String>>, val shiftKey: Boolean
     val lastRowEnd: Double = lastRowStart + rows.last().size * keyWidth(rows.lastIndex)
 
     /** Centres of Shift (null on a page without one) and Delete, either side of the last letter row. */
-    val shift: Pair<Double, Double>? = if (shiftKey) EDGE_KEYS_WIDTH / 2 to rows.lastIndex * ROW_HEIGHT else null
+    val shift: Pair<Double, Double>? = if (shiftKey) lastRowStart / 2 to rows.lastIndex * ROW_HEIGHT else null
     val delete: Pair<Double, Double> = (lastRowEnd + width) / 2 to rows.lastIndex * ROW_HEIGHT
 
     fun center(ch: Char): Pair<Double, Double>? = centers[ch.lowercaseChar()]
@@ -66,6 +78,9 @@ internal class SimKeyboard(letterRows: List<List<String>>, val shiftKey: Boolean
 
     /** Width of the key of [ch] (keys of the last row are narrower), in key widths of a full row. */
     fun keyWidth(ch: Char): Double? = slot(ch)?.let { keyWidth(it.row) }
+
+    /** The width a typist's scatter on the key of [ch] is measured in. */
+    fun scatterWidth(ch: Char): Double? = keyWidth(ch)?.let { scatterUnit ?: it }
 
     /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
     fun neighbours(ch: Char): List<Char> {
@@ -91,9 +106,15 @@ internal class SimKeyboard(letterRows: List<List<String>>, val shiftKey: Boolean
     }
 
     private fun isLast(r: Int) = r == rows.lastIndex && rows.size > 1
-    private fun left(r: Int) = if (isLast(r) && shiftKey) EDGE_KEYS_WIDTH else 0.0
+    private fun left(r: Int) = when {
+        !isLast(r) || !shiftKey -> 0.0
+        edgeKeysAsLetters -> keyWidth(r)
+        else -> EDGE_KEYS_WIDTH
+    }
     private fun keyWidth(r: Int) = when {
         !isLast(r) -> width / rows[r].size
+        // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
+        shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)
         shiftKey -> (width - 2 * EDGE_KEYS_WIDTH) / rows[r].size
         else -> width / (rows[r].size + 1) // Delete is one more key of the same width
     }

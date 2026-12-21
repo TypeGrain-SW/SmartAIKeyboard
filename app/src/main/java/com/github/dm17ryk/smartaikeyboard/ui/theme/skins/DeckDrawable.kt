@@ -62,8 +62,25 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
                 look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
+                look.newYear?.let { newYearPictures(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
                 bmp
             }
+
+        /**
+         * A New Year skin's pictures on a deck of [w] x [h] px (#535): snowflakes scattered over it, and a fir
+         * branch reaching in from each top corner, along the top over the room kept round the keys.
+         */
+        private fun newYearPictures(c: Canvas, decor: NewYearDecor, w: Float, h: Float, d: Float) {
+            val art = NewYearArt(decor.colors, d)
+            art.snowflakes(c, w, h, decor.flakeCount, FLAKE_MIN_DP, FLAKE_MAX_DP, decor.seed)
+            art.firBranch(c, -6f * d, 4f * d, w * 0.47f, 6f * d, NEEDLE_DP, 0.06f, decor.seed + 1)
+            art.firBranch(c, w + 6f * d, 3f * d, w * 0.55f, 7f * d, NEEDLE_DP, -0.07f, decor.seed + 2)
+        }
+
+        /** The snowflakes' sizes and the fir branches' needles. */
+        private const val FLAKE_MIN_DP = 4f
+        private const val FLAKE_MAX_DP = 15f
+        private const val NEEDLE_DP = 9f
     }
 }
 

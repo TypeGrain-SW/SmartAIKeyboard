@@ -51,9 +51,10 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
      * [MOVE_WINDOW_MS] count, so a pause is never a key interval.
      */
     fun fit(logs: List<List<Map<String, Any?>>>): TypistModel {
-        logs.forEach(::walk)
+        val standard = logs.flatMap(::standardRuns)
+        standard.forEach(::walk)
         require(presses.size >= MIN_LEVEL) { "only ${presses.size} presses with touch points: too few to fit" }
-        val slips = SlipFit(layouts).fit(logs)
+        val slips = SlipFit(layouts).fit(standard)
         val keyHeight = round(2 * presses.maxOf { abs(it.dy) } * 100) / 100
         val offsets = Offsets(keyHeight)
         val global = offsets.of(presses)
@@ -97,6 +98,22 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
     }
 
     private fun levels(name: (Press) -> String) = presses.groupBy(name).filterValues { it.size >= MIN_LEVEL }
+
+    /**
+     * The simulator only knows the standard layout and row spacing. Resume at the next unmarked key (all keys in old
+     * logs), starting a new run so neither movements nor slip sequences bridge the skipped keys.
+     */
+    private fun standardRuns(events: List<Map<String, Any?>>): List<List<Map<String, Any?>>> = buildList {
+        var start = 0
+        for ((i, ev) in events.withIndex()) {
+            if (ev.str("e") != "key") continue
+            if (ev["large"] == true || ev["stretched"] == true) {
+                if (start in 0 until i) add(events.subList(start, i))
+                start = -1
+            } else if (start < 0) start = i
+        }
+        if (start in events.indices) add(events.subList(start, events.size))
+    }
 
     private fun walk(events: List<Map<String, Any?>>) {
         var prev: Prev? = null

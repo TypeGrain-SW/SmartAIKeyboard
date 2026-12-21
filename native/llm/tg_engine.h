@@ -21,6 +21,12 @@ struct LoadOptions {
 struct GenerateOptions {
     /** The most the answer may take; less when the prompt leaves less room in the context. */
     int max_tokens = 256;
+    /**
+     * The context this request may use, prompt and answer together: at most the loaded one. 0 (or more
+     * than the loaded one) means the loaded context. A model loaded with a larger context for another
+     * request still holds each request to its own (#645).
+     */
+    int n_ctx = 0;
     float temperature = 0.7f;
     float top_p = 0.95f;
     uint32_t seed = 0;
@@ -61,6 +67,11 @@ void cancel(Engine * engine);
 // Clears the stop flag. The caller does it before each generate(), in the same step (under the same
 // lock) in which it decides that the request runs, so no cancel falls between the two.
 void reset_cancel(Engine * engine);
+
+// Sets the threads the next generate() uses, for the prompt and the answer, on the loaded model: a
+// warmer or cooler phone changes them without loading the model again (#645). Call it between
+// generate() calls, on the thread that runs them.
+void set_threads(Engine * engine, int n_threads);
 
 void release(Engine * engine);
 
