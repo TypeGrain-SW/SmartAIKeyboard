@@ -96,7 +96,7 @@ JNIEXPORT jstring JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_
 // Streams the answer through callback.onPiece(byte[]): Boolean and returns
 // "promptTokens generatedTokens promptMs generateMs", or null on failure (see nativeLastError).
 JNIEXPORT jstring JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_nativeGenerate(
-        JNIEnv * env, jobject, jlong handle, jbyteArray prompt, jint max_tokens, jfloat temperature,
+        JNIEnv * env, jobject, jlong handle, jbyteArray prompt, jint max_tokens, jint n_ctx, jfloat temperature,
         jfloat top_p, jint seed, jobject callback) {
     jclass cls = env->GetObjectClass(callback);
     jmethodID on_piece = env->GetMethodID(cls, "onPiece", "([B)Z");
@@ -107,6 +107,7 @@ JNIEXPORT jstring JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_
 
     tg::GenerateOptions options;
     options.max_tokens = max_tokens;
+    options.n_ctx = n_ctx;
     options.temperature = temperature;
     options.top_p = top_p;
     options.seed = (uint32_t) seed;
@@ -140,6 +141,11 @@ JNIEXPORT void JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_nat
 
 JNIEXPORT void JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_nativeResetCancel(JNIEnv *, jobject, jlong handle) {
     tg::reset_cancel(engine_of(handle));
+}
+
+JNIEXPORT void JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_nativeSetThreads(
+        JNIEnv *, jobject, jlong handle, jint n_threads) {
+    tg::set_threads(engine_of(handle), n_threads);
 }
 
 JNIEXPORT void JNICALL Java_com_github_dm17ryk_smartaikeyboard_llm_NativeLlm_nativeRelease(JNIEnv *, jobject, jlong handle) {
