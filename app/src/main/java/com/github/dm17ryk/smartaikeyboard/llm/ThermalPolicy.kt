@@ -4,11 +4,14 @@ package com.github.dm17ryk.smartaikeyboard.llm
  * How hard the on-device model may run at the phone's thermal status (#148). Pure, so it can be tested:
  * the status is a PowerManager.THERMAL_STATUS_* value, read by [ThermalWatch].
  *
- * - None or light: full speed.
- * - Moderate: fewer threads and a shorter answer.
- * - Severe or worse: no model runs, and a running answer stops.
+ * - None or light: full speed. The model stays loaded until [IDLE_MS] without a request.
+ * - Moderate: fewer threads and a shorter answer; the model is released sooner, after [WARM_IDLE_MS]
+ *   without a request, but not when the keyboard hides (#645).
+ * - Severe or worse: no model runs, a running answer stops, and the model is released.
  *
  * Nothing is remembered between calls, so the model is back to full speed as soon as the phone cools down.
+ * The thread count changes on the loaded model (NativeLlm.nativeSetThreads), so a change of heat
+ * never reloads it (#645).
  */
 object ThermalPolicy {
     // The values of PowerManager.THERMAL_STATUS_*.
@@ -44,11 +47,12 @@ object ThermalPolicy {
     }
 
     /**
-     * Loads the model for the status now, then reads the status again: loading takes seconds, and the
-     * phone may warm up or cool down meanwhile. If the thread count it needs changed, loads again (at
-     * most [MAX_LOADS] loads in all). Returns the limits to run with (not allowed when the phone is too
-     * hot), or null when [load] returned false: it failed, or the request was cancelled before it (it has
-     * reported which), and nothing more is loaded.
+     * Readies the model for the status now ([load]: loads it, or only sets the threads of the loaded
+     * one), then reads the status again: loading takes seconds, and the phone may warm up or cool down
+     * meanwhile. If the thread count it needs changed, readies it again with those (at most [MAX_LOADS]
+     * calls in all; on a loaded model that only sets the threads). Returns the limits to run with (not
+     * allowed when the phone is too hot), or null when [load] returned false: it failed, or the request
+     * was cancelled before it (it has reported which), and nothing more is loaded.
      */
     fun prepare(status: () -> Int, maxTokens: Int, load: (threads: Int) -> Boolean): Limits? {
         var loaded = 0
@@ -63,14 +67,31 @@ object ThermalPolicy {
         return if (!now.allowed || now.threads == loaded) now else now.copy(threads = loaded)
     }
 
-    /** Loads for one run: the first, and one more if the phone warmed up or cooled down meanwhile. */
+    /** Readyings for one run: the first, and one more if the phone warmed up or cooled down meanwhile. */
     const val MAX_LOADS = 2
 
-    /** Severe or worse: no new run starts, and a running answer stops. */
+    /** Severe or worse: no new run starts, a running answer stops and the model is released. */
     fun tooHot(status: Int) = status >= SEVERE
 
-    /** Moderate or worse: the model is unloaded when the keyboard hides, so it holds no memory or power. */
-    fun unloadWhenHidden(status: Int) = status >= MODERATE
+    /**
+     * Severe or worse: the model is unloaded when the keyboard hides, so it holds no memory or power. A
+     * warm (moderate) phone keeps it: in a chat the keyboard hides after every message, and loading the
+     * model again each time is slow (#645); the shorter [WARM_IDLE_MS] releases it instead.
+     */
+    fun unloadWhenHidden(status: Int) = status >= SEVERE
+
+    /** How long the model stays loaded after the end of the last request of any feature (#645). */
+    const val IDLE_MS = 15 * 60_000L
+
+    /** As [IDLE_MS] on a warm (moderate) phone: the memory and power go back sooner. */
+    const val WARM_IDLE_MS = 5 * 60_000L
+
+    /** How long the model stays loaded without a request at thermal [status]: none on a hot phone. */
+    fun idleMs(status: Int): Long = when {
+        tooHot(status) -> 0L
+        status >= MODERATE -> WARM_IDLE_MS
+        else -> IDLE_MS
+    }
 
     /** The status as the debug log records it. */
     fun name(status: Int) = when (status) {
