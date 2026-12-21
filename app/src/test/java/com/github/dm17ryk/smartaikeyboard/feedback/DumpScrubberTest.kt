@@ -282,8 +282,16 @@ class DumpScrubberTest {
             "12-11 10:15:33.001  1234  1271 I TypegrainLlm: Stopping request 7: thermal status severe",
             "12-11 10:15:33.002  1234  1272 W TokenStore: Token decrypt failed: AEADBadTagException",
             "12-11 10:15:33.003  1234  1273 I CrashRelay: sent 2 crash reports",
+            "12-11 10:15:33.004  1234  1274 I TypegrainLlm: Loaded the model (hidden_hot) with 2 threads, context 2048, in 4210 ms",
+            "12-11 10:15:33.005  1234  1274 I TypegrainLlm: Released the model (idle)",
         )
         assertEquals(lines, DumpScrubber.log(lines))
+    }
+
+    @Test
+    fun `a model load keeps why, how long and how, nothing else`() {
+        val line = """{"t":1,"e":"llm_load","why":"idle","ms":4210,"ctx":2048,"threads":4,"path":"/data/Zebrafish.gguf"}"""
+        assertEquals("""{"t":1,"e":"llm_load","why":"idle","ms":4210,"ctx":2048,"threads":4}""", DumpScrubber.event(line))
     }
 
     @Test

@@ -18,10 +18,15 @@ import org.robolectric.Shadows.shadowOf
 class LlmClientTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val received = ArrayList<Int>()
+    private val whys = ArrayList<String?>()
 
     @Before
     fun fakeService() {
-        val service = Messenger(Handler(Looper.getMainLooper()) { received += it.what; true })
+        val service = Messenger(Handler(Looper.getMainLooper()) {
+            received += it.what
+            whys += it.data.getString(LlmProtocol.KEY_WHY)
+            true
+        })
         shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, LlmService::class.java), service.binder)
     }
 
@@ -57,5 +62,16 @@ class LlmClientTest {
         idle()
         assertEquals(listOf(LlmProtocol.STATUS, LlmProtocol.UNLOAD), received)
         assertEquals(1, shadowOf(app).unboundServiceConnections.size)
+    }
+
+    @Test
+    fun `an unload for a keyboard hidden on a hot phone says so, a page's says nothing`() {
+        val client = LlmClient(app)
+        client.unload(hiddenHot = true)
+        client.unload()
+        idle()
+        assertEquals(listOf(LlmProtocol.UNLOAD, LlmProtocol.UNLOAD), received)
+        assertEquals(listOf(LlmProtocol.WHY_HIDDEN_HOT, null), whys)
+        client.close()
     }
 }

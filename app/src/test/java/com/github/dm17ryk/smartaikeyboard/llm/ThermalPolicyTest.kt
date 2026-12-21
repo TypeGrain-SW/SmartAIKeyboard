@@ -40,7 +40,22 @@ class ThermalPolicyTest {
         assertEquals(ThermalPolicy.WARM_MAX_TOKENS, limits.maxTokens)
         assertTrue(limits.maxTokens < asked)
         assertFalse(ThermalPolicy.tooHot(ThermalPolicy.MODERATE))
-        assertTrue(ThermalPolicy.unloadWhenHidden(ThermalPolicy.MODERATE))
+    }
+
+    @Test
+    fun `a warm phone keeps the model when the keyboard hides and releases it after a shorter idle time`() {
+        // In a chat the keyboard hides after every message; unloading then made each request load again (#645).
+        assertFalse(ThermalPolicy.unloadWhenHidden(ThermalPolicy.MODERATE))
+        assertEquals(ThermalPolicy.WARM_IDLE_MS, ThermalPolicy.idleMs(ThermalPolicy.MODERATE))
+        assertTrue(ThermalPolicy.WARM_IDLE_MS < ThermalPolicy.IDLE_MS)
+    }
+
+    @Test
+    fun `a cool phone keeps the model 15 minutes after the last request`() {
+        assertEquals(15 * 60_000L, ThermalPolicy.IDLE_MS)
+        for (status in listOf(ThermalPolicy.NONE, ThermalPolicy.LIGHT)) {
+            assertEquals(ThermalPolicy.IDLE_MS, ThermalPolicy.idleMs(status))
+        }
     }
 
     @Test
@@ -57,6 +72,7 @@ class ThermalPolicyTest {
             assertEquals(0, limits.maxTokens)
             assertTrue(ThermalPolicy.tooHot(status))
             assertTrue(ThermalPolicy.unloadWhenHidden(status))
+            assertEquals(0L, ThermalPolicy.idleMs(status))
         }
     }
 

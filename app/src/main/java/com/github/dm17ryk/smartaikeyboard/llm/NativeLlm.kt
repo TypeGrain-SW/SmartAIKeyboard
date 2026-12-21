@@ -94,9 +94,16 @@ object NativeLlm {
     external fun nativeLoad(path: String, device: Int, nCtx: Int, nThreads: Int): Long
     external fun nativeLastError(): String
     external fun nativeUsedDevice(handle: Long): String
+    /**
+     * Streams one answer. [nCtx] is the request's own context, prompt and answer together (at most the
+     * loaded one; 0: the loaded one), so a model loaded with a larger context for another request still
+     * holds this one to its own (#645).
+     */
     external fun nativeGenerate(
-        handle: Long, prompt: ByteArray, maxTokens: Int, temperature: Float, topP: Float, seed: Int, callback: PieceCallback,
+        handle: Long, prompt: ByteArray, maxTokens: Int, nCtx: Int, temperature: Float, topP: Float, seed: Int, callback: PieceCallback,
     ): String?
+    /** Sets the threads of the next nativeGenerate on the loaded model, with no reload (#645). Worker thread only. */
+    external fun nativeSetThreads(handle: Long, nThreads: Int)
     /** Sets the engine's stop flag: a running nativeGenerate stops at its next check. It stays set until [nativeResetCancel]. */
     external fun nativeCancel(handle: Long)
     /** Clears the stop flag before a request starts; nativeGenerate never clears it itself. */

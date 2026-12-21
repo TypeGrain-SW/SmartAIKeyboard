@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 
 /**
  * Talks to LlmService in the ":llm" process. Callbacks arrive on the main thread. Requests sent before
@@ -114,8 +115,13 @@ class LlmClient(context: Context) {
         if (listeners.containsKey(id)) send(Message.obtain(null, LlmProtocol.CANCEL, id, 0))
     }
 
-    /** Frees the model's memory now instead of after the idle timeout. */
-    fun unload() = send(Message.obtain(null, LlmProtocol.UNLOAD, 0, 0))
+    /**
+     * Frees the model's memory now instead of after the idle timeout. [hiddenHot]: the keyboard hid on a
+     * hot phone (ThermalPolicy.unloadWhenHidden), which the next load then gives as its reason (#645).
+     */
+    fun unload(hiddenHot: Boolean = false) = send(Message.obtain(null, LlmProtocol.UNLOAD, 0, 0).apply {
+        if (hiddenHot) data = Bundle().apply { putString(LlmProtocol.KEY_WHY, LlmProtocol.WHY_HIDDEN_HOT) }
+    })
 
     /**
      * Lets the service go; requests still waiting for it are dropped. An unload still waiting is not: a
@@ -176,7 +182,15 @@ class LlmClient(context: Context) {
         val listener = listeners[id] ?: return
         when (msg.what) {
             LlmProtocol.LOADING -> listener.onLoading()
-            LlmProtocol.LOADED -> listener.onLoaded(data.getString(LlmProtocol.KEY_DEVICE).orEmpty(), data.getLong(LlmProtocol.KEY_MILLIS))
+            LlmProtocol.LOADED -> {
+                val millis = data.getLong(LlmProtocol.KEY_MILLIS)
+                // Debug mode: why the model loaded (#645), how long it took and how; never any text.
+                DebugLog.event(
+                    "llm_load", "why" to data.getString(LlmProtocol.KEY_WHY), "ms" to millis,
+                    "ctx" to data.getInt(LlmProtocol.KEY_N_CTX), "threads" to data.getInt(LlmProtocol.KEY_THREADS),
+                )
+                listener.onLoaded(data.getString(LlmProtocol.KEY_DEVICE).orEmpty(), millis)
+            }
             LlmProtocol.PIECE -> listener.onPiece(data.getString(LlmProtocol.KEY_TEXT).orEmpty())
             LlmProtocol.DONE -> {
                 listeners.remove(id)

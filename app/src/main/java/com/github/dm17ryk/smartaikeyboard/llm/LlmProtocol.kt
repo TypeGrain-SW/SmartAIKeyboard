@@ -51,6 +51,21 @@ internal object LlmProtocol {
      */
     const val KEY_MODEL_FAILED = "modelFailed"
 
-    /** Int in GENERATE: the longest context the model takes; 0 for the service's own (LlmService.N_CTX). */
+    /**
+     * Int in GENERATE: the longest context the model takes; 0 for the service's own (LlmService.N_CTX).
+     * In LOADED: the context the model was loaded with.
+     */
     const val KEY_N_CTX = "nCtx"
+
+    /** Int in LOADED: the threads the model was loaded with. */
+    const val KEY_THREADS = "threads"
+
+    /**
+     * String in LOADING and LOADED: why the model was loaded (ModelKeeper.Why.logName, #645), for the
+     * debug log. In UNLOAD: why the client asks for it ([WHY_HIDDEN_HOT]; absent: a page asked).
+     */
+    const val KEY_WHY = "why"
+
+    /** UNLOAD's [KEY_WHY] when the keyboard hid on a hot phone (ThermalPolicy.unloadWhenHidden). */
+    const val WHY_HIDDEN_HOT = "hidden_hot"
 }
