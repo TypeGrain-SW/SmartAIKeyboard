@@ -195,7 +195,9 @@ android {
 // The on-device model's native libraries (native/llm, #131): built by native/llm/build.sh in Qualcomm's
 // toolchain image and published as a release asset, so no binaries live in git. The build downloads
 // the pinned zip and checks its SHA-256; -PllmNativeZip=<path> uses a local build instead (same check
-// unless it is a new build: then pass -PllmNativeSha256=<its hash>).
+// unless it is a new build: then pass -PllmNativeSha256=<its hash>). A local build must be version 5 or
+// newer (#645): NativeLlm.nativeGenerate takes the request's context since then, and an older library
+// fails every run. (One without nativeSetThreads only loads the model again on a heat change.)
 val llmVersion = rootProject.file("native/llm/VERSION").readText().trim()
 val llmZipName = "typegrain-llm-$llmVersion.zip"
 val llmZipUrl = "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/native-llm-$llmVersion/$llmZipName"

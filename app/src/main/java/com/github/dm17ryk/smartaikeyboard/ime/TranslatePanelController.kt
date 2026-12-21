@@ -179,7 +179,7 @@ class TranslatePanelController(private val context: Context, private val host: H
         view.hideMenu()
     }
 
-    /** The keyboard hid: on a warm or hot phone the AI model is unloaded now (#148). */
+    /** The keyboard hid: on a hot phone the AI model is unloaded now (#148, #645). */
     fun keyboardHidden() {
         close()
         llm.keyboardHidden()
