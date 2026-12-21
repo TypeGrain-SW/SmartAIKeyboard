@@ -149,6 +149,23 @@ class SkinCacheTest {
         assertEquals(362, deck.shown!!.width)
     }
 
+    @Test
+    fun `a size asked for again while its first render waits is shown when rendered (#622 review)`() = withQueuedRenders { queued ->
+        val look = DeckLook(0xFF101010.toInt(), 0xFF303030.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 6225)
+        val before = DeckDrawable.renders
+        val deck = DeckDrawable(look, 2f, inBackground = true)
+        // K1, K2, then K1 again, while the first K1 still waits in the queue.
+        for (w in listOf(371, 383, 371)) {
+            deck.setBounds(0, 0, w, 120)
+            deck.draw(canvas)
+        }
+        assertEquals(3, queued.size)
+        queued.forEach { it.run() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("only the last request is rendered", before + 1, DeckDrawable.renders)
+        assertEquals("the skipped first K1 left the second one waiting for nothing", 371, deck.shown?.width)
+    }
+
     /** Runs [check] with the background renders queued, not run, until it runs them. */
     private fun withQueuedRenders(check: (MutableList<Runnable>) -> Unit) {
         val queued = ArrayList<Runnable>()

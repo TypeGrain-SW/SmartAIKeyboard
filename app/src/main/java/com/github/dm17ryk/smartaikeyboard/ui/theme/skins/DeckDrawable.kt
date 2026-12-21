@@ -37,8 +37,8 @@ class DeckDrawable(
 ) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var image: Bitmap? = null
-    /** The size an image is being rendered for off the main thread; null when none is awaited. */
-    private var awaited: Key? = null
+    /** The render this drawable waits for off the main thread; null when none. Only its image is shown. */
+    private var awaited: Request? = null
     /** The colors standing in while the image is rendered; its gradient is made once per size. */
     private val standIn = Paint()
 
@@ -50,7 +50,7 @@ class DeckDrawable(
         image = null
         standIn.shader = null
         // An image on its way for another size must not be shown at this one.
-        awaited?.let { if (it.w != bounds.width() || it.h != bounds.height()) awaited = null }
+        awaited?.key?.let { if (it.w != bounds.width() || it.h != bounds.height()) awaited = null }
     }
 
     override fun draw(canvas: Canvas) {
@@ -72,18 +72,18 @@ class DeckDrawable(
     private fun imageFor(key: Key): Bitmap? {
         if (!inBackground) return bitmapFor(key)
         cached(key)?.let { awaited = null; return it }
-        if (awaited != key) {
-            awaited = key
-            val request = Any()
+        if (awaited?.key != key) {
+            val request = Request(key)
+            awaited = request
             newest = request
             worker.execute {
                 // A newer request came while this one waited: this image would not be shown.
                 if (newest !== request) {
-                    main.post { dropped(key) }
+                    main.post { dropped(request) }
                     return@execute
                 }
                 val bmp = bitmapFor(key)
-                main.post { arrived(key, bmp) }
+                main.post { arrived(request, bmp) }
             }
             // A worker that ran it at once (the screenshot tests') kept it already.
             cached(key)?.let { awaited = null; return it }
@@ -91,17 +91,20 @@ class DeckDrawable(
         return null
     }
 
-    /** An image rendered off the main thread: shown if its size is still the one awaited. */
-    private fun arrived(key: Key, bmp: Bitmap) {
-        if (key != awaited) return
+    /**
+     * An image rendered off the main thread: shown if it is still the render awaited. Requests are compared, not
+     * sizes: an earlier request for the same size (asked for again after another size) is not the one awaited.
+     */
+    private fun arrived(request: Request, bmp: Bitmap) {
+        if (request !== awaited) return
         awaited = null
         image = bmp
         invalidateSelf()
     }
 
-    /** A render skipped for a newer one: the next draw of this size asks again. */
-    private fun dropped(key: Key) {
-        if (key == awaited) awaited = null
+    /** A render skipped for a newer one: if it was the one awaited, the next draw asks again. */
+    private fun dropped(request: Request) {
+        if (request === awaited) awaited = null
     }
 
     override fun setAlpha(alpha: Int) { paint.alpha = alpha; standIn.alpha = alpha }
@@ -110,6 +113,9 @@ class DeckDrawable(
     override fun getOpacity() = PixelFormat.OPAQUE
 
     private data class Key(val look: DeckLook, val w: Int, val h: Int, val density: Float)
+
+    /** One render asked for off the main thread: told apart from others by identity, not by its [key]. */
+    private class Request(val key: Key)
 
     companion object {
         /** The keyboard, a landscape keyboard and a preview: kept, the rest made again when needed. */
@@ -126,7 +132,7 @@ class DeckDrawable(
 
         /** The latest render asked for: one asked for earlier is skipped when the worker comes to it. */
         @Volatile
-        private var newest: Any? = null
+        private var newest: Request? = null
 
         /** How many deck images were rendered and kept: a redraw of the same size must not render again. */
         @VisibleForTesting
