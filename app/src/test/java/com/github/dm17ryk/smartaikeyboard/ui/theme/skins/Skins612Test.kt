@@ -56,6 +56,27 @@ class Skins612Test {
     }
 
     @Test
+    fun `the framed Enters show their metal frame with the green line well inside it, as the mockups`() {
+        for (skin in listOf(Skins612.QUILTED_RED, Skins612.NAVY_BAROQUE, Skins612.IVORY_EMERALD)) {
+            val enter = skin.effects.capsFor(KeyRole.ENTER)
+            val frame = enter.filterIsInstance<CapEffect.Rim>().first()
+            val line = enter.filterIsInstance<CapEffect.InnerLine>().first()
+            assertTrue(skin.id, frame.widthDp >= MIN_FRAME_DP)
+            assertTrue(skin.id, line.insetDp > frame.widthDp + MIN_FRAME_DP)
+        }
+    }
+
+    @Test
+    fun `the pearl and watch Enters glow strong and wide past their bezels, as the mockups`() {
+        val plain = Skins612.QUILTED_RED.effects.capsFor(KeyRole.ENTER).filterIsInstance<CapEffect.Halo>().first { it.under }
+        for (skin in listOf(Skins612.PEARL_ROSE, Skins612.WATCH_DIAL)) {
+            val halo = skin.effects.capsFor(KeyRole.ENTER).filterIsInstance<CapEffect.Halo>().first { it.under }
+            assertTrue(skin.id, (halo.color ushr 24) > (plain.color ushr 24))
+            assertTrue(skin.id, halo.spreadDp >= 2 * plain.spreadDp)
+        }
+    }
+
+    @Test
     fun `a skin's own outline for a kind of key goes to that key only`() {
         val pill = mapOf(KeyRole.ENTER to KeyOutline.PILL)
         val effects = Skins612.WATCH_DIAL.effects
@@ -100,5 +121,7 @@ class Skins612Test {
     private companion object {
         /** How far out from a dome's light middle a legend reaches, as a share of its blend to the edge. */
         const val DOME_LEGEND = 0.5f
+        /** A frame wide enough to read as one, and as much glass at least between it and the green line. */
+        const val MIN_FRAME_DP = 1.5f
     }
 }
