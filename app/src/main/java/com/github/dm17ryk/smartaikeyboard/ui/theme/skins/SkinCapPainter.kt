@@ -378,3 +378,19 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         val FILM_HUES: IntArray = IntArray(7) { i -> Color.HSVToColor(floatArrayOf(i * 60f % 360f, 0.55f, 1f)) }
     }
 }
+
+/**
+ * How far past a key's outline, in dp, [caps] draw as [SkinCapPainter] draws them (#624): a glowing line's
+ * glow ([SkinCapPainter.drawUnder]: its widest stroke is the line and the glow on each side, half of it
+ * outside), a rim's outer half, and a halo the deck draws under the keys ([SkinCapPainter.drawHaloUnder]),
+ * whose blur has faded out by its spread. A halo of the key's own is drawn inside its cell (see
+ * [SkinCapPainter.haloPx]): it needs no room.
+ */
+internal fun capsReachDp(caps: List<CapEffect>): Float = caps.maxOfOrNull { c ->
+    when (c) {
+        is CapEffect.GlowOutline -> c.widthDp / 2f + c.glowDp
+        is CapEffect.Rim -> c.widthDp / 2f
+        is CapEffect.Halo -> if (c.under) c.spreadDp else 0f
+        else -> 0f
+    }
+} ?: 0f

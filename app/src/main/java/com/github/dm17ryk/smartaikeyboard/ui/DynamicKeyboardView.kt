@@ -909,8 +909,8 @@ class DynamicKeyboardView(
      * Hands the gaps between keys to the keys: every key of every row is wrapped in a [GapFrame]
      * that covers half the gap on each side and half the gap to the rows above and below. The
      * margins become the frames' padding, so the keys keep their size, place and look. The last row
-     * gets the room under it ([KeyboardSize.bottomMarginPx], #624), where its keys' shadow and rims
-     * are drawn whole.
+     * gets the room under it ([KeyboardSize.bottomMarginPx], #624), where its keys' rims and glow
+     * are drawn whole; a tap there goes to the key above it, as a tap in a gap does.
      */
     private fun fillGaps(container: LinearLayout) {
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }

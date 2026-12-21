@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -16,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,13 +25,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 
 /**
- * The last row of keys is drawn whole (#624): the keyboard keeps room under it ([KeyboardSize.bottomMarginPx]),
- * so a key's shadow, rim or glow below its cell is not cut off by the keyboard's bottom edge, as far as the
- * rows above show theirs in the gap below them. For every shape, flat and mechanical, and every skin.
+ * The last row of keys is drawn whole (#624): the keyboard keeps room under it ([KeyboardSize.bottomMarginPx])
+ * for all its keys draw below their cells. Each key of the last row is drawn on its own, at rest and held down,
+ * and with the halo the deck draws under it, and the lowest pixel it draws is found: the room under the row
+ * holds it, for every shape, flat and mechanical, and every skin.
+ *
+ * A skin on mechanical keys is not here yet: those keys draw the skin only with #623 (#629).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
@@ -41,52 +48,95 @@ class BottomRowRoomTest {
     private val density get() = context.resources.displayMetrics.density
     private val plain = KeyboardStyle(entrance = false, showHints = false)
 
-    @Test
-    fun `the last row's keys are drawn whole for every shape and skin`() {
-        val styles = KeyShape.entries.map { "${it.name} keys" to plain.withShape(it) } +
+    private val styles: List<Pair<String, KeyboardStyle>> by lazy {
+        KeyShape.entries.map { "${it.name} keys" to plain.withShape(it) } +
             KeyShape.entries.map { "mechanical ${it.name} keys" to plain.withShape(it).copy(mechanical = true) } +
-            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it) }
+            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it).withoutSpot() }
+    }
+
+    /**
+     * Without a skin's [CapEffect.Spot]: a light on the face, whose oval is not kept to it. Pearl and caramel's
+     * (32dp tall, its middle on the face's bottom edge) reaches about 19dp below the key, and every row cuts it
+     * at its edge; the room under the last row is not for it.
+     */
+    private fun KeyboardStyle.withoutSpot() = copy(effects = effects.copy(caps = effects.caps.filterNot { it is CapEffect.Spot }))
+
+    @Test
+    fun `the room under the last row holds all its keys draw below them`() {
         val cut = mutableListOf<String>()
+        val report = StringBuilder()
+        var most = 0
         for ((name, style) in styles) {
-            val container = build(style)
-            val drawn = style.keysDrawn()
-            val margin = KeyboardSize.bottomMarginPx(drawn, density)
-            // A row above shows what its keys draw below their cells as far as half the gap under it.
-            val shownAbove = KeyboardSize.rowGapPx(drawn, density) / 2
-            val lastRow = (0 until container.childCount).map { container.getChildAt(it) }.last { it is LinearLayout } as ViewGroup
-            for (i in 0 until lastRow.childCount) {
-                val frame = lastRow.getChildAt(i) as ViewGroup
-                val key = frame.getChildAt(0)
-                val cap = key.background as? KeycapDrawable ?: continue
-                // The room under the key inside its row: the keyboard clips each row to itself.
-                val room = lastRow.height - (frame.top + key.bottom)
-                assertEquals("$name: the room under the last row", margin, room)
-                val reach = reachBelow(cap, key.width, key.height)
-                if (room < minOf(reach, shownAbove)) cut += "$name: key $i draws ${reach}px below its cell, ${room}px room"
+            val margin = KeyboardSize.bottomMarginPx(style, density)
+            val reach = lastRowReach(name, style, margin)
+            most = maxOf(most, reach)
+            report.append("$name: margin $margin, drawn ${reach}px below\n")
+            if (reach > margin) cut += "$name: a key draws ${reach}px below its cell, ${margin}px room"
+        }
+        println(report)
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+        // The measure sees what it is for: some skin draws past the half gap every keyboard has under it.
+        assertTrue("no key drew past half a row gap", most > KeyboardSize.rowGapPx(plain, density) / 2)
+    }
+
+    @Test
+    fun `plain keys get only half a row gap`() {
+        for (shape in KeyShape.entries) {
+            for (mechanical in listOf(false, true)) {
+                val style = plain.withShape(shape).copy(mechanical = mechanical)
+                assertEquals("$shape, mechanical $mechanical", KeyboardSize.rowGapPx(style, density) / 2,
+                    KeyboardSize.bottomMarginPx(style, density))
             }
         }
-        assertTrue(cut.joinToString("\n"), cut.isEmpty())
     }
 
     @Test
-    fun `the room under the last row is at least a rim, the keys' height and their shadow`() {
-        for (shape in KeyShape.entries) {
-            val style = plain.withShape(shape)
-            val reach = ((RIM_DP + style.depthDp + SHADOW_DP) * density).toInt()
-            assertTrue("$shape", KeyboardSize.bottomMarginPx(style, density) >= reach)
-            assertTrue("$shape: half a row gap", KeyboardSize.bottomMarginPx(style, density) >= KeyboardSize.rowGapPx(style, density) / 2)
-        }
+    fun `a skin whose keys light up below them gets more room`() {
+        // The laser's red halo under the keys spreads 8dp, and 1dp for the edges: 9dp.
+        val laser = plain.withSkin(Skins.ALL.first { it.id == "laser" })
+        assertEquals(27, KeyboardSize.bottomMarginPx(laser, density))
+        // A typewriter skin's halo is round its own key, inside its cell: half a row gap.
+        val typewriter = plain.withSkin(Skins.ALL.first { it.id == "tw_black_chrome" })
+        assertEquals(KeyboardSize.rowGapPx(typewriter, density) / 2, KeyboardSize.bottomMarginPx(typewriter, density))
     }
 
-    /** How many px below its [w] x [h] cell [cap] draws anything at rest. */
-    private fun reachBelow(cap: KeycapDrawable, w: Int, h: Int): Int {
+    /**
+     * The most px any key of [style]'s last row draws below its cell, checking that the keyboard gives the row
+     * [margin] px under it.
+     */
+    private fun lastRowReach(name: String, style: KeyboardStyle, margin: Int): Int {
+        val container = build(style)
+        val lastRow = (0 until container.childCount).map { container.getChildAt(it) }.last { it is LinearLayout } as ViewGroup
+        var reach = 0
+        for (i in 0 until lastRow.childCount) {
+            val frame = lastRow.getChildAt(i) as ViewGroup
+            val key = frame.getChildAt(0)
+            val cap = key.background as? KeycapDrawable ?: continue
+            // The room under the key inside its row: the keyboard clips each row to itself.
+            assertEquals("$name: the room under the last row", margin, lastRow.height - (frame.top + key.bottom))
+            // A drawable gets its bounds when its view is drawn: lay the key out in its cell.
+            cap.setBounds(0, 0, key.width, key.height)
+            reach = maxOf(reach, below(key.width, key.height) { cap.draw(it) })
+            hold(cap, pressed = true)
+            reach = maxOf(reach, below(key.width, key.height) { cap.draw(it) })
+            hold(cap, pressed = false)
+            reach = maxOf(reach, below(key.width, key.height) { cap.drawHaloUnder(it, key.width, key.height) })
+        }
+        return reach
+    }
+
+    /** Presses or lets go of [cap] and lets its spring finish. */
+    private fun hold(cap: KeycapDrawable, pressed: Boolean) {
+        cap.state = if (pressed) intArrayOf(android.R.attr.state_pressed) else intArrayOf()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+
+    /** How many px below a [w] x [h] cell at 0, 0 [paint] draws anything that shows. */
+    private fun below(w: Int, h: Int, paint: (Canvas) -> Unit): Int {
         val bitmap = Bitmap.createBitmap(w + 2 * EXTRA, h + 2 * EXTRA, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.translate(EXTRA.toFloat(), EXTRA.toFloat())
-        val saved = android.graphics.Rect(cap.bounds)
-        cap.setBounds(0, 0, w, h)
-        cap.draw(canvas)
-        cap.bounds = saved
+        paint(canvas)
         for (y in bitmap.height - 1 downTo EXTRA + h) {
             for (x in 0 until bitmap.width) if ((bitmap.getPixel(x, y) ushr 24) > VISIBLE_ALPHA) return y - EXTRA - h + 1
         }
@@ -106,10 +156,9 @@ class BottomRowRoomTest {
     }
 
     private companion object {
-        const val EXTRA = 40
+        /** Room round the cell in the test's image, more than any key draws past it. */
+        const val EXTRA = 80
         /** Fainter than this is not seen. */
         const val VISIBLE_ALPHA = 8
-        const val RIM_DP = 1.5f
-        const val SHADOW_DP = 1.5f
     }
 }

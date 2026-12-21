@@ -6,6 +6,8 @@ import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.capsReachDp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -44,35 +46,48 @@ object KeyboardSize {
 
     /**
      * What the keyboard takes besides the page of keys, as [windowFit] counts it: the padding above and
-     * below, the toolbar row and the case frame above and below. The navigation bar's room is left out:
-     * the keyboard knows it only once it is laid out, and the keys must not change height then.
+     * below, the toolbar row, the case frame above and below and the room under the last row
+     * ([bottomMarginPx]). The navigation bar's room is left out: the keyboard knows it only once it is laid
+     * out, and the keys must not change height then.
      */
     fun aroundPagePx(style: KeyboardStyle, density: Float): Int =
-        2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density)
+        2 * layoutPx(SIDE_PADDING_DP, density) + layoutPx(TOOLBAR_ROW_DP, density) + 2 * caseFramePx(style, density) +
+            bottomMarginPx(style, density)
 
     /** The gap above a row of keys. */
     fun rowGapPx(style: KeyboardStyle, density: Float): Int = px(style.gapDp + 2, density)
 
     /**
      * The room under the last row of keys, inside the keyboard (#624). A key draws a little past its cell:
-     * the shadow under it, a rim's outer line, a skin's glow. The rows above draw it into the gap below them;
-     * the last row had no gap, so the keyboard's bottom edge cut it off (a gold rim's lowest line). It is at
-     * least a rim, the keys' 3D height and their shadow, and at least half a row gap, the room every other
-     * row has below it. The keys keep their size and place: the keyboard grows by this much.
+     * its face's light line, a skin's rim, glow or the halo under it. The rows above draw it into the gap
+     * below them; the last row had no gap, so the keyboard's bottom edge cut it off (a gold rim's lowest line).
+     * It is half a row gap, the room every other row has below it (3 dp with the default gap), or more for a
+     * skin whose keys draw further ([capsReachDp]). A key's side and shadow are inside its cell: they need no
+     * room. The keys keep their size and place: the keyboard grows by this much.
      *
      * The one place this room is worked out: a skin's own band under the keys would widen it here.
      */
     fun bottomMarginPx(style: KeyboardStyle, density: Float): Int {
         val drawn = style.keysDrawn()
-        val reach = ceil((RIM_REACH_DP + drawn.depthDp + KEY_SHADOW_DP) * density - FLOAT_SLACK).toInt()
+        val reach = ceil((EDGE_REACH_DP + capsReachDp(capsDrawn(drawn))) * density - FLOAT_SLACK).toInt()
         return maxOf(reach, rowGapPx(drawn, density) / 2)
     }
 
-    /** How far a rim's line (a skin's metal or gold edge) may reach past a key's outline. */
-    private const val RIM_REACH_DP = 1.5f
+    /**
+     * The skin's cap effects the keys of [drawn] draw, as [KeyboardStyle.keycap] gives them: all of them on a
+     * plain cap, a typewriter key's halo and glints, none on morphing or mechanical keys.
+     */
+    private fun capsDrawn(drawn: KeyboardStyle): List<CapEffect> = when {
+        drawn.theme.morph || drawn.mechanical && !drawn.shape.rimmed -> emptyList()
+        drawn.shape.rimmed -> drawn.effects.caps.filter { it is CapEffect.Halo || it is CapEffect.Glint }
+        else -> drawn.effects.caps
+    }
 
-    /** The shadow a keycap casts under its side ([com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable]). */
-    private const val KEY_SHADOW_DP = 1.5f
+    /**
+     * How far any key draws past its cell without a skin: the light line round its face, a mechanical key's
+     * contact shadow, smoothed edges.
+     */
+    private const val EDGE_REACH_DP = 1f
 
     /** A row of digit or letter keys at its own height, before a short window shortens it ([windowFit]). */
     private const val KEY_ROW_DP = 48
