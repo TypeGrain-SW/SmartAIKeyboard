@@ -1,8 +1,10 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.After
@@ -26,7 +28,8 @@ import org.robolectric.Shadows.shadowOf
 class CorrectorSwitchBackTest {
 
     private val app: Context = ApplicationProvider.getApplicationContext()
-    private val repository = CorrectorRepository(app) { 0L }
+    /** With room for a spare whatever else this test JVM holds: the heap checks have tests of their own. */
+    private val repository = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
     private val ready = mutableListOf<Triple<String, Corrector?, Long>>()
 
     @After
@@ -36,13 +39,13 @@ class CorrectorSwitchBackTest {
 
     private fun keys(lang: String) = CorrectorRepository.Keys(TestData.letterRows(lang), TestData.shiftKey(lang))
 
-    /** Asks for [lang] and waits until its corrector is loaded. */
-    private fun load(lang: String): Corrector {
-        repository.request(lang, keys(lang))
+    /** Asks [from] for [lang] and waits until its corrector is loaded. */
+    private fun load(lang: String, from: CorrectorRepository = repository): Corrector {
+        from.request(lang, keys(lang))
         val deadline = System.currentTimeMillis() + LOAD_TIMEOUT_MS
-        while (repository.get(lang) == null && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
+        while (from.get(lang) == null && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
         shadowOf(Looper.getMainLooper()).idle()
-        val loaded = repository.get(lang)
+        val loaded = from.get(lang)
         assertNotNull("$lang loaded", loaded)
         return loaded!!
     }
@@ -54,12 +57,21 @@ class CorrectorSwitchBackTest {
         val russian = load("ru")
         val english = load("en")
 
-        // The user turns name capitals off while typing in English: Russian follows when it is back.
+        // While typing in English the user turns name capitals off, adds a Never suggest word and turns
+        // the large keys on: Russian follows all three when it is back.
         repository.configure(strength = 0.0, usePersonal = true, capitalizeNames = false)
-        repository.request("ru", keys("ru"))
+        repository.block(BlockedWords.of(listOf("привет")))
+        assertFalse("not yet: Russian waits as it was", "привет" in russian.blocked)
+        val rows = TestData.letterRows("ru")
+        val across = rows.maxOf { row -> row.count { it.length == 1 } } + 2
+        assertEquals("standard keys at first", 1.0, russian.keyGeometry.keyWidth, 0.0)
+        repository.request("ru", CorrectorRepository.Keys(rows, TestData.shiftKey("ru"), standardKeysAcross = across))
         assertSame("the Russian corrector is ready at once, the same one", russian, repository.get("ru"))
         assertFalse("no word typed now waits for a load", repository.isLoading("ru"))
         assertFalse("the settings changed meanwhile reach it", russian.capitalizeNames)
+        assertTrue("so do the Never suggest words", "привет" in russian.blocked)
+        assertTrue("and the large keys: its letters are where they are drawn", russian.keyGeometry.keyWidth > 1.0)
+        assertEquals("and its touches are learned as large keys", true, russian.personal?.largeKeys)
         assertNull("English is no longer the one in use", repository.get("en"))
 
         shadowOf(Looper.getMainLooper()).idle()
@@ -72,6 +84,195 @@ class CorrectorSwitchBackTest {
         repository.request("en", keys("en"))
         assertSame("English is ready at once too, the same one", english, repository.get("en"))
         assertFalse(repository.isLoading("en"))
+    }
+
+    @Test
+    fun `back to Russian before English finished loading lets the English load go`() {
+        val russian = load("ru")
+        repository.request("en", keys("en"))
+        repository.request("ru", keys("ru"))
+        assertSame("Russian at once", russian, repository.get("ru"))
+        repository.awaitWorker()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame("still the same Russian corrector", russian, repository.get("ru"))
+        assertEquals("English never became the one in use, so nothing is kept", listOf("ru"), repository.kept())
+    }
+
+    @Test
+    fun `ru en ru en within one load builds English once`() {
+        load("ru")
+        repository.onLoaded = { lang, c, ms -> ready += Triple(lang, c, ms) }
+        repository.request("en", keys("en"))
+        repository.request("ru", keys("ru"))
+        repository.request("en", keys("en"))
+        repository.awaitWorker() // every load queued so far has run
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val english = ready.filter { it.first == "en" }
+        assertEquals("English is ready once: ${english.map { it.third }}", 1, english.size)
+        assertTrue("after a real load", english.single().third > 0)
+        assertSame("the corrector reported is the one in use", english.single().second, repository.get("en"))
+        assertTrue("at most two held: ${repository.kept()}", repository.kept().size <= 2)
+    }
+
+    /**
+     * Prints how much heap one corrector of each language takes, the measure behind the spare's need
+     * (CorrectorRepository.need). A JVM measurement, not an ART one, and other test classes share this
+     * JVM, so it only prints the sizes (`HEAP <lang> corrector: <n> MB`) and checks nothing more.
+     */
+    @Test
+    fun `each language's corrector heap size is printed`() {
+        for (lang in listOf("ru", "en", "he")) {
+            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+            try {
+                val before = usedHeap()
+                val corrector = load(lang, own)
+                val size = usedHeap() - before
+                println("HEAP $lang corrector: ${size / MB} MB (${corrector.hashCode()})")
+                assertTrue("$lang takes some heap", size > 0)
+            } finally {
+                own.shutdown()
+            }
+        }
+    }
+
+    @Test
+    fun `a switch back keeps the language left even with little heap, as nothing is built`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("ru", own)
+            load("en", own)
+            assertEquals(listOf("en", "ru"), own.kept())
+            free = 0L // the heap fills up while typing in English
+            own.request("ru", keys("ru"))
+            assertEquals("Russian back at once, English kept", listOf("ru", "en"), own.kept())
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a heap without room for a spare lets the language left go before the next one is built`() {
+        val tight = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") - 1 }) { 0L }
+        try {
+            load("en", tight)
+            tight.request("he", keys("he"))
+            assertEquals("English is let go before Hebrew is built", emptyList<String>(), tight.kept())
+            load("he", tight)
+            assertEquals("only Hebrew is held", listOf("he"), tight.kept())
+        } finally {
+            tight.shutdown()
+        }
+    }
+
+    @Test
+    fun `the room asked for follows the language to be built`() {
+        assertTrue(CorrectorRepository.need("he") < CorrectorRepository.need("en"))
+        assertTrue(CorrectorRepository.need("en") < CorrectorRepository.need("ru"))
+        val room = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") }) { 0L }
+        try {
+            load("en", room)
+            load("he", room)
+            assertEquals("room enough to build Hebrew: English kept", listOf("he", "en"), room.kept())
+            room.dropSpare() // no spare to free: the heap's own room decides alone
+            room.request("ru", keys("ru"))
+            assertEquals("not enough to build Russian: Hebrew let go first", emptyList<String>(), room.kept())
+        } finally {
+            room.shutdown()
+        }
+    }
+
+    @Test
+    fun `the spare a switch lets go counts towards the room for the next build`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("ru", own)
+            load("en", own)
+            assertEquals("en in use, ru kept", listOf("en", "ru"), own.kept())
+            // Just under what building Hebrew needs, but over it with Russian counted, which this switch lets go.
+            free = CorrectorRepository.need("he") - 1
+            assertTrue(free + CorrectorRepository.size("ru") >= CorrectorRepository.need("he"))
+            own.request("he", keys("he"))
+            assertEquals("English kept while Hebrew is built", listOf("en"), own.kept())
+            load("he", own)
+            assertEquals("he in use, en kept", listOf("he", "en"), own.kept())
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory with a spare held lets the spare go and is tried once more`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            load("he", own)
+            val real = own.builder
+            val builds = mutableListOf<String>()
+            own.builder = { lang, wanted, gen ->
+                builds += lang
+                if (builds.size == 1) throw OutOfMemoryError("a test's build") else real(lang, wanted, gen)
+            }
+            val reported = mutableListOf<Corrector?>()
+            own.onLoaded = { lang, c, _ -> if (lang == "en") reported += c }
+            own.request("en", keys("en")) // Hebrew becomes the spare
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals("tried once more, once", listOf("en", "en"), builds)
+            assertEquals("Hebrew let go for it", listOf("en"), own.kept())
+            assertNotNull("English is there", own.get("en"))
+            assertEquals("reported once, as built", listOf(own.get("en")), reported)
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory with no spare is not tried again`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            var builds = 0
+            own.builder = { _, _, _ ->
+                builds++
+                throw OutOfMemoryError("a test's build")
+            }
+            val reported = mutableListOf<Corrector?>()
+            own.onLoaded = { _, c, _ -> reported += c }
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals("nothing to free: one build only", 1, builds)
+            assertNull(own.get("en"))
+            assertEquals("reported as not found", listOf<Corrector?>(null), reported)
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a low-RAM phone keeps no spare`() {
+        shadowOf(app.getSystemService(ActivityManager::class.java)).setIsLowRamDevice(true)
+        val small = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L } // room enough: only low RAM counts
+        try {
+            load("en", small)
+            load("he", small)
+            assertEquals("only Hebrew is held", listOf("he"), small.kept())
+        } finally {
+            small.shutdown()
+        }
+    }
+
+    /** The heap in use once the garbage is collected, as far as the JVM lets a test ask for that. */
+    private fun usedHeap(): Long {
+        val runtime = Runtime.getRuntime()
+        repeat(GC_ROUNDS) {
+            System.gc()
+            Thread.sleep(GC_PAUSE_MS)
+        }
+        return runtime.totalMemory() - runtime.freeMemory()
     }
 
     @Test
@@ -102,5 +303,8 @@ class CorrectorSwitchBackTest {
     private companion object {
         const val LOAD_TIMEOUT_MS = 120_000L
         const val POLL_MS = 50L
+        const val GC_ROUNDS = 3
+        const val GC_PAUSE_MS = 200L
+        const val MB = 1024L * 1024L
     }
 }

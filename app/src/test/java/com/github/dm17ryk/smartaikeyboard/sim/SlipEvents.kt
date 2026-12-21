@@ -60,7 +60,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `home_tip_show`, `home_tip_close`, `home_news_open`, `home_news_close` | IGNORED | a tip or announcement card on the Settings home followed or closed (#181), outside any text field |
  * | `app_move` | IGNORED | the move to the new application id (#456): its steps in the old app, and the backup taken in the new one, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
- * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285): app health; the late checks of the words typed meanwhile are their own `word` events |
+ * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285; `ms` 0: swapped back in at once), whether another language stays loaded for a switch back (`spare`) and the heap's limit in MB (`heapMb`, #625): app health; the late checks of the words typed meanwhile are their own `word` events |
  * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
  * | `lens` | IGNORED | a hold of the lens key ended (#401), typed or cancelled: the key it typed goes in as its own `key`, without a landing |
  *

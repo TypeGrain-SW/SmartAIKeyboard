@@ -563,13 +563,16 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * Memory runs low: the corrector kept for a switch back to the language used before (#625) goes
-     * first. Not when the keyboard only hides (UI_HIDDEN): it is kept for the next field.
+     * first. RUNNING_LOW and RUNNING_CRITICAL: the keyboard is in use and the phone is short of memory;
+     * BACKGROUND and above: the keyboard's process went to the background. Not when the keyboard only
+     * hides (UI_HIDDEN): the spare stays for the next field.
      */
-    @Suppress("DEPRECATION") // RUNNING_LOW and RUNNING_CRITICAL still come before Android 14
+    // RUNNING_LOW is marked deprecated in the SDK, yet Android 14 and later still send RUNNING_LOW and
+    // RUNNING_CRITICAL; only RUNNING_MODERATE, MODERATE and COMPLETE stopped coming.
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        val low = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+        val low = level in ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW until ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         if (low && ::correctors.isInitialized) correctors.dropSpare()
     }
@@ -2450,7 +2453,10 @@ class LlmKeyboardService : InputMethodService() {
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(loaded: Corrector?, ms: Long) {
-        logEvent("corrector_ready", listOf("ms" to ms, "found" to (loaded != null)))
+        // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
+        logEvent("corrector_ready", listOf(
+            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
+        ))
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
     }

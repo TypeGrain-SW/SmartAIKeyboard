@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -29,13 +30,16 @@ import kotlin.math.roundToInt
 /**
  * Loads the corrector of the active language in the background (dictionary, word pairs and the other
  * files from its [BuiltInLanguages] source, letter model trained on the dictionary). The language in use
- * is kept in memory, and the one used just before it ([spare]) too, so switching back is instant (#625).
+ * is kept in memory, and, when the heap has room for it, the one used just before it ([spare]) too, so
+ * switching back is instant (#625).
  * The user's own words are saved per language in files/userdict/<lang>.txt (a [LearnedWords] list:
  * where each word came from, its uses, the words removed) and loaded with the language, so they
  * survive restarts and updates. Changes are kept in memory at once and written in the background.
  */
 class CorrectorRepository(
     private val context: Context,
+    /** How many bytes the heap can still grow by now ([heapHeadroom]); tests pass their own. */
+    private val freeHeap: () -> Long = ::heapHeadroom,
     /** The settings' stamp of the last change to the saved files (TypingPrefs.dictionaryChangedAt). */
     private val changeStamp: () -> Long,
 ) {
@@ -53,10 +57,16 @@ class CorrectorRepository(
     /**
      * The corrector of the language used before the one in use ([spareLang]), kept loaded so switching
      * back (ru -> en -> ru) needs no reload of several seconds, in which words went in unchecked (#625).
-     * At most one: a switch to a third language lets the older one go, and so does [dropSpare].
+     * At most one: a switch to a third language lets the older one go, and so does [dropSpare]. Kept only
+     * when it is safe ([maySpare]); otherwise the language left goes before the next one is built.
+     * Read and written under [cacheLock].
      */
-    @Volatile private var spare: Corrector? = null
-    @Volatile private var spareLang: String? = null
+    private var spare: Corrector? = null
+    private var spareLang: String? = null
+    /** A phone Android calls low-RAM keeps no spare (#625). */
+    private val lowRamDevice: Boolean by lazy {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }
     /** What was learned about the user per language (see [PersonalModel]). */
     private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
 
@@ -138,18 +148,19 @@ class CorrectorRepository(
             generation++
             personalModels.clear()
             learnedWords.clear()
+            listOfNotNull(corrector, spare).forEach { old ->
+                // Words still on their way to it must not bring the removed ones back.
+                old.onWordLearned = { _, _, _ -> }
+                old.onWordUsed = {}
+                old.onWordForgotten = {}
+                old.personal = null
+            }
+            requestedLang = null
+            loadedLang = null
+            corrector = null
+            spare = null
+            spareLang = null
         }
-        listOfNotNull(corrector, spare).forEach { old ->
-            // Words still on their way to it must not bring the removed ones back.
-            old.onWordLearned = { _, _, _ -> }
-            old.onWordUsed = {}
-            old.onWordForgotten = {}
-            old.personal = null
-        }
-        requestedLang = null
-        loadedLang = null
-        corrector = null
-        dropSpare()
         return true
     }
 
@@ -165,6 +176,12 @@ class CorrectorRepository(
     @androidx.annotation.VisibleForTesting
     internal fun kept(): List<String> =
         synchronized(cacheLock) { listOfNotNull(loadedLang?.takeIf { corrector != null }, spareLang?.takeIf { spare != null }) }
+
+    /** Waits until every load and save queued so far has run. */
+    @androidx.annotation.VisibleForTesting
+    internal fun awaitWorker() {
+        worker.submit {}.get()
+    }
 
     fun isLoading(lang: String): Boolean = requestedLang == lang && loadedLang != lang
 
@@ -199,7 +216,7 @@ class CorrectorRepository(
      * moves its keys there (the large keys layout turned on or off, #387): the language is not read again.
      */
     fun request(lang: String, wanted: Keys) {
-        val kept: Corrector?
+        val swappedIn: Corrector?
         synchronized(cacheLock) {
             val (_, geometry) = keysFor(wanted)
             val switching = requestedLang != lang
@@ -211,21 +228,27 @@ class CorrectorRepository(
             }
             ready?.let { useKeys(it, geometry, wanted.large) }
             if (!switching) return
-            kept = ready
+            swappedIn = ready
         }
-        if (kept != null) {
+        if (swappedIn != null) {
             // Back to the language kept loaded: ready at once, which the log shows as no wait (#625).
-            main.post { if (!closed) onLoaded(lang, kept, 0L) }
+            main.post { if (!closed) onLoaded(lang, swappedIn, 0L) }
             return
         }
         val requestedAt = System.nanoTime()
         worker.executeOrDrop {
             // A newer request superseded this one, or the keyboard is gone: only its saves still run.
-            if (closed || requestedLang != lang) return@executeOrDrop
+            // Ready already: an earlier load of it, queued before a switch away and back, built it (#625).
+            if (closed || requestedLang != lang || get(lang) != null) return@executeOrDrop
             val gen = generation
-            val result = runCatching { load(lang, wanted, gen) }
-                .onFailure { Log.e(TAG, "cannot load corrector for $lang", it) }
-                .getOrNull()
+            var attempt = runCatching { builder(lang, wanted, gen) }
+            attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            // Out of memory with a spare held (a 256 MB heap, #625): let the spare go and build once more.
+            if (attempt.exceptionOrNull() is OutOfMemoryError && dropSpareToRetry(lang)) {
+                attempt = runCatching { builder(lang, wanted, gen) }
+                attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
+            }
+            val result = attempt.getOrNull()
             // A layout change either reaches this load here or moves the published corrector in request().
             synchronized(cacheLock) {
                 if (closed || requestedLang != lang || generation != gen) {
@@ -234,6 +257,8 @@ class CorrectorRepository(
                     }
                     return@executeOrDrop
                 }
+                // Swapped in or built by another load meanwhile (#625): that one stays, reported once.
+                if (loadedLang == lang && corrector != null) return@executeOrDrop
                 keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
                 corrector = result
                 // A concurrent block() reaches the published corrector here or in block() itself.
@@ -246,9 +271,11 @@ class CorrectorRepository(
     }
 
     /**
-     * [lang] becomes the language asked for (#625; under [cacheLock]). The corrector in use is kept as the
-     * spare, which lets the older spare go, so at most two languages are held. When [lang] is the spare,
-     * the two change places and [lang] is ready at once, with the settings changed while it waited.
+     * [lang] becomes the language asked for (#625; under [cacheLock]). When [lang] is the spare, the two
+     * change places and [lang] is ready at once, with the settings changed while it waited. The corrector
+     * in use becomes the spare, letting the older spare go, so at most two languages are held; when that
+     * is not safe ([maySpare]) both go here, before the next language is built, as when only one was kept.
+     * A switch back builds nothing, so the heap is not asked then: the language left stays the spare.
      */
     private fun switchTo(lang: String) {
         requestedLang = lang
@@ -257,19 +284,60 @@ class CorrectorRepository(
         val leftLang = loadedLang
         val back = spare?.takeIf { spareLang == lang }
         loadedLang = null // get() never pairs a language with the other one's corrector
-        if (left != null && leftLang != null) {
-            spare = left
-            spareLang = leftLang
-        } else if (back != null) {
-            spare = null
-            spareLang = null
+        // The one to keep: the language left, or, when it was still loading, the spare kept before it.
+        val candidate = when {
+            left != null && leftLang != null -> left to leftLang
+            back == null -> spare?.let { s -> spareLang?.let { s to it } }
+            else -> null
         }
+        // The spare held now goes anyway when another one takes its place or none is kept: the room it
+        // frees counts towards the build.
+        val freed = spareLang?.takeIf { spare != null && spare !== candidate?.first }?.let { size(it) } ?: 0L
+        val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
+        spare = keep?.first
+        spareLang = keep?.second
         corrector = back
         if (back != null) {
             applySettings(back)
             loadedLang = lang
         }
     }
+
+    /**
+     * Whether a spare may be kept (#625): never on a low-RAM phone. When the language [building] is built
+     * next, only while the heap can still grow by what that build needs ([need]) with the spare held; on a
+     * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go). [freed]:
+     * the bytes of a spare let go by this switch, still counted as used by the heap.
+     */
+    private fun maySpare(building: String?, freed: Long = 0L): Boolean =
+        // need - freed, not free + freed: a free heap near Long.MAX_VALUE must not overflow.
+        !lowRamDevice && (building == null || freeHeap() >= need(building) - freed)
+
+    /**
+     * Builds a language's corrector: [load], or a test's own (to make a build run out of memory). Called
+     * on the worker only.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var builder: (lang: String, wanted: Keys, gen: Long) -> Corrector? = ::load
+
+    /**
+     * A build of [lang] ran out of memory: lets the spare go so the build can be tried once more (#625).
+     * False when there is no spare (nothing to free: no retry), or [lang] is no longer the one asked for.
+     */
+    private fun dropSpareToRetry(lang: String): Boolean {
+        synchronized(cacheLock) {
+            if (closed || requestedLang != lang || spare == null) return false
+            spare = null
+            spareLang = null
+            return true
+        }
+    }
+
+    /** Whether a language is kept loaded for a switch back now: the debug log's `spare` (#625). */
+    val hasSpare: Boolean get() = synchronized(cacheLock) { spare != null }
+
+    /** How large this app's heap may grow, in MB: the debug log's `heapMb`, which phones get a spare (#625). */
+    val heapLimitMb: Long get() = Runtime.getRuntime().maxMemory() / MB
 
     /** Puts [c]'s letters at [geometry], and reads and learns the touches of that layout ([PersonalModel.largeKeys]). */
     private fun useKeys(c: Corrector, geometry: KeyGeometry, large: Boolean) {
@@ -282,7 +350,8 @@ class CorrectorRepository(
         val language = BuiltInLanguages.source(context.assets, lang)
         val words = language.open(LanguageEntry.WORDS) ?: return null
         val started = System.currentTimeMillis()
-        // The language left is kept as the spare, the one before it already let go (switchTo, #625).
+        // The language left is the spare only when the heap has room for both; otherwise switchTo already
+        // let it go, so it can be collected before this one is built (#625).
         val (misspellings, lexicon) = words.use { reader ->
             val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
             // The misspellings are left out of the dictionary: never suggested, always put right.
@@ -425,8 +494,38 @@ class CorrectorRepository(
         worker.shutdown()
     }
 
-    private companion object {
-        const val TAG = "CorrectorRepository"
-        const val NANOS_PER_MS = 1_000_000L
+    internal companion object {
+        private const val TAG = "CorrectorRepository"
+        private const val NANOS_PER_MS = 1_000_000L
+        private const val MB = 1024L * 1024L
+
+        /**
+         * The heap one corrector of each language takes, in MB, as CorrectorSwitchBackTest prints it: used
+         * heap after a collection, before and after one load. A JVM measurement, not an ART one: the phone's
+         * numbers may differ, so they are only a guide. Measured 2026-12-21; measure again when a
+         * language's files grow.
+         */
+        private val CORRECTOR_MB = mapOf("ru" to 100L, "en" to 77L, "he" to 53L)
+
+        /**
+         * How much more the heap needs to build a corrector than it holds once built: the build's own
+         * garbage (file readers, the lists it sorts) at its peak, and room for the rest of the keyboard
+         * meanwhile (key drawing, suggestions). An estimate, not a measurement: the build peak was not
+         * measured, so it is set with a margin over the corrector itself.
+         */
+        private const val BUILD_FACTOR = 1.6
+
+        /**
+         * The heap left over that a spare needs while [lang] is built (#625): [BUILD_FACTOR] times its
+         * corrector ([CORRECTOR_MB]): ru 160 MB, en about 123 MB, he about 85 MB. A language not measured
+         * counts as the largest one.
+         */
+        fun need(lang: String): Long = (size(lang) * BUILD_FACTOR).toLong()
+
+        /** The heap one corrector of [lang] takes, in bytes ([CORRECTOR_MB]); one not measured counts as the largest. */
+        fun size(lang: String): Long = (CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * MB
     }
 }
+
+/** How many bytes the heap can still grow by: its limit less what is in use, garbage included. */
+private fun heapHeadroom(): Long = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) }
