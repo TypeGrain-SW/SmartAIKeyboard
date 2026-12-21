@@ -173,6 +173,7 @@ class KeycapDrawable(
         shading.reset()
         rimPainter?.reset()
         skinCap?.reset()
+        forgetClips()
         reportFace()
         invalidateSelf()
     }
@@ -247,6 +248,12 @@ class KeycapDrawable(
     private val shadowClipFace = RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
     private val wallClipBody = RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
     private val wallClipFace = RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
+
+    /** Makes [shadowClip] and [wallClip] again on the next draw: a new corner or size changes the outlines in them. */
+    private fun forgetClips() {
+        shadowClipFace.set(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
+        wallClipFace.set(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
+    }
 
     /**
      * A skin's row profile (#494) for this key: its side, the room above its face and its lip, as shares of
@@ -890,6 +897,7 @@ class KeycapDrawable(
         shading.reset()
         rimPainter?.reset()
         skinCap?.outline?.reset()
+        forgetClips()
         reportFace()
     }
 

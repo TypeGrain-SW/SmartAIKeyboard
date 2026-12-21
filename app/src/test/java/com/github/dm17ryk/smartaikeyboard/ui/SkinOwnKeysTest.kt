@@ -94,6 +94,34 @@ class SkinOwnKeysTest {
     }
 
     @Test
+    fun `a skinned mechanical keycap draws as a new one after a new corner and a press`() {
+        val style = plain.withSkin(Skins.byId("space_mission")!!).copy(mechanical = true)
+        val rounder = style.copy(cornerPct = 40)
+        val drawn = rounder.keysDrawn()
+        assertTrue("the corner changes", drawn.cornerRatio != style.keysDrawn().cornerRatio)
+        val palette = drawn.theme.letter
+        val reused = style.keycap(palette, density, KeyRole.LETTER, SEED)
+        whole(reused) // its clips made for the first corner
+        // The slider moves (#434): the same drawable, in the same place, takes the new corner.
+        reused.setShapeSize(drawn.cornerRatio, drawn.depthDp)
+        val fresh = whole(rounder.keycap(palette, density, KeyRole.LETTER, SEED))
+        assertTrue("drawn as a new keycap with that corner", whole(reused).sameAs(fresh))
+        // Pressed and let go, it is the same again.
+        reused.holdPressed(1f, KEY_W, KEY_H, RectF())
+        whole(reused)
+        reused.holdPressed(0f, KEY_W, KEY_H, RectF())
+        assertTrue("and after a press", whole(reused).sameAs(fresh))
+    }
+
+    /** [cap] drawn whole in a letter key's [KEY_W] x [KEY_H] px. */
+    private fun whole(cap: KeycapDrawable): Bitmap {
+        val bitmap = Bitmap.createBitmap(KEY_W, KEY_H, Bitmap.Config.ARGB_8888)
+        cap.setBounds(0, 0, KEY_W, KEY_H)
+        cap.draw(Canvas(bitmap))
+        return bitmap
+    }
+
+    @Test
     fun `with no skin or a plain theme the key options still draw`() {
         val options = plain.withKeyOptions()
         assertSame("no skin: the keys are the user's", options, options.keysDrawn())
