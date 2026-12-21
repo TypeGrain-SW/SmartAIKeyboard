@@ -258,6 +258,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
     @get:Rule
     val updates = UpdatesShown()
 
+    @get:Rule
+    val decks = DecksAtOnce()
+
     @Test
     fun settings() {
         applyScreen(case.device, case.look)
