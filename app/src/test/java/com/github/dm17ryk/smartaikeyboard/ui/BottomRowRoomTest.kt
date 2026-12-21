@@ -57,7 +57,7 @@ class BottomRowRoomTest {
     /**
      * Without a skin's [CapEffect.Spot]: a light on the face, whose oval is not kept to it. Pearl and caramel's
      * (32dp tall, its middle on the face's bottom edge) reaches about 19dp below the key, and every row cuts it
-     * at its edge; the room under the last row is not for it.
+     * at its edge; the room under the last row is not for it (#637).
      */
     private fun KeyboardStyle.withoutSpot() = copy(effects = effects.copy(caps = effects.caps.filterNot { it is CapEffect.Spot }))
 

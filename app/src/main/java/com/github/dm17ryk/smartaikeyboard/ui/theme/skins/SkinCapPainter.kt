@@ -384,7 +384,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
  * glow ([SkinCapPainter.drawUnder]: its widest stroke is the line and the glow on each side, half of it
  * outside), a rim's outer half, and a halo the deck draws under the keys ([SkinCapPainter.drawHaloUnder]),
  * whose blur has faded out by its spread. A halo of the key's own is drawn inside its cell (see
- * [SkinCapPainter.haloPx]): it needs no room.
+ * [SkinCapPainter.haloPx]): it needs no room. Glints and the extras and beauty effects of #478, #483 and #613
+ * count as 0: they stay on the face, which BottomRowRoomTest checks for every skin in [Skins.ALL]. A spot light
+ * ([CapEffect.Spot]) is left out on purpose: it should stay on the face, and Pearl and caramel's reaching
+ * 19 dp below the key is a bug of its own (#637).
  */
 internal fun capsReachDp(caps: List<CapEffect>): Float = caps.maxOfOrNull { c ->
     when (c) {

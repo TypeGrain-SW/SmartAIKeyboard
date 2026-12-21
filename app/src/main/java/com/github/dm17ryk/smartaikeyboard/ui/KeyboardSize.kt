@@ -63,7 +63,8 @@ object KeyboardSize {
      * below them; the last row had no gap, so the keyboard's bottom edge cut it off (a gold rim's lowest line).
      * It is half a row gap, the room every other row has below it (3 dp with the default gap), or more for a
      * skin whose keys draw further ([capsReachDp]). A key's side and shadow are inside its cell: they need no
-     * room. The keys keep their size and place: the keyboard grows by this much.
+     * room. A skin's spot light is left out on purpose (#637: it should stay on the face). The keys keep their
+     * size and place: the keyboard grows by this much, and [windowFit] counts it.
      *
      * The one place this room is worked out: a skin's own band under the keys would widen it here.
      */
