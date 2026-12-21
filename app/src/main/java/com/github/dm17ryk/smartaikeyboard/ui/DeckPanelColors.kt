@@ -108,7 +108,9 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float)
         /**
          * The colors [look] paints at [density], rendered: its darkest, middle and lightest, leaving out the
          * [SPARSE] share of pixels at each end (a starry deck's few bright dots, a grid's hairlines). A color
-         * readable on all three reads on 80% of the deck and more, textures, glow and frame fill included.
+         * readable on all three reads on 80% of the deck and more, textures, glow and frame fill included; on
+         * a broad texture ([com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture.broad]) up to its
+         * lightest crest.
          * Rendering and sorting the sample is slow for the main thread, and both panels ask again on every
          * restyle, so each [look] and [density] is worked out once and kept ([GROUNDS_KEPT] of them).
          */
@@ -130,13 +132,20 @@ class DeckPanelColors(theme: KeyboardTheme, keys: KeyboardStyle, density: Float)
 
         private fun sampleGrounds(look: DeckLook, density: Float): List<Int> {
             val fill = look.frame?.fill?.takeIf { it ushr 24 != 0 }
-            val px = DeckTextures.render(look, SAMPLE_W, SAMPLE_H, density)
+            // A broad texture (silk's folds, #613) is wider than the sample at the screen's density: drawn
+            // coarser, the sample spans a whole panel, and its lightest crest, wide enough to hold a line of
+            // text, counts too. It has no fine lines that a coarser sample would thicken.
+            val broad = look.texture.broad || look.layers.any { it.texture.broad }
+            val px = DeckTextures.render(look, SAMPLE_W, SAMPLE_H, if (broad) SAMPLE_W / PANEL_DP else density)
                 .map { p -> fill?.let { ThemeColors.mix(p, it, (it ushr 24) / 255f) } ?: (p or OPAQUE) }
                 .map { it to ThemeColors.luminance(it) }
                 .sortedBy { it.second }
             fun at(share: Float) = px[((px.size - 1) * share).toInt()].first
-            return listOf(at(SPARSE), at(0.5f), at(1f - SPARSE)).distinct()
+            return listOf(at(SPARSE), at(0.5f), at(if (broad) 1f else 1f - SPARSE)).distinct()
         }
+
+        /** A phone's panel width in dp, which a broad texture's sample spans. */
+        private const val PANEL_DP = 400f
 
         private const val OPAQUE = 0xFF000000.toInt()
     }
