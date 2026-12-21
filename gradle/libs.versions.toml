@@ -11,7 +11,7 @@ mlkitTranslate = "17.0.3"
 mlkitLanguageId = "17.0.6"
 # Screenshot tests on the JVM (#261): Robolectric renders the real views, Roborazzi compares the images.
 robolectric = "4.18.1"
-roborazzi = "1.81.0"
+roborazzi = "1.82.0"
 androidxTestCore = "1.7.0"
 androidxTestExtJunitJvm = "1.3.0"
 
