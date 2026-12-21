@@ -26,6 +26,8 @@ ru-ending-1 | обычных | клпвиаьур | fix | клавиатур | p
 ru-start-1 | ^ | Каома | fix | Карма | pass | #247
 ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowel written by its sound
 ru-far-1 | - | песпттание | fix | печатание | pass | #543, the word meant, in the dictionary since #246, three slips away; it went in as "печатаете", five away
+ru-rare-word-1 | сейчас | кхал | fix | ехал | pass | #512, a very rare dictionary word one neighbouring key from a common word, after a known word
+ru-rare-word-2 | я | ге | fix | не | pass | #512, debug log 2026-12-20: a rare dictionary word (under 2 in a million) fixed to the common word by hand before | learned: ге>не
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
