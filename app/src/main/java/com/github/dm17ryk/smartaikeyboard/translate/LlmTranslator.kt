@@ -112,14 +112,14 @@ class LlmTranslator(private val context: Context) : Translator {
         generation++
     }
 
-    /** The keyboard hid: on a warm or hot phone the model is unloaded now, as the style panel does. */
+    /** The keyboard hid: on a hot phone the model is unloaded now, as the style panel does (#645). */
     fun keyboardHidden() {
         cancel()
         val c = client ?: return
         val status = thermal.status()
         if (!ThermalPolicy.unloadWhenHidden(status)) return
         DebugLog.event("llm_unload", "thermal" to ThermalPolicy.name(status))
-        c.unload()
+        c.unload(hiddenHot = true)
     }
 
     override fun close() {
