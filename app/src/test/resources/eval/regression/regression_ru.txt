@@ -70,7 +70,7 @@ ru-keep-8 | - | сольются | keep | - | pass | #595, a real word one slip 
 ru-hyphen-1 | - | всё-же | fix | всё же | pass | #621, "же" is written apart
 ru-hyphen-2 | как | все-же | fix | все же | pass | #621, the same after a word
 ru-hyphen-3 | - | так-же | fix | так же | pass | #621, the hyphen alone is known to be wrong
-ru-hyphen-4 | - | что-бы | fix | что бы | pass | #621, "бы" is written apart
+ru-hyphen-4 | - | что-бы | fix | чтобы | pass | #621, almost always meant as the one word
 ru-hyphen-5 | как | всеже | fix | все же | pass | #621, two words typed together became the hyphenated misspelling
 ru-hyphen-6 | как | вмежн | suggest | всё же | pass | #621, debug log 2026-12-20: two slips; the strip offered the misspelling, it offers the two words now
 # --- known gaps, each with its issue

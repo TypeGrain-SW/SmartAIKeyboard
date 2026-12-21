@@ -1639,6 +1639,9 @@ class AutocorrectSession(
             // period after a word with a period in it). Read at a sentence start, such a word is still
             // corrected as one ("yhe" -> "the"); the capital rule of #605 waits for auto caps anyway.
             if (last in SENTENCE_END) return BigramModel.START
+            // The same with emoji after the mark ("Wait... 😀 ", "e.g. 😀 "), as the rule above reads it (#642).
+            val beforeEmoji = trimmed.substring(0, skipEmojiBack(trimmed, trimmed.length, atFieldStart)).trimEnd(' ', '\t')
+            if (beforeEmoji.isNotEmpty() && beforeEmoji.last() in SENTENCE_END) return BigramModel.START
             if (!last.isLetter()) return null
             var start = trimmed.length
             while (start > 0 && trimmed[start - 1].isLetter()) start--

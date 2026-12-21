@@ -78,6 +78,20 @@ class MisspellingsTest {
         assertEquals(whole.logProb("дезайнер"), model.logProb("дезайнер"), 1e-9)
     }
 
+    /** The table keeps one right form per wrong word: a second line for the same word would silently win (#621 review). */
+    @Test
+    fun `no wrong word is listed twice`() {
+        for (lang in langs) {
+            val wrongs = TestData.source(lang).open(LanguageEntry.MISSPELLINGS)!!.use { reader ->
+                reader.lineSequence().map { it.substringBefore('#').trim() }
+                    .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.first()?.trim()?.lowercase() }
+                    .filter { it.isNotEmpty() }.toList()
+            }
+            val twice = wrongs.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+            assertTrue("$lang: $twice", twice.isEmpty())
+        }
+    }
+
     @Test
     fun `every right form is made of dictionary words`() {
         for (lang in langs) {
@@ -268,7 +282,7 @@ class MisspellingsTest {
     fun `a particle joined by a hyphen becomes two words`() {
         val cases = listOf(
             "всё-же" to "всё же", "все-же" to "все же", "так-же" to "так же", "что-же" to "что же",
-            "что-бы" to "что бы", "если-бы" to "если бы", "так-ли" to "так ли", "всего-лишь" to "всего лишь",
+            "что-бы" to "чтобы", "если-бы" to "если бы", "так-ли" to "так ли", "всего-лишь" to "всего лишь",
         )
         for ((wrong, right) in cases) {
             assertFalse("$wrong is a known word", ru.isKnown(wrong))
@@ -285,7 +299,8 @@ class MisspellingsTest {
     @Test
     fun `no dictionary word joins a particle written apart by a hyphen`() {
         val lexicon = TestData.lexicon("ru")
-        val particles = setOf("же", "ж", "бы", "б", "ли", "ль")
+        // "угодно" is written apart too ("что угодно", "где угодно"), unlike "-нибудь" and "-либо".
+        val particles = setOf("же", "ж", "бы", "б", "ли", "ль", "угодно")
         // "г-же" (госпоже), "б-же" (Боже) and "м-ль" (мадемуазель) are abbreviations, not a word and a particle.
         val words = setOf("г-же", "б-же", "м-ль")
         val joined = lexicon.words().filter { w ->
@@ -318,6 +333,34 @@ class MisspellingsTest {
         assertTrue("${result.suggestions}", result.suggestions.none { it.text.endsWith("-же") })
     }
 
+    /**
+     * Such a right form wins every rule but its own (#621 review): "быолбы" is "было бы" two slips
+     * away, far ahead of every other reading. It is offered first and never put in, and "был бы"
+     * below it does not go in either.
+     */
+    @Test
+    fun `a far right form that wins the pick is only offered`() {
+        for (previous in listOf(null, "как")) {
+            val result = ru.correct("быолбы", previous)
+            assertNull("after $previous", result.autoCorrection)
+            assertEquals("after $previous", Corrector.Kept.OFFERED, result.kept)
+            assertEquals("after $previous", "было бы", result.suggestions.first().text)
+        }
+    }
+
+    /**
+     * It still counts as a reading the word put in must beat (#621 review): after "как", "вмкже" reads
+     * best as "все же", two slips away, so the rare word "вмаже", one slip away but scored below it,
+     * does not go in (it did while the right form was set aside).
+     */
+    @Test
+    fun `a far right form ahead of a correction keeps the typed word`() {
+        val result = ru.correct("вмкже", "как")
+        assertNull(result.autoCorrection)
+        assertEquals("все же", result.suggestions.first().text)
+        assertTrue("${result.suggestions}", result.suggestions.any { it.text == "вмаже" })
+    }
+
     @Test
     fun `a hyphen for a space is told from other misspellings`() {
         assertTrue(Corrector.isHyphenForSpace("все-же", "все же"))
@@ -325,6 +368,7 @@ class MisspellingsTest {
         assertFalse(Corrector.isHyphenForSpace("вобщем", "в общем"))
         assertFalse(Corrector.isHyphenForSpace("что-нибуть", "что-нибудь"))
         assertFalse(Corrector.isHyphenForSpace("всё-же", "все же"))
+        assertFalse(Corrector.isHyphenForSpace("что-бы", "чтобы"))
     }
 
     @Test
