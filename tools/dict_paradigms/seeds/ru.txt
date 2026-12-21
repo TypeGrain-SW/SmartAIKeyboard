@@ -7,7 +7,7 @@
 линукс	200
 стилизация	200
 монохромный	200
-скин	200
+скин	200	all
 апдейт	200
 раскладка	200
 зеленеть	200
@@ -1073,3 +1073,6 @@
 ямс	200	all
 ятаган	200	all
 ящур	200	all
+# #595 (part 3): the forms of two words typed in the 2026-12-20 logs. "скин" above gets every form ("скинах",
+# "скинам", "скинами"); "вольются" is a form of the verb below, and the list has only two others of it.
+влиться	200	all
