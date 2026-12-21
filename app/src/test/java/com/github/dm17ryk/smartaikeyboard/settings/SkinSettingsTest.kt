@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ import org.robolectric.annotation.Config
 /**
  * The Skins section of Keys & look (#494, #496 review): the switches for a skin's decorations and background
  * stay after another theme is picked, the background switch replaces a case, and the capitals switch and the
- * case row follow what a skin set.
+ * case row follow what a skin set. A pick only moves the cards' outline (#622).
  */
 @RunWith(RobolectricTestRunner::class)
 class SkinSettingsTest {
@@ -73,6 +74,35 @@ class SkinSettingsTest {
                 .single { it.childCount == KeyboardCase.entries.size }
             assertEquals(cases.getChildAt(KeyboardCase.NONE.ordinal).id, cases.checkedButtonId)
             assertEquals(KeyboardCase.NONE, StylePrefs.load(app).case)
+        }
+    }
+
+    @Test
+    fun `picking a skin moves the outline and builds no card again`() {
+        val a = Skins.ALL.first()
+        val b = Skins.ALL.first { it.id != a.id && it.theme.id != a.theme.id }
+        onKeysPage(KeyboardStyle().withSkin(a)) { root ->
+            fun cards(): Map<String, View> = Skins.ALL.associate { skin ->
+                val label = app.getString(skin.name)
+                skin.id to descendants(root).first { it.contentDescription == label && it.hasOnClickListeners() }
+            }
+            fun outlined(): List<String> = cards().filterValues { it.isSelected }.keys.toList()
+            val before = cards()
+            assertEquals(listOf(a.id), outlined())
+
+            before.getValue(b.id).performClick()
+            idle()
+            val after = cards()
+            // #622: every card, the tapped one too, is the view drawn with the page.
+            Skins.ALL.forEach { assertSame(it.id, before.getValue(it.id), after.getValue(it.id)) }
+            assertEquals(listOf(b.id), outlined())
+            assertTrue(StylePrefs.load(app).wears(b))
+
+            // Back to the first: the outline follows the latest pick, never an earlier one.
+            after.getValue(a.id).performClick()
+            idle()
+            assertEquals(listOf(a.id), outlined())
+            assertTrue(StylePrefs.load(app).wears(a))
         }
     }
 

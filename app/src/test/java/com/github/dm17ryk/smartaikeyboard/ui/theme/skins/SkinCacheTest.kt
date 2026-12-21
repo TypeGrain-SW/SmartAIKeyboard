@@ -6,18 +6,22 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
+import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /** A skin's outline, decorations and deck are built once per size, never per frame (#494). */
@@ -56,6 +60,41 @@ class SkinCacheTest {
         // A rebuilt keyboard draws a new drawable of the same deck and size: the image is kept.
         DeckDrawable(look, 2f).apply { setBounds(0, 0, 300, 120) }.draw(canvas)
         assertEquals(before + 1, DeckDrawable.renders)
+    }
+
+    @Test
+    fun `a deck rendered in the background shows only its newest size (#622)`() {
+        val queued = ArrayList<Runnable>()
+        val worker = DeckDrawable.worker
+        DeckDrawable.worker = Executor { queued += it }
+        try {
+            val look = DeckLook(0xFF101010.toInt(), 0xFF303030.toInt(), DeckTexture.HONEYCOMB, ink = -1, seed = 622)
+            val before = DeckDrawable.renders
+            val deck = DeckDrawable(look, 2f, inBackground = true).apply { setBounds(0, 0, 301, 120) }
+            repeat(3) { deck.draw(canvas) }
+            assertEquals("nothing is rendered on the drawing thread", before, DeckDrawable.renders)
+            assertEquals("one render is asked for, however many frames", 1, queued.size)
+            assertNull("the colors stand in meanwhile", deck.shown)
+
+            deck.setBounds(0, 0, 317, 120)
+            deck.draw(canvas)
+            assertEquals(2, queued.size)
+            // The older size's image comes first: it is dropped, not shown.
+            queued[0].run()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(deck.shown)
+            queued[1].run()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(317, deck.shown!!.width)
+
+            // A new drawable of the same deck and size (a rebuilt preview) takes the kept image at once.
+            val again = DeckDrawable(look, 2f, inBackground = true).apply { setBounds(0, 0, 317, 120) }
+            again.draw(canvas)
+            assertSame(deck.shown, again.shown)
+            assertEquals(2, queued.size)
+        } finally {
+            DeckDrawable.worker = worker
+        }
     }
 
     @Test

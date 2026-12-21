@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.accessibility.AccessibilityNodeInfo
@@ -32,14 +33,25 @@ import java.util.Locale
  */
 internal class SkinGallery(private val host: SettingsHost) {
     private val ctx = host.activity
-    private val body = ctx.column()
+    private val switches = ctx.column()
+
+    /**
+     * Each skin's card, built once with the page (#622). A card shows its own skin, whatever skin is on: a
+     * pick only moves the outline, as building all the cards and their decks again froze the page for seconds.
+     */
+    private val cards = LinkedHashMap<String, View>()
 
     val view: View = ctx.column {
-        addView(body)
+        addView(ctx.twoColumns(Skins.ALL.map { skin -> card(skin, host.style).also { cards[skin.id] = it } }))
+        addView(switches)
         addView(ctx.note(ctx.getString(R.string.skins_note)))
     }
 
-    /** The look the cards and switches were drawn for. */
+    /** The outlined card's skin and the outline's color. */
+    private var outlined: Skin? = null
+    private var outlineColor = 0
+
+    /** The look the switches were drawn for. */
     private var drawn: KeyboardStyle? = null
 
     init {
@@ -47,24 +59,41 @@ internal class SkinGallery(private val host: SettingsHost) {
     }
 
     fun onStyle(s: KeyboardStyle) {
+        outline(s)
         val d = drawn
         if (d != null && s.skin == d.skin && s.theme == d.theme && s.effects == d.effects && s.deck == d.deck) return
         drawn = s
-        body.removeAllViews()
-        body.addView(ctx.twoColumns(Skins.ALL.map { card(it, s) }))
+        switches.removeAllViews()
         // The saved skin, even under another theme: a theme picked later keeps the skin's decorations and
         // background, so their switches stay (#496 review).
         val skin = s.chosenSkin ?: return
         if (!skin.effects.isEmpty) {
-            body.addView(ctx.switch(ctx.getString(R.string.skins_decor), !s.effects.isEmpty) {
+            switches.addView(ctx.switch(ctx.getString(R.string.skins_decor), !s.effects.isEmpty) {
                 host.update(host.style.copy(effects = if (it) skin.effects else KeyEffects.NONE))
             })
         }
         if (skin.deck != null) {
-            body.addView(ctx.switch(ctx.getString(R.string.skins_deck), s.deck != null) {
+            switches.addView(ctx.switch(ctx.getString(R.string.skins_deck), s.deck != null) {
                 host.update(if (it) withDeck(host.style, skin) else host.style.copy(deck = null))
             })
         }
+    }
+
+    /** Outlines the card of the skin [s] wears, in its theme's accent; only the old and the new card change. */
+    private fun outline(s: KeyboardStyle) {
+        val worn = Skins.ALL.firstOrNull { s.wears(it) }
+        val color = s.theme.accent.top
+        if (worn == outlined && (worn == null || color == outlineColor)) return
+        outlined?.let { mark(it, chosen = false) }
+        outlined = worn
+        outlineColor = color
+        worn?.let { mark(it, chosen = true) }
+    }
+
+    private fun mark(skin: Skin, chosen: Boolean) {
+        val card = cards[skin.id] ?: return
+        card.background = ctx.outline(if (chosen) outlineColor else OUTLINE, if (chosen) 2 else 1)
+        card.isSelected = chosen
     }
 
     /**
@@ -108,11 +137,11 @@ internal class SkinGallery(private val host: SettingsHost) {
             key(letter, t.paletteFor(KeyRole.LETTER, t.letterAt(SAMPLE_ROW, (i + 0.5f) / SAMPLE.size)), KeyRole.LETTER, 1f)
         }
         key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
-        val chosen = s.wears(skin)
         val label = ctx.getString(skin.name)
+        // Not chosen yet: [outline] marks the chosen card.
         return ctx.column {
             setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
-            background = ctx.outline(if (chosen) s.theme.accent.top else OUTLINE, if (chosen) 2 else 1)
+            background = ctx.outline(OUTLINE, 1)
             addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(TextView(ctx).apply {
                 text = label
@@ -121,7 +150,6 @@ internal class SkinGallery(private val host: SettingsHost) {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
             contentDescription = label
-            isSelected = chosen
             isFocusable = true
             setOnClickListener { pick(skin) }
             // Read out as a button, like the font and letter cards.
@@ -148,11 +176,27 @@ internal class SkinGallery(private val host: SettingsHost) {
         FontDownloads.download(ctx, font, weight) { ok -> gallery.get()?.fontArrived(skin, ok) }
     }
 
-    /** The skin's font came: the cards are drawn again in it, the keyboard takes it the next time it opens. */
+    /**
+     * The skin's font came: the cards in that font are drawn again in it, in their places; the keyboard takes
+     * it the next time it opens.
+     */
     private fun fontArrived(skin: Skin, ok: Boolean) {
         if (!ok || ctx.isDestroyed || !host.style.wears(skin)) return
-        drawn = null
-        onStyle(host.style)
+        Skins.ALL.filter { it.font.font == skin.font.font }.forEach { redraw(it) }
+        outlined = null
+        outline(host.style)
+    }
+
+    /** Builds [skin]'s card again in the old one's place. */
+    private fun redraw(skin: Skin) {
+        val old = cards[skin.id] ?: return
+        val row = old.parent as? ViewGroup ?: return
+        val i = row.indexOfChild(old)
+        val lp = old.layoutParams
+        row.removeViewAt(i)
+        val card = card(skin, host.style)
+        cards[skin.id] = card
+        row.addView(card, i, lp)
     }
 
     private companion object {

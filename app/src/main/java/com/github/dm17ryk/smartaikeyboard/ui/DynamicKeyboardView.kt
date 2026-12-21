@@ -241,6 +241,12 @@ class DynamicKeyboardView(
     private val basePadding = java.util.WeakHashMap<View, IntArray>()
 
     /**
+     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile (the
+     * settings preview, #622: a pick there shows at once). The keyboard itself draws it whole from the first frame.
+     */
+    var decksInBackground: Boolean = false
+
+    /**
      * Room the system navigation bar needs below the keys (set by the IME from window insets).
      * The case frame is added on top of it, so a rebuild never pushes keys under the bar.
      */
@@ -342,7 +348,7 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE -> container.background =
                 BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE).withBed(halos, container, density, style.cornerRatio)
-            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density, decksInBackground).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
                 ?: halos?.let { container.background = ColorDrawable(style.theme.deck).withBed(it, container, density, style.cornerRatio) }
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =

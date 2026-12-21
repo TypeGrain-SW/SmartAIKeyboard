@@ -58,7 +58,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var actions: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var preview: LinearLayout
-    private val previewKeyboard by lazy { DynamicKeyboardView(this) { } }
+    // A skin picked here shows at once; its deck's texture follows when rendered (#622).
+    private val previewKeyboard by lazy { DynamicKeyboardView(this) { }.apply { decksInBackground = true } }
     private val appIconColors by lazy { AppIconColors(this) }
 
     /** The open category; null is the home list. With [SettingsPage.parent], this is the back stack. */

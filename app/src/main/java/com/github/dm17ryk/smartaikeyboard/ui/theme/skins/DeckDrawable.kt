@@ -3,13 +3,19 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
@@ -17,10 +23,25 @@ import kotlin.math.sin
 /**
  * A skin's deck behind the keys (#494): [DeckLook] rendered once per size into a bitmap, which is kept
  * (see [cache]): a rebuilt keyboard, a settings preview of the same size and every frame draw that bitmap.
+ *
+ * [inBackground] (the settings preview, #622): a deck not rendered yet for its size is rendered off the main
+ * thread, which took a third of a second there at a keyboard's size; its colors, top to bottom, stand in until
+ * it is ready. Only the newest size's image is taken, so a slow render for an older size is dropped.
  */
-class DeckDrawable(private val look: DeckLook, private val density: Float) : Drawable() {
+class DeckDrawable(
+    private val look: DeckLook,
+    private val density: Float,
+    private val inBackground: Boolean = false,
+) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var image: Bitmap? = null
+    /** The size an image is being rendered for off the main thread; null when none is awaited. */
+    private var awaited: Key? = null
+    private val standIn = Paint()
+
+    /** The image drawn now; null while it is being rendered (or before the first draw). */
+    @VisibleForTesting
+    internal val shown: Bitmap? get() = image
 
     override fun onBoundsChange(bounds: Rect) {
         image = null
@@ -30,12 +51,41 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
         val b = bounds
         if (b.isEmpty) return
         if (DeckTextures.isFlat(look)) { canvas.drawColor(look.top); return }
-        val bmp = image ?: bitmapFor(look, b.width(), b.height(), density).also { image = it }
+        val bmp = image ?: imageFor(Key(look, b.width(), b.height(), density))?.also { image = it }
+        if (bmp == null) {
+            standIn.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), look.top, look.bottom, Shader.TileMode.CLAMP)
+            canvas.drawRect(b, standIn)
+            return
+        }
         canvas.drawBitmap(bmp, b.left.toFloat(), b.top.toFloat(), paint)
     }
 
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    /** The image for [key]: rendered now, or kept; null while it is rendered off the main thread. */
+    private fun imageFor(key: Key): Bitmap? {
+        if (!inBackground) return bitmapFor(key)
+        cached(key)?.let { awaited = null; return it }
+        if (awaited != key) {
+            awaited = key
+            worker.execute {
+                val bmp = bitmapFor(key)
+                main.post { arrived(key, bmp) }
+            }
+            // A worker that ran it at once (the screenshot tests') kept it already.
+            cached(key)?.let { awaited = null; return it }
+        }
+        return null
+    }
+
+    /** An image rendered off the main thread: shown if its size is still the one awaited. */
+    private fun arrived(key: Key, bmp: Bitmap) {
+        if (key != awaited) return
+        awaited = null
+        image = bmp
+        invalidateSelf()
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; standIn.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; standIn.colorFilter = colorFilter }
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.OPAQUE
 
@@ -49,22 +99,39 @@ class DeckDrawable(private val look: DeckLook, private val density: Float) : Dra
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Bitmap>?) = size > KEEP
         }
 
-        /** How many deck images were rendered: a redraw of the same size must not render again. */
+        /** Renders the decks of [inBackground] drawables, one at a time. */
+        @VisibleForTesting
+        internal var worker: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "deck").apply { isDaemon = true } }
+        private val main by lazy { Handler(Looper.getMainLooper()) }
+
+        /** How many deck images were rendered and kept: a redraw of the same size must not render again. */
         @VisibleForTesting
         @Volatile
         var renders = 0
             private set
 
         @Synchronized
-        private fun bitmapFor(look: DeckLook, w: Int, h: Int, density: Float): Bitmap =
-            cache.getOrPut(Key(look, w, h, density)) {
-                renders++
-                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
-                look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
-                look.newYear?.let { newYearPictures(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
-                bmp
-            }
+        private fun cached(key: Key): Bitmap? = cache[key]
+
+        /** The kept image, or one rendered now; rendered outside the lock, so a render off the main thread blocks no other deck. */
+        private fun bitmapFor(key: Key): Bitmap = cached(key) ?: render(key).let { keep(key, it) }
+
+        @Synchronized
+        private fun keep(key: Key, bmp: Bitmap): Bitmap {
+            cache[key]?.let { return it }
+            renders++
+            cache[key] = bmp
+            return bmp
+        }
+
+        private fun render(key: Key): Bitmap {
+            val (look, w, h, density) = key
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
+            look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
+            look.newYear?.let { newYearPictures(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }
+            return bmp
+        }
 
         /**
          * A New Year skin's pictures on a deck of [w] x [h] px (#535): snowflakes scattered over it, and a fir
