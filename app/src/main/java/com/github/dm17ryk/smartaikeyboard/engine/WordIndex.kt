@@ -23,6 +23,16 @@ internal interface WordIndex {
  * later be written to a mapped file next to the words.
  *
  * When [words] has a word twice, the later id wins, as `HashMap.put` did.
+ *
+ * **A file format from #644 stage 1.** Once the table is written to a mapped file, these rules are
+ * part of that format, and changing any one of them means a new format version:
+ * - the slot count ([slotBits], from [MAX_LOAD]) and the id bits ([idBits]: the bit length of the
+ *   word count, at least 1);
+ * - [SLOT_MIX] and [TAG_MIX];
+ * - the hash is Java's [String.hashCode] over UTF-16 code units, the same on the JVM and on ART.
+ *
+ * The file must store the slot bits and the id bits (or a version that fixes them), and one byte
+ * order for the ints: little-endian, read through an `IntBuffer`.
  */
 internal class CompactWordIndex(private val words: Array<String>) : WordIndex {
 
@@ -31,7 +41,10 @@ internal class CompactWordIndex(private val words: Array<String>) : WordIndex {
 
     private val mask: Int = (1 shl bits) - 1
 
-    /** Low bits of a slot that hold the id + 1 (1..size). */
+    /**
+     * Low bits of a slot that hold the id + 1 (1..size): the bit length of the word count, at least 1.
+     * Part of the file format (class doc).
+     */
     private val idBits: Int = maxOf(1, Int.SIZE_BITS - Integer.numberOfLeadingZeros(words.size))
 
     private val idMask: Int = (1 shl idBits) - 1
@@ -85,17 +98,34 @@ internal class CompactWordIndex(private val words: Array<String>) : WordIndex {
     internal companion object {
         private const val EMPTY = 0
 
-        /** At most this share of the slots is used, so a probe stays short; always one slot is free. */
+        /**
+         * At most this share of the slots is used, so a probe stays short; always one slot is free.
+         * It sets the slot count ([slotBits]), which is part of the file format (class doc).
+         */
         const val MAX_LOAD = 0.3
 
-        /** 2^32 / golden ratio: spreads the hash's bits over the slot number (Fibonacci hashing). */
+        /** The most slot bits: 2^30 slots, the largest power of two an [IntArray] can hold. */
+        private const val MAX_SLOT_BITS = 30
+
+        /** The most words a table holds: [MAX_LOAD] of 2^[MAX_SLOT_BITS] slots, about 322 million. */
+        val MAX_WORDS: Int = ((1 shl MAX_SLOT_BITS) * MAX_LOAD).toInt()
+
+        /**
+         * 2^32 / golden ratio: spreads the hash's bits over the slot number (Fibonacci hashing).
+         * Part of the file format.
+         */
         private const val SLOT_MIX = -0x61c88647
 
-        /** Another odd multiplier (MurmurHash3's), for the tag, so it does not repeat the slot's bits. */
+        /**
+         * Another odd multiplier (MurmurHash3's), for the tag, so it does not repeat the slot's bits.
+         * Part of the file format.
+         */
         private const val TAG_MIX = -0x7a143595
 
         /** The fewest slots (a power of two, at least 2) that keep [n] words within [MAX_LOAD]. */
         fun slotBits(n: Int): Int {
+            // Past 2^30 slots, 1 shl bits would turn negative and the loop would never end.
+            require(n in 0..MAX_WORDS) { "a word index holds 0..$MAX_WORDS words, not $n" }
             var bits = 1
             while ((1 shl bits) * MAX_LOAD < n) bits++
             return bits

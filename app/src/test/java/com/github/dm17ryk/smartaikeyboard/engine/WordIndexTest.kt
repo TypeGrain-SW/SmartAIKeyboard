@@ -84,17 +84,31 @@ class WordIndexTest {
 
     @Test
     fun `a probe that runs past the last slot goes on at the first`() {
-        val family = pieces(3) // 8 words with one hash (and one tag), in a table of 32 slots
-        val sized = CompactWordIndex(family.toTypedArray())
+        // 8 words with one hash (and so one tag): 7 go in the list, a table of 32 slots; the 8th stays out.
+        val family = pieces(3)
+        val sized = CompactWordIndex(family.dropLast(1).toTypedArray())
         assertEquals(32, sized.capacity)
-        // Prefix the family until its shared hash starts at the last slot: the probe must wrap.
+        // Prefix the family until its shared hash starts at the last slot: the 7 fill slots 31, 0, ..., 5.
         val prefix = (0 until 100_000).asSequence().map { "p$it" }
             .first { p -> sized.homeSlot((p + family[0]).hashCode()) == sized.capacity - 1 }
-        val wrapped = family.map { prefix + it }.toTypedArray()
-        val index = CompactWordIndex(wrapped)
-        for ((id, w) in wrapped.withIndex()) assertEquals(w, id, index.idOf(w))
-        assertEquals(WordIndex.ABSENT, index.idOf(prefix + "AaAaAaAa"))
+        val all = family.map { prefix + it }
+        val inList = all.dropLast(1).toTypedArray()
+        val index = CompactWordIndex(inList)
+        assertEquals(sized.capacity, index.capacity)
+        for ((id, w) in inList.withIndex()) assertEquals(w, id, index.idOf(w))
+        // The 8th has the same hash and tag: its probe compares every word of the cluster, across the
+        // wrap, before it meets the empty slot 6.
+        assertEquals(all.last(), WordIndex.ABSENT, index.idOf(all.last()))
         assertEquals(WordIndex.ABSENT, index.idOf(prefix))
+    }
+
+    @Test
+    fun `the index refuses more words than its table can hold`() {
+        assertEquals(30, CompactWordIndex.slotBits(CompactWordIndex.MAX_WORDS))
+        for (n in listOf(CompactWordIndex.MAX_WORDS + 1, Int.MAX_VALUE, -1)) {
+            val refused = try { CompactWordIndex.slotBits(n); false } catch (_: IllegalArgumentException) { true }
+            assertTrue("$n words", refused)
+        }
     }
 
     @Test
@@ -133,16 +147,20 @@ class WordIndexTest {
      * The whole [Corrector.Result] (every suggestion with its score, cost and kind, the
      * auto-correction, why the word was kept) is the same with the old map and the new index, for
      * eval typos with the word before them and for rare words with and without a sentence start.
+     * Every run checks [TYPOS] typos and [RARE] rare words per language; with FOOTPRINT=1 (the
+     * measurement opt-in, [CorrectorFootprintTest]) it checks [FULL_TYPOS] and [FULL_RARE].
      */
     @Test
     fun `the corrector gives the same results with the old map and the new index`() {
+        val full = System.getenv("FOOTPRINT") == "1"
+        val typos = if (full) FULL_TYPOS else TYPOS
         for (lang in LANGUAGES) {
             val compact = TestData.lexicon(lang)
             val old = compact.withIndex(::HashMapIndex)
             val before = corrector(lang, old)
             val after = corrector(lang, compact)
-            val cases = evalCases(lang, TYPOS)
-            assertTrue("$lang: ${cases.size} typos", cases.size >= TYPOS / 2)
+            val cases = evalCases(lang, typos)
+            assertTrue("$lang: ${cases.size} typos", cases.size >= typos / 2)
             var corrected = 0
             for (c in cases) {
                 val a = before.correct(c.typed, c.previous)
@@ -151,7 +169,7 @@ class WordIndexTest {
                 if (a.autoCorrection != null) corrected++
             }
             assertTrue("$lang: no typo was corrected", corrected > 0)
-            for (w in heldout(lang, compact, RARE)) {
+            for (w in heldout(lang, compact, if (full) FULL_RARE else RARE)) {
                 assertEquals("$lang: $w", before.correct(w, BigramModel.START), after.correct(w, BigramModel.START))
                 assertEquals("$lang: $w", before.correct(w), after.correct(w))
             }
@@ -257,8 +275,10 @@ class WordIndexTest {
     private companion object {
         val LANGUAGES = listOf("ru", "en", "he")
         const val SEED = 644
-        const val TYPOS = 2000
-        const val RARE = 300
+        const val TYPOS = 500
+        const val RARE = 100
+        const val FULL_TYPOS = 2000
+        const val FULL_RARE = 300
         const val LOOKUP_TURNS = 40
         const val LOOKUP_REPEATS = 40
         const val CORRECT_TURNS = 8
