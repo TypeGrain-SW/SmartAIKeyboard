@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.BufferedReader
+import java.io.File
 import java.util.BitSet
 import kotlin.math.ln
 
@@ -10,55 +11,54 @@ import kotlin.math.ln
  * Input format: one `word<TAB>count` per line (lower-case words). Lines that do not parse are skipped.
  * The words after a [GENERATED_MARKER] line are generated: forms no corpus counted ([countedWords], #246).
  * Every node also keeps its [TOP_PER_NODE] most frequent words below it, for fast completions.
+ *
+ * Spike #644: the words, frequencies and trie sit behind a [LexiconStore], either on the Java heap
+ * ([HeapLexiconStore], as before) or in a memory-mapped file ([MappedLexiconStore], [map]).
  */
-class Lexicon private constructor(
-    private val words: Array<String>,
-    private val logProbs: DoubleArray,
-    internal val nodeChar: CharArray,
-    internal val firstChild: IntArray,
-    internal val nextSibling: IntArray,
-    internal val wordAt: IntArray,
-    private val top: IntArray,
+class Lexicon internal constructor(
+    internal val store: LexiconStore,
     /**
      * Words of the list left out when it was loaded ([load]'s exclude that the list really had): a
      * known misspelling the dictionary file has, not one only the table lists (#497).
      */
     val leftOut: Set<String>,
-    /** Ids of the words the list has after its [GENERATED_MARKER] line. */
-    private val generated: BitSet,
 ) {
-    private val index: Map<String, Int> = HashMap<String, Int>(words.size * 2).apply {
-        words.forEachIndexed { i, w -> put(w, i) }
+    val size: Int get() = store.size
+
+    fun word(id: Int): String = store.word(id)
+    fun words(): List<String> = object : AbstractList<String>() {
+        override val size: Int get() = store.size
+        override fun get(index: Int): String = store.word(index)
     }
 
-    val size: Int get() = words.size
-
-    fun word(id: Int): String = words[id]
-    fun words(): List<String> = words.asList()
-
     /**
-     * The words a corpus counted: all but the [generated] ones. Forms made from a morphology
+     * The words a corpus counted: all but the generated ones. Forms made from a morphology
      * dictionary (tools/dict_paradigms, #246) are words to know and to correct to, but the letter
      * model learns from these only ([Languages.charModel]).
      */
     fun countedWords(): List<String> =
-        if (generated.isEmpty) words() else words.filterIndexed { id, _ -> !generated[id] }
+        if (!store.hasGenerated) words() else (0 until size).filter { !store.isGenerated(it) }.map(store::word)
 
-    fun logProb(id: Int): Double = logProbs[id]
+    fun logProb(id: Int): Double = store.logProb(id)
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
-    fun logProb(word: String): Double? = index[word]?.let { logProbs[it] }
+    fun logProb(word: String): Double? = store.idOf(word).let { if (it < 0) null else store.logProb(it) }
 
-    fun contains(word: String): Boolean = index.containsKey(word)
+    fun contains(word: String): Boolean = store.idOf(word) >= 0
 
     /** Rank of a word by frequency, 0 = most frequent; null when unknown. */
-    fun rank(word: String): Int? = index[word]
+    fun rank(word: String): Int? = store.idOf(word).let { if (it < 0) null else it }
+
+    internal fun nodeChar(node: Int): Char = store.nodeChar(node)
+    internal fun firstChild(node: Int): Int = store.firstChild(node)
+    internal fun nextSibling(node: Int): Int = store.nextSibling(node)
+    internal fun wordAt(node: Int): Int = store.wordAt(node)
 
     /** Most frequent words that start at trie [node] (including the node's own word). */
     internal fun topWords(node: Int): List<Int> {
         val out = ArrayList<Int>(TOP_PER_NODE)
         for (k in 0 until TOP_PER_NODE) {
-            val id = top[node * TOP_PER_NODE + k]
+            val id = store.top(node, k)
             if (id < 0) break
             out.add(id)
         }
@@ -69,8 +69,8 @@ class Lexicon private constructor(
     internal fun nodeFor(prefix: String): Int? {
         var node = ROOT
         for (ch in prefix) {
-            var c = firstChild[node]
-            while (c >= 0 && nodeChar[c] != ch) c = nextSibling[c]
+            var c = store.firstChild(node)
+            while (c >= 0 && store.nodeChar(c) != ch) c = store.nextSibling(c)
             if (c < 0) return null
             node = c
         }
@@ -87,8 +87,25 @@ class Lexicon private constructor(
          */
         const val GENERATED_MARKER = "#generated"
 
+        /** Spike #644: called with each build phase's name and its nanoseconds, when set. */
+        @Volatile internal var phaseTimer: ((String, Long) -> Unit)? = null
+
+        internal inline fun <T> timed(phase: String, block: () -> T): T {
+            val timer = phaseTimer ?: return block()
+            val t0 = System.nanoTime()
+            val r = block()
+            timer(phase, System.nanoTime() - t0)
+            return r
+        }
+
         /** [exclude]: words left out (lower case), such as known misspellings ([Misspellings]). */
         fun load(reader: BufferedReader, exclude: Set<String> = emptySet()): Lexicon {
+            val (counts, leftOut, counted) = timed("lexicon.parse") { parse(reader, exclude) }
+            return build(counts, leftOut, counted)
+        }
+
+        /** The counts of a word list, the words of [exclude] it had, and how many words a corpus counted. */
+        internal fun parse(reader: BufferedReader, exclude: Set<String>): Triple<LinkedHashMap<String, Long>, Set<String>, Int> {
             val counts = LinkedHashMap<String, Long>()
             val leftOut = HashSet<String>()
             // Words first met after the marker come after every counted word in [counts].
@@ -102,13 +119,13 @@ class Lexicon private constructor(
                 if (word.isEmpty() || count <= 0) return@forEachLine
                 if (word in exclude) leftOut += word else counts[word] = (counts[word] ?: 0L) + count
             }
-            return build(counts, leftOut, if (counted < 0) counts.size else counted)
+            return Triple(counts, leftOut, if (counted < 0) counts.size else counted)
         }
 
         /** [counted]: the first [counted] words of [counts] (in its order) a corpus counted, the rest are generated. */
         fun build(counts: Map<String, Long>, leftOut: Set<String> = emptySet(), counted: Int = counts.size): Lexicon {
             // Ids are frequency ranks: id 0 is the most frequent word.
-            val byFreq = counts.entries.withIndex().sortedByDescending { it.value.value }
+            val byFreq = timed("lexicon.sort") { counts.entries.withIndex().sortedByDescending { it.value.value } }
             val words = Array(byFreq.size) { byFreq[it].value.key }
             // Shares of the counted words: generated forms stand for uses the corpus had below its
             // cut, which it never counted either, so they take nothing from the words it did count
@@ -125,6 +142,12 @@ class Lexicon private constructor(
             for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
             for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
             return TrieBuilder(words, logProbs, leftOut, generated).build()
+        }
+
+        /** Spike #644: a lexicon read from a file [MappedLexiconStore.write] made, mapped, not loaded. */
+        fun map(file: File): Lexicon {
+            val store = MappedLexiconStore.open(file)
+            return Lexicon(store, store.leftOut())
         }
     }
 
@@ -152,31 +175,38 @@ class Lexicon private constructor(
         }
 
         fun build(): Lexicon {
-            newNode('\u0000') // root
-            val order = words.indices.sortedBy { words[it] }
-            val path = IntArray((words.maxOfOrNull { it.length } ?: 0) + 1)
-            var prev = ""
-            for (id in order) {
-                val w = words[id]
-                val common = w.commonPrefixWith(prev).length
-                var node = path[common]
-                for (i in common until w.length) {
-                    val child = newNode(w[i])
-                    // Words are sorted, so a new child is always the greatest sibling: append it.
-                    if (last[node] < 0) first[node] = child else next[last[node]] = child
-                    last[node] = child
-                    node = child
-                    path[i + 1] = child
+            timed("lexicon.trie") {
+                newNode('\u0000') // root
+                val order = words.indices.sortedBy { words[it] }
+                val path = IntArray((words.maxOfOrNull { it.length } ?: 0) + 1)
+                var prev = ""
+                for (id in order) {
+                    val w = words[id]
+                    val common = w.commonPrefixWith(prev).length
+                    var node = path[common]
+                    for (i in common until w.length) {
+                        val child = newNode(w[i])
+                        // Words are sorted, so a new child is always the greatest sibling: append it.
+                        if (last[node] < 0) first[node] = child else next[last[node]] = child
+                        last[node] = child
+                        node = child
+                        path[i + 1] = child
+                    }
+                    wordIds[node] = id
+                    prev = w
                 }
-                wordIds[node] = id
-                prev = w
+            }
+            val top = timed("lexicon.top") { computeTop() }
+            val index = timed("lexicon.index") {
+                HashMap<String, Int>(words.size * 2).apply { words.forEachIndexed { i, w -> put(w, i) } }
             }
             return Lexicon(
-                words, logProbs,
-                chars.copyOf(size), first.copyOf(size), next.copyOf(size), wordIds.copyOf(size),
-                computeTop(),
+                HeapLexiconStore(
+                    words, logProbs,
+                    chars.copyOf(size), first.copyOf(size), next.copyOf(size), wordIds.copyOf(size),
+                    top, index, generated,
+                ),
                 leftOut,
-                generated,
             )
         }
 
@@ -202,4 +232,48 @@ class Lexicon private constructor(
             return top
         }
     }
+}
+
+/** Spike #644: where a [Lexicon] keeps its words, frequencies and trie. */
+internal interface LexiconStore {
+    val size: Int
+    val nodeCount: Int
+    val hasGenerated: Boolean
+    fun word(id: Int): String
+    fun logProb(id: Int): Double
+    /** Id of [word], -1 when the list lacks it. */
+    fun idOf(word: String): Int
+    fun isGenerated(id: Int): Boolean
+    fun nodeChar(node: Int): Char
+    fun firstChild(node: Int): Int
+    fun nextSibling(node: Int): Int
+    fun wordAt(node: Int): Int
+    /** The [k]-th most frequent word at or below [node], -1 past the last. */
+    fun top(node: Int, k: Int): Int
+}
+
+/** The lexicon on the Java heap, as before #644: arrays, and a HashMap from each word to its id. */
+internal class HeapLexiconStore(
+    internal val words: Array<String>,
+    internal val logProbs: DoubleArray,
+    internal val nodeChars: CharArray,
+    internal val firstChildren: IntArray,
+    internal val nextSiblings: IntArray,
+    internal val wordAtNode: IntArray,
+    internal val tops: IntArray,
+    internal val index: HashMap<String, Int>,
+    internal val generated: BitSet,
+) : LexiconStore {
+    override val size: Int get() = words.size
+    override val nodeCount: Int get() = nodeChars.size
+    override val hasGenerated: Boolean get() = !generated.isEmpty
+    override fun word(id: Int): String = words[id]
+    override fun logProb(id: Int): Double = logProbs[id]
+    override fun idOf(word: String): Int = index[word] ?: -1
+    override fun isGenerated(id: Int): Boolean = generated[id]
+    override fun nodeChar(node: Int): Char = nodeChars[node]
+    override fun firstChild(node: Int): Int = firstChildren[node]
+    override fun nextSibling(node: Int): Int = nextSiblings[node]
+    override fun wordAt(node: Int): Int = wordAtNode[node]
+    override fun top(node: Int, k: Int): Int = tops[node * Lexicon.TOP_PER_NODE + k]
 }

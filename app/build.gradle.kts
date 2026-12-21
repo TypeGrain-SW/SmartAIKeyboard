@@ -367,6 +367,8 @@ tasks.withType<Test>().configureEach {
         // 100 test classes so Robolectric's per-class state does not pile up in one heap.
         maxHeapSize = "2g"
         forkEvery = 100
+        // Spike #644: the heap walker (Spike644HeapSize) reads the JDK collections' own fields.
+        jvmArgs(listOf("java.lang", "java.util", "java.util.concurrent", "java.util.concurrent.atomic", "java.util.concurrent.locks").map { "--add-opens=java.base/$it=ALL-UNNAMED" })
     }
 }
 // The bundled language manifests (assets/langpacks, #476) are read through the class loader, which on a
@@ -417,6 +419,8 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit.jvm)
+    // Spike #644 only: SQLite on the JVM, to compare word-pair lookups with the mapped file.
+    testImplementation("org.xerial:sqlite-jdbc:3.47.1.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

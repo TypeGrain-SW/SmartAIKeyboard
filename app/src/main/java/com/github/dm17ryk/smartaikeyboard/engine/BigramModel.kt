@@ -16,11 +16,19 @@ import kotlin.math.ln
  */
 class BigramModel private constructor(
     private val lexicon: Lexicon,
-    private val pairs: LongIntMap,
-    private val followerTotal: IntArray,
-    private val followerTypes: IntArray,
+    internal val pairs: LongIntMap,
+    internal val followerTotal: IntArray,
+    internal val followerTypes: IntArray,
 ) {
     private val startId get() = lexicon.size
+
+    /** Spike #644: called with the key of every pair count the corrector reads, when set. */
+    @Volatile internal var onPairLookup: ((Long) -> Unit)? = null
+
+    private fun count(key: Long): Int {
+        onPairLookup?.invoke(key)
+        return pairs[key]
+    }
 
     /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
     private val endings = Endings.build(lexicon, pairs, followerTotal)
@@ -33,7 +41,7 @@ class BigramModel private constructor(
         val total = followerTotal[contextId]
         if (total == 0) return lexicon.logProb(id)
         val types = followerTypes[contextId]
-        val count = pairs[key(contextId, id)]
+        val count = count(key(contextId, id))
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 
@@ -49,7 +57,7 @@ class BigramModel private constructor(
         val total = followerTotal[contextId]
         if (total == 0) return unseen
         val types = followerTypes[contextId]
-        val count = pairs[key(contextId, id)]
+        val count = count(key(contextId, id))
         return ln((count + types * exp(unseen)) / (total + types))
     }
 
@@ -57,7 +65,7 @@ class BigramModel private constructor(
     fun endingLogRatio(contextId: Int, word: String): Double = endings.logRatio(contextId, word)
 
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
-    fun hasPair(contextId: Int, id: Int): Boolean = pairs[key(contextId, id)] > 0
+    fun hasPair(contextId: Int, id: Int): Boolean = count(key(contextId, id)) > 0
 
     /**
      * The pairs of two words ([START] left out) that make up at least [minShare] of the count of
@@ -84,7 +92,7 @@ class BigramModel private constructor(
         val total = followerTotal[contextId]
         if (total == 0) return lexicon.logProb(id)
         val types = followerTypes[contextId]
-        val count = maxOf(0.0, pairs[key(contextId, id)] - share * total)
+        val count = maxOf(0.0, count(key(contextId, id)) - share * total)
         return ln((count + types * exp(lexicon.logProb(id))) / (total + types))
     }
 

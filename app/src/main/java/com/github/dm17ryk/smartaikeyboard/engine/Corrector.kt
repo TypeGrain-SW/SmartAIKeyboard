@@ -2934,8 +2934,8 @@ class Corrector(
     private fun oneEditWords(s: String, dict: Lexicon = lexicon): Set<Int> {
         val out = HashSet<Int>()
         fun childOf(node: Int, ch: Char): Int {
-            var c = dict.firstChild[node]
-            while (c >= 0 && dict.nodeChar[c] != ch) c = dict.nextSibling[c]
+            var c = dict.firstChild(node)
+            while (c >= 0 && dict.nodeChar(c) != ch) c = dict.nextSibling(c)
             return c
         }
         // The rest of [s] from [pos] on, as typed.
@@ -2945,7 +2945,7 @@ class Corrector(
                 n = childOf(n, s[k])
                 if (n < 0) return
             }
-            if (dict.wordAt[n] >= 0) out += dict.wordAt[n]
+            if (dict.wordAt(n) >= 0) out += dict.wordAt(n)
         }
         // Up to [pos] as typed; the edit is still to come.
         fun walk(node: Int, pos: Int) {
@@ -2954,13 +2954,13 @@ class Corrector(
                 val a = childOf(node, s[pos + 1])
                 if (a >= 0) childOf(a, s[pos]).takeIf { it >= 0 }?.let { exact(it, pos + 2) }
             }
-            var child = dict.firstChild[node]
+            var child = dict.firstChild(node)
             while (child >= 0) {
                 exact(child, pos) // a letter left out
                 if (pos < s.length) {
-                    if (dict.nodeChar[child] == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
+                    if (dict.nodeChar(child) == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
                 }
-                child = dict.nextSibling[child]
+                child = dict.nextSibling(child)
             }
         }
         walk(Lexicon.ROOT, 0)
@@ -3272,30 +3272,30 @@ class Corrector(
         fun run() {
             val root = row(0)
             for (j in 0..t.length) root[j] = if (j == 0) 0.0 else root[j - 1] + extra[j]
-            var child = lexicon.firstChild[Lexicon.ROOT]
+            var child = lexicon.firstChild(Lexicon.ROOT)
             while (child >= 0) {
                 visit(child, 1, null)
-                child = lexicon.nextSibling[child]
+                child = lexicon.nextSibling(child)
             }
         }
 
         private fun visit(node: Int, depth: Int, parent: Char?) {
             if (depth > t.length + MAX_EXTRA_DEPTH) return
-            val c = lexicon.nodeChar[node]
+            val c = lexicon.nodeChar(node)
             val cur = row(depth)
             fillRow(cur, row(depth - 1), if (depth >= 2) row(depth - 2) else null, c, parent, typing, extra)
             val cost = cur[t.length]
-            val wordId = lexicon.wordAt[node]
+            val wordId = lexicon.wordAt(node)
             if (wordId >= 0 && cost <= maxCost) keepMin(corrections, wordId, cost)
             if (depth == t.length && cost <= completionMaxCost) {
                 lexicon.topWords(node).forEach { keepMin(completions, it, cost) }
             }
             // Keep descending while a transposition from this row could still fit the budget.
             if (cur.min() > maxCost && row(depth - 1).min() + TRANSPOSE_COST > maxCost) return
-            var child = lexicon.firstChild[node]
+            var child = lexicon.firstChild(node)
             while (child >= 0) {
                 visit(child, depth + 1, c)
-                child = lexicon.nextSibling[child]
+                child = lexicon.nextSibling(child)
             }
         }
 
