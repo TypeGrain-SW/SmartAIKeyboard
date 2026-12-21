@@ -142,10 +142,10 @@ built-in one:
 | Pastel and Soap bubbles, the sweet skins, Hologram HUD, Teal jelly, Bio-membrane, Aqua gel | Bubble pop |
 | Laser | Pixel |
 | Honeycomb light and dark, Crystal shards | Wooden block |
-| Carved stone, Pearl and caramel, Mother-of-pearl | Stone |
-| Perfume glass, Navy baroque, Red and gold baubles, Night baubles (#535) | Gold |
+| Carved stone, Pearl and caramel, Mother-of-pearl, Red brick, Jerusalem stone, Megalith (#516) | Stone |
+| Perfume glass, Navy baroque, Red and gold baubles, Night baubles (#535), Forged copper, Verdigris, Bronze, Brass (#516) | Gold |
 | Ivory on emerald | Mahjong tiles |
-| Silver and blue baubles (#535), Watch dial | Steel |
+| Silver and blue baubles (#535), Watch dial, Forged steel (#516) | Steel |
 | Blueprint, Calligraphy, Parchment, Eyeshadow palette, Quilted leather, the three snowy New Year skins (#535) | Soft tap |
 | Piggy (#528, still to come) | Piggy |
 | Paws and backsides (#528, still to come) | Real toots |
