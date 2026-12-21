@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.RectF
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -18,8 +19,11 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,9 +41,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * A worn skin draws its own keys (#623). Glowing spectrum letters and accent Shift and Delete change nothing on
- * it; realistic mechanical keycaps only put the skin's own cap, with all its effects, on a 3D body. The options
- * come back with no skin or a plain theme, and the saved choices stay.
+ * A worn skin keeps the user's key options in its own colours (#623): glowing letters glow in its colours and
+ * accent Shift and Delete take its accent, never the app's; realistic mechanical keycaps scale the skin's whole
+ * cap onto their smaller top. The options stay saved and draw as before with no skin or a plain theme.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
@@ -58,18 +62,62 @@ class SkinOwnKeysTest {
     private fun KeyboardStyle.withKeyOptions() = withAccents().copy(mechanical = true)
 
     @Test
-    fun `every skin draws the same with glowing letters and accent keys on as off`() {
-        for (skin in Skins.ALL) {
-            val worn = plain.withSkin(skin)
+    fun `glowing letters and accent keys draw under a skin`() {
+        for (id in listOf("space_mission", "laser", "navy_baroque")) {
+            val worn = plain.withSkin(Skins.byId(id)!!)
             val options = worn.withAccents()
-            assertTrue(skin.id, options.skinWorn)
-            assertEquals("${skin.id}: the keys drawn", worn.keysDrawn(), options.keysDrawn())
-            assertTrue("${skin.id}: the keyboard drawn", render(worn).sameAs(render(options)))
+            assertTrue(id, options.skinWorn)
+            assertTrue("$id: the options are drawn", options.keysDrawn().run { glowLegends && accentKeys })
+            assertFalse("$id: the keyboard changes", render(worn).sameAs(render(options)))
         }
     }
 
     @Test
-    fun `every skin keeps its own cap on a mechanical keycap`() {
+    fun `accent Shift and Delete take the skin's own accent`() {
+        for (skin in Skins.ALL) {
+            val style = plain.withSkin(skin).withAccents()
+            val accent = style.accentKeyPalette
+            val enter = skin.theme.paletteFor(KeyRole.ENTER, skin.theme.accent)
+            val letter = skin.theme.letter
+            if (SkinKeyOptions.distance(enter.top, letter.top) >= SkinKeyOptions.MIN_ACCENT_DE) {
+                assertEquals("${skin.id}: its Enter's colours", enter, accent)
+            } else {
+                // No accent of its own: the letters' two colours swapped.
+                assertEquals("${skin.id}: the letters' legend as the face", letter.legend, accent.top)
+                assertEquals("${skin.id}: the letters' face as the legend", letter.top, accent.legend)
+            }
+        }
+        // A skin's accent, not the app's: Laser's Enter is its letters' dark red, so Shift is its legends' red.
+        val laser = Skins.byId("laser")!!
+        assertEquals(laser.theme.letter.legend, plain.withSkin(laser).accentKeyPalette.top)
+        assertSame("no skin: the theme's accent", plain.theme.accent, plain.copy(accentKeys = true).accentKeyPalette)
+    }
+
+    @Test
+    fun `every skin's accent keys keep their legends readable`() {
+        val low = mutableListOf<String>()
+        for (skin in Skins.ALL) {
+            val style = plain.withSkin(skin).withAccents()
+            val accent = style.accentKeyPalette
+            val ratio = ThemeColors.contrast(style.functionLegend(accent), accent.top)
+            if (ratio < MIN_CONTRAST) low += "${skin.id}: %.2f".format(ratio)
+        }
+        assertTrue(low.joinToString("\n"), low.isEmpty())
+    }
+
+    @Test
+    fun `glowing letters under a skin glow in its own colours`() {
+        val red = 0xFFFF7869.toInt()
+        val plainGlow = SkinKeyOptions.legendGlow(null, red)
+        assertEquals("a skin without a glow: its legend's colour", red and 0xFFFFFF, plainGlow.color and 0xFFFFFF)
+        val own = Skins.byId("laser")!!.effects.legendGlow!!
+        val laserGlow = SkinKeyOptions.legendGlow(own, red)
+        assertEquals("its own glow's colour", own.color, laserGlow.color)
+        assertTrue("at least as wide as the option's", laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
+    }
+
+    @Test
+    fun `every skin's whole face is scaled onto a mechanical keycap's top`() {
         val failures = mutableListOf<String>()
         for (skin in Skins.ALL) {
             val flatStyle = plain.withSkin(skin)
@@ -91,6 +139,52 @@ class SkinOwnKeysTest {
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun `a skin's rim and picture reach the mechanical top's edge, nothing cut off`() {
+        // Navy baroque's gold rim, Watch dial's bezel round its circle, a honeycomb's hexagon and Space mission's
+        // frame lie along the face's outline: scaled, every pixel of the flat face is on the mechanical top, up to
+        // its edge. (A clear face, a crystal's, shows what is under it, so it has no pixels of its own to compare.)
+        val failures = mutableListOf<String>()
+        for (id in listOf("navy_baroque", "watch_dial", "honey_dark", "space_mission")) {
+            val flatStyle = plain.withSkin(Skins.byId(id)!!)
+            val mechStyle = flatStyle.copy(mechanical = true)
+            val palette = mechStyle.keysDrawn().theme.letter
+            val flat = flatStyle.keycap(palette, density, KeyRole.LETTER, SEED)
+            val mech = mechStyle.keycap(palette, density, KeyRole.LETTER, SEED)
+            val mechFace = RectF().also { mech.holdPressed(0f, KEY_W, KEY_H, it) }
+            val flatFace = RectF().also { flat.holdPressed(0f, KEY_W, KEY_H, it) }
+            val (dark, light) = CARDS.map { (_, card) -> drawFace(flat, KEY_W, KEY_H, flatFace, card, onto = mechFace) }
+            // The face's own pixels: the same on either card (outside its outline the deck shows).
+            val top = drawFace(mech, KEY_W, KEY_H, mechFace, CARDS[0].second)
+            var face = 0
+            var off = 0
+            // Inside the top's box, less its outermost pixel, where the outline's edge blends into the walls.
+            val x1 = MARGIN + mechFace.width().toInt() - 1
+            val y1 = MARGIN + mechFace.height().toInt() - 1
+            for (y in MARGIN + 1 until y1) for (x in MARGIN + 1 until x1) {
+                if (channelDiff(dark.getPixel(x, y), light.getPixel(x, y)) > 0) continue
+                face++
+                if (channelDiff(dark.getPixel(x, y), top.getPixel(x, y)) > FAR) off++
+            }
+            if (face == 0 || off > face * FAR_SHARE) failures += "$id: $off of $face face pixels not on the top"
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun `the corner slider rounds a skinned mechanical top as the flat key`() {
+        val tops = listOf(10, 90).map { pct ->
+            val flatStyle = plain.withSkin(Skins.byId("space_mission")!!).copy(cornerPct = pct)
+            val mechStyle = flatStyle.copy(mechanical = true)
+            val palette = mechStyle.keysDrawn().theme.letter
+            val flat = flatStyle.keycap(palette, density, KeyRole.LETTER, SEED)
+            val mech = mechStyle.keycap(palette, density, KeyRole.LETTER, SEED)
+            assertEquals("corner $pct%", null, faceMismatch("corner $pct%", flat, mech, 0f, inner = EDGE))
+            whole(mech)
+        }
+        assertFalse("the slider changes the mechanical top", tops[0].sameAs(tops[1]))
     }
 
     @Test
@@ -143,38 +237,35 @@ class SkinOwnKeysTest {
         val keyboard = DynamicKeyboardView(activity) { }
         keyboard.style = saved
         assertTrue("drawn on a mechanical body", keyboard.style.mechanical)
-        assertFalse("drawn without the accents", keyboard.style.glowLegends || keyboard.style.accentKeys)
-        // The keyboard need not be built again when only an accent option changes under the skin.
-        assertTrue(saved.copy(glowLegends = false).drawnAs(keyboard.style))
-        assertFalse("the mechanical switch still changes the keys", saved.copy(mechanical = false).drawnAs(keyboard.style))
+        assertTrue("drawn with the accents, in the skin's colours", keyboard.style.glowLegends && keyboard.style.accentKeys)
+        assertFalse("the glow switch changes the keys", saved.copy(glowLegends = false).drawnAs(keyboard.style))
+        assertFalse("the mechanical switch changes the keys", saved.copy(mechanical = false).drawnAs(keyboard.style))
         val unskinned = saved.withTheme(Themes.GRAPHITE)
         assertTrue("back with a plain theme", unskinned.keysDrawn().run { mechanical && glowLegends && accentKeys })
     }
 
     /**
-     * [mech]'s face held [press] of the way down is [flat]'s, only moved onto the mechanical body: a flat key sized so its face is as
-     * large as the mechanical one's is drawn, the two faces laid one on the other, and the middle of the face
-     * (its edge is where the lit lip and outline meet the walls) compared pixel by pixel. Null when they match.
+     * [mech]'s face held [press] of the way down is [flat]'s whole face, scaled onto the smaller mechanical top: the
+     * flat key of the same size is drawn with its face (held as far down) mapped onto the mechanical face, and the
+     * two compared pixel by pixel, all but [inner] of the face's size round its edge (where the lit lip and the
+     * outline meet the walls). Null when they match.
      */
-    private fun faceMismatch(what: String, flat: KeycapDrawable, mech: KeycapDrawable, press: Float): String? {
+    private fun faceMismatch(what: String, flat: KeycapDrawable, mech: KeycapDrawable, press: Float, inner: Float = INNER): String? {
         val mechFace = RectF().also { mech.holdPressed(press, KEY_W, KEY_H, it) }
-        // A flat face keeps its size as it sinks, so the flat key is sized at rest to the mechanical face now.
-        val (w, h) = flatSizeFor(flat, mechFace)
-        val flatFace = RectF().also { flat.holdPressed(press, w, h, it) }
-        assertEquals("$what: face width", mechFace.width(), flatFace.width(), 1f)
-        assertEquals("$what: face height", mechFace.height(), flatFace.height(), 1f)
+        val flatFace = RectF().also { flat.holdPressed(press, KEY_W, KEY_H, it) }
         // On a dark deck and a light one: what shows through a clear face (a shadow under it) shows on either.
         return CARDS.firstNotNullOfOrNull { (deck, card) ->
-            compareFaces("$what on a $deck deck", drawFace(mech, KEY_W, KEY_H, mechFace, card), drawFace(flat, w, h, flatFace, card), mechFace)
+            val scaled = drawFace(flat, KEY_W, KEY_H, flatFace, card, onto = mechFace)
+            compareFaces("$what on a $deck deck", drawFace(mech, KEY_W, KEY_H, mechFace, card), scaled, mechFace, inner)
         }
     }
 
-    /** Compares the middle of the faces in [a] and [b] (see [faceMismatch]); null when they match. */
-    private fun compareFaces(what: String, a: Bitmap, b: Bitmap, mechFace: RectF): String? {
-        val x0 = MARGIN + (mechFace.width() * INNER).toInt()
-        val y0 = MARGIN + (mechFace.height() * INNER).toInt()
-        val x1 = MARGIN + (mechFace.width() * (1 - INNER)).toInt()
-        val y1 = MARGIN + (mechFace.height() * (1 - INNER)).toInt()
+    /** Compares the faces in [a] and [b] but [inner] of their size round the edge (see [faceMismatch]); null when they match. */
+    private fun compareFaces(what: String, a: Bitmap, b: Bitmap, mechFace: RectF, inner: Float): String? {
+        val x0 = MARGIN + (mechFace.width() * inner).toInt()
+        val y0 = MARGIN + (mechFace.height() * inner).toInt()
+        val x1 = MARGIN + (mechFace.width() * (1 - inner)).toInt()
+        val y1 = MARGIN + (mechFace.height() * (1 - inner)).toInt()
         var off = 0
         var total = 0L
         var n = 0
@@ -189,29 +280,16 @@ class SkinOwnKeysTest {
         return if (bad) "$what: mean difference $mean, $off of $n pixels far off" else null
     }
 
-    /** The bounds of [flat] whose face at rest has [target]'s size, to about a pixel. */
-    private fun flatSizeFor(flat: KeycapDrawable, target: RectF): Pair<Int, Int> {
-        var w = target.width().roundToInt() + 4
-        var h = target.height().roundToInt() + 4
-        val f = RectF()
-        repeat(6) {
-            flat.restingFaceIn(w, h, f)
-            val fw = f.width(); val fh = f.height()
-            flat.restingFaceIn(w + STEP, h + STEP, f)
-            val sw = max((f.width() - fw) / STEP, 0.1f)
-            val sh = max((f.height() - fh) / STEP, 0.1f)
-            w += ((target.width() - fw) / sw).roundToInt()
-            h += ((target.height() - fh) / sh).roundToInt()
-        }
-        return w to h
-    }
-
-    /** [cap] at rest in [w] x [h] px, its [face] moved to [MARGIN], [MARGIN] of a card in [card]. */
-    private fun drawFace(cap: KeycapDrawable, w: Int, h: Int, face: RectF, card: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(ceil(face.width()).toInt() + 2 * MARGIN, ceil(face.height()).toInt() + 2 * MARGIN, Bitmap.Config.ARGB_8888)
+    /**
+     * [cap] in [w] x [h] px, its [face] moved to [MARGIN], [MARGIN] of a card in [card]; scaled [onto] another face's
+     * size first when given (the flat key's face as a mechanical top shows it).
+     */
+    private fun drawFace(cap: KeycapDrawable, w: Int, h: Int, face: RectF, card: Int, onto: RectF = face): Bitmap {
+        val bitmap = Bitmap.createBitmap(ceil(onto.width()).toInt() + 2 * MARGIN, ceil(onto.height()).toInt() + 2 * MARGIN, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(card)
-        canvas.translate(MARGIN - face.left, MARGIN - face.top)
+        val at = RectF(onto).apply { offsetTo(MARGIN.toFloat(), MARGIN.toFloat()) }
+        canvas.concat(Matrix().apply { setRectToRect(face, at, Matrix.ScaleToFit.FILL) })
         cap.setBounds(0, 0, w, h)
         cap.draw(canvas)
         return bitmap
@@ -240,7 +318,10 @@ class SkinOwnKeysTest {
         const val KEY_H = 150
         const val SEED = 7
         const val MARGIN = 4
-        const val STEP = 20
+        /** The share of the face's size left out round its edge when the rim along it is compared too: about 2 px. */
+        const val EDGE = 0.03f
+        /** The contrast every legend keeps on its key (WCAG AA). */
+        const val MIN_CONTRAST = 4.5
         /** The decks the faces are compared on: a dark one and a light one (Aqua gel's clear faces on its pale water). */
         val CARDS = listOf("dark" to Color.rgb(0x20, 0x20, 0x20), "light" to Color.rgb(0xD8, 0xEE, 0xF2))
         /** The share of the face's size left out round its edge. */

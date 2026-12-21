@@ -613,8 +613,6 @@
     <string name="skins_note">A skin sets the colors, key shape, decorations, background and letters at once. You can change any of them after.</string>
     <string name="skins_decor">Key decorations</string>
     <string name="skins_deck">Skin background</string>
-    <!-- Under the accent switches (Shift and Delete in the accent color, glowing letters) while a skin is on (#623). -->
-    <string name="skin_own_keys_note">No effect while a skin is on: the skin draws its own keys.</string>
     <string name="skin_space_mission">Space mission</string>
     <string name="skin_hazard_lab">Hazard lab</string>
     <string name="skin_industrial">Industrial</string>

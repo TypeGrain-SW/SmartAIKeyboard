@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -308,6 +309,14 @@ class KeycapDrawable(
      */
     private val sculpt: SculptRow? = look?.sculpt?.takeIf { !morph && !shape.rimmed && !mechanical }
 
+    /** The row profile the flat keycap would have (#494): where a mechanical one lays out its skin's face ([flatFaceAtRest]). */
+    private val flatSculpt: SculptRow? = look?.sculpt?.takeIf { !morph && !shape.rimmed }
+
+    /** A mechanical keycap's skin face as the flat key lays it out, its own top, and the scale from one to the other (#623). */
+    private val skinFace = RectF()
+    private val topFace = RectF()
+    private val toTop = Matrix()
+
     private val depth get() = sculpt?.let { it.lip * capBox().height() } ?: (depthDp * density)
     private val inset get() = sculpt?.let { it.side * capBox().height() } ?: (shape.insetDp * density)
     /** The room between the top of the key and its face at rest. */
@@ -428,10 +437,20 @@ class KeycapDrawable(
     /**
      * The top of the cap in [face], pressed [p] of the way: its fill, the shape's shading, a skin's cap
      * effects and decorations (#494), the neighbours' light, a lit edge in [lipColor] (unless the skin draws
-     * its own), a New Year skin's snow (#535), the key light and the LED. The plain keycap and the top of a
-     * mechanical one (#623) both draw their face here.
+     * its own), a New Year skin's snow and picture (#535), the key light and the LED. The plain keycap and the
+     * top of a mechanical one draw their face here; a skin's face on a mechanical one is [drawScaledSkinFace].
      */
     private fun drawCapFace(canvas: Canvas, p: Float, lipColor: Int) {
+        drawCapPicture(canvas, p, lipColor, legendsOn = null)
+        drawCapLights(canvas)
+    }
+
+    /**
+     * The cap's own drawing in [face] (see [drawCapFace]): its fill, shading, a skin's effects and plate, the
+     * neighbours' light, the lit edge and a New Year skin's snow and picture. The legends the snow keeps under
+     * are on [legendsOn] when the face is drawn scaled onto it (#623), else on the face.
+     */
+    private fun drawCapPicture(canvas: Canvas, p: Float, lipColor: Int, legendsOn: RectF?) {
         val r = radius(face)
         val skin = skinCap
         skin?.drawUnder(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio))
@@ -452,11 +471,32 @@ class KeycapDrawable(
         newYear?.let { ny ->
             legendSpace.clear()
             newYearLegends?.invoke(legendSpace)
-            ny.draw(canvas, face, cornerRatio, legendSpace, newYearSeed?.invoke() ?: 0, showsPicture)
+            val legends = if (legendsOn == null) legendSpace else onFace(legendSpace, legendsOn)
+            ny.draw(canvas, face, cornerRatio, legends, newYearSeed?.invoke() ?: 0, showsPicture)
         }
+    }
+
+    /** [on]'s legends, on the top [top], moved to where they are on the [face] laid out for it ([drawScaledSkinFace]). */
+    private fun onFace(on: NewYearLegends, top: RectF): NewYearLegends {
+        val sx = face.width() / top.width()
+        val sy = face.height() / top.height()
+        fun x(v: Float) = face.left + (v - top.left) * sx
+        fun y(v: Float) = face.top + (v - top.top) * sy
+        faceLegends.clear()
+        faceLegends.takeTop(y(on.top))
+        faceLegends.takeHint(x(on.hintLeft), y(on.hintTop), x(on.hintRight))
+        return faceLegends
+    }
+
+    private val faceLegends = NewYearLegends()
+
+    /** Over the cap in [face], where its legends are: the key light and the LED. */
+    private fun drawCapLights(canvas: Canvas) {
+        val r = radius(face)
         drawLight(canvas, r)
         drawLed(canvas)
     }
+
 
     /** [color] as a skin's clear cap draws it (#494); as it is otherwise. */
     private fun faded(color: Int): Int = skinCap?.faded(color) ?: color
@@ -710,9 +750,45 @@ class KeycapDrawable(
         tintWall(canvas, Reflections.TOP)
         canvas.restore()
 
-        // Top face: its dish and gloss, or the skin's own cap, a lit edge, the light and the LED. A skin's face
-        // keeps the flat key's lit edge, so it is the flat skin's face exactly (#623).
-        drawCapFace(canvas, p, if (skin != null) plainLip else if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt())
+        // Top face: its dish and gloss, a lit edge, the light and the LED; or the skin's own cap, scaled onto it.
+        if (skin != null) drawScaledSkinFace(canvas, p) else drawCapFace(canvas, p, if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt())
+    }
+
+    /**
+     * A worn skin's face on a mechanical keycap's smaller top (#623): the flat key's whole face, with its picture,
+     * texture, rim, gradients, plate and lit edge, drawn as the flat key lays it out ([flatFaceAtRest]) and
+     * scaled into the top [face], so nothing of it is cut off or drawn anew at another size. Its outline (a
+     * circle, a hexagon, a gem's octagon) is scaled with it, as the walls round it take it ([wallClipFor]); so is
+     * a New Year skin's picture and snow, kept above the legends where they are on the top. The key light and the
+     * LED keep to the top itself.
+     */
+    private fun drawScaledSkinFace(canvas: Canvas, p: Float) {
+        flatFaceAtRest(skinFace)
+        topFace.set(face)
+        toTop.setRectToRect(skinFace, topFace, Matrix.ScaleToFit.FILL)
+        face.set(skinFace)
+        canvas.save()
+        canvas.concat(toTop)
+        drawCapPicture(canvas, p, plainLip, legendsOn = topFace)
+        canvas.restore()
+        face.set(topFace)
+        drawCapLights(canvas)
+    }
+
+    /**
+     * Where the flat keycap of this skin has its face at rest (#623): the cap's box less its inset, and its
+     * sculpted row's room above the face and lip (#494) or the shape's height. A mechanical keycap lays its
+     * skin's face out here, then scales it onto its own top ([drawScaledSkinFace]).
+     */
+    private fun flatFaceAtRest(out: RectF) {
+        val b = capBox()
+        val h = b.height().toFloat()
+        val s = flatSculpt
+        val inset = s?.let { it.side * h } ?: (shape.insetDp * density)
+        val depth = s?.let { it.lip * h } ?: (depthDp * density)
+        val top = s?.let { it.top * h } ?: (inset * 0.5f)
+        val shadow = if (depthDp > 0f || s != null) SHADOW_DP * density else 0f
+        out.set(b.left + inset, b.top + top, b.right - inset, b.bottom - shadow - depth)
     }
 
     /**

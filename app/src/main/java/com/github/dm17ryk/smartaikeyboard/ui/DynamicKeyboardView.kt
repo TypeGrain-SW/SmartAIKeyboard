@@ -53,6 +53,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
@@ -163,10 +164,13 @@ class DynamicKeyboardView(
 
     /**
      * Look and feel of the keys; takes effect on the next [buildInto]. Kept as the keys are drawn
-     * ([KeyboardStyle.keysDrawn]): a worn skin's own keys whatever the key options (#535, #623).
+     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the shape (#535).
      */
     var style: KeyboardStyle = KeyboardStyle()
-        set(value) { field = value.keysDrawn() }
+        set(value) { field = value.keysDrawn(); skinWorn = field.skinWorn }
+
+    /** Whether the [style] wears a skin, its key options drawn in the skin's colours (#623). */
+    private var skinWorn = false
 
     /** Lighting under the keys; [buildInto] registers every keycap with it. */
     private val lights = KeyLightAnimator()
@@ -405,10 +409,12 @@ class DynamicKeyboardView(
     private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
-        val own = style.effects.legendGlow
+        // Without the backlight's, a skin's own glow (#478); glowing letters under a skin glow in its colours
+        // (#623). No glow clears one left from an earlier style.
+        val skinGlow = style.effects.legendGlow
+        val own = if (style.glowLegends && skinWorn) SkinKeyOptions.legendGlow(skinGlow, legend) else skinGlow
         // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
-        val rim = own?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
+        val rim = skinGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
@@ -445,15 +451,15 @@ class DynamicKeyboardView(
     private fun letterPalette(row: Int, pos: Float, width: Float): KeyPalette {
         val x = pos / width
         val p = style.theme.letterAt(row, x)
-        if (!style.glowLegends) return p
+        // Under a skin the letters keep its colours and glow in them instead ([glow], #623).
+        if (!style.glowLegends || skinWorn) return p
         // A spectrum from warm on the left to violet on the right, kept readable on the key.
         val glow = ThemeColors.hsl(20f + 280f * x, 0.95f, if (ThemeColors.isLight(p.top)) 0.38f else 0.68f)
         return p.copy(legend = ThemeColors.legendOn(p.top, glow))
     }
 
-    /** Shift and Delete: the accent palette when the style asks for accent keys. */
-    private val editPalette get() = if (style.accentKeys) style.theme.accent else style.theme.function
-
+    /** Shift and Delete: the accent palette when the style asks for accent keys; a worn skin's own accent (#623). */
+    private val editPalette get() = if (style.accentKeys) style.accentKeyPalette else style.theme.function
     /** Поставщик подписей языков для бабла: Triple(prev, current, next) */
     var langPeekProvider: (() -> Triple<String, String, String>)? = null
 
