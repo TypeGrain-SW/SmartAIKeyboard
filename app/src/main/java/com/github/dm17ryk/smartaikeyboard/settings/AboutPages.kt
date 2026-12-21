@@ -187,7 +187,7 @@ private fun Context.guideCard(first: GuideEntry, changed: () -> Unit): View {
             if (note.events.isEmpty()) getString(R.string.about_guide_nothing_to_count)
             else getString(R.string.about_guide_counts_on, note.events.joinToString(", "))
         ))
-        addView(switch(R.string.help_us_done, first.done) { done ->
+        addView(switch(R.string.common_done, first.done) { done ->
             ChangeLog.setDone(context, note.id, done)
             changed()
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

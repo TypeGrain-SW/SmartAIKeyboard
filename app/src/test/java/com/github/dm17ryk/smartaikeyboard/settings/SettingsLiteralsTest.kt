@@ -49,12 +49,23 @@ class SettingsLiteralsTest {
                 view.contentDescription = "Described"
                 Toast.makeText(ctx, "Sent", Toast.LENGTH_SHORT).show()
                 MaterialAlertDialogBuilder(ctx).setTitle("Sure?").setMessage("Really").setPositiveButton("Yes") { _, _ -> }
+                addView(ctx.navRow("📖", "Wiki", "Read it") {})
+                addView(ctx.headerAction("⟳", "Refresh") {})
+                addView(ctx.note(if (on) "On now" else "Off now"))
+                addView(ctx.outlinedButton("Outlined") {})
+                addView(cardTitle("Card"))
+                addView(ctx.filterChip("Chip", true) {})
+                label.text = if (on) "Shown" else "Hidden"
+                builder.setItems(arrayOf("First", "Second")) { _, _ -> }
+                ViewCompat.addAccessibilityAction(view, "Do it") { _, _ -> true }
+                ViewCompat.setStateDescription(view, "Selected")
             }
         """.trimIndent()
         assertEquals(
             listOf(
                 "Realistic keycaps", "A note over two lines", "Title ", "Copy", "One", "Two", "A label", "Described", "Sent",
-                "Sure?", "Really", "Yes",
+                "Sure?", "Really", "Yes", "Wiki", "Read it", "Refresh", "On now", "Off now", "Outlined", "Card", "Chip",
+                "Shown", "Hidden", "First", "Second", "Do it", "Selected",
             ),
             literalTexts(source),
         )
@@ -92,19 +103,25 @@ class SettingsLiteralsTest {
         val ALLOWED = setOf(
             // The sample key of a rim card: one capital letter, drawn the same in every language.
             "RimPickers.kt: A",
+            // The unit of a size slider: "dp" is written the same in Russian and Hebrew.
+            "LookPages.kt:  dp",
+            // The name of a file in the open-source licences (NOTICE), not a word of the interface.
+            "OpenSourcePage.kt: NOTICE",
         )
 
-        /** The page DSL (SettingsUi.kt) and the Android setters whose first argument is shown. */
-        val FIRST_ARGUMENT = Regex(
-            """\b(?:title|section|subheading|note|statusLine|button|switch|slider|navRow|headerAction|""" +
-                """setTitle|setMessage|setText|setHint|setContentDescription|setPositiveButton|setNegativeButton|setNeutralButton)\(\s*"""
+        /**
+         * The page DSL (SettingsUi.kt and its helpers) and the Android calls whose arguments a person reads:
+         * any string literal among their arguments is shown text.
+         */
+        val SHOWN_BY_CALL = Regex(
+            """\b(?:title|section|subheading|note|statusLine|button|outlinedButton|switch|slider|choiceRow|navRow|""" +
+                """headerAction|cardTitle|cardMarks|dataLine|small|detail|twoLineRow|filterChip|""" +
+                """setTitle|setMessage|setText|setHint|setContentDescription|setPositiveButton|setNegativeButton|""" +
+                """setNeutralButton|setItems|setStateDescription|addAccessibilityAction|makeText)\("""
         )
 
-        /** The text of a list of choices, a Toast and a property that a view shows. */
-        val OTHER = Regex(
-            """\bchoiceRow\(\s*listOf\(\s*|\bmakeText\(\s*[^,()]+,\s*|""" +
-                """\b(?:text|contentDescription|hint|label)\s*=\s*"""
-        )
+        /** A property a view shows: its whole value, to the end of the line (an if/else has two literals). */
+        val SHOWN_BY_PROPERTY = Regex("""\b(?:text|contentDescription|hint|label)\s*=(?!=)""")
 
         /**
          * The literals, with their templates cut out, that [source] gives to a call or a property that shows
@@ -112,21 +129,52 @@ class SettingsLiteralsTest {
          */
         fun literalTexts(source: String): List<String> {
             val code = withoutComments(source)
-            val found = mutableListOf<Pair<Int, String>>()
-            for (match in (FIRST_ARGUMENT.findAll(code) + OTHER.findAll(code))) {
-                var at = match.range.last + 1
-                val isList = match.value.contains("listOf")
-                while (code.getOrNull(at) == '"') {
-                    val (text, next) = readLiteral(code, at)
-                    if (text.any { it.isLetter() }) found += at to text
-                    // A list of choices: its other items follow, after a comma.
-                    at = next
-                    while (isList && code.getOrNull(at)?.let { it == ',' || it.isWhitespace() } == true) at++
-                    if (!isList) break
+            val found = sortedMapOf<Int, String>()
+            fun collect(from: Int, to: Int) {
+                var i = from
+                var depth = 0
+                while (i < to) {
+                    when (code[i]) {
+                        '"' -> {
+                            val (text, next) = readLiteral(code, i)
+                            if (text.any { it.isLetter() }) found[i] = text
+                            i = next
+                            continue
+                        }
+                        '\'' -> { i = skipChar(code, i); continue }
+                        // A lambda among the arguments is code, not text.
+                        '{' -> { depth++; i++; while (i < to && depth > 0) { if (code[i] == '{') depth++ else if (code[i] == '}') depth--; i++ }; continue }
+                    }
+                    i++
                 }
             }
-            return found.sortedBy { it.first }.map { it.second }
+            for (match in SHOWN_BY_CALL.findAll(code)) {
+                val open = match.range.last + 1
+                collect(open, endOfArguments(code, open))
+            }
+            for (match in SHOWN_BY_PROPERTY.findAll(code)) {
+                val start = match.range.last + 1
+                collect(start, code.indexOf('\n', start).let { if (it < 0) code.length else it })
+            }
+            return found.values.toList()
         }
+
+        /** The index of the `)` that closes the call whose arguments start at [from], strings skipped. */
+        private fun endOfArguments(code: String, from: Int): Int {
+            var depth = 1
+            var i = from
+            while (i < code.length && depth > 0) {
+                when (code[i]) {
+                    '"' -> { i = readLiteral(code, i).second; continue }
+                    '\'' -> { i = skipChar(code, i); continue }
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+                i++
+            }
+            return i - 1
+        }
+
         /** [source] with its comments blanked, keeping the strings (a `//` in a URL is no comment). */
         fun withoutComments(source: String): String {
             val out = StringBuilder(source)
@@ -170,7 +218,12 @@ class SettingsLiteralsTest {
                 when {
                     raw && s.startsWith("\"\"\"", i) -> return text.toString() to i + 3
                     !raw && c == '"' -> return text.toString() to i + 1
-                    !raw && c == '\\' -> { text.append(s.getOrElse(i + 1) { ' ' }); i += 2 }
+                    !raw && c == '\\' -> {
+                        // \n, \t and the like are no letters; \" \\ \$ stand for themselves.
+                        val e = s.getOrElse(i + 1) { ' ' }
+                        text.append(if (e in "ntrbu") ' ' else e)
+                        i += 2
+                    }
                     c == '$' && s.getOrNull(i + 1) == '{' -> i = skipTemplate(s, i + 2)
                     c == '$' && s.getOrNull(i + 1)?.let { it.isLetter() || it == '_' } == true -> {
                         i++

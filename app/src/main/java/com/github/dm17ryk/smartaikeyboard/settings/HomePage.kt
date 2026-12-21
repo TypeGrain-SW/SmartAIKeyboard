@@ -88,7 +88,7 @@ private fun confirmRestore(host: SettingsHost) {
     MaterialAlertDialogBuilder(ctx)
         .setTitle(R.string.home_restore_title)
         .setMessage(R.string.home_restore_message)
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .setPositiveButton(R.string.backup_confirm_yes) { _, _ ->
             SettingsReset.restore(ctx)
             host.reload()

@@ -88,7 +88,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: lens mode for low vision, the finger on a letter of the lowest letter row and the lens above it, the key outlined, the emoji key in its place, `keyboard/lens_en/`; in Hebrew, `lens_he/` (#401) | phone | light; right to left |
 | Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
 | Settings: Keys & look's lens mode settings, the lens's offset above the finger and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
-| Settings in Russian (#604): the home list, Keys & look at Realism and Typing, every label from the strings, `settings/home_ru/`, `settings/keys_realism_ru/`, `settings/typing_ru/` | phone | light |
+| Settings in Russian (#604): the home list, Keys & look (top, Realism and fonts) and Typing, every label and theme enum name from the strings, `settings/home_ru/`, `settings/keys_ru/`, `settings/keys_realism_ru/`, `settings/keys_fonts_ru/`, `settings/typing_ru/` | phone | light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |

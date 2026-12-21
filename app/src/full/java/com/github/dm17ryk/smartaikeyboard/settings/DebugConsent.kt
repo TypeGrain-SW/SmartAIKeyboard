@@ -16,7 +16,7 @@ internal fun Activity.confirmDebugOn(onYes: () -> Unit) {
         .setTitle(R.string.debug_consent_title)
         .setMessage(withLogAccess(R.string.debug_consent_text))
         .setPositiveButton(R.string.logs_turn_on) { _, _ -> onYes() }
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .show()
 }
 
@@ -74,6 +74,6 @@ internal fun Activity.confirmDebugOff(onYes: () -> Unit) {
         .setTitle(R.string.debug_off_title)
         .setMessage(text)
         .setPositiveButton(R.string.debug_off_yes) { _, _ -> onYes() }
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .show()
 }

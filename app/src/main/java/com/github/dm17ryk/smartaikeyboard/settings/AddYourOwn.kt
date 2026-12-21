@@ -25,7 +25,7 @@ internal fun addYourOwn(host: SettingsHost) {
         .setItems(arrayOf(ctx.getString(R.string.models_add_file), ctx.getString(R.string.models_add_link))) { _, which ->
             if (which == 0) host.pickModelFile() else askForLink(host)
         }
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .show()
 }
 
@@ -43,7 +43,7 @@ private fun askForLink(host: SettingsHost) {
             setPadding(ctx.dp(20), 0, ctx.dp(20), 0)
             addView(field)
         })
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .setPositiveButton(R.string.models_next) { _, _ ->
             val url = LinkDownload.normalize(field.text.toString())
             val problem = LinkDownload.problem(url)
@@ -80,7 +80,7 @@ private fun confirmLink(host: SettingsHost, url: String, size: Long) {
     MaterialAlertDialogBuilder(ctx)
         .setTitle(ctx.getString(R.string.models_download_title, request.fileName))
         .setMessage(ctx.getString(R.string.models_download_message, sizeText, java.net.URL(url).host))
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .setPositiveButton(R.string.models_download) { _, _ -> startDownload(host, request) }
         .show()
 }

@@ -29,8 +29,8 @@
     <string name="look_capital_letters">Заглавные буквы на клавишах</string>
 
     <!-- Settings > Lights (#604) -->
-    <string name="lights_section_backlight">Подсветка</string>
-    <string name="lights_backlight_brightness">Яркость подсветки</string>
+    <string name="lights_section_backlight">Фоновая подсветка</string>
+    <string name="lights_backlight_brightness">Яркость фоновой подсветки</string>
     <string name="lights_backlight_note">Вверх: буквы становятся белее и светятся. Вниз: они гаснут, пока подсветка не будет выглядеть выключенной.</string>
     <string name="lights_function_legends">Надписи на функциональных клавишах</string>
     <string name="lights_function_note">Shift, Delete, Enter и клавиши страниц. Чем ниже, тем сильнее их символы сливаются с клавишей.</string>

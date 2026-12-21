@@ -91,7 +91,7 @@ private fun confirmDelete(ctx: Context, registry: ModelRegistry, entry: ModelEnt
     MaterialAlertDialogBuilder(ctx)
         .setTitle(ctx.getString(R.string.models_delete_title, entry.displayName))
         .setMessage(ctx.getString(R.string.models_delete_message, ModelStore.size(entry.sizeBytes), back))
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .setPositiveButton(R.string.models_delete) { _, _ ->
             if (entry.builtIn) ModelStore(ctx).delete(LlmModel.GEMMA4_E4B) else registry.delete(entry.id)
             onDone()

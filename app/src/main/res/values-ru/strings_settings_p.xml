@@ -6,9 +6,9 @@
     <string name="page_background">Фон</string>
     <string name="page_background_desc">Дерево, металл, настроения или ваше фото за клавишами</string>
     <string name="page_keys">Клавиши и вид</string>
-    <string name="page_keys_desc">Форма клавиш, механические кейкапы, регистр, размер и буквы</string>
+    <string name="page_keys_desc">Форма клавиш, механические колпачки, корпус клавиатуры, размер и буквы</string>
     <string name="page_lights">Подсветка</string>
-    <string name="page_lights_desc">Подсветка, световые эффекты, отражения и нажатая клавиша</string>
+    <string name="page_lights_desc">Фоновая подсветка, световые эффекты, отражения и нажатая клавиша</string>
     <string name="page_vibration">Звук и вибрация</string>
     <string name="page_vibration_desc">Звуки клавиш и сила их вибрации</string>
     <string name="page_typing">Набор текста</string>
@@ -31,8 +31,8 @@
     <string name="page_whats_new_desc">Все изменения по дням, сначала новые</string>
     <string name="page_test_guide">Что проверить</string>
     <string name="page_test_guide_desc">Что попробовать в этой сборке, сначала непроверенное</string>
-    <string name="page_learned_words">Выученные слова</string>
-    <string name="page_learned_words_desc">Просмотр, правка и удаление слов, которые выучила клавиатура</string>
+    <string name="page_learned_words">Изученные слова</string>
+    <string name="page_learned_words_desc">Просмотр, правка и удаление слов, которые изучила клавиатура</string>
     <string name="page_models">Модели</string>
     <string name="page_models_desc">Модель по умолчанию, ваши собственные и та, которую использует панель</string>
     <string name="page_model">Модель</string>

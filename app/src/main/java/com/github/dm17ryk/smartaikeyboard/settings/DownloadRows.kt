@@ -44,7 +44,7 @@ internal enum class DownloadAction(@StringRes val label: Int) {
     PAUSE(R.string.downloads_pause),
     RESUME(R.string.downloads_resume),
     RETRY(R.string.downloads_retry),
-    CANCEL(R.string.logs_cancel),
+    CANCEL(R.string.common_cancel),
 }
 
 /** The buttons [item] has: Pause and Cancel while it goes, Resume or Retry when it stopped. */

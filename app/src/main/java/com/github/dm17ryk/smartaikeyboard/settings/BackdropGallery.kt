@@ -72,7 +72,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
         addView(ctx.note(R.string.backdrop_match_note))
         addView(matchButton)
         addView(plain)
-        addView(ctx.section(R.string.sound_group_materials))
+        addView(ctx.section(R.string.common_materials))
         addView(materials)
         addView(ctx.section(R.string.backdrop_section_moods))
         addView(moods)
@@ -155,11 +155,11 @@ internal class BackdropGallery(private val host: SettingsHost) {
             background = ctx.outline(if (chosen) s.theme.accent.top or (0xFF shl 24) else OUTLINE, if (chosen) 2 else 1)
             addView(face, LinearLayout.LayoutParams(MATCH_PARENT, ctx.dp(CARD_HEIGHT_DP)))
             addView(TextView(ctx).apply {
-                text = b.title
+                text = b.label(ctx)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
             })
-            contentDescription = b.title
+            contentDescription = b.label(ctx)
             setOnClickListener { host.update(host.style.withBackdrop(b)) }
         }
     }
@@ -218,13 +218,13 @@ internal class BackdropGallery(private val host: SettingsHost) {
             frame = v
             frameHolder.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
         }
-        sliders[ZOOM] = releaseSlider(ctx.getString(R.string.backdrop_zoom),KeyboardStyle.PHOTO_ZOOM_RANGE, s.photoZoomPct, "%") {
+        sliders[ZOOM] = releaseSlider(ctx.getString(R.string.backdrop_zoom), KeyboardStyle.PHOTO_ZOOM_RANGE, s.photoZoomPct, "%") {
             host.update(host.style.copy(photoZoomPct = it))
         }
-        sliders[DIM] = releaseSlider(ctx.getString(R.string.backdrop_dim),KeyboardStyle.PHOTO_DIM_RANGE, s.photoDimPct, "%") {
+        sliders[DIM] = releaseSlider(ctx.getString(R.string.backdrop_dim), KeyboardStyle.PHOTO_DIM_RANGE, s.photoDimPct, "%") {
             host.update(host.style.withPhotoDim(it))
         }
-        sliders[BLUR] = releaseSlider(ctx.getString(R.string.backdrop_blur),KeyboardStyle.PHOTO_BLUR_RANGE, s.photoBlurPct, "%") {
+        sliders[BLUR] = releaseSlider(ctx.getString(R.string.backdrop_blur), KeyboardStyle.PHOTO_BLUR_RANGE, s.photoBlurPct, "%") {
             host.update(host.style.copy(photoBlurPct = it))
         }
         sliders.values.forEach { photoControls.addView(it) }

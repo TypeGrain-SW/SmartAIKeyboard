@@ -45,7 +45,7 @@ fun modelsPage(host: SettingsHost): PageContent {
     val listBox = ctx.column()
     val importState = ctx.note("")
     val progress = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply { max = PROGRESS_MAX }
-    val cancel = ctx.button(R.string.logs_cancel) { ModelImporter.cancel() }
+    val cancel = ctx.button(R.string.common_cancel) { ModelImporter.cancel() }
     var shownImport: ModelImporter.State? = null
     val refresh = ctx.headerAction("⟳", ctx.getString(R.string.models_refresh_desc)) { CatalogStore.load(ctx, force = true) }
     val downloads = ctx.headerAction("⬇", ctx.getString(R.string.page_downloads)) { host.open(SettingsPage.DOWNLOADS) }

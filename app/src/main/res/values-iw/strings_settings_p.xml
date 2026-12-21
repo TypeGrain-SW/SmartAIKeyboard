@@ -6,7 +6,7 @@
     <string name="page_background">רקע</string>
     <string name="page_background_desc">עץ, מתכת, אווירות או התמונה שלכם מאחורי המקשים</string>
     <string name="page_keys">מקשים ומראה</string>
-    <string name="page_keys_desc">צורת המקשים, מכסי מקשים מכניים, רישיות, גודל ואותיות</string>
+    <string name="page_keys_desc">צורת המקשים, מכסי מקשים מכניים, מארז המקלדת, גודל ואותיות</string>
     <string name="page_lights">תאורה</string>
     <string name="page_lights_desc">תאורה אחורית, אפקטי תאורה, השתקפויות והמקש שנלחץ</string>
     <string name="page_vibration">צליל ורטט</string>

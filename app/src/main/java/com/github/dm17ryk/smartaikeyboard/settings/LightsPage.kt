@@ -23,17 +23,17 @@ fun lightsPage(host: SettingsHost): PageContent {
 
     val previews = mutableListOf<Pair<LightPreviewView, LightEffect>>()
     val cards = LightEffect.entries.map { effect -> ctx.lightCard(effect, host, previews) }
-    val backlightSlider = ctx.slider(R.string.lights_backlight_brightness,LightingStyle.PCT_RANGE, start.lighting.backlightPct, "%") { v ->
+    val backlightSlider = ctx.slider(R.string.lights_backlight_brightness, LightingStyle.PCT_RANGE, start.lighting.backlightPct, "%") { v ->
         set { it.copy(backlightPct = v) }
     }
-    val functionSlider = ctx.slider(R.string.lights_function_legends,LightingStyle.PCT_RANGE, start.lighting.functionLegendPct, "%") { v ->
+    val functionSlider = ctx.slider(R.string.lights_function_legends, LightingStyle.PCT_RANGE, start.lighting.functionLegendPct, "%") { v ->
         set { it.copy(functionLegendPct = v) }
     }
-    val lightSlider = ctx.slider(R.string.lights_light_brightness,KeyboardStyle.LIGHT_RANGE, start.lightPct, "%") {
+    val lightSlider = ctx.slider(R.string.lights_light_brightness, KeyboardStyle.LIGHT_RANGE, start.lightPct, "%") {
         host.update(host.style.copy(lightPct = it))
     }
 
-    val strength = ctx.slider(R.string.lights_reflection_strength,LightingStyle.PCT_RANGE, start.lighting.reflectionPct, "%") { v -> set { it.copy(reflectionPct = v) } }
+    val strength = ctx.slider(R.string.lights_reflection_strength, LightingStyle.PCT_RANGE, start.lighting.reflectionPct, "%") { v -> set { it.copy(reflectionPct = v) } }
     val swatches = SwatchGridView(ctx, PressColors.SWATCHES, PressColors.SWATCH_NAMES) { i -> set { it.copy(pressSwatch = i, pressFrom = PressFrom.SWATCH) } }
     // The accent and the app color are alternatives to the swatches: turning one on turns the other off,
     // and turning it off goes back to the swatch.
@@ -46,7 +46,7 @@ fun lightsPage(host: SettingsHost): PageContent {
     }
     val accentSwitch = ctx.switch(R.string.lights_use_accent, start.lighting.pressFrom == PressFrom.ACCENT) { from(PressFrom.ACCENT, it) }
     val appSwitch = ctx.switch(R.string.lights_use_app_color, start.lighting.pressFrom == PressFrom.APP) { from(PressFrom.APP, it) }
-    val shiftSwitch = ctx.switch(R.string.lights_keep_shift,start.lighting.keepShiftLit) { on -> set { it.copy(keepShiftLit = on) } }
+    val shiftSwitch = ctx.switch(R.string.lights_keep_shift, start.lighting.keepShiftLit) { on -> set { it.copy(keepShiftLit = on) } }
     val pressGroup = listOf<View>(swatches, accentSwitch, appSwitch, shiftSwitch)
 
     val root = ctx.column {
@@ -111,11 +111,11 @@ private fun Context.lightCard(effect: LightEffect, host: SettingsHost, previews:
     return column {
         addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
         addView(TextView(context).apply {
-            text = effect.title
+            text = effect.label(context)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPaddingRelative(dp(4), dp(4), 0, dp(6))
         })
-        contentDescription = effect.title
+        contentDescription = effect.label(context)
         setOnClickListener { host.update(host.style.copy(lights = effect)) }
     }
 }

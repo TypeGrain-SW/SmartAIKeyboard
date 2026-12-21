@@ -31,7 +31,7 @@ fun themesPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         // Light, dark or the phone's own (#46, #311): the rule is in ThemeModes.
         addView(ctx.subheading(R.string.look_mode_heading))
-        addView(ctx.choiceRow(ThemeMode.entries.map { it.title }, host.style.themeMode.ordinal) {
+        addView(ctx.choiceRow(ThemeMode.entries.map { it.label(ctx) }, host.style.themeMode.ordinal) {
             host.update(host.style.copy(themeMode = ThemeMode.entries[it]))
         })
         addView(ctx.note(R.string.look_mode_note))
@@ -127,7 +127,7 @@ fun keysPage(host: SettingsHost): PageContent {
     val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
         host.update(host.style.withNumberRow(it))
     }
-    val legendSlider = ctx.slider(R.string.look_letter_size,KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
+    val legendSlider = ctx.slider(R.string.look_letter_size, KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
     /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
@@ -148,10 +148,10 @@ fun keysPage(host: SettingsHost): PageContent {
     }
     // A skin sets capitals and clears the case (#494): these controls follow it without saving again.
     var syncing = false
-    val caseRow = ctx.choiceRow(KeyboardCase.entries.map { it.title }, style.case.ordinal) {
+    val caseRow = ctx.choiceRow(KeyboardCase.entries.map { it.label(ctx) }, style.case.ordinal) {
         if (!syncing) host.update(host.style.withCase(KeyboardCase.entries[it]))
     }
-    val capitalsSwitch = ctx.switch(R.string.look_capital_letters,style.uppercaseLegends) {
+    val capitalsSwitch = ctx.switch(R.string.look_capital_letters, style.uppercaseLegends) {
         if (!syncing) host.update(host.style.copy(uppercaseLegends = it))
     }
     fun showCaseAndCapitals(s: KeyboardStyle) {
@@ -200,7 +200,7 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.slider(R.string.look_key_width, KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(legendSlider)
         addView(ctx.slider(R.string.look_key_gap, KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
-        addView(ctx.slider(R.string.look_key_spring,KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        addView(ctx.slider(R.string.look_key_spring, KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
         // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
         addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
         addView(ctx.note(ctx.getString(R.string.lens_note)))
@@ -271,11 +271,11 @@ private fun Context.shapeCard(shape: KeyShape, style: KeyboardStyle, host: Setti
         background = outline(if (chosen) t.accent.top else OUTLINE, if (chosen) 2 else 1)
         addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(TextView(context).apply {
-            text = shape.title
+            text = shape.label(context)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPaddingRelative(dp(4), dp(6), 0, dp(2))
         })
-        contentDescription = shape.title
+        contentDescription = shape.label(context)
         setOnClickListener { host.update(host.style.withShape(shape)) }
     }
 }

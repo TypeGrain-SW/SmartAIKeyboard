@@ -124,7 +124,7 @@ private fun reportBug(ctx: Activity) {
             }
         }
         .setNeutralButton(R.string.help_open_form) { _, _ -> openForm() }
-        .setNegativeButton(R.string.logs_cancel, null)
+        .setNegativeButton(R.string.common_cancel, null)
         .show()
 }
 

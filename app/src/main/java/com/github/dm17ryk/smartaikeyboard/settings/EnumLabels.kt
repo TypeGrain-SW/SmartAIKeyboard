@@ -1,0 +1,109 @@
+package com.github.dm17ryk.smartaikeyboard.settings
+
+import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
+import com.github.dm17ryk.smartaikeyboard.ui.theme.FontCategory
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LightEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
+
+// What a Settings page shows for each theme enum (#604). The enums keep their English `title`: it is a
+// name in logs and tests, never stored. The saved value is the enum name, so these only change what is shown.
+
+internal fun ThemeMode.label(ctx: Context): String = when (this) {
+    ThemeMode.SYSTEM -> ctx.getString(R.string.label_theme_system)
+    ThemeMode.LIGHT -> ctx.getString(R.string.label_theme_light)
+    ThemeMode.DARK -> ctx.getString(R.string.label_theme_dark)
+    ThemeMode.AMOLED -> ctx.getString(R.string.label_theme_amoled)
+}
+
+internal fun KeyboardCase.label(ctx: Context): String = when (this) {
+    KeyboardCase.NONE -> ctx.getString(R.string.label_case_none)
+    KeyboardCase.PLATE -> ctx.getString(R.string.label_case_plate)
+    KeyboardCase.ALUMINIUM -> ctx.getString(R.string.label_case_aluminium)
+    KeyboardCase.PLASTIC -> ctx.getString(R.string.label_case_plastic)
+    KeyboardCase.WOOD -> ctx.getString(R.string.label_case_wood)
+}
+
+internal fun KeyShape.label(ctx: Context): String = when (this) {
+    KeyShape.FLAT -> ctx.getString(R.string.label_shape_flat)
+    KeyShape.CHICLET -> ctx.getString(R.string.label_shape_chiclet)
+    KeyShape.CYLINDRICAL -> ctx.getString(R.string.label_shape_cylindrical)
+    KeyShape.PILL -> ctx.getString(R.string.label_shape_pill)
+    KeyShape.GLOSS -> ctx.getString(R.string.label_shape_gloss)
+    KeyShape.RETRO -> ctx.getString(R.string.label_shape_retro)
+    KeyShape.ROUND -> ctx.getString(R.string.label_shape_round)
+    KeyShape.LOW -> ctx.getString(R.string.label_shape_low)
+    KeyShape.STUDIO -> ctx.getString(R.string.label_shape_studio)
+    KeyShape.TYPEWRITER -> ctx.getString(R.string.label_shape_typewriter)
+    KeyShape.ANTIQUE -> ctx.getString(R.string.label_shape_antique)
+    // Keycap profile names, the same in every language.
+    KeyShape.SA, KeyShape.DSA, KeyShape.XDA, KeyShape.MT3, KeyShape.OEM, KeyShape.KAT -> title
+}
+
+internal fun LightEffect.label(ctx: Context): String = when (this) {
+    LightEffect.NONE -> ctx.getString(R.string.label_light_none)
+    LightEffect.STATIC -> ctx.getString(R.string.label_light_static)
+    LightEffect.WHITE -> ctx.getString(R.string.label_light_white)
+    LightEffect.BREATHING -> ctx.getString(R.string.label_light_breathing)
+    LightEffect.WAVE -> ctx.getString(R.string.label_light_wave)
+    LightEffect.WATERFALL -> ctx.getString(R.string.label_light_waterfall)
+    LightEffect.SPECTRUM -> ctx.getString(R.string.label_light_spectrum)
+    LightEffect.REACTIVE -> ctx.getString(R.string.label_light_reactive)
+    LightEffect.RIPPLE -> ctx.getString(R.string.label_light_ripple)
+    LightEffect.STARLIGHT -> ctx.getString(R.string.label_light_starlight)
+    LightEffect.SPIRAL -> ctx.getString(R.string.label_light_spiral)
+    LightEffect.RAIN -> ctx.getString(R.string.label_light_rain)
+    LightEffect.VISOR -> ctx.getString(R.string.label_light_visor)
+    LightEffect.FIRE -> ctx.getString(R.string.label_light_fire)
+}
+
+internal fun Backdrop.label(ctx: Context): String = when (this) {
+    Backdrop.NONE -> ctx.getString(R.string.label_backdrop_none)
+    Backdrop.LIGHT_OAK -> ctx.getString(R.string.label_backdrop_light_oak)
+    Backdrop.WALNUT -> ctx.getString(R.string.label_backdrop_walnut)
+    Backdrop.EBONY -> ctx.getString(R.string.label_backdrop_ebony)
+    Backdrop.CARBON -> ctx.getString(R.string.label_backdrop_carbon)
+    Backdrop.BRUSHED_STEEL -> ctx.getString(R.string.label_backdrop_brushed_steel)
+    Backdrop.ANODIZED_BLUE -> ctx.getString(R.string.label_backdrop_anodized_blue)
+    Backdrop.ANODIZED_ROSE -> ctx.getString(R.string.label_backdrop_anodized_rose)
+    Backdrop.LEATHER -> ctx.getString(R.string.label_backdrop_leather)
+    Backdrop.FELT -> ctx.getString(R.string.label_backdrop_felt)
+    Backdrop.MARBLE -> ctx.getString(R.string.label_backdrop_marble)
+    Backdrop.CONCRETE -> ctx.getString(R.string.label_backdrop_concrete)
+    Backdrop.PAPER -> ctx.getString(R.string.label_backdrop_paper)
+    Backdrop.DUSK -> ctx.getString(R.string.label_backdrop_dusk)
+    Backdrop.LAGOON -> ctx.getString(R.string.label_backdrop_lagoon)
+    Backdrop.EMBER -> ctx.getString(R.string.label_backdrop_ember)
+    Backdrop.AURORA -> ctx.getString(R.string.label_backdrop_aurora)
+    Backdrop.STARRY_NIGHT -> ctx.getString(R.string.label_backdrop_starry_night)
+    Backdrop.SUNSET -> ctx.getString(R.string.label_backdrop_sunset)
+    Backdrop.OCEAN -> ctx.getString(R.string.label_backdrop_ocean)
+    Backdrop.BOKEH -> ctx.getString(R.string.label_backdrop_bokeh)
+    Backdrop.NEON_GRID -> ctx.getString(R.string.label_backdrop_neon_grid)
+    Backdrop.PASTEL -> ctx.getString(R.string.label_backdrop_pastel)
+    Backdrop.PHOTO -> ctx.getString(R.string.label_backdrop_photo)
+}
+
+internal fun LegendWeight.label(ctx: Context): String = when (this) {
+    LegendWeight.REGULAR -> ctx.getString(R.string.label_weight_regular)
+    LegendWeight.MEDIUM -> ctx.getString(R.string.label_weight_medium)
+    LegendWeight.BOLD -> ctx.getString(R.string.label_weight_bold)
+}
+
+internal fun FontCategory.label(ctx: Context): String = when (this) {
+    FontCategory.SANS -> ctx.getString(R.string.label_fontcat_sans)
+    FontCategory.ROUNDED -> ctx.getString(R.string.label_fontcat_rounded)
+    FontCategory.GEOMETRIC -> ctx.getString(R.string.label_fontcat_geometric)
+    FontCategory.CONDENSED -> ctx.getString(R.string.label_fontcat_condensed)
+    FontCategory.SERIF -> ctx.getString(R.string.label_fontcat_serif)
+    FontCategory.SLAB -> ctx.getString(R.string.label_fontcat_slab)
+    FontCategory.MONO -> ctx.getString(R.string.label_fontcat_mono)
+    FontCategory.TYPEWRITER -> ctx.getString(R.string.label_fontcat_typewriter)
+    FontCategory.HANDWRITING -> ctx.getString(R.string.label_fontcat_handwriting)
+    FontCategory.PIXEL -> ctx.getString(R.string.label_fontcat_pixel)
+    FontCategory.DISPLAY -> ctx.getString(R.string.label_fontcat_display)
+}

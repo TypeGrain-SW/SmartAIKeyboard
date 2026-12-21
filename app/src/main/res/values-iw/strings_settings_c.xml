@@ -157,7 +157,7 @@
     <string name="model_token_add">הוסיפו אסימון בדף ההורדות.</string>
     <string name="model_gated">היוצר שלו מבקש שתאשרו את התנאים שלו ב-Hugging Face לפני ההורדה. %1$s</string>
     <string name="model_no_file">אין למודל הזה קובץ שהמקלדת יכולה להריץ.</string>
-    <string name="model_dl_percent">מוריד %1$d %%</string>
+    <string name="model_dl_percent">מוריד %1$d%%</string>
     <string name="model_dl_running">מוריד</string>
     <string name="model_dl_failed">נכשל: ראו הורדות</string>
     <string name="model_dl_checking">בודק</string>
@@ -181,7 +181,7 @@
     <string name="downloads_resume">המשך</string>
     <string name="downloads_retry">ניסיון חוזר</string>
     <string name="downloads_done_note">הושלם. המודל בטלפון הזה; בחרו אותו בדף המודלים.</string>
-    <string name="downloads_figures">%1$s מתוך %2$s · %3$d %%</string>
+    <string name="downloads_figures">%1$s מתוך %2$s · %3$d%%</string>
     <string name="downloads_figures_checking">%1$s · 100 %%</string>
 
     <!-- הגדרות הורדה (#604) -->

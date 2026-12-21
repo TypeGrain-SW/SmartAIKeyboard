@@ -46,7 +46,7 @@ internal class FontGallery(private val host: SettingsHost) {
         LegendWeight.entries.forEach { w ->
             val b = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 id = View.generateViewId()
-                text = w.title
+                text = w.label(ctx)
                 isAllCaps = false
             }
             weightButtons[w] = b
@@ -123,7 +123,7 @@ internal class FontGallery(private val host: SettingsHost) {
         weightNote.text = if (missing.isEmpty()) "" else ctx.getString(
             R.string.fonts_weight_missing,
             s.font.title,
-            missing.joinToString(ctx.getString(R.string.fonts_weight_or)) { it.title.lowercase(Locale.ROOT) },
+            missing.joinToString(ctx.getString(R.string.fonts_weight_or)) { it.label(ctx).lowercase(Locale.ROOT) },
         )
         weightNote.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -163,7 +163,7 @@ internal class FontGallery(private val host: SettingsHost) {
             addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(name)
             addView(TextView(ctx).apply {
-                text = font.category.title
+                text = font.category.label(ctx)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 alpha = 0.7f
                 setPaddingRelative(ctx.dp(4), 0, 0, ctx.dp(2))
@@ -200,7 +200,7 @@ internal class FontGallery(private val host: SettingsHost) {
         card.view.background = ctx.outline(if (chosen) s.theme.accent.top else OUTLINE, if (chosen) 2 else 1)
         // Selection and download state as node properties, so TalkBack reads them as states.
         card.view.isSelected = chosen
-        card.view.contentDescription = ctx.getString(R.string.fonts_card_description, font.title, font.category.title)
+        card.view.contentDescription = ctx.getString(R.string.fonts_card_description, font.title, font.category.label(ctx))
         ViewCompat.setStateDescription(
             card.view,
             when {

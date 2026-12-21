@@ -52,13 +52,20 @@ fun capture(activity: Activity, name: String) {
  * the number of change notes (every PR adds one). Each is replaced by a fixed placeholder of the same
  * kind, so the images change only when the screens do.
  */
-private class Volatile(val resId: Int, val argPatterns: List<String>, val placeholders: List<Any>, val headOnly: Boolean = false)
+private class Volatile(
+    val resId: Int,
+    val argPatterns: List<String>,
+    val placeholders: List<Any>,
+    val headOnly: Boolean = false,
+    /** The string the placeholder is made from: every variant (CI or local, clean or dirty) shows the same text. */
+    val shownAs: Int = resId,
+)
 
 private val volatileTexts = listOf(
     Volatile(R.string.about_built_ci, listOf(".*?"), listOf("2026-01-01 12:00")),
-    Volatile(R.string.about_built_local, listOf(".*?"), listOf("2026-01-01 12:00")),
+    Volatile(R.string.about_built_local, listOf(".*?"), listOf("2026-01-01 12:00"), shownAs = R.string.about_built_ci),
     // The dirty variant first, so its tail is not left behind by the plain one.
-    Volatile(R.string.about_commit_dirty, listOf("\\S+", "[^\\s,]+"), listOf("0000000", "master")),
+    Volatile(R.string.about_commit_dirty, listOf("\\S+", "[^\\s,]+"), listOf("0000000", "master"), shownAs = R.string.about_commit),
     Volatile(R.string.about_commit, listOf("\\S+", "[^\\s,]+"), listOf("0000000", "master")),
     Volatile(R.string.about_whats_new_desc, listOf("\\d+", "\\d+"), listOf(99, 9)),
     Volatile(R.string.about_test_guide_count, listOf("\\d+"), listOf(9)),
@@ -86,7 +93,7 @@ private fun stabilizeTexts(view: View) {
         val text = view.text?.toString().orEmpty()
         val fixed = volatileTexts.fold(text) { t, v ->
             val template = ctx.getString(v.resId).let { if (v.headOnly) it.substringBefore("%2\$s") else it }
-            val placeholder = ctx.getString(v.resId, *v.placeholders.toTypedArray())
+            val placeholder = ctx.getString(v.shownAs, *v.placeholders.toTypedArray())
             templateRegex(template, v.argPatterns).replace(t, placeholder)
         }
         if (fixed != text) view.text = fixed
