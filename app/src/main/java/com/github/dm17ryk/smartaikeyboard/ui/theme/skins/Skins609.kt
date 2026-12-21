@@ -148,7 +148,7 @@ internal object Skins609 {
         corner = CORNER,
         sculpt = FIELD_CAP,
         effects = KeyEffects(
-            caps = greenCap(glow = 0xD228FF8C.toInt(), spreadDp = 7f) + blackCaps(gloss = 0.23f, light = 0x12FFFFFF) + listOf(
+            caps = greenCap(glow = 0xD228FF8C.toInt(), spreadDp = 7f) + blackCaps(gloss = 0.12f, light = 0x12FFFFFF) + listOf(
                 // Rain beads on every key, kept off the legend.
                 Drops(count = 5, chance = 0.7f, minDp = 0.8f, maxDp = 1.9f, roles = NOT_ENTER),
             ),
@@ -164,8 +164,8 @@ internal object Skins609 {
             bed = KeyBed(light = 0xC8000000.toInt(), blurDp = 1.5f, top = 0.1f, belowDp = 1.5f),
             stripFrame = DeckFrame(FrameStyle.LINE, 0xFF26382C.toInt(), widthDp = 1f, insetDp = 3f),
             // The Enter's light over the keys round it, as the mockup's: a green wash on the period, the space
-            // bar's end, M and the delete key, faint enough for their legends.
-            spill = DeckSpill(0x4430FF78, x = 0.92f, y = 0.89f, radius = 0.42f)),
+            // bar's end, M and the delete key, faint enough for their legends; the keys' gloss is soft, so a legend under both still reads.
+            spill = DeckSpill(0x2C18B058, x = 0.92f, y = 0.89f, radius = 0.42f)),
         font = FONT,
     )
 
