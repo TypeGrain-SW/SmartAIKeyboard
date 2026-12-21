@@ -3082,6 +3082,9 @@ class Corrector(
 
     @Volatile private var keys = Keys(geometry, sameKey)
     private val geometry: KeyGeometry get() = keys.geometry
+    /** Where the letters are now ([useGeometry]): a corrector kept for a switch back follows the keys too (#625). */
+    @androidx.annotation.VisibleForTesting
+    internal val keyGeometry: KeyGeometry get() = keys.geometry
     internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 
