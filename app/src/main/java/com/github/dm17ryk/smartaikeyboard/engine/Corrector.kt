@@ -535,7 +535,8 @@ class Corrector(
         FORM("form"),
         /**
          * The best reading is one that is only offered: the right form of a hyphen written for a
-         * space, more than one slip away ("всё же" for "вмежн", #621).
+         * space, more than one slip away ("всё же" for "вмежн", #621). This holds for a fix the user
+         * has taught too: picking "всё же" for the same typo again and again keeps it only offered.
          */
         OFFERED("offered"),
     }
@@ -1045,7 +1046,9 @@ class Corrector(
                 val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty()
                 val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
                 // The right form of a hyphen for a space more than one slip away (#621) stays among the
-                // readings, so a word it outscores or nearly ties is not put in; it never goes in itself.
+                // readings, so a word it outscores or nearly ties is mostly not put in; it never goes in
+                // itself. A word a whole slip cheaper still wins such a close call: the far form is not
+                // its runner-up there ([fewerSlipsReading], #247).
                 val offeredOnly = farMisspellings.filter { best[it.text] === it }.mapTo(HashSet()) { it.text }
                 // A word that is only the start of a likelier word still being typed gets no wider margin for fewer slips (#472).
                 val prefixes = completionPrefixes(ranked)
