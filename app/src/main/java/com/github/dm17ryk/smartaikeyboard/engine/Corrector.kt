@@ -554,6 +554,11 @@ class Corrector(
         val kept: Kept? = null,
         /** [autoCorrection] is written as a proper noun ([ProperNouns], #370): the debug log's `capitalized`. */
         val capitalized: Boolean = false,
+        /**
+         * [capitalized] by the context rule (#643): a person's name that is also an ordinary word, after
+         * a cue ("пришла Роза"). The debug log's `nameCue`, a flag without the word.
+         */
+        val nameCue: Boolean = false,
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */
@@ -618,15 +623,18 @@ class Corrector(
     @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
         set(value) { field = value; personal?.blocked = value; changes.incrementAndGet() }
 
-    /** [result] with its proper nouns written as names, unless the user turned that off (#370). */
-    private fun named(result: Result): Result =
+    /**
+     * [result] with its proper nouns written as names, unless the user turned that off (#370); after
+     * [previous], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
+     */
+    private fun named(result: Result, previous: String?): Result =
         if (!capitalizeNames) result
-        else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
+        else properNouns.apply(result, config.maxResults, previous) { w -> w in keptWords || w in userWords }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
     private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
         val computed = compute(typed, previous, touches, autoCapital)
-        return withoutBlocked(named(computed), computed)
+        return withoutBlocked(named(computed, previous), computed)
     }
 
     /**
@@ -648,6 +656,7 @@ class Corrector(
             autoCorrection = auto,
             kept = if (auto == null) result.kept ?: Kept.BLOCKED else result.kept,
             capitalized = result.capitalized && auto != null,
+            nameCue = result.nameCue && auto != null,
         )
     }
 

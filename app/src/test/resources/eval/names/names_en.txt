@@ -1,0 +1,160 @@
+# Names and brands test list (#643): common English first names and well-known brands and apps,
+# written as they should come out (inner capitals included). Made by hand for the eval; no user text.
+# "<kind> <form>": kind is "name" or "brand". A trailing " ?" marks a form that is also an ordinary
+# word ("rose", "bill"): without a context that tells, it must not be capitalised by itself.
+name James
+name John
+name Robert
+name Michael
+name William
+name David
+name Richard
+name Joseph
+name Thomas
+name Charles
+name Christopher
+name Daniel
+name Matthew
+name Anthony
+name Andrew
+name Joshua
+name Kevin
+name Brian
+name Steven
+name Edward
+name Ryan
+name Jason
+name Jacob
+name Nicholas
+name Eric
+name Jonathan
+name Justin
+name Brandon
+name Benjamin
+name Samuel
+name Alexander
+name Liam
+name Noah
+name Oliver
+name Elijah
+name Lucas
+name Mason
+name Logan
+name Ethan
+name Aiden
+name Mary
+name Patricia
+name Jennifer
+name Linda
+name Elizabeth
+name Barbara
+name Susan
+name Jessica
+name Sarah
+name Karen
+name Lisa
+name Nancy
+name Betty
+name Sandra
+name Ashley
+name Emily
+name Michelle
+name Amanda
+name Melissa
+name Stephanie
+name Rebecca
+name Laura
+name Emma
+name Olivia
+name Sophia
+name Isabella
+name Ava
+name Mia
+name Charlotte
+name Amelia
+name Evelyn
+name Abigail
+name Chloe
+name Zoe
+name Hannah
+name Natalie
+name Rose ?
+name Bill ?
+name Mark ?
+name Will ?
+name Jack ?
+name Frank ?
+name Grace ?
+name Hope ?
+name Lily ?
+name Daisy ?
+name Ruby ?
+name Iris ?
+name Holly ?
+name Dawn ?
+name Ray ?
+name Robin ?
+name Carol ?
+name Penny ?
+name Amber ?
+name Cliff ?
+name Dean ?
+name Drew ?
+name Eve ?
+brand iPhone
+brand iPad
+brand iPod
+brand YouTube
+brand WhatsApp
+brand Facebook
+brand Instagram
+brand TikTok
+brand Google
+brand Gmail
+brand Netflix
+brand Spotify
+brand Microsoft
+brand PowerPoint
+brand Samsung
+brand Huawei
+brand Xiaomi
+brand Nintendo
+brand PlayStation
+brand Twitter
+brand LinkedIn
+brand PayPal
+brand eBay
+brand Uber
+brand Airbnb
+brand Skype
+brand Snapchat
+brand Reddit
+brand Pinterest
+brand Wikipedia
+brand Adobe
+brand Photoshop
+brand Intel
+brand Nvidia
+brand Toyota
+brand Honda
+brand Pepsi
+brand Starbucks
+brand Disney
+brand Sony
+brand Android
+brand Linux
+brand Firefox
+brand Bluetooth
+brand ChatGPT
+brand GitHub
+brand JavaScript
+brand iOS
+brand Telegram ?
+brand Apple ?
+brand Amazon ?
+brand Windows ?
+brand Excel ?
+brand Zoom ?
+brand Safari ?
+brand Tesla ?
+brand Shell ?

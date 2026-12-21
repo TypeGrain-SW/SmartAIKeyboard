@@ -8,6 +8,22 @@ License link: https://creativecommons.org/licenses/by/2.0/fr/
 Link: https://tatoeba.org/
 Note: Counted from the Tatoeba sentences: the words they write with a capital letter away from a sentence's start.
 
+Name: Russian names
+Files: ru.txt
+By: OpenCorpora contributors, read with pymorphy3
+License: CC BY-SA 3.0
+License link: https://creativecommons.org/licenses/by-sa/3.0/
+Link: https://opencorpora.org/
+Note: First names, surnames, places and organisations tagged as such in the OpenCorpora dictionary (#643). The list is shared under CC BY-SA 4.0 (a later version of the license).
+
+Name: English names
+Files: en.txt
+By: Kevin Atkinson (SCOWL) and the Hunspell en_US dictionary contributors
+License: SCOWL license
+License link: http://wordlist.aspell.net/scowl-readme/
+Link: http://wordlist.aspell.net/
+Note: Names the en_US Hunspell dictionary has only with their capital letter (#643). Copyright 2000-2018 by Kevin Atkinson; permission to use, copy, modify, distribute and sell these word lists is granted provided the copyright notice appears in all copies.
+
 Proper nouns (en.txt, ru.txt), #370
 
 Source: Tatoeba sentence collection - https://tatoeba.org/ (sentence exports per language)
@@ -25,3 +41,13 @@ outside the sentences ("Valentine", "Кубы"). A few names the sentences lack 
 ("Зоя", #464). Every 50th
 sentence by id was left out: those are the evaluation sentences. Format: one written form per
 line; "#" starts a comment.
+
+More names (#643): words that a dictionary marks as names only, when the Tatoeba counts agree
+(written in lower case at most 20% of the times they appear there): for ru.txt, words all of whose
+readings OpenCorpora (https://opencorpora.org/, CC BY-SA 3.0, read with pymorphy3) tags as a first
+name, surname, patronymic, place, organisation or trade mark; for en.txt, words the Hunspell en_US
+dictionary (SCOWL, http://wordlist.aspell.net/, Copyright 2000-2018 by Kevin Atkinson, SCOWL license)
+has only with a capital letter. Added by hand: well-known brands with their written form, first
+names that are also ordinary words (" ?f", " ?m", " ?o", " ?p"; " !" for very frequent words), and
+"@name-after" lines, the words after which such a name is the person. ru.txt, with OpenCorpora's
+data, is shared under CC BY-SA 4.0 (a later version of OpenCorpora's license).

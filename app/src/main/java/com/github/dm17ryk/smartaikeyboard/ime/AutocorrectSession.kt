@@ -996,6 +996,8 @@ class AutocorrectSession(
             "corrected" to (auto != null),
             // Put in as a proper noun, with its capitals ("paris" -> "Paris", #370): a flag, never the word.
             "capitalized" to (auto != null && named),
+            // Of those, a person's name that is also a word, put in after a cue ("пришла Роза", #643): a flag.
+            "nameCue" to (auto != null && named && result?.nameCue == true),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
             "why" to (result?.kept?.tag ?: if (result == null) whyUnchecked(asTyped, emoticon, address) else null),
@@ -1284,6 +1286,7 @@ class AutocorrectSession(
                 "corrected" to corrected,
                 // Written as a name, as when checked on the spot (#370): a flag, never the word.
                 "capitalized" to (corrected && result.capitalized && !late.identifier),
+                "nameCue" to (corrected && result.nameCue && !late.identifier),
                 "why" to result.kept?.tag,
                 "checked" to true,
                 "known" to result.typedIsKnown,
