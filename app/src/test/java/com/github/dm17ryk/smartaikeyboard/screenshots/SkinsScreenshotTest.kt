@@ -91,6 +91,8 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
         private val KEY_OPTION_SKINS = listOf(
             "watch_dial", "navy_baroque", "aqua_gel", "perfume_glass", "newyear_red_gold_snow",
             "space_mission", "tw_black_chrome", "bubble_sculpted", "pink_crystal",
+            // A honeycomb (#482): staggered keys keep their whole contact shadow.
+            "honey_dark",
         )
 
         @JvmStatic

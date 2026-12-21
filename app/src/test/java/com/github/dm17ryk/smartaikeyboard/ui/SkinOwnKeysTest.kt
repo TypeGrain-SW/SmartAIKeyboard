@@ -78,15 +78,16 @@ class SkinOwnKeysTest {
             assertTrue("${skin.id}: the mechanical body stays", drawn.mechanical)
             // Rimmed and soft keys draw their own body: realistic keycaps only make a rim's wall taller there.
             if (drawn.shape.rimmed || drawn.theme.morph) continue
-            for (role in listOf(KeyRole.LETTER, KeyRole.ENTER)) {
+            // At rest and held all the way down: the pressed face is the flat key's pressed face too.
+            for (role in listOf(KeyRole.LETTER, KeyRole.ENTER)) for (press in listOf(0f, 1f)) {
                 val palette = if (role == KeyRole.ENTER) drawn.theme.accent else drawn.theme.letter
                 val flat = flatStyle.keycap(palette, density, role, SEED)
                 val mech = mechStyle.keycap(palette, density, role, SEED)
-                val what = "${skin.id} $role"
+                val what = "${skin.id} $role" + if (press > 0f) " pressed" else ""
                 assertEquals("$what: the skin's cap painter", flat.drawsSkinCap, mech.drawsSkinCap)
                 assertEquals("$what: the New Year picture", flat.newYearRole, mech.newYearRole)
                 assertEquals("$what: the New Year outline", flat.newYearOutline, mech.newYearOutline)
-                faceMismatch(what, flat, mech)?.let { failures += it }
+                faceMismatch(what, flat, mech, press)?.let { failures += it }
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
@@ -123,14 +124,15 @@ class SkinOwnKeysTest {
     }
 
     /**
-     * [mech]'s face at rest is [flat]'s, only moved onto the mechanical body: a flat key sized so its face is as
+     * [mech]'s face held [press] of the way down is [flat]'s, only moved onto the mechanical body: a flat key sized so its face is as
      * large as the mechanical one's is drawn, the two faces laid one on the other, and the middle of the face
      * (its edge is where the lit lip and outline meet the walls) compared pixel by pixel. Null when they match.
      */
-    private fun faceMismatch(what: String, flat: KeycapDrawable, mech: KeycapDrawable): String? {
-        val mechFace = RectF().also { mech.restingFaceIn(KEY_W, KEY_H, it) }
+    private fun faceMismatch(what: String, flat: KeycapDrawable, mech: KeycapDrawable, press: Float): String? {
+        val mechFace = RectF().also { mech.holdPressed(press, KEY_W, KEY_H, it) }
+        // A flat face keeps its size as it sinks, so the flat key is sized at rest to the mechanical face now.
         val (w, h) = flatSizeFor(flat, mechFace)
-        val flatFace = RectF().also { flat.restingFaceIn(w, h, it) }
+        val flatFace = RectF().also { flat.holdPressed(press, w, h, it) }
         assertEquals("$what: face width", mechFace.width(), flatFace.width(), 1f)
         assertEquals("$what: face height", mechFace.height(), flatFace.height(), 1f)
         // On a dark deck and a light one: what shows through a clear face (a shadow under it) shows on either.
