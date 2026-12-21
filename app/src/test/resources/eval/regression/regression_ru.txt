@@ -26,6 +26,8 @@ ru-ending-1 | обычных | клпвиаьур | fix | клавиатур | p
 ru-start-1 | ^ | Каома | fix | Карма | pass | #247
 ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowel written by its sound
 ru-far-1 | - | песпттание | fix | печатание | pass | #543, the word meant, in the dictionary since #246, three slips away; it went in as "печатаете", five away
+ru-rare-word-1 | сейчас | кхал | fix | ехал | pass | #512, a very rare dictionary word one neighbouring key from a common word, after a known word
+ru-rare-word-2 | я | ге | fix | не | pass | #512, debug log 2026-12-20: a rare dictionary word (under 2 in a million) fixed to the common word by hand before | learned: ге>не
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
@@ -58,7 +60,12 @@ ru-hole-6 | - | ыутуристично | fix | футуристично | pass
 ru-hole-7 | - | азуеная | fix | ахуенная | pass | #602, the colloquial а spelling of an adjective the list has with о
 ru-hole-8 | скачать | фалы | fix | файлы | pass | #614, a rare generated word must not take a common fix
 ru-hole-9 | прикрепить | фалы | fix | файлы | pass | #614, the same after another word
+ru-hole-10 | - | мкинах | fix | скинах | pass | #595, "скинах" was missing, the typo became another word two slips away
+ru-hole-11 | - | аольются | suggest | вольются | pass | #595, "вольются" was missing, the typo became "сольются"; it is now on the strip (it ties with the corpus word "польются", so no auto-fix)
+ru-hole-12 | - | мкинам | fix | скинам | pass | #595, the dative plural of the same noun
+ru-hole-13 | - | мкинами | fix | скинами | pass | #595, the instrumental plural of the same noun
 ru-keep-7 | - | плантаторов | keep | - | pass | #614, a valid word two edits from a generated form stays
+ru-keep-8 | - | сольются | keep | - | pass | #595, a real word one slip from "вольются" stays
 # --- known gaps, each with its issue
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
 ru-abbrev-2 | ^auto | Тв | fix | Ты | pass | #605, after a learned fix the sentence's capital is no evidence for the abbreviation | learned: тв>ты

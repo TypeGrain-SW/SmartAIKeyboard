@@ -616,9 +616,18 @@
     <string name="skin_honey_light">Honeycomb light</string>
     <string name="skin_honey_dark">Honeycomb dark</string>
     <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_quilted_red">Quilted leather</string>
+    <string name="skin_navy_baroque">Navy baroque</string>
+    <string name="skin_ivory_emerald">Ivory on emerald</string>
+    <string name="skin_pearl_rose">Mother-of-pearl</string>
+    <string name="skin_watch_dial">Watch dial</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
+    <string name="skin_eyeshadow_palette">Eyeshadow palette</string>
+    <string name="skin_aqua_gel">Aqua gel</string>
+    <string name="skin_pearl_caramel">Pearl and caramel</string>
+    <string name="skin_perfume_glass">Perfume glass</string>
     <!-- New Year skins (#535): glass tree ornaments or keys with snow on top, in three colour schemes. -->
     <string name="skin_newyear_red_gold">Red and gold baubles</string>
     <string name="skin_newyear_silver_blue">Silver and blue baubles</string>

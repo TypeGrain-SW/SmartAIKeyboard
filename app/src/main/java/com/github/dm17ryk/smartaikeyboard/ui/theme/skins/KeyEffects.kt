@@ -204,9 +204,11 @@ enum class DecorArea {
  * A small mark drawn on a key. The later ones (#484): a pen's [SWASH] (one curve, as wide as the mark; the
  * right one of a pair turns the other way), a [RUNE] (a stave crossed once), a [TICK] (a short stroke
  * toward the corner it is in), a wax [SEAL] (a disc with an uneven edge), a [RING] and a [CRACK] in stone;
- * and a [THIN_RING] drawn with the marks' line, a bubble in a membrane (#483).
+ * and a [THIN_RING] drawn with the marks' line, a bubble in a membrane (#483). For #612: a baroque [SCROLL]
+ * (an S with a curl at each end, as wide as the mark; the right one of a pair mirrored) and a [RULE] (a hairline
+ * as wide as the mark with a small diamond at its outer end).
  */
-enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK, THIN_RING }
+enum class MarkKind { STAR, PLANET, MOON, DOT, SPLATTER, CHEVRONS, CHEVRON, HEART, SPARKLE, PLUS, SWASH, RUNE, TICK, SEAL, RING, CRACK, THIN_RING, SCROLL, RULE }
 
 /** Where marks go on the face. */
 enum class MarkPlace {
@@ -331,6 +333,7 @@ class CapLook(
          * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
          * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
          * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint].
+         * [outlines] gives some kinds of key their own outline instead of [outline] (see [Skin.outlines]).
          */
         fun of(
             outline: KeyOutline,
@@ -342,8 +345,9 @@ class CapLook(
             text: ((Int) -> String)? = null,
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
+            outlines: Map<KeyRole, KeyOutline> = emptyMap(),
         ): CapLook? {
-            val o = if (plainCap) outline.forRole(role) else KeyOutline.ROUNDED
+            val o = if (plainCap) outlines[role] ?: outline.forRole(role) else KeyOutline.ROUNDED
             val caps = when {
                 plainCap -> effects.capsFor(role)
                 roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }

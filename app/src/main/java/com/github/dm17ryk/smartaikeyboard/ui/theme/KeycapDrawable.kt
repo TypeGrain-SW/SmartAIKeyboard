@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearKeyPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearLegends
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
 import kotlin.math.PI
@@ -164,7 +165,7 @@ class KeycapDrawable(
         this.depthDp = depthDp
         shading.reset()
         rimPainter?.reset()
-        skinCap?.outline?.reset()
+        skinCap?.reset()
         reportFace()
         invalidateSelf()
     }
@@ -352,7 +353,7 @@ class KeycapDrawable(
         fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press))
         part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
-        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
+        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press, palette.side)
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 
@@ -666,6 +667,18 @@ class KeycapDrawable(
         bd.set(0, 0, w, h)
         restingFace(out, keepToCurve = false)
         bd.set(saved)
+    }
+
+    /**
+     * Where the key's cap stands at rest, the key drawn [w] x [h] px from 0, 0: [restingFaceIn], cut to the
+     * circle of a [KeyOutline.CIRCLE] key (#612), so a bed's shadow under a tall round key is round, not as tall
+     * as its face's box. Every other outline (a wide round key is a pill) keeps the face's box.
+     */
+    fun restingCapIn(w: Int, h: Int, out: RectF) {
+        restingFaceIn(w, h, out)
+        if (outline != KeyOutline.CIRCLE) return
+        val circle = OutlineGeometry.shape(KeyOutline.CIRCLE, out.left, out.top, out.right, out.bottom, cornerRatio, 0)
+        if (circle is OutlineShape.RoundBox) out.set(circle.left, circle.top, circle.right, circle.bottom)
     }
 
     /**
