@@ -142,6 +142,39 @@ class SkinOwnKeysTest {
         assertFalse(SkinKeyOptions.takesEnter(Skins.byId("laser")!!.theme))
     }
 
+    @Test
+    fun `glowing letters glow on a typewriter skin too, round its rim outline`() {
+        // A typewriter skin's legend glow is a crisp outline for the rim (#598), not a glow: the user's glow goes round it.
+        for (id in listOf("tw_mint_chrome", "tw_vintage", "tw_black_chrome")) {
+            val skin = Skins.byId(id)!!
+            assertTrue("$id: outlined for the rim", skin.effects.legendGlow!!.overRim)
+            val theme = skin.theme
+            val expected = SkinKeyOptions.legendGlow(null, theme, theme.letter.legend)!!
+            for (glowing in listOf(false, true)) {
+                val label = letterLabel(plain.withSkin(skin).copy(glowLegends = glowing))
+                assertTrue("$id: the rim outline stays", (label as OutlinedLegendView).outlined)
+                if (!glowing) {
+                    assertEquals("$id: no glow of its own", 0f, label.shadowRadius)
+                    continue
+                }
+                assertTrue("$id: a glow round the letters", label.shadowRadius >= SkinKeyOptions.GLOW_DP * density - 0.5f)
+                assertEquals("$id: in the skin's colours", expected.color, label.shadowColor)
+            }
+        }
+    }
+
+    /** The label of the first letter key (Q) of the English letters drawn in [style]. */
+    private fun letterLabel(style: KeyboardStyle): android.widget.TextView {
+        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+        val keyboard = DynamicKeyboardView(activity) { }
+        keyboard.style = style
+        keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
+        keyboard.pauseLights()
+        idle()
+        return descendants(container).filterIsInstance<android.widget.TextView>().first { it.text.toString().equals("q", ignoreCase = true) }
+    }
+
     /** The accent Shift and Delete keys of the English letters drawn in [style]. */
     private fun accentKeys(style: KeyboardStyle): Pair<ImageView, ImageView> {
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }

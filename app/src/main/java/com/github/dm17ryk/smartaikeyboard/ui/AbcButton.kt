@@ -2,7 +2,6 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -10,7 +9,6 @@ import android.graphics.drawable.InsetDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
@@ -55,11 +53,6 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
 
     private val face = RectF()
 
-    /** How far the label has sunk with the face below where it rests, in px (0 while the key is up). */
-    @VisibleForTesting
-    internal var labelTravel = 0f
-        private set
-
     init {
         id = R.id.abc
         text = context.getString(R.string.abc_label)
@@ -92,11 +85,11 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
         setTextColor(styled.functionLegend(theme.function))
         val cap = styled.keycap(theme.function, density)
         cap.wearSeed = text.hashCode()
-        cap.onFaceMoved = { dy -> sinkLabel(dy - cap.restingFaceOffset()) }
+        followPress(cap)
         this.cap = cap
         probe = styled.keycap(theme.function, density)
         roomForCapH = -1
-        labelTravel = 0f
+        sinkLabel(0f)
         background = InsetDrawable(cap, dp(INSET_H_DP), dp(INSET_V_DP), dp(INSET_H_DP), dp(INSET_V_DP))
         requestLayout() // the label's room follows the cap's face (onMeasure)
     }
@@ -105,21 +98,6 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         placeLabel(MeasureSpec.getSize(heightMeasureSpec))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
-    /** The label, sunk by [labelTravel]; the keycap behind it is drawn before, where it is. */
-    override fun onDraw(canvas: Canvas) {
-        if (labelTravel == 0f) return super.onDraw(canvas)
-        val saved = canvas.save()
-        canvas.translate(0f, labelTravel)
-        super.onDraw(canvas)
-        canvas.restoreToCount(saved)
-    }
-
-    private fun sinkLabel(travel: Float) {
-        if (travel == labelTravel) return
-        labelTravel = travel
-        invalidate()
     }
 
     /**

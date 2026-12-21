@@ -287,6 +287,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             if (c.underLight ushr 24 != 0) { underPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, underPaint) }
         }
         gloss?.let { g -> drawGloss(canvas, face, box, g) }
+        if (spot?.middle == true) drawSpot(canvas, face, box)
         if (bevel != null || inner != null) {
             canvas.save()
             canvas.translate(box.left, box.top)
@@ -311,19 +312,57 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
         }
-        val p = spotPaint
-        if (spot != null && p != null) {
-            val s = spot
-            // An oval of light, as wide and tall as the spot and its soft edge.
-            canvas.save()
-            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
-            canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
-            canvas.drawCircle(0f, 0f, 1f, p)
-            canvas.restore()
-        }
+        if (spot?.middle == false) drawSpot(canvas, face, box)
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
         beauty?.drawOver(canvas, face, box)
+    }
+
+    /**
+     * Half the width of the label in the face's middle, in px (the space bar's language name, #598); 0 when not
+     * known. A shade with [CapEffect.Spot.labelReach] grows with it.
+     */
+    var labelHalf = 0f
+
+    /** Whether the shade under the legend follows the key's label as drawn ([CapEffect.Spot.legendReach], #598): the key reports it ([legendInk]). */
+    val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true
+
+    /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
+    val legendInk = RectF()
+
+    /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
+    private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
+        val s = spot ?: return
+        val p = spotPaint ?: return
+        canvas.save()
+        var half = (s.widthDp / 2f + s.softDp) * density
+        var halfH = (s.heightDp / 2f + s.softDp) * density
+        if (s.middle) {
+            canvas.clipPath(face)
+            var cx = 0f
+            var cy = 0f
+            // A pixel past the label's ends, times its reach.
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
+            // it moves to their middle and grows to them.
+            val ink = legendInk
+            if (s.legendReach > 0f && !ink.isEmpty) {
+                val needW = (ink.width() / 2f + density) * s.legendReach
+                val needH = (ink.height() / 2f + density) * s.legendReach
+                if (abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
+                    cx = ink.centerX()
+                    cy = ink.centerY()
+                    half = maxOf(half, needW)
+                    halfH = maxOf(halfH, needH)
+                }
+            }
+            canvas.translate(box.centerX() + cx, box.centerY() + cy)
+        } else {
+            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
+        }
+        canvas.scale(half, halfH)
+        canvas.drawCircle(0f, 0f, 1f, p)
+        canvas.restore()
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {

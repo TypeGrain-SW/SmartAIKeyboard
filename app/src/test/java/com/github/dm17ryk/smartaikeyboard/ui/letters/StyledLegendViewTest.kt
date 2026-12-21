@@ -15,6 +15,8 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import org.junit.Assert.assertEquals
@@ -80,13 +82,30 @@ class StyledLegendViewTest {
         assertTrue("every letter key draws its shape", letters.filter { it.text.length == 1 && it.text[0].isLetter() }.all { it.shownPaths() != null })
     }
 
-    /** The labels of the English keyboard drawn with [letters]. */
-    private fun labels(letters: LetterStyle): List<TextView> {
+    @Test
+    fun `on round typewriter keys a ring glyph and its letter are laid out on the face`() {
+        val gap = RoundFace.GAP_DP * context.resources.displayMetrics.density
+        val rings = labels(LetterStyle.RINGS, KeyShape.TYPEWRITER).filterIsInstance<StyledLegendView>()
+            .filter { it.shownPaths() != null }
+        assertTrue("${rings.size} ring glyphs", rings.size >= 26)
+        for (view in rings) {
+            val face = view.roundFace
+            assertNotNull("'${view.text}' knows its face", face)
+            // The letter fits the face above the ring at the size it is drawn (#598): not at a size fitted to a
+            // glyph the face does not draw.
+            val share = view.ringLetterShare(face!!, view.text.toString(), view.textSize, gap)!!
+            assertTrue("'${view.text}' fits at ${"%.3f".format(share)} of its size", share >= 1f - 1e-3f)
+        }
+        assertTrue("on a flat key, the cell", labels(LetterStyle.RINGS).filterIsInstance<StyledLegendView>().all { it.roundFace == null })
+    }
+
+    /** The labels of the English keyboard drawn with [letters], on keys of [shape]. */
+    private fun labels(letters: LetterStyle, shape: KeyShape = KeyShape.CYLINDRICAL): List<TextView> {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
         DynamicKeyboardView(activity) { }.apply {
-            style = KeyboardStyle(entrance = false, letterStyle = letters)
+            style = KeyboardStyle(entrance = false, letterStyle = letters, shape = shape)
             buildInto(container, KeyboardLoader.load(activity, R.xml.layout_en_qwerty))
             pauseLights()
         }

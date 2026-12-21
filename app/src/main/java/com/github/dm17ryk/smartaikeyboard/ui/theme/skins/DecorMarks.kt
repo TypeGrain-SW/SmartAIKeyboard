@@ -18,9 +18,13 @@ internal object DecorMarks {
     /**
      * Adds [d]'s marks for the key at [spot] whose [rng] is its own to [fill] and [stroke]; returns the stroke
      * width for [stroke]. A key the [KeyDecor.Marks.chance] skips gets none; with [KeyDecor.Marks.at], only
-     * the keys there get one.
+     * the keys there get one. Marks round a label in the middle stay clear of it: [label] is half its width in
+     * px (the space bar's language name, #598), 0 when the key does not say.
      */
-    fun add(d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, spot: KeySpot?, fill: Path, stroke: Path): Float {
+    fun add(
+        d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, spot: KeySpot?, fill: Path, stroke: Path,
+        label: Float = 0f,
+    ): Float {
         val swash = d.kinds.isNotEmpty() && d.kinds.all { it in LONG }
         // A seal in the middle may fill most of the face; a swash is a thin curve, as long as a share of it.
         val most = when {
@@ -69,21 +73,30 @@ internal object DecorMarks {
             MarkPlace.FLANK_PAIRS -> {
                 // Round a label in the middle: a larger mark either side of it and a smaller one further out.
                 val cy = h / 2f + s * PAIR_DROP
+                val near = flank(s * PAIR_NEAR, label, s, s)
                 for (side in listOf(-1f, 1f)) {
-                    mark(kind, w / 2f + side * s * PAIR_NEAR, cy, s, side < 0f, rng, fill, stroke)
-                    mark(kind, w / 2f + side * s * PAIR_FAR, cy, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * near, cy, s, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * (near + s * (PAIR_FAR - PAIR_NEAR)), cy, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
                 }
             }
             MarkPlace.FLANK_PAIRS_OUT -> {
                 // Close round a label: a smaller mark either side of it and a larger one further out.
+                val near = flank(s * OUT_NEAR, label, s * PAIR_SMALL, s)
                 for (side in listOf(-1f, 1f)) {
-                    mark(kind, w / 2f + side * s * OUT_NEAR, h / 2f, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
-                    mark(kind, w / 2f + side * s * OUT_FAR, h / 2f, s, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * near, h / 2f, s * PAIR_SMALL, side < 0f, rng, fill, stroke)
+                    mark(kind, w / 2f + side * (near + s * (OUT_FAR - OUT_NEAR)), h / 2f, s, side < 0f, rng, fill, stroke)
                 }
             }
         }
         return width
     }
+
+    /**
+     * How far from the middle the inner mark of a pair round a label is: [usual], or further out when the label
+     * ([label] px either side of the middle) reaches it, the mark [inner] across then [LABEL_GAP] marks of [s] clear.
+     */
+    private fun flank(usual: Float, label: Float, inner: Float, s: Float): Float =
+        if (label <= 0f) usual else max(usual, label + inner / 2f + s * LABEL_GAP)
 
     private fun pick(kinds: List<MarkKind>, rng: SeededRandom): MarkKind =
         kinds[(rng.next() * kinds.size).toInt().coerceAtMost(kinds.size - 1)]
@@ -194,6 +207,8 @@ internal object DecorMarks {
     /** Where [MarkPlace.FLANK_PAIRS_OUT]'s inner and outer marks are from the middle, in marks. */
     private const val OUT_NEAR = 2.33f
     private const val OUT_FAR = 3.56f
+    /** The room between a label and the marks round it, in marks: clear of its letters and their glow. */
+    private const val LABEL_GAP = 0.6f
     private const val CORNER_MIN = 2
     private const val CORNER_MAX = 6
     /** How far splashed marks are from the edges, and how far each may stray, in marks. */
