@@ -15,7 +15,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.BalanceWheel
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.HourMarks
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Knurl
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Pave
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Quilt
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Stitch
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Sunburst
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckTexture
@@ -23,9 +30,14 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckFrame
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckGlow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckLayer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorArea
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Dome
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Drops
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FaceScanlines
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Facets
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.FrameStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlassBlock
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.ShellFan
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Shimmer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyDecor
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyEffects
@@ -52,7 +64,8 @@ import java.time.Duration
  * The skins engine (#494) on its own, for the skins still to come: every key outline, each cap effect and
  * decoration, and every deck texture, so a change to any of them shows here even before a skin uses it.
  * In `keyboard/skins/engine_outlines.png`, `engine_effects.png`, `engine_bed.png`, `engine_decks.png`,
- * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, and for #482 and #484 `engine_craft.png`.
+ * `engine_deck_frames.png`, for #478 and #483 `engine_scifi.png`, for #482 and #484 `engine_craft.png`, for
+ * #613 `engine_beauty.png`, and for #612 `engine_atelier.png`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,9 +80,10 @@ class SkinEngineScreenshotTest {
     @Test
     fun outlines() = sheet("keyboard/skins/engine_outlines.png") { sheet ->
         // The outlines of #494 and #122; those of #478 and #483 are on engine_scifi.png and those of #482 and
-        // #484 on engine_craft.png, so this image stays as it was.
+        // #484 on engine_craft.png, so this image stays as it was. The New Year ornaments' BAUBLE (#535) is a
+        // CIRCLE on these keys: it is on the New Year skins' images.
         val elsewhere = setOf(KeyOutline.ORB, KeyOutline.CUT, KeyOutline.NOTCHES) +
-            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED)
+            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.BAUBLE)
         for (o in KeyOutline.entries - elsewhere) row(sheet, o.name, base.copy(outline = o))
     }
 
@@ -290,6 +304,80 @@ class SkinEngineScreenshotTest {
             setPadding(32, 24, 32, 8)
             background = DeckDrawable(bubbles, density)
         }, LinearLayout.LayoutParams(MATCH_PARENT, (120 * density).toInt()))
+    }
+
+    /**
+     * The beauty pieces (#613): a powder pan's shell ridges and shimmer, a pearl's dome, water drops, a glass
+     * block of liquid standing on gold stems, and the caustics, silk, sheen, drops and vignette decks, in
+     * `keyboard/skins/engine_beauty.png`.
+     */
+    @Test
+    fun beauty() = sheet("keyboard/skins/engine_beauty.png") { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val density = sheet.resources.displayMetrics.density
+        row(sheet, "SHELL FAN + SHIMMER", flat.copy(effects = KeyEffects(caps = listOf(
+            ShellFan(0x40FFFFFF, 0x40000000), Shimmer(0xC8FFFFFF.toInt()),
+        ))))
+        row(sheet, "DOME + DROPS", flat.copy(effects = KeyEffects(caps = listOf(
+            Dome(0xFFFFFEFA.toInt(), 0xFF8C7A64.toInt(), x = 0.36f, y = 0.26f, radius = 0.9f, power = 1.1f),
+            Drops(count = 4, chance = 1f, body = 0x40FFFFFF),
+        ))))
+        val glass = flat.copy(effects = KeyEffects(caps = listOf(GlassBlock(
+            top = 0xFFFFFEF8.toInt(), left = 0xFFFAF4E2.toInt(), right = 0xFFE8D6B0.toInt(), bottom = 0xFFD6B880.toInt(),
+            clearTop = 0xFFFDF8EA.toInt(), clearBottom = 0xFFFAF0D6.toInt(), liquidTop = 0xFFF6DEA0.toInt(), liquidBottom = 0xFFE0B05C.toInt(),
+            edge = 0xFFAA7832.toInt(), line = 0xFFD6A856.toInt(), caustic = 0xFFFFECAA.toInt(),
+        ))))
+        val box = LinearLayout(sheet.context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, (8 * density).toInt()) }
+        sheet.addView(box)
+        row(box, "GLASS BLOCK + STEMS", glass)
+        box.background = DeckDrawable(DeckLook(0xFFF1DCB7.toInt()), density)
+            .withBed(KeyBed(light = 0x3C784C14, blurDp = 2f, top = 0.1f, belowDp = 4f, stem = 0xFFE6B456.toInt(), stemDp = 8.7f), box, density, glass.cornerRatio)
+        val decks = listOf(
+            "CAUSTICS" to DeckLook(0xFFD4F0F6.toInt(), 0xFF80C6D6.toInt(), DeckTexture.CAUSTICS, ink = 0xFFFFFFFF.toInt(), scaleDp = 23f, amount = 0.6f, seed = 31),
+            "SILK" to DeckLook(0xFF200E06.toInt(), 0xFF200E06.toInt(), DeckTexture.SILK, ink = 0xFFFAD29C.toInt(), scaleDp = 40f, amount = 1f, seed = 61),
+            "SHEEN" to DeckLook(0xFFF6DAD6.toInt(), 0xFFE2B8B4.toInt(), DeckTexture.SHEEN, ink = 0xFFFFFFFF.toInt(), scaleDp = 8f, amount = 0.5f, seed = 613),
+            "DROPS" to DeckLook(0xFF80C6D6.toInt(), 0xFF80C6D6.toInt(), DeckTexture.DROPS, ink = 0xFFFFFFFF.toInt(), scaleDp = 4f, amount = 1f, seed = 17),
+            "VIGNETTE" to DeckLook(0xFFF6DAD6.toInt(), 0xFFF6DAD6.toInt(), DeckTexture.VIGNETTE, ink = 0xFF000000.toInt(), amount = 0.6f),
+        )
+        for ((name, look) in decks) {
+            sheet.addView(TextView(sheet.context).apply {
+                text = name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(16, 8, 16, 8)
+                background = DeckDrawable(look, density)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, (56 * density).toInt()))
+        }
+    }
+
+    /**
+     * The atelier pieces (#612): quilting under a stitched seam, a watch dial's sunburst with its hour marks and
+     * knurled bezel, a halo of set stones, the balance wheel beside the Enter's legend, and the baroque scroll and
+     * the ruled line marks, in `keyboard/skins/engine_atelier.png`.
+     */
+    @Test
+    fun atelier() = sheet("keyboard/skins/engine_atelier.png") { sheet ->
+        val flat = base.copy(shape = KeyShape.FLAT)
+        val gold = 0xFFE2B662.toInt()
+        row(sheet, "QUILT + STITCH", flat.copy(effects = KeyEffects(caps = listOf(
+            Quilt(crease = 0xE6000000.toInt(), light = 0x1EFFFFFF, stitch = 0xBE808086.toInt()),
+            Stitch(0xE696969C.toInt(), shadow = 0x96000000.toInt()),
+        ))))
+        row(sheet, "CIRCLE + SUNBURST + HOUR MARKS + KNURL", flat.copy(outline = KeyOutline.CIRCLE, effects = KeyEffects(caps = listOf(
+            Sunburst(0xFF081032.toInt(), 0xFF16286A.toInt(), 0xFF3656AC.toInt()),
+            HourMarks(0xD2D6DCE8.toInt()),
+            Knurl(0x96282C36.toInt()),
+        ))))
+        row(sheet, "PILL + PAVE + BALANCE WHEEL", flat.copy(outline = KeyOutline.PILL, effects = KeyEffects(caps = listOf(
+            Pave(0xFFE6EAF2.toInt(), setting = 0xC86E3C32.toInt(), light = 0xE6FFFFFF.toInt(), roles = KeyRole.ALL - KeyRole.ENTER),
+            BalanceWheel(roles = setOf(KeyRole.ENTER)),
+        ))))
+        row(sheet, "SCROLL MARKS", flat.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.SCROLL), ink = gold, sizeDp = 19f, place = MarkPlace.FLANKS),
+        ))))
+        row(sheet, "RULE MARKS", flat.copy(effects = KeyEffects(decor = listOf(
+            KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.RULE), ink = gold, sizeDp = 40f, place = MarkPlace.FLANKS),
+        ))))
     }
 
     private fun sheet(image: String, settleMs: Long = 0L, fill: (LinearLayout) -> Unit) {

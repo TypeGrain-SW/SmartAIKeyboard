@@ -27,7 +27,12 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DecorPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GlintPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Honeycomb
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearKeyPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearLegends
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineGeometry
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
 import kotlin.math.PI
@@ -118,6 +123,46 @@ class KeycapDrawable(
         invalidateSelf()
     }
 
+    /** A New Year skin's snow and picture on this key (#535); on the plain keycap only. */
+    private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed && !mechanical }
+        ?.let { NewYearKeyPainter(it, look.role, outline ?: KeyOutline.ROUNDED, density) }
+
+    /** What this key is for, when a New Year skin draws on it (#535, see [NewYearOverlay]); null otherwise. */
+    val newYearRole: KeyRole? get() = if (newYear != null) look?.role else null
+
+    /** The outline a New Year skin's pictures follow on this key (#535); null when it draws none here. */
+    val newYearOutline: KeyOutline? get() = newYear?.outline
+
+    /** The New Year snow on this key as last drawn (#535), in its bounds; null without snow. For tests. */
+    @VisibleForTesting
+    internal val newYearSnow: NewYearKeyPainter.SnowDrawn? get() = newYear?.snowDrawn
+
+    /**
+     * How far the face is below where it rests now, as the key goes down (0 when it is up): what a New Year
+     * skin's badge on it sinks by (#535).
+     */
+    fun pressTravel(): Float = (faceOffset() ?: 0f) - restingFaceOffset()
+
+    /**
+     * Whether a New Year skin may draw its picture for this key's role here (#535): the keyboard turns it off on
+     * the keys of a role that are not the one the picture is for (the language key is a MODE key, but no bell).
+     */
+    var newYearPicture: Boolean = true
+
+    /** Whether a New Year skin's picture takes the place of this key's icon or text (#535): the keyboard hides them. */
+    val showsPicture: Boolean get() = newYear?.pictured == true && newYearPicture
+
+    /**
+     * Writes where this key's legends are now, in its bounds (#535), into the [NewYearLegends] given: a New
+     * Year skin's snow stays above its label and clear of its corner hint. Asked on every draw, after the
+     * legends have followed the face ([onFaceMoved]); null for none.
+     */
+    var newYearLegends: ((NewYearLegends) -> Unit)? = null
+    private val legendSpace = NewYearLegends()
+
+    /** Which key this is for a New Year skin's snow (#535), from where it is: every key's drift its own. */
+    var newYearSeed: (() -> Int)? = null
+
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
 
@@ -152,7 +197,7 @@ class KeycapDrawable(
         this.depthDp = depthDp
         shading.reset()
         rimPainter?.reset()
-        skinCap?.outline?.reset()
+        skinCap?.reset()
         reportFace()
         invalidateSelf()
     }
@@ -340,7 +385,7 @@ class KeycapDrawable(
         fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press))
         part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
-        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
+        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press, palette.side)
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 
@@ -350,6 +395,12 @@ class KeycapDrawable(
             part(canvas, CapOutline.FACE, face, r, lip)
         }
         skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
+        // The legends sink with the face: the snow keeps above where the highest one is now.
+        newYear?.let { ny ->
+            legendSpace.clear()
+            newYearLegends?.invoke(legendSpace)
+            ny.draw(canvas, face, cornerRatio, legendSpace, newYearSeed?.invoke() ?: 0, showsPicture)
+        }
         drawLight(canvas, r)
         drawLed(canvas)
     }
@@ -648,6 +699,18 @@ class KeycapDrawable(
         bd.set(0, 0, w, h)
         restingFace(out, keepToCurve = false)
         bd.set(saved)
+    }
+
+    /**
+     * Where the key's cap stands at rest, the key drawn [w] x [h] px from 0, 0: [restingFaceIn], cut to the
+     * circle of a [KeyOutline.CIRCLE] key (#612), so a bed's shadow under a tall round key is round, not as tall
+     * as its face's box. Every other outline (a wide round key is a pill) keeps the face's box.
+     */
+    fun restingCapIn(w: Int, h: Int, out: RectF) {
+        restingFaceIn(w, h, out)
+        if (outline != KeyOutline.CIRCLE) return
+        val circle = OutlineGeometry.shape(KeyOutline.CIRCLE, out.left, out.top, out.right, out.bottom, cornerRatio, 0)
+        if (circle is OutlineShape.RoundBox) out.set(circle.left, circle.top, circle.right, circle.bottom)
     }
 
     /**

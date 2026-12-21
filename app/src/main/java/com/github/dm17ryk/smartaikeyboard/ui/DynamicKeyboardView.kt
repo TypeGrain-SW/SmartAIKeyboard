@@ -4,6 +4,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -50,6 +51,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
@@ -113,7 +115,9 @@ class DynamicKeyboardView(
      * [holdMs]: how long it was held, from down to up (debug log); [count]: how many words or sentences
      * [SpecialKey.DELETE_WORD] and [SpecialKey.DELETE_SENTENCE] delete or [SpecialKey.SELECT_WORDS] and
      * [SpecialKey.SELECT_SENTENCES] select; [upAt]: when the finger
-     * left a tapped letter (SystemClock.uptimeMillis), to tell how long the key waited (#292).
+     * left a tapped letter (SystemClock.uptimeMillis), to tell how long the key waited (#292);
+     * [autoCapital]: the letter went out with the Shift auto caps turned on ([setAutoShift]), not
+     * one the user pressed (#605).
      */
     data class KeyEvent(
         val text: String? = null,
@@ -122,6 +126,7 @@ class DynamicKeyboardView(
         val holdMs: Long? = null,
         val count: Int = 1,
         val upAt: Long? = null,
+        val autoCapital: Boolean = false,
     )
 
     /**
@@ -149,8 +154,12 @@ class DynamicKeyboardView(
     var stretchedRowsShown = false
         private set
 
-    /** Look and feel of the keys; takes effect on the next [buildInto]. */
+    /**
+     * Look and feel of the keys; takes effect on the next [buildInto]. Kept as the keys are drawn
+     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the key options (#535).
+     */
     var style: KeyboardStyle = KeyboardStyle()
+        set(value) { field = value.keysDrawn() }
 
     /** Lighting under the keys; [buildInto] registers every keycap with it. */
     private val lights = KeyLightAnimator()
@@ -340,6 +349,30 @@ class DynamicKeyboardView(
                 CaseDrawable(style.case, style.theme.deck, style.theme.dark, context.resources.displayMetrics.density)
                     .also { it.bottomInsetPx = bottomInsetPx }
         }
+        newYearOverlay(container)
+    }
+
+    /**
+     * A New Year skin's garland of lights and the special keys' badges lie over all the keys of [container]
+     * (#535): in its overlay, under the lens drawn there too (#401). The one there stays for new keys while the
+     * pictures are the same (its image is drawn again, not made again); none without a New Year skin.
+     */
+    private fun newYearOverlay(container: LinearLayout) {
+        val decor = style.effects.newYear
+        val old = NewYearOverlay.of(container)
+        if (old != null && decor != null && old.drawsFor(decor, style.outline, style.cornerRatio, density)) {
+            old.keysChanged()
+            return
+        }
+        if (old != null) {
+            container.overlay.remove(old)
+            old.release()
+            container.setTag(R.id.new_year_overlay, null)
+        }
+        if (decor == null) return
+        val overlay = NewYearOverlay(decor, style.outline, style.cornerRatio, density, container, { legendFont() }) { entrance.playing }
+        container.setTag(R.id.new_year_overlay, overlay)
+        container.overlay.add(overlay)
     }
 
     /** Stops the light animation while the keyboard is hidden; an open lens (#401) closes. */
@@ -515,6 +548,9 @@ class DynamicKeyboardView(
 
     /** Whether the current one-shot Shift was turned on by [setAutoShift], not by the user. */
     private var autoShifted = false
+
+    /** Whether the next letter gets its capital from auto caps: the one-shot Shift is [autoShifted]. */
+    private fun isAutoShifted(): Boolean = autoShifted && shiftMode == ShiftMode.ONE_SHOT
 
     /**
      * Capitalizes the next letter at the start of a sentence. Never touches Caps Lock or a Shift
@@ -758,6 +794,8 @@ class DynamicKeyboardView(
         // cell. A glow that spreads past a key is a halo drawn under all the keys (CapEffect.Halo.under).
         if (style.outline == KeyOutline.HONEYCOMB) HoneycombRows.lay(container) else container.clipChildren = true
         addSpaceBelow(container)
+        // A New Year skin's snow reaches past the keys' cells (#535); another skin is clipped to the padding again.
+        if (style.effects.newYear != null) NewYearWiring.wire(container) else container.clipToPadding = true
         refreshLabels()
         container.post { lights.start() }
     }
@@ -1066,9 +1104,11 @@ class DynamicKeyboardView(
         // lens showed it when the finger went down. Its extra characters are the long press's, in the same
         // order; a key without any offers none. What is typed is what the lens showed as they opened, even
         // when Shift changed since; the pick is recorded as written.
+        // A capital that auto caps put in is told apart from the user's Shift (#605), as for a finger's tap.
         val typeTapped = { out: String ->
+            val auto = isAutoShifted()
             consumeOneShot()
-            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis()))
+            onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis(), autoCapital = auto))
         }
         var lensOrdered: List<String> = emptyList()
         var lensShown: List<String> = emptyList()
@@ -1085,8 +1125,9 @@ class DynamicKeyboardView(
                 val shown = lensShown.getOrNull(i)
                 if (option != null && shown != null) {
                     longPressOrder?.picked(page, k.label, option)
+                    val auto = isAutoShifted()
                     consumeOneShot()
-                    onKey(KeyEvent(text = shown))
+                    onKey(KeyEvent(text = shown, autoCapital = auto))
                 }
             },
             typeShown = typeTapped,
@@ -1120,12 +1161,19 @@ class DynamicKeyboardView(
                         popup.hideAll()
                         // Shift is used up before the key goes out, so the editor's reply
                         // (auto-capitalization) can turn it on again for the next letter.
+                        val auto = isAutoShifted()
                         consumeOneShot()
-                        picked?.let { onKey(KeyEvent(text = it)) }
+                        picked?.let { onKey(KeyEvent(text = it, autoCapital = auto)) }
                     } else {
                         val out = labelForTap()
+                        val auto = isAutoShifted()
                         consumeOneShot()
-                        onKey(KeyEvent(text = out, touch = touch, holdMs = ev.eventTime - pressedAt, upAt = ev.eventTime))
+                        onKey(
+                            KeyEvent(
+                                text = out, touch = touch, holdMs = ev.eventTime - pressedAt, upAt = ev.eventTime,
+                                autoCapital = auto,
+                            ),
+                        )
                         handler.postDelayed(hidePopupRunnable, singlePreviewDurationMs)
                     }
                 }
@@ -1571,6 +1619,9 @@ class DynamicKeyboardView(
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false
         imageTintList = ColorStateList.valueOf(style.functionLegend(palette))
+        // A New Year skin's picture takes the icon's place (#535); the icon is its badge (NewYearOverlay).
+        cap.newYearPicture = which in NEW_YEAR_PICTURED
+        if (cap.showsPicture) imageAlpha = 0
         setPadding(dp(6), dp(6), dp(6), dp(6))
         setKeyIcon(R.drawable.ic_key_shift)
         followFace(cap)
@@ -1604,6 +1655,8 @@ class DynamicKeyboardView(
     private fun ImageView.setKeyIcon(res: Int) {
         val scale = legendScale
         if (scale == 1f) setImageResource(res) else setImageDrawable(ScaledIcon.of(context, res, scale))
+        // A New Year skin shows the icon as a badge over the keys (#535): it is drawn again with the new icon.
+        if (style.effects.newYear != null) root?.invalidate()
     }
 
     /** The Enter key's icon for the editor's action: search, send, go, next, done or a plain return. */
@@ -1634,10 +1687,15 @@ class DynamicKeyboardView(
         minWidth = 0; minimumWidth = 0
         setPadding(0, 0, 0, 0)
         // A page key's caption names the pages of symbols it opens (Industrial's "SYM"): ABC opens the letters (#593).
+        // A New Year skin's picture takes the label's place (#535); the label is its badge (NewYearOverlay).
+        var pictured = false
         val cap = keycap(
             palette, sound = KeySound.FUNCTION, function = true, seed = which.wearSeed, role = role,
             captioned = which != SpecialKey.MODE_ALPHA,
-        ) { setTextColor(it) }
+        ) { if (!pictured) setTextColor(it) }
+        cap.newYearPicture = which in NEW_YEAR_PICTURED
+        pictured = cap.showsPicture
+        if (pictured) setTextColor(Color.TRANSPARENT)
         background = cap
         isSoundEffectsEnabled = false // the keycap sounds (#20)
         followFace(cap)
@@ -1691,6 +1749,14 @@ class DynamicKeyboardView(
 
     private companion object {
         const val TAG = "DynamicKeyboardView"
+        /**
+         * The keys a New Year skin draws a picture on (#535): Shift, Delete, Enter, the emoji key and the page
+         * switches. The other function keys (the language key, the cursor keys) keep their own legend.
+         */
+        val NEW_YEAR_PICTURED = setOf(
+            SpecialKey.SHIFT, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.EMOJI,
+            SpecialKey.MODE_NUM, SpecialKey.MODE_SYM, SpecialKey.MODE_ALPHA, SpecialKey.MODE_PAD,
+        )
         const val LED_ON = 0xFF3BE36B.toInt()
         const val LED_LOCK = 0xFFFFB020.toInt()
         /** How far to slide left on Backspace before it deletes words, and how much more per word. */

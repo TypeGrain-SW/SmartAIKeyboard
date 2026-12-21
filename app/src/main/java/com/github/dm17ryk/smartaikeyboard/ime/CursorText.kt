@@ -126,12 +126,17 @@ class CursorText(
     }
 
     /**
-     * The caps mode at the cursor, as getCursorCapsMode([reqModes]) gives it: worked out from the text
-     * before the cursor when that text tells; otherwise [readCaps] asks the editor. [readBefore] reads
-     * that text when this key has not read it yet.
+     * The caps mode at the cursor, like getCursorCapsMode([reqModes]) gives it, except that emoji after
+     * a sentence end do not hide it (#642): worked out from the text before the cursor when that text
+     * tells, outside a key as well (the editor's own answer does not skip emoji); otherwise [readCaps]
+     * asks the editor. [readBefore] reads that text when this key has not read it yet.
      */
     fun capsMode(reqModes: Int, readBefore: (Int) -> CharSequence?, readCaps: () -> Int, around: (() -> Around?)? = null): Int {
-        if (!active) return readCaps()
+        if (!active) {
+            if (reqModes and (CAP_WORDS or CAP_SENTENCES) == 0) return readCaps()
+            val text = readBefore(BEFORE_WINDOW) ?: return readCaps()
+            return capsModeBefore(text, text.length < BEFORE_WINDOW, reqModes) ?: readCaps()
+        }
         readAround(around)
         val side = before ?: readSide(BEFORE_WINDOW, BEFORE_WINDOW, readBefore).also { before = it }
         val text = side.text ?: return readCaps()
@@ -318,8 +323,11 @@ class CursorText(
 
 /**
  * The caps mode at the end of [text], the text before the cursor, as TextUtils.getCapsMode works it
- * out (and so the editor's getCursorCapsMode); null when the answer depends on text before [text]:
- * [whole] false, and the rule looks back to its first character.
+ * out (and so the editor's getCursorCapsMode), with one difference (#642): emoji, the spaces among
+ * them and any closing marks around them are skipped back to what stands before them, which decides
+ * as if they were not there: a sentence end, or a line or field start (a capital), else none. Emoji
+ * alone end no sentence. Null when the answer depends on text before [text]: [whole] false, and the
+ * rule looks back to its first character.
  */
 internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): Int? {
     var mode = 0
@@ -337,8 +345,26 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
     if (reqModes and CAP_SENTENCES == 0) return if (i != j) mode or CAP_WORDS else mode
     // A sentence starts only after a space.
     if (i == j) return mode
-    // Back over closing punctuation.
-    while (j > 0 && isClosing(text[j - 1])) j--
+    // Back over emoji (and the spaces between them), and the closing marks around them, to what stands
+    // before them (#642).
+    var emoji = false
+    while (true) {
+        val noEmoji = skipEmojiBack(text, j, whole)
+        var c = noEmoji
+        // Marks around the emoji, opening ones too ("(😀 👍)"), once an emoji is in sight.
+        while (c > 0 && (isClosing(text[c - 1]) || ((emoji || noEmoji != j) && isOpening(text[c - 1])))) c--
+        if (noEmoji != j) {
+            emoji = true
+            while (c > 0 && (text[c - 1] == ' ' || text[c - 1] == '\t')) c--
+        }
+        if (c == j) break
+        j = c
+    }
+    if (emoji) {
+        // As without the emoji, except that a line or the field starting there is a sentence start.
+        if (j == 0) return if (whole) mode or CAP_WORDS else null
+        if (text[j - 1] == '\n') return mode or CAP_WORDS
+    }
     if (j == 0) return if (whole) mode else null
     val end = text[j - 1]
     if (end != '.' && end != '?' && end != '!') return mode
@@ -354,6 +380,68 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
         if (k < 0 && !whole) return null
     }
     return mode or CAP_SENTENCES
+}
+
+/**
+ * Whether a sentence starts at the end of [text], the text before a word, where auto caps starts one
+ * ([capsModeBefore] asked for sentences): at the start of the field or a line, or after a sentence end
+ * and a space, closing and opening marks included ("Да. \""), never after an abbreviation ("e.g. ").
+ * Null when that depends on text before [text] ([whole] false).
+ */
+internal fun sentenceStartsAfter(text: CharSequence, whole: Boolean): Boolean? =
+    capsModeBefore(text, whole, CAP_SENTENCES)?.let { it and (CAP_SENTENCES or CAP_WORDS) != 0 }
+
+/**
+ * [end] moved back over the emoji before it and the spaces among and before them: a whole sequence
+ * counts as one (ZWJ joins, variation selectors, skin tones, keycaps, flags, tags). [end] itself when
+ * no emoji is there, so text with no emoji reads as before, and an emoji alone ends no sentence: what
+ * stands before them decides ([capsModeBefore]). A text that starts inside a surrogate pair ([whole]
+ * false) is read as reaching its start.
+ */
+internal fun skipEmojiBack(text: CharSequence, end: Int, whole: Boolean = true): Int {
+    var k = end
+    var found = false
+    while (k > 0) {
+        if (k == 1 && !whole && Character.isLowSurrogate(text[0])) { // the rest of an emoji cut off at the window start
+            found = true
+            k = 0
+            break
+        }
+        val cp = Character.codePointBefore(text, k)
+        val next = text.getOrNull(k)
+        when {
+            isEmojiPart(cp, next) -> { found = true; k -= Character.charCount(cp) }
+            found && isKeycapBase(cp, text, k) -> k--
+            found && (cp == ' '.code || cp == '\t'.code) -> k--
+            else -> break
+        }
+    }
+    return if (found) k else end
+}
+
+/** A digit, "#" or "*" before U+20E3, or a variation selector and U+20E3: the base of a keycap emoji. */
+private fun isKeycapBase(cp: Int, text: CharSequence, k: Int): Boolean {
+    if (cp !in '0'.code..'9'.code && cp != '#'.code && cp != '*'.code) return false
+    val next = text.getOrNull(k)
+    return next == '\u20E3' || (next == '\uFE0F' && text.getOrNull(k + 1) == '\u20E3')
+}
+
+/** Code points that are emoji in themselves, below the emoji blocks: ©, ®, ‼, ⁉, ™, ℹ, arrows, ▪ ▶ ◀ ◻-◾, 〰, 〽, ㊗, ㊙. */
+private val EMOJI_SYMBOLS: Set<Int> = buildSet {
+    addAll(listOf(0xA9, 0xAE, 0x203C, 0x2049, 0x2122, 0x2139, 0x21A9, 0x21AA, 0x2934, 0x2935))
+    addAll(listOf(0x25AA, 0x25AB, 0x25B6, 0x25C0, 0x3030, 0x303D, 0x3297, 0x3299))
+    addAll(0x2194..0x2199)
+    addAll(0x25FB..0x25FE)
+}
+
+private fun isEmojiPart(cp: Int, next: Char?): Boolean = when {
+    cp == 0x200D || cp == 0xFE0F || cp == 0xFE0E || cp == 0x20E3 -> true // ZWJ, variation selectors, keycap
+    cp in 0xE0020..0xE007F -> true // tags (subdivision flags)
+    cp in 0x1F000..0x1FAFF -> true // the emoji blocks, also those an old Android does not know yet
+    cp in EMOJI_SYMBOLS -> true
+    // Any other non-ASCII symbol before an emoji variation selector, never a letter or digit (ASCII "#", "*" and digits are keycap bases: [isKeycapBase]).
+    next == '\uFE0F' -> cp > 0x7F && !Character.isLetterOrDigit(cp) && !Character.isWhitespace(cp)
+    else -> cp > 0xFF && Character.getType(cp) == Character.OTHER_SYMBOL.toInt()
 }
 
 private fun isOpening(c: Char): Boolean =

@@ -112,7 +112,7 @@ object DeckTextures {
 
     /** Whether [look] is one flat color: drawn without an image. */
     fun isFlat(look: DeckLook): Boolean =
-        look.top == look.bottom && look.layers.isEmpty() && look.glow == null && look.frame == null &&
+        look.top == look.bottom && look.layers.isEmpty() && look.glow == null && look.frame == null && look.newYear == null &&
             (look.texture == DeckTexture.SOLID || look.texture == DeckTexture.GRADIENT || look.amount == 0f)
 
     private fun glow(px: IntArray, w: Int, h: Int, g: DeckGlow) {
