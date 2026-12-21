@@ -184,7 +184,7 @@ private fun LinearLayout.addOneHanded(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = OneHandedMode.entries
     addView(ctx.section(R.string.typing_one_handed_section))
-    addView(ctx.choiceRow(modes.map { it.title }, modes.indexOf(prefs.oneHanded)) { i -> prefs.oneHanded = modes[i] })
+    addView(ctx.choiceRow(modes.map { it.label(ctx) }, modes.indexOf(prefs.oneHanded)) { i -> prefs.oneHanded = modes[i] })
     addView(ctx.note(R.string.typing_one_handed_note))
 }
 
@@ -210,7 +210,7 @@ private fun LinearLayout.addToolbar(host: SettingsHost) {
 private fun LinearLayout.addClipboard(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val keeps = ClipKeep.entries
-    val keepRow = ctx.choiceRow(keeps.map { it.title }, keeps.indexOf(prefs.clipboardKeep)) { i ->
+    val keepRow = ctx.choiceRow(keeps.map { it.label(ctx) }, keeps.indexOf(prefs.clipboardKeep)) { i ->
         prefs.clipboardKeep = keeps[i] // the keyboard reschedules its expiry when it sees this change
         ClipStore.prune(ctx, System.currentTimeMillis(), keeps[i].ms) // copies already past the new time go now
     }.apply { visibility = if (prefs.clipboardHistory) View.VISIBLE else View.GONE }
@@ -229,15 +229,15 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = StartLanguage.entries
     val languages = KeyboardLanguage.all(ctx)
-    val explain = ctx.note(prefs.startLanguage.description)
+    val explain = ctx.note(prefs.startLanguage.description(ctx))
     val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->
         prefs.fixedLanguage = languages[i].id
     }.apply { visibility = if (prefs.startLanguage == StartLanguage.FIXED) View.VISIBLE else View.GONE }
     addView(ctx.section(R.string.typing_language_section))
-    addView(ctx.choiceRow(modes.map { it.title }, prefs.startLanguage.ordinal) { i ->
+    addView(ctx.choiceRow(modes.map { it.label(ctx) }, prefs.startLanguage.ordinal) { i ->
         prefs.startLanguage = modes[i]
-        explain.text = modes[i].description
+        explain.text = modes[i].description(ctx)
         fixedRow.visibility = if (modes[i] == StartLanguage.FIXED) View.VISIBLE else View.GONE
         // "Always one" needs a language from the start: the one shown selected.
         if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.id

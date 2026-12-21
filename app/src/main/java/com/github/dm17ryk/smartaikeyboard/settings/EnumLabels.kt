@@ -2,6 +2,9 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
+import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.FontCategory
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
@@ -106,4 +109,28 @@ internal fun FontCategory.label(ctx: Context): String = when (this) {
     FontCategory.HANDWRITING -> ctx.getString(R.string.label_fontcat_handwriting)
     FontCategory.PIXEL -> ctx.getString(R.string.label_fontcat_pixel)
     FontCategory.DISPLAY -> ctx.getString(R.string.label_fontcat_display)
+}
+
+internal fun OneHandedMode.label(ctx: Context): String = when (this) {
+    OneHandedMode.OFF -> ctx.getString(R.string.label_onehanded_off)
+    OneHandedMode.LEFT -> ctx.getString(R.string.label_onehanded_left)
+    OneHandedMode.RIGHT -> ctx.getString(R.string.label_onehanded_right)
+}
+
+internal fun ClipKeep.label(ctx: Context): String = when (this) {
+    ClipKeep.MIN_15 -> ctx.getString(R.string.label_clipkeep_min_15)
+    ClipKeep.HOUR_1 -> ctx.getString(R.string.label_clipkeep_hour_1)
+    ClipKeep.HOURS_6 -> ctx.getString(R.string.label_clipkeep_hours_6)
+}
+
+internal fun StartLanguage.label(ctx: Context): String = when (this) {
+    StartLanguage.PER_APP -> ctx.getString(R.string.label_startlang_per_app)
+    StartLanguage.LAST -> ctx.getString(R.string.label_startlang_last)
+    StartLanguage.FIXED -> ctx.getString(R.string.label_startlang_fixed)
+}
+
+internal fun StartLanguage.description(ctx: Context): String = when (this) {
+    StartLanguage.PER_APP -> ctx.getString(R.string.desc_startlang_per_app)
+    StartLanguage.LAST -> ctx.getString(R.string.desc_startlang_last)
+    StartLanguage.FIXED -> ctx.getString(R.string.desc_startlang_fixed)
 }

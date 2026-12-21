@@ -204,6 +204,8 @@ enum class SettingsScreen(
     KEYS_REALISM_RU("keys_realism_ru", SettingsPage.KEYS, atRes = R.string.look_keycaps, russian = true),
     TYPING_RU("typing_ru", SettingsPage.TYPING, russian = true),
     /** The top of Keys & look and its fonts, in Russian (#604): the theme and case rows and the font weights with translated names. */
+    /** Typing's start language and one-handed rows, in Russian (#604): the translated enum labels and the note. */
+    TYPING_LANG_RU("typing_lang_ru", SettingsPage.TYPING, atRes = R.string.currency_key_section, russian = true),
     KEYS_RU("keys_ru", SettingsPage.KEYS, russian = true),
     KEYS_FONTS_RU("keys_fonts_ru", SettingsPage.KEYS, atRes = R.string.look_font_heading, russian = true),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
@@ -522,7 +524,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val lens = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LENS, Device.PHONE, it) } +
                 SettingsCase(SettingsScreen.KEYS_LENS_RU, Device.PHONE, Look.LIGHT)
             // Settings in Russian (#604): the phone, light.
-            val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU)
+            val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU)
                 .map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
@@ -562,7 +564,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
-                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU,
+                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU,
             )
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)

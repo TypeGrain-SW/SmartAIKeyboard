@@ -72,5 +72,17 @@
     <string name="label_fontcat_typewriter">Печатная машинка</string>
     <string name="label_fontcat_handwriting">Рукописный</string>
     <string name="label_fontcat_pixel">Пиксельный</string>
-    <string name="label_fontcat_display">Жирный акцидентный</string>
+    <string name="label_fontcat_display">Акцидентный</string>
+    <string name="label_onehanded_off">Выкл.</string>
+    <string name="label_onehanded_left">Слева</string>
+    <string name="label_onehanded_right">Справа</string>
+    <string name="label_clipkeep_min_15">15 минут</string>
+    <string name="label_clipkeep_hour_1">1 час</string>
+    <string name="label_clipkeep_hours_6">6 часов</string>
+    <string name="label_startlang_per_app">Своя</string>
+    <string name="label_startlang_last">Последняя</string>
+    <string name="label_startlang_fixed">Одна</string>
+    <string name="desc_startlang_per_app">Открывается на языке, которым вы пользовались в этом приложении в последний раз: в одном чате на иврите, в другом на английском. Новое приложение получает язык, которым вы пользовались последним.</string>
+    <string name="desc_startlang_last">Открывается на языке, которым вы пользовались последним, в любом приложении.</string>
+    <string name="desc_startlang_fixed">Открывается на языке, который вы выберете ниже. Переключаться при наборе по-прежнему можно.</string>
 </resources>

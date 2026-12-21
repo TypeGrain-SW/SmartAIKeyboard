@@ -73,4 +73,16 @@
     <string name="label_fontcat_handwriting">Handwriting</string>
     <string name="label_fontcat_pixel">Pixel</string>
     <string name="label_fontcat_display">Bold display</string>
+    <string name="label_onehanded_off">Off</string>
+    <string name="label_onehanded_left">Left</string>
+    <string name="label_onehanded_right">Right</string>
+    <string name="label_clipkeep_min_15">15 min</string>
+    <string name="label_clipkeep_hour_1">1 hour</string>
+    <string name="label_clipkeep_hours_6">6 hours</string>
+    <string name="label_startlang_per_app">Each app\'s own</string>
+    <string name="label_startlang_last">Last used</string>
+    <string name="label_startlang_fixed">Always one</string>
+    <string name="desc_startlang_per_app">Opens in the language you last used in that app: Hebrew in one chat, English in another. A new app gets the language you used last.</string>
+    <string name="desc_startlang_last">Opens in the language you used last, in any app.</string>
+    <string name="desc_startlang_fixed">Opens in the language you pick below. You can still switch while typing.</string>
 </resources>

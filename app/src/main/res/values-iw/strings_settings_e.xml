@@ -73,4 +73,16 @@
     <string name="label_fontcat_handwriting">כתב יד</string>
     <string name="label_fontcat_pixel">פיקסלים</string>
     <string name="label_fontcat_display">תצוגה מודגשת</string>
+    <string name="label_onehanded_off">כבוי</string>
+    <string name="label_onehanded_left">שמאל</string>
+    <string name="label_onehanded_right">ימין</string>
+    <string name="label_clipkeep_min_15">15 דקות</string>
+    <string name="label_clipkeep_hour_1">שעה</string>
+    <string name="label_clipkeep_hours_6">6 שעות</string>
+    <string name="label_startlang_per_app">אפליקציה</string>
+    <string name="label_startlang_last">האחרונה</string>
+    <string name="label_startlang_fixed">תמיד אחת</string>
+    <string name="desc_startlang_per_app">נפתחת בשפה שבה השתמשתם לאחרונה באפליקציה הזו: עברית בצ׳אט אחד, אנגלית באחר. אפליקציה חדשה מקבלת את השפה האחרונה שבה השתמשתם.</string>
+    <string name="desc_startlang_last">נפתחת בשפה שבה השתמשתם לאחרונה, בכל אפליקציה.</string>
+    <string name="desc_startlang_fixed">נפתחת בשפה שתבחרו למטה. אפשר עדיין להחליף שפה בזמן ההקלדה.</string>
 </resources>

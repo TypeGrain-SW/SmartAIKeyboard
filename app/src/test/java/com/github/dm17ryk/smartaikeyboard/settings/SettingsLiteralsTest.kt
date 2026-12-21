@@ -28,6 +28,29 @@ class SettingsLiteralsTest {
     }
 
     @Test
+    fun `no settings page shows the English title or description of an enum`() {
+        val main = AppSources.roots.first { it.path.replace('\\', '/').contains("src/main/") }
+        val all = main.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        // Enums outside settings/ with an English `val title: String` or `val description: String`.
+        val header = Regex("""enum class (\w+)\(([^{]*)\{""")
+        val enums = all.filter { it.parentFile.name != "settings" }.flatMap { f ->
+            header.findAll(f.readText()).filter { "val title: String" in it.groupValues[2] || "val description: String" in it.groupValues[2] }
+                .map { it.groupValues[1] }.toList()
+        }.toSet()
+        assertTrue("found no enums with an English title: scan is broken", enums.size >= 8)
+        val read = Regex("""\.(?:title|description)\b(?!\s*[(=])""")
+        val offending = settingsSources().filter { (name, source) ->
+            val code = withoutComments(source)
+            name !in ENUM_NAMES_ALLOWED && enums.any { Regex("""\b$it\b""").containsMatchIn(code) } && read.containsMatchIn(code)
+        }.map { it.first }
+        assertTrue(
+            "These settings files name a theme/ime enum and read .title or .description; show its label(ctx) from " +
+                "EnumLabels.kt instead, or the Russian and Hebrew pages show English (#604): $offending",
+            offending.isEmpty(),
+        )
+    }
+
+    @Test
     fun `the allow-list holds only literals that are still in the code`() {
         val found = settingsSources().flatMap { (name, source) -> literalTexts(source).map { "$name: $it" } }.toSet()
         val stale = ALLOWED.filterNot { it in found }
@@ -107,6 +130,12 @@ class SettingsLiteralsTest {
             "LookPages.kt:  dp",
             // The name of a file in the open-source licences (NOTICE), not a word of the interface.
             "OpenSourcePage.kt: NOTICE",
+        )
+
+        /** Files that read an enum's `.title` on purpose. */
+        val ENUM_NAMES_ALLOWED = setOf(
+            // LegendFont.title is the font's own name (Rubik, Heebo ...), the same in every language.
+            "FontGallery.kt",
         )
 
         /**
