@@ -451,7 +451,6 @@ class KeycapDrawable(
         drawLed(canvas)
     }
 
-
     /** [color] as a skin's clear cap draws it (#494); as it is otherwise. */
     private fun faded(color: Int): Int = skinCap?.faded(color) ?: color
 
@@ -715,6 +714,10 @@ class KeycapDrawable(
      * circle, a hexagon, a gem's octagon) is scaled with it, as the walls round it take it ([wallClipFor]); so is
      * a New Year skin's picture and snow, kept above the legends where they are on the top. The key light and the
      * LED keep to the top itself.
+     *
+     * The scale fills the top on each axis on its own ([Matrix.ScaleToFit.FILL]): the top is a little squarer than
+     * the flat face, so one scale for both axes would leave a strip of the top bare or cut the face off. A round
+     * picture on a wide key (a radial sunburst on the space bar) stretches by the difference, about 13%.
      */
     private fun drawScaledSkinFace(canvas: Canvas, p: Float) {
         flatFaceAtRest(skinFace)

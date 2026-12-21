@@ -32,19 +32,66 @@ object SkinKeyOptions {
      * and keep the letters' contrast.
      */
     fun accent(theme: KeyboardTheme): KeyPalette {
-        val enter = theme.paletteFor(KeyRole.ENTER, theme.accent)
+        if (takesEnter(theme)) return enterOf(theme)
         val letter = theme.letter
-        if (distance(enter.top, letter.top) >= MIN_ACCENT_DE) return enter
         return KeyPalette(top = letter.legend, side = ThemeColors.darken(letter.legend, SWAPPED_SIDE), legend = letter.top)
     }
 
     /**
-     * Glowing letters under a skin: [own] (the skin's glow, #478) in its colour, at least [GLOW_DP] wide; for a
-     * skin without one, its [legend] colour round the letters.
+     * Whether accent Shift and Delete under a skin of [theme] are its Enter: its colours ([accent]) and its cap
+     * effects, a picture skin's Enter glass or a Watch dial's green dial instead of the letters' (their outline,
+     * decorations and New Year pictures stay their own). Otherwise they keep the letters' cap in swapped colours.
      */
-    fun legendGlow(own: LegendGlow?, legend: Int): LegendGlow =
-        own?.let { it.copy(radiusDp = maxOf(it.radiusDp, GLOW_DP)) }
-            ?: LegendGlow((legend and 0x00FFFFFF) or (GLOW_ALPHA shl 24), GLOW_DP)
+    fun takesEnter(theme: KeyboardTheme): Boolean = distance(enterOf(theme).top, theme.letter.top) >= MIN_ACCENT_DE
+
+    private fun enterOf(theme: KeyboardTheme): KeyPalette = theme.paletteFor(KeyRole.ENTER, theme.accent)
+
+    /**
+     * [palette] (an accent Shift or Delete's, [accent]) with a legend that reads on its face as the skin of
+     * [theme] and [effects] draws it, wearing [capRole]'s cap: a see-through face ([CapEffect.Translucent],
+     * Laser's disc, Parchment's paper) shows mostly the deck under a hint of its colour. The palette's own legend
+     * when it keeps [MIN_LEGEND_CONTRAST] there, else the first of the letters' legend, the letters' face, white
+     * and black that does, else the one that stands out most.
+     */
+    fun readable(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole): KeyPalette {
+        val face = faceAsDrawn(palette, theme, effects, capRole)
+        if (ThemeColors.contrast(palette.legend, face) >= MIN_LEGEND_CONTRAST) return palette
+        val choices = listOf(theme.letter.legend, theme.letter.top, WHITE, BLACK)
+        val legend = choices.firstOrNull { ThemeColors.contrast(it, face) >= MIN_LEGEND_CONTRAST }
+            ?: choices.maxBy { ThemeColors.contrast(it, face) }
+        return palette.copy(legend = legend)
+    }
+
+    /** The colour [palette]'s face shows under a skin's [capRole] cap: its top, or through a clear one mostly the deck. */
+    fun faceAsDrawn(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole): Int {
+        val clear = effects.capsFor(capRole).filterIsInstance<CapEffect.Translucent>().firstOrNull() ?: return palette.top
+        return ThemeColors.mix(theme.deck or OPAQUE, palette.top or OPAQUE, clear.alpha * (palette.top ushr 24) / 255f)
+    }
+
+    /** The contrast an accent key's legend keeps on its face as drawn (WCAG AA for text). */
+    const val MIN_LEGEND_CONTRAST = 4.5
+    private const val OPAQUE = 0xFF000000.toInt()
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val BLACK = 0xFF000000.toInt()
+
+    /**
+     * Glowing letters under a skin of [theme], whose letters are [legend] on their face: [own] (the skin's glow,
+     * #478) in its colour, at least [GLOW_DP] wide. A skin without one glows in its accent (its Enter's face)
+     * when that is lighter than the letters' face, else in the letters' colour when they are light. A glow is
+     * light round a letter: dark letters on a light skin whose accent is no lighter than their face get none,
+     * not a dark halo.
+     */
+    fun legendGlow(own: LegendGlow?, theme: KeyboardTheme, legend: Int): LegendGlow? {
+        if (own != null) return own.copy(radiusDp = maxOf(own.radiusDp, GLOW_DP))
+        val face = theme.letter.top
+        val accent = enterOf(theme).top
+        val color = when {
+            ThemeColors.luminance(accent) > ThemeColors.luminance(face) -> accent
+            ThemeColors.isLight(legend) -> legend
+            else -> return null
+        }
+        return LegendGlow((color and 0x00FFFFFF) or (GLOW_ALPHA shl 24), GLOW_DP)
+    }
 
     /** The CIE76 distance between two colours, alpha left out. */
     fun distance(a: Int, b: Int): Double {

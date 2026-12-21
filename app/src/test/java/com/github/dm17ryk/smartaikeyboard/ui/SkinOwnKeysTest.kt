@@ -11,17 +11,19 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
-import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
@@ -94,26 +96,158 @@ class SkinOwnKeysTest {
     }
 
     @Test
-    fun `every skin's accent keys keep their legends readable`() {
+    fun `every skin's accent Shift and Delete icons stand out from their face as drawn`() {
+        // Measured on the keys as the keyboard draws them, on the skin's deck: the cap effects (a dial, a picture,
+        // a glass) and a see-through face count, not only the palette's colours. The skin's own Enter is measured
+        // alongside, for the report.
         val low = mutableListOf<String>()
-        for (skin in Skins.ALL) {
-            val style = plain.withSkin(skin).withAccents()
-            val accent = style.accentKeyPalette
-            val ratio = ThemeColors.contrast(style.functionLegend(accent), accent.top)
-            if (ratio < MIN_CONTRAST) low += "${skin.id}: %.2f".format(ratio)
+        val report = StringBuilder()
+        for (skin in Skins.ALL) for (mechanical in listOf(false, true)) {
+            val style = plain.withSkin(skin).copy(accentKeys = true, mechanical = mechanical)
+            val (shift, delete) = accentKeys(style)
+            val kind = if (mechanical) "mechanical" else "flat"
+            val enter = lastIconKey
+            if (!(enter.background as KeycapDrawable).showsPicture) {
+                report.append("${skin.id} $kind Enter %.2f\n".format(iconContrast(enter, style.theme.deck)))
+            }
+            for ((name, key) in listOf("Shift" to shift, "Delete" to delete)) {
+                val what = "${skin.id} $kind $name"
+                val cap = key.background as KeycapDrawable
+                if (cap.showsPicture) {
+                    // A New Year key keeps its picture (a star, a snowman) under the accent; its icon is on its badge,
+                    // drawn in the badge's own colours whatever the key's.
+                    assertEquals("$what: its own picture", if (name == "Shift") KeyRole.SHIFT else KeyRole.DELETE, cap.newYearRole)
+                    report.append("$what picture\n")
+                    continue
+                }
+                val ratio = iconContrast(key, style.theme.deck)
+                report.append("$what %.2f\n".format(ratio))
+                if (ratio < MIN_ICON_CONTRAST) low += "$what: %.2f".format(ratio)
+            }
         }
+        println(report)
         assertTrue(low.joinToString("\n"), low.isEmpty())
     }
 
     @Test
+    fun `accent Shift and Delete wear the skin's Enter cap, not the letters'`() {
+        // Watch dial: the letters are navy dials with hour marks, its Enter a green glass dial.
+        val dial = Skins.byId("watch_dial")!!
+        assertTrue(SkinKeyOptions.takesEnter(dial.theme))
+        val (shift, _) = accentKeys(plain.withSkin(dial).copy(accentKeys = true))
+        val drawn = keyBitmap(shift, dial.theme.deck)
+        val centre = drawn.getPixel(drawn.width / 2, drawn.height / 4)
+        assertTrue("green, not the navy dial: #%08X".format(centre), Color.green(centre) > Color.blue(centre))
+        // Laser's Enter is its letters' colour: its Shift keeps the letters' cap, in their colours swapped.
+        assertFalse(SkinKeyOptions.takesEnter(Skins.byId("laser")!!.theme))
+    }
+
+    /** The accent Shift and Delete keys of the English letters drawn in [style]. */
+    private fun accentKeys(style: KeyboardStyle): Pair<ImageView, ImageView> {
+        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+        val keyboard = DynamicKeyboardView(activity) { }
+        keyboard.style = style
+        keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
+        keyboard.pauseLights()
+        idle()
+        // The first icon keys: Shift, then Delete at the end of its row.
+        val icons = descendants(container).filterIsInstance<ImageButton>().toList()
+        lastIconKey = icons.last()
+        return icons[0] to icons[1]
+    }
+
+    /** The last icon key [accentKeys] found: Enter. */
+    private lateinit var lastIconKey: ImageView
+
+    /** [key] drawn on [deck], its icon at [alpha]. */
+    private fun keyBitmap(key: ImageView, deck: Int, alpha: Int = 255): Bitmap {
+        key.imageAlpha = alpha
+        val bitmap = Bitmap.createBitmap(key.width, key.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(deck or 0xFF000000.toInt())
+        key.draw(canvas)
+        key.imageAlpha = 255
+        return bitmap
+    }
+
+    /**
+     * How [key]'s icon stands out from its face as drawn on [deck]: the key drawn with and without its icon, the
+     * icon's own pixels (the ones it changes most, averaged) against the face right round its strokes (the pixels
+     * it leaves alone within [NEAR_DP] of them, their mean luminance). Their WCAG contrast ratio.
+     */
+    private fun iconContrast(key: ImageView, deck: Int): Double {
+        val with = keyBitmap(key, deck)
+        val without = keyBitmap(key, deck, alpha = 0)
+        val w = with.width
+        val h = with.height
+        val diff = IntArray(w * h) { channelDiff(with.getPixel(it % w, it / w), without.getPixel(it % w, it / w)) }
+        val most = diff.maxOrNull() ?: 0
+        check(most > 0) { "the key shows no icon" }
+        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+        var r = 0.0; var g = 0.0; var b = 0.0; var n = 0
+        for (i in diff.indices) {
+            if (diff[i] == 0) continue
+            val x = i % w; val y = i / w
+            x0 = minOf(x0, x); y0 = minOf(y0, y); x1 = max(x1, x); y1 = max(y1, y)
+            if (diff[i] * 10 < most * 6) continue
+            val c = with.getPixel(x, y)
+            r += Color.red(c); g += Color.green(c); b += Color.blue(c); n++
+        }
+        val icon = Color.rgb((r / n).roundToInt(), (g / n).roundToInt(), (b / n).roundToInt())
+        // The face right round the icon's strokes, where the eye tells it from its ground: its mean luminance.
+        val near = (NEAR_DP * density).roundToInt()
+        var sum = 0.0
+        var count = 0
+        for (y in (y0 - near).coerceAtLeast(0)..(y1 + near).coerceAtMost(h - 1)) {
+            for (x in (x0 - near).coerceAtLeast(0)..(x1 + near).coerceAtMost(w - 1)) {
+                if (diff[y * w + x] != 0) continue
+                if (!nearIcon(diff, w, h, x, y, near)) continue
+                sum += ThemeColors.luminance(with.getPixel(x, y))
+                count++
+            }
+        }
+        val face = sum / count
+        val lum = ThemeColors.luminance(icon)
+        return (max(lum, face) + 0.05) / (minOf(lum, face) + 0.05)
+    }
+
+    /** Whether a pixel of the icon (one [diff] marks) is within [near] px of ([x], [y]). */
+    private fun nearIcon(diff: IntArray, w: Int, h: Int, x: Int, y: Int, near: Int): Boolean {
+        for (yy in (y - near).coerceAtLeast(0)..(y + near).coerceAtMost(h - 1)) {
+            for (xx in (x - near).coerceAtLeast(0)..(x + near).coerceAtMost(w - 1)) {
+                if (diff[yy * w + xx] != 0) return true
+            }
+        }
+        return false
+    }
+
+    @Test
     fun `glowing letters under a skin glow in its own colours`() {
-        val red = 0xFFFF7869.toInt()
-        val plainGlow = SkinKeyOptions.legendGlow(null, red)
-        assertEquals("a skin without a glow: its legend's colour", red and 0xFFFFFF, plainGlow.color and 0xFFFFFF)
-        val own = Skins.byId("laser")!!.effects.legendGlow!!
-        val laserGlow = SkinKeyOptions.legendGlow(own, red)
+        val laser = Skins.byId("laser")!!
+        val own = laser.effects.legendGlow!!
+        val laserGlow = SkinKeyOptions.legendGlow(own, laser.theme, laser.theme.letter.legend)!!
         assertEquals("its own glow's colour", own.color, laserGlow.color)
         assertTrue("at least as wide as the option's", laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
+        for (skin in Skins.ALL) {
+            val theme = skin.theme
+            val legend = theme.letter.legend
+            val glow = SkinKeyOptions.legendGlow(skin.effects.legendGlow, theme, legend) ?: continue
+            if (skin.effects.legendGlow != null) continue
+            // No glow of its own: a light one round the letters, in its accent or its light letters' colour.
+            val enter = theme.paletteFor(KeyRole.ENTER, theme.accent).top
+            val expected = if (ThemeColors.luminance(enter) > ThemeColors.luminance(theme.letter.top)) enter else legend
+            assertEquals("${skin.id}: its glow's colour", expected and 0xFFFFFF, glow.color and 0xFFFFFF)
+            assertTrue("${skin.id}: lighter than the letters' face",
+                ThemeColors.luminance(glow.color or 0xFF000000.toInt()) > ThemeColors.luminance(theme.letter.top))
+        }
+        // Dark letters on a light skin with an accent no lighter than its face: no glow, not a dark halo.
+        val noHalo = Skins.ALL.filter { s ->
+            s.effects.legendGlow == null && !ThemeColors.isLight(s.theme.letter.legend) &&
+                ThemeColors.luminance(s.theme.paletteFor(KeyRole.ENTER, s.theme.accent).top) <= ThemeColors.luminance(s.theme.letter.top)
+        }
+        assertTrue("some light skins glow not at all", noHalo.isNotEmpty())
+        noHalo.forEach { assertEquals(it.id, null, SkinKeyOptions.legendGlow(null, it.theme, it.theme.letter.legend)) }
     }
 
     @Test
@@ -320,8 +454,13 @@ class SkinOwnKeysTest {
         const val MARGIN = 4
         /** The share of the face's size left out round its edge when the rim along it is compared too: about 2 px. */
         const val EDGE = 0.03f
-        /** The contrast every legend keeps on its key (WCAG AA). */
-        const val MIN_CONTRAST = 4.5
+        /**
+         * The contrast Shift's arrow and Delete's backspace keep against their face: icons, not text, so the
+         * WCAG 2.2 bar for graphical objects (1.4.11 Non-text Contrast, 3:1).
+         */
+        const val MIN_ICON_CONTRAST = 3.0
+        /** How far round an icon's strokes its face is measured: the ground the eye tells it from. */
+        const val NEAR_DP = 1.5f
         /** The decks the faces are compared on: a dark one and a light one (Aqua gel's clear faces on its pale water). */
         val CARDS = listOf("dark" to Color.rgb(0x20, 0x20, 0x20), "light" to Color.rgb(0xD8, 0xEE, 0xF2))
         /** The share of the face's size left out round its edge. */
