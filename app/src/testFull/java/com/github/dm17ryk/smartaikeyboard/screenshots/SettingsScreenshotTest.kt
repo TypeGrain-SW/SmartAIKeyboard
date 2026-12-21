@@ -203,10 +203,11 @@ enum class SettingsScreen(
     HOME_RU("home_ru", null, russian = true),
     KEYS_REALISM_RU("keys_realism_ru", SettingsPage.KEYS, atRes = R.string.look_keycaps, russian = true),
     TYPING_RU("typing_ru", SettingsPage.TYPING, russian = true),
-    /** The top of Keys & look and its fonts, in Russian (#604): the theme and case rows and the font weights with translated names. */
     /** Typing's start language and one-handed rows, in Russian (#604): the translated enum labels and the note. */
     TYPING_LANG_RU("typing_lang_ru", SettingsPage.TYPING, atRes = R.string.currency_key_section, russian = true),
+    /** The top of Keys & look, in Russian (#604): the theme and case rows with translated names. */
     KEYS_RU("keys_ru", SettingsPage.KEYS, russian = true),
+    /** Keys & look's fonts, in Russian (#604): the font weights and categories with translated names. */
     KEYS_FONTS_RU("keys_fonts_ru", SettingsPage.KEYS, atRes = R.string.look_font_heading, russian = true),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
