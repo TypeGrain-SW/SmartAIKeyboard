@@ -246,14 +246,6 @@ data class KeyboardStyle(
         get() = chosenSkin?.takeIf { it.outline == outline }?.outlines.orEmpty()
 
     /**
-     * The chosen skin's own outlines for some kinds of key (#612, [Skin.outlines]: a pill Enter among round keys),
-     * while its [outline] is the one drawn. They go with the outline, not with the [effects]: turning the
-     * decorations off keeps them, and a new shape ([withShape], also from a theme's own shape) drops them.
-     */
-    val roleOutlines: Map<KeyRole, KeyOutline>
-        get() = chosenSkin?.takeIf { it.outline == outline }?.outlines.orEmpty()
-
-    /**
      * The chosen skin's sculpted caps (#494), while the keys are its own: the skin worn, its shape and its
      * height (a 3D height set by the user draws the shape's plain cap). Null otherwise.
      */
