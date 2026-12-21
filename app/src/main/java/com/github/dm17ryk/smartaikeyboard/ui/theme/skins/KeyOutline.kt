@@ -115,7 +115,7 @@ object OutlineGeometry {
     /** A bubble's corner as a share of its height. */
     private const val BUBBLE_CORNER = 0.42f
     /** Above this width-to-height ratio, a circle or oval-pill key becomes a pill: wide keys keep their width. */
-    private const val CIRCLE_MAX_ASPECT = 1.4f
+    internal const val CIRCLE_MAX_ASPECT = 1.4f
     /** Above this width-to-height ratio, an orb key becomes an oval. */
     private const val ORB_MAX_ASPECT = 1.1f
     /** The most a legend may use of a seeded outline's box, then less in steps until it fits the key's own outline. */

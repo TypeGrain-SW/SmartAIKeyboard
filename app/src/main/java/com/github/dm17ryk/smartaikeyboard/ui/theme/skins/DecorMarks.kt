@@ -21,7 +21,7 @@ internal object DecorMarks {
      * the keys there get one.
      */
     fun add(d: KeyDecor.Marks, w: Float, h: Float, density: Float, rng: SeededRandom, spot: KeySpot?, fill: Path, stroke: Path): Float {
-        val swash = d.kinds.isNotEmpty() && d.kinds.all { it == MarkKind.SWASH }
+        val swash = d.kinds.isNotEmpty() && d.kinds.all { it in LONG }
         // A seal in the middle may fill most of the face; a swash is a thin curve, as long as a share of it.
         val most = when {
             d.place == MarkPlace.CENTER -> min(w, h) * CENTER_SHARE
@@ -105,7 +105,7 @@ internal object DecorMarks {
     /** Mark [kind] [s] across round [cx], [cy]; [toLeft] and [up] say which corner or side it faces. */
     private fun mark(kind: MarkKind, cx: Float, cy: Float, s: Float, toLeft: Boolean, rng: SeededRandom, fill: Path, stroke: Path, up: Boolean = false) {
         when (kind) {
-            MarkKind.SWASH, MarkKind.RUNE, MarkKind.TICK, MarkKind.SEAL, MarkKind.RING, MarkKind.CRACK ->
+            MarkKind.SWASH, MarkKind.RUNE, MarkKind.TICK, MarkKind.SEAL, MarkKind.RING, MarkKind.CRACK, MarkKind.SCROLL, MarkKind.RULE ->
                 CraftMarks.mark(kind, cx, cy, s, toLeft, up, rng, fill, stroke)
             MarkKind.STAR -> star(cx, cy, s / 2f, s * STAR_INNER, 5, fill)
             MarkKind.PLANET -> {
@@ -209,7 +209,9 @@ internal object DecorMarks {
     /** How far a mark in each corner is from the edges, in marks. */
     private const val FOUR_IN = 1.2f
     /** Marks drawn as a hairline: their stroke, as a share of the mark, and at least this many dp. */
-    private val THIN = setOf(MarkKind.SWASH, MarkKind.CRACK)
+    private val THIN = setOf(MarkKind.SWASH, MarkKind.CRACK, MarkKind.SCROLL, MarkKind.RULE)
+    /** Marks as long as a share of the face's width, not of its height: a swash, a scroll, a rule. */
+    private val LONG = setOf(MarkKind.SWASH, MarkKind.SCROLL, MarkKind.RULE)
     private const val THIN_STROKE = 0.03f
     private const val THIN_MIN_DP = 0.6f
     private const val TAU = (2 * PI).toFloat()

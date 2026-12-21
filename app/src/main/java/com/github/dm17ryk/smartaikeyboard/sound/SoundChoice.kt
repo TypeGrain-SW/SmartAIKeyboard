@@ -67,6 +67,12 @@ object SoundChoice {
         // Piggy grunts with his recorded piggy pack, and the paw prints and backsides toot.
         "piggy" to SoundProfile.PIGGY,
         "cute_paws" to SoundProfile.REAL_TOOTS,
+        // Atelier (#612): soft leather, gilt, ivory tiles, pearls, a steel watch case.
+        "quilted_red" to SoundProfile.SOFT_TAP,
+        "navy_baroque" to SoundProfile.GOLD,
+        "ivory_emerald" to SoundProfile.MAHJONG,
+        "pearl_rose" to SoundProfile.STONE,
+        "watch_dial" to SoundProfile.STEEL,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */

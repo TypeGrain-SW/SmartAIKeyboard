@@ -517,6 +517,11 @@
     <string name="skin_honey_light">חלת דבש בהירה</string>
     <string name="skin_honey_dark">חלת דבש כהה</string>
     <string name="skin_blueprint">שרטוט</string>
+    <string name="skin_quilted_red">עור מרופד</string>
+    <string name="skin_navy_baroque">בארוק כחול</string>
+    <string name="skin_ivory_emerald">שנהב על אזמרגד</string>
+    <string name="skin_pearl_rose">אם הפנינה</string>
+    <string name="skin_watch_dial">לוח שעון</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
