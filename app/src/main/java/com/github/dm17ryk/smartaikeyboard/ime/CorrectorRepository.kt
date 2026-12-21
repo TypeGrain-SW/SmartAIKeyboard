@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
 
 /**
  * Loads the corrector of the active language in the background (dictionary, word pairs and the other
- * files from its [BuiltInLanguages] source, letter model trained on the dictionary). Only one language is kept in memory at a time.
+ * files from its [BuiltInLanguages] source, letter model trained on the dictionary). The language in use
+ * is kept in memory, and the one used just before it ([spare]) too, so switching back is instant (#625).
  * The user's own words are saved per language in files/userdict/<lang>.txt (a [LearnedWords] list:
  * where each word came from, its uses, the words removed) and loaded with the language, so they
  * survive restarts and updates. Changes are kept in memory at once and written in the background.
@@ -49,6 +50,13 @@ class CorrectorRepository(
     @Volatile private var loadedLang: String? = null
     @Volatile private var corrector: Corrector? = null
     @Volatile private var requestedLang: String? = null
+    /**
+     * The corrector of the language used before the one in use ([spareLang]), kept loaded so switching
+     * back (ru -> en -> ru) needs no reload of several seconds, in which words went in unchecked (#625).
+     * At most one: a switch to a third language lets the older one go, and so does [dropSpare].
+     */
+    @Volatile private var spare: Corrector? = null
+    @Volatile private var spareLang: String? = null
     /** What was learned about the user per language (see [PersonalModel]). */
     private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
 
@@ -85,7 +93,10 @@ class CorrectorRepository(
     }
 
     /** The corrector for [lang] if it is ready, otherwise null (the keyboard then types plainly). */
-    fun get(lang: String): Corrector? = if (loadedLang == lang) corrector else null
+    fun get(lang: String): Corrector? {
+        // Read together: a switch (switchTo) changes both.
+        synchronized(cacheLock) { return if (loadedLang == lang) corrector else null }
+    }
 
     /** Applies the user's typing settings to the loaded corrector and to every one loaded later. */
     fun configure(strength: Double, usePersonal: Boolean, capitalizeNames: Boolean = true) {
@@ -128,7 +139,7 @@ class CorrectorRepository(
             personalModels.clear()
             learnedWords.clear()
         }
-        corrector?.let { old ->
+        listOfNotNull(corrector, spare).forEach { old ->
             // Words still on their way to it must not bring the removed ones back.
             old.onWordLearned = { _, _, _ -> }
             old.onWordUsed = {}
@@ -138,8 +149,22 @@ class CorrectorRepository(
         requestedLang = null
         loadedLang = null
         corrector = null
+        dropSpare()
         return true
     }
+
+    /** Lets the language kept for a switch back go (#625): memory runs low. The one in use stays. */
+    fun dropSpare() {
+        synchronized(cacheLock) {
+            spare = null
+            spareLang = null
+        }
+    }
+
+    /** The languages held in memory: the one in use (when loaded), then the one kept for a switch back. */
+    @androidx.annotation.VisibleForTesting
+    internal fun kept(): List<String> =
+        synchronized(cacheLock) { listOfNotNull(loadedLang?.takeIf { corrector != null }, spareLang?.takeIf { spare != null }) }
 
     fun isLoading(lang: String): Boolean = requestedLang == lang && loadedLang != lang
 
@@ -174,16 +199,24 @@ class CorrectorRepository(
      * moves its keys there (the large keys layout turned on or off, #387): the language is not read again.
      */
     fun request(lang: String, wanted: Keys) {
+        val kept: Corrector?
         synchronized(cacheLock) {
             val (_, geometry) = keysFor(wanted)
+            val switching = requestedLang != lang
+            if (switching) switchTo(lang)
             val ready = get(lang)
             if (Log.isLoggable(TAG, Log.DEBUG)) {
                 Log.d(TAG, "request $lang ready=${ready != null} loading=${isLoading(lang)} " +
                     "large=${wanted.large} rows=${wanted.letterRows.size} stretchPct=${(100 * wanted.rowStretch).roundToInt()}")
             }
             ready?.let { useKeys(it, geometry, wanted.large) }
-            if (requestedLang == lang) return
-            requestedLang = lang
+            if (!switching) return
+            kept = ready
+        }
+        if (kept != null) {
+            // Back to the language kept loaded: ready at once, which the log shows as no wait (#625).
+            main.post { if (!closed) onLoaded(lang, kept, 0L) }
+            return
         }
         val requestedAt = System.nanoTime()
         worker.executeOrDrop {
@@ -212,6 +245,32 @@ class CorrectorRepository(
         }
     }
 
+    /**
+     * [lang] becomes the language asked for (#625; under [cacheLock]). The corrector in use is kept as the
+     * spare, which lets the older spare go, so at most two languages are held. When [lang] is the spare,
+     * the two change places and [lang] is ready at once, with the settings changed while it waited.
+     */
+    private fun switchTo(lang: String) {
+        requestedLang = lang
+        if (loadedLang == lang && corrector != null) return // still the one in use
+        val left = corrector
+        val leftLang = loadedLang
+        val back = spare?.takeIf { spareLang == lang }
+        loadedLang = null // get() never pairs a language with the other one's corrector
+        if (left != null && leftLang != null) {
+            spare = left
+            spareLang = leftLang
+        } else if (back != null) {
+            spare = null
+            spareLang = null
+        }
+        corrector = back
+        if (back != null) {
+            applySettings(back)
+            loadedLang = lang
+        }
+    }
+
     /** Puts [c]'s letters at [geometry], and reads and learns the touches of that layout ([PersonalModel.largeKeys]). */
     private fun useKeys(c: Corrector, geometry: KeyGeometry, large: Boolean) {
         c.useGeometry(geometry)
@@ -223,7 +282,7 @@ class CorrectorRepository(
         val language = BuiltInLanguages.source(context.assets, lang)
         val words = language.open(LanguageEntry.WORDS) ?: return null
         val started = System.currentTimeMillis()
-        corrector = null // let the previous language be collected before building the next one
+        // The language left is kept as the spare, the one before it already let go (switchTo, #625).
         val (misspellings, lexicon) = words.use { reader ->
             val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
             // The misspellings are left out of the dictionary: never suggested, always put right.
