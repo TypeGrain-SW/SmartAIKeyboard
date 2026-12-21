@@ -124,16 +124,16 @@ brand Twitter
 brand LinkedIn
 brand PayPal
 brand eBay
-brand Uber
+brand Uber ?
 brand Airbnb
-brand Skype
+brand Skype ?
 brand Snapchat
 brand Reddit
 brand Pinterest
 brand Wikipedia
-brand Adobe
-brand Photoshop
-brand Intel
+brand Adobe ?
+brand Photoshop ?
+brand Intel ?
 brand Nvidia
 brand Toyota
 brand Honda
@@ -141,7 +141,7 @@ brand Pepsi
 brand Starbucks
 brand Disney
 brand Sony
-brand Android
+brand Android ?
 brand Linux
 brand Firefox
 brand Bluetooth

@@ -298,11 +298,14 @@ BRANDS = {
     'en': [
         'iPhone', 'iPad', 'iPod', 'iOS', 'iTunes', 'iCloud', 'YouTube', 'WhatsApp', 'Facebook', 'Instagram',
         'TikTok', 'Google', 'Gmail', 'Netflix', 'Spotify', 'Microsoft', 'PowerPoint', 'Samsung', 'Huawei',
-        'Xiaomi', 'Nintendo', 'PlayStation', 'Xbox', 'Twitter', 'LinkedIn', 'PayPal', 'eBay', 'Uber', 'Airbnb',
-        'Skype', 'Snapchat', 'Reddit', 'Pinterest', 'Wikipedia', 'Adobe', 'Photoshop', 'Intel', 'Nvidia',
-        'Toyota', 'Honda', 'Pepsi', 'Starbucks', 'Disney', 'Sony', 'Android', 'Linux', 'Firefox', 'Bluetooth',
+        'Xiaomi', 'Nintendo', 'PlayStation', 'Xbox', 'Twitter', 'LinkedIn', 'PayPal', 'eBay', 'Airbnb',
+        'Snapchat', 'Reddit', 'Pinterest', 'Wikipedia', 'Nvidia',
+        'Toyota', 'Honda', 'Pepsi', 'Starbucks', 'Disney', 'Sony', 'Linux', 'Firefox', 'Bluetooth',
         'ChatGPT', 'OpenAI', 'GitHub', 'JavaScript', 'McDonald', 'FaceTime', 'WeChat', 'DoorDash', 'Venmo',
         'Telegram ?', 'Apple ?', 'Amazon ?', 'Windows ?', 'Excel ?', 'Zoom ?', 'Chrome ?', 'Safari ?',
+        # Ordinary words or verbs as well: "the intel", "an adobe house", "an android", "uber cool",
+        # "skype me", "photoshop it".
+        'Intel ?', 'Adobe ?', 'Android ?', 'Uber ?', 'Skype ?', 'Photoshop ?',
     ],
 }
 # The words after which a name of AMBIGUOUS_NAMES is the person (see the docstring): class -> words.

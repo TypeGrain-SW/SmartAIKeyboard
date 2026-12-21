@@ -63,7 +63,7 @@ Adirondack
 Adirondacks
 Adkins
 Adler
-Adobe
+Adobe ?
 Adolf
 Adolfo
 Adolph
@@ -308,7 +308,7 @@ Andres
 Andretti
 Andrew
 Andrews
-Android
+Android ?
 Andromache
 Andromeda
 Andropov
@@ -3476,7 +3476,7 @@ Inquisition ?
 Instagram
 Instamatic
 Institute ?
-Intel
+Intel ?
 Internationale
 Internet ?
 Interpol
@@ -5824,7 +5824,7 @@ Phoebus
 Phoenicia
 Phoenician
 Phoenicians
-Photoshop
+Photoshop ?
 Phrygian
 Phyllis
 Piaf
@@ -6783,7 +6783,7 @@ Skippy
 Skopje
 Skye
 Skylab
-Skype
+Skype ?
 Skywalker
 Slav
 Slavic
@@ -7442,7 +7442,7 @@ Tyrone
 Tyson
 Tzu
 Ubangi
-Uber
+Uber ?
 Ubuntu
 Uccello
 Udall

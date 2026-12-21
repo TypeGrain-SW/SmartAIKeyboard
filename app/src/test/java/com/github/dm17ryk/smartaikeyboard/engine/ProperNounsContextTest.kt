@@ -78,6 +78,22 @@ class ProperNounsContextTest {
     }
 
     @Test
+    fun `a greeting before an address comma is a cue, while the context model still reads no word there`() {
+        assertEquals("привет, Роза ", type(ru, "привет, роза ").first)
+        assertEquals("hi, Rose ", type(en, "hi, rose ").first)
+        assertEquals("красная, роза ", type(ru, "красная, роза ").first)
+        assertNull(AutocorrectSession.previousWordOf("привет, ", atFieldStart = true))
+        assertEquals("привет", AutocorrectSession.cueWordOf("привет, ", atFieldStart = true))
+        assertNull(AutocorrectSession.cueWordOf("привет ", atFieldStart = true))
+        assertNull(AutocorrectSession.cueWordOf("Пока. ", atFieldStart = true))
+        // The strip asks with the same cue as Space.
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { ru }
+        typeInto(session, "привет, роза")
+        assertEquals(AutocorrectSession.WordBefore(null, "привет"), session.wordBefore())
+    }
+
+    @Test
     fun `at the start of a sentence the capital is there anyway, and stays`() {
         assertNull(ru.correct("Роза", BigramModel.START).autoCorrection)
         val (text, _) = type(ru, "Роза пришла. Роза ")

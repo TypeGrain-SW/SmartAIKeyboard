@@ -432,12 +432,25 @@ class AutocorrectSession(
      * The word before the one being typed, read from the editor: [BigramModel.START] after a sentence
      * end or at the start of the field, null when it cannot be told (digits, symbols, long words cut off).
      */
-    fun contextWord(): String? {
+    fun contextWord(): String? = wordBefore().word
+
+    /**
+     * The word before the one being typed ([contextWord]) and the word a person's name is read after
+     * ([cueWordOf], #643), from one read of the editor.
+     */
+    fun wordBefore(): WordBefore {
         val typed = currentWord
-        val before = target.textBefore(CONTEXT_CHARS + typed.length)?.toString() ?: return null
-        if (!before.endsWith(typed)) return null
+        val before = target.textBefore(CONTEXT_CHARS + typed.length)?.toString() ?: return WordBefore.NONE
+        if (!before.endsWith(typed)) return WordBefore.NONE
         val atFieldStart = before.length < CONTEXT_CHARS + typed.length
-        return previousWordOf(before.substring(0, before.length - typed.length), atFieldStart)
+        val text = before.substring(0, before.length - typed.length)
+        val word = previousWordOf(text, atFieldStart)
+        return WordBefore(word, word ?: cueWordOf(text, atFieldStart))
+    }
+
+    /** The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]). */
+    data class WordBefore(val word: String?, val cue: String?) {
+        companion object { val NONE = WordBefore(null, null) }
     }
 
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
@@ -957,7 +970,8 @@ class AutocorrectSession(
         val correctable = correctionEnabled && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
         // Still journaled as typed, like any word kept, but never checked or changed (#411).
         val address = correctable && inLink
-        val context = if (correctable) contextWord() else null
+        val around = if (correctable) wordBefore() else WordBefore.NONE
+        val context = around.word
         // "shооt" typed across a language switch is checked, and committed, as "shoot" (#245).
         val typed = if (correctable) unmixed(asTyped) else asTyped
         val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
@@ -975,7 +989,7 @@ class AutocorrectSession(
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val result = if (address) null else c?.correct(typed, context, touched, capital)
+        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
@@ -1585,6 +1599,17 @@ class AutocorrectSession(
         /** Punctuation that also starts a smiley (":)", ";)"), so a space typed before it stays. */
         private val SMILEY_START = setOf(":", ";")
         private const val SENTENCE_END =".!?\n"
+
+        /**
+         * The word before an address comma at the end of [text] ("привет, " of "привет, роза"), which a
+         * person's name that is also a word is read after (#643); null when [text] ends otherwise.
+         * [previousWordOf] gives none there, so the context model never reads across the comma.
+         */
+        internal fun cueWordOf(text: String, atFieldStart: Boolean): String? {
+            val trimmed = text.trimEnd(' ')
+            if (!trimmed.endsWith(',')) return null
+            return previousWordOf(trimmed.dropLast(1), atFieldStart)?.takeIf { it != BigramModel.START }
+        }
 
         /** Last word of [text] (the text before the current word); see [contextWord]. */
         internal fun previousWordOf(text: String, atFieldStart: Boolean): String? {

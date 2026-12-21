@@ -625,16 +625,16 @@ class Corrector(
 
     /**
      * [result] with its proper nouns written as names, unless the user turned that off (#370); after
-     * [previous], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
+     * [cue], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
      */
-    private fun named(result: Result, previous: String?): Result =
+    private fun named(result: Result, cue: String?): Result =
         if (!capitalizeNames) result
-        else properNouns.apply(result, config.maxResults, previous) { w -> w in keptWords || w in userWords }
+        else properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?): Result {
         val computed = compute(typed, previous, touches, autoCapital)
-        return withoutBlocked(named(computed, previous), computed)
+        return withoutBlocked(named(computed, cue), computed)
     }
 
     /**
@@ -759,6 +759,7 @@ class Corrector(
         val previous: String?,
         val touches: List<Touch?>?,
         val autoCapital: Boolean,
+        val cue: String?,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -829,16 +830,19 @@ class Corrector(
      * where each letter's key was hit (same length as [typed]), when known. [autoCapital] is true
      * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] at the
      * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
+     * [cue] is the word a person's name that is also a word is read after ([ProperNouns], #643):
+     * [previous], or the word before an address comma ("привет, роза"), which [previous] is not.
      */
     fun correct(
         typed: String,
         previous: String? = null,
         touches: List<Touch?>? = null,
         autoCapital: Boolean = false,
+        cue: String? = previous,
     ): Result {
         val me = personal
         val request =
-            Request(typed, previous, touches?.toList(), autoCapital, changes.get(), me, me?.version ?: 0L, geometry)
+            Request(typed, previous, touches?.toList(), autoCapital, cue, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -846,11 +850,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches, autoCapital)
+                    return answer(typed, previous, touches, autoCapital, cue)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches, autoCapital) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue) }
         latest = request to task
         task.run()
         return await(task)
