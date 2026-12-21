@@ -940,6 +940,8 @@ class Corrector(
         // A form the dictionary lacks of a word it has, with the ending that was typed (#284): the
         // typed word itself ("хризантема", only "хризантемы" listed) or a correction of it.
         var typedAsForm = Double.NEGATIVE_INFINITY
+        // Right forms of a hyphen written for a space, more than one slip away: only offered (#621).
+        val farMisspellings = ArrayList<Suggestion>()
         if (!known) {
             // A typo in a word with an attached prefix that the dictionary lacks ("במרגרינב" for
             // "במרגרינה", #504): its stem is searched, and the prefix put back. Like a missing form,
@@ -951,12 +953,17 @@ class Corrector(
             }
             // A known misspelling typed with a slip on top ("аобщем": "вобщем" with а for в, #404)
             // is reached at the usual typing cost, up to one slip ([Config.oneSlipCost]), and stands
-            // for its right form ("в общем").
-            for ((wrong, s) in misspellingSlips(lower, typing, context, config.oneSlipCost)) {
+            // for its right form ("в общем"). A hyphen written for a space ("все-же", #621) is reached
+            // as far as the search reaches dictionary words: its right form ("все же") is offered
+            // where the misspelling was a candidate before it left the dictionary, never put in.
+            for ((wrong, slip, s) in misspellingSlips(lower, typing, context, search.maxCost)) {
+                val far = slip > config.oneSlipCost
+                if (far && !isHyphenForSpace(wrong, s.text)) continue
                 val offered = s.copy(score = s.score + personalBonus(s.text))
                 offer(offered)
+                if (far) farMisspellings += offered
                 // Its cost is the misspelling's: so is what the cap on a far key took off it.
-                if (best[s.text] === offered && s.kind != Kind.SPLIT) {
+                else if (best[s.text] === offered && s.kind != Kind.SPLIT) {
                     farKeyDiscounts[s.text] = maxOf(0.0, weightedCost(wrong, byDistance) - weightedCost(wrong, typing))
                 }
             }
@@ -1042,7 +1049,8 @@ class Corrector(
             // like any other typed word below; its hyphenated spelling leads the suggestions.
             // However bold the setting, a candidate must lead keeping the word by [Config.unknownWordLead] (#384).
             asUnknownWord -> {
-                val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty()
+                val aside = farSlipSplitTexts + firstLetterOut?.readings.orEmpty() +
+                    farMisspellings.filter { best[it.text] === it }.map { it.text }
                 val pickable = if (aside.isEmpty()) ranked else ranked.filter { it.text !in aside }
                 // A word that is only the start of a likelier word still being typed gets no wider margin for fewer slips (#472).
                 val prefixes = completionPrefixes(ranked)
@@ -2885,8 +2893,8 @@ class Corrector(
      * top. [typed] itself is no misspelling (the table puts that right on its own), nor one the
      * user kept as a word.
      */
-    private fun misspellingSlips(typed: String, typing: Typing, context: Int?, maxCost: Double): List<Pair<String, Suggestion>> {
-        val out = ArrayList<Pair<String, Suggestion>>()
+    private fun misspellingSlips(typed: String, typing: Typing, context: Int?, maxCost: Double): List<MisspellingSlip> {
+        val out = ArrayList<MisspellingSlip>()
         for (wrong in misspellings.words) {
             if (wrong == typed || wrong in userWords) continue
             val slip = weightedCost(wrong, typing)
@@ -2895,10 +2903,13 @@ class Corrector(
             val logProb = phraseLogProb(context, right.split(' ')) ?: continue
             val kind = if (' ' in right) Kind.SPLIT else Kind.CORRECTION
             val cost = slip + config.misspellingSlipCost
-            out += wrong to Suggestion(right, logProb - config.alpha * cost, cost, kind)
+            out += MisspellingSlip(wrong, slip, Suggestion(right, logProb - config.alpha * cost, cost, kind))
         }
         return out
     }
+
+    /** A known misspelling [wrong] that the typed word reaches at typing cost [slip], and its right form [right] as offered. */
+    private data class MisspellingSlip(val wrong: String, val slip: Double, val right: Suggestion)
 
     /** log P of [words] in a row after [context], each read after the one before it; null when one is no word. */
     private fun phraseLogProb(context: Int?, words: List<String>): Double? {
@@ -3492,6 +3503,14 @@ class Corrector(
             }
             else -> false
         }
+
+        /**
+         * Whether the known misspelling [wrong] is its right form [right] with a hyphen for each
+         * space and nothing else wrong: "все-же" for "все же" (#621), "потому-что" for "потому что";
+         * not "вобщем" for "в общем" nor "что-нибуть" for "что-нибудь".
+         */
+        internal fun isHyphenForSpace(wrong: String, right: String): Boolean =
+            ' ' in right && wrong == right.replace(' ', '-')
 
         /**
          * Whether [typed] is [word] with one of two identical letters in a row left out ("корекция"

@@ -261,6 +261,72 @@ class MisspellingsTest {
         assertNull(en.tryMerge("a", "lot"))
     }
 
+    // ------------------------------------------------------------ a hyphen for a space (#621)
+
+    /** "же", "бы" and "ли" are written apart: a form joined to one by a hyphen is put right with the space. */
+    @Test
+    fun `a particle joined by a hyphen becomes two words`() {
+        val cases = listOf(
+            "всё-же" to "всё же", "все-же" to "все же", "так-же" to "так же", "что-же" to "что же",
+            "что-бы" to "что бы", "если-бы" to "если бы", "так-ли" to "так ли", "всего-лишь" to "всего лишь",
+        )
+        for ((wrong, right) in cases) {
+            assertFalse("$wrong is a known word", ru.isKnown(wrong))
+            for (previous in listOf(null, "как", "я")) {
+                val result = ru.correct(wrong, previous)
+                assertEquals("$wrong after $previous", right, result.autoCorrection)
+                assertEquals("$wrong after $previous", right, result.suggestions.first().text)
+            }
+        }
+        assertEquals("Всё же", ru.correct("Всё-же", BigramModel.START).autoCorrection)
+    }
+
+    /** The issue's check: no dictionary word is a word and a particle written apart, joined by a hyphen. */
+    @Test
+    fun `no dictionary word joins a particle written apart by a hyphen`() {
+        val lexicon = TestData.lexicon("ru")
+        val particles = setOf("же", "ж", "бы", "б", "ли", "ль")
+        // "г-же" (госпоже), "б-же" (Боже) and "м-ль" (мадемуазель) are abbreviations, not a word and a particle.
+        val words = setOf("г-же", "б-же", "м-ль")
+        val joined = lexicon.words().filter { w ->
+            '-' in w && w !in words && w.substringAfterLast('-') in particles && lexicon.contains(w.substringBeforeLast('-'))
+        }
+        assertTrue("$joined", joined.isEmpty())
+    }
+
+    /** Two words typed together got the hyphenated misspelling with their letters: "всеже" became "все-же" (#621). */
+    @Test
+    fun `particles typed together become two words, not the hyphenated misspelling`() {
+        for (previous in listOf(null, "как")) {
+            val result = ru.correct("всеже", previous)
+            assertEquals("after $previous", "все же", result.autoCorrection)
+            assertTrue("after $previous: ${result.suggestions}", result.suggestions.none { '-' in it.text })
+        }
+    }
+
+    /**
+     * "вмежн" after "как" (#621): the strip offered the misspelling "всё-же", two slips away, and
+     * "важен" went in on the phone. The right form "всё же" is offered in its place, and never put
+     * in on its own (two slips and a space left out).
+     */
+    @Test
+    fun `a hyphen for a space two slips away is offered, never put in`() {
+        val result = ru.correct("вмежн", "как")
+        assertNull(result.autoCorrection)
+        val strip = result.suggestions.take(2).map { it.text }
+        assertTrue("$strip", "всё же" in strip)
+        assertTrue("${result.suggestions}", result.suggestions.none { it.text.endsWith("-же") })
+    }
+
+    @Test
+    fun `a hyphen for a space is told from other misspellings`() {
+        assertTrue(Corrector.isHyphenForSpace("все-же", "все же"))
+        assertTrue(Corrector.isHyphenForSpace("потому-что", "потому что"))
+        assertFalse(Corrector.isHyphenForSpace("вобщем", "в общем"))
+        assertFalse(Corrector.isHyphenForSpace("что-нибуть", "что-нибудь"))
+        assertFalse(Corrector.isHyphenForSpace("всё-же", "все же"))
+    }
+
     @Test
     fun `a word the user kept wins over the table`() {
         val c = TestData.corrector("ru")
