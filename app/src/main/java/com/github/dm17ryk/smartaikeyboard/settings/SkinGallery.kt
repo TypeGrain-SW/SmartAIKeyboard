@@ -132,6 +132,9 @@ internal class SkinGallery(private val host: SettingsHost) {
 /** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
 private val SKIN_SAMPLE = listOf("a", "ж", "א")
 
+/** The row the sample letters stand for: the first row of letters (row 0 is the digits). */
+private const val SKIN_SAMPLE_ROW = 1
+
 /**
  * A few keys of [skin] drawn by the keyboard's own keycaps on its deck, in [look] (a style wearing the
  * skin): a Latin, a Cyrillic and a Hebrew letter and Enter. Only a sample: hidden from accessibility, the
@@ -160,7 +163,11 @@ internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
         isClickable = false
         keys.addView(this, LinearLayout.LayoutParams(0, dp(42), weight).apply { setMargins(dp(2), 0, dp(2), 0) })
     }
-    for (letter in SKIN_SAMPLE) key(letter, t.letter, KeyRole.LETTER, 1f)
+    // Each letter in the palette the keyboard gives a letter key there: a skin's letter color by role, or its
+    // scattered colors. The theme's own letter palette can be another kind of key's (#535).
+    SKIN_SAMPLE.forEachIndexed { i, letter ->
+        key(letter, t.paletteFor(KeyRole.LETTER, t.letterAt(SKIN_SAMPLE_ROW, (i + 0.5f) / SKIN_SAMPLE.size)), KeyRole.LETTER, 1f)
+    }
     key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
     return keys
 }

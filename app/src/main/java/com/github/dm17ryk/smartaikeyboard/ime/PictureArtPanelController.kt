@@ -145,7 +145,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
         note = null
     }
 
-    /** The keyboard hid: a warm phone also unloads the model. */
+    /** The keyboard hid: a hot phone also unloads the model (#645). */
     fun keyboardHidden() = model.keyboardHidden()
 
     fun destroy() = model.close()

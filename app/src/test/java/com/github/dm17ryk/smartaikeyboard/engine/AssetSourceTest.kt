@@ -22,6 +22,8 @@ class AssetSourceTest {
         LanguageEntry.NAMES -> "names/$lang.txt"
         LanguageEntry.PHRASES -> "phrases/$lang.txt"
         LanguageEntry.EMOJI -> "emoji/$lang.txt"
+        // New with #126: no file was read before.
+        LanguageEntry.CHECK_RULES -> "rules/$lang.txt"
     }
 
     @Test

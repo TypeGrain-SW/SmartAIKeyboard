@@ -11,6 +11,8 @@ object StylePrefs {
     /** The style as chosen and stored: the chosen theme, before the [ThemeMode] (see [shown]). */
     fun load(context: Context): KeyboardStyle {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        // The lens key's setting (#401) gave way to lens mode: dropped, whatever it held.
+        if (prefs.contains(KeyboardStyle.LEGACY_LENS_KEY)) prefs.edit().remove(KeyboardStyle.LEGACY_LENS_KEY).apply()
         val map = prefs.all.mapValues { it.value?.toString() }
         val style = KeyboardStyle.fromMap(map)
         // Material You is built from the system colors, so only a Context can resolve it.

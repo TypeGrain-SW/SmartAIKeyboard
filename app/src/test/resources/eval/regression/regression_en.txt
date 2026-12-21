@@ -4,7 +4,7 @@
 # max-wrong: 1
 #
 # id | previous | typed | action | target | status | source
-# previous: - none, ^ sentence start, else the word before. merge: typed is "left+right".
+# previous: - none, ^ sentence start (^auto: auto caps put its capital in, ^shift or ^: the user's Shift), else the word before. merge: typed is "left+right".
 # action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
 # status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
 #
@@ -19,6 +19,10 @@ en-sound-1 | - | recieve | fix | receive | pass | synthetic
 en-sound-2 | - | seperate | fix | separate | pass | synthetic
 en-sound-3 | - | definately | fix | definitely | pass | synthetic
 en-sound-4 | - | occured | fix | occurred | pass | synthetic
+en-abbrev-1 | ^auto | Un | fix | In | pass | #605, the capital of a sentence start is no evidence for the abbreviation
+en-abbrev-2 | ^shift | Un | fix | UN | pass | #605, a capital typed with Shift is the user's: the abbreviation goes in
+# --- offered, not put in
+en-far-1 | see | yon | suggest | you | pass | #571, a common word one far key off offered; not the two-edit name
 # --- clean and rare valid words stay as typed
 en-keep-1 | - | the | keep | - | pass | dictionary word
 en-keep-2 | - | form | keep | - | pass | dictionary word

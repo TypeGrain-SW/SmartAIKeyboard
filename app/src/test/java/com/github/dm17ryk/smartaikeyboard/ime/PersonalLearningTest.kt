@@ -551,6 +551,31 @@ class PersonalLearningTest {
     }
 
     @Test
+    fun `letters picked with the lens and kept teach nothing about where the finger lands`() {
+        // Enough taps for an offset of 'т' to be known; 'ы' is never touched by a finger.
+        repeat(20) {
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0.3f, 0f), null)))
+            learner.finish("ты")
+        }
+        val before = model.touchOffset('т')!!
+        assertNull("nothing learned yet for 'ы'", model.touchOffset('ы'))
+        // Lens mode (#401): every letter a pick on the key's centre.
+        repeat(20) {
+            learner.onCommitted(CommittedWord("ты", "ты", false, listOf(Touch(0f, 0f, picked = true), Touch(0f, 0f, picked = true))))
+            learner.finish("ты")
+        }
+        assertEquals(before, model.touchOffset('т'))
+        assertNull(model.touchOffset('ы'))
+    }
+
+    @Test
+    fun `a letter picked with the lens is scored as a touch on the key's centre`() {
+        val en = TestData.corrector("en")
+        fun suggestions(touch: Touch) = en.correct("thw", touches = listOf(touch, touch, touch)).suggestions.map { it.text to it.score }
+        assertEquals(suggestions(Touch(0f, 0f)), suggestions(Touch(0f, 0f, picked = true)))
+    }
+
+    @Test
     fun `deferred touches follow each word's layout even when the same field changes layout`() {
         repeat(20) {
             model.largeKeys = false

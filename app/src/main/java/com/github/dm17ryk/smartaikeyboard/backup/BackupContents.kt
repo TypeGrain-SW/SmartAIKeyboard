@@ -98,6 +98,7 @@ object BackupContents {
                 TypingPrefs.KEY_EMOJI to BOOLEAN,
                 TypingPrefs.KEY_EMOTICONS to BOOLEAN,
                 TypingPrefs.KEY_LONG_PRESS_BY_USE to BOOLEAN,
+                TypingPrefs.KEY_TEXT_CHECK to STRING,
                 TypingPrefs.KEY_SPACE_AFTER_COMMA to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PERIOD to BOOLEAN,
                 TypingPrefs.KEY_SPACE_AFTER_PICK to BOOLEAN,
@@ -110,6 +111,7 @@ object BackupContents {
                 TypingPrefs.KEY_CLIPBOARD_KEEP to STRING,
                 TypingPrefs.KEY_GROUP_TOOLS to BOOLEAN,
                 TypingPrefs.KEY_SEPARATE_REDO to BOOLEAN,
+                TypingPrefs.KEY_LENS_MODE to BOOLEAN,
             ),
             stays = mapOf(
                 TypingPrefs.KEY_INCOGNITO to "incognito is a mode of the moment: a restore neither starts nor ends it",

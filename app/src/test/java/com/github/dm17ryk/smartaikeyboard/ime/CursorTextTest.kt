@@ -254,7 +254,10 @@ class CursorTextTest {
     @Test
     fun `caps mode outside a key asks the editor`() {
         var asked = 0
-        assertEquals(0x2000, text.capsMode(0x4000, Editor("").readBefore, { asked++; 0x2000 }))
+        // Not in a key: the text before the cursor is read; the editor is asked only when it tells nothing.
+        assertEquals(0x2000, text.capsMode(0x4000, Editor("").readBefore, { asked++; 0x1 }))
+        assertEquals(0, asked)
+        assertEquals(0x1, text.capsMode(0x4000, { null }, { asked++; 0x1 }))
         assertEquals(1, asked)
     }
 
@@ -267,5 +270,146 @@ class CursorTextTest {
         assertNull(capsModeBefore(") ", whole = false, reqModes = 0x4000))
         assertEquals(0, capsModeBefore("word ", whole = false, reqModes = 0x4000))
         assertEquals(0x1000, capsModeBefore("", whole = false, reqModes = 0x1000))
+    }
+
+    // #642: emoji between a sentence end and the cursor do not hide the sentence start.
+    private val sentenceTexts = listOf(
+        "abc. 😀 ", // . 😀
+        "abc!😀😀 ", // !😀😀, no space before
+        "abc? 👍🏽 ", // ? 👍🏽 (skin tone)
+        "abc. 👨‍👩‍👧 ", // . 👨‍👩‍👧 (ZWJ family)
+        "abc. ❤️ ", // . ❤️ (variation selector)
+        "abc. 🇺🇸 ", // . 🇺🇸 (flag)
+        "abc. 1️⃣ ", // . 1️⃣ (keycap)
+        "abc. 😀 👍 ", // emoji with a space between
+        "Привет. 😀 ",
+        "Что?! 👍🏽 ",
+        "Привет.😀😀 ",
+    )
+
+    @Test
+    fun `a sentence starts after an end mark followed by emoji`() {
+        for (text in sentenceTexts) {
+            assertEquals("\"$text\"", true, sentenceStartsAfter(text, whole = true))
+            assertEquals("\"$text\" caps", 0x4000, capsModeBefore(text, whole = true, reqModes = 0x4000))
+        }
+    }
+
+    @Test
+    fun `emoji with no end mark before them do not end a sentence`() {
+        for (text in listOf("abc 😀 ", "abc,😀 ", "Привет 👍🏽 ", "abc ❤️ ")) {
+            assertEquals("\"$text\"", false, sentenceStartsAfter(text, whole = true))
+            assertEquals("\"$text\" caps", 0, capsModeBefore(text, whole = true, reqModes = 0x4000))
+        }
+    }
+
+    @Test
+    fun `emoji at a line start or the field start leave the start a sentence start, and none right at the cursor`() {
+        // What stands before the emoji decides: a field or a line start is a sentence start.
+        assertEquals(0x2000, capsModeBefore("😀 ", whole = true, reqModes = 0x4000))
+        assertEquals(0x2000, capsModeBefore("abc.\n😀 ", whole = true, reqModes = 0x4000))
+        assertEquals(0x2000, capsModeBefore("abc\n😀😀 ", whole = true, reqModes = 0x4000))
+        assertEquals(true, sentenceStartsAfter("😀 ", whole = true))
+        assertEquals(0, capsModeBefore("😀 ", whole = true, reqModes = 0)) // auto caps off stays off
+        // Reaching the start of a window that is not the whole text: not known.
+        assertNull(capsModeBefore("😀 ", whole = false, reqModes = 0x4000))
+        // No space after the emoji yet: a sentence starts only after a space.
+        assertEquals(0, capsModeBefore("abc. 😀", whole = true, reqModes = 0x4000))
+        // An abbreviation stays one, with emoji after it.
+        assertEquals(0, capsModeBefore("e.g. 😀 ", whole = true, reqModes = 0x4000))
+    }
+
+    @Test
+    fun `emoji after an end mark respect a switched-off auto caps`() {
+        assertEquals(0, capsModeBefore("abc. 😀 ", whole = true, reqModes = 0))
+        assertNull(capsModeBefore("abc. 😀 ", whole = false, reqModes = 0x4000)) // "x.abc." is an abbreviation
+        assertEquals(0x4000, capsModeBefore("x abc. 😀 ", whole = false, reqModes = 0x4000))
+    }
+
+    @Test
+    fun `the corrector reads a word after end mark and emoji at a sentence start`() {
+        for (text in sentenceTexts) {
+            assertEquals("\"$text\"", com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START,
+                AutocorrectSession.previousWordOf(text, atFieldStart = true))
+        }
+        assertNull(AutocorrectSession.previousWordOf("abc 😀 ", atFieldStart = true))
+    }
+
+    /** A string of the code points [cps]: no escape of a surrogate or an invisible character in the source. */
+    private fun s(vararg cps: Int): String = buildString { cps.forEach { appendCodePoint(it) } }
+
+    private fun starts(text: String) = sentenceStartsAfter(text, whole = true) == true
+
+    @Test
+    fun `more emoji forms after an end mark keep the sentence start`() {
+        val subdivisionFlag = s(0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F) // England
+        val forms = listOf(
+            "abc. $subdivisionFlag ",
+            "abc. " + s('#'.code, 0xFE0F, 0x20E3) + " ", // #️⃣
+            "abc. " + s('*'.code, 0xFE0F, 0x20E3) + " ", // *️⃣
+            "abc. " + s('7'.code, 0x20E3) + " ", // keycap without a variation selector
+            "abc. " + s(0xA9, 0xFE0F) + " ", // ©️
+            "abc. " + s(0x2194, 0xFE0F) + " ", // ↔️
+            "abc. " + s(0x203C, 0xFE0F) + s(0x1F600) + " ", // ‼️😀
+            "abc. " + s(0x2122) + " ", // bare ™
+            "abc. " + s(0xA9) + " ", // bare ©
+            "abc. " + s(0x25FD) + " ", // ◽
+            "abc. " + s(0x2764, 0xFE0E) + " ", // text-style heart (VS15)
+            "abc. " + s(0x1F923) + " ", // 🤣, a block an old Android does not know
+            "abc. " + s(0x303D, 0xFE0F) + " ",
+            "abc.\n" + s(0x1F600) + " ",
+            "(Ура! " + s(0x1F600) + ") ",
+            "Hi. \"" + s(0x1F600) + "\" ",
+            "Hi. (" + s(0x1F600) + " " + s(0x1F44D) + ") ",
+            "Hi. " + s(0x1F600) + "\" ",
+        )
+        for (text in forms) {
+            assertEquals("\"$text\"", true, starts(text))
+            assertEquals("\"$text\" for the corrector", com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START,
+                AutocorrectSession.previousWordOf(text, atFieldStart = true))
+        }
+    }
+
+    @Test
+    fun `digits and marks that are no emoji are never eaten`() {
+        // "5" without a keycap is a word before the emoji, not part of it.
+        assertEquals(false, starts("abc. 5 " + s(0x1F600) + " "))
+        assertEquals(false, starts("abc. 5" + s(0x1F600) + " "))
+        assertEquals(false, starts("abc. #" + s(0x1F600) + " "))
+        assertEquals(false, starts("abc. word " + s(0x1F600) + " "))
+        assertEquals(false, starts("abc " + s(0x2122) + " ")) // ™ with no end mark before it
+        assertEquals(false, starts("abc. 5 " + s(0xFE0F) + " ")) // a lone variation selector after a digit
+    }
+
+    @Test
+    fun `a window cut through an emoji or at its start cannot tell`() {
+        val lowHalf = 0xDE00.toChar() // the second half of 😀, its first half cut off
+        assertNull(capsModeBefore("${lowHalf}😀😀 ", whole = false, reqModes = 0x4000))
+        assertNull(capsModeBefore("${lowHalf}😀 ", whole = false, reqModes = 0x4000))
+        assertNull(capsModeBefore("😀😀 ", whole = false, reqModes = 0x4000))
+        assertEquals(0x4000, capsModeBefore("x abc. 😀 ", whole = false, reqModes = 0x4000))
+    }
+
+    @Test
+    fun `the corrector follows its own end mark rule with or without emoji`() {
+        val start = com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START
+        for (text in listOf("Wait... ", "e.g. ", "example.com. ")) {
+            assertEquals(start, AutocorrectSession.previousWordOf(text, atFieldStart = true))
+            assertEquals("$text with emoji", start, AutocorrectSession.previousWordOf(text + "😀 ", atFieldStart = true))
+        }
+        assertNull(AutocorrectSession.previousWordOf("abc, 😀 ", atFieldStart = true))
+    }
+
+    @Test
+    fun `caps mode outside a key reads the text, so emoji after an end mark keep the capital`() {
+        var asked = 0
+        val caps = { asked++; 0 }
+        assertEquals(0x4000, text.capsMode(0x4000, Editor("Привет. 😀 ").readBefore, caps))
+        assertEquals(0x4000, text.capsMode(0x4000, Editor("Hi!😀😀 ").readBefore, caps))
+        assertEquals(0, text.capsMode(0x4000, Editor("hello 😀 ").readBefore, caps))
+        assertEquals("auto caps off", 0, text.capsMode(0, Editor("Hi. 😀 ").readBefore, caps))
+        assertEquals("not asked", 1, asked) // only the switched-off one, which needs no text
+        // When the text cannot be read, or tells nothing, the editor answers.
+        assertEquals(0x4000, text.capsMode(0x4000, { null }, { 0x4000 }))
     }
 }

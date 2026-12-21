@@ -34,18 +34,21 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `undo_menu` | RESET | an editing action chosen between keys (#517) |
  * | `undo_tap`, `redo_tap` | RESET | the toolbar's Undo or Redo (#367) took back or put back an edit between keys; Undo right after a correction also logs the session's `undo` |
  * | `quick_fix`, `quick_fix_undo` | RESET | a one-tap fix ended (#289), its answer maybe put in place of the text, or an undo put the text back |
+ * | `text_check_apply` | RESET | the spelling and punctuation check's fixes put in between keys (#126) |
+ * | `text_check`, `text_check_list`, `text_check_ignore`, `text_check_pack` | IGNORED | the check found something, its list opened, its findings were ignored, or its rules failed to load (#126): the text is not touched |
  * | `word_lost` | RESET | the word being typed was no longer right before the cursor when a key came (#392): the app took it (its Send emptied the field) or the cursor moved, the reports of that still on their way; it is left as it is and the key starts afresh. Logged after that key, so its letter goes with the word dropped, as for `pick_up` |
  * | `llm_result` | RESET | what was done with a Fix & style answer (#327): inserted, added, undone, run again or closed |
  * | `undo_kept` | IGNORED | an undo kept: the `undo` already took its claim back (`learn_undo` follows when the learner had the word) |
  * | `space_after_punct`, `punct_glue`, `dash_join` | IGNORED | spaces and dashes the keyboard fixed: not letter slips |
  * | `split_back` | IGNORED | a dictionary word split in two by the word after it ("атак" + "вообще" -> "а так", #190), or weighed and kept: a missed space, not a letter slip |
+ * | `recheck` | IGNORED | the word before the last one read again with the word after it (#495): changed ("auto"), offered on the strip, the offer tapped, or a change the user rejected here. It changes a word already finished, never the one being typed, and its typed word was counted by its own `word` event. As after a `split_back`, the `undo` of a change names the text of two words, which matches no claim |
  * | `colon_unglue` | IGNORED | a letter right after a colon gives back the spaces the colon took ("so :rose"): spaces only, logged after the key of that letter, which stays the first of the word |
  * | `learn_pick_skipped` | IGNORED | why a pick taught no typo (#502). The pick itself already accounts for the text change. |
  * | `learn_word`, `suggest`, `cursor_word` | IGNORED | what the keyboard learned or offered, not what was typed (`learn_word` still marks the learner's check, see [SlipFit]; `cursor_word`: candidates for a word the cursor was put in, #385) |
  * | `gap`, `slow_key` | IGNORED | timing, counted by [TypistFitter]; the steps of a slow key and the phone's state on the first one (#292: `wait`, `ic_read`, `commit`, `session`, `suggest`, `draw`, `log`, `rest`, `ic_reads`, `ic_writes`, `ic_max`, `thermal`, `powerSave`, `importance`, `foreground`) are app health, not typing |
  * | `art_taller` | IGNORED | the picture-art panel's Taller switch: the keyboard grows or shrinks, the text is not touched (the art itself goes in as `picture_art`) |
  * | `keyboard_resize` | IGNORED | the toolbar's grabber was dragged to a new height (#25): the keys change size, the text is not touched |
- * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_fallback`, `mlkit_start`, `translate_download` | IGNORED | app health and tools |
+ * | `stall`, `llm_run`, `llm_end`, `llm_unload`, `llm_load`, `llm_fallback`, `mlkit_start`, `translate_download` | IGNORED | app health and tools |
  * | `catalog_refresh`, `model_download` | IGNORED | the models catalogue fetched and model files downloaded (#327): outside typing |
  * | `style_own` | IGNORED | the Fix & style panel ran the user's own instruction (#328): its answer is only shown; Insert or Add puts it in later, with the panel in place of the keys |
  * | `entrance_stall` | IGNORED | the keyboard's entrance animation had to be ended (#286), with the animator's and the keys' window's state (#331): app health, the keys are in place after it |
@@ -58,6 +61,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285): app health; the late checks of the words typed meanwhile are their own `word` events |
  * | `long_press_first` | IGNORED | a long press showed the key's options with the one picked most first (#120): only that, the option typed goes in as its `key` |
+ * | `lens` | IGNORED | a hold of the lens key ended (#401), typed or cancelled: the key it typed goes in as its own `key`, without a landing |
  *
  * Below Debug mode the log has no letters (#336, DumpScrubber): a key is its class (`letter`, `space`,
  * `delete`, ...; [keyUse] reads them) with a letter key's `row`, and a correction, pick or finished-text
@@ -90,14 +94,16 @@ internal object SlipEvents {
             "field", "text", "clip_paste", "clip_history_paste", "emoji", "emoji_code", "emoticon", "phrase",
             "emoji_after", "keys_back", "keys_empty", "translate", "picture_art", "draw_me",
             "quick_fix", "quick_fix_undo", "llm_result", "undo_menu", "undo_tap", "redo_tap", "cursor_pick", "word_lost",
+            "text_check_apply",
         ).forEach { put(it, Use.RESET) }
         listOf(
-            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
-            "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_fallback", "mlkit_start", "translate_download",
+            "log_start", "undo_kept", "space_after_punct", "punct_glue", "colon_unglue", "dash_join", "split_back", "recheck", "learn_word", "learn_pick_skipped", "suggest", "cursor_word",
+            "gap", "slow_key", "art_taller", "keyboard_resize", "stall", "entrance_stall", "llm_run", "llm_end", "llm_unload", "llm_load", "llm_fallback", "mlkit_start", "translate_download",
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered", "image_clip", "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
+            "name_lowered", "image_clip", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
+            "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }
     }
 

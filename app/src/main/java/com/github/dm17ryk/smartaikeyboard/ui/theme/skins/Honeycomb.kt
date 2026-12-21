@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -9,8 +10,10 @@ import kotlin.math.max
  * against each other, a quarter each way, and the points of their hexagons reach into the gap between
  * them, each into the notch between two keys of the other row. A run of such rows staggers left, right,
  * left; a row with keys of other widths (the bottom row, or Shift and Delete wider than a letter) stays as
- * it is. A key at the end of a row that would stagger out of the keyboard gets narrower instead. Every
- * hexagon of the page is drawn a little narrower than its cell ([TRIM]), the rows that stay as they are too.
+ * it is. A staggered row of n keys has the room of n + 1/2 hexagons: its hexagons are drawn that much
+ * narrower and closer together, so the end keys stay whole inside the keyboard, as wide as the others
+ * (#593: a narrower end key looked cut by the screen edge). Every hexagon of the page is drawn a little
+ * narrower than its cell ([TRIM]), the rows that stay as they are too.
  *
  * Only the drawing moves: every key keeps its own cell to touch, and its keycap draws past it (see
  * [Interlock] and [reach]).
@@ -26,17 +29,18 @@ object Honeycomb {
     const val TRIM = 0.03f
 
     /**
-     * One key's place in a honeycomb. [stagger] is how far its row moves, as a share of the key pitch (its
-     * width and the gap [gapX] beside it); the first key of a row ([first]) does not move its left edge out
-     * of the keyboard, nor the last ([last]) its right edge. [up] and [down]: whether its point reaches into
-     * the gap [gapY] above and below it, where the row next to it interlocks with it.
+     * One key's place in a honeycomb: the [index]th of the [count] keys of its row. [stagger] is how far its
+     * row moves, as a share of the hexagons' pitch; the row's hexagons share out the room of [count] + 2 x
+     * |[stagger]| of them, so the first key's left edge and the last key's right edge stay where their cells'
+     * are. [gapX] is the gap beside a key; [up] and [down]: whether its point reaches into the gap [gapY]
+     * above and below it, where the row next to it interlocks with it.
      */
     data class Interlock(
         val stagger: Float,
         val gapX: Int,
         val gapY: Int,
-        val first: Boolean,
-        val last: Boolean,
+        val index: Int,
+        val count: Int,
         val up: Boolean,
         val down: Boolean,
     )
@@ -64,7 +68,7 @@ object Honeycomb {
                 else -> (if (inChain % 2 == 0) -STAGGER else STAGGER).also { inChain++ }
             }
             val keys = rows[j].keys
-            result += List(keys) { i -> Interlock(stagger, gapX, gapY, first = i == 0, last = i == keys - 1, up = up, down = down) }
+            result += List(keys) { i -> Interlock(stagger, gapX, gapY, index = i, count = keys, up = up, down = down) }
         }
         return result
     }
@@ -74,13 +78,19 @@ object Honeycomb {
      * left and right edges move (right is positive), and how far it reaches above and below its cell.
      */
     fun reach(interlock: Interlock, w: Float, h: Float, out: FloatArray) {
-        val shift = interlock.stagger * (w + interlock.gapX)
+        val cell = w + interlock.gapX
+        val n = interlock.count.coerceAtLeast(1)
+        // The hexagons' pitch: the row's room shared out among n keys and the stagger at both ends.
+        val pitch = cell * n / (n + 2f * abs(interlock.stagger))
+        val narrower = cell - pitch
+        // From the cell's middle to the hexagon's: closer together toward the row's middle, then staggered.
+        val shift = (pitch - cell) * (interlock.index - (n - 1) / 2f) + interlock.stagger * pitch
         val trim = TRIM * h
-        out[0] = (if (interlock.first && shift < 0f) 0f else shift) + trim
-        out[2] = (if (interlock.last && shift > 0f) 0f else shift) - trim
+        out[0] = shift + narrower / 2f + trim
+        out[2] = shift - narrower / 2f - trim
         // The points close the gap between the rows down to the gap beside a key, so the space round every
         // key is about as wide (the slanted edges of the two rows lie side by side).
-        val point = CraftOutlines.hexPoint(w - 2f * trim, h)
+        val point = CraftOutlines.hexPoint(w - narrower - 2f * trim, h)
         val o = max(0f, (interlock.gapY + point - interlock.gapX - 2f * trim) / 2f)
         out[1] = if (interlock.up) o else 0f
         out[3] = if (interlock.down) o else 0f

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "kind": "language",
+  "id": "ru",
+  "version": 0,
+  "name": "Русский",
+  "englishName": "Russian",
+  "script": "Cyrl",
+  "rtl": false,
+  "rules": {
+    "hyphenParticles": { "suffixes": ["то", "либо", "нибудь"], "prefixes": ["кое"] },
+    "equivalentLetters": { "ё": "е" }
+  }
+}

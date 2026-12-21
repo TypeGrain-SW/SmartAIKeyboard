@@ -26,10 +26,10 @@ class Lexicon private constructor(
     val leftOut: Set<String>,
     /** Ids of the words the list has after its [GENERATED_MARKER] line. */
     private val generated: BitSet,
+    /** Word -> id; null for the [CompactWordIndex] of [words]. Only a test gives another ([withIndex]). */
+    index: WordIndex? = null,
 ) {
-    private val index: Map<String, Int> = HashMap<String, Int>(words.size * 2).apply {
-        words.forEachIndexed { i, w -> put(w, i) }
-    }
+    private val index: WordIndex = index ?: CompactWordIndex(words)
 
     val size: Int get() = words.size
 
@@ -47,12 +47,28 @@ class Lexicon private constructor(
     fun logProb(id: Int): Double = logProbs[id]
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
-    fun logProb(word: String): Double? = index[word]?.let { logProbs[it] }
+    fun logProb(word: String): Double? {
+        val id = index.idOf(word)
+        return if (id == WordIndex.ABSENT) null else logProbs[id]
+    }
 
-    fun contains(word: String): Boolean = index.containsKey(word)
+    fun contains(word: String): Boolean = index.idOf(word) != WordIndex.ABSENT
 
     /** Rank of a word by frequency, 0 = most frequent; null when unknown. */
-    fun rank(word: String): Int? = index[word]
+    fun rank(word: String): Int? {
+        val id = index.idOf(word)
+        return if (id == WordIndex.ABSENT) null else id
+    }
+
+    /** [rank] without boxing it, for a loop of many lookups: [WordIndex.ABSENT] when unknown. */
+    internal fun idOf(word: String): Int = index.idOf(word)
+
+    /**
+     * This list with the word -> id lookup [make] builds from its words, for a test that compares
+     * lookups (#644): everything else, the trie included, is shared.
+     */
+    internal fun withIndex(make: (Array<String>) -> WordIndex): Lexicon =
+        Lexicon(words, logProbs, nodeChar, firstChild, nextSibling, wordAt, top, leftOut, generated, make(words))
 
     /** Most frequent words that start at trie [node] (including the node's own word). */
     internal fun topWords(node: Int): List<Int> {
