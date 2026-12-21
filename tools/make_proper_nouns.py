@@ -245,6 +245,9 @@ KEEP_NAME = {'ru': {'достоевского', 'средиземного', 'с�
 # The second source (#643): see the docstring.
 LEXICON_LOWER_SHARE = 0.2
 LEXICON_MIN_LENGTH = 4
+# OpenCorpora's kinds of names that are a person's: the others (a place, an organisation, a trade
+# mark) are also checked by the Tatoeba counts of their other forms.
+PERSON_TAGS = {'Name', 'Surn', 'Patr'}
 MIN_CAPITAL_SHORT = 3
 # OpenCorpora's kinds of names.
 NAME_TAGS = {'Name', 'Surn', 'Patr', 'Geox', 'Orgn', 'Trad'}
@@ -444,16 +447,39 @@ def offer_only(lang, key, rank, capital, lower):
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 
 
-def lexicon_names(lang, rank, hunspell):
-    """{word (lower case): written form} of the words the second source has only as names (see the docstring)."""
+def lexicon_names(lang, rank, hunspell, family=None, places=None):
+    """
+    {word (lower case): written form} of the words the second source has only as names (see the
+    docstring). For Russian, [family] (a dict, when given) gets each word's forms that are names alone,
+    and [places] (a set) the words none of whose readings is a person's name: OpenCorpora tags a few
+    ordinary nouns as places ("минивэн"), which the sentences never write with a capital.
+    """
     if lang == 'ru':
         import pymorphy3
         morph = pymorphy3.MorphAnalyzer()
         out = {}
         for w in rank:
             readings = [p for p in morph.parse(w) if p.is_known]
-            if readings and all(NAME_TAGS & set(p.tag.grammemes) for p in readings) and 'Abbr' not in readings[0].tag:
+            # Not an adjective: "чикагский" is written in lower case, unless it starts a name.
+            if readings and all(NAME_TAGS & set(p.tag.grammemes) for p in readings) and 'Abbr' not in readings[0].tag \
+                    and not any(p.tag.POS in ('ADJF', 'ADJS') for p in readings):
                 out[w] = w[:1].upper() + w[1:]
+                if family is not None:
+                    family[w] = {f.word for p in readings for f in p.lexeme}
+                if places is not None and not any(PERSON_TAGS & set(p.tag.grammemes) for p in readings):
+                    places.add(w)
+        if family is not None:
+            # Only the forms that are names alone: "петь" (of "Петя") and "сани" (of "Саня") are other words.
+            only_names = {}
+            for w, words in family.items():
+                kept = set()
+                for f in words:
+                    if f not in only_names:
+                        known = [p for p in morph.parse(f) if p.is_known]
+                        only_names[f] = bool(known) and all(NAME_TAGS & set(p.tag.grammemes) for p in known)
+                    if only_names[f]:
+                        kept.add(f)
+                family[w] = kept
         return out
     if lang == 'en' and hunspell:
         from spylls.hunspell import Dictionary
@@ -533,12 +559,19 @@ def main(lang, sentences, dictionary, out, hunspell=None):
     entries.update({o.lower(): (o, '?') for o in offers})
     counted = len(entries)
     deny = LEXICON_DENY.get(lang, set()) | DENY.get(lang, set())
-    for key, form in sorted(lexicon_names(lang, rank, hunspell).items()):
+    family, places = {}, set()
+    for key, form in sorted(lexicon_names(lang, rank, hunspell, family, places).items()):
         caps, low = capital[key], lower[key]
         short = len(key) == LEXICON_MIN_LENGTH - 1 and caps >= MIN_CAPITAL_SHORT
         if key in entries or key in deny or '-' in key or (len(key) < LEXICON_MIN_LENGTH and not short):
             continue
         if low > LEXICON_LOWER_SHARE * (caps + low) or offer_only(lang, key, rank, capital, lower):
+            continue
+        # A place, an organisation or a trade mark is left out when the sentences write another of its
+        # forms in lower case: OpenCorpora tags a few ordinary nouns so ("минивэн" as a place).
+        forms_of = family.get(key, (key,))
+        family_caps, family_low = sum(capital[f] for f in forms_of), sum(lower[f] for f in forms_of)
+        if key in places and family_low > LEXICON_LOWER_SHARE * (family_caps + family_low):
             continue
         entries[key] = (forms[key].most_common(1)[0][0] if caps else form, '')
     for name in sorted(NAMES_OVER_RARE_WORDS.get(lang, ())):

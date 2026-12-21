@@ -236,10 +236,12 @@ class AutocorrectSession(
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
-     * it was part of an identifier, so it is never written as a name ([inIdentifier], #370).
+     * it was part of an identifier, so it is never written as a name ([inIdentifier], #370). [cue]:
+     * the word a name was read after ([WordBefore.cue], #643).
      */
     private class Late(
         val context: String?,
+        val cue: String?,
         val touches: List<Touch?>,
         val id: Int,
         val identifier: Boolean,
@@ -1031,7 +1033,7 @@ class AutocorrectSession(
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, touched, id, identifier, capital) else null
+        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result))
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
@@ -1285,8 +1287,9 @@ class AutocorrectSession(
             }
             // The word before it as it is now, corrected or not.
             val context = if (i == 0) late.context else checked[i - 1].committed
+            val cue = if (i == 0) late.cue else context
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches, late.autoCapital)
+            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
                 ?: p.committed

@@ -94,6 +94,18 @@ class ProperNounsContextTest {
     }
 
     @Test
+    fun `a name typed after an address comma while the corrector loads gets its capital once it is there`() {
+        var ready: Corrector? = null
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { ready }
+        typeInto(session, "привет, роза ")
+        assertEquals("привет, роза ", editor.toString())
+        ready = ru
+        session.onCorrectorReady()
+        assertEquals("привет, Роза ", editor.toString())
+    }
+
+    @Test
     fun `at the start of a sentence the capital is there anyway, and stays`() {
         assertNull(ru.correct("Роза", BigramModel.START).autoCorrection)
         val (text, _) = type(ru, "Роза пришла. Роза ")
