@@ -29,12 +29,36 @@ class Skins610Test {
             for (role in KeyRole.entries - KeyRole.ENTER) {
                 assertTrue("${skin.id} $role", skin.effects.capsFor(role).filterIsInstance<Dome>().isEmpty())
             }
-            // One of each kind of effect per key: the painter takes the first.
+            // One of each kind of effect per key: the painter takes the first. Inner lines are the one
+            // exception: it draws them all (a dark ring and a light frame line inside it).
             for (role in KeyRole.entries) {
-                val kinds = skin.effects.capsFor(role).map { it::class }
+                val kinds = skin.effects.capsFor(role).map { it::class }.filter { it != CapEffect.InnerLine::class }
                 assertEquals("${skin.id} $role", kinds.toSet().size, kinds.size)
             }
         }
+    }
+
+    @Test
+    fun `the glow, velvet and satin Enters have a light frame line inside their dark ring`() {
+        val framed = listOf(Skins610.GLOW_RED, Skins610.GLOW_YELLOW, Skins610.GLOW_ORANGE, Skins610.VELVET, Skins610.SATIN)
+        for (skin in Skins610.ALL) {
+            val lines = skin.effects.capsFor(KeyRole.ENTER).filterIsInstance<CapEffect.InnerLine>()
+            if (skin !in framed) {
+                assertTrue(skin.id, lines.size <= 1)
+                continue
+            }
+            assertEquals(skin.id, 2, lines.size)
+            val (ring, frame) = lines
+            // The frame lies further in than the ring, thinner, and lighter: a light line on the glass.
+            assertTrue(skin.id, frame.insetDp > ring.insetDp + ring.widthDp)
+            assertTrue(skin.id, frame.widthDp < ring.widthDp)
+            assertTrue(skin.id, ThemeColors.luminance(frame.color or OPAQUE) > ThemeColors.luminance(ring.color or OPAQUE))
+        }
+    }
+
+    @Test
+    fun `every retro skin writes its letters in capitals, as the mockups`() {
+        for (skin in Skins610.ALL) assertTrue(skin.id, skin.font.uppercase)
     }
 
     @Test
