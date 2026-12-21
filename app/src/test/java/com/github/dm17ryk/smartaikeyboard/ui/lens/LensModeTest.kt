@@ -185,6 +185,38 @@ class LensModeTest {
     }
 
     @Test
+    fun `a capital auto caps put in is marked as the sentence's when picked with the lens (#605)`() {
+        keyboard.setAutoShift(true)
+        tap("u")
+        val typed = events.single()
+        assertEquals("U", typed.text)
+        assertTrue("the corrector is told the capital is auto caps', as for a finger's tap", typed.autoCapital)
+    }
+
+    @Test
+    fun `a capital from the user's own Shift is not marked as auto caps' when picked with the lens`() {
+        tap(name(R.string.key_name_shift))
+        events.clear()
+        tap("u")
+        val typed = events.single()
+        assertEquals("U", typed.text)
+        assertFalse(typed.autoCapital)
+    }
+
+    @Test
+    fun `an extra character picked with the lens under auto caps is marked as the sentence's too`() {
+        keyboard.setAutoShift(true)
+        val c = key("c")
+        down(c)
+        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        assertTrue(lens.extrasOpen)
+        val first = toScreen(lens.extraCells[0].centre)
+        moveTo(c, first)
+        upAt(c, first)
+        assertTrue(events.single().autoCapital)
+    }
+
+    @Test
     fun `no gestures in lens mode - a slide on the space bar or from Delete only moves the focus`() {
         // Sliding along the space bar to Enter: no cursor moves or language switch, Enter is typed.
         slide(keyNamed(name(R.string.key_name_space)), keyNamed(name(R.string.key_name_enter)))

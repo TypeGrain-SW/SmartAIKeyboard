@@ -4,4 +4,6 @@
     <item name="logs_step_words" type="id" />
     <!-- ABC on the panels shown in place of the keys (#462): tests find it by this id, in any language -->
     <item name="abc" type="id" />
+    <!-- A New Year skin's garland and badges over the keys (#535), on the keys' container -->
+    <item name="new_year_overlay" type="id" />
 </resources>
