@@ -27,8 +27,10 @@ import java.util.Locale
 /**
  * The gem skins (#611) as the skins' sheet does not show them: with the corner hints on, as the keyboard comes.
  * Each hint lies on a small plate set in the stone, as the facets under it run from near black to light; the
- * sparkle keeps to the top corner away from the hint, also on the Hebrew keyboard, where the hints are on the
- * left. In `keyboard/skins/<device>_<skin>_hints_<language>.png`.
+ * sparkle keeps to the top left corner, away from the hint. The keys are laid out left to right in every locale,
+ * so the hints stay top right on the Hebrew keyboard too. GemCaps' other branch, the sparkle at the top right
+ * when a hint lies on the key's left half, never happens with the real layout and no test covers it.
+ * In `keyboard/skins/<device>_<skin>_hints_<language>.png`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,7 +83,7 @@ class GemSkinScreenshotTest(private val skinId: String, private val keyboard: Le
             // A black crystal (light hints on dark plates) and the clear diamond (dark hints on white plates).
             arrayOf(Skins611.CRYSTAL_ROSE.id, LetterLayout.EN),
             arrayOf(Skins611.DIAMOND_PLATINUM.id, LetterLayout.EN),
-            // Right to left: the hints on the left, the sparkle on the right.
+            // A right-to-left language: the hints still top right, the sparkle top left, as on every keyboard.
             arrayOf(Skins611.CRYSTAL_GOLD.id, LetterLayout.HE),
         )
     }

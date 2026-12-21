@@ -93,6 +93,9 @@ internal class CapExtras(look: CapLook, private val density: Float) {
         atelier?.reset()
     }
 
+    /** Whether [hintAt] matters here: only a gem stone sets a plate under the hint (#611). */
+    val takesHint: Boolean get() = gems != null
+
     /** Where the key's corner hint lies, from the face's top left: a gem's plate goes under it (#611); whether that changes the drawing. */
     fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
         gems?.hintAt(left, top, right, bottom) == true

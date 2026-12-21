@@ -176,7 +176,7 @@ class KeycapDrawable(
      * sinks with the face as the hint does. Nothing to do on the other keys.
      */
     fun hintAt(w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float) {
-        val painter = skinCap ?: return
+        val painter = skinCap?.takeIf { it.takesHint } ?: return // no gems: nothing to place, so no face to find
         restingFaceIn(w, h, hintFace)
         val f = hintFace
         if (painter.hintAt(left - f.left, top - f.top, right - f.left, bottom - f.top)) invalidateSelf()
