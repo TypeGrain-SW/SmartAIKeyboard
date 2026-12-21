@@ -45,6 +45,14 @@ enum class SettingsPage(
     ABOUT("ℹ️", "About", "Version, licenses, privacy policy", false),
     WHATS_NEW("🆕", "What's new", "Every change, by day, newest first", false, parent = ABOUT),
     TEST_GUIDE("🧪", "Test guide", "What to try in this build, untried first", false, parent = ABOUT),
+    /**
+     * Which tools are on the toolbar, and their order (#24): the same pins as the tools panel's touch
+     * and hold. Opened from Typing's Toolbar section.
+     */
+    TOOLBAR_BUTTONS(
+        "🧰", "Toolbar buttons", "Which tools are on the bar above the keys, and their order", false, parent = TYPING,
+        titleRes = R.string.toolbar_buttons_title, descriptionRes = R.string.toolbar_buttons_desc,
+    ),
     LEARNED_WORDS("📝", "Learned words", "See, edit and delete the words the keyboard learned", false, parent = DICTIONARY),
     /** The words the keyboard never offers, puts in or learns, in any language (#45); opened from Dictionary & learning. */
     NEVER_SUGGEST(
@@ -197,6 +205,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.TEST_GUIDE -> testGuidePage(host)
     SettingsPage.OPEN_SOURCE -> openSourcePage(host)
     SettingsPage.ABOUT -> aboutPage(host)
+    SettingsPage.TOOLBAR_BUTTONS -> toolbarButtonsPage(host)
     SettingsPage.LEARNED_WORDS -> learnedWordsPage(host)
     SettingsPage.NEVER_SUGGEST -> neverSuggestPage(host)
     SettingsPage.MODELS -> modelsPage(host)

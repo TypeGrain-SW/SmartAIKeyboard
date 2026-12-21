@@ -49,9 +49,9 @@ internal class BackdropGallery(private val host: SettingsHost) {
 
     /** A photo can be positioned without an editor. Use the keyboard's opening language for a new app. */
     private fun largeKeysAcross(): Int {
-        val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.map { it.code })
+        val code = appLanguages.startLanguage(typing.startLanguage, typing.fixedLanguage, null, languages.map { it.id })
             ?: ctx.resources.configuration.locales[0].language
-        val language = languages.firstOrNull { it.code == code } ?: languages.first()
+        val language = languages.firstOrNull { it.id == code } ?: languages.first()
         return keysAcross.getOrPut(language.resId) {
             val standard = KeyboardLoader.load(ctx, language.resId)
             LargeKeysLayout.keysAcross(LargeKeysLayout.reflow(standard, LargeKeysLayout.Arrangement.EVEN_WIDTH, digitRow = true))

@@ -24,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipImage
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 
 /**
  * The clipboard panel (#22), shown in place of the keys by the Clipboard tool: the copied texts as
@@ -42,8 +43,12 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
     private var textColor = 0xFFE0E0E0.toInt()
     private var hintColor = 0xFF9E9E9E.toInt()
-    private var accent = 0xFF4FC3F7.toInt()
+    private var iconColor = 0xFF9E9E9E.toInt()
+    private var pinColor = 0xFF4FC3F7.toInt()
+    private var edgeColor = pinColor
     private var cardColor = 0x22FFFFFF
+    /** Round the text on the deck (not on the cards), where the deck needs it ([DeckPanelColors.glow]). */
+    private var glow: LegendGlow? = null
 
     private var items = emptyList<ClipItem>()
     private var emptyText = ""
@@ -87,25 +92,33 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     }
 
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
-        setBackgroundColor(theme.deck)
-        textColor = theme.stripText
-        hintColor = theme.hint
-        accent = theme.accent.top
-        cardColor = (textColor and 0x00FFFFFF) or 0x1A000000
+        val colors = DeckPanelColors(theme, keys, resources.displayMetrics.density)
+        // On the skin's deck, drawn by the keys' area behind the panel, as on the letters page (#593).
+        if (colors.onDeck) background = null else setBackgroundColor(theme.deck)
+        textColor = colors.cardText
+        hintColor = colors.hint
+        iconColor = colors.cardIcon
+        pinColor = colors.pinned
+        edgeColor = colors.pinnedEdge
+        cardColor = colors.card
         abc.applyTheme(theme, keys)
-        clear.setTextColor(textColor)
+        glow = colors.glow
+        clear.setTextColor(colors.text)
+        clear.panelGlow(glow)
         note.setTextColor(hintColor)
+        note.panelGlow(glow)
         rebuild()
     }
 
     private fun rebuild() {
         list.removeAllViews()
         if (items.isEmpty()) {
-            list.addView(TextView(context).apply {
+            list.addView(PanelText(context).apply {
                 text = emptyText
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTextColor(hintColor)
+                panelGlow(glow)
                 setPadding(dp(16), dp(24), dp(16), dp(24))
             }, LayoutParams(MATCH, WRAP))
             return
@@ -121,7 +134,8 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
                 setColor(cardColor)
-                if (item.pinned) setStroke(dp(2), accent)
+                // The accent, unless it does not show on the card: then the pin's own readable color (#593).
+                if (item.pinned) setStroke(dp(2), edgeColor)
             },
             dp(3),
         )
@@ -154,10 +168,10 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
             setTextColor(textColor)
             setPadding(dp(14), dp(12), dp(4), dp(12))
         }, LayoutParams(0, WRAP, 1f))
-        addView(icon(R.drawable.ic_clip_pin, if (item.pinned) "Unpin" else "Pin", if (item.pinned) accent else hintColor) {
+        addView(icon(R.drawable.ic_clip_pin, if (item.pinned) "Unpin" else "Pin", if (item.pinned) pinColor else iconColor) {
             onPin(item)
         }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
-        addView(icon(R.drawable.ic_clip_delete, "Delete", hintColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
+        addView(icon(R.drawable.ic_clip_delete, "Delete", iconColor) { onDelete(item) }, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
     }
 
     private fun icon(res: Int, label: String, tint: Int, action: () -> Unit) = ImageView(context).apply {
@@ -170,7 +184,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setOnClickListener { feedback(it); action() }
     }
 
-    private fun barButton(label: String, description: String, action: () -> Unit) = TextView(context).apply {
+    private fun barButton(label: String, description: String, action: () -> Unit) = PanelText(context).apply {
         text = label
         contentDescription = description
         typeface = Typeface.DEFAULT_BOLD

@@ -32,13 +32,13 @@ class ToolsGridTest {
     }
 
     @Test
-    fun `thirteen tools, as the panel shows them`() {
-        // With Fix errors and Punctuation (#289).
-        assertEquals(13, tools)
+    fun `fourteen tools, as the panel shows them`() {
+        // With Fix errors and Punctuation (#289), and Lens (#401).
+        assertEquals(14, tools)
     }
 
     /**
-     * 13 tools in 4 columns need 4 rows; at their smallest (56dp) they are 224dp, 10dp more than the
+     * 14 tools in 4 columns need 4 rows; at their smallest (56dp) they are 224dp, 10dp more than the
      * usual 214dp, so on a phone held upright, and in split screen, the last row is reached by scrolling.
      */
     @Test
@@ -81,20 +81,20 @@ class ToolsGridTest {
         val upright = grid(600)
         assertEquals(ToolsGrid(columns = 7, rows = 2, tileHeight = 84), upright)
         assertAllReachable(upright)
-        // 11 fit across, but 11 + 2 would leave two tiles alone: 7 + 6.
+        // 11 fit across, but 11 + 3 would leave three tiles alone: 7 + 7.
         val turned = grid(960)
         assertEquals(ToolsGrid(columns = 7, rows = 2, tileHeight = 84), turned)
         assertAllReachable(turned)
     }
 
     @Test
-    fun `a large tablet, 7 columns upright, one row of 13 across the keyboard turned`() {
+    fun `a large tablet, 7 columns upright, one row of 14 across the keyboard turned`() {
         val upright = grid(800)
         assertEquals(ToolsGrid(columns = 7, rows = 2, tileHeight = 84), upright)
         assertAllReachable(upright)
         val turned = grid(1280)
-        assertEquals(ToolsGrid(columns = 13, rows = 1, tileHeight = 84), turned)
-        assertTrue("tiles span the keyboard", (1280 - 24) / turned.columns >= 96)
+        assertEquals(ToolsGrid(columns = 14, rows = 1, tileHeight = 84), turned)
+        assertTrue("tiles span the keyboard", (1280 - 24) / turned.columns >= 88)
         assertAllReachable(turned)
     }
 

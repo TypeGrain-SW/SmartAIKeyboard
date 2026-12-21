@@ -48,11 +48,41 @@
     <string name="tools_pinned_left_out">הכלי „%1$s” מוצמד, אבל החלון הזה צר מכדי להציג אותו בסרגל הכלים, ולכן הוא כאן, ב„כל הכלים”.</string>
     <string name="tools_tile_left_out">%1$s, מוצמד; החלון צר מכדי להציג אותו בסרגל הכלים</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24) -->
+    <string name="toolbar_buttons_title">לחצני סרגל הכלים</string>
+    <string name="toolbar_buttons_desc">אילו כלים מופיעים בסרגל שמעל המקשים, ובאיזה סדר</string>
+    <string name="toolbar_buttons_intro">בחרו את הכלים לסרגל שמעל המקשים וסדרו אותם. כשהכלים מקובצים, הם מופיעים בהקשה על לחצן הרשת. כל הכלים נשארים גם בחלונית הכלים, ושם אפשר גם להצמיד כלי או להסיר אותו בנגיעה ארוכה.</string>
+    <string name="toolbar_buttons_on_bar">בסרגל: %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_off_bar">רק בחלונית הכלים</string>
+    <string name="toolbar_buttons_none">אין כלים בסרגל. הפעילו כלי למטה.</string>
+    <string name="toolbar_buttons_summary_none">אין כלים בסרגל</string>
+    <string name="toolbar_buttons_full">הסרגל מלא: יש בו מקום לעד %1$d כלים. כדי להוסיף כלי אחר, כבו אחד למעלה.</string>
+    <string name="toolbar_buttons_full_tried">הסרגל מלא, ולכן %1$s לא נוסף. כבו קודם כלי אחד למעלה.</string>
+    <string name="toolbar_buttons_narrow">בחלון צר מוצגים רק הכלים שנכנסים; השאר נשארים בחלונית הכלים.</string>
+    <string name="toolbar_buttons_reset">איפוס לברירת המחדל</string>
+    <string name="toolbar_buttons_reset_done">בסרגל שוב כלי ברירת המחדל.</string>
+    <string name="toolbar_buttons_move_up">הזזה למעלה</string>
+    <string name="toolbar_buttons_move_down">הזזה למטה</string>
+    <string name="toolbar_buttons_state_on">בסרגל, %1$d מתוך %2$d</string>
+    <string name="toolbar_buttons_state_off">לא בסרגל</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">תיקון שגיאות</string>
     <string name="tool_fix_errors_desc">תיקון שגיאות בטקסט</string>
     <string name="tool_punctuation">פיסוק</string>
     <string name="tool_punctuation_desc">תיקון הפיסוק</string>
+    <string name="tool_style">סגנון</string>
+    <string name="tool_translate">תרגום</string>
+    <string name="tool_clipboard">לוח העתקה</string>
+    <string name="tool_edit">עריכת טקסט</string>
+    <string name="tool_language">השפה הבאה</string>
+    <string name="tool_emoji">אמוג׳י</string>
+    <string name="tool_settings">הגדרות</string>
+    <string name="tool_one_handed">יד אחת</string>
+    <string name="tool_picture_art">תמונה לאמנות</string>
+    <string name="tool_draw_me">ציירו אותי</string>
+    <string name="tool_incognito">אנונימי</string>
+    <string name="tool_switched_on_desc">%1$s, פועל</string>
     <string name="quick_fix_running">מתקן… ✕</string>
     <string name="quick_fix_running_fix_desc">מתקן שגיאות. הקישו כדי לעצור</string>
     <string name="quick_fix_running_punctuation_desc">מתקן את הפיסוק. הקישו כדי לעצור</string>
@@ -73,8 +103,43 @@
     <string name="quick_fix_undone">בוטל</string>
     <string name="quick_fix_cannot_undo">הטקסט השתנה: אין מה לבטל</string>
 
+    <!-- בדיקת איות ופיסוק (#126): השבב בסרגל, הרשימה והסיבות -->
+    <string name="text_check_running">בבדיקה…</string>
+    <string name="text_check_running_desc">בודק איות ופיסוק</string>
+    <plurals name="text_check_found">
+        <item quantity="one">הצעה אחת</item>
+        <item quantity="two">שתי הצעות</item>
+        <item quantity="many">%d הצעות</item>
+        <item quantity="other">%d הצעות</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">הצעה אחת לאיות או לפיסוק. הקישו כדי לראות אותה</item>
+        <item quantity="two">שתי הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="many">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+        <item quantity="other">%d הצעות לאיות או לפיסוק. הקישו כדי לראות אותן</item>
+    </plurals>
+    <string name="text_check_apply_all">לתקן הכול</string>
+    <string name="text_check_ignore">להתעלם</string>
+    <string name="text_check_row_desc">לשנות את %1$s ל-%2$s: %3$s</string>
+    <string name="text_check_reason_space_before">בלי רווח לפני %1$s</string>
+    <string name="text_check_reason_space_after">רווח אחרי %1$s</string>
+    <string name="text_check_reason_double_space">רווח אחד בין מילים</string>
+    <string name="text_check_reason_repeated_word">אותה מילה פעמיים</string>
+    <string name="text_check_reason_sentence_capital">אות רישית בתחילת משפט</string>
+    <string name="text_check_reason_word_form">נכתב תמיד %1$s</string>
+    <string name="text_check_reason_comma_before">פסיק לפני ״%1$s״</string>
+    <string name="text_check_reason_dash">קו מפריד בין מילים</string>
+    <string name="text_check_reason_final_letter_end">אות סופית בסוף מילה</string>
+    <string name="text_check_reason_final_letter_inside">בלי אות סופית באמצע מילה</string>
+    <string name="text_check_title">בדיקת איות ופיסוק</string>
+    <string name="text_check_off">כבויה</string>
+    <string name="text_check_suggest">להציע</string>
+    <string name="text_check_note">אחרי משפט או כמה מילים, שבב בסרגל מראה מה כדאי לתקן: רווח, פסיק, אות סופית, מילה שהוקלדה פעמיים. שום דבר לא משתנה עד שמקישים על הצעה. הגרסה הזו בודקת פיסוק וכמה כללי כתיב, אבל לא את המילים עצמן.</string>
+
     <!-- ביטול וביצוע מחדש בסוף סרגל הכלים (#367) -->
     <string name="show_full_suggestions">הצגת ההצעות במלואן</string>
+    <!-- הצעה לתקן את המילה שלפני האחרונה (#495), עבור קורא מסך -->
+    <string name="recheck_offer_description">להחליף את %1$s ב־%2$s</string>
     <string name="undo_menu_more">פעולות עריכה נוספות</string>
     <string name="separate_redo">לחצן נפרד לביצוע חוזר</string>
     <string name="undo_menu_select_all">בחירת הכול</string>
@@ -182,6 +247,25 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">שורת ספרות</string>
     <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
+    <!-- Lens mode for low vision (#401) -->
+    <string name="lens_heading">זכוכית מגדלת לראייה ירודה</string>
+    <string name="lens_note">מפעילים ומכבים את מצב הזכוכית המגדלת בכלי ״זכוכית מגדלת״ (כפתור הרשת בסרגל; אפשר להצמיד אותו). במצב הזכוכית המגדלת, געו במקשים והזיזו את האצבע: זכוכית מגדלת מעל האצבע מראה את המקשים פי שניים, והמקש שמתחת לאצבע מסומן. הרימו את האצבע כדי להקליד אותו. החזיקו מקש כדי לפתוח את התווים הנוספים שלו, החליקו אל אחד מהם והרימו; הרימו הרחק מהם כדי לבטל. החלקות ומחוות אחרות כבויות במצב הזכוכית המגדלת.</string>
+    <string name="lens_offset_slider">הזכוכית מעל האצבע</string>
+    <string name="lens_offset_note">כמה גבוה מעל האצבע נמצאת הזכוכית המגדלת. הגדילו אם האצבע מסתירה אותה. ליד החלק העליון של המקלדת הזכוכית זזה הצידה.</string>
+    <string name="lens_speech_switch">הקראת המקש שבמיקוד</string>
+    <string name="lens_speech_note">במצב הזכוכית המגדלת, אומר בקול את המקש שמתחת לאצבע בשפת המקלדת, מודיע כשהתווים הנוספים נפתחים ומקריא כל אחד מהם. בשדות סיסמה לא נאמר דבר.</string>
+    <string name="lens_extras_open">תווים נוספים פתוחים</string>
+    <!-- Key names the lens says aloud (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">מחיקה</string>
+    <string name="key_name_space">רווח</string>
+    <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">אימוג׳י</string>
+    <string name="tool_lens">זכוכית מגדלת</string>
+    <string name="tool_lens_desc">מצב זכוכית מגדלת</string>
+    <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>
+    <string name="lens_tool_off">מצב הזכוכית המגדלת כבוי.</string>
+    <string name="tool_switch_off">%1$s, כבוי</string>
     <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
@@ -433,9 +517,24 @@
     <string name="skin_honey_light">חלת דבש בהירה</string>
     <string name="skin_honey_dark">חלת דבש כהה</string>
     <string name="skin_blueprint">שרטוט</string>
+    <string name="skin_quilted_red">עור מרופד</string>
+    <string name="skin_navy_baroque">בארוק כחול</string>
+    <string name="skin_ivory_emerald">שנהב על אזמרגד</string>
+    <string name="skin_pearl_rose">אם הפנינה</string>
+    <string name="skin_watch_dial">לוח שעון</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
+    <string name="skin_eyeshadow_palette">פלטת צלליות</string>
+    <string name="skin_aqua_gel">ג׳ל אקווה</string>
+    <string name="skin_pearl_caramel">פנינה וקרמל</string>
+    <string name="skin_perfume_glass">זכוכית בושם</string>
+    <string name="skin_newyear_red_gold">כדורי קישוט באדום וזהב</string>
+    <string name="skin_newyear_silver_blue">כדורי קישוט בכסף וכחול</string>
+    <string name="skin_newyear_night">כדורי קישוט של לילה</string>
+    <string name="skin_newyear_red_gold_snow">אדום וזהב מושלגים</string>
+    <string name="skin_newyear_silver_blue_snow">כסף וכחול מושלגים</string>
+    <string name="skin_newyear_night_snow">לילה מושלג</string>
     <string name="skin_caption_shift">שיפט</string>
     <string name="skin_caption_symbols">סמלים</string>
     <string name="skin_tw_mint_chrome">מנטה וכרום</string>

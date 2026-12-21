@@ -138,6 +138,21 @@ class DebugLogNeverSuggestTest {
     }
 
     @Test
+    fun `a hidden word put in by the word after it hides the word typed (#495)`() {
+        DebugLog.hidden = BlockedWords.of(listOf("damn"))
+        val line = DebugLog.line(
+            "recheck",
+            listOf("typed" to "dmn", "committed" to "damn", "next" to "it", "context" to "oh", "lead" to 12.5, "made" to true, "how" to "auto"),
+        )
+        assertFalse("damn leaked: $line", "damn" in line)
+        val json = JSONObject(line)
+        assertEquals("***", json.getString("typed"))
+        assertEquals("****", json.getString("committed"))
+        assertEquals("it", json.getString("next"))
+        assertEquals("auto", json.getString("how"))
+    }
+
+    @Test
     fun `a hidden final word hides the typed word that became it`() {
         DebugLog.hidden = BlockedWords.of(listOf("damn"))
         val json = JSONObject(DebugLog.line("learn_fix", listOf("typed" to "dmn", "committed" to "dmn", "final" to "damn", "corrected" to false)))

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.feedback
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelKeeper
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 
 /**
@@ -131,15 +132,26 @@ object DumpScrubber {
         ),
         "llm_end" to mapOf("tool" to ID, "outcome" to ID, "thermal" to ID, "tokens" to N, "ms" to N),
         "llm_unload" to mapOf("thermal" to ID),
+        // A model load (#645): why (ModelKeeper.Why: first, ctx, idle, retry...), how long, how, whether it
+        // failed, and the free memory above the low-memory threshold (MB in steps of 256, ModelKeeper.headroomMb).
+        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N, "failed" to B, "headroom" to N),
         // The own instruction of #328: its length only, never its words.
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
         "quick_fix_undo" to mapOf("outcome" to ID),
+        // The spelling and punctuation check (#126): counts and rule ids, never the text.
+        "text_check" to mapOf("found" to N, "rules" to Kind.COUNT, LANG, "ms" to N),
+        "text_check_list" to mapOf("shown" to N, "found" to N, "opened" to B),
+        "text_check_apply" to mapOf("rule" to ID, "count" to N, "outcome" to ID),
+        "text_check_ignore" to mapOf("count" to N),
+        "text_check_pack" to mapOf(LANG, "error" to ID),
         "translate" to mapOf("engine" to ID, "from" to ID, "to" to ID, "chars" to N),
         "translate_download" to mapOf("wifiOnly" to B, "from" to ID),
         "font_download_failed" to mapOf("font" to ID, "weight" to N, "status" to N, "error" to ID),
         "font_read_failed" to mapOf("font" to ID, "error" to ID),
         "gap" to mapOf("dx" to N, "dy" to N),
+        // A hold of the lens key (#401): how it ended (typed, outside, home), how long and how many keys it passed; never the key.
+        "lens" to mapOf("outcome" to ID, "ms" to N, "moves" to N),
         "backdrop_work_failed" to mapOf("error" to ID),
         "backdrop_photo_failed" to mapOf("error" to ID),
         "stall" to mapOf("ms" to N),
@@ -179,6 +191,13 @@ object DumpScrubber {
         "dash_join" to mapOf("n" to N, LANG),
         // A dictionary word split in two by the word after it (#190): its lead, made or why not (margin, rejected).
         "split_back" to mapOf("lead" to N, "made" to B, "why" to ID, "n" to N, LANG),
+        // The word before the last one read again with the word after it (#495): its lead and the next
+        // word's part of it, how it went (auto, offer, tap, rejected), its number (n, when made) and the
+        // earlier word's (of); as a word event, the typed length and how far the word went.
+        "recheck" to mapOf(
+            "lead" to N, "evidence" to N, "made" to B, "how" to ID, "n" to N, "of" to N,
+            "len" to N, "edits" to N, "slip" to ID, "slipAt" to N, LANG,
+        ),
         // kept: in how many fields the typed word was kept over a correction; added: that made it one of the user's words (#410).
         "learn_undo" to mapOf("kept" to N, "added" to B, LANG),
         "learn_word" to mapOf("count" to N, LANG),
@@ -212,6 +231,7 @@ object DumpScrubber {
         "contraction" to mapOf("typed" to W, "committed" to W),
         "merge" to mapOf("parts" to WordKind.WORDS, "merged" to W),
         "split_back" to mapOf("typed" to W, "split" to W),
+        "recheck" to mapOf("typed" to W, "committed" to W),
         "undo" to mapOf("committed" to W, "restored" to W),
         "learn_undo" to mapOf("restored" to W, "learned" to W),
         "learn_revert" to mapOf("typed" to W, "corrected" to W),
@@ -221,12 +241,12 @@ object DumpScrubber {
     )
 
     /**
-     * A word event keeps its words only when it was corrected, a split by the next word (#190) only
-     * when it was made; the other events of [WORD_FIELDS] always.
+     * A word event keeps its words only when it was corrected, a split by the next word (#190) or a
+     * word read again with it (#495) only when it was made; the other events of [WORD_FIELDS] always.
      */
     private fun actedOn(name: String, fields: Map<String, JsonLine.Value>): Boolean = when (name) {
         "word" -> (fields["corrected"] as? JsonLine.Value.Raw)?.token == "true"
-        "split_back" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
+        "split_back", "recheck" -> (fields["made"] as? JsonLine.Value.Raw)?.token == "true"
         else -> true
     }
 
@@ -532,6 +552,7 @@ object DumpScrubber {
         val error = Placeholder.ERROR_CLASS.pattern
         val thermal = Placeholder.THERMAL.pattern
         val step = Placeholder.CIPHER_STEP.pattern
+        val why = Placeholder.MODEL_WHY.pattern
         listOf(
             Regex.escape(REMOVED),
             // ChangeLog, DebugLog, DebugSync, RelayLogs
@@ -572,7 +593,9 @@ object DumpScrubber {
             "cannot read the emoji list of $lang",
             // TypegrainLlm
             "Stopping request $n: thermal status $thermal",
-            "Released the model",
+            "Loaded the model \\($why\\) with $n threads, context $n, in $n ms",
+            "Released the model \\($why\\)",
+            "The native library cannot set the threads; the model loads again instead",
             "Could not read /proc/cpuinfo",
             "The on-device model libraries are not available",
             // LogSharing, KeySounds
@@ -596,6 +619,8 @@ object DumpScrubber {
         THERMAL("(?:none|light|moderate|severe|critical|emergency|shutdown|unknown\\(-?\\d{1,19}\\))", "severe"),
         /** What the token store was doing. */
         CIPHER_STEP("(?:encrypt|decrypt)", "encrypt"),
+        /** Why the on-device model loaded or was released (#645), as `ModelKeeper.Why.logName` gives it. */
+        MODEL_WHY(ModelKeeper.Why.entries.joinToString("|", "(?:", ")") { it.logName }, "idle"),
     }
 }
 

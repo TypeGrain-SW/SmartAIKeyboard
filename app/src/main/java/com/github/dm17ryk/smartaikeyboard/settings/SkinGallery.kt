@@ -102,7 +102,11 @@ internal class SkinGallery(private val host: SettingsHost) {
             isClickable = false
             keys.addView(this, LinearLayout.LayoutParams(0, ctx.dp(42), weight).apply { setMargins(ctx.dp(2), 0, ctx.dp(2), 0) })
         }
-        for (letter in SAMPLE) key(letter, t.letter, KeyRole.LETTER, 1f)
+        // Each letter in the palette the keyboard gives a letter key there: a skin's letter color by role, or its
+        // scattered colors. The theme's own letter palette can be another kind of key's (#535).
+        SAMPLE.forEachIndexed { i, letter ->
+            key(letter, t.paletteFor(KeyRole.LETTER, t.letterAt(SAMPLE_ROW, (i + 0.5f) / SAMPLE.size)), KeyRole.LETTER, 1f)
+        }
         key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
         val chosen = s.wears(skin)
         val label = ctx.getString(skin.name)
@@ -154,5 +158,7 @@ internal class SkinGallery(private val host: SettingsHost) {
     private companion object {
         /** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
         val SAMPLE = listOf("a", "ж", "א")
+        /** The row the sample letters stand for: the first row of letters (row 0 is the digits). */
+        const val SAMPLE_ROW = 1
     }
 }

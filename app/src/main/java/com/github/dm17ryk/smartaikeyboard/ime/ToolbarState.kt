@@ -20,6 +20,11 @@ sealed interface BarItem {
      * typed it shares the row with the suggestions.
      */
     data object Notice : BarItem
+    /**
+     * The spelling and punctuation check's chip (#126): "2 suggestions", or "Checking…". After the
+     * clipboard chip (or the notice) on the bar while no word is typed; never on the tool row.
+     */
+    data object Check : BarItem
     /** The suggestion strip, filling the free width. */
     data object Suggestions : BarItem
     /** Empty space that pushes what follows to the right edge. */
@@ -44,6 +49,8 @@ data class ToolbarState(
     val typing: Boolean = false,
     /** A one-tap tool's notice is shown (#289), in place of the clipboard chip or the tool row's free space. */
     val notice: Boolean = false,
+    /** The text check has something to show (#126). */
+    val check: Boolean = false,
 ) {
     /** The grid opens the tools panel itself when the tools are not grouped. */
     val gridOpensPanel: Boolean get() = !grouped
@@ -58,6 +65,8 @@ data class ToolbarState(
 
     fun withNotice(notice: Boolean): ToolbarState = copy(notice = notice)
 
+    fun withCheck(check: Boolean): ToolbarState = copy(check = check)
+
     /** A changed setting starts from the collapsed bar. */
     fun withGrouped(grouped: Boolean): ToolbarState =
         if (grouped == this.grouped) this else copy(grouped = grouped, expanded = false)
@@ -68,17 +77,19 @@ data class ToolbarState(
      * [FieldPrivacy.aiTools]).
      * A [notice] takes the clipboard chip's place, or the tool row's free space. While a word is typed it
      * shares the row with the suggestions, so its Undo is never hidden by them.
+     * The text check's chip ([check]) follows the clipboard chip or the notice while no word is typed:
+     * the check runs between words, and a word being typed has the row for its suggestions.
      */
     fun items(pinned: List<Tool>, aiVisible: Boolean): List<BarItem> {
         val pins = pinned.filter { !it.ai || aiVisible }.map { BarItem.Pin(it) }
-        val clip = if (notice) BarItem.Notice else BarItem.Clip
+        val clip = listOf(if (notice) BarItem.Notice else BarItem.Clip) + if (check) listOf(BarItem.Check) else emptyList()
         val suggestions = if (notice) listOf(BarItem.Notice, BarItem.Suggestions) else listOf(BarItem.Suggestions)
         return when {
             !grouped && typing -> suggestions
-            !grouped -> listOf(BarItem.Grid) + pins + listOf(clip, BarItem.Emoji, BarItem.Hide)
+            !grouped -> listOf(BarItem.Grid) + pins + clip + listOf(BarItem.Emoji, BarItem.Hide)
             expanded -> listOf(BarItem.Close) + pins + listOf(BarItem.More, if (notice) BarItem.Notice else BarItem.Fill, BarItem.Hide)
             typing -> suggestions + BarItem.Grid
-            else -> listOf(clip, BarItem.Emoji, BarItem.Grid, BarItem.Hide)
+            else -> clip + listOf(BarItem.Emoji, BarItem.Grid, BarItem.Hide)
         }
     }
 }

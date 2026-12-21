@@ -113,8 +113,8 @@ class CurrencyKeySettingsTest {
         assertEquals("₪", CurrencyKey.sign(app, null, "he"))
         // Every language the keyboard has, now and later, gets one sign the key can show.
         for (language in KeyboardLanguage.all(app)) {
-            val sign = CurrencyKey.sign(app, null, language.code)
-            assertEquals("${language.code}: \"$sign\" is one sign", 1, sign.codePointCount(0, sign.length))
+            val sign = CurrencyKey.sign(app, null, language.id)
+            assertEquals("${language.id}: \"$sign\" is one sign", 1, sign.codePointCount(0, sign.length))
         }
     }
 

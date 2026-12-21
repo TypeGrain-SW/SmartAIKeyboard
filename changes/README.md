@@ -53,7 +53,7 @@ tried once one of its `events` is seen after the build with the note was install
 
 - `tool_<tool>` when a tool is used from the toolbar or tools panel: `tool_style`, `tool_translate`,
   `tool_fix_errors`, `tool_punctuation`, `tool_clipboard`, `tool_edit`, `tool_language`, `tool_emoji`,
-  `tool_settings`, `tool_one_handed`, `tool_picture_art`, `tool_draw_me`.
+  `tool_settings`, `tool_one_handed`, `tool_picture_art`, `tool_draw_me`, `tool_lens`.
 - `settings_<page>` when a settings page opens: `settings_themes`, `settings_keys`,
   `settings_learned_words`, ... (the page names of `SettingsPage`, lowercase).
 - Any other `DebugLog.event` name, e.g. `translate`, `picture_art`, `draw_me`, `clip_history_paste`.

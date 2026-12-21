@@ -46,6 +46,10 @@
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
+        <!-- Lens mode's speech (#401): Android 11+ shows the text-to-speech engines only when asked for here. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <!-- TypegrainApp keeps crashes for a report (#171), in every process. -->

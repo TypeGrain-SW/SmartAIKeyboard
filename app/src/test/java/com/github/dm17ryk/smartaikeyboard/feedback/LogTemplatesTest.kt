@@ -23,7 +23,6 @@ class LogTemplatesTest {
         "ChangeLog.kt" to "note {}: {}", // a note id and its parse errors
         "DebugSync.kt" to "{}", // the status sentence shown in the settings
         "RelayLogs.kt" to "{}", // the same, for the logs sent through the crash relay
-        "LlmService.kt" to "Loaded {} on {} with {} threads in {} ms", // the model file's path
         "OpenSourcePage.kt" to "Cannot read {}/{}", // an asset path
         "OpenSourcePage.kt" to "Cannot parse {}/{}",
         "KeySoundPlayer.kt" to "key sounds of {} not written", // a sound profile object
