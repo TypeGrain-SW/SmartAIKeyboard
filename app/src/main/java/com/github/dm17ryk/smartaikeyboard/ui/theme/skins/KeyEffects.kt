@@ -35,8 +35,9 @@ data class KeyEffects(
 data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f)
 
 /**
- * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical
- * keys), except that round (typewriter) keys take a [Halo] and a [Glint] round their own cap.
+ * A change to how the whole keycap is drawn. Only the plain keycap takes them, and a worn skin's mechanical
+ * keycap on its face (#623); not round or soft keys, except that round (typewriter) keys take a [Halo] and a
+ * [Glint] round their own cap.
  */
 sealed interface CapEffect {
     /** The keys it applies to. */
@@ -329,8 +330,8 @@ class CapLook(
     companion object {
         /**
          * The look of a key of [role] for [outline] and [effects]; null when it has nothing of its own, so
-         * the keycap draws exactly as it did before skins. [plainCap] is false for round, soft and mechanical
-         * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
+         * the keycap draws exactly as it did before skins. [plainCap] is false for round and soft keys, and
+         * mechanical keys without a worn skin (#623): they keep their own outline and take no cap effects, only the decorations. [text] gives a
          * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
          * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint].
          * [outlines] gives some kinds of key their own outline instead of [outline] (see [Skin.outlines]).

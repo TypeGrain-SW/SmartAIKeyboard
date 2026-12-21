@@ -156,7 +156,7 @@ class DynamicKeyboardView(
 
     /**
      * Look and feel of the keys; takes effect on the next [buildInto]. Kept as the keys are drawn
-     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the key options (#535).
+     * ([KeyboardStyle.keysDrawn]): a worn skin's own keys whatever the key options (#535, #623).
      */
     var style: KeyboardStyle = KeyboardStyle()
         set(value) { field = value.keysDrawn() }

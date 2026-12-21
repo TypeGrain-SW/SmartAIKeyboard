@@ -80,9 +80,16 @@ class KeycapDrawable(
     /** Paints a rimmed key's metal; made only for those keys. */
     private val rimPainter: RimPainter? = if (shape.rimmed) RimPainter(metal, finish, density) else null
 
-    /** Draws a skin's cap as a path (an outline or cap effects, #494): only on the plain keycap. */
+    /**
+     * Draws a skin's cap as a path (an outline or cap effects, #494): on the plain keycap, and on the face of a
+     * mechanical one, whose body then follows the skin's outline (#623).
+     */
     private val skinCap: SkinCapPainter? =
-        look?.takeIf { it.pathCap && !morph && !shape.rimmed && !mechanical }?.let { SkinCapPainter(it, density) }
+        look?.takeIf { it.pathCap && !morph && !shape.rimmed }?.let { SkinCapPainter(it, density) }
+
+    /** Whether this key draws a skin's cap: its outline and cap effects (#494, #623). For tests. */
+    @VisibleForTesting
+    internal val drawsSkinCap: Boolean get() = skinCap != null
 
     /** A skin's outline other than the rounded rectangle, on this keycap; null keeps the rounded one. */
     private val outline: KeyOutline? = look?.outline?.takeIf { skinCap != null && it != KeyOutline.ROUNDED }
@@ -91,8 +98,8 @@ class KeycapDrawable(
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
 
-    /** A New Year skin's snow and picture on this key (#535); on the plain keycap only. */
-    private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed && !mechanical }
+    /** A New Year skin's snow and picture on this key (#535): on the plain keycap and a mechanical one's face (#623). */
+    private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed }
         ?.let { NewYearKeyPainter(it, look.role, outline ?: KeyOutline.ROUNDED, density) }
 
     /** What this key is for, when a New Year skin draws on it (#535, see [NewYearOverlay]); null otherwise. */
@@ -231,10 +238,15 @@ class KeycapDrawable(
     private val body = RectF()
     private val bodyPath = Path()
     private val wallShape = Path()
+    /** A mechanical body round a skin's face (#623): where its walls show. */
+    private val wallClip = Path()
+    /** Where a mechanical key's contact shadow falls under a skin (#623): round its face, never under it. */
+    private val shadowClip = Path()
 
     /**
      * A skin's row profile (#494) for this key: its side, the room above its face and its lip, as shares of
-     * the key's height. Only on the plain keycap; null keeps the shape's own depth and inset.
+     * the key's height. Only on the plain keycap (a mechanical body has its own walls, #623); null keeps the
+     * shape's own depth and inset.
      */
     private val sculpt: SculptRow? = look?.sculpt?.takeIf { !morph && !shape.rimmed && !mechanical }
 
@@ -296,6 +308,8 @@ class KeycapDrawable(
 
     private val shiftOut = FloatArray(2)
     private val shadow get() = if (depthDp > 0f || sculpt != null) SHADOW_DP * density else 0f
+    /** The plain keycap's shadow on the deck; under a mechanical one's clear skin face too (#623). */
+    private val plainShadow get() = if (darkTheme) 0x66000000 else 0x33000000
 
     /**
      * Whether a label view on this key must be moved to sit on its face (a skin's sculpted row, #494) or
@@ -335,7 +349,7 @@ class KeycapDrawable(
         if (shadow > 0f) {
             rect.set(b.left + density, b.top + shift + shadow, b.right - density, b.bottom.toFloat())
             fill.shader = null
-            fill.color = faded(if (darkTheme) 0x66000000 else 0x33000000)
+            fill.color = faded(plainShadow)
             part(canvas, CapOutline.SHADOW, rect, radius(rect), fill)
         }
         if (depth > 0f) {
@@ -348,18 +362,29 @@ class KeycapDrawable(
         }
 
         face.set(b.left + inset, b.top + shift + topInset, b.right - inset, skirtBottom - (depth - shift))
+        drawCapFace(canvas, press, if (darkTheme) 0x1AFFFFFF else 0x80FFFFFF.toInt())
+    }
+
+    /**
+     * The top of the cap in [face], pressed [p] of the way: its fill, the shape's shading, a skin's cap
+     * effects and decorations (#494), the neighbours' light, a lit edge in [lipColor] (unless the skin draws
+     * its own), a New Year skin's snow (#535), the key light and the LED. The plain keycap and the top of a
+     * mechanical one (#623) both draw their face here.
+     */
+    private fun drawCapFace(canvas: Canvas, p: Float, lipColor: Int) {
         val r = radius(face)
+        val skin = skinCap
         skin?.drawUnder(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio))
-        fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press))
+        fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * p))
         part(canvas, CapOutline.FACE, face, r, fill)
         drawSurface(canvas, r)
-        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press, palette.side)
+        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, p, palette.side)
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 
         if (skin?.ownEdge != true) {
             lip.strokeWidth = density
-            lip.color = if (darkTheme) 0x1AFFFFFF else 0x80FFFFFF.toInt()
+            lip.color = lipColor
             part(canvas, CapOutline.FACE, face, r, lip)
         }
         skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
@@ -543,9 +568,12 @@ class KeycapDrawable(
     /** Wall height of a mechanical keycap: taller than the flat style so the body reads as 3D. */
     private val wall get() = max(depthDp, MIN_WALL_DP) * density * WALL_SCALE
 
-    /** Lays out [body] (the keycap's footprint) and [face] (its top) for the current press. */
+    /**
+     * Lays out [body] (the keycap's footprint) and [face] (its top) for the current press, in the cap's box
+     * (the bounds, or less a skin's halo and moved by a honeycomb's interlock, #623).
+     */
     private fun mechanicalGeometry() {
-        val b = bounds
+        val b = capBox()
         // A deep wall on a small key (narrow keys, short rows, #138) must leave the top some room: the
         // wall is at most a share of the key's height and each side at most a share of its width.
         val w = min(wall, b.height() * MAX_WALL_SHARE)
@@ -557,61 +585,93 @@ class KeycapDrawable(
         face.set(body.left + side, top, body.right - side, bottom)
     }
 
+    /**
+     * A mechanical keycap: its contact shadow, the body with four walls lit from above and a little to the
+     * left, and its face on top. Under a skin (#623) the shadow and body take the skin's outline (a circle,
+     * a pill, a crystal's octagon) and the walls its side colour, and the face is the skin's own cap with all
+     * its effects: the mechanical keycap only adds the 3D body and the long press.
+     */
     private fun drawMechanical(canvas: Canvas) {
-        val b = bounds
+        val b = capBox()
         mechanicalGeometry()
-        val rest = 1f - press.coerceIn(0f, 1f) * 0.6f
+        val p = press.coerceIn(0f, 1f)
+        val rest = 1f - p * 0.6f
+        val skin = skinCap
 
-        // Contact shadow on the plate: wide when the key is up, tight when it bottoms out.
+        // Contact shadow on the plate: wide when the key is up, tight when it bottoms out. Under a skin's clear
+        // face (Aqua gel's) the flat key shows the deck, so the shadow stays round the face, not under it (#623).
         fill.shader = null
+        canvas.save()
+        if (skin != null) {
+            shadowClip.reset()
+            rect.set(bounds); rect.inset(-SHADOW_ROOM_DP * density, -SHADOW_ROOM_DP * density)
+            shadowClip.addRect(rect, Path.Direction.CW)
+            shadowClip.op(skin.outline.at(CapOutline.FACE, face, cornerRatio), Path.Op.DIFFERENCE)
+            canvas.clipPath(shadowClip)
+        }
         val shadowAlpha = ((if (darkTheme) 0x90 else 0x48) * rest).toInt()
         for (i in 2 downTo 0) {
             val spread = i * density * rest
             rect.set(body.left - spread, body.top + wall * 0.4f, body.right + spread, b.bottom + spread * 0.3f)
-            fill.color = ColorUtils.setAlphaComponent(0xFF000000.toInt(), shadowAlpha / (i + 1))
-            canvas.drawRoundRect(rect, radius(rect), radius(rect), fill)
+            fill.color = faded(ColorUtils.setAlphaComponent(0xFF000000.toInt(), shadowAlpha / (i + 1)))
+            part(canvas, CapOutline.SHADOW, rect, radius(rect), fill)
+        }
+        canvas.restore()
+        // A skin's face with a 3D height has the flat key's own shadow under it, as on the flat key.
+        if (skin != null && depth > 0f) {
+            fill.color = faded(plainShadow)
+            canvas.drawPath(skin.outline.at(CapOutline.FACE, face, cornerRatio), fill)
         }
 
         // Body: the walls, each lit as if from above and slightly to the left.
-        val br = radius(body)
+        val outlined = skin?.outline?.at(CapOutline.SIDE, body, cornerRatio)
+        if (skin != null && outlined != null) skin.drawBehind(canvas, outlined)
         bodyPath.reset()
-        bodyPath.addRoundRect(body, br, br, Path.Direction.CW)
+        if (outlined != null) bodyPath.set(outlined) else radius(body).let { br -> bodyPath.addRoundRect(body, br, br, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(bodyPath)
-        fill.color = palette.side
+        // Under a skin's face the body shows what the flat key shows through a clear cap (#623): its side
+        // when it has a 3D height, else the deck; never the walls' seams.
+        if (skin != null) wallClip.op(bodyPath, skin.outline.at(CapOutline.FACE, face, cornerRatio), Path.Op.DIFFERENCE)
+        if (skin != null && depth <= 0f) canvas.clipPath(wallClip)
+        fill.color = faded(palette.side)
         canvas.drawRect(body, fill)
+        if (skin != null) canvas.clipPath(wallClip)
+        // Under a skin's outline each wall also reaches under the face to its middle, so the corners of the
+        // face's box outside its outline (a round face's) show the wall, not the body's flat colour.
+        val cx = if (skin != null) face.centerX() else Float.NaN
+        val cy = face.centerY()
         // A neighbour's light falls on the wall facing it, the wall nearest to it.
-        wallPath(body.left, body.top, face.left, face.top, face.left, face.bottom, body.left, body.bottom)
-        fill.color = ThemeColors.lighten(palette.side, 0.10f); canvas.drawPath(wallShape, fill)
+        wallPath(body.left, body.top, face.left, face.top, face.left, face.bottom, body.left, body.bottom, cx, cy)
+        fill.color = faded(ThemeColors.lighten(palette.side, 0.10f)); canvas.drawPath(wallShape, fill)
         tintWall(canvas, Reflections.LEFT)
-        wallPath(body.right, body.top, face.right, face.top, face.right, face.bottom, body.right, body.bottom)
-        fill.color = ThemeColors.darken(palette.side, 0.10f); canvas.drawPath(wallShape, fill)
+        wallPath(body.right, body.top, face.right, face.top, face.right, face.bottom, body.right, body.bottom, cx, cy)
+        fill.color = faded(ThemeColors.darken(palette.side, 0.10f)); canvas.drawPath(wallShape, fill)
         tintWall(canvas, Reflections.RIGHT)
-        wallPath(body.left, body.bottom, face.left, face.bottom, face.right, face.bottom, body.right, body.bottom)
-        fill.color = ThemeColors.darken(palette.side, 0.22f); canvas.drawPath(wallShape, fill)
+        wallPath(body.left, body.bottom, face.left, face.bottom, face.right, face.bottom, body.right, body.bottom, cx, cy)
+        fill.color = faded(ThemeColors.darken(palette.side, 0.22f)); canvas.drawPath(wallShape, fill)
         tintWall(canvas, Reflections.BOTTOM)
-        wallPath(body.left, body.top, face.left, face.top, face.right, face.top, body.right, body.top)
-        fill.color = ThemeColors.lighten(palette.side, 0.18f); canvas.drawPath(wallShape, fill)
+        wallPath(body.left, body.top, face.left, face.top, face.right, face.top, body.right, body.top, cx, cy)
+        fill.color = faded(ThemeColors.lighten(palette.side, 0.18f)); canvas.drawPath(wallShape, fill)
         tintWall(canvas, Reflections.TOP)
         canvas.restore()
 
-        // Top face with its dish, gloss, a lit edge, the light and the LED.
-        val r = radius(face)
-        fill.color = ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * press.coerceIn(0f, 1f))
-        canvas.drawRoundRect(face, r, r, fill)
-        drawSurface(canvas, r)
-        decor?.draw(canvas, face, r)
-        drawReflections(canvas, r)
-        lip.strokeWidth = density
-        lip.color = if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt()
-        canvas.drawRoundRect(face, r, r, lip)
-        drawLight(canvas, r)
-        drawLed(canvas)
+        // Top face: its dish and gloss, or the skin's own cap, a lit edge, the light and the LED.
+        drawCapFace(canvas, p, if (darkTheme) 0x22FFFFFF else 0x99FFFFFF.toInt())
     }
 
-    private fun wallPath(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float) {
+    /**
+     * A wall from the body's edge ([x0], [y0] to [x3], [y3]) to the face's ([x1], [y1] to [x2], [y2]); when
+     * [cx] is a number, it goes on under the face to ([cx], [cy]), its middle.
+     */
+    private fun wallPath(
+        x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float,
+        cx: Float = Float.NaN, cy: Float = Float.NaN,
+    ) {
         wallShape.reset()
-        wallShape.moveTo(x0, y0); wallShape.lineTo(x1, y1); wallShape.lineTo(x2, y2); wallShape.lineTo(x3, y3)
+        wallShape.moveTo(x0, y0); wallShape.lineTo(x1, y1)
+        if (!cx.isNaN()) wallShape.lineTo(cx, cy)
+        wallShape.lineTo(x2, y2); wallShape.lineTo(x3, y3)
         wallShape.close()
     }
 
@@ -861,6 +921,8 @@ class KeycapDrawable(
         const val MORPH_MARGIN_DP = 3f
         const val LED_DP = 2f
         const val MIN_WALL_DP = 3f
+        /** How far past the bounds a mechanical key's contact shadow may spread (#623: the clip round it). */
+        const val SHADOW_ROOM_DP = 4f
         const val WALL_SCALE = 1.7f
         /** The most of a mechanical key's height its front wall may take. */
         const val MAX_WALL_SHARE = 0.35f

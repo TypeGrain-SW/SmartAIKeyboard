@@ -498,6 +498,7 @@
     <string name="skins_note">Скин задаёт сразу цвета, форму клавиш, украшения, фон и буквы. Любую часть потом можно поменять.</string>
     <string name="skins_decor">Украшения клавиш</string>
     <string name="skins_deck">Фон скина</string>
+    <string name="skin_own_keys_note">Не действует, пока включён скин: скин рисует свои клавиши.</string>
     <string name="skin_space_mission">Космическая миссия</string>
     <string name="skin_hazard_lab">Опасная лаборатория</string>
     <string name="skin_industrial">Индустриальный</string>
