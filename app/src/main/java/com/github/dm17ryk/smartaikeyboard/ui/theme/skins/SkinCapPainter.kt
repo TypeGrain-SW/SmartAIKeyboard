@@ -105,7 +105,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val gloss = look.cap<CapEffect.Gloss>()
     private val bevel = look.cap<CapEffect.Bevel>()
     private val halo = look.cap<CapEffect.Halo>()
-    private val inner = look.cap<CapEffect.InnerLine>()
+    /** Every inner line, in order: a frame can have two (a dark ring and a light line inside it, #610). */
+    private val inners: List<CapEffect.InnerLine> = look.caps.filterIsInstance<CapEffect.InnerLine>()
     private val film = look.cap<CapEffect.Iridescent>()
     private val shade = look.cap<CapEffect.FaceShade>()
     private val glint =look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
@@ -144,7 +145,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     /** The bevel's light and dark bands and the inner line, at 0, 0 for the face's size. */
     private val lit = Path()
     private val dark = Path()
-    private val line = Path()
+    private val lines = List(inners.size) { Path() }
     private val moved = Path()
     private var shaderW = -1f
     private var shaderH = -1f
@@ -270,17 +271,17 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             if (c.underLight ushr 24 != 0) { underPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, underPaint) }
         }
         gloss?.let { g -> drawGloss(canvas, face, box, g) }
-        if (bevel != null || inner != null) {
+        if (bevel != null || inners.isNotEmpty()) {
             canvas.save()
             canvas.translate(box.left, box.top)
             bevel?.let { b ->
                 flat.color = b.light; canvas.drawPath(lit, flat)
                 flat.color = b.dark; canvas.drawPath(dark, flat)
             }
-            inner?.let { l ->
+            inners.forEachIndexed { i, l ->
                 stroke.strokeWidth = l.widthDp * density
                 stroke.color = l.color
-                canvas.drawPath(line, stroke)
+                canvas.drawPath(lines[i], stroke)
             }
             canvas.restore()
         }
@@ -355,11 +356,11 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             other.offset(d, d); lit.op(other, Path.Op.DIFFERENCE)
             other.set(moved); other.offset(-d, -d); dark.op(other, Path.Op.DIFFERENCE)
         }
-        inner?.let { l ->
+        inners.forEachIndexed { n, l ->
             val i = l.insetDp * density
             val m = Matrix()
             m.setScale(((w - 2 * i) / w).coerceAtLeast(0f), ((h - 2 * i) / h).coerceAtLeast(0f), w / 2f, h / 2f)
-            moved.transform(m, line)
+            moved.transform(m, lines[n])
         }
     }
 

@@ -110,7 +110,10 @@ sealed interface CapEffect {
         val under: Boolean = false,
     ) : CapEffect
 
-    /** A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. */
+    /**
+     * A thin line [insetDp] inside the face's edge, [widthDp] wide, in [color]: a frame drawn on the key. Unlike
+     * the other effects, a key draws every inner line it has, in order: a ring and a frame line inside it (#610).
+     */
     data class InnerLine(
         val color: Int,
         val insetDp: Float = 2f,

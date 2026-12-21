@@ -19,12 +19,21 @@ internal object Skins610 {
     private val ENTER = setOf(KeyRole.ENTER)
     private val NOT_ENTER = KeyRole.ALL - KeyRole.ENTER
     private val SPACE = setOf(KeyRole.SPACE)
+    /** The glass Enter's inner frame line, as the mockups': about 9 of the Enter's 128 px in, a hairline. */
+    private const val FRAME_INSET_DP = 3.6f
+    private const val FRAME_WIDTH_DP = 0.8f
+    /** How strong the frame line is over the glass. */
+    private const val FRAME_ALPHA = 0xB4
 
-    /** The glass Enter of every skin here: a dome from [hi] to [lo] lit by a [gloss], a [plate] ring inside its [bezel], a [glow] under it. */
-    private fun glass(hi: Int, lo: Int, plate: Int, bezel: CapEffect.Rim?, glow: Int, gloss: Float = 0.55f): List<CapEffect> = listOfNotNull(
+    /**
+     * The glass Enter of every skin here: a dome from [hi] to [lo] lit by a [gloss], a [plate] ring inside its
+     * [bezel], a [glow] under it, and a thin [frame] line further in when the mockup draws one (0 for none).
+     */
+    private fun glass(hi: Int, lo: Int, plate: Int, bezel: CapEffect.Rim?, glow: Int, gloss: Float = 0.55f, frame: Int = 0): List<CapEffect> = listOfNotNull(
         Dome(hi, lo, x = 0.5f, y = 0.42f, radius = 0.64f, power = 1.3f, roles = ENTER),
         CapEffect.Gloss(alpha = gloss, share = 0.5f, insetDp = 2.2f, roles = ENTER),
         CapEffect.InnerLine(plate, insetDp = 1.4f, widthDp = 1.3f, roles = ENTER),
+        CapEffect.InnerLine(frame, insetDp = FRAME_INSET_DP, widthDp = FRAME_WIDTH_DP, roles = ENTER).takeIf { frame != 0 },
         bezel?.copy(roles = ENTER),
         CapEffect.Halo(glow, spreadDp = 6f, roles = ENTER, under = true),
     )
@@ -65,13 +74,14 @@ internal object Skins610 {
             ),
             shape = KeyShape.FLAT,
             effects = KeyEffects(
-                caps = glass(hi, lo, 0xFF0A0A0C.toInt(), rim.copy(widthDp = 1.5f), (color and 0x00FFFFFF) or (0xD2 shl 24)) +
+                caps = glass(hi, lo, 0xFF0A0A0C.toInt(), rim.copy(widthDp = 1.5f), (color and 0x00FFFFFF) or (0xD2 shl 24),
+                    frame = (light and 0x00FFFFFF) or (FRAME_ALPHA shl 24)) +
                     glossy(0xD2060608.toInt(), 0.24f, rim) +
                     CapEffect.Halo((color and 0x00FFFFFF) or (0xDC shl 24), spreadDp = 5f, roles = NOT_ENTER, under = true),
             ),
             deck = DeckLook(0xFF0E0E12.toInt(), 0xFF040406.toInt(), DeckTexture.GRADIENT,
                 glow = DeckGlow((color and 0x00FFFFFF) or (0x50 shl 24), x = 0.5f, y = 1.05f, radius = 0.75f)),
-            font = SkinFont(LegendFont.SANS, LegendWeight.BOLD),
+            font = SkinFont(LegendFont.SANS, LegendWeight.BOLD, uppercase = true),
             corner = CORNER,
         )
     }
@@ -132,7 +142,7 @@ internal object Skins610 {
             layers = listOf(DeckLayer(DeckTexture.GRAIN, 0xFF8C7A50.toInt(), scaleDp = 1f, amount = 0.1f, seed = 7)),
             // A hard printed shadow down and to the right of every key.
             bed = KeyBed(light = 0xFF101010.toInt(), blurDp = 0f, top = 0.08f, belowDp = 2.5f, shiftDp = 2.2f)),
-        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -156,14 +166,15 @@ internal object Skins610 {
         ),
         shape = KeyShape.FLAT,
         effects = KeyEffects(
-            caps = glass(0xFF9C0824.toInt(), 0xFF40000C.toInt(), 0xFF140004.toInt(), GOLD.copy(widthDp = 1.6f), 0xA0FF1E3C.toInt(), gloss = 0.18f) +
+            caps = glass(0xFF9C0824.toInt(), 0xFF40000C.toInt(), 0xFF140004.toInt(), GOLD.copy(widthDp = 1.6f), 0xA0FF1E3C.toInt(), gloss = 0.18f,
+                frame = (GOLD.mid and 0x00FFFFFF) or (FRAME_ALPHA shl 24)) +
                 Keyhole(0xFFFFE6A0.toInt(), 0xFF9C6C28.toInt(), 0xFF1E0006.toInt(), x = 0.17f, height = 0.38f, roles = ENTER) +
                 glossy(0xDC060406.toInt(), 0.21f, GOLD),
             decor = listOf(KeyDecor.Marks(SPACE, listOf(MarkKind.RULE), ink = 0xFFE2B45C.toInt(), sizeDp = 60f, place = MarkPlace.FLANKS)),
         ),
         deck = DeckLook(0xFF280008.toInt(), 0xFF680416.toInt(), DeckTexture.VELVET, ink = 0xFFA8162C.toInt(), scaleDp = 70f, amount = 1f, seed = 610,
             bed = KeyBed(light = 0xC8000000.toInt(), blurDp = 3f, top = 0.1f, belowDp = 2.5f)),
-        font = SkinFont(LegendFont.PT_SERIF, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.PT_SERIF, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -191,14 +202,15 @@ internal object Skins610 {
         ),
         shape = KeyShape.FLAT,
         effects = KeyEffects(
-            caps = glass(0xFFFFB0B4.toInt(), 0xFFBC1428.toInt(), 0xFF2A0006.toInt(), CHROME.copy(widthDp = 1.5f), 0xB4FF283C.toInt()) +
+            caps = glass(0xFFFFB0B4.toInt(), 0xFFBC1428.toInt(), 0xFF2A0006.toInt(), CHROME.copy(widthDp = 1.5f), 0xB4FF283C.toInt(),
+                frame = (0xFFFFE4E8.toInt() and 0x00FFFFFF) or (FRAME_ALPHA shl 24)) +
                 Bow(0xFFF03C48.toInt(), 0xFF960012.toInt(), sizeDp = 16f, y = 0.1f, roles = ENTER) +
                 glossy(0x50B4A684, 0.235f, SATIN_RIM, CREAM, line = 0x50000000) +
                 glossy(0xDC08080A.toInt(), 0.235f, SATIN_RIM, SATIN_DARK, line = 0x50000000),
         ),
         deck = DeckLook(0xFF060608.toInt(), 0xFF1C1C20.toInt(), DeckTexture.SATIN, ink = 0xFF606068.toInt(), scaleDp = 46f, amount = 1f, seed = 61,
             bed = KeyBed(light = 0xC8000000.toInt(), blurDp = 3f, top = 0.1f, belowDp = 2.5f)),
-        font = SkinFont(LegendFont.EB_GARAMOND, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.EB_GARAMOND, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -228,7 +240,7 @@ internal object Skins610 {
         ),
         deck = DeckLook(0xFF285C92.toInt(), 0xFF0A1E3E.toInt(), DeckTexture.FROST, ink = 0x46E6F6FF, scaleDp = 42f, amount = 1f, seed = 610,
             glow = DeckGlow(0x3C96DCFF, x = 0.5f, y = 0.3f, radius = 0.8f)),
-        font = SkinFont(LegendFont.SANS, LegendWeight.MEDIUM),
+        font = SkinFont(LegendFont.SANS, LegendWeight.MEDIUM, uppercase = true),
         corner = CORNER,
     )
 
