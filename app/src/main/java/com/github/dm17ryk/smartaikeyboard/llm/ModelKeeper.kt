@@ -43,8 +43,8 @@ internal class ModelKeeper(private val engine: Engine) {
         /** Another device choice (NPU, GPU, CPU, auto). */
         DEVICE,
         /**
-         * A new thread count the engine could not set on the loaded model: a native library from before
-         * version 5, which has no NativeLlm.nativeSetThreads.
+         * A new thread count the engine could not set on the loaded model: a library without
+         * NativeLlm.nativeSetThreads. Only a guard: every supported library (version 5) has it.
          */
         THREADS,
         /** The last load failed: this one tries again. */
@@ -174,12 +174,31 @@ internal class ModelKeeper(private val engine: Engine) {
          * of its weights and KV cache: compute buffers and the prompt batch, about 100-200 MB for Gemma 4
          * E4B at 2048 tokens. With less than this margin left, the next run would push the phone under
          * the threshold, so the model's gigabytes go back now instead. A phone with normal headroom (a
-         * gigabyte or more above the threshold) never comes near it.
+         * gigabyte or more above the threshold) never comes near it. To be tuned from real logs:
+         * llm_load records the headroom ([headroomMb]).
+         *
+         * On a CPU run the weights are mmap'd from the model file, and availMem may count their pages
+         * as free page cache (the system can drop and read them again), so the headroom can look larger
+         * than what the phone can give without slowing the model down.
          */
         const val LOW_MEMORY_MARGIN = 256L * 1024 * 1024
 
         /** Whether [memory] is low enough to release the model (#645): the system says so, or within [LOW_MEMORY_MARGIN]. */
         fun lowOnMemory(memory: Memory): Boolean = memory.low || memory.available < memory.threshold + LOW_MEMORY_MARGIN
+
+        /** The step of [headroomMb], in MB. */
+        const val HEADROOM_STEP_MB = 256
+        /** The largest [headroomMb]: more is reported as this. */
+        const val HEADROOM_MAX_MB = 4096
+
+        /**
+         * Free memory above the threshold (availMem - threshold), coarse for the debug log (#645): in
+         * MB, rounded down to [HEADROOM_STEP_MB] (0, 256, 512...), at most [HEADROOM_MAX_MB].
+         */
+        fun headroomMb(memory: Memory): Int {
+            val mb = ((memory.available - memory.threshold) / (1024 * 1024)).coerceIn(0L, HEADROOM_MAX_MB.toLong()).toInt()
+            return mb / HEADROOM_STEP_MB * HEADROOM_STEP_MB
+        }
 
         /**
          * Whether onTrimMemory at [level] frees the model at once: the process is in the cached list

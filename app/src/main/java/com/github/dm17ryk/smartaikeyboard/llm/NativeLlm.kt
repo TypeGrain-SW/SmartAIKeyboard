@@ -104,8 +104,8 @@ object NativeLlm {
     ): String?
     /**
      * Sets the threads of the next nativeGenerate on the loaded model, with no reload (#645). Worker
-     * thread only. Throws UnsatisfiedLinkError with a library from before version 5 (a local
-     * -PllmNativeZip build): LlmService then loads the model again instead.
+     * thread only. Every supported library (version 5) has it; should one not, the call throws
+     * UnsatisfiedLinkError and LlmService loads the model again instead.
      */
     external fun nativeSetThreads(handle: Long, nThreads: Int)
     /** Sets the engine's stop flag: a running nativeGenerate stops at its next check. It stays set until [nativeResetCancel]. */

@@ -52,8 +52,8 @@ class LlmService : Service() {
     @VisibleForTesting internal var thermalSource: (Context) -> ThermalWatch = ThermalWatch::create
     /** The clock of the idle time: it must count deep sleep. A fake in tests. */
     @VisibleForTesting internal var clock: () -> Long = SystemClock::elapsedRealtime
-    /** The worker's looper, for the tests. */
-    @VisibleForTesting internal val workLooper: Looper get() = worker.looper
+    /** The worker's looper, for the tests; kept, as the thread gives it only while it runs. */
+    @VisibleForTesting internal val workLooper: Looper = worker.looper
 
     /**
      * Guards [handle] and the start of a request: a cancel or a heat stop on the main thread sets the
@@ -368,6 +368,7 @@ class LlmService : Service() {
                 putString(LlmProtocol.KEY_WHY, why.logName)
                 putInt(LlmProtocol.KEY_N_CTX, nCtx)
                 putInt(LlmProtocol.KEY_THREADS, threads)
+                memory()?.let { putInt(LlmProtocol.KEY_HEADROOM_MB, ModelKeeper.headroomMb(it)) }
             }
         }
         when (result) {

@@ -208,12 +208,17 @@ class LlmClient(context: Context) {
         }
     }
 
-    /** Debug mode: why the model loaded (#645), how long it took, how, and whether it [failed]; never any text. */
+    /**
+     * Debug mode: why the model loaded (#645), how long it took, how, whether it [failed], and the free
+     * memory above the low-memory threshold after it (MB, coarse; when known); never any text.
+     */
     private fun logLoad(data: Bundle, failed: Boolean) {
-        DebugLog.event(
-            "llm_load", "why" to data.getString(LlmProtocol.KEY_WHY), "ms" to data.getLong(LlmProtocol.KEY_MILLIS),
+        val fields = mutableListOf<Pair<String, Any?>>(
+            "why" to data.getString(LlmProtocol.KEY_WHY), "ms" to data.getLong(LlmProtocol.KEY_MILLIS),
             "ctx" to data.getInt(LlmProtocol.KEY_N_CTX), "threads" to data.getInt(LlmProtocol.KEY_THREADS), "failed" to failed,
         )
+        if (data.containsKey(LlmProtocol.KEY_HEADROOM_MB)) fields += "headroom" to data.getInt(LlmProtocol.KEY_HEADROOM_MB)
+        DebugLog.event("llm_load", *fields.toTypedArray())
     }
 
     /** Ends every open request with [message]; [modelFailed] when the model process went down with them. */

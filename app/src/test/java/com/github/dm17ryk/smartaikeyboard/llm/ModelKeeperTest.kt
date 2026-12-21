@@ -21,7 +21,7 @@ class ModelKeeperTest {
         val threadSets = mutableListOf<Int>()
         val released = mutableListOf<Long>()
         var fails = false
-        /** False: a native library from before version 5, with no nativeSetThreads. */
+        /** False: a library without nativeSetThreads. */
         var canSetThreads = true
         private var next = 1L
 
@@ -308,6 +308,17 @@ class ModelKeeperTest {
         assertFalse(ModelKeeper.lowOnMemory(memory(512 + 256)))
         assertTrue(ModelKeeper.lowOnMemory(memory(512 + 255)))
         assertTrue(ModelKeeper.lowOnMemory(memory(3000, low = true)))
+    }
+
+    @Test
+    fun `the memory headroom for the log is coarse, never negative, and capped`() {
+        fun headroom(availableMb: Long) = ModelKeeper.headroomMb(ModelKeeper.Memory(availableMb * MB, 512L * MB, low = false))
+        assertEquals(0, headroom(300)) // under the threshold
+        assertEquals(0, headroom(512 + 255))
+        assertEquals(256, headroom(512 + 256))
+        assertEquals(1536, headroom(512 + 1700))
+        assertEquals(ModelKeeper.HEADROOM_MAX_MB, headroom(512 + 4096))
+        assertEquals(ModelKeeper.HEADROOM_MAX_MB, headroom(64_000))
     }
 
     @Test

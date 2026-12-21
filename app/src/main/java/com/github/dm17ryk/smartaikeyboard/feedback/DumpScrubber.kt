@@ -132,8 +132,9 @@ object DumpScrubber {
         ),
         "llm_end" to mapOf("tool" to ID, "outcome" to ID, "thermal" to ID, "tokens" to N, "ms" to N),
         "llm_unload" to mapOf("thermal" to ID),
-        // A model load (#645): why (ModelKeeper.Why: first, ctx, idle, retry...), how long, how, and whether it failed.
-        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N, "failed" to B),
+        // A model load (#645): why (ModelKeeper.Why: first, ctx, idle, retry...), how long, how, whether it
+        // failed, and the free memory above the low-memory threshold (MB in steps of 256, ModelKeeper.headroomMb).
+        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N, "failed" to B, "headroom" to N),
         // The own instruction of #328: its length only, never its words.
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
