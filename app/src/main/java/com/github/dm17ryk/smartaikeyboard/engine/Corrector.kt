@@ -351,10 +351,12 @@ class Corrector(
         val commonNeighbourContextRatio: Double = ln(5.0),
         /**
          * Below this frequency (log share of all words), a typed dictionary word of three letters or
-         * more ([MIN_VERY_RARE_LETTERS]) gives way to its [commonNeighbour] where the word before
-         * asks for that word ([veryRareContextRatio]), without the user's own words to back it
-         * ([commonPick], #512): a word this rare, one neighbouring key from a word 50 times as
-         * common, is more often a slip than meant. "кхал" (0.21 in a million) after "Сейчас" is "ехал".
+         * more ([MIN_VERY_RARE_LETTERS]) gives way to its [commonNeighbour] without the user's own
+         * words to back it ([commonPick], #512), where there is a word before to read it after: a
+         * dictionary word, or the start of a sentence or message. A word this rare, one neighbouring
+         * key from a word 50 times as common, is more often a slip than meant. "кхал" (0.21 in a
+         * million) after "Сейчас" is "ехал", and at the start of a message too. Never with personal
+         * suggestions off ([usePersonal]), as #244.
          * Swept (#512) over every word of the context eval's sentences: of the dictionary words rarer
          * than 2 in a million typed right, 0.25 in a million changed none more in English (of 475) and
          * Russian (of 1159) and 2 more of 977 in Hebrew; of every neighbouring-key slip of those
@@ -362,24 +364,37 @@ class Corrector(
          * and 154 more wrong ones. 0.5 changed one more Russian word ("о сём") and 7 more Hebrew ones;
          * 1 and 2 in a million 9 and 14 more Hebrew ones than 0.25, and 2 one English one ("a yelp").
          * Words of two letters as well put in 397 (en), 50 (ru) and 161 (he) more wrong words for 18,
-         * 12 and 18 more fixed: two letters are one slip from many words.
+         * 12 and 18 more fixed: two letters are one slip from many words ("мы ое" is not "мы он").
+         * At sentence starts it fixed 20 (en), 11 (ru) and 50 (he) of those slips for 1, 5 and 10
+         * wrong words, and changed no right word there.
          */
         val veryRareLogProb: Double = ln(0.25e-6),
         /**
          * How many times (log) more likely after the word before the neighbour of such a word must be
-         * ([veryRareLogProb], #512). The context of a word this rare almost always favours the common
-         * word: in the sweep (at 1 in a million) 50 changed the same words as 20, and 5 one more
-         * Hebrew word, at a sentence start ("השמר").
+         * ([veryRareLogProb], #512). Where the word pair data has neither word after the word before,
+         * the context ratio is the ratio of how common the two words are, already 50 times
+         * ([commonNeighbourRatio]), and the check passes. It only keeps a very rare word that the pair
+         * data has after the word before often enough to bring the common word within 20 times:
+         * "я пожарил" (not "подарил", 6 times as likely there), "to retch" (not "fetch"). So in
+         * effect the rule asks for a word before that the context model knows, a dictionary word or
+         * a sentence start, and for the rare word not to be at home after it.
+         * Stronger rules lose the issue's own "Сейчас кхал": "сейчас ехал" is not in the pair data,
+         * so "ехал" is only as much likelier there as it is more common (65 times). In the sweep (at
+         * 0.25 in a million), asking for the pair of the word before and the common word fixed 190
+         * (en), 52 (ru) and 90 (he) slips for 16, 7 and 17 wrong words, against 394, 187 and 426 for
+         * 34, 39 and 154; 100 times as likely fixed 373, 171 and 389 for 29, 32 and 127. 5 times
+         * changed one more right Hebrew word than 20, at a sentence start ("השמר" for "השיר").
          */
         val veryRareContextRatio: Double = ln(20.0),
         /**
-         * Below this frequency, a pick of the typed dictionary word's [commonNeighbour] that the
-         * corrector makes on its own is not held back for a fix the user made by hand (#498, #512),
-         * unless the user has written the typed word: the user changed this very word to that word
-         * before, and a word this rare one neighbouring key from one 50 times as common is a slip,
-         * not a word reworded. "ге" (0.94 in a million) after a fix to "не". 2 in a million, about
-         * twice that: "тв" (16) and "ана" (5.5) stay held back. No evals have the user's fixes; only
-         * a pair the user has fixed by hand is affected.
+         * Below this frequency, a pick of the typed dictionary word's [commonNeighbour] is not held
+         * back for a fix the user made by hand (#498, #512), unless the user has written the typed
+         * word: the user changed this very word to that word before, and a word this rare one
+         * neighbouring key from one 50 times as common is a slip, not a word reworded. The fix also
+         * makes that slip a little cheaper (a learned confusion, [PersonalModel.learnFix]), so the
+         * pick may be one the corrector makes only with that help. "ге" (0.94 in a million) after a
+         * fix to "не". 2 in a million, about twice that: "тв" (16) and "ана" (5.5) stay held back.
+         * No evals have the user's fixes; only a pair the user has fixed by hand is affected.
          */
         val heldRareLogProb: Double = ln(2e-6),
         /**
@@ -988,8 +1003,10 @@ class Corrector(
         val nameLike = looksLikeName(typed, previous)
         // A dictionary word one key away and far more common than the typed rare word (#244).
         val common = if (!known || kept || nameLike) null else lexicon.rank(lower)?.let { commonNeighbour(lower, it, ranked, ::lp) }
-        // So rare a word that the word before alone may decide for [common] (#512).
-        val veryRare = common != null && context != null && veryRareSlip(lower, common, ::lp)
+        // So rare a word that the word before alone may decide for [common] (#512). Never with
+        // personal suggestions off, as #244 never is there: the words the user has written, which
+        // keep such a word, are not read then.
+        val veryRare = usePersonal && common != null && context != null && veryRareSlip(lower, common, ::lp)
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1643,7 +1660,8 @@ class Corrector(
      * so rare that the word before alone may decide for [common] (#512): it is rarer than
      * [Config.veryRareLogProb], has [MIN_VERY_RARE_LETTERS] letters or more (a shorter word is one
      * slip from many words), and [common] is [Config.veryRareContextRatio] times as likely after the
-     * word before ([lp] is in context).
+     * word before ([lp] is in context; where the pair data has neither word after it, that is how
+     * much more common [common] is).
      */
     private fun veryRareSlip(typed: String, common: Suggestion, lp: (Int) -> Double): Boolean {
         val id = lexicon.rank(typed) ?: return false
@@ -1661,8 +1679,9 @@ class Corrector(
      * [veryRare] word ([veryRareSlip], #512) needs no words of the user's for [common], only that
      * the user has never written it.
      *
-     * The user's words only lower the bar the typed word sets, to [common]'s own score: [common]
-     * must still win over every other reading in [pool] as any correction does ([pickAutoCorrection]).
+     * Either reason, the user's words or a [veryRare] word (the corpus and the word before), only
+     * lowers the bar the typed word sets, to [common]'s own score: [common] must still win over
+     * every other reading in [pool] as any correction does ([pickAutoCorrection]).
      * Another word as likely ("анна" for "ана" after "и") makes a close call the user settles.
      * The user's [boldness] moves that bar by half, as it does for every other real word, so a
      * gentle setting keeps the typed word.

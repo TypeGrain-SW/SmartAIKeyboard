@@ -1049,6 +1049,10 @@ class CorrectorTest {
         val plain = TestData.corrector("en")
         plain.personal = PersonalModel("en").apply { learnFix("gpt", "got"); learnWord("i", "gpt") }
         assertEquals("got", TestData.corrector("en").correct("gpt", "i").autoCorrection)
+        // Having written "gpt" alone still lets "got" in: the fix is what holds it back below.
+        val wrote = TestData.corrector("en")
+        wrote.personal = PersonalModel("en").apply { learnWord("i", "gpt") }
+        assertEquals("got", wrote.correct("gpt", "i").autoCorrection)
         val held = plain.correct("gpt", "i")
         assertNull("${held.suggestions}", held.autoCorrection)
         assertEquals(Corrector.Kept.KNOWN, held.kept)
@@ -1056,6 +1060,10 @@ class CorrectorTest {
         val c = TestData.corrector("en", withAbbreviations = true)
         c.personal = PersonalModel("en").apply { learnFix("gpt", "got"); learnWord("i", "gpt") }
         assertEquals("GPT", c.correct("gpt", "i").autoCorrection)
+        // So it does after the fix alone, "gpt" never written (the pick is no longer held back, #512).
+        val fixOnly = TestData.corrector("en", withAbbreviations = true)
+        fixOnly.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        assertEquals("GPT", fixOnly.correct("gpt", "i").autoCorrection)
     }
 
     @Test
@@ -1395,10 +1403,24 @@ class CorrectorTest {
         assertEquals(khal.suggestions.toString(), "ехал", khal.autoCorrection)
         // The same in English: "ber" after "in" is "her".
         assertEquals("her", en.correct("ber", "in").autoCorrection)
-        // With no word before, there is no context to agree: it is only offered first.
+        // The start of a message or sentence is read as a word before: "Кхал" there is "Ехал".
+        assertEquals("Ехал", ru.correct("Кхал", BigramModel.START).autoCorrection)
+        // With no word before to read it after (a comma before it, or a word the dictionary lacks),
+        // it is only offered first.
         val alone = ru.correct("кхал")
         assertNull(alone.autoCorrection)
         assertEquals(alone.suggestions.toString(), "ехал", alone.suggestions.first().text)
+        // Where the word pair data has the rare word after the word before, the common word must be
+        // 20 times as likely there: "я пожарил" (fried) stays, though "подарил" is 6 times as likely.
+        assertNull(ru.correct("пожарил", "я").autoCorrection)
+        assertNull(en.correct("retch", "to").autoCorrection)
+        // Two letters are one slip from many words: "ое" (0.17 in a million) after "мы" is no "он".
+        assertNull(ru.correct("ое", "мы").autoCorrection)
+        assertNull(en.correct("ws", "so").autoCorrection)
+        // Personal suggestions off: never, as #244 (the user's words that keep a word are not read).
+        val off = TestData.corrector("ru")
+        off.usePersonal = false
+        assertNull(off.correct("кхал", "Сейчас").autoCorrection)
         // A word the user has written before, or kept as typed, stays; so does a likely name.
         val wrote = TestData.corrector("ru")
         wrote.personal = PersonalModel("ru").apply { learnWord("сейчас", "кхал") }
@@ -1417,15 +1439,13 @@ class CorrectorTest {
         assertNull(ru.correct("Ана", BigramModel.START).autoCorrection)
         assertNull(en.correct("ate", "i").autoCorrection)
         assertNull(he.correct("מושא", "את").autoCorrection)
-        // Words of two letters are one slip from many words: "ге" (0.94 in a million) with no word
-        // before is not judged by this rule.
-        assertNull(ru.correct("ге").autoCorrection)
     }
 
     @Test
-    fun `a fix by hand of a very rare word to the word one key away is not held back (#512, #498)`() {
-        // "ге" for "не" (г and н are neighbours) after "я": the corrector picks "не" on its own, but one
-        // fix of "ге" to "не" by hand held it back as for any dictionary word (#498), and "ге" stayed.
+    fun `a fix by hand of a rare word to the word one key away is not held back (#512, #498)`() {
+        // "ге" (rare: under 2 in a million) for "не" (г and н are neighbours) after "я": the corrector
+        // picks "не", but one fix of "ге" to "не" by hand held it back as for any dictionary word
+        // (#498), and "ге" stayed.
         val c = TestData.corrector("ru")
         c.personal = PersonalModel("ru").apply { learnFix("ге", "не") }
         val ge = c.correct("ге", "я")
