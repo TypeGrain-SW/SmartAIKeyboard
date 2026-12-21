@@ -28,6 +28,9 @@ internal object Skins607 {
     private const val GREEN_INK = 0xFF042E1C.toInt()
     private const val GREEN_EDGE = 0xEB005434.toInt()
     private val GREEN_KEY = KeyPalette(0xFF7ED2A4.toInt(), 0xFF1A965E.toInt(), GREEN_INK)
+    /** The wood skins' Enter glow: the mockups' green light, strong and wide enough to show past the rim. */
+    private const val WOOD_GLOW = 0xDC3CF096.toInt()
+    private const val WOOD_GLOW_DP = 8f
 
     /** The glass Enter's own effects in its [bezel], with an [edge] inside it, glowing [glow] onto the deck. */
     private fun greenGlass(bezel: CapEffect.Rim, edge: CapEffect.InnerLine, glow: Int = 0x8C3CE68C.toInt(), spreadDp: Float = 5f): List<CapEffect> =
@@ -71,7 +74,8 @@ internal object Skins607 {
         effects = KeyEffects(
             caps = greenGlass(
                 CapEffect.Rim(0xFF3A3E44.toInt(), 0xFF22252A.toInt(), 0xFF101214.toInt(), widthDp = 2.4f),
-                CapEffect.InnerLine(0xC80E5A36.toInt(), insetDp = 2.6f, widthDp = 1f),
+                // A frame line in the glass, well inside the dark bezel, as the mockup's.
+                CapEffect.InnerLine(0xC80E5A36.toInt(), insetDp = 4.4f, widthDp = 1f),
                 glow = 0xA040E890.toInt(), spreadDp = 6f,
             ) + listOf(
                 // Gunmetal brushed across, lit at the top and deeper at the foot, its worn edges bright.
@@ -151,7 +155,7 @@ internal object Skins607 {
         shape = KeyShape.FLAT,
         corner = 0.14f,
         effects = KeyEffects(
-            caps = greenGlass(GOLD, CapEffect.InnerLine(GREEN_EDGE, insetDp = 1.6f, widthDp = 0.75f)) + listOf(
+            caps = greenGlass(GOLD, CapEffect.InnerLine(GREEN_EDGE, insetDp = 1.6f, widthDp = 0.75f), WOOD_GLOW, WOOD_GLOW_DP) + listOf(
                 // Navy lacquer, lit along its top and deep below, a dark line inside a gold rim.
                 CapEffect.FaceShade(0x10FFFFFF, 0x8C061030.toInt(), roles = NOT_ENTER),
                 CapEffect.Gloss(alpha = 0.16f, share = 0.34f, insetDp = 1.8f, roles = NOT_ENTER),
@@ -195,6 +199,7 @@ internal object Skins607 {
             ) + greenGlass(
                 CapEffect.Rim(0xFFE6FFF0.toInt(), 0xFFA8E8C8.toInt(), 0xFF5CB88E.toInt(), widthDp = 2f),
                 CapEffect.InnerLine(0xFF0A5C38.toInt(), insetDp = 2.4f, widthDp = 1.2f),
+                WOOD_GLOW, WOOD_GLOW_DP,
             ) + listOf(
                 // Navy lacquer, a soft gloss on its top, a faint line inside a chrome rim.
                 CapEffect.FaceShade(0x10FFFFFF, 0x7A0A1236, roles = NOT_ENTER),
