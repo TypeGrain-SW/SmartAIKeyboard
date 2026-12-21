@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -133,6 +134,32 @@ internal fun Context.choiceRow(labels: List<String>, selected: Int, onPick: (Int
     }
     addOnButtonCheckedListener { _, id, checked -> if (checked) onPick(indexOfChild(findViewById(id))) }
 }
+
+// The same builders, with their text from the app's strings (#604): a page names a string resource
+// instead of writing English in code, so it follows the phone's language. SettingsLiteralsTest keeps
+// literal labels out of the pages.
+
+internal fun Context.title(@StringRes text: Int) = title(getString(text))
+
+internal fun Context.section(@StringRes text: Int) = section(getString(text))
+
+internal fun Context.subheading(@StringRes text: Int) = subheading(getString(text))
+
+internal fun Context.note(@StringRes text: Int) = note(getString(text))
+
+internal fun Context.statusLine(@StringRes text: Int) = statusLine(getString(text))
+
+internal fun Context.button(@StringRes text: Int, onClick: () -> Unit) = button(getString(text), onClick)
+
+internal fun Context.switch(@StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+    switch(getString(label), checked, onChange)
+
+internal fun Context.slider(@StringRes label: Int, range: IntRange, value: Int, unit: String, step: Int = 1, onChange: (Int) -> Unit): View =
+    slider(getString(label), range, value, unit, step, onChange)
+
+/** A row of exclusive choices, their labels from the app's strings. */
+internal fun Context.choiceRow(@StringRes labels: IntArray, selected: Int, onPick: (Int) -> Unit) =
+    choiceRow(labels.map { getString(it) }, selected, onPick)
 
 /** A thin rounded outline, readable on light and dark backgrounds. */
 internal fun Context.outline(color: Int = OUTLINE, widthDp: Int = 1) = GradientDrawable().apply {

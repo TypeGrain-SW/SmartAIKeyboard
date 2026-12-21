@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Only the first-run step (#260), the feedback links it shares with Help & feedback, the
      feedback form (#278), the emoticons (#288), the one-tap fixes (#289), the typing logs (#336),
-     the updates (#335), Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far;
-     every other string falls back to values/strings.xml. -->
+     the updates (#335), Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated here,
+     and every Settings page's own texts (#604) in strings_settings_*.xml; any other string falls back to
+     values/strings.xml. -->
 <resources>
     <string name="help_us_title">Помогите сделать Typegrain лучше</string>
     <string name="help_us_row_desc">Отчёты о сбоях и обратная связь: зачем они и как их отправить</string>
@@ -267,7 +268,7 @@
     <string name="tool_switch_off">%1$s, выкл.</string>
     <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
     <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
-    <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
+    <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице «Клавиши и вид».</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>
     <string name="emoticons_intro">Наберите один из них в начале слова, и подсказки предложат его эмодзи. Вставьте одно из этих эмодзи, и подсказки предложат его текстовый вид. Нажмите, чтобы заменить, и сразу нажмите Delete, чтобы вернуть. Переключатель есть в разделе «Автоисправление и подсказки».</string>
     <string name="emoticons_to_emoji">Набрано → эмодзи</string>
@@ -585,7 +586,7 @@
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
     <string name="move_title">Typegrain переезжает на новое имя</string>
-    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новый Typegrain сейчас: сохранённые и выученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить это старое.</string>
+    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новый Typegrain сейчас: сохранённые и изученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить это старое.</string>
     <string name="move_button">Переехать</string>
     <string name="move_downloading">Скачиваю и проверяю новый Typegrain…</string>
     <string name="move_installing">Установите новый Typegrain, когда Android попросит.</string>
@@ -686,7 +687,7 @@
     <string name="sound_try_enter">Ввод</string>
     <string name="sound_try_keyboard">Или печатайте на клавиатуре ниже.</string>
     <string name="sound_quiet_choose">Выберите звук выше.</string>
-    <string name="sound_quiet_no_skin">Скин не выбран: выберите его на странице «Keys &amp; look» или выберите звук выше.</string>
+    <string name="sound_quiet_no_skin">Скин не выбран: выберите его на странице «Клавиши и вид» или выберите звук выше.</string>
     <string name="sound_quiet_volume" formatted="false">Громкость на 0%.</string>
     <string name="sound_quiet_silent">Телефон в беззвучном режиме или в режиме вибрации, поэтому клавиши молчат.</string>
     <string name="sound_quiet_phone_click">Щелчок телефона не слышен в беззвучном режиме и в режиме вибрации.</string>

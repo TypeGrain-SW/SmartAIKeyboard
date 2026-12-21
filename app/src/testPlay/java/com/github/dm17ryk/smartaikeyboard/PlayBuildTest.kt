@@ -159,16 +159,16 @@ class PlayBuildTest {
     @Test
     fun `the home page has no Debug row`() {
         val texts = shown(null)
-        assertTrue("the home page did not open: $texts", SettingsPage.ABOUT.title in texts)
-        assertFalse(SettingsPage.DEBUG.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertTrue("the home page did not open: $texts", app.getString(SettingsPage.ABOUT.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
     }
 
     @Test
     fun `a link to the Debug page opens the home page`() {
         val texts = shown(SettingsPage.DEBUG.name)
-        assertTrue(SettingsPage.ABOUT.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertTrue(app.getString(SettingsPage.ABOUT.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
     }
 
     @Test
@@ -183,8 +183,8 @@ class PlayBuildTest {
     fun `Help has no Debug row, and its crash card offers the typing logs`() {
         val texts = shown(SettingsPage.HELP.name)
         assertTrue("Help did not open: $texts", "FEEDBACK" in texts)
-        assertFalse(SettingsPage.DEBUG.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
         assertTrue(app.getString(R.string.logs_stats_switch) in texts)
         assertTrue(app.getString(R.string.logs_words_switch) in texts)
     }

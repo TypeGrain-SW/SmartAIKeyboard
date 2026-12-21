@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian: the settings pages of group B (#604) -->
+<resources>
+    <!-- Страница «Вибрация» (#604) -->
+    <string name="vibration_title">Вибрация</string>
+    <string name="vibration_note" formatted="false">0% полностью отключает вибрацию клавиатуры, в том числе пробела и откликов ниже. Чем крупнее клавиши, тем глубже вибрация, как у настоящего переключателя.</string>
+    <string name="vibration_release">Вибрация и при отпускании клавиши</string>
+    <string name="vibration_try">Нажимайте клавиши ниже, чтобы почувствовать.</string>
+    <string name="vibration_space_section">Пробел</string>
+    <string name="vibration_space">Вибрация пробела</string>
+    <string name="vibration_space_own">Своя сила для пробела</string>
+    <string name="vibration_space_note" formatted="false">Выключено: пробел вибрирует так же, как клавиши выше. 0% оставляет пробел без вибрации.</string>
+    <string name="vibration_ticks_section">Отклики</string>
+    <string name="vibration_tick_cursor">Отклик при движении курсора</string>
+    <string name="vibration_tick_cursor_note">Удерживайте пробел и проведите пальцем, чтобы почувствовать лёгкий отклик на каждый символ или строку, на которые смещается курсор.</string>
+    <string name="vibration_tick_delete">Отклик при удалении</string>
+    <string name="vibration_tick_delete_note">Удерживайте Delete или проведите по ней влево, чтобы выбирать слова для удаления, или вверх, чтобы выбирать предложения. При включённом Shift Delete удаляет вперёд.</string>
+
+    <!-- Страница «Набор» (#604) -->
+    <string name="typing_section">Набор</string>
+    <string name="typing_auto_caps">Заглавная буква в начале предложений</string>
+    <string name="typing_double_space">Двойной пробел ставит точку</string>
+    <string name="typing_space_cursor">Удержание пробела и сдвиг пальца двигают курсор</string>
+    <string name="typing_key_preview">Увеличенная буква при нажатии</string>
+    <string name="typing_privacy_section">Конфиденциальность</string>
+    <string name="typing_incognito_note">Пока режим включён, ничто из набранного не запоминается, а новые копии не попадают в историю буфера обмена. Тот же переключатель есть в инструменте «Инкогнито» в панели всех инструментов.</string>
+    <string name="typing_one_handed_section">Режим одной руки</string>
+    <string name="typing_one_handed_note">Более узкие клавиши у одного края экрана, чтобы печатать одним большим пальцем. Кнопки рядом с ними переносят клавиши на другую сторону или возвращают полную ширину. Есть и в панели всех инструментов.</string>
+    <string name="typing_toolbar_section">Панель инструментов</string>
+    <string name="typing_group_tools">Сгруппировать инструменты</string>
+    <string name="typing_group_tools_note">Включено: на панели над клавишами показана кнопка с сеткой; нажмите её, чтобы увидеть свои инструменты. Пока вы печатаете, подсказки и сетка делят панель. Выключено: закреплённые инструменты всегда на панели.</string>
+    <string name="typing_clipboard_history">Хранить историю буфера обмена</string>
+    <string name="typing_clipboard_note">Скопированные тексты показываются в инструменте «Буфер обмена» в течение выбранного выше времени; закреплённые остаются, пока вы их не уберёте. История хранится на телефоне и не попадает в резервные копии. Копии, помеченные как конфиденциальные, например пароли из менеджера паролей, никогда не сохраняются.</string>
+    <string name="typing_language_section">Язык</string>
+    <string name="typing_language_note">Закрытые поля, например пароли, никогда не запоминаются.</string>
+
+    <!-- Страница «Автоисправление и подсказки» (#604) -->
+    <string name="typing_autocorrect_section">Автоисправление</string>
+    <string name="typing_autocorrect_note">Когда вы заканчиваете слово пробелом или знаком препинания, клавиатура может заменить его словом, которое вы, скорее всего, имели в виду. Сразу нажмите Delete, чтобы вернуть набранное.</string>
+    <string name="autocorrect_off">Выкл.</string>
+    <string name="autocorrect_off_desc">Ничего не заменяется. Подсказки по-прежнему показываются над клавишами.</string>
+    <string name="autocorrect_gentle">Мягкое</string>
+    <string name="autocorrect_gentle_desc">Исправляет только очевидные опечатки, например соседнюю с нужной букву.</string>
+    <string name="autocorrect_normal">Обычное</string>
+    <string name="autocorrect_normal_desc">Исправляет частые опечатки, пропущенные и переставленные буквы.</string>
+    <string name="autocorrect_strong">Сильное</string>
+    <string name="autocorrect_strong_desc">Исправляет и сильно искажённые слова, учитывая слова вокруг. Замен будет больше.</string>
+    <string name="typing_suggestions_section">Подсказки</string>
+    <string name="typing_personal">Персональные подсказки</string>
+    <string name="typing_personal_note">Использовать то, чему клавиатура научилась по вашему набору: слова и фразы, которые вы употребляете чаще всего, и опечатки, которые вы обычно делаете. Выключено: учитываются только словарь и ваши сохранённые слова.</string>
+    <string name="typing_emoji">Подсказки эмодзи</string>
+    <string name="typing_emoji_note">Показывает эмодзи для набираемого слова справа от подсказок. Нажмите его до пробела, чтобы заменить слово, или после пробела, чтобы добавить его после слова.</string>
+
+    <!-- Страница «Словарь и обучение» (#604) -->
+    <string name="dict_learning_section">Обучение</string>
+    <string name="dict_learn_switch">Учиться на моём наборе</string>
+    <string name="dict_learn_note">Клавиатура запоминает ваши слова и фразы, ваши опечатки и то, куда попадает палец на клавишах, чтобы со временем лучше исправлять и подсказывать. Всё остаётся на этом телефоне и никогда не запоминается в полях паролей и в закрытых полях.</string>
+    <string name="dict_saved_section">Сохранённые слова</string>
+    <string name="dict_saved_note">Слова, которым клавиатура научилась у вас. Смотрите, откуда взято каждое, изменяйте или удаляйте его, или добавляйте свои.</string>
+    <string name="dict_start_over">Начать заново</string>
+    <string name="dict_forget_button">Забыть всё изученное</string>
+    <string name="dict_forget_note">Удаляет ваши сохранённые слова и всё, что клавиатура узнала из вашего набора, на всех языках, а также то, какие варианты долгого нажатия вы выбираете чаще всего.</string>
+    <string name="dict_learned_none">Изученных слов пока нет. Добавьте свои.</string>
+    <string name="dict_forget_title">Забыть всё изученное?</string>
+    <string name="dict_forget_message">Ваши сохранённые слова и всё, что изучено по вашему набору, будут удалены с этого телефона. Это нельзя отменить.</string>
+    <string name="dict_forget_yes">Забыть</string>
+
+    <!-- Страница «Изученные слова» (#604) -->
+    <string name="learned_intro">Слова, которым клавиатура научилась у вас, и откуда взято каждое. Нажмите на слово, чтобы удалить, изменить или оставить его. Оставленное слово никогда не убирается при очистке.</string>
+    <string name="learned_search_hint">Поиск</string>
+    <string name="learned_sort_newest">Новые</string>
+    <string name="learned_sort_most_used">Частые</string>
+    <string name="learned_add_button">Добавить слово</string>
+    <string name="learned_removed_section">Удалённые</string>
+    <string name="learned_removed_note">Слова, которые вы удалили или изменили, и слова, убранные при очистке. Сами по себе они больше не запоминаются.</string>
+    <string name="learned_no_match">Ни одно изученное слово не содержит «%1$s».</string>
+    <string name="learned_none_in">Изученных слов на языке %1$s пока нет.</string>
+    <string name="learned_showing">Показано %1$d из %2$d. Остальные найдите поиском.</string>
+    <string name="learned_removed_none">Ничего не удалено.</string>
+    <string name="learned_keep">Оставить</string>
+    <string name="learned_stop_keeping">Не оставлять</string>
+    <string name="learned_edit">Изменить</string>
+    <string name="learned_delete">Удалить</string>
+    <string name="learned_deleted">Удалено. Вернуть слово можно в разделе «Удалённые».</string>
+    <string name="learned_edit_title">Изменить слово</string>
+    <string name="learned_save">Сохранить</string>
+    <string name="learned_change_failed">Не удалось изменить слово.</string>
+    <string name="learned_add_title">Добавить слово в язык %1$s</string>
+    <string name="learned_already">«%1$s» уже есть в ваших словах.</string>
+    <plurals name="learned_uses">
+        <item quantity="one">%d использование</item>
+        <item quantity="few">%d использования</item>
+        <item quantity="many">%d использований</item>
+        <item quantity="other">%d использования</item>
+    </plurals>
+    <string name="learned_added">добавлено %1$s</string>
+    <string name="learned_tag_kept">оставлено</string>
+    <string name="learned_row_desc">%1$s. %2$s. Нажмите, чтобы увидеть действия.</string>
+    <string name="learned_changed_to">Изменено на %1$s</string>
+    <string name="learned_restore">Вернуть</string>
+    <string name="learned_restore_desc">Вернуть %1$s</string>
+</resources>

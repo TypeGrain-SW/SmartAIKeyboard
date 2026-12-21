@@ -109,7 +109,7 @@ class AiPageTryItTest {
         assertEquals(listOf(NativeLlm.Device.NPU.ordinal), asked)
         assertEquals(entry.id, registry.active().id)
         assertNull(registry.notice)
-        assertTrue(shown.toString(), tryItFailure(entry, NativeLlm.Device.NPU, FAILURE) in shown)
+        assertTrue(shown.toString(), tryItFailure(app, entry, NativeLlm.Device.NPU, FAILURE) in shown)
     }
 
     @Test
@@ -125,9 +125,9 @@ class AiPageTryItTest {
     fun `the message names the model and the backend, and points to Auto`() {
         assertEquals(
             "MiniCPM5 15B A2.5B · Q4_K_M did not run on the GPU; it may run on Auto. $FAILURE",
-            tryItFailure(entry, NativeLlm.Device.GPU, FAILURE),
+            tryItFailure(app, entry, NativeLlm.Device.GPU, FAILURE),
         )
-        assertEquals(FAILURE, tryItFailure(entry, NativeLlm.Device.AUTO, FAILURE))
+        assertEquals(FAILURE, tryItFailure(app, entry, NativeLlm.Device.AUTO, FAILURE))
     }
 
     private companion object {
