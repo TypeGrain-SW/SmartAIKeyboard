@@ -224,6 +224,14 @@ enum class SettingsScreen(
         style = KeyboardStyle().withSkin(Skins.byId("newyear_red_gold")!!),
     ),
     /**
+     * Keys & look's Accents under a worn skin (#623), Space mission with both switches on: they are on offer, with
+     * no note against them, and the live keyboard's letters glow and its Shift and Delete take the skin's orange.
+     */
+    KEYS_SKIN_ACCENTS(
+        "keys_skin_accents", SettingsPage.KEYS, at = "ACCENTS",
+        style = KeyboardStyle(glowLegends = true, accentKeys = true).withSkin(Skins.byId("space_mission")!!),
+    ),
+    /**
      * Sound & vibration's Sound (#529): Follow the skin first, chosen, saying what the skin worn (Hazard lab)
      * plays, then every pack, the volume and the try-it row.
      */
@@ -518,8 +526,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
-            // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
-            val skins = listOf(SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR)
+            // Keys & look's Skins (#494) and its Accents under a skin (#623): the phone, light, dark and Hebrew.
+            val skins = listOf(SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
             val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
@@ -548,7 +556,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.MOVE_CARD,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU,

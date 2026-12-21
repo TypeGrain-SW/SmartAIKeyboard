@@ -35,8 +35,9 @@ import java.util.Locale
  * own font, put on the phone from the test resources as if it had been downloaded.
  *
  * A few skins also with realistic mechanical keycaps, glowing spectrum letters and accent Shift and Delete
- * on (#623), in `keyboard/skins/key_options/`: a worn skin draws its own keys and letters, and the mechanical
- * keycaps only put its own caps on a 3D body with walls in its side colours.
+ * on (#623), in `keyboard/skins/key_options/`: the mechanical keycaps put the skin's whole face, scaled, on
+ * the smaller top of a 3D body with walls in its side colours; the letters glow in the skin's own colour and
+ * Shift and Delete take the skin's own accent.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

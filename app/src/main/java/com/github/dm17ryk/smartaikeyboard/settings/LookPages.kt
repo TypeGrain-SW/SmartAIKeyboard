@@ -91,15 +91,6 @@ fun keysPage(host: SettingsHost): PageContent {
     // Typewriter and Antique caps take every control the other shapes do (#434). A fully round cap has
     // no free corner, though: there the corner symbols switch is greyed out with a note.
     val mechanicalSwitch = ctx.switch("Realistic mechanical keycaps", style.mechanical) { host.update(host.style.copy(mechanical = it)) }
-    val accentSwitch = ctx.switch("Shift and Delete in the accent color", style.accentKeys) { host.update(host.style.copy(accentKeys = it)) }
-    val glowSwitch = ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) }
-    // A worn skin draws its own keys (#623): the accent switches keep the saved choice, greyed out with a note.
-    // Mechanical keycaps stay on offer: they only put the skin's own caps on a 3D body.
-    val skinKeysNote = ctx.note(ctx.getString(R.string.skin_own_keys_note))
-    fun showSkinKeys(s: KeyboardStyle) {
-        listOf(accentSwitch, glowSwitch).forEach { it.isEnabled = !s.skinWorn }
-        skinKeysNote.visibility = if (s.skinWorn) View.VISIBLE else View.GONE
-    }
     val hintsSwitch = ctx.switch("Symbols in the corner of keys", style.showHints) { host.update(host.style.copy(showHints = it)) }
     val hintsNote = ctx.note(ctx.getString(R.string.round_keys_hints_note))
     // Fine-tuning of the chosen shape (#138, round keys too since #434); a new shape starts from its own values again.
@@ -199,9 +190,8 @@ fun keysPage(host: SettingsHost): PageContent {
         if (style.backdrop != Backdrop.NONE) addView(ctx.note("A case takes the place of the background behind the keys."))
 
         addView(ctx.section("Accents"))
-        addView(accentSwitch)
-        addView(glowSwitch)
-        addView(skinKeysNote)
+        addView(ctx.switch("Shift and Delete in the accent color", style.accentKeys) { host.update(host.style.copy(accentKeys = it)) })
+        addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
         addView(ctx.section("Size"))
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
@@ -241,14 +231,12 @@ fun keysPage(host: SettingsHost): PageContent {
     renderShapes(style)
     showRoundCaps(style)
     showShapeSliders(style)
-    showSkinKeys(style)
     var drawn = style
     return PageContent(root) { s ->
         // The cards are drawn in the theme, shape and keycap style: redraw only when those change.
         val changed = s.theme != drawn.theme || s.shape != drawn.shape || s.accentKeys != drawn.accentKeys ||
             s.mechanical != drawn.mechanical || s.rimColor != drawn.rimColor || s.rimFinish != drawn.rimFinish
         if (changed) renderShapes(s)
-        showSkinKeys(s)
         showRoundCaps(s)
         showShapeSliders(s)
         showCaseAndCapitals(s)

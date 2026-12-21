@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
 
@@ -224,27 +225,29 @@ data class KeyboardStyle(
     /**
      * The style the keys are drawn in: every place that draws keys, panels or their samples goes through it.
      *
-     * A worn skin ([skinWorn]) draws its own keys (#623): no glowing spectrum letters and no accent Shift and
-     * Delete, whatever the user's key options; its lights on a press stay. Realistic mechanical keycaps only
-     * add their 3D body and long press under the skin's own cap ([KeycapDrawable]). A New Year skin (#535)
-     * paints its baubles or snow caps over its own cap, which a rimmed shape would replace: its keys also keep
-     * the skin's shape, outline (the ornaments' circle: a shape chosen later resets it) and corner. The user's
-     * options stay saved and come back with no skin or a plain theme. Any other style is itself.
+     * A worn skin ([skinWorn]) keeps the user's key options (#623), drawn in its own colours: glowing letters
+     * glow in its legend or glow colour, and accent Shift and Delete take its accent ([SkinKeyOptions]), not the
+     * spectrum or the app's accent. Realistic mechanical keycaps scale the skin's own cap onto their smaller top
+     * ([KeycapDrawable]). A New Year skin (#535) paints its baubles or snow caps over its own cap, which a rimmed
+     * shape would replace: its keys also keep the skin's shape, outline (the ornaments' circle: a shape chosen
+     * later resets it) and corner. Any other style is itself.
      */
     fun keysDrawn(): KeyboardStyle {
         val skin = chosenSkin?.takeIf { wears(it) } ?: return this
-        val own = if (glowLegends || accentKeys) copy(glowLegends = false, accentKeys = false) else this
-        if (effects.newYear == null || (shape == skin.shape && outline == skin.outline)) return own
+        if (effects.newYear == null || (shape == skin.shape && outline == skin.outline)) return this
         val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
         val depth = if (shape == skin.shape) depthPct else OWN
-        return own.copy(shape = skin.shape, outline = skin.outline, cornerPct = corner, depthPct = depth)
+        return copy(shape = skin.shape, outline = skin.outline, cornerPct = corner, depthPct = depth)
     }
 
     /**
-     * Whether a skin is worn (#623): chosen, and its theme still on. Its keys are its own, so the glowing
-     * letters and accent Shift and Delete switches have no effect ([keysDrawn]).
+     * Whether a skin is worn (#623): chosen, and its theme still on. Glowing letters and accent Shift and Delete
+     * then take the skin's own colours ([SkinKeyOptions]).
      */
     val skinWorn: Boolean get() = chosenSkin?.let { wears(it) } == true
+
+    /** Shift and Delete's palette with accent keys on: a worn skin's own accent (#623, [SkinKeyOptions.accent]), else the theme's. */
+    val accentKeyPalette: KeyPalette get() = if (skinWorn) SkinKeyOptions.accent(theme) else theme.accent
 
     /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
     fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn
