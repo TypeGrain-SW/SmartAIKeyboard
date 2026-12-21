@@ -43,6 +43,29 @@ class LanguageRulesTest {
             "he" -> null
             else -> HyphenParticles.NONE
         }
+
+        /** LanguageRules.builtIn("he") as code held it before its manifest (#476 step 1). */
+        val HEBREW = LanguageRules(
+            wordPrefixes = hebrewPrefixes,
+            nonFinalLetters = HEBREW_NON_FINAL,
+            hyphenParticles = null,
+            finalForms = mapOf('ך' to 'כ', 'ם' to 'מ', 'ן' to 'נ', 'ף' to 'פ', 'ץ' to 'צ'),
+            wordMarks = HEBREW_MARKS,
+        )
+
+        /** LanguageRules.builtIn("ru") as code held it before its manifest. */
+        val RUSSIAN = LanguageRules(hyphenParticles = russianParticles, equivalentLetters = mapOf('ё' to 'е'))
+    }
+
+    @Test
+    fun `the bundled manifests give exactly the rules code held, in the same order`() {
+        val he = LanguageRules.builtIn("he")
+        assertEquals(Before.HEBREW, he)
+        assertEquals(Before.HEBREW.finalForms.entries.toList(), he.finalForms.entries.toList())
+        assertEquals(Before.HEBREW.sameKeyLetters.entries.toList(), he.sameKeyLetters.entries.toList())
+        assertEquals(Before.RUSSIAN, LanguageRules.builtIn("ru"))
+        assertSame(LanguageRules.DEFAULT, LanguageRules.builtIn("en"))
+        for (lang in KnownLanguages.ids) assertSame(lang, KnownLanguages.byId(lang)!!.rules, LanguageRules.builtIn(lang))
     }
 
     private val languages = listOf("en", "ru", "he", "uk", "de", "ar", "")
@@ -59,7 +82,7 @@ class LanguageRulesTest {
     @Test
     fun `Hebrew keeps its exact rules`() {
         val he = LanguageRules.builtIn("he")
-        assertSame(LanguageRules.HEBREW, he)
+        assertEquals(Before.HEBREW, he)
         assertEquals(26, he.wordPrefixes.size)
         assertEquals(Before.hebrewPrefixes, he.wordPrefixes) // the same order too
         assertEquals(Before.HEBREW_NON_FINAL, he.nonFinalLetters)
@@ -69,7 +92,7 @@ class LanguageRulesTest {
     @Test
     fun `Russian keeps its hyphen particles and nothing else`() {
         val ru = LanguageRules.builtIn("ru")
-        assertSame(LanguageRules.RUSSIAN, ru)
+        assertEquals(Before.RUSSIAN, ru)
         assertEquals(listOf("то", "либо", "нибудь"), ru.hyphenParticles!!.suffixes)
         assertEquals(listOf("кое"), ru.hyphenParticles!!.prefixes)
         assertEquals(emptyList<String>(), ru.wordPrefixes)
@@ -81,7 +104,7 @@ class LanguageRulesTest {
 
     @Test
     fun `Russian ё and е are one spelling and practically one key`() {
-        val ru = LanguageRules.RUSSIAN
+        val ru = LanguageRules.builtIn("ru")
         assertEquals("все", ru.spellingKey("всё"))
         assertEquals("все", ru.spellingKey("ВСЁ"))
         assertEquals(ru.spellingKey("ещё"), ru.spellingKey("еще"))
@@ -92,7 +115,7 @@ class LanguageRulesTest {
 
     @Test
     fun `Hebrew final forms are its non-final letters' end forms`() {
-        val he = LanguageRules.HEBREW
+        val he = LanguageRules.builtIn("he")
         assertEquals(mapOf('ך' to 'כ', 'ם' to 'מ', 'ן' to 'נ', 'ף' to 'פ', 'ץ' to 'צ'), he.finalForms)
         assertEquals(he.nonFinalLetters.toSet(), he.finalForms.values.toSet())
         assertEquals(he.finalForms, he.sameKeyLetters)
@@ -104,8 +127,8 @@ class LanguageRulesTest {
 
     @Test
     fun `Hebrew geresh and gershayim are its word marks`() {
-        assertEquals("׳״", LanguageRules.HEBREW.wordMarks)
-        assertEquals("", LanguageRules.RUSSIAN.wordMarks)
+        assertEquals("׳״", LanguageRules.builtIn("he").wordMarks)
+        assertEquals("", LanguageRules.builtIn("ru").wordMarks)
         assertEquals("", LanguageRules.builtIn("en").wordMarks)
     }
 
@@ -124,7 +147,7 @@ class LanguageRulesTest {
     fun `the letter pairs the corrector held in code are the bundled languages' rules`() {
         val sameKey = KnownLanguages.bundled.flatMap { it.rules.sameKeyLetters.entries }.associate { it.toPair() }
         assertEquals(Before.EQUIVALENT, sameKey)
-        val finalOf = LanguageRules.HEBREW.finalForms.entries.associate { (final, regular) -> regular to final }
+        val finalOf = LanguageRules.builtIn("he").finalForms.entries.associate { (final, regular) -> regular to final }
         assertEquals(Before.INFLECTION_FINAL_FORMS, finalOf)
         assertEquals(Before.HEBREW_MARKS, KnownLanguages.wordMarks)
     }
@@ -164,7 +187,7 @@ class LanguageRulesTest {
 
     @Test
     fun `a Hebrew regular letter cannot end a word, its final form can`() {
-        val he = LanguageRules.HEBREW
+        val he = LanguageRules.builtIn("he")
         for (letter in "כמנפצ") assertFalse("$letter", he.isPlausibleSpelling("א$letter"))
         for (letter in "ךםןףץ") assertTrue("$letter", he.isPlausibleSpelling("א$letter"))
         assertTrue(he.isPlausibleSpelling("כא")) // only the last letter counts

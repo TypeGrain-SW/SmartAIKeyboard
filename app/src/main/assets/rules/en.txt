@@ -1,0 +1,14 @@
+# English rules of the spelling and punctuation check (#126), on top of common.txt.
+
+# "i think" -> "I think"
+rule i-capital word_form high i=I i'm=I'm i've=I've i'll=I'll i'd=I'd
+
+# Words that may be written twice: "had had", "that that", "bye bye".
+list repeat-ok had that is do very really bye no yes ha haha he hee ho so knock bla blah tsk chop now
+list repeat-ok there well come far many long more go hey oh wow out on off over round around by please
+list repeat-ok sorry too night baby quick dum choo boo pom tom bora walla aye ding bang
+
+# A period after these does not end a sentence.
+list abbreviations mr. mrs. ms. dr. st. jr. sr. vs. etc. approx. no. vol. fig. inc. ltd. co. dept.
+list abbreviations est. mt. ave. jan. feb. mar. apr. jun. jul. aug. sep. sept. oct. nov. dec.
+list abbreviations prof. gen. col. lt. sgt. capt. rev. hon. pp. p. ch. ed. eds. min. max.

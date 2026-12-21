@@ -1,0 +1,41 @@
+# Русские правила проверки правописания и пунктуации (#126), вдобавок к common.txt.
+# Запятая ставится, только где она нужна наверняка: не в начале предложения, не после союза
+# или предлога (тогда запятая стоит раньше), не где уже есть запятая или другой знак.
+
+list ru-conj и а но или либо да ни же ли бы ведь вот вон ну уж даже лишь только именно хоть хотя
+list ru-conj разве неужели как так тоже также то не
+list ru-prep в во на о об обо про с со из изо от ото до по к ко у для без через при над под перед
+list ru-prep между за около после вокруг кроме ради среди против вместо внутри сквозь вдоль
+list ru-prep из-за из-под благодаря согласно навстречу
+
+# После этих слов перед «что» нужна запятая: «я знаю, что».
+list speech-verbs знаю знаешь знает знаем знаете знают знал знала знали
+list speech-verbs думаю думаешь думает думаем думаете думают думал думала думали
+list speech-verbs кажется казалось показалось сказал сказала сказали говорит говорят говорил говорила говорили
+list speech-verbs вижу видишь видит видел видела видели понял поняла поняли понимаю понимаешь понимает
+list speech-verbs уверен уверена уверены надеюсь надеемся рад рада рады жаль слышал слышала слышали
+list speech-verbs известно ясно понятно оказалось помню помнишь забыл забыла считаю считает считают
+list speech-verbs верю боюсь чувствую заметил заметила узнал узнала решил решила обещал обещала
+list speech-verbs ответил ответила написал написала странно
+
+rule comma-chto comma_before medium что after=speech-verbs
+rule comma-chtoby comma_before medium чтобы not_after=ru-conj,ru-prep,chtoby-not-after
+list chtoby-not-after того тем затем лишь только просто именно это чем
+rule comma-kotoryi comma_before medium который которая которое которые которую которому которым которыми котором not_after=ru-conj,ru-prep,kotoryi-not-after
+list kotoryi-not-after уже
+rule comma-no comma_before medium но not_after=ru-conj,ru-prep
+rule comma-a comma_before medium а not_after=ru-conj,ru-prep
+rule comma-potomu comma_before medium потому_что not_after=ru-conj,ru-prep,potomu-not-after
+list potomu-not-after это именно только лишь просто всё все отчасти частично
+rule comma-esli comma_before medium если not_after=ru-conj,ru-prep,esli-not-after
+list esli-not-after особенно даже только лишь как вот тем более что
+
+# «Москва - столица» -> «Москва — столица»
+rule dash dash_between_words high —
+
+# Слова, которые повторяют нарочно: «очень очень».
+list repeat-ok очень да нет ну так ой ха ах ох эх ай ага ура тук кис пока много давно долго
+list repeat-ok давай иди быстро скорей скорее тише тихо еле чуть мало вот
+
+# После этих сокращений точка не заканчивает предложение.
+list abbreviations г. гг. ул. др. пр. см. стр. руб. коп. тыс. млн. млрд. им. проф. рис. тел. англ. д. кв.

@@ -141,6 +141,27 @@ class ToolbarStateTest {
     }
 
     @Test
+    fun `the text check's chip follows the clipboard chip or the notice, but not while typing or on the tool row (#126)`() {
+        val check = ToolbarState(check = true)
+        assertEquals(listOf(BarItem.Clip, BarItem.Check, BarItem.Emoji, BarItem.Grid, BarItem.Hide), check.items())
+        assertEquals(
+            listOf(BarItem.Notice, BarItem.Check, BarItem.Emoji, BarItem.Grid, BarItem.Hide),
+            check.withNotice(true).items(),
+        )
+        assertEquals(
+            listOf(BarItem.Grid) + pinItems + listOf(BarItem.Clip, BarItem.Check, BarItem.Emoji, BarItem.Hide),
+            ToolbarState(grouped = false, check = true).items(),
+        )
+        // A word being typed has the row for its suggestions; the tool row has no room for it.
+        assertFalse(BarItem.Check in check.withTyping(true).items())
+        assertFalse(BarItem.Check in ToolbarState(grouped = false, typing = true, check = true).items())
+        assertFalse(BarItem.Check in check.tapGrid().items())
+        // It comes back when the row closes, and goes when it is taken away.
+        assertTrue(BarItem.Check in check.tapGrid().collapse().items())
+        assertEquals(ToolbarState().items(), check.withCheck(false).items())
+    }
+
+    @Test
     fun `an empty bar of pins still has X, More and Hide`() {
         assertEquals(
             listOf(BarItem.Close, BarItem.More, BarItem.Fill, BarItem.Hide),

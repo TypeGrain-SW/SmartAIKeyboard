@@ -1,0 +1,2 @@
+# The pack fixtures' manifests give each file's SHA-256: keep their bytes as they are, on every checkout.
+* -text

@@ -26,8 +26,8 @@ class KnownLanguagesTest {
         assertEquals(listOf("English", "Russian", "Hebrew"), KnownLanguages.bundled.map { it.englishName })
         assertEquals(listOf("English", "Русский", "עברית"), KnownLanguages.bundled.map { it.nativeName })
         assertSame(LanguageRules.DEFAULT, KnownLanguages.byId("en")!!.rules)
-        assertSame(LanguageRules.RUSSIAN, KnownLanguages.byId("ru")!!.rules)
-        assertSame(LanguageRules.HEBREW, KnownLanguages.byId("he")!!.rules)
+        assertEquals(listOf("то", "либо", "нибудь"), KnownLanguages.byId("ru")!!.rules.hyphenParticles!!.suffixes)
+        assertEquals("כמנפצ", KnownLanguages.byId("he")!!.rules.nonFinalLetters)
         for (id in KnownLanguages.ids) assertSame(id, KnownLanguages.byId(id)!!.rules, LanguageRules.builtIn(id))
         assertNull(KnownLanguages.byId("de"))
         assertNull(KnownLanguages.byId("EN")) // ids are exact
@@ -49,6 +49,6 @@ class KnownLanguagesTest {
 
     @Test
     fun `words are read with the word marks of every known language`() {
-        assertEquals(LanguageRules.HEBREW.wordMarks, KnownLanguages.wordMarks)
+        assertEquals(LanguageRules.builtIn("he").wordMarks, KnownLanguages.wordMarks)
     }
 }

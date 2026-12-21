@@ -47,11 +47,41 @@
     <string name="tools_pinned_left_out">Инструмент «%1$s» закреплён, но в этом окне ему не хватает места на панели инструментов, поэтому он здесь, во «Всех инструментах».</string>
     <string name="tools_tile_left_out">%1$s, закреплён; окно слишком узкое, чтобы показать его на панели инструментов</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24) -->
+    <string name="toolbar_buttons_title">Кнопки панели инструментов</string>
+    <string name="toolbar_buttons_desc">Какие инструменты на панели над клавишами и в каком порядке</string>
+    <string name="toolbar_buttons_intro">Выберите инструменты для панели над клавишами и расставьте их по порядку. Если инструменты сгруппированы, они появляются по нажатию кнопки с сеткой. Все инструменты всегда есть и в панели всех инструментов: там тоже можно закрепить инструмент или убрать его, нажав и удерживая.</string>
+    <string name="toolbar_buttons_on_bar">На панели: %1$d из %2$d</string>
+    <string name="toolbar_buttons_off_bar">Только в панели всех инструментов</string>
+    <string name="toolbar_buttons_none">На панели нет инструментов. Включите какой-нибудь ниже.</string>
+    <string name="toolbar_buttons_summary_none">На панели нет инструментов</string>
+    <string name="toolbar_buttons_full">Панель заполнена: на ней помещается до %1$d инструментов. Чтобы добавить другой, выключите один выше.</string>
+    <string name="toolbar_buttons_full_tried">Панель заполнена, поэтому «%1$s» не добавлен. Сначала выключите один из инструментов выше.</string>
+    <string name="toolbar_buttons_narrow">В узком окне видно столько, сколько помещается; остальные остаются в панели всех инструментов.</string>
+    <string name="toolbar_buttons_reset">Сбросить по умолчанию</string>
+    <string name="toolbar_buttons_reset_done">На панели снова инструменты по умолчанию.</string>
+    <string name="toolbar_buttons_move_up">Переместить выше</string>
+    <string name="toolbar_buttons_move_down">Переместить ниже</string>
+    <string name="toolbar_buttons_state_on">На панели, %1$d из %2$d</string>
+    <string name="toolbar_buttons_state_off">Не на панели</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289) -->
     <string name="tool_fix_errors">Исправить ошибки</string>
     <string name="tool_fix_errors_desc">Исправить ошибки в тексте</string>
     <string name="tool_punctuation">Пунктуация</string>
     <string name="tool_punctuation_desc">Исправить пунктуацию</string>
+    <string name="tool_style">Стиль</string>
+    <string name="tool_translate">Перевод</string>
+    <string name="tool_clipboard">Буфер обмена</string>
+    <string name="tool_edit">Правка текста</string>
+    <string name="tool_language">След. язык</string>
+    <string name="tool_emoji">Эмодзи</string>
+    <string name="tool_settings">Настройки</string>
+    <string name="tool_one_handed">Одной рукой</string>
+    <string name="tool_picture_art">Картинка в арт</string>
+    <string name="tool_draw_me">Нарисуй меня</string>
+    <string name="tool_incognito">Инкогнито</string>
+    <string name="tool_switched_on_desc">%1$s, включено</string>
     <string name="quick_fix_running">Исправляю… ✕</string>
     <string name="quick_fix_running_fix_desc">Исправляю ошибки. Нажмите, чтобы остановить</string>
     <string name="quick_fix_running_punctuation_desc">Исправляю пунктуацию. Нажмите, чтобы остановить</string>
@@ -72,8 +102,43 @@
     <string name="quick_fix_undone">Отменено</string>
     <string name="quick_fix_cannot_undo">Текст изменился: отменять нечего</string>
 
+    <!-- Проверка правописания и пунктуации (#126): плашка на панели, список и причины -->
+    <string name="text_check_running">Проверяю…</string>
+    <string name="text_check_running_desc">Идёт проверка правописания и пунктуации</string>
+    <plurals name="text_check_found">
+        <item quantity="one">%d подсказка</item>
+        <item quantity="few">%d подсказки</item>
+        <item quantity="many">%d подсказок</item>
+        <item quantity="other">%d подсказки</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">%d подсказка по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="few">%d подсказки по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="many">%d подсказок по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+        <item quantity="other">%d подсказки по правописанию и пунктуации. Нажмите, чтобы посмотреть</item>
+    </plurals>
+    <string name="text_check_apply_all">Применить все</string>
+    <string name="text_check_ignore">Пропустить</string>
+    <string name="text_check_row_desc">Заменить %1$s на %2$s: %3$s</string>
+    <string name="text_check_reason_space_before">без пробела перед %1$s</string>
+    <string name="text_check_reason_space_after">пробел после %1$s</string>
+    <string name="text_check_reason_double_space">один пробел между словами</string>
+    <string name="text_check_reason_repeated_word">слово дважды</string>
+    <string name="text_check_reason_sentence_capital">заглавная в начале предложения</string>
+    <string name="text_check_reason_word_form">пишется %1$s</string>
+    <string name="text_check_reason_comma_before">запятая перед «%1$s»</string>
+    <string name="text_check_reason_dash">тире между словами</string>
+    <string name="text_check_reason_final_letter_end">конечная буква в конце слова</string>
+    <string name="text_check_reason_final_letter_inside">конечная буква не внутри слова</string>
+    <string name="text_check_title">Проверка правописания и пунктуации</string>
+    <string name="text_check_off">Выключена</string>
+    <string name="text_check_suggest">Подсказывать</string>
+    <string name="text_check_note">После предложения или нескольких слов плашка на панели покажет, что стоит поправить: пробел, запятую, заглавную букву, повтор слова. Текст не меняется, пока вы не нажмёте на подсказку. Эта версия проверяет пунктуацию и несколько правил правописания, но не сами слова.</string>
+
     <!-- Отменить и Повторить в конце панели инструментов (#367) -->
     <string name="show_full_suggestions">Показать подсказки целиком</string>
+    <!-- Предложение исправить слово перед последним (#495), для экранного диктора -->
+    <string name="recheck_offer_description">Заменить «%1$s» на «%2$s»</string>
     <string name="undo_menu_more">Другие действия с текстом</string>
     <string name="separate_redo">Отдельная кнопка «Повторить»</string>
     <string name="undo_menu_select_all">Выделить всё</string>
@@ -183,6 +248,25 @@
     <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
     <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
     <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
+    <!-- Lens mode for low vision (#401) -->
+    <string name="lens_heading">Лупа для слабого зрения</string>
+    <string name="lens_note">Режим лупы включается и выключается инструментом «Лупа» (кнопка-сетка на панели; его можно закрепить). В режиме лупы коснитесь клавиш и ведите пальцем: лупа над пальцем покажет клавиши вдвое крупнее, клавиша под пальцем обведена. Отпустите палец, чтобы напечатать её. Удерживайте клавишу, чтобы открыть её дополнительные символы, затем проведите к нужному и отпустите; отпустите в стороне от них, чтобы отменить. Свайпы и другие жесты в режиме лупы выключены.</string>
+    <string name="lens_offset_slider">Лупа над пальцем</string>
+    <string name="lens_offset_note">Насколько выше пальца лупа. Увеличьте, если палец закрывает лупу. У верхнего края клавиатуры лупа уходит в сторону.</string>
+    <string name="lens_speech_switch">Озвучивать клавишу в фокусе</string>
+    <string name="lens_speech_note">В режиме лупы произносит клавишу под пальцем на языке клавиатуры, сообщает, когда открываются дополнительные символы, и называет каждый из них. В полях паролей ничего не произносится.</string>
+    <string name="lens_extras_open">Дополнительные символы открыты</string>
+    <!-- Key names the lens says aloud (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">Удалить</string>
+    <string name="key_name_space">Пробел</string>
+    <string name="key_name_enter">Ввод</string>
+    <string name="key_name_emoji">Эмодзи</string>
+    <string name="tool_lens">Лупа</string>
+    <string name="tool_lens_desc">Режим лупы</string>
+    <string name="lens_tool_on">Режим лупы включён: коснитесь клавиш, ведите пальцем и отпустите, чтобы напечатать.</string>
+    <string name="lens_tool_off">Режим лупы выключен.</string>
+    <string name="tool_switch_off">%1$s, выкл.</string>
     <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице Keys &amp; look.</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>
     <string name="emoticons_intro">Наберите один из них в начале слова, и подсказки предложат его эмодзи. Вставьте одно из этих эмодзи, и подсказки предложат его текстовый вид. Нажмите, чтобы заменить, и сразу нажмите Delete, чтобы вернуть. Переключатель есть в разделе «Автоисправление и подсказки».</string>
@@ -434,9 +518,24 @@
     <string name="skin_honey_light">Соты, светлые</string>
     <string name="skin_honey_dark">Соты, тёмные</string>
     <string name="skin_blueprint">Чертёж</string>
+    <string name="skin_quilted_red">Стёганая кожа</string>
+    <string name="skin_navy_baroque">Синее барокко</string>
+    <string name="skin_ivory_emerald">Слоновая кость на изумруде</string>
+    <string name="skin_pearl_rose">Перламутр</string>
+    <string name="skin_watch_dial">Циферблат</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
+    <string name="skin_eyeshadow_palette">Палетка теней</string>
+    <string name="skin_aqua_gel">Аква-гель</string>
+    <string name="skin_pearl_caramel">Жемчуг и карамель</string>
+    <string name="skin_perfume_glass">Флакон духов</string>
+    <string name="skin_newyear_red_gold">Красно-золотые шары</string>
+    <string name="skin_newyear_silver_blue">Серебристо-синие шары</string>
+    <string name="skin_newyear_night">Ночные шары</string>
+    <string name="skin_newyear_red_gold_snow">Красное золото в снегу</string>
+    <string name="skin_newyear_silver_blue_snow">Серебро и синь в снегу</string>
+    <string name="skin_newyear_night_snow">Снежная ночь</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
     <string name="skin_tw_mint_chrome">Мята и хром</string>

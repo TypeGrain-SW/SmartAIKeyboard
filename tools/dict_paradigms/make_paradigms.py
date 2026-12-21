@@ -43,10 +43,13 @@ How a form's count is worked out:
     a lexeme of the list by a regular suffix ("печатать" -> "печатание"), gets the share of its
     source's size that such lexemes have (the median over the pairs the list has both of).
   - seeds/<lang>.txt: lemmas checked by hand that the list has no form of ("стилизация", "линукс"),
-    or too few uses for the forms people type, each with a size added to its lexeme's.
+    or too few uses for the forms people type, each with a size added to its lexeme's. A third column
+    "all" adds every form of the lexeme whatever its expected count (#595); a participle ("обновлённый")
+    names its whole paradigm and is sized like a qualitative adjective.
 """
 import argparse
 import os
+import re
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -84,6 +87,15 @@ GROUP_RATE_MIN_LEXEMES = 10
 # A lexeme whose seen forms hold less than this share of it is sized as if they held this much:
 # a lexeme seen only in a rare form would otherwise be estimated huge.
 MIN_SEEN_SHARE = 0.05
+# A seed line "lemma<TAB>size<TAB>all" adds every form of the lexeme (short forms and comparatives of
+# an adjective too, plural of a noun), not only those expected MIN_EST times (#595). The "наи-", "по-"
+# and superlative forms ("наифутуристичнейший") are left out: nobody types them.
+SEED_ALL_FORMS = 'all'
+# Whether the "ё" (or "е") spelling of a form the list has in the other spelling is added (#614), for a
+# seeded lexeme. For every lexeme it added about a thousand forms and cost the keyboard 1.2 points of
+# the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
+YO_COMPLETION = True
+RARE_GROUP = re.compile('наи|Supr|Cmp2')
 
 
 class RussianMorphology:
@@ -219,6 +231,30 @@ class RussianMorphology:
                 return p
         return None
 
+    def participle_forms(self, word):
+        """[(form, adjective slot, addable)] of the participle paradigm [word] is the masculine nominative
+        of ("обновлённый": all cases, numbers and genders of the same voice and tense), each slot named
+        as the slot of the same form of a qualitative adjective, whose shares size it; [] if [word] is no
+        such participle. A participle has no lexeme of its own (its lemma is the verb), so a seed cannot
+        name it as a lemma."""
+        for p in self.morph.parse(word):
+            t = p.tag
+            if (p.is_known and t.POS == 'PRTF' and t.case == 'nomn' and t.number == 'sing' and t.gender == 'masc'
+                    and p.word == word):
+                out = []
+                for f in p.lexeme:
+                    ft = f.tag
+                    if ft.POS == 'PRTF' and (ft.voice, ft.tense, ft.aspect) == (t.voice, t.tense, t.aspect):
+                        addable = not (self.SKIP_FORM & set(ft.grammemes)) and f.word.isalpha()
+                        out.append((f.word, self.adjective_slot(ft), addable))
+                return out
+        return []
+
+    def adjective_slot(self, tag):
+        """The slot of the qualitative adjective form with the case, number and gender of [tag]."""
+        return self.slot(self.morph.TagClass(
+            ','.join(['ADJF', 'Qual', tag.case, tag.number] + ([tag.gender] if tag.gender else []))))
+
 
 BACKENDS = {'ru': RussianMorphology}
 NOT_NOW = {
@@ -270,6 +306,7 @@ class Lexeme:
         self.seen = Counter()           # folded form -> the part of its count given to this lexeme
         self.extra_mass = 0.0           # a size given from outside (a seed or a derivation)
         self.seeded = False             # a hand-checked lemma of seeds/<lang>.txt
+        self.all_forms = False          # a seed marked SEED_ALL_FORMS: every form is added, whatever its share
         self.group_uses = Counter()     # group of forms -> the uses the list shows of it
         self.pure_uses = Counter()      # the same, of words that can be read in that group only
         self.slots = defaultdict(set)   # folded form -> its slots
@@ -293,6 +330,10 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     m = BACKENDS[lang]()
     corpus, _ = read_dict(dict_path)
     known = {m.fold(w) for w in corpus}
+    exact = set(corpus)
+    # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a
+    # form left out would block the same fix.
+    excluded = {m.fold(w) for w, _ in read_pairs(os.path.join(HERE, 'exclude', f'{lang}.txt'))}
     misspelt = {m.fold(w) for w, _ in read_pairs(os.path.join(REPO, 'app/src/main/assets/misspell', f'{lang}.txt'))}
     lexemes = {}
 
@@ -363,6 +404,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
         kind = m.share_class(lx.parse)
         return share[kind] if share_lexemes[kind] >= SHARE_MIN_LEXEMES else share.get(m.lexeme_pos(lx.parse), {})
 
+    def shares_of_kind(kind):
+        return share.get(kind, {})
+
     def mass(lx):
         """The lexeme's expected uses in all its forms, from the forms the list has, and its slot shares."""
         pos_share = shares(lx)
@@ -382,37 +426,64 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
 
     seeds = read_pairs(os.path.join(HERE, 'seeds', f'{lang}.txt'))
     seed_words = {}
-    for lemma, size in seeds:
+    participle_seeds = {}
+    for lemma, value in seeds:
+        size, _, flag = value.partition('\t')
+        size = float(size)
         p = m.seed(lemma)
         if p is None:
-            seed_words[lemma] = float(size)
+            forms = m.participle_forms(lemma) if hasattr(m, 'participle_forms') else []
+            if forms:
+                participle_seeds[lemma] = (forms, size)
+            else:
+                seed_words[lemma] = size
         else:
             lx = lexeme(m.key(p), p)
-            lx.extra_mass += float(size)
+            lx.extra_mass += size
             lx.seeded = True
+            lx.all_forms = flag.strip() == SEED_ALL_FORMS
 
     out = {}
     for lx in lexemes.values():
         total, pos_share = mass(lx)
         groups = lx.seen_groups(trusted)
+        if lx.all_forms:
+            groups |= {g for _, _, _, g in lx.forms if g is None or not RARE_GROUP.search(g)}
         show = explain and any(m.fold(f) in explain for f, _, _, _ in lx.forms)
         if show:
             print(f'EXPLAIN {lx.parse.normal_form} ({m.lexeme_pos(lx.parse)}): seen {dict(lx.seen)}, '
                   f'size {total:.1f}, extra {lx.extra_mass:.1f}, groups {sorted(map(str, groups))}', file=sys.stderr)
         for form, slots in lx.slots.items():
-            if form in known or form in misspelt:
+            if form in misspelt or (form in known and not (YO_COMPLETION and lx.seeded)):
                 continue
             spellings = {f for f, _, ok, g in lx.forms if ok and g in groups and m.fold(f) == form}
             est = total * sum(pos_share.get(s, 0.0) for s in slots)
             if show and form in explain:
                 print(f'EXPLAIN   {form}: slots {sorted(slots)}, expected {est:.1f}, addable {bool(spellings)}', file=sys.stderr)
-            if not spellings or est < min_est:
+            if not spellings or (est < min_est and not lx.all_forms):
                 continue
+            # A form the list has under its "е" spelling is known by that spelling only: the keyboard
+            # compares letters as typed, so its "ё" spelling is added too (#614), and the other way
+            # round. What the list has exactly is never added.
+            spelt = {form} | {s for s in spellings if 'ё' in s}
+            if form in known:
+                spelt -= exact
             count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(est)))
-            for w in {form} | {s for s in spellings if 'ё' in s}:
-                out[w] = max(out.get(w, 0), count)
+            for w in spelt:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
+    # A seeded participle: every form of its paradigm, sized like the forms of a qualitative adjective.
+    adjective_shares = shares_of_kind('ADJF,Qual')
+    for forms, size in participle_seeds.values():
+        for form, slot, addable in forms:
+            if not addable or m.fold(form) in misspelt:
+                continue
+            count = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size * adjective_shares.get(slot, 0.0))))
+            for w in {m.fold(form), form} - exact:
+                if m.fold(w) not in excluded:
+                    out[w] = max(out.get(w, 0), count)
     for word, size in seed_words.items():
-        if m.fold(word) not in known:
+        if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '

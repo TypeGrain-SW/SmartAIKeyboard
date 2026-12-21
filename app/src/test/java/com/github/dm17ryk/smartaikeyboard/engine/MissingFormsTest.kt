@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
+import java.io.File
 import kotlin.math.ln
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +31,71 @@ class MissingFormsTest {
         val lexicon = TestData.lexicon("ru")
         val missing = ISSUE_WORDS.filterNot(lexicon::contains)
         assertTrue("not in ru.txt: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `a form is known in both its spellings of yo`() {
+        // The corpus writes most words with "е"; the generator adds the "ё" spelling of a form it has
+        // only with "е" (#614), so a word typed either way is known.
+        val lexicon = TestData.lexicon("ru")
+        val missing = listOf(
+            "гололёд", "гололед", "гололёда", "съёмщик", "съемщик", "съёмщика", "обновлённый", "обновленный", "обновлённую", "обновленную",
+        ).filterNot(lexicon::contains)
+        assertTrue("not in ru.txt: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `every form of the words found missing in 595 is known`() {
+        val lexicon = TestData.lexicon("ru")
+        val missing = ISSUE_595_FORMS.filterNot(lexicon::contains)
+        assertTrue("not in ru.txt: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `typos of the forms found missing in 595 are put right`() {
+        val ru = TestData.corrector("ru")
+        val wrong = TYPOS_595.map { (previous, typed, meant) -> Triple(typed, meant, ru.correct(typed, previous).autoCorrection) }
+            .filter { (_, meant, got) -> got != meant }
+        assertTrue("not put right: $wrong", wrong.isEmpty())
+    }
+
+    @Test
+    fun `a typo of вольются is no longer turned into сольются and offers the missing form`() {
+        // "польются" (a corpus word, also one slip away) and "вольются" (a rare added form) nearly tie,
+        // so the word is kept and both are on the strip; before, "вольются" was no candidate at all.
+        val result = TestData.corrector("ru").correct("аольются", null)
+        assertTrue("turned into ${result.autoCorrection}", result.autoCorrection != "сольются")
+        assertTrue("no вольются among ${result.suggestions}", result.suggestions.take(2).any { it.text == "вольются" })
+    }
+
+    @Test
+    fun `the words the 595 forms were mistaken for stay as typed`() {
+        val ru = TestData.corrector("ru")
+        val changed = KEPT_595.mapNotNull { word -> ru.correct(word, null).autoCorrection?.let { "$word -> $it" } }
+        assertTrue("changed: $changed", changed.isEmpty())
+    }
+
+    @Test
+    fun `forms the generator is told to leave out are not in the dictionary`() {
+        val excluded = File(TestData.moduleDir.canonicalFile.parentFile,"tools/dict_paradigms/exclude/ru.txt").readLines(Charsets.UTF_8)
+            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        assertTrue("an empty exclude list", excluded.isNotEmpty())
+        // Both spellings of "е" and "ё": the twin of an excluded form would block the same fix.
+        // Only the generated words: a corpus word stays whatever the list says (an excluded "мёр" has the
+        // corpus word "мер" for a twin).
+        val folded = excluded.map { it.replace('ё', 'е') }.toSet()
+        val present = parts.second.map { it.first }.filter { it.replace('ё', 'е') in folded }
+        assertTrue("excluded forms in ru.txt: ${present.take(10)}", present.isEmpty())
+    }
+
+    @Test
+    fun `a rare generated form takes neither a common fix nor a valid word`() {
+        val ru = TestData.corrector("ru")
+        // "файлы" is typed "фалы" far more often than the nautical "фалы" is meant (#614).
+        assertEquals("файлы", ru.correct("фалы", "скачать").autoCorrection)
+        assertEquals("файлы", ru.correct("фалы", "прикрепить").autoCorrection)
+        // A valid word two edits from a generated form of "плагиатор" stays as typed.
+        assertEquals(null, ru.correct("плантаторов", null).autoCorrection)
     }
 
     @Test
@@ -102,6 +168,30 @@ class MissingFormsTest {
             "ровненько", "моторики", "зеленеет", "зеленеют", "стилизация", "хищнике", "обучалось", "монохромные",
             "раскладки", "кусачками", "пилкой", "скины", "печатание", "вырезание", "хрустеть",
         )
+
+        /** #595: "скин" in every case and number, the verb "влиться" in the forms of "вольются", and the earlier words. */
+        val ISSUE_595_FORMS = listOf(
+            "скин", "скина", "скину", "скином", "скине", "скины", "скинов", "скинам", "скины", "скинами", "скинах",
+            "вольюсь", "вольёшься", "вольешься", "вольётся", "вольется", "вольёмся", "вольемся", "вольётесь", "вольетесь",
+            "вольются", "влейся", "влейтесь", "влившийся", "влившаяся", "влившееся", "влившиеся", "влившимся", "влившихся",
+            "стык", "стыка", "стыку", "стыком", "стыке", "стыки", "стыков", "стыкам", "стыками", "стыках",
+            "гифка", "гифки", "гифке", "гифку", "гифкой", "гифок", "гифкам", "гифками", "гифках",
+            "футуристичный", "футуристичная", "футуристичное", "футуристичные", "футуристично",
+            "обновлённый", "обновлённую", "обновленную", "обновлённая", "обновлённого", "обновлённых",
+        )
+
+        /** Typos of those forms, as the 2026-12-20 logs and their siblings show them (word before, typed, meant). */
+        val TYPOS_595 = listOf(
+            Triple(null, "мкинах", "скинах"),
+            Triple(null, "мкинам", "скинам"),
+            Triple(null, "мкинами", "скинами"),
+            Triple(null, "сьыка", "стыка"),
+            Triple(null, "гиыку", "гифку"),
+            Triple(null, "ыутуристично", "футуристично"),
+        )
+
+        /** Real words a new form is one slip from; they must not turn into it. */
+        val KEPT_595 = listOf("сольются","стычка", "штыку", "скинах", "скинам", "скинами", "вольются", "влившийся")
 
         /** Typos of those words, as #246's comments show them (word before, typed, meant). */
         val TYPOS = listOf(

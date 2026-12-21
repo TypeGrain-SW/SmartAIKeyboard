@@ -228,7 +228,9 @@ bool generate(Engine * engine, const std::string & prompt, const GenerateOptions
     }
     // The answer gets the room the prompt leaves in the context, up to max_tokens: callers count
     // characters, not tokens, and a dense script can take more tokens than they expect.
-    const int n_ctx = (int) llama_n_ctx(engine->ctx);
+    // The request's own context when it asked for less than the loaded one (#645).
+    const int loaded_ctx = (int) llama_n_ctx(engine->ctx);
+    const int n_ctx = options.n_ctx > 0 ? std::min(options.n_ctx, loaded_ctx) : loaded_ctx;
     const int room = n_ctx - (int) tokens.size();
     if (room < MIN_ANSWER_TOKENS) {
         error = "The text is too long for the model.";
@@ -291,6 +293,12 @@ void cancel(Engine * engine) {
 void reset_cancel(Engine * engine) {
     if (engine) {
         engine->cancelled = false;
+    }
+}
+
+void set_threads(Engine * engine, int n_threads) {
+    if (engine && n_threads > 0) {
+        llama_set_n_threads(engine->ctx, n_threads, n_threads);
     }
 }
 

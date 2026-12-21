@@ -223,7 +223,7 @@ class StylePanelController(
         )
     }
 
-    /** The keyboard hid: on a warm or hot phone the model is unloaded now, so it holds no memory or power. */
+    /** The keyboard hid: on a hot phone the model is unloaded now, so it holds no memory or power (#645). */
     fun keyboardHidden() {
         close()
         runner.keyboardHidden()
