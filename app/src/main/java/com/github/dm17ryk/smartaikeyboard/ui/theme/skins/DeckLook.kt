@@ -12,6 +12,7 @@ import kotlin.math.sqrt
  * star spacing), [amount] (0..1) how strong it is, and [seed] picks a grain's or a starfield's own pattern.
  * [layers] are more textures over the first, in order (stars over a nebula); [glow] a soft light on the deck
  * and [frame] a line round it. [bed] is what it shows under each key, where the keys are (see [KeyBedDrawable]).
+ * [newYear] draws snowflakes and fir branches over it all (#535).
  */
 data class DeckLook(
     val top: Int,
@@ -27,6 +28,8 @@ data class DeckLook(
     val bed: KeyBed? = null,
     /** A frame round the suggestion strip above the keys, on its own (#478): a HUD's readout. */
     val stripFrame: DeckFrame? = null,
+    /** A New Year skin's snowflakes and fir branches over the deck (#535); null for none. */
+    val newYear: NewYearDecor? = null,
 ) {
     /** The deck's middle color, for what is drawn on a plain deck color (the strip, the panels). */
     val middle: Int get() = DeckTextures.mix(top, bottom, 0.5f)

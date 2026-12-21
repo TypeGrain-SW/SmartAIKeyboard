@@ -64,6 +64,18 @@ class RegressionSetTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** #615: the `learned` field needs its prefix and well-formed lower-case fixes, or the load fails. */
+    @Test
+    fun `a learned field is read only with its prefix and well formed fixes`() {
+        assertEquals(listOf("тв" to "ты"), RegressionSet.parseLearned("learned: тв>ты", "t"))
+        assertEquals(listOf("тв" to "ты", "un" to "in"), RegressionSet.parseLearned("learned: тв>ты, un>in", "t"))
+        // Text of a source with a "|" in it, an empty list, a capital, a missing or repeated side.
+        for (bad in listOf("тв>ты", "see #508", "learned:", "learned: тв>Ты", "learned: тв", "learned: тв>", "learned: тв>тв", "learned: тв>ты,")) {
+            val failed = runCatching { RegressionSet.parseLearned(bad, "t") }.isFailure
+            assertTrue("'$bad' must fail", failed)
+        }
+    }
+
     /** #550: the strip shows [RegressionSet.STRIP_ALTERNATIVES] alternatives, so a third-place target is not shown. */
     @Test
     fun `a suggest target third in the candidates counts as left`() {

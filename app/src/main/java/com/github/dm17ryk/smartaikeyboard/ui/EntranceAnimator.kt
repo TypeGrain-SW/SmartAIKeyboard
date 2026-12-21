@@ -329,6 +329,8 @@ class EntranceAnimator(private val sounds: KeySoundPlayer) {
         host?.let {
             it.removeOnAttachStateChangeListener(detachWatch)
             restoreBackground(it)
+            // What is drawn over the keys waits for them to be in place (a New Year skin's lights, #535).
+            it.invalidate()
             ends++
         }
         host = null
