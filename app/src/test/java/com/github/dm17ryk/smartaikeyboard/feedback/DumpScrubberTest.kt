@@ -292,9 +292,15 @@ class DumpScrubberTest {
     }
 
     @Test
-    fun `a model load keeps why, how long, how and whether it failed, nothing else`() {
-        val line = """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"path":"/data/Zebrafish.gguf"}"""
-        assertEquals("""{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true}""", DumpScrubber.event(line))
+    fun `a model load keeps why, how long, how, whether it failed and the memory headroom, nothing else`() {
+        val line = """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"headroom":1536,"path":"/data/Zebrafish.gguf"}"""
+        assertEquals(
+            """{"t":1,"e":"llm_load","why":"retry","ms":4210,"ctx":2048,"threads":4,"failed":true,"headroom":1536}""",
+            DumpScrubber.event(line),
+        )
+        // The headroom is a number only.
+        val text = """{"t":1,"e":"llm_load","why":"ctx","ms":10,"ctx":2048,"threads":4,"failed":false,"headroom":"/data/x"}"""
+        assertEquals("""{"t":1,"e":"llm_load","why":"ctx","ms":10,"ctx":2048,"threads":4,"failed":false}""", DumpScrubber.event(text))
     }
 
     @Test

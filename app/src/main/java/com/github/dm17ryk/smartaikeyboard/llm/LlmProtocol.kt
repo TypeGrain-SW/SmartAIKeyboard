@@ -61,6 +61,12 @@ internal object LlmProtocol {
     const val KEY_THREADS = "threads"
 
     /**
+     * Int in LOADED and a failed load's ERROR: the phone's free memory above its low-memory threshold
+     * after the load, coarse (ModelKeeper.headroomMb); absent when unknown.
+     */
+    const val KEY_HEADROOM_MB = "headroomMb"
+
+    /**
      * String in LOADING, LOADED and a failed load's ERROR (with [KEY_MILLIS], [KEY_N_CTX], [KEY_THREADS]):
      * why the model was loaded (ModelKeeper.Why.logName, #645), for the debug log. In UNLOAD: why the
      * client asks for it ([WHY_HIDDEN_HOT]; absent: a page asked).

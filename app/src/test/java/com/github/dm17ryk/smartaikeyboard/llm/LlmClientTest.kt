@@ -104,6 +104,7 @@ class LlmClientTest {
             val loads = DebugLog.recentEvents().map(::JSONObject).filter { it.getString("e") == "llm_load" }.takeLast(2)
             assertEquals(listOf("ctx" to false, "retry" to true), loads.map { it.getString("why") to it.getBoolean("failed") })
             assertEquals(listOf(4210L, 4210L), loads.map { it.getLong("ms") })
+            assertEquals(listOf(1536, 1536), loads.map { it.getInt("headroom") })
         } finally {
             DebugLog.setEnabled(app, false)
             DebugLog.paused = wasPaused
@@ -117,6 +118,7 @@ class LlmClientTest {
             putLong(LlmProtocol.KEY_MILLIS, 4210L)
             putInt(LlmProtocol.KEY_N_CTX, LlmService.N_CTX)
             putInt(LlmProtocol.KEY_THREADS, ThermalPolicy.FULL_THREADS)
+            putInt(LlmProtocol.KEY_HEADROOM_MB, 1536)
         }
     }
 }

@@ -36,7 +36,7 @@ class LlmServiceTest {
         val runs = mutableListOf<Int>()
         val threadSets = mutableListOf<Int>()
         val released = mutableListOf<Long>()
-        /** True: a native library from before version 5, with no nativeSetThreads. */
+        /** True: a library without nativeSetThreads. */
         var noSetThreads = false
         private var next = 1L
 
@@ -116,7 +116,17 @@ class LlmServiceTest {
 
     @After
     fun stop() {
+        if (!destroyed) destroy()
+    }
+
+    private var destroyed = false
+
+    /** The system destroys the service; waits for its worker to finish and stop. */
+    private fun destroy() {
+        destroyed = true
+        val worker = service.workLooper.thread
         controller.destroy()
+        worker.join(5_000)
         shadowOf(Looper.getMainLooper()).idle()
     }
 
@@ -167,6 +177,25 @@ class LlmServiceTest {
         assertEquals(listOf(1024, LlmService.N_CTX, 1024), native.runs)
         assertEquals(listOf("first", "ctx"), loadWhys)
         assertEquals(listOf(1L), native.released)
+    }
+
+    @Test
+    fun `a load reports the memory headroom, coarse`() {
+        request()
+        val loaded = replies.single { it.first == LlmProtocol.LOADED }.second
+        assertEquals(4096 - 512, loaded.getInt(LlmProtocol.KEY_HEADROOM_MB)) // free 4096 MB, threshold 512 MB
+    }
+
+    @Test
+    fun `a destroyed service frees the model, leaves no screen receiver and reads memory no more`() {
+        request()
+        assertEquals(1, screenReceivers)
+        destroy()
+        assertEquals(listOf(1L), native.released)
+        assertEquals(0, screenReceivers)
+        val reads = memoryReads
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10))
+        assertEquals(reads, memoryReads)
     }
 
     @Test
