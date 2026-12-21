@@ -356,6 +356,15 @@ internal fun capsModeBefore(text: CharSequence, whole: Boolean, reqModes: Int): 
     return mode or CAP_SENTENCES
 }
 
+/**
+ * Whether a sentence starts at the end of [text], the text before a word, where auto caps starts one
+ * ([capsModeBefore] asked for sentences): at the start of the field or a line, or after a sentence end
+ * and a space, closing and opening marks included ("Да. \""), never after an abbreviation ("e.g. ").
+ * Null when that depends on text before [text] ([whole] false).
+ */
+internal fun sentenceStartsAfter(text: CharSequence, whole: Boolean): Boolean? =
+    capsModeBefore(text, whole, CAP_SENTENCES)?.let { it and (CAP_SENTENCES or CAP_WORDS) != 0 }
+
 private fun isOpening(c: Char): Boolean =
     c == '"' || c == '\'' || Character.getType(c) == Character.START_PUNCTUATION.toInt()
 

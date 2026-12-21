@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -14,10 +15,13 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Where the New Year pictures go on a key (#535): its outline's box, and the badge on a special key. */
 internal object NewYearGeometry {
@@ -28,7 +32,9 @@ internal object NewYearGeometry {
 
     /**
      * The badge of a special key in [box], written to [out] as x, y and radius: on the rim of a round key, up
-     * and to the right of its middle; in the top right corner of a rounded one.
+     * and to the right of its middle; in the top right corner of a rounded one. Its radius follows the key's
+     * shorter side, with a least size for small keys (a low keyboard) that a narrow key (the symbols page's 123)
+     * caps by its width.
      */
     fun badge(box: OutlineShape.RoundBox, density: Float, out: FloatArray) {
         val w = box.right - box.left
@@ -36,7 +42,7 @@ internal object NewYearGeometry {
         val m = min(w, h)
         val cx = (box.left + box.right) / 2f
         val cy = (box.top + box.bottom) / 2f
-        val r = max(m * BADGE_SHARE, BADGE_MIN_DP * density)
+        val r = max(m * BADGE_SHARE, min(BADGE_MIN_DP * density, w * BADGE_MOST))
         val round = box.rx >= w / 2f - 1f && box.ry >= h / 2f - 1f && abs(w - h) < 2f
         if (round) {
             out[0] = cx + m / 2f * BADGE_ON_RIM
@@ -48,9 +54,10 @@ internal object NewYearGeometry {
         out[2] = r
     }
 
-    /** A badge's radius as a share of the key's shorter side, and its least radius. */
+    /** A badge's radius as a share of the key's shorter side, its least radius, and the most that least may take of the key's width. */
     private const val BADGE_SHARE = 0.21f
     private const val BADGE_MIN_DP = 7.5f
+    private const val BADGE_MOST = 0.26f
     /** How far out a round key's badge is, as a share of its radius on each axis. */
     private const val BADGE_ON_RIM = 0.62f
     /** How far in from the corner a rounded key's badge is, in badge radii. */
@@ -58,82 +65,208 @@ internal object NewYearGeometry {
 }
 
 /**
- * A New Year skin's pictures on one keycap of [role] (#535), drawn over the cap: snow lying on its top (the
- * snowy caps) and, on a special key ([NewYearDecor.PICTURED]), its picture: a star (Shift), a snowman (Delete),
- * a bell (the 123 key), a clock at midnight (emoji) or a gift box (Enter). The key's own icon or text is then
- * hidden; [NewYearOverlay] shows it as a badge.
+ * Where a key's legends are, in its bounds (#535), as its keycap asks for them on every draw: the [top] of its
+ * label or icon, which a New Year skin's snow stays above, and its corner hint's box ([hintLeft], [hintTop],
+ * [hintRight]), which the snow keeps clear of. NaN where there is none. One per keycap, filled again each draw.
  */
-internal class NewYearKeyPainter(
-    private val decor: NewYearDecor,
-    private val role: KeyRole,
-    private val outline: KeyOutline,
-    private val density: Float,
-) {
-    private val art = NewYearArt(decor.colors, density)
-    private val top = RectF()
+class NewYearLegends {
+    var top = Float.NaN
+        private set
+    var hintLeft = Float.NaN
+        private set
+    var hintTop = Float.NaN
+        private set
+    var hintRight = Float.NaN
+        private set
 
-    /** Whether the key shows a picture instead of its icon or text. */
-    val pictured: Boolean = role in NewYearDecor.PICTURED
-
-    /**
-     * Draws the pictures on [face] (as it is now, a press included), its corners [cornerRatio] of its shorter
-     * side. [legendTop] is the top of the key's highest legend in the same coordinates (NaN: none), which the
-     * snow stays above; [seed] makes the key's drift its own. The picture is drawn when [withPicture] says so too.
-     */
-    fun draw(canvas: Canvas, face: RectF, cornerRatio: Float, legendTop: Float, seed: Int, withPicture: Boolean = true) {
-        val box = NewYearGeometry.box(outline, face, cornerRatio)
-        if (!decor.ornaments) snow(canvas, box, legendTop, seed)
-        if (pictured && withPicture) picture(canvas, box)
+    fun clear() {
+        top = Float.NaN; hintLeft = Float.NaN; hintTop = Float.NaN; hintRight = Float.NaN
     }
 
-    private fun snow(canvas: Canvas, box: OutlineShape.RoundBox, legendTop: Float, seed: Int) {
-        top.set(box.left, box.top, box.right, box.bottom)
-        val h = top.height()
-        val room = if (legendTop.isNaN()) h * NO_LEGEND_ROOM else legendTop - top.top - LEGEND_GAP_DP * density
-        val depth = min(h * SNOW_DEPTH, room).coerceAtLeast(h * SNOW_MIN)
-        art.snowCap(canvas, top, box.rx, depth, seed)
+    /** A legend whose top is [t]: the highest counts. */
+    fun takeTop(t: Float) {
+        if (!t.isNaN() && (top.isNaN() || t < top)) top = t
     }
 
-    private fun picture(canvas: Canvas, box: OutlineShape.RoundBox) {
-        val w = box.right - box.left
-        val h = box.bottom - box.top
-        val m = min(w, h)
-        val s = m * PICTURE_SHARE
-        val x = (box.left + box.right) / 2f - s * 0.06f
-        // On a snowy cap the picture sits a little lower, under the snow.
-        val y = (box.top + box.bottom) / 2f + s * 0.07f + if (decor.ornaments) 0f else m * 0.05f
-        when (role) {
-            KeyRole.SHIFT -> art.star(canvas, x, y, s * 1.05f)
-            KeyRole.DELETE -> art.snowman(canvas, x, y, s * 1.08f)
-            KeyRole.ENTER -> art.gift(canvas, x, y, s)
-            KeyRole.MODE -> art.bell(canvas, x, y, s)
-            KeyRole.EMOJI -> art.clock(canvas, x, y, s)
-            else -> Unit
-        }
-    }
-
-    private companion object {
-        /** The snow's depth as a share of the face's height: at most, and at least (where a legend is high). */
-        const val SNOW_DEPTH = 0.22f
-        const val SNOW_MIN = 0.1f
-        /** The room a key without a legend leaves the snow, as a share of its height. */
-        const val NO_LEGEND_ROOM = 0.3f
-        /** Room kept between the snow and the legend. */
-        const val LEGEND_GAP_DP = 2f
-        /** A picture's size as a share of the key's shorter side. */
-        const val PICTURE_SHARE = 0.62f
+    /** The corner hint, from [l] to [r], its ink from [t] down. */
+    fun takeHint(l: Float, t: Float, r: Float) {
+        if (t.isNaN()) return
+        hintLeft = l; hintTop = t; hintRight = r
     }
 }
 
 /**
- * A New Year skin's pictures over all the keys of [keys] (#535), its foreground: along every row a garland of
- * small glowing lights on a wire, hooked on each glass ornament's metal cap (or just over each snowy key) and
- * sagging between the keys, and on each special key its function as a small badge, over the lights, so none
- * hides it. The keys are found as the views whose background is a [KeycapDrawable] of the skin, in the rows
- * (the children of [keys]); the garland is drawn into an image once for where they are, then again only when
- * they move. The badges show each key's icon as it is now (Shift's changes), so they are drawn on every draw:
- * the keyboard redraws this when a key's icon changes. [outline] and [cornerRatio] are the keys'; [typeface]
- * gives the legend font, for the 123 key's badge.
+ * A New Year skin's pictures on one keycap of [role] (#535), drawn over the cap: snow lying on its top (the
+ * snowy caps) and, on a special key ([NewYearDecor.PICTURED]), its picture: a star (Shift), a snowman (Delete),
+ * a bell (the 123 key), a clock at midnight (emoji) or a gift box (Enter). The key's own icon or text is then
+ * hidden; [NewYearOverlay] shows it as a badge.
+ *
+ * Laid out once for the face's size and kept (the snow for its depth and where the legends are, the picture
+ * recorded once), then drawn where the face is: a press, a light passing over the key, redraws nothing new.
+ */
+internal class NewYearKeyPainter(
+    private val decor: NewYearDecor,
+    private val role: KeyRole,
+    /** The outline the pictures follow on this key. */
+    val outline: KeyOutline,
+    private val density: Float,
+) {
+    private val art = NewYearArt(decor.colors, density)
+
+    /** Whether the key shows a picture instead of its icon or text. */
+    val pictured: Boolean = role in NewYearDecor.PICTURED
+
+    /** The face's size and corner the layout below is for, and its outline's box there, from 0, 0. */
+    private var faceW = -1f
+    private var faceH = -1f
+    private var faceCorner = -1f
+    private var box = OutlineShape.RoundBox(0f, 0f, 0f, 0f, 0f, 0f)
+    private val local = RectF()
+
+    private var snow: NewYearArt.Snow? = null
+    /** What [snow] was laid out for, in 1/4 px: depth, the hint's box kept clear (left, top, right), seed, the drips' reach. */
+    private val snowFor = IntArray(6)
+    private val wantFor = IntArray(6)
+    private val keepOut = RectF()
+
+    private var picture: Picture? = null
+    private var pictureSize = 0f
+
+    /** The snow as last drawn, for tests: its path in the box's coordinates and where the box was in the key. */
+    internal class SnowDrawn {
+        var snow: NewYearArt.Snow? = null
+        var dx = 0f
+        var dy = 0f
+    }
+
+    private val lastSnow = SnowDrawn()
+    internal val snowDrawn: SnowDrawn? get() = lastSnow.takeIf { it.snow != null }
+
+    /**
+     * Draws the pictures on [face] (as it is now, a press included), its corners [cornerRatio] of its shorter
+     * side. [legends] says where the key's legends are, in the same coordinates (see [NewYearLegends]): the snow
+     * stays above the label and clear of the corner hint. [seed] makes the key's drift its own. The picture is
+     * drawn when [withPicture] says so too.
+     */
+    fun draw(canvas: Canvas, face: RectF, cornerRatio: Float, legends: NewYearLegends, seed: Int, withPicture: Boolean = true) {
+        layout(face.width(), face.height(), cornerRatio)
+        val dx = face.left + box.left
+        val dy = face.top + box.top
+        if (!decor.ornaments) snow(canvas, legends, dx, dy, seed)
+        if (pictured && withPicture) picture(canvas, face)
+    }
+
+    private fun layout(w: Float, h: Float, cornerRatio: Float) {
+        if (w == faceW && h == faceH && cornerRatio == faceCorner) return
+        faceW = w; faceH = h; faceCorner = cornerRatio
+        local.set(0f, 0f, w, h)
+        box = NewYearGeometry.box(outline, local, cornerRatio)
+        snow = null
+        picture = null
+    }
+
+    /** Snow on the box at [dx], [dy] in the key. */
+    private fun snow(canvas: Canvas, legends: NewYearLegends, dx: Float, dy: Float, seed: Int) {
+        val w = box.right - box.left
+        val h = box.bottom - box.top
+        val gap = LEGEND_GAP_DP * density
+        val top = legends.top - dy
+        // No deeper than the room above the label leaves: on a short key, or under a tall legend, little or none.
+        val room = if (top.isNaN()) h * NO_LEGEND_ROOM else top - gap
+        val depth = min(h * SNOW_DEPTH, room).coerceAtLeast(0f)
+        val hinted = !legends.hintTop.isNaN()
+        if (hinted) {
+            keepOut.set(legends.hintLeft - dx - gap, legends.hintTop - dy - gap, legends.hintRight - dx + gap, h)
+            // A hint near a side keeps the snow off that side's corner too.
+            if (w - keepOut.right < box.rx) keepOut.right = w + density
+            if (keepOut.left < box.rx) keepOut.left = -density
+        }
+        // Its drips stop above the label too; with no label they run as they fall.
+        val reach = if (top.isNaN()) Float.MAX_VALUE else room
+        wantFor[0] = quarter(depth)
+        wantFor[1] = if (hinted) quarter(keepOut.left) else Int.MIN_VALUE
+        wantFor[2] = if (hinted) quarter(keepOut.top) else Int.MIN_VALUE
+        wantFor[3] = if (hinted) quarter(keepOut.right) else Int.MIN_VALUE
+        wantFor[4] = seed
+        wantFor[5] = if (top.isNaN()) Int.MIN_VALUE else quarter(reach)
+        val s = snow?.takeIf { wantFor.contentEquals(snowFor) }
+            ?: art.snowCap(w, h, box.rx, depth, seed, if (hinted) keepOut else null, reach).also {
+                snow = it
+                wantFor.copyInto(snowFor)
+            }
+        canvas.save()
+        canvas.translate(dx, dy)
+        art.drawSnow(canvas, s)
+        canvas.restore()
+        lastSnow.snow = s
+        lastSnow.dx = dx
+        lastSnow.dy = dy
+    }
+
+    private fun quarter(v: Float) = (v * 4f).roundToInt()
+
+    private fun picture(canvas: Canvas, face: RectF) {
+        val b = box
+        val w = b.right - b.left
+        val h = b.bottom - b.top
+        val m = min(w, h)
+        val s = m * PICTURE_SHARE
+        val x = (b.left + b.right) / 2f - s * 0.06f
+        // On a snowy cap the picture sits a little lower, under the snow; on a key taller than wide (the symbols
+        // page's 123), lower again, clear of the badge in its corner.
+        val y = (b.top + b.bottom) / 2f + s * 0.07f + (if (decor.ornaments) 0f else m * 0.05f) + max(0f, h - w) * TALL_DROP
+        val pic = picture?.takeIf { pictureSize == s } ?: record(s).also { picture = it; pictureSize = s }
+        canvas.save()
+        canvas.translate(face.left + x - s, face.top + y - s)
+        canvas.drawPicture(pic)
+        canvas.restore()
+    }
+
+    /** The picture [s] across, recorded once round the middle of a 2[s] x 2[s] square. */
+    private fun record(s: Float): Picture {
+        val side = ceil(2f * s).toInt().coerceAtLeast(1)
+        return Picture().also { p ->
+            val c = p.beginRecording(side, side)
+            when (role) {
+                KeyRole.SHIFT -> art.star(c, s, s, s * 1.05f)
+                KeyRole.DELETE -> art.snowman(c, s, s, s * 1.08f)
+                KeyRole.ENTER -> art.gift(c, s, s, s)
+                KeyRole.MODE -> art.bell(c, s, s, s)
+                KeyRole.EMOJI -> art.clock(c, s, s, s)
+                else -> Unit
+            }
+            p.endRecording()
+        }
+    }
+
+    private companion object {
+        /** The snow's depth as a share of the box's height, at most. */
+        const val SNOW_DEPTH = 0.22f
+        /** The room a key without a legend leaves the snow, as a share of its height. */
+        const val NO_LEGEND_ROOM = 0.3f
+        /** Room kept between the snow and a legend. */
+        const val LEGEND_GAP_DP = 2f
+        /** A picture's size as a share of the key's shorter side. */
+        const val PICTURE_SHARE = 0.62f
+        /** How much lower the picture sits on a key taller than wide, as a share of the difference. */
+        const val TALL_DROP = 0.3f
+    }
+}
+
+/**
+ * A New Year skin's pictures over all the keys of [keys] (#535), in the keys' overlay (under the lens, #401):
+ * along every row a garland of small glowing lights on a wire, hooked on each glass ornament's metal cap (or just
+ * over each snowy key) and sagging between the keys, and on each special key its function as a small badge,
+ * over the lights, so none hides it. The keys are found as the views whose background is a [KeycapDrawable] of
+ * the skin, in the rows (the children of [keys]), again only when they move or change; the garland is drawn into
+ * an image once for where they are, then again only then. The badges show each key's icon as it is now (Shift's
+ * changes) and sink with its face, so they are drawn on every draw: the keyboard redraws this when a key's icon
+ * changes or a pictured key goes down. Nothing is drawn while [paused] says so (the keys' entrance: they come
+ * in one by one, faded and scaled). [outline] and [cornerRatio] are the keys'; [typeface] gives the legend font,
+ * for the 123 key's badge.
+ *
+ * Kept for the next page of keys while the skin's pictures stay the same ([drawsFor]): its image is drawn again,
+ * not made again.
  */
 class NewYearOverlay(
     private val decor: NewYearDecor,
@@ -142,52 +275,111 @@ class NewYearOverlay(
     private val density: Float,
     private val keys: ViewGroup,
     private val typeface: () -> Typeface,
+    private val paused: () -> Boolean = { false },
 ) : Drawable() {
     private val art = NewYearArt(decor.colors, density)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var image: Bitmap? = null
 
-    /** A key as found on a draw: its view, keycap, role, row, and its cell and face in [keys]. */
-    private class Key(val view: View, val cap: KeycapDrawable, val role: KeyRole, val row: Int, val cell: RectF, val face: RectF) {
-        lateinit var box: OutlineShape.RoundBox
-    }
+    /** A key as found: its view, keycap, role, row, its cell in [keys] and its outline's box there. */
+    private class Key(val view: View, val cap: KeycapDrawable, val role: KeyRole, val row: Int, val cell: RectF, val box: OutlineShape.RoundBox)
 
     private val found = ArrayList<Key>()
-    /** The keys the image was drawn for: their keycaps and cells. */
-    private val drawnCaps = ArrayList<KeycapDrawable>()
-    private var drawnCells = FloatArray(0)
+    /** What the keys were when [found] was made ([signature]), and whether it is made, and the image drawn for it. */
+    private var seen = 0L
+    private var collected = false
+    private var rendered = false
 
     /** How many times the garland was drawn into its image (a test counts them: not per frame). */
     var renders = 0
         private set
 
-    /** The badges' own copies of the keys' icons, by the icon they copy. */
-    private val copies = HashMap<Drawable, Drawable?>()
+    /** How many times the keys were looked for (a test counts them: not per frame). */
+    var collects = 0
+        private set
+
+    /** A badge's own copy of its key's icon: the icon [src] it copies, and the [copy] (null: none to be had). */
+    private class BadgeIcon(val src: Drawable, val copy: Drawable?)
+
+    /**
+     * The badges' copies, one per key that shows a badge with an icon: replaced when the key's icon changes
+     * (Shift's, on every change of case) and dropped when the key no longer shows one, so they never outnumber
+     * the badges on screen.
+     */
+    private val copies = HashMap<View, BadgeIcon>()
+    /** The keys given a badge icon on this draw, the ones [copies] keeps. */
+    private val badged = HashSet<View>()
     private val badgeAt = FloatArray(3)
 
+    /** How many icon copies the badges keep (a test checks they stay as many as the badges). */
+    val badgeIcons: Int get() = copies.size
+
+    /** The keys' size: this drawable covers them, for the overlay's invalidation. */
+    private val follow = View.OnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> setBounds(0, 0, r - l, b - t) }
+
+    init {
+        setBounds(0, 0, keys.width, keys.height)
+        keys.addOnLayoutChangeListener(follow)
+    }
+
+    /** Whether this draws [decor]'s pictures on keys of [outline] and [cornerRatio] at [density]: it may stay for new keys. */
+    fun drawsFor(decor: NewYearDecor, outline: KeyOutline, cornerRatio: Float, density: Float): Boolean =
+        decor == this.decor && outline == this.outline && cornerRatio == this.cornerRatio && density == this.density
+
+    /** New keys were built: looked for again on the next draw. */
+    fun keysChanged() {
+        collected = false
+        invalidateSelf()
+    }
+
+    /** Lets go of [keys] and the image: another overlay, or none, takes this one's place. */
+    fun release() {
+        keys.removeOnLayoutChangeListener(follow)
+        image = null
+        found.clear()
+        copies.clear()
+        collected = false
+    }
+
     override fun draw(canvas: Canvas) {
-        collect()
-        if (found.isEmpty()) return
+        // The keys come in one by one during the entrance (#49): the lights and badges come when it ends.
+        if (paused()) return
         val w = keys.width
         val h = keys.height
         if (w <= 0 || h <= 0) return
-        if (image == null || !sameKeys() || image?.width != w || image?.height != h) {
+        val sig = signature()
+        if (!collected || sig != seen) {
+            collect()
+            seen = sig
+            collected = true
+            rendered = false
+        }
+        if (found.isEmpty()) return
+        if (!rendered || image?.width != w || image?.height != h) {
             image = render(w, h)
-            drawnCaps.clear()
-            found.mapTo(drawnCaps) { it.cap }
-            drawnCells = cells()
-            copies.clear()
+            rendered = true
         }
         image?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
         // The badges last: no light hides a key's function.
+        badged.clear()
         for (k in found) {
             if (!k.cap.showsPicture) continue
             NewYearGeometry.badge(k.box, density, badgeAt)
             val src = (k.view as? ImageView)?.drawable
-            val icon = src?.let { copies.getOrPut(it) { copyOf(it) } }
+            val icon = src?.let { iconFor(k.view, it) }
             val text = if (src == null) (k.view as? TextView)?.text?.toString() else null
-            art.badge(canvas, badgeAt[0], badgeAt[1], badgeAt[2], icon, text, typeface())
+            // The badge sinks with the key's face as it goes down.
+            art.badge(canvas, badgeAt[0], badgeAt[1] + k.cap.pressTravel(), badgeAt[2], icon, text, typeface())
         }
+        // Keys gone, or no longer showing an icon badge, leave no copy behind.
+        if (copies.size > badged.size) copies.keys.retainAll(badged)
+    }
+
+    /** The badge copy of [view]'s icon [src]: the one kept for it while its icon stays [src], else a new one. */
+    private fun iconFor(view: View, src: Drawable): Drawable? {
+        badged += view
+        copies[view]?.takeIf { it.src === src }?.let { return it.copy }
+        return copyOf(src).also { copies[view] = BadgeIcon(src, it) }
     }
 
     /**
@@ -202,20 +394,40 @@ class NewYearOverlay(
         return d.constantState?.newDrawable()?.mutate()
     }
 
-    private fun cells(): FloatArray {
-        val out = FloatArray(found.size * 4)
-        found.forEachIndexed { i, k -> out[4 * i] = k.cell.left; out[4 * i + 1] = k.cell.top; out[4 * i + 2] = k.cell.right; out[4 * i + 3] = k.cell.bottom }
-        return out
+    /**
+     * What the keys are now, as one number: each key's keycap, place and size, and the rows shown. Walks the
+     * views without making anything, so a draw that finds them as they were costs no more than that.
+     */
+    private fun signature(): Long {
+        var s = keys.width * 31L + keys.height
+        for (i in 0 until keys.childCount) {
+            val row = keys.getChildAt(i)
+            if (row !is LinearLayout) continue
+            s = s * 31 + if (row.visibility == View.VISIBLE) sign(row, row.left + row.translationX, row.top + row.translationY) else HIDDEN_ROW
+        }
+        return s
     }
 
-    private fun sameKeys(): Boolean {
-        if (drawnCaps.size != found.size) return false
-        for (i in found.indices) if (drawnCaps[i] !== found[i].cap) return false
-        return cells().contentEquals(drawnCells)
+    private fun sign(v: View, x: Float, y: Float): Long {
+        var s = 0L
+        val cap = v.background as? KeycapDrawable
+        if (cap?.newYearRole != null) {
+            s = System.identityHashCode(cap).toLong()
+            s = s * 31 + x.toRawBits()
+            s = s * 31 + y.toRawBits()
+            s = s * 31 + v.width
+            s = s * 31 + v.height
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) {
+            val c = v.getChildAt(i)
+            if (c.visibility == View.VISIBLE) s = s * 31 + sign(c, x + c.left + c.translationX, y + c.top + c.translationY)
+        }
+        return s
     }
 
     /** Every keycap of the skin in the rows of [keys] (its [LinearLayout] children, counted from 0), with its row. */
     private fun collect() {
+        collects++
         found.clear()
         var r = 0
         for (i in 0 until keys.childCount) {
@@ -233,7 +445,7 @@ class NewYearOverlay(
             val cell = RectF(x, y, x + v.width, y + v.height)
             val face = RectF().also { cap.restingFaceIn(v.width, v.height, it) }
             face.offset(cell.left, cell.top)
-            found += Key(v, cap, role, row, cell, face).also { it.box = NewYearGeometry.box(outline, face, cornerRatio) }
+            found += Key(v, cap, role, row, cell, NewYearGeometry.box(cap.newYearOutline ?: outline, face, cornerRatio))
         }
         if (v is ViewGroup) for (i in 0 until v.childCount) {
             val c = v.getChildAt(i)
@@ -243,7 +455,7 @@ class NewYearOverlay(
 
     private fun render(w: Int, h: Int): Bitmap {
         renders++
-        // The same image is drawn again while the keys move (an entrance): no new one each time.
+        // The same image is drawn again for the next keys of the same size: no new one each time.
         val bmp = image?.takeIf { it.width == w && it.height == h }?.also { it.eraseColor(0) }
             ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -301,8 +513,12 @@ class NewYearOverlay(
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
-    private companion object {
+    companion object {
         /** A key this many times as wide as tall is a wide one (the space bar): no ornament cap, the wire over it. */
-        const val WIDE = 1.2f
+        private const val WIDE = 1.2f
+        private const val HIDDEN_ROW = 7L
+
+        /** The New Year pictures over the keys in [keys], when a New Year skin draws them there. */
+        fun of(keys: View): NewYearOverlay? = keys.getTag(R.id.new_year_overlay) as? NewYearOverlay
     }
 }

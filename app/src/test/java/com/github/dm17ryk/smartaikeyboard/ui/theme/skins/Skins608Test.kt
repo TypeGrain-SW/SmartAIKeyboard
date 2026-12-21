@@ -46,6 +46,11 @@ class Skins608Test {
     }
 
     @Test
+    fun `every motorsport skin writes its letters in capitals, as the mockups`() {
+        for (skin in Skins608.ALL) assertTrue(skin.id, skin.font.uppercase)
+    }
+
+    @Test
     fun `a bezel fits on the Enter and leaves room for the cover`() {
         for (skin in Skins608.ALL) for (b in skin.effects.capsFor(KeyRole.ENTER).filterIsInstance<Bezel>()) {
             assertTrue(skin.id, b.size in MIN_BEZEL..MAX_BEZEL)

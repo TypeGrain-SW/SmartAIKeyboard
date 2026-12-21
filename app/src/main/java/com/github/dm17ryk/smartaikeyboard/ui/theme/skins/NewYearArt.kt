@@ -256,17 +256,28 @@ internal class NewYearArt(private val colors: NewYearColors, private val d: Floa
     }
 
     /**
-     * Snow lying on the key [face] (a rounded rectangle of corner [corner]): a drift over its top edge with a
-     * wavy lower edge, no deeper than [depth], a drip or two down the sides away from the legend, a blue
-     * shadow under it and a few glints. [seed] makes every key's drift its own.
+     * Snow lying on a key, laid out once ([snowCap]) and drawn where the key is ([drawSnow]): its [path] and
+     * [shader] from the top left of the key's box, and its glints ([glints]: x, y pairs).
      */
-    fun snowCap(c: Canvas, face: RectF, corner: Float, depth: Float, seed: Int) {
+    class Snow(val path: Path, val shader: Shader, val glints: FloatArray)
+
+    /**
+     * Snow lying on a key's box [w] x [h] from 0, 0 (a rounded rectangle of corner [corner]): a drift over its
+     * top edge with a wavy lower edge, no deeper than [depth], a drip or two down the sides away from the legend,
+     * a blue shadow under it and a few glints. [seed] makes every key's drift its own. No drip runs below
+     * [reach] (the room above the key's label). Where [keepOut] (a corner hint's box, from its left to its right
+     * and from its top down) lies, the lower edge keeps above its top and no drip runs down.
+     */
+    fun snowCap(w: Float, h: Float, corner: Float, depth: Float, seed: Int, keepOut: RectF? = null, reach: Float = Float.MAX_VALUE): Snow {
         val rng = SeededRandom(seed * 7 + 535)
-        val l = face.left; val t = face.top; val r = face.right
-        val lift = min(face.height() * 0.1f, 3.5f * d)
-        val bump = face.width() / (3f + (rng.next() * 2f).toInt())
+        val l = 0f; val t = 0f; val r = w
+        // The lowest the snow may come between x0 and x1: above the hint where it lies there.
+        fun floor(x0: Float, x1: Float, y: Float): Float =
+            if (keepOut != null && x1 >= keepOut.left && x0 <= keepOut.right) min(y, max(keepOut.top, t)) else y
+        val lift = min(h * 0.1f, 3.5f * d)
+        val bump = w / (3f + (rng.next() * 2f).toInt())
         val p = Path()
-        p.moveTo(l - 0.5f * d, t + corner * 0.9f)
+        p.moveTo(l - 0.5f * d, floor(l - 0.5f * d, l + corner, t + corner * 0.9f))
         p.quadTo(l - 0.5f * d, t - lift * 0.5f, l + corner * 0.8f, t - lift * 0.55f)
         var x = l + corner * 0.8f
         while (x < r - corner * 0.8f - 1f) {
@@ -274,42 +285,55 @@ internal class NewYearArt(private val colors: NewYearColors, private val d: Floa
             p.quadTo((x + nx) / 2f, t - lift * (1.1f + 0.8f * rng.next()), nx, t - lift * 0.55f)
             x = nx
         }
-        p.quadTo(r + 0.5f * d, t - lift * 0.5f, r + 0.5f * d, t + corner * 0.9f)
-        p.lineTo(r + 0.5f * d, t + depth * (0.7f + 0.25f * rng.next()))
+        p.quadTo(r + 0.5f * d, t - lift * 0.5f, r + 0.5f * d, floor(r - corner, r + 0.5f * d, t + corner * 0.9f))
+        p.lineTo(r + 0.5f * d, floor(r, r + 0.5f * d, t + depth * (0.7f + 0.25f * rng.next())))
         // The lower edge back to the left, in waves, with a drip near each side now and then.
         val drips = listOf(0.12f + 0.12f * rng.next(), 0.78f + 0.1f * rng.next()).filter { rng.next() < 0.6f }
         var px = r
         while (px > l + 1f) {
             val nx = max(px - bump * (0.5f + 0.3f * rng.next()), l)
-            val y = t + depth * (0.6f + 0.4f * rng.next())
-            val drip = drips.firstOrNull { val dx = l + it * face.width(); dx in nx..px }
+            val y = floor(nx, px, t + depth * (0.6f + 0.4f * rng.next()))
+            val drip = drips.firstOrNull { val dx = l + it * w; dx in nx..px }
+            var dripped = false
             if (drip != null) {
-                val dx = l + drip * face.width()
-                val dw = min(face.width() * 0.045f, 2.2f * d)
-                val dl = depth * (0.45f + 0.35f * rng.next())
-                p.quadTo((px + dx + dw) / 2f, y, dx + dw, y)
-                p.quadTo(dx + dw, y + dl, dx, y + dl)
-                p.quadTo(dx - dw, y + dl, dx - dw, y)
-                p.quadTo((dx - dw + nx) / 2f, y, nx, y)
-            } else {
-                p.quadTo((px + nx) / 2f, y + depth * 0.25f, nx, y)
+                val dx = l + drip * w
+                val dw = min(w * 0.045f, 2.2f * d)
+                val dl = min(depth * (0.45f + 0.35f * rng.next()), reach - y)
+                // No drip down over the hint, nor a stub where the label leaves no room for one.
+                if (dl >= MIN_DRIP_DP * d && floor(dx - dw, dx + dw, Float.MAX_VALUE) == Float.MAX_VALUE) {
+                    p.quadTo((px + dx + dw) / 2f, y, dx + dw, y)
+                    p.quadTo(dx + dw, y + dl, dx, y + dl)
+                    p.quadTo(dx - dw, y + dl, dx - dw, y)
+                    p.quadTo((dx - dw + nx) / 2f, y, nx, y)
+                    dripped = true
+                }
             }
+            if (!dripped) p.quadTo((px + nx) / 2f, floor(nx, px, y + depth * 0.25f), nx, y)
             px = nx
         }
-        p.lineTo(l - 0.5f * d, t + corner * 0.9f)
+        p.lineTo(l - 0.5f * d, floor(l - 0.5f * d, l, t + corner * 0.9f))
         p.close()
-        // Its shadow on the key, then the snow.
+        val shader = LinearGradient(0f, t - lift * 2f, 0f, t + depth * 1.4f, colors.snowTop, colors.snowBottom, Shader.TileMode.CLAMP)
+        val glints = FloatArray(6)
+        for (i in 0 until 3) {
+            val gx = l + w * (0.15f + 0.7f * rng.next())
+            glints[2 * i] = gx
+            glints[2 * i + 1] = floor(gx, gx, t + depth * 0.35f * rng.next())
+        }
+        return Snow(p, shader, glints)
+    }
+
+    /** [snow] at the top left of the canvas: its shadow on the key, then the snow and its glints. */
+    fun drawSnow(c: Canvas, snow: Snow) {
         c.save(); c.translate(0f, 1.6f * d)
         fill.color = colors.snowShadow
-        c.drawPath(p, fill)
+        c.drawPath(snow.path, fill)
         c.restore()
-        fill.color = Color.BLACK; fill.shader = LinearGradient(0f, t - lift * 2f, 0f, t + depth * 1.4f, colors.snowTop, colors.snowBottom, Shader.TileMode.CLAMP)
-        c.drawPath(p, fill)
+        fill.color = Color.BLACK; fill.shader = snow.shader
+        c.drawPath(snow.path, fill)
         fill.shader = null
         fill.color = 0xFFFFFFFF.toInt()
-        repeat(3) {
-            c.drawCircle(l + face.width() * (0.15f + 0.7f * rng.next()), t + depth * 0.35f * rng.next(), 0.7f * d, fill)
-        }
+        for (i in 0 until 3) c.drawCircle(snow.glints[2 * i], snow.glints[2 * i + 1], 0.7f * d, fill)
     }
 
     // ---------- the special keys' pictures ----------
@@ -490,6 +514,11 @@ internal class NewYearArt(private val colors: NewYearColors, private val d: Floa
     }
 
     private val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+
+    private companion object {
+        /** A drip shorter than this is left out. */
+        const val MIN_DRIP_DP = 1f
+    }
 }
 
 /** The colors of one New Year look's pictures (see [NewYearArt]). */

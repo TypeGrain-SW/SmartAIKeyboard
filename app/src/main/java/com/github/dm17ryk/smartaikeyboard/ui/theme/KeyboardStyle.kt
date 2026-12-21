@@ -224,17 +224,20 @@ data class KeyboardStyle(
 
     /**
      * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
-     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape and
-     * corner, with no mechanical body, whatever the user's key options. Those stay saved and come back with
-     * any other skin. Any other style is itself.
+     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape, outline
+     * (the ornaments' circle: a shape chosen later resets it) and corner, with no mechanical body, whatever the
+     * user's key options. Those stay saved and come back with any other skin. Any other style is itself.
      */
     fun keysDrawn(): KeyboardStyle {
         val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
-        if (shape == skin.shape && !mechanical) return this
+        if (shape == skin.shape && outline == skin.outline && !mechanical) return this
         val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
         val depth = if (shape == skin.shape) depthPct else OWN
-        return copy(shape = skin.shape, mechanical = false, cornerPct = corner, depthPct = depth)
+        return copy(shape = skin.shape, outline = skin.outline, mechanical = false, cornerPct = corner, depthPct = depth)
     }
+
+    /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
+    fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn
 
     /**
      * The chosen skin's own outlines for some kinds of key (#612, [Skin.outlines]: a pill Enter among round keys),

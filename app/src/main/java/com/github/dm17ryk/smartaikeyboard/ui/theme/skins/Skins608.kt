@@ -81,7 +81,7 @@ internal object Skins608 {
                 GREEN_GLOW,
         ),
         deck = carbon(0xFF0A0A0C.toInt(), 0xFF3E4046.toInt(), null),
-        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -119,7 +119,7 @@ internal object Skins608 {
         deck = carbon(0xFF040A1E.toInt(), 0xFF2C54B8.toInt(),
             KeyBed(light = 0xAA000000.toInt(), blurDp = 3f, top = 0.1f, belowDp = 2.5f,
                 rails = KeyRails(0xFFB4BAC4.toInt(), widthDp = 1.3f, line = 0xFFFFB240.toInt(), glowDp = 2.5f, posts = true))),
-        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -160,7 +160,7 @@ internal object Skins608 {
                 DeckLayer(DeckTexture.SHEEN, 0xFFFFFFFF.toInt(), scaleDp = 30f, amount = 0.1f, seed = 608),
                 DeckLayer(DeckTexture.VIGNETTE, 0xFF000000.toInt(), amount = 0.5f),
             )),
-        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.SANS, LegendWeight.BOLD, uppercase = true),
         corner = CORNER,
     )
 
@@ -200,7 +200,7 @@ internal object Skins608 {
             layers = listOf(DeckLayer(DeckTexture.VIGNETTE, 0xFF1E0A00.toInt(), amount = 0.5f)),
             bed = KeyBed(light = 0xBE1E0A00.toInt(), blurDp = 3f, top = 0.1f, belowDp = 2.5f,
                 rails = KeyRails(0x96200C00.toInt(), widthDp = 2.4f, glowDp = 1.5f, stitch = CREAM))),
-        font = SkinFont(LegendFont.PT_SERIF, LegendWeight.BOLD),
+        font = SkinFont(LegendFont.PT_SERIF, LegendWeight.BOLD, uppercase = true),
         corner = 0.16f,
     )
 

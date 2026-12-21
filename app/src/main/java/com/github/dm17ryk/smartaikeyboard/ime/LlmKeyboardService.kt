@@ -739,7 +739,8 @@ class LlmKeyboardService : InputMethodService() {
         val handChanged = oneHand.reload()
         // And the Currency key (#41): a 123 page left open shows the sign it was built with until rebuilt.
         val currencyChanged = newMode == Mode.NUM && builtCurrencySign != currencySign()
-        if (saved != dyn.style || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
+        // The keyboard keeps the style as its keys are drawn (a New Year skin's own keys, #535): compared as such.
+        if (!saved.drawnAs(dyn.style) || action != dyn.enterAction || langChanged || newMode != mode || pad != padKind || handChanged ||
             currencyChanged
         ) {
             applyStyle(saved)
@@ -2273,7 +2274,7 @@ class LlmKeyboardService : InputMethodService() {
                 if (mode == Mode.ALPHA && !languageNoted && isWordPart(out)) { languageNoted = true; rememberLanguage() }
                 sessionEdit(ic) {
                     dropLostWord(ic)
-                    if (isWordPart(out)) session.onLetter(out, ev.touch) else session.onSeparator(out)
+                    if (isWordPart(out)) session.onLetter(out, ev.touch, ev.autoCapital) else session.onSeparator(out)
                 }
             }
         }
@@ -2806,6 +2807,7 @@ class LlmKeyboardService : InputMethodService() {
                 val wordsBefore = wordsBeforeTyped(word)
                 // The same touches Space will use, so the middle suggestion is what Space commits.
                 val touches = session.currentTouches()
+                val autoCapital = session.autoCapital
                 val lang = currentLangCode()
                 // What Space checks: "shооt" typed across a language switch as "shoot" (#245).
                 val checked = session.unmixed(word)
@@ -2814,7 +2816,7 @@ class LlmKeyboardService : InputMethodService() {
                 val learning = session.learningEnabled
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches)
+                    val result = corrector.correct(checked, context, touches, autoCapital)
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the
