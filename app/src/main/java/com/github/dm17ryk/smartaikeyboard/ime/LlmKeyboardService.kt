@@ -2408,7 +2408,10 @@ class LlmKeyboardService : InputMethodService() {
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
     private fun correctorLoaded(loaded: Corrector?, ms: Long) {
-        logEvent("corrector_ready", listOf("ms" to ms, "found" to (loaded != null)))
+        // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
+        logEvent("corrector_ready", listOf(
+            "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
+        ))
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
     }

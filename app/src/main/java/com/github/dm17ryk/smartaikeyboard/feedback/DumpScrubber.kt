@@ -180,8 +180,9 @@ object DumpScrubber {
         "word_lost" to mapOf("len" to N),
         // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
         "address_kept" to mapOf("n" to N, LANG),
-        // How long the keyboard typed without the language's corrector, and whether one came (#285).
-        "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
+        // How long the keyboard typed without the language's corrector, and whether one came (#285);
+        // whether another language stays loaded for a switch back, and the heap's limit in MB (#625).
+        "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "heapMb" to N, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),

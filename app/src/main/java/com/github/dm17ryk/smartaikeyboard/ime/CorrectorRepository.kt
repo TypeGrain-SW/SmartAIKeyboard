@@ -270,6 +270,7 @@ class CorrectorRepository(
      * change places and [lang] is ready at once, with the settings changed while it waited. The corrector
      * in use becomes the spare, letting the older spare go, so at most two languages are held; when that
      * is not safe ([maySpare]) both go here, before the next language is built, as when only one was kept.
+     * A switch back builds nothing, so the heap is not asked then: the language left stays the spare.
      */
     private fun switchTo(lang: String) {
         requestedLang = lang
@@ -284,7 +285,7 @@ class CorrectorRepository(
             back == null -> spare?.let { s -> spareLang?.let { s to it } }
             else -> null
         }
-        val keep = candidate?.takeIf { maySpare() }
+        val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null) }
         spare = keep?.first
         spareLang = keep?.second
         corrector = back
@@ -295,10 +296,18 @@ class CorrectorRepository(
     }
 
     /**
-     * Whether a spare may be kept (#625): never on a low-RAM phone, and otherwise only while the heap can
-     * still grow by [SPARE_HEADROOM_BYTES] with the spare held, the room to build the next language.
+     * Whether a spare may be kept (#625): never on a low-RAM phone. When the language [building] is built
+     * next, only while the heap can still grow by what that build needs ([need]) with the spare held; on a
+     * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go).
      */
-    private fun maySpare(): Boolean = !lowRamDevice && freeHeap() >= SPARE_HEADROOM_BYTES
+    private fun maySpare(building: String?): Boolean =
+        !lowRamDevice && (building == null || freeHeap() >= need(building))
+
+    /** Whether a language is kept loaded for a switch back now: the debug log's `spare` (#625). */
+    val hasSpare: Boolean get() = synchronized(cacheLock) { spare != null }
+
+    /** How large this app's heap may grow, in MB: the debug log's `heapMb`, which phones get a spare (#625). */
+    val heapLimitMb: Long get() = Runtime.getRuntime().maxMemory() / MB
 
     /** Puts [c]'s letters at [geometry], and reads and learns the touches of that layout ([PersonalModel.largeKeys]). */
     private fun useKeys(c: Corrector, geometry: KeyGeometry, large: Boolean) {
@@ -461,14 +470,28 @@ class CorrectorRepository(
         private const val MB = 1024L * 1024L
 
         /**
-         * The heap a spare needs left over (#625): room to build the largest corrector once more, with a
-         * margin. A Russian corrector takes about 100 MB of heap and an English one about 77 MB (measured
-         * on the JVM by CorrectorSwitchBackTest; ART is in the same range). Building one also makes garbage
-         * of its own (readers, lists) and the rest of the keyboard needs room too, so 1.6 times the largest:
-         * 160 MB. On a phone whose app heap is 256 MB this keeps no spare with Russian loaded; on one of
-         * 384 MB or more it does.
+         * The heap one corrector of each language takes, in MB, as CorrectorSwitchBackTest prints it: used
+         * heap after a collection, before and after one load. A JVM measurement, not an ART one: the phone's
+         * numbers may differ, so they are only a guide. Measured 2026-12-21; measure again when a
+         * language's files grow.
          */
-        const val SPARE_HEADROOM_BYTES = 160 * MB
+        private val CORRECTOR_MB = mapOf("ru" to 100L, "en" to 77L, "he" to 53L)
+
+        /**
+         * How much more the heap needs to build a corrector than it holds once built: the build's own
+         * garbage (file readers, the lists it sorts) at its peak, and room for the rest of the keyboard
+         * meanwhile (key drawing, suggestions). An estimate, not a measurement: the build peak was not
+         * measured, so it is set with a margin over the corrector itself.
+         */
+        private const val BUILD_FACTOR = 1.6
+
+        /**
+         * The heap left over that a spare needs while [lang] is built (#625): [BUILD_FACTOR] times its
+         * corrector ([CORRECTOR_MB]): ru 160 MB, en about 123 MB, he about 85 MB. A language not measured
+         * counts as the largest one.
+         */
+        fun need(lang: String): Long =
+            ((CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * BUILD_FACTOR * MB).toLong()
     }
 }
 

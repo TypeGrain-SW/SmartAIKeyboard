@@ -116,21 +116,20 @@ class CorrectorSwitchBackTest {
     }
 
     /**
-     * How much heap one corrector takes, for the spare's headroom ([CorrectorRepository.SPARE_HEADROOM_BYTES]).
-     * Measured on the JVM, so only a guide for the phone's ART heap.
+     * Prints how much heap one corrector of each language takes, the measure behind the spare's need
+     * (CorrectorRepository.need). A JVM measurement, not an ART one, and other test classes share this
+     * JVM, so it only prints the sizes (`HEAP <lang> corrector: <n> MB`) and checks nothing more.
      */
     @Test
-    fun `a Russian and an English corrector's heap size`() {
-        for (lang in listOf("ru", "en")) {
-            val own = CorrectorRepository(app) { 0L }
+    fun `each language's corrector heap size is printed`() {
+        for (lang in listOf("ru", "en", "he")) {
+            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
             try {
                 val before = usedHeap()
                 val corrector = load(lang, own)
                 val size = usedHeap() - before
                 println("HEAP $lang corrector: ${size / MB} MB (${corrector.hashCode()})")
                 assertTrue("$lang takes some heap", size > 0)
-                assertTrue("the spare's headroom covers building $lang: ${size / MB} MB",
-                    size < CorrectorRepository.SPARE_HEADROOM_BYTES)
             } finally {
                 own.shutdown()
             }
@@ -138,8 +137,24 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
+    fun `a switch back keeps the language left even with little heap, as nothing is built`() {
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("ru", own)
+            load("en", own)
+            assertEquals(listOf("en", "ru"), own.kept())
+            free = 0L // the heap fills up while typing in English
+            own.request("ru", keys("ru"))
+            assertEquals("Russian back at once, English kept", listOf("ru", "en"), own.kept())
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
     fun `a heap without room for a spare lets the language left go before the next one is built`() {
-        val tight = CorrectorRepository(app, freeHeap = { CorrectorRepository.SPARE_HEADROOM_BYTES - 1 }) { 0L }
+        val tight = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") - 1 }) { 0L }
         try {
             load("en", tight)
             tight.request("he", keys("he"))
@@ -152,9 +167,26 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
+    fun `the room asked for follows the language to be built`() {
+        assertTrue(CorrectorRepository.need("he") < CorrectorRepository.need("en"))
+        assertTrue(CorrectorRepository.need("en") < CorrectorRepository.need("ru"))
+        val room = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") }) { 0L }
+        try {
+            load("en", room)
+            load("he", room)
+            assertEquals("room enough to build Hebrew: English kept", listOf("he", "en"), room.kept())
+            room.request("ru", keys("ru"))
+            assertEquals("not enough to build Russian: both let go first", emptyList<String>(), room.kept())
+            room.awaitWorker()
+        } finally {
+            room.shutdown()
+        }
+    }
+
+    @Test
     fun `a low-RAM phone keeps no spare`() {
         shadowOf(app.getSystemService(ActivityManager::class.java)).setIsLowRamDevice(true)
-        val small = CorrectorRepository(app) { 0L }
+        val small = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L } // room enough: only low RAM counts
         try {
             load("en", small)
             load("he", small)
