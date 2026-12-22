@@ -150,8 +150,8 @@ class LensModeTest {
     fun `a hold opens the extra characters, and sliding to one and lifting types it`() {
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
-        assertTrue("open after the long-press time", lens.extrasOpen)
+        idleFor(keyboard.style.lensHoldMs.toLong())
+        assertTrue("open after the lens's hold time", lens.extrasOpen)
         val cells = lens.extraCells
         assertTrue(cells.size >= 2)
         assertNull("the finger is still on the key", lens.focusedExtra)
@@ -165,10 +165,57 @@ class LensModeTest {
     }
 
     @Test
+    fun `the extra characters open at 1000 ms by default, not at 999, whatever the ordinary long press is (#682)`() {
+        for (longPress in listOf(KeyboardStyle.LONG_PRESS_RANGE.first, KeyboardStyle.LONG_PRESS_RANGE.last)) {
+            build(keyboard.style.copy(longPressMs = longPress))
+            val c = key("c")
+            down(c)
+            idleFor(999)
+            assertFalse("still closed at 999 ms", lens.extrasOpen)
+            idleFor(1)
+            assertTrue("open at 1000 ms", lens.extrasOpen)
+            upAt(c, centreOf(c))
+        }
+    }
+
+    @Test
+    fun `the time set for the lens is the one it waits (#682)`() {
+        for (ms in listOf(KeyboardStyle.LENS_HOLD_RANGE.first, KeyboardStyle.LENS_HOLD_RANGE.last)) {
+            build(keyboard.style.copy(lensHoldMs = ms))
+            val c = key("c")
+            down(c)
+            idleFor(ms - 1L)
+            assertFalse("still closed before $ms ms", lens.extrasOpen)
+            idleFor(1)
+            assertTrue("open at $ms ms", lens.extrasOpen)
+            upAt(c, centreOf(c))
+        }
+    }
+
+    @Test
+    fun `another key starts the hold again, shaking on the same key does not (#682)`() {
+        val c = key("c")
+        down(c)
+        idleFor(900)
+        // By the clock: each frame drawn meanwhile moves it a little too.
+        val since = SystemClock.uptimeMillis()
+        move(key("e"))
+        idleFor(500)
+        // The finger shakes on "e": the count goes on.
+        val e = centreOf(key("e"))
+        for (d in listOf(3f, -3f, 2f, 0f)) moveTo(c, floatArrayOf(e[0] + d, e[1] - d))
+        idleFor(since + 999 - SystemClock.uptimeMillis())
+        assertFalse("999 ms on the new key", lens.extrasOpen)
+        idleFor(1)
+        assertTrue("1000 ms on the new key, shaking included", lens.extrasOpen)
+        assertEquals("e", lens.focusedLabel)
+    }
+
+    @Test
     fun `with the extra characters open, lifting away from them cancels`() {
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertTrue(lens.extrasOpen)
         upAt(c, centreOf(c))
         assertEquals(emptyList<DynamicKeyboardView.KeyEvent>(), events)
@@ -178,7 +225,7 @@ class LensModeTest {
     fun `a hold on a key without extra characters does nothing more`() {
         val space = keyNamed(name(R.string.key_name_space))
         down(space)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertFalse(lens.extrasOpen)
         up(space)
         assertEquals(SpecialKey.SPACE, events.single().special)
@@ -208,7 +255,7 @@ class LensModeTest {
         keyboard.setAutoShift(true)
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertTrue(lens.extrasOpen)
         val first = toScreen(lens.extraCells[0].centre)
         moveTo(c, first)
@@ -345,11 +392,11 @@ class LensModeTest {
         val above = screenOf(keys).let { floatArrayOf(centreOf(c)[0], it[1] - 40f) }
         moveTo(c, above)
         assertNull("no key in focus off the keys", lens.focusedLabel)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertFalse(lens.extrasOpen)
         moveTo(c, centreOf(c))
         assertEquals("c", lens.focusedLabel)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertTrue("a new hold on the key", lens.extrasOpen)
     }
 
@@ -359,7 +406,7 @@ class LensModeTest {
         // Its options open in three rows (here below the key; where none fits, over it: LensSessionTest).
         val currency = key("$")
         down(currency)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertTrue(lens.extrasOpen)
         assertTrue("three rows of options", lens.extraCells.map { it.top }.distinct().size >= 3)
         assertNull("none in focus as they open", lens.focusedExtra)
@@ -467,7 +514,7 @@ class LensModeTest {
         voice.said.clear()
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         moveTo(c, toScreen(lens.extraCells[0].centre))
         assertEquals(listOf("key c 0", "extras", "extra ${lens.focusedExtra}"), voice.said)
     }
@@ -499,7 +546,7 @@ class LensModeTest {
         keyboard.lensVoice = voice
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         val cells = lens.extraCells
         moveTo(c, toScreen(cells[0].centre))
         val first = lens.focusedExtra!!
@@ -586,7 +633,7 @@ class LensModeTest {
         keyboard.setAutoShift(true)
         val c = key("c")
         down(c)
-        idleFor(keyboard.style.longPressMs.toLong() + 10)
+        idleFor(keyboard.style.lensHoldMs.toLong())
         assertTrue(lens.extrasOpen)
         // The first of its options that is a letter.
         val letter = lens.extraCells.map { toScreen(it.centre) }.firstOrNull { cell ->
