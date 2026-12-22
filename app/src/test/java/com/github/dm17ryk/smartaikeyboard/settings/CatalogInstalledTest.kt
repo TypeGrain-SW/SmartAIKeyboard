@@ -123,7 +123,7 @@ class CatalogInstalledTest {
         assertTrue(onPhone(registry, pick))
         assertFalse(onPhone(registry, other))
         val section = picksSection(app, listOf(pick), ModelImporter.phone(app), empty = false, installed = { onPhone(registry, it) }) { }
-        assertTrue(texts(section).contains(ON_PHONE))
+        assertTrue(texts(section).contains("On this phone"))
         assertFalse(texts(section).any { it == "Download" })
     }
 

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hebrew (values-iw): the settings pages of group B (#604) -->
+<resources>
+    <!-- דף הרטט (#604) -->
+    <string name="vibration_title">רטט</string>
+    <string name="vibration_note" formatted="false">0% מכבה את כל רטט המקלדת, כולל מקש הרווח והנקישות שלמטה. מקשים גדולים יותר רוטטים בעוצמה רבה יותר, כמו מתג אמיתי.</string>
+    <string name="vibration_release">לרטוט גם כשמרפים מהמקש</string>
+    <string name="vibration_try">הקישו על המקשים שלמטה כדי להרגיש.</string>
+    <string name="vibration_space_section">מקש הרווח</string>
+    <string name="vibration_space">רטט במקש הרווח</string>
+    <string name="vibration_space_own">עוצמה משלו למקש הרווח</string>
+    <string name="vibration_space_note" formatted="false">כבוי: מקש הרווח רוטט כמו המקשים שלמעלה. 0% משאיר את מקש הרווח שקט.</string>
+    <string name="vibration_ticks_section">נקישות</string>
+    <string name="vibration_tick_cursor">נקישה בהזזת הסמן</string>
+    <string name="vibration_tick_cursor_note">החזיקו את מקש הרווח והחליקו כדי להרגיש נקישה קלה על כל תו או שורה שהסמן עובר.</string>
+    <string name="vibration_tick_delete">נקישה במחיקה</string>
+    <string name="vibration_tick_delete_note">החזיקו את מקש המחיקה, או החליקו ממנו שמאלה כדי לבחור מילים למחיקה, או למעלה כדי לבחור משפטים. כש-Shift פעיל, המחיקה מוחקת קדימה.</string>
+
+    <!-- דף ההקלדה (#604) -->
+    <string name="typing_section">הקלדה</string>
+    <string name="typing_auto_caps">אות גדולה בתחילת משפטים</string>
+    <string name="typing_double_space">רווח כפול מקליד נקודה</string>
+    <string name="typing_space_cursor">החזקת רווח והחלקה מזיזות את הסמן</string>
+    <string name="typing_key_preview">אות מוגדלת בזמן הלחיצה</string>
+    <string name="typing_privacy_section">פרטיות</string>
+    <string name="typing_incognito_note">כשהמצב מופעל, שום דבר שאתם מקלידים לא נלמד, והעתקות חדשות לא נשמרות בהיסטוריית לוח ההעתקה. המתג זמין גם בכלי „אנונימי” בחלונית הכלים.</string>
+    <string name="typing_one_handed_section">מצב יד אחת</string>
+    <string name="typing_one_handed_note">מקשים צרים יותר בצד אחד של המסך, להקלדה באגודל אחד. הכפתורים לידם מעבירים את המקשים לצד השני או מחזירים אותם לרוחב מלא. זמין גם בחלונית הכלים.</string>
+    <string name="typing_toolbar_section">סרגל הכלים</string>
+    <string name="typing_group_tools">קיבוץ הכלים</string>
+    <string name="typing_group_tools_note">מופעל: בסרגל שמעל המקשים מוצג לחצן רשת; הקישו עליו כדי לראות את הכלים שלכם. בזמן ההקלדה ההצעות והרשת חולקות את הסרגל. כבוי: הכלים המוצמדים תמיד בסרגל.</string>
+    <string name="typing_clipboard_history">שמירת היסטוריית לוח העתקה</string>
+    <string name="typing_clipboard_note">טקסטים שהועתקו מוצגים בכלי לוח ההעתקה למשך הזמן שנבחר למעלה; פריטים מוצמדים נשארים עד שתסירו אותם. ההיסטוריה נשארת בטלפון ואינה נכללת בגיבויים. העתקות שסומנו כרגישות, כמו סיסמאות ממנהל סיסמאות, אף פעם לא נשמרות.</string>
+    <string name="typing_language_section">שפה</string>
+    <string name="typing_language_note">שדות פרטיים, כמו סיסמאות, לעולם לא נשמרים בזיכרון.</string>
+
+    <!-- דף התיקון האוטומטי וההצעות (#604) -->
+    <string name="typing_autocorrect_section">תיקון אוטומטי</string>
+    <string name="typing_autocorrect_note">כשאתם מסיימים מילה ברווח או בסימן פיסוק, המקלדת עשויה להחליף אותה במילה שככל הנראה התכוונתם אליה. לחצו מיד על מחיקה כדי להחזיר את מה שהקלדתם.</string>
+    <string name="autocorrect_off">כבוי</string>
+    <string name="autocorrect_off_desc">שום דבר לא מוחלף. ההצעות עדיין מוצגות מעל המקשים.</string>
+    <string name="autocorrect_gentle">עדין</string>
+    <string name="autocorrect_gentle_desc">מתקן רק שגיאות הקלדה ברורות, כמו אות שליד זו שהתכוונתם אליה.</string>
+    <string name="autocorrect_normal">רגיל</string>
+    <string name="autocorrect_normal_desc">מתקן שגיאות הקלדה נפוצות ואותיות חסרות או מוחלפות.</string>
+    <string name="autocorrect_strong">חזק</string>
+    <string name="autocorrect_strong_desc">מתקן גם מילים רחוקות מהמילה הנכונה, לפי המילים שסביבן. צפו ליותר החלפות.</string>
+    <string name="typing_suggestions_section">הצעות</string>
+    <string name="typing_personal">הצעות אישיות</string>
+    <string name="typing_personal_note">שימוש במה שנלמד מההקלדה שלכם: המילים והביטויים שבהם אתם משתמשים הכי הרבה ושגיאות ההקלדה הנפוצות שלכם. כבוי: רק המילון והמילים השמורות שלכם נחשבים.</string>
+    <string name="typing_emoji">הצעות אימוג׳י</string>
+    <string name="typing_emoji_note">מציג אימוג׳י למילה שאתם מקלידים, מימין להצעות. הקישו עליו לפני הרווח כדי להחליף את המילה, או אחרי הרווח כדי להוסיף אותו אחרי המילה.</string>
+
+    <!-- דף המילון והלמידה (#604) -->
+    <string name="dict_learning_section">למידה</string>
+    <string name="dict_learn_switch">ללמוד מההקלדה שלי</string>
+    <string name="dict_learn_note">המקלדת לומדת את המילים והביטויים שלכם, את שגיאות ההקלדה שלכם ואת המקום שבו האצבע פוגעת במקשים, כדי לתקן ולהציע טוב יותר עם הזמן. המידע נשאר בטלפון הזה ואינו נלמד אף פעם בשדות סיסמה או בשדות פרטיים.</string>
+    <string name="dict_saved_section">מילים שמורות</string>
+    <string name="dict_saved_note">מילים שהמקלדת למדה מכם. אפשר לראות מאיפה הגיעה כל מילה, לערוך או למחוק אותה, או להוסיף משלכם.</string>
+    <string name="dict_start_over">להתחיל מחדש</string>
+    <string name="dict_forget_button">לשכוח את כל מה שנלמד</string>
+    <string name="dict_forget_note">מוחק את המילים השמורות שלכם ואת כל מה שנלמד מההקלדה שלכם, בכל שפה, וגם את אפשרויות הלחיצה הארוכה שבהן אתם בוחרים הכי הרבה.</string>
+    <string name="dict_learned_none">אין עדיין מילים שנלמדו. הוסיפו משלכם.</string>
+    <string name="dict_forget_title">לשכוח את כל מה שנלמד?</string>
+    <string name="dict_forget_message">המילים השמורות שלכם וכל מה שנלמד מההקלדה שלכם יימחקו מהטלפון הזה. אי אפשר לבטל פעולה זו.</string>
+    <string name="dict_forget_yes">לשכוח</string>
+
+    <!-- דף המילים שנלמדו (#604) -->
+    <string name="learned_intro">המילים שהמקלדת למדה מכם, ומאיפה הגיעה כל אחת. הקישו על מילה כדי למחוק, לערוך או לשמור אותה. מילה שנשמרה לא תוסר לעולם בניקוי.</string>
+    <string name="learned_search_hint">חיפוש</string>
+    <string name="learned_sort_newest">חדשות</string>
+    <string name="learned_sort_most_used">הכי בשימוש</string>
+    <string name="learned_add_button">הוספת מילה</string>
+    <string name="learned_removed_section">הוסרו</string>
+    <string name="learned_removed_note">מילים שמחקתם או שניתם, ומילים שהוסרו בניקוי. הן לא יילמדו שוב מעצמן.</string>
+    <string name="learned_no_match">אף מילה שנלמדה לא מכילה „%1$s”.</string>
+    <string name="learned_none_in">אין עדיין מילים שנלמדו ב-%1$s.</string>
+    <string name="learned_showing">מוצגות %1$d מתוך %2$d. חפשו כדי למצוא את האחרות.</string>
+    <string name="learned_removed_none">לא הוסר דבר.</string>
+    <string name="learned_keep">לשמור</string>
+    <string name="learned_stop_keeping">להפסיק לשמור</string>
+    <string name="learned_edit">לערוך</string>
+    <string name="learned_delete">למחוק</string>
+    <string name="learned_deleted">נמחקה. אפשר לשחזר אותה תחת „הוסרו”.</string>
+    <string name="learned_edit_title">עריכת מילה</string>
+    <string name="learned_save">שמירה</string>
+    <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>
+    <string name="learned_add_title">הוספת מילה ל-%1$s</string>
+    <string name="learned_already">„%1$s” כבר נמצאת במילים שלכם.</string>
+    <plurals name="learned_uses">
+        <item quantity="one">שימוש אחד</item>
+        <item quantity="two">שני שימושים</item>
+        <item quantity="many">%d שימושים</item>
+        <item quantity="other">%d שימושים</item>
+    </plurals>
+    <string name="learned_added">נוספה %1$s</string>
+    <string name="learned_tag_kept">שמורה</string>
+    <string name="learned_row_desc">%1$s. %2$s. הקישו לפעולות.</string>
+    <string name="learned_changed_to">שונתה ל-%1$s</string>
+    <string name="learned_restore">שחזור</string>
+    <string name="learned_restore_desc">שחזור %1$s</string>
+</resources>

@@ -52,7 +52,7 @@ fun helpUsPage(host: SettingsHost): PageContent {
                 HelpSection.FEEDBACK -> addView(feedbackPart(host))
             }
         }
-        addView(ctx.button(ctx.getString(R.string.help_us_done), leave), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+        addView(ctx.button(ctx.getString(R.string.common_done), leave), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
             topMargin = ctx.dp(16)
         })
     }
