@@ -29,12 +29,14 @@ class BuiltInLanguagesTest {
         for (lang in listOf("en", "ru", "he")) {
             val source = BuiltInLanguages.source(assets, lang)
             assertSame(lang, LanguageRules.builtIn(lang), source.rules)
-            for (entry in listOf(LanguageEntry.WORDS, LanguageEntry.PHRASES, LanguageEntry.EMOJI)) {
+            for (entry in listOf(LanguageEntry.PHRASES, LanguageEntry.EMOJI)) {
                 val first = source.open(entry)?.use { it.readLine() }
-                val folder = if (entry == LanguageEntry.WORDS) "dict" else entry.name.lowercase()
-                val expected = File(TestData.assetsDir, "$folder/$lang.txt").bufferedReader(Charsets.UTF_8).use { it.readLine() }
+                val expected = File(TestData.assetsDir, "${entry.name.lowercase()}/$lang.txt").bufferedReader(Charsets.UTF_8).use { it.readLine() }
                 assertEquals("$lang $entry", expected, first)
             }
+            // The packaged assets carry the compiled word list only (#698): its text stays in the source.
+            assertNull("$lang WORDS", source.open(LanguageEntry.WORDS))
+            assertNull("$lang BIGRAMS", source.open(LanguageEntry.BIGRAMS))
         }
         assertNull(BuiltInLanguages.source(assets, "he").open(LanguageEntry.NAMES))
     }

@@ -338,8 +338,10 @@ class MappedLexiconTest {
             assertEquals(listOf("the", "cat"), read.words())
             assertTrue(unmapped.single(), unmapped.single().contains("no room for a copy"))
             assertEquals(listOf<String>(), unread)
-            // A mapped file is not in the heap.
-            assertFalse(LexiconFile.open(LexiconFile.map(lex), misspellings.words).inHeap)
+            // A mapped file, a direct buffer, is not in the heap (a direct buffer stands in for it here:
+            // Windows does not let a test write a file again while it is mapped).
+            val direct = ByteBuffer.allocateDirect(compiled.size).order(ByteOrder.LITTLE_ENDIAN).put(compiled).also { it.flip() }
+            assertFalse(LexiconFile.open(direct, misspellings.words).inHeap)
 
             for ((what, bytes) in listOf(
                 "damaged" to compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },

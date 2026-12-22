@@ -215,12 +215,12 @@ class CorrectorSwitchBackTest {
 
     /**
      * The spare let go counts only the heap its corrector takes (#687): Hebrew mapped is about 11 MB,
-     * not the 26 MB it took before its pairs were mapped. So Russian, built from its text, may keep
-     * English only with 102 MB free; at 101 MB English goes before Russian is built.
+     * not the 26 MB it took before its pairs were mapped. So Russian, its file read into the heap
+     * (#698), may keep English only with 74 MB free; at 73 MB English goes before Russian is built.
      */
     @Test
-    fun `a mapped spare let go counts only what it takes when the next language reads its text`() {
-        assertEquals(102 * MB, CorrectorRepository.need("ru", inHeap = true) - CorrectorRepository.size("he"))
+    fun `a mapped spare let go counts only what it takes when the next language is read into the heap`() {
+        assertEquals(74 * MB, CorrectorRepository.need("ru", inHeap = true) - CorrectorRepository.size("he"))
         val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "ru.lex.failed").writeText(stamp)
@@ -230,9 +230,9 @@ class CorrectorSwitchBackTest {
             load("he", own)
             load("en", own)
             assertEquals("en in use, he kept", listOf("en", "he"), own.kept())
-            free = 101 * MB
+            free = 73 * MB
             own.request("ru", keys("ru"))
-            assertEquals("Hebrew goes, and English too: Russian from its text needs more", emptyList<String>(), own.kept())
+            assertEquals("Hebrew goes, and English too: Russian in the heap needs more", emptyList<String>(), own.kept())
             own.awaitWorker()
         } finally {
             own.shutdown()

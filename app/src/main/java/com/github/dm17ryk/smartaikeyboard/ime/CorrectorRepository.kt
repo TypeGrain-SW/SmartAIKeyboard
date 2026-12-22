@@ -553,11 +553,14 @@ class CorrectorRepository(
         private val CORRECTOR_MB = mapOf("ru" to 13L, "en" to 12L, "he" to 12L)
 
         /**
-         * The same with the words read from the text, as a language whose compiled list cannot be used
-         * takes ([inHeap]): CorrectorFootprintTest's "whole corrector, text", measured 2026-12-22:
-         * ru 88.2, en 71.5, he 46.7; after #667 ru 87.7, en 71.1, he 45.8, rounded up.
+         * The same with the compiled file read whole into the heap, as a language takes whose copy
+         * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
+         * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
+         * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
+         * the APK no longer carries. A language pack read from its text takes more than these; packs
+         * are not measured yet.
          */
-        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 88L, "en" to 72L, "he" to 46L)
+        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -579,14 +582,14 @@ class CorrectorRepository(
         /**
          * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
          * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
-         * and its pairs mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not
-         * measured counts as the largest one.
+         * and its pairs mapped; ru 86, en 78, he 58 MB when its file is read into the heap ([inHeap]).
+         * A language not measured counts as the largest one.
          */
         fun need(lang: String, inHeap: Boolean = false): Long = size(lang, inHeap) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /**
          * The heap one corrector of [lang] takes, in bytes: [CORRECTOR_MB], or [CORRECTOR_IN_HEAP_MB] when
-         * it reads its [text]. One not measured counts as the largest.
+         * its file is read into the heap ([inHeap]). One not measured counts as the largest.
          */
         fun size(lang: String, inHeap: Boolean = false): Long {
             val table = if (inHeap) CORRECTOR_IN_HEAP_MB else CORRECTOR_MB
