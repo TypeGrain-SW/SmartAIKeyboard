@@ -325,11 +325,86 @@ class LogMaskTest {
     }
 
     @Test
-    fun `a text event ends an address, so the next field starts clean`() {
+    fun `a text event of a field that is left ends an address, so the next field starts clean`() {
+        for (why in listOf("finish", "sent")) {
+            val mask = LogMask()
+            mask.maskLine("""{"t":1,"e":"key","k":"@","mode":"ALPHA"}""")
+            mask.maskLine("""{"t":2,"e":"text","why":"$why","text":"ok"}""")
+            assertEquals(why, "h", JSONObject(mask.maskLine("""{"t":3,"e":"key","k":"h","mode":"ALPHA"}""")).getString("k"))
+        }
+    }
+
+    @Test
+    fun `a keyboard that is only hidden and shown again does not end the address`() {
         val mask = LogMask()
-        mask.maskLine("""{"t":1,"e":"key","k":"@","mode":"ALPHA"}""")
-        mask.maskLine("""{"t":2,"e":"text","text":"ok"}""")
-        assertEquals("h", JSONObject(mask.maskLine("""{"t":3,"e":"key","k":"h","mode":"ALPHA"}""")).getString("k"))
+        "anna@".forEach { mask.maskLine(keyLine(it.toString())) }
+        // onWindowHidden logs the field's text while the field stays open.
+        mask.maskLine("""{"t":2,"e":"text","why":"hidden","app":"org.example.chat","text":"anna@"}""")
+        val written = "example.com".map { JSONObject(mask.maskLine(keyLine(it.toString()))).getString("k") }
+        assertEquals(listOf("*", "*", "*", "*", "*", "*", "*", ".", "*", "*", "*"), written)
+        val suggest = JSONObject(mask.maskLine("""{"t":3,"e":"suggest","word":"example","shown":["example"],"lang":"en"}"""))
+        assertEquals(stars(7), suggest.getString("word"))
+    }
+
+    @Test
+    fun `keys already hidden by Never suggest words, with their class, keep the address going`() {
+        val mask = LogMask()
+        fun hidden(kc: String) = """{"t":1,"e":"key","k":"*","kc":"$kc","mode":"ALPHA","dx":0.5}"""
+        mask.maskLine(keyLine("@"))
+        mask.maskLine(hidden("letter"))
+        mask.maskLine(hidden("digit"))
+        val suggest = JSONObject(mask.maskLine("""{"t":3,"e":"suggest","word":"site","shown":["site","sites"],"lang":"en"}"""))
+        assertEquals(stars(4), suggest.getString("word"))
+        assertEquals(stars(4), suggest.getJSONArray("shown").getString(0))
+        // A space still ends it.
+        mask.maskLine(keyLine(" "))
+        assertEquals("site", JSONObject(mask.maskLine("""{"t":4,"e":"suggest","word":"site","lang":"en"}""")).getString("word"))
+    }
+
+    @Test
+    fun `an address that Never suggest words already made partly stars is still masked whole`() {
+        for (text in listOf("****@example.com", "anna@****.com", "anna@site.****", "**@**.**", "anna@example.****")) {
+            assertEquals("all of $text is stars", stars(text.length), LogMask.maskText(text))
+        }
+        assertEquals("write me at ${stars(16)} today", LogMask.maskText("write me at ****@example.com today"))
+        assertEquals("a lone star between words stays", "a * b", LogMask.maskText("a * b"))
+    }
+
+    @Test
+    fun `the key of a slow_key report is hidden like a key event and changes no state`() {
+        val mask = LogMask()
+        fun slow(k: String, kc: String? = null) =
+            """{"t":1,"e":"slow_key","k":"$k",${if (kc != null) "\"kc\":\"$kc\"," else ""}"ms":80,"wait":3}"""
+        // A digit anywhere.
+        assertEquals("*", JSONObject(mask.maskLine(slow("7"))).getString("k"))
+        assertEquals("digit", JSONObject(mask.maskLine(slow("7"))).getString("kc"))
+        // A letter outside an address stays; the @ of a slow report starts nothing.
+        assertEquals("a", JSONObject(mask.maskLine(slow("a"))).getString("k"))
+        mask.maskLine(slow("@"))
+        assertEquals("the @ of a slow report starts no address", "a", JSONObject(mask.maskLine(slow("a"))).getString("k"))
+        // Inside an address (from the key event) a letter is hidden, and the report does not end the address.
+        mask.maskLine(keyLine("@"))
+        assertEquals("*", JSONObject(mask.maskLine(slow("s"))).getString("k"))
+        assertEquals("a slow space does not end it", " ", JSONObject(mask.maskLine(slow(" "))).getString("k"))
+        assertEquals("*", JSONObject(mask.maskLine(keyLine("i"))).getString("k"))
+        // The numbers of the report stay.
+        assertEquals(80, JSONObject(mask.maskLine(slow("9"))).getInt("ms"))
+    }
+
+    @Test
+    fun `a letter or a digit outside the BMP is a key like any other`() {
+        val mask = LogMask()
+        val digit = "𝟎" // MATHEMATICAL DOUBLE-STRUCK DIGIT ZERO
+        val letter = "𝔸" // MATHEMATICAL DOUBLE-STRUCK CAPITAL A
+        val d = JSONObject(mask.maskLine(keyLine(digit)))
+        assertEquals("*", d.getString("k"))
+        assertEquals("digit", d.getString("kc"))
+        assertEquals("a letter outside an address is typed as before", letter, JSONObject(mask.maskLine(keyLine(letter))).getString("k"))
+        mask.maskLine(keyLine("@"))
+        val l = JSONObject(mask.maskLine(keyLine(letter)))
+        assertEquals("*", l.getString("k"))
+        assertEquals("letter", l.getString("kc"))
+        assertEquals("and the address goes on", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
     }
 
     @Test

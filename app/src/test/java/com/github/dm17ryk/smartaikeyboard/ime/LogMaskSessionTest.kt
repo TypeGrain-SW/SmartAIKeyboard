@@ -11,6 +11,9 @@ import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.LogMask
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
@@ -51,6 +54,7 @@ class LogMaskSessionTest {
 
     @After
     fun tearDown() {
+        DebugLog.hidden = BlockedWords.EMPTY
         if (::keyboard.isInitialized) {
             DebugLog.setEnabled(service, false)
             keyboard.close()
@@ -144,6 +148,103 @@ class LogMaskSessionTest {
         assertNoneOf(lines, "\"k\":\"5\"", "\"k\":\"3\"")
     }
 
+    // ------------------------------------------------------------------ whole addresses, every way of typing one (round 6)
+
+    /** How one run types an address; each combination is a test of its own below. */
+    private class Way(
+        val blocked: String? = null,       // a word on the Never suggest list
+        val hideKeyboard: Boolean = false, // the keyboard is hidden and shown again in the middle of the address
+        val symbolPage: Boolean = false,   // the @ comes from the symbol page
+        val slowKeys: Boolean = false,     // every key also reports itself as a slow key
+        val correctionOff: Boolean = false,
+    )
+
+    /**
+     * Types "mail anna@zorbex.qrnt 4827 ok hello " the way [way] says, and then looks in EVERY line that was
+     * written (the files the writer thread made, and the events kept for a crash report) for any part of the
+     * domain and any digit, in every text and every key of every event: no list of fields. What the local
+     * part is, the log does keep (the limit the policy states), so it is not looked for.
+     */
+    private fun typeAddress(way: Way) {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start { prefs -> if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF }
+        if (way.blocked != null) DebugLog.hidden = BlockedWords.of(listOf(way.blocked))
+        typeKeys("mail anna", way)
+        if (way.symbolPage) {
+            press(SpecialKey.MODE_NUM)
+            typeKeys("@", way)
+            press(SpecialKey.MODE_ALPHA)
+        } else {
+            typeKeys("@", way)
+        }
+        typeKeys("zor", way)
+        if (way.hideKeyboard) {
+            service.onWindowHidden()
+            pause()
+            service.onWindowShown()
+            pause()
+        }
+        typeKeys("bex.qrnt ", way)
+        typeKeys("4827", way)
+        typeKeys("𝟘 ok hello ", way) // a digit outside the BMP, then ordinary words
+        service.onFinishInputView(true)
+        pause()
+        val files = DebugLog.closeAndList()
+        val written = files.flatMap { it.readLines() }.filter { "\"e\":\"log_start\"" !in it }
+        val kept = DebugLog.recentEvents()
+        assertTrue("events were written", written.isNotEmpty())
+        assertTrue("events were kept for a crash report", kept.isNotEmpty())
+        for ((where, lines) in listOf("written" to written, "kept for a crash report" to kept)) {
+            for (line in lines) {
+                val json = JSONObject(line)
+                val texts = json.keys().asSequence().filter { it != "app" }.flatMap { strings(json.get(it)) + it }.toList()
+                texts.forEach { text ->
+                    assertFalse("a digit is left in $text of the $where line $line", DIGIT.containsMatchIn(text))
+                    assertFalse("the domain is left in $text of the $where line $line", listOf("zorbex", "qrnt").any { it in text.lowercase() })
+                }
+                assertFalse("a part of the domain is left in the $where line $line", listOf("@zor", "bex", "qrn").any { it in line.lowercase() })
+            }
+        }
+        assertTrue("the ordinary words stay readable", written.any { "hello" in it })
+    }
+
+    private fun typeKeys(text: String, way: Way) {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val key = String(Character.toChars(cp))
+            val event = if (key == " ") DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = key)
+            call("timedKey", event)
+            if (way.slowKeys) slowKey(event)
+            report()
+            pause()
+            i += Character.charCount(cp)
+        }
+    }
+
+    /** What [LlmKeyboardService.timedKey] logs for a key that took 50 ms or more. */
+    private fun slowKey(ev: DynamicKeyboardView.KeyEvent) {
+        val hide = LlmKeyboardService.hidesKey(ev)
+        val fields = SlowKeyReport.fields(
+            k = if (hide) LlmKeyboardService.HIDDEN_KEY else ev.text ?: ev.special?.name,
+            keyClass = if (hide) LlmKeyboardService.hiddenKeyClass(ev) else null,
+            ms = 60L, waitMs = null, timing = null, device = null,
+        )
+        DebugLog.event("slow_key", *fields.toTypedArray())
+    }
+
+    @Test fun `a whole address, plain`() = typeAddress(Way())
+    @Test fun `a whole address, one word on Never suggest`() = typeAddress(Way(blocked = "qqzz"))
+    @Test fun `a whole address, its local part on Never suggest`() = typeAddress(Way(blocked = "anna"))
+    @Test fun `a whole address, a part of its domain on Never suggest`() = typeAddress(Way(blocked = "zorbex"))
+    @Test fun `a whole address, the keyboard hidden and shown in the middle`() = typeAddress(Way(hideKeyboard = true))
+    @Test fun `a whole address, the keyboard hidden in the middle and Never suggest`() = typeAddress(Way(hideKeyboard = true, blocked = "qqzz"))
+    @Test fun `a whole address, the at sign from the symbol page, slow keys`() = typeAddress(Way(symbolPage = true, slowKeys = true))
+    @Test fun `a whole address, the symbol page, Never suggest and slow keys`() = typeAddress(Way(symbolPage = true, slowKeys = true, blocked = "qqzz"))
+    @Test fun `a whole address, correction off and slow keys`() = typeAddress(Way(correctionOff = true, slowKeys = true))
+    @Test fun `a whole address, every way at once`() =
+        typeAddress(Way(blocked = "anna", hideKeyboard = true, symbolPage = true, slowKeys = true, correctionOff = true))
+
     /** The lines Debug mode would write for [action] on a fresh field: the log's kept events, put through [LogMask] in order. */
     private fun session(action: () -> Unit): List<String> {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
@@ -173,11 +274,12 @@ class LogMaskSessionTest {
 
     // ------------------------------------------------------------------ the keyboard and the field
 
-    private fun start() {
+    private fun start(prefs: (TypingPrefs) -> Unit = {}) {
         applyScreen(Device.PHONE, Look.LIGHT)
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start("en")
         service = keyboard.service
+        prefs(TypingPrefs(service))
         field = EditText(keyboard.window).also {
             keyboard.window.addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
             it.setText("")

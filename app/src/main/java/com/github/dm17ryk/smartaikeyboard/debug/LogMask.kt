@@ -47,8 +47,13 @@ class LogMask {
 
     private fun maskNow(line: String): String {
         if (line.contains(START_EVENT)) return line
-        if (line.contains(TEXT_EVENT)) inAddress = false // a field closed: no address goes on in the next one
-        val isKey = line.contains(KEY_EVENT)
+        // A field left for good (its input finished, or its text sent): no address goes on in the next one. The
+        // snapshot of a keyboard that is only hidden (why "hidden") is no end: the user comes back to the same field.
+        if (line.contains(TEXT_EVENT) && FIELD_LEFT.any { line.contains(it) }) inAddress = false
+        // The key of a slow_key report is the same key as the key event before it: hidden the same way, but it
+        // tells the address state nothing new.
+        val tracksState = line.contains(KEY_EVENT)
+        val isKey = tracksState || line.contains(SLOW_KEY_EVENT)
         // A key is looked at only while an address is going on, when it is the `@` or a digit: most key presses cost a scan.
         val typesKey = isKey && keyOf(line).let { k -> inAddress || (k != null && (k in AT_SIGNS || isOneDigit(k))) }
         if (isKey && !typesKey) return line // the other fields of a key event are numbers and names
@@ -75,7 +80,7 @@ class LogMask {
             if (masked !== v) changed = true
             out.put(k, masked)
         }
-        if (typesKey) changed = keyAfterAt(out) || changed
+        if (typesKey) changed = keyAfterAt(out, tracksState) || changed
         return if (changed) out.toString() else line
     }
 
@@ -88,23 +93,26 @@ class LogMask {
      * `@` was already logged when the `@` came, so it stays, and so do the `@`, the dots, the offsets
      * and the times.
      */
-    private fun keyAfterAt(event: JSONObject): Boolean {
+    private fun keyAfterAt(event: JSONObject, tracksState: Boolean): Boolean {
         val k = event.optString(KEY, "")
         if (k in AT_SIGNS) {
-            inAddress = true
+            if (tracksState) inAddress = true
             return false
         }
-        val single = k.length == 1 || (k.length == 2 && k[0].isHighSurrogate())
-        val letter = single && k.any(Char::isLetter)
-        val digit = single && isNumeral(k.codePointAt(0))
+        // By code point: a letter or a digit outside the BMP is two chars.
+        val cp = if (k.isNotEmpty() && k.codePointCount(0, k.length) == 1) k.codePointAt(0) else -1
+        val letter = cp >= 0 && Character.isLetter(cp)
+        val digit = cp >= 0 && isNumeral(cp)
         if (digit || (inAddress && letter)) {
             event.put(KEY, HIDDEN_KEY)
             event.put(DumpScrubber.KEY_CLASS_FIELD, if (letter) "letter" else "digit")
             return true
         }
+        // Already a star, with the class of the key it was (Never suggest words, #45): a letter or digit of the address.
+        if (k == HIDDEN_KEY && event.optString(DumpScrubber.KEY_CLASS_FIELD, "") in HIDDEN_CLASSES) return false
         // A key that cannot be in an address ends it; those that only move or change the keyboard leave it (the usual way
         // to type one is the number page for the `@`, then back to the letters). A Delete may have removed the `@`: it stays on.
-        if (inAddress && k != "." && k != "-" && k != "_" && !leavesAddress(k)) inAddress = false
+        if (tracksState && inAddress && k != "." && k != "-" && k != "_" && !leavesAddress(k)) inAddress = false
         return false
     }
 
@@ -158,6 +166,11 @@ class LogMask {
         private const val START_EVENT = "\"e\":\"log_start\""
         private const val TEXT_EVENT = "\"e\":\"text\""
         private const val KEY_EVENT = "\"e\":\"key\""
+        private const val SLOW_KEY_EVENT = "\"e\":\"slow_key\""
+
+        /** The `why` of a text event that closes a field; "hidden" is a snapshot while the field stays open. */
+        private val FIELD_LEFT = listOf("finish", "sent").map { "\"why\":\"$it\"" }
+        private val HIDDEN_CLASSES = setOf("letter", "digit")
         private const val ADDRESS_WORD = "\"why\":\"address\""
         private const val WORD_EVENT = "\"e\":\"word\""
 
@@ -192,9 +205,11 @@ class LogMask {
 
         /**
          * An address, also while it is being typed: a part right before the `@` and, after it, what an
-         * address has so far (nothing yet, `exa`, `example.co`). A lone `@` or one after a space is not.
+         * address has so far (nothing yet, `exa`, `example.co`). A lone `@` or one after a space is not. A part
+         * that Never suggest words already made stars (`****@example.com`, `anna@****.com`, #45: it is applied
+         * before this mask) is a part of an address too; the rest of it must not stay readable.
          */
-        private val ADDRESS = Regex("[\\p{L}\\p{N}._%+'’-]+[@＠﹫][\\p{L}\\p{N}-]*(?:\\.[\\p{L}\\p{N}-]+)*")
+        private val ADDRESS = Regex("[\\p{L}\\p{N}._%+'’*-]+[@＠﹫][\\p{L}\\p{N}*-]*(?:\\.[\\p{L}\\p{N}*-]+)*")
 
         /** The key in a key event [line], read without parsing it; null when there is none. */
         private fun keyOf(line: String): String? {

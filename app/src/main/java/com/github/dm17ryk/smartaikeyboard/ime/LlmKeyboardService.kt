@@ -4157,14 +4157,14 @@ class LlmKeyboardService : InputMethodService() {
          * was typed, with those words as stars. Offsets and times stay; with no list, keys are logged as before.
          */
         fun hidesKey(ev: DynamicKeyboardView.KeyEvent, hidden: BlockedWords = DebugLog.hidden): Boolean =
-            !hidden.isEmpty && ev.text?.any(Char::isLetterOrDigit) == true
+            !hidden.isEmpty && ev.text?.codePoints()?.anyMatch { Character.isLetterOrDigit(it) } == true
 
         /**
          * The class of a key [hidesKey] hides, logged beside its star ([DumpScrubber.KEY_CLASS_FIELD]):
          * "letter" or "digit", so the anonymous stats still count it as what it is.
          */
         fun hiddenKeyClass(ev: DynamicKeyboardView.KeyEvent): String =
-            if (ev.text?.any(Char::isLetter) == true) "letter" else "digit"
+            if (ev.text?.codePoints()?.anyMatch { Character.isLetter(it) } == true) "letter" else "digit"
 
         /** How many characters [words] steps of [wordDeleteLength] delete from the end of [before]. */
         fun wordsDeleteLength(before: String, words: Int): Int = TextUnits.wordsBack(before, words)

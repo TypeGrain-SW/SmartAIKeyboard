@@ -124,12 +124,18 @@ object DebugLog {
     @Volatile var paused: Boolean = false
         set(value) {
             // An address typed while the log was paused or resumed must not go on in the next field ([LogMask.reset]).
-            if (field != value) writer.execute { mask.reset() }
+            if (field != value) resetMasks()
             field = value
         }
 
     /** A new field starts: what was going on in the last one ends in the log's masking, on the writer thread. */
     fun fieldStarted() {
+        resetMasks()
+    }
+
+    /** The writer's mask on its thread, in order after the events logged so far; the crash report's lines' mask at once. */
+    private fun resetMasks() {
+        synchronized(recentMask) { recentMask.reset() }
         writer.execute { mask.reset() }
     }
     /**
@@ -245,9 +251,14 @@ object DebugLog {
     private fun write(type: String, fields: List<Pair<String, Any?>>) {
         val at = level ?: return
         val line = line(type, fields)
-        if (debugMode) recent.add(line)
+        // The last events go into a crash report ([recentEvents]): masked like the written ones, by a mask of their own
+        // (it follows the same events in the same order, so it has the same state).
+        if (debugMode) recent.add(synchronized(recentMask) { recentMask.maskLine(line) })
         writer.execute { append(line, at) }
     }
+
+    /** [LogMask] for the lines of [recent], which are made on any thread: guarded by itself. */
+    private val recentMask = LogMask()
 
     /** Takes e-mail addresses, phone numbers and card-like digits out of Debug mode's lines (#662); touched only on the writer thread. */
     private val mask = LogMask()
