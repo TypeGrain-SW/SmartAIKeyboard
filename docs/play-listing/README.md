@@ -33,7 +33,7 @@
 2. **Key backup:** where the two copies are kept.
 3. **Rude jokes:** leave the 18+ sound pack out of the Play build, or declare its swear words in the content rating?
 4. **The microphone mark on the comma key:** hide it until voice input exists (#53)?
-5. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first, among them the item on Google Play's age signals, which the app does not read yet.
+5. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first.
 6. **Feedback messages:** how long they are kept in the private repository (the privacy policy must say it).
 7. **AI-generated content:** add an in-app way to report a bad AI result?
 8. **Feature graphic:** which variant.

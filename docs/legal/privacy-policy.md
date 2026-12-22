@@ -184,7 +184,6 @@ The switches that send data by themselves (**Send crash reports automatically**,
 - **When it asks:** once, before the first of these switches is turned on: a short question, "I am 16 or older" or "I am younger". No birth date is asked. Until you answer, the switches are disabled, with a note above them in Settings > Help & feedback and a button to answer. The first-run step for typing logs asks it too, when you tap **Turn on**.
 - **"I am younger":** the switches stay disabled, and any that were on are turned off, as their own switch would: logs not sent yet are deleted. You can change your answer any time in the same place.
 - **Switches already on before this check:** they stay as they were until you answer; Settings > Help & feedback asks the question the next time it opens. "I am younger" then turns them off.
-- **Google Play:** where Google Play tells apps that a user is under 16 (some laws require it), the switches are turned off and stay off, whatever was answered. `[RELEASE CONDITION: the app does not read Google Play's age signals yet (issue #451); keep this item only once it does, in the Play build.]`
 - **Your answer** is kept on your phone only, with the switches' consents: it is **never sent** and never written to a log. Like those consents, it is not in Android backup or in a backup file; moving to the new app on the same phone carries it along with the switches.
 
 ## What we do not do
