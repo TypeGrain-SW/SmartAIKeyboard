@@ -1,13 +1,19 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+enum class ClipPastes(val count: Int?) {
+    ONE(1), TWO(2), THREE(3), FIVE(5), NEVER(null),
+}
+
+enum class ClipTime(val ms: Long) {
+    SEC_30(30_000), MIN_1(60_000), MIN_5(300_000), MIN_15(900_000), HOUR_1(3_600_000),
+}
+
 /**
  * The last copied text, offered as a chip in the toolbar while nothing is being typed; one tap
  * pastes it. Pure logic, so it can be tested without Android: what the chip says, and how long a
  * copy stays on offer.
  */
 object ClipChip {
-    /** A copy is offered this long after it was made, then the chip goes away. */
-    const val FRESH_MS = 60L * 60 * 1000
     /** The chip shows at most this many characters of the copied text. */
     const val MAX_LABEL = 40
     /** Shown instead of text the copying app marked as sensitive (a password, a code). */
@@ -15,19 +21,46 @@ object ClipChip {
     /** Only this many characters of a copy are looked at, so a huge copy costs no time on the main thread. */
     const val SCAN_CHARS = 200
 
-    /** Whether a copy made at [copiedAt] is still offered at [now] (both in ms), for [windowMs]. */
-    fun isFresh(copiedAt: Long, now: Long, windowMs: Long = FRESH_MS): Boolean =
+    /** The newest copy only. A card can be pasted before the toolbar has room for the chip. */
+    data class Progress(
+        val key: String,
+        val firstShown: Long? = null,
+        val pastes: Int = 0,
+        // Unpinning restarts a text card's retention clock, without making a new copy.
+        val unpinnedAt: Long? = null,
+    ) {
+        fun matches(card: ClipItem): Boolean {
+            val copiedAt = key.substringBefore(':').toLongOrNull() ?: return false
+            if (card.image != null) return card.image.copiedAt == copiedAt
+            return card.at == (unpinnedAt ?: copiedAt) && key == ClipHistory.eventKey(copiedAt, card.text.length)
+        }
+
+        fun shown(now: Long) = if (firstShown == null) copy(firstShown = now) else this
+
+        fun pasted() = copy(pastes = pastes + 1)
+
+        /** History runs from the copy, the chip from first display. Zero ends the offer. */
+        fun remaining(
+            now: Long,
+            copiedAt: Long,
+            keepMs: Long?,
+            time: ClipTime = ClipTime.MIN_1,
+            limit: ClipPastes = ClipPastes.ONE,
+        ): Long {
+            if (limit.count != null && pastes >= limit.count) return 0
+            val start = firstShown ?: now
+            if (now < copiedAt || now < start) return 0
+            val history = keepMs?.let { it - (now - copiedAt) } ?: Long.MAX_VALUE
+            return minOf(history, time.ms - (now - start)).coerceAtLeast(0)
+        }
+    }
+
+    fun isFresh(copiedAt: Long, now: Long, windowMs: Long): Boolean =
         now >= copiedAt && now - copiedAt < windowMs
 
     /**
-     * How long a copy is offered. With the clipboard history on, never longer than the history keeps
-     * it ([keepMs]), so the chip never offers a copy the clipboard panel no longer shows.
-     */
-    fun window(historyOn: Boolean, keepMs: Long): Long = if (historyOn) minOf(FRESH_MS, keepMs) else FRESH_MS
-
-    /**
      * Whether the copy with [key] may be offered: not when the user deleted or cleared its card, or
-     * pasted it from the chip or its card ([dismissedKey], #405). A new copy ([copied]), even of the
+     * reached either limit ([dismissedKey], #405). A new copy ([copied]), even of the
      * same text, is offered again.
      */
     fun offered(key: String?, dismissedKey: String?, copied: Boolean): Boolean =
@@ -37,7 +70,7 @@ object ClipChip {
      * Whether a copy [length] characters long may be offered (#405): with the clipboard history on, not
      * one too long for the history to keep ([ClipHistory.MAX_CHARS]). The clipboard panel has no card
      * for it, so the chip would offer a copy the user cannot see or delete there. With the history off
-     * there is no panel to agree with, and pasting it hides the chip.
+     * there is no panel to agree with, and the chip has its own limits.
      */
     fun fits(historyOn: Boolean, length: Int): Boolean = !historyOn || length <= ClipHistory.MAX_CHARS
 
