@@ -173,6 +173,15 @@ class LauncherIconTest {
         assertEquals("Ocean's light side", listOf(IconVariant.COBALT), enabled())
         phone(night = true)
         assertEquals(listOf(IconVariant.SKY), enabled())
+        // The model's process has an old copy of the settings: it leaves the icon alone.
+        val own = running.ownsSettings
+        running.ownsSettings = { false }
+        try {
+            phone(night = false)
+            assertEquals("another process changed the icon", listOf(IconVariant.SKY), enabled())
+        } finally {
+            running.ownsSettings = own
+        }
     }
 
     @Test

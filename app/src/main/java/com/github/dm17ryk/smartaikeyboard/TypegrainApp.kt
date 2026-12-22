@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard
 
 import android.app.Application
 import android.content.res.Configuration
+import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
@@ -28,8 +29,15 @@ class TypegrainApp : Application() {
         FirstRunHelp.noteStart(this)
         // The launcher icon matches the saved settings, also after a restored backup or a settings reset (#183).
         night = isNight(resources.configuration)
-        LauncherIcon.sync(this, StylePrefs.load(this), night)
+        if (ownsSettings()) LauncherIcon.sync(this, StylePrefs.load(this), night)
     }
+
+    /**
+     * Whether this process may change the launcher icon (#183): only the keyboard and settings one. The
+     * model's `:llm` has its own copy of the settings, which goes out of date and would bring an old icon back.
+     */
+    @VisibleForTesting
+    internal var ownsSettings: () -> Boolean = { CrashCatcher.isMainProcess(this) }
 
     /** The phone's dark mode turned on or off: a theme that follows it shows another Enter color (#183). */
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -37,7 +45,7 @@ class TypegrainApp : Application() {
         val now = isNight(newConfig)
         if (now == night) return
         night = now
-        LauncherIcon.onSystemNight(this, now)
+        if (ownsSettings()) LauncherIcon.onSystemNight(this, now)
     }
 
     private fun isNight(config: Configuration) =
