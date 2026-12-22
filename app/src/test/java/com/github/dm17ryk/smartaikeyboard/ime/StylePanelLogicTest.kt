@@ -1,10 +1,19 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.llm.Style
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StylePanelLogicTest {
+
+    /** A report (#676) names the tool, and never an own instruction's words. */
+    @Test
+    fun reportNames() {
+        assertEquals("Fix & style (Pirate)", StylePanelLogic.reportName(Style.PIRATE, null))
+        assertEquals("Fix & style (Pirate, in German)", StylePanelLogic.reportName(Style.PIRATE, "German"))
+        assertEquals("Fix & style (Your own)", StylePanelLogic.reportName(null, null))
+    }
     @Test
     fun `same language comes first, then the keyboard's languages, each language once`() {
         val targets = StylePanelLogic.targets(listOf("Ru", "He", "En"))

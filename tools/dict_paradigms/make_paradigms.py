@@ -11,7 +11,8 @@ Usage (see README.md in this folder for the setup and the pinned versions):
 
   Without --write it only prints what it would add. Run it again on its own output and it gives the
   same file: the lines after the GENERATED_MARKER line are the generated ones and are dropped and made
-  again (the corpus lines all have CORPUS_MIN_COUNT or more, see assets/dict/NOTICE.txt). The keyboard
+  again (the corpus lines all have CORPUS_MIN_COUNT or more, see assets/dict/NOTICE.txt), up to the
+  brand names of tools/make_proper_nouns.py (OTHER_TOOLS_MARKER), which stay as they are. The keyboard
   knows the generated words like any other, but its letter model learns from the corpus words only
   (Lexicon.countedWords).
 
@@ -63,6 +64,10 @@ CORPUS_MIN_COUNT = 20
 # keyboard knows those words, but its letter model learns from the corpus words only.
 GENERATED_MARKER = '#generated'
 MARKER_NOTE = 'word forms added by tools/dict_paradigms (#246), not counted in the corpus'
+# The line after the forms that starts the brand names tools/make_proper_nouns.py adds (#678,
+# its WIKIDATA_MARKER). They are generated words too, but not this script's: it reads no form from
+# them and writes them back as they are, after its own.
+OTHER_TOOLS_MARKER = '#generated brand names'
 # Least count a form must be expected to have in the corpus to be added.
 MIN_EST = 10.0
 # Lowest count a generated form is given. The keyboard scores every generated form as the rarest
@@ -271,6 +276,8 @@ def read_dict(path):
     part = corpus
     with open(path, encoding='utf-8') as f:
         for line in f:
+            if line.startswith(OTHER_TOOLS_MARKER):
+                break  # another tool's words (kept_tail), no forms of this one
             if line.startswith(GENERATED_MARKER):
                 part = generated
                 continue
@@ -281,6 +288,14 @@ def read_dict(path):
                 sys.exit(f'{path}: "{word}" counts {count}, below the corpus cut, before {GENERATED_MARKER}')
             part[word] = int(count)
     return corpus, generated
+
+
+def kept_tail(path):
+    """The lines of [path] from its OTHER_TOOLS_MARKER line on: written back as they are, after the forms."""
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    start = next((i for i, l in enumerate(lines) if l.startswith(OTHER_TOOLS_MARKER)), len(lines))
+    return [l for l in lines[start:] if l]
 
 
 def read_pairs(path):
@@ -508,11 +523,15 @@ def main():
         with open(args.report, 'w', encoding='utf-8', newline='\n') as f:
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
     if args.write:
+        tail = kept_tail(path)
+        written = set(corpus) | set(added)
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.writelines(f'{w}\t{c}\n' for w, c in corpus.items())
             if ordered:
                 f.write(f'{GENERATED_MARKER} {MARKER_NOTE}\n')
             f.writelines(f'{w}\t{c}\n' for w, c in ordered)
+            # The brand names stay; one that is now a form of this script is listed once, as the form.
+            f.writelines(f'{l}\n' for l in tail if l.startswith('#') or l.split('\t', 1)[0] not in written)
     by_count = Counter(c for _, c in ordered)
     print(f'added {len(ordered)} forms; by count: {sorted(by_count.items())}')
 

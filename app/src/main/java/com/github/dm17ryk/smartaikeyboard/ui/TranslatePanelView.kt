@@ -39,6 +39,8 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     var onStop: () -> Unit = {}
     var onDownload: () -> Unit = {}
     var onWifiOnly: () -> Unit = {}
+    /** Report this result (#676): only for an answer of the AI model. */
+    var onReport: () -> Unit = {}
     /** A line of the open menu, by its index in the list given to [showMenu]. */
     var onMenuPick: (Int) -> Unit = {}
     var onMenuClose: () -> Unit = {}
@@ -157,6 +159,14 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
     }
+    private val resultArea = ResultArea(context, FrameLayout(context).apply {
+        addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(menu, FrameLayout.LayoutParams(MATCH, MATCH))
+    }, status).also { r ->
+        r.onReport = { onReport() }
+        r.feedback = { feedback(it) }
+    }
+    private var reportable = false
 
     private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val stop = barButton("Stop", "Stop translating") { onStop() }
@@ -176,11 +186,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             addView(to, LayoutParams(0, MATCH, 1f))
             addView(engine, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(ROW_DP)))
-        addView(FrameLayout(context).apply {
-            addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(menu, FrameLayout.LayoutParams(MATCH, MATCH))
-        }, LayoutParams(MATCH, 0, 1f))
-        addView(status, LayoutParams(MATCH, dp(STATUS_DP)))
+        addView(resultArea, LayoutParams(MATCH, 0, 1f))
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -277,6 +283,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         paintMenu(selected)
         menu.visibility = VISIBLE
         content.visibility = INVISIBLE
+        resultArea.setReportable(false) // it would lie over the list's last row
         from.open = tappedPicker === from
         to.open = tappedPicker === to
         (menuList.parent as? ScrollView)?.post {
@@ -300,11 +307,18 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     fun hideMenu() {
         menu.visibility = GONE
         content.visibility = VISIBLE
+        resultArea.setReportable(reportable)
         from.open = false
         to.open = false
     }
 
     val menuOpen get() = menu.visibility == VISIBLE
+
+    /** Whether the answer shown is an AI result that can be reported (#676); not while a list is open over it. */
+    fun setReportable(on: Boolean) {
+        reportable = on
+        resultArea.setReportable(on && !menuOpen)
+    }
 
     /** Which bar buttons work now; Stop shows only while a translation runs. */
     fun setActions(running: Boolean, canCopy: Boolean, canUse: Boolean) {
@@ -322,6 +336,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         answer.setTextColor(if (answerIsHint) hintColor else textColor)
         source.setTextColor(if (sourceIsHint) hintColor else textColor)
         status.setTextColor(hintColor)
+        resultArea.setTextColor(hintColor)
         menuTitle.setTextColor(hintColor)
         divider.setBackgroundColor(hintColor)
         divider.alpha = DIVIDER_ALPHA
@@ -390,7 +405,6 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
     private companion object {
         const val ROW_DP = PanelControl.TOUCH_DP
-        const val STATUS_DP = 20
         const val BAR_DP = 44
         const val MENU_ROW_DP = 44
         const val MENU_HEADER_DP = 40

@@ -45,6 +45,8 @@ class StylePanelView(context: Context) : LinearLayout(context) {
     var onRecent: (Int) -> Unit = {}
     /** A recent instruction's ✕ was tapped: delete it. */
     var onForgetRecent: (Int) -> Unit = {}
+    /** Report this result (#676). */
+    var onReport: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
@@ -80,6 +82,10 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(12), 0, dp(12), 0)
         gravity = Gravity.CENTER_VERTICAL
+    }
+    private val resultArea = ResultArea(context, answerScroll, status).also { r ->
+        r.onReport = { onReport() }
+        r.feedback = { feedback(it) }
     }
 
     /** The own instruction (#328): the one-line field, then the recent ones as chips. Shown for "Your own". */
@@ -139,8 +145,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
             for (b in listOf(undo, add, insert, action)) addView(b, LayoutParams(WRAP, MATCH))
         }
         content.addView(ownSection, LayoutParams(MATCH, WRAP))
-        content.addView(answerScroll, LayoutParams(MATCH, 0, 1f))
-        content.addView(status, LayoutParams(MATCH, dp(STATUS_DP)))
+        content.addView(resultArea, LayoutParams(MATCH, 0, 1f))
         content.addView(bar, LayoutParams(MATCH, dp(BAR_DP)))
         // An open menu takes everything under the buttons, so it shows as many lines as it can.
         addView(FrameLayout(context).apply {
@@ -260,6 +265,9 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         undo.visibility = if (canUndo) VISIBLE else GONE
     }
 
+    /** Whether the answer shown is an AI result that can be reported (#676). */
+    fun setReportable(on: Boolean) = resultArea.setReportable(on)
+
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         textColor = theme.stripText
@@ -268,6 +276,7 @@ class StylePanelView(context: Context) : LinearLayout(context) {
         accentText = theme.accent.legend
         answer.setTextColor(if (answerIsHint) hintColor else textColor)
         status.setTextColor(hintColor)
+        resultArea.setTextColor(hintColor)
         abc.applyTheme(theme, keys)
         for (b in listOf(undo, add, insert)) b.setTextColor(textColor)
         // The main action is the one filled button, so it is clear what to press.
@@ -317,7 +326,6 @@ class StylePanelView(context: Context) : LinearLayout(context) {
 
     private companion object {
         const val ROW_DP = PanelControl.TOUCH_DP
-        const val STATUS_DP = 20
         const val BAR_DP = 44
         const val ACTION_PADDING_DP = 18
         const val OWN_FIELD_DP = 44
