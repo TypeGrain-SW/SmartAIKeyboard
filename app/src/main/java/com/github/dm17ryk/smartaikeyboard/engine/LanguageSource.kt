@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.BufferedReader
 import java.io.InputStream
+import java.nio.ByteBuffer
 
 /** The files a language may have (#476); each is read in the format its loader takes. */
 enum class LanguageEntry {
@@ -51,15 +52,27 @@ interface LanguageSource {
      * @throws java.io.IOException when the file is there but cannot be mapped.
      */
     fun mapLexicon(): LexiconFile.Mapped? = null
+
+    /**
+     * The same compiled word list read whole into the heap ([LexiconFile.read], #698), for when it
+     * cannot be mapped (no room for a copy, a copy that failed); null when this language has none.
+     *
+     * @throws java.io.IOException when the file is there but cannot be read, or is no whole file.
+     */
+    fun readLexicon(): ByteBuffer? = null
 }
 
 /**
- * A language bundled with the app, read from its assets: assets/dict/<id>.txt and
- * assets/dict/<id>.bigrams.txt, and assets/<folder>/<id>.txt for the other files.
+ * A language bundled with the app, read from its assets: its compiled word list with its word pairs,
+ * assets/dict/<id>.lex (#644), and assets/<folder>/<id>.txt for the other files. The text of the word
+ * list and pairs, assets/dict/<id>.txt and <id>.bigrams.txt, is read where it is there: in the
+ * repository's assets folder (the tests), not in the APK (#698).
  * [list] gives the names in an assets folder (null or empty when there is none), [openAsset] opens
  * a file by its path in the assets; both come from the app's AssetManager, or from a folder in tests.
- * [mapAsset] maps the compiled word list, assets/dict/<id>.lex (#644; the app maps a copy of it,
- * BuiltInLanguages); null where nothing is mapped and the words are read from their text.
+ * [mapAsset] maps the compiled word list (the app maps a copy of it, BuiltInLanguages); null where
+ * nothing is mapped, and the file is read into the heap ([readLexicon]) or the words from their text.
+ * [assetLength] gives the length of an asset from its stream, just opened, so a damaged header
+ * cannot ask [LexiconFile.read] for more than the file holds; null where it is not known.
  */
 class AssetSource(
     override val id: String,
@@ -67,6 +80,7 @@ class AssetSource(
     private val openAsset: (path: String) -> InputStream,
     override val rules: LanguageRules = LanguageRules.builtIn(id),
     private val mapAsset: ((path: String) -> LexiconFile.Mapped)? = null,
+    private val assetLength: ((InputStream) -> Long)? = null,
 ) : LanguageSource {
 
     override fun open(entry: LanguageEntry): BufferedReader? {
@@ -83,10 +97,21 @@ class AssetSource(
 
     override fun mapLexicon(): LexiconFile.Mapped? {
         val map = mapAsset ?: return null
-        val name = "$id.${LexiconFile.EXTENSION}"
+        val name = lexiconName()
         if (name !in list(DICT_DIR).orEmpty()) return null
         return map("$DICT_DIR/$name")
     }
+
+    override fun readLexicon(): ByteBuffer? {
+        val name = lexiconName()
+        if (name !in list(DICT_DIR).orEmpty()) return null
+        return openAsset("$DICT_DIR/$name").use { asset ->
+            val length = assetLength?.invoke(asset)?.takeIf { it > 0 } ?: -1L
+            LexiconFile.read(asset.buffered(READ_BUFFER), length)
+        }
+    }
+
+    private fun lexiconName() = "$id.${LexiconFile.EXTENSION}"
 
     /** The assets folder and file name of [entry] for this language. */
     fun path(entry: LanguageEntry): Pair<String, String> = when (entry) {
@@ -102,10 +127,11 @@ class AssetSource(
     }
 
     private companion object {
-        /** Dictionaries and word pairs: assets/dict/<lang>.txt and <lang>.bigrams.txt. */
+        /** Dictionaries and word pairs: assets/dict/<lang>.lex, and their text in the repository, <lang>.txt and <lang>.bigrams.txt. */
         const val DICT_DIR = "dict"
 
         /** Neural models (#489): assets/nlm/<lang>.nlm, bundled in debug builds only for now. */
         const val NEURAL_DIR = "nlm"
+        const val READ_BUFFER = 1 shl 16
     }
 }
