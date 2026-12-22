@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The comma key. Long press: more punctuation; its corner shows a microphone, not a symbol. -->
+<!-- The comma key. Long press: more punctuation; its corner shows no symbol (a microphone, when DynamicKeyboardView.SHOW_VOICE_MARK is on, #692). -->
 <keyboard label="," name="Special Comma">
     <row>
         <key l="," lp=", ? ! ' &quot; : ; - / @ # 😊" hint="false"/>

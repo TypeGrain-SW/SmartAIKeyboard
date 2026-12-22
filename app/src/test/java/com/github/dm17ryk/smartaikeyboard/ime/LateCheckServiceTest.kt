@@ -144,7 +144,7 @@ class LateCheckServiceTest {
     /** The dictionary finishes loading: the repository has it, then tells the keyboard on the main thread. */
     private fun loaded() {
         loadedLang("en")
-        call("correctorLoaded", english, 5L)
+        call("correctorLoaded", "en", english, 5L)
         idle()
     }
 

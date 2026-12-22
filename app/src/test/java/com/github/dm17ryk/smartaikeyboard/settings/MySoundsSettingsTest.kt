@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
+import com.github.dm17ryk.smartaikeyboard.sound.MemorySource
 import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
@@ -31,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
+import com.github.dm17ryk.smartaikeyboard.sound.SoundSource
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -65,6 +67,7 @@ class MySoundsSettingsTest {
         FirstRunHelp.step(app).markShown()
         MySounds.reset()
         MySounds.worker = Executor { it.run() }
+        MySounds.reader = Executor { it.run() }
     }
 
     @After
@@ -94,6 +97,21 @@ class MySoundsSettingsTest {
         return Pcm(x, OwnSoundSignals.RATE)
     }
 
+    /** Picks a file holding [recording], and cuts all of it on the page that opens (#702). */
+    private fun importAndCut(activity: Activity) {
+        MySounds.importFile(activity, Uri.parse("content://test/taps.m4a")) { _, _ -> MemorySource(recording().samples, OwnSoundSignals.RATE) }
+        idle()
+        button(activity, R.string.part_auto).performClick()
+        idle()
+    }
+
+    /** A file that cannot be read, or that has no sound. */
+    private fun badFile(failure: () -> Int?) = object : SoundSource {
+        override fun rate(): Int? = failure()
+        override fun lengthHint(): Int = 0
+        override fun read(from: Int, onSamples: (FloatArray, Int) -> Boolean): Boolean = false
+    }
+
     private fun savedPack(name: String): SoundPack {
         root.mkdirs()
         val pieces = SoundDraft.of(recording()).pieces.map { it.samples to it.group }
@@ -120,8 +138,7 @@ class MySoundsSettingsTest {
     @Test
     fun `a sound file is cut into sounds, shown one by one, and saved as the sound the keys play`() {
         open(SettingsPage.MY_SOUNDS) { activity ->
-            MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
-            idle()
+            importAndCut(activity)
             val draft = checkNotNull(MySounds.draft)
             assertEquals(4, draft.pieces.size)
             assertTrue(draft.pieces.all { it.group == PieceGroup.LETTERS })
@@ -152,8 +169,7 @@ class MySoundsSettingsTest {
     @Test
     fun `the page opens again on the sounds just cut, after a turn of the phone or a way back`() {
         open(SettingsPage.MY_SOUNDS) { activity ->
-            MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
-            idle()
+            importAndCut(activity)
         }
         open(SettingsPage.MY_SOUNDS) { activity ->
             assertEquals(4, checkNotNull(MySounds.draft).pieces.size)
@@ -165,7 +181,7 @@ class MySoundsSettingsTest {
     @Test
     fun `a file that cannot be read, or no microphone, says so`() {
         open(SettingsPage.MY_SOUNDS) { activity ->
-            MySounds.importFile(activity, Uri.parse("content://test/broken"), decoder = { _, _, _ -> null })
+            MySounds.importFile(activity, Uri.parse("content://test/broken")) { _, _ -> badFile { null } }
             idle()
             assertNull(MySounds.draft)
             assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_file_failed) })
@@ -177,7 +193,7 @@ class MySoundsSettingsTest {
     @Test
     fun `a video without sound has its own message (#701)`() {
         open(SettingsPage.MY_SOUNDS) { activity ->
-            MySounds.importFile(activity, Uri.parse("content://test/silent.mp4"), decoder = { _, _, _ -> throw NoSoundTrackException() })
+            MySounds.importFile(activity, Uri.parse("content://test/silent.mp4")) { _, _ -> badFile { throw NoSoundTrackException() } }
             idle()
             assertNull(MySounds.draft)
             assertEquals(R.string.my_sounds_no_track, MySounds.message)
@@ -314,10 +330,13 @@ class MySoundsSettingsTest {
                 check(activity.getString(R.string.my_sounds_mic_failed))
                 MySounds.noMicrophone()
                 check(activity.getString(R.string.my_sounds_no_mic))
-                MySounds.importFile(activity, Uri.parse("content://test/broken"), decoder = { _, _, _ -> null })
+                MySounds.importFile(activity, Uri.parse("content://test/broken")) { _, _ -> badFile { null } }
                 check(activity.getString(R.string.my_sounds_file_failed), afterWork = true)
-                MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
-                check(activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4), afterWork = true)
+                MySounds.importFile(activity, Uri.parse("content://test/taps.m4a")) { _, _ -> MemorySource(recording().samples, OwnSoundSignals.RATE) }
+                idle()
+                announced()
+                button(activity, R.string.part_auto).performClick()
+                check(activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4))
                 val draft = checkNotNull(MySounds.draft)
                 MySounds.update(draft.withGroup(0, PieceGroup.SPACE).without(1).without(1).without(1))
                 MySounds.save(activity, "Pen")
@@ -337,8 +356,7 @@ class MySoundsSettingsTest {
             val page = views(activity).filterIsInstance<PageScrollView>().first()
             page.scrollTo(0, 10_000)
             assertTrue(page.scrollY > 0)
-            MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
-            idle()
+            importAndCut(activity)
             assertInView(activity, activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4), "small phone")
         }
     }

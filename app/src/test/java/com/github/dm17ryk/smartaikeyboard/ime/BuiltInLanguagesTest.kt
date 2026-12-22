@@ -29,12 +29,14 @@ class BuiltInLanguagesTest {
         for (lang in listOf("en", "ru", "he")) {
             val source = BuiltInLanguages.source(assets, lang)
             assertSame(lang, LanguageRules.builtIn(lang), source.rules)
-            for (entry in listOf(LanguageEntry.WORDS, LanguageEntry.PHRASES, LanguageEntry.EMOJI)) {
+            for (entry in listOf(LanguageEntry.PHRASES, LanguageEntry.EMOJI)) {
                 val first = source.open(entry)?.use { it.readLine() }
-                val folder = if (entry == LanguageEntry.WORDS) "dict" else entry.name.lowercase()
-                val expected = File(TestData.assetsDir, "$folder/$lang.txt").bufferedReader(Charsets.UTF_8).use { it.readLine() }
+                val expected = File(TestData.assetsDir, "${entry.name.lowercase()}/$lang.txt").bufferedReader(Charsets.UTF_8).use { it.readLine() }
                 assertEquals("$lang $entry", expected, first)
             }
+            // The packaged assets carry the compiled word list only (#698): its text stays in the source.
+            assertNull("$lang WORDS", source.open(LanguageEntry.WORDS))
+            assertNull("$lang BIGRAMS", source.open(LanguageEntry.BIGRAMS))
         }
         assertNull(BuiltInLanguages.source(assets, "he").open(LanguageEntry.NAMES))
     }
@@ -55,10 +57,11 @@ class BuiltInLanguagesTest {
             assertEquals(lang, TestData.lexicon(lang).size, lexicon.size)
             assertTrue(lang, File(dir, "$lang.lex").isFile)
         }
-        // Without a folder for the copies, the words come from the text.
+        // Without a folder for the copies, the compiled file is read into the heap (#698): the same words.
         val reasons = ArrayList<String>()
-        val text = Languages.lexicon(BuiltInLanguages.source(assets, "en"), TestData.misspellings("en")) { r, _ -> reasons += r }!!
-        assertFalse(text.isMapped)
+        val read = Languages.lexicon(BuiltInLanguages.source(assets, "en"), TestData.misspellings("en")) { r, _ -> reasons += r }!!
+        assertTrue(read.inHeap)
+        assertEquals(TestData.lexicon("en").words(), read.words())
         assertEquals(1, reasons.size)
     }
 
