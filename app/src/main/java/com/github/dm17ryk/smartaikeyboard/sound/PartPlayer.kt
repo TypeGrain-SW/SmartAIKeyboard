@@ -18,6 +18,15 @@ import kotlin.math.roundToInt
  * Louder by the gain given, for a faint recording. Called on the main thread; one plays at a time.
  */
 object PartPlayer {
+    /** How a playing ended by itself. */
+    enum class End {
+        PLAYED,
+        /** The sound cannot be read any more. */
+        UNREADABLE,
+        /** The phone does not play it now: a call is going on, or its sound is taken. */
+        BUSY,
+    }
+
     private class Run(val parts: List<Cut>, val track: AudioTrack, val audio: AudioManager) {
         @Volatile var stopped = false
         @Volatile var written = 0
@@ -33,15 +42,15 @@ object PartPlayer {
     val playing: Boolean get() = run != null
 
     /**
-     * Plays [parts] of [source] ([rate] samples a second). [onEnd] is called when they are played to their end (true), or
-     * when the sound cannot be read or played (false); not when stopped.
+     * Plays [parts] of [source] ([rate] samples a second). [onEnd] is told how it ended, later and on the main thread;
+     * not when it was stopped.
      */
-    fun play(ctx: Context, source: SoundSource, rate: Int, parts: List<Cut>, gain: Float = 1f, onEnd: (Boolean) -> Unit) {
+    fun play(ctx: Context, source: SoundSource, rate: Int, parts: List<Cut>, gain: Float = 1f, onEnd: (End) -> Unit) {
         stop()
         if (parts.isEmpty()) return
         val track = track(rate)
         if (track == null) {
-            main.post { onEnd(false) }
+            main.post { onEnd(End.BUSY) }
             return
         }
         val r = Run(parts, track, ctx.applicationContext.getSystemService(AudioManager::class.java))
@@ -49,6 +58,7 @@ object PartPlayer {
         val given = r.audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         if (given == AudioManager.AUDIOFOCUS_REQUEST_FAILED) { // a call is going on
             track.release()
+            main.post { onEnd(End.BUSY) }
             return
         }
         run = r
@@ -76,11 +86,23 @@ object PartPlayer {
         return r.parts.last().end
     }
 
+    /** Stops at once. Ask for the [position] before: what is written but not heard yet is thrown away. */
     fun stop() {
         val r = run ?: return
         r.stopped = true
         run = null
+        silence(r)
         leaveFocus(r)
+    }
+
+    /** Some seconds are written ahead: they are not to sound on. It also frees the thread when it waits to write more. */
+    private fun silence(r: Run) {
+        try {
+            r.track.pause()
+            r.track.flush()
+        } catch (e: IllegalStateException) {
+            // not playing
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -88,38 +110,33 @@ object PartPlayer {
         r.audio.abandonAudioFocus(focus)
     }
 
-    private fun loop(source: SoundSource, rate: Int, r: Run, gain: Float, onEnd: (Boolean) -> Unit) {
-        var ok = false
+    private fun loop(source: SoundSource, rate: Int, r: Run, gain: Float, onEnd: (End) -> Unit) {
+        var end = End.UNREADABLE
         try {
             r.track.play()
-            ok = write(source, rate, r, gain)
+            end = write(source, rate, r, gain)
             gaps = r.track.underrunCount
             playOut(rate, r)
         } catch (e: NoSoundTrackException) {
-            ok = false // the file changed since it was opened
+            end = End.UNREADABLE // the file changed since it was opened
         } catch (e: RuntimeException) {
             Log.w(TAG, "playing stopped", e)
-            ok = false
+            end = End.BUSY
         } finally {
-            try {
-                r.track.pause()
-                r.track.flush()
-            } catch (e: IllegalStateException) {
-                // not playing
-            }
+            silence(r)
             main.post {
                 r.track.release()
                 if (run === r) {
                     run = null
                     leaveFocus(r)
-                    onEnd(ok)
+                    onEnd(end)
                 }
             }
         }
     }
 
-    /** Writes the parts to the track as it takes them; false when the sound cannot be read or played. */
-    private fun write(source: SoundSource, rate: Int, r: Run, gain: Float): Boolean {
+    /** Writes the parts to the track as it takes them. */
+    private fun write(source: SoundSource, rate: Int, r: Run, gain: Float): End {
         var pcm = ShortArray(0)
         var taken = true
         val read = source.readParts(r.parts) { x, n ->
@@ -135,7 +152,11 @@ object PartPlayer {
             r.written += at
             taken && !r.stopped
         }
-        return read && taken
+        return when {
+            !taken -> End.BUSY
+            !read -> End.UNREADABLE
+            else -> End.PLAYED
+        }
     }
 
     /**
@@ -184,7 +205,7 @@ object PartPlayer {
     }
 
     private const val TAG = "PartPlayer"
-    /** Going on after a minute cut out of a long video took 1.2 s on the emulator: this leaves room for a phone three times slower. */
+    /** Going on after a minute cut out of a long video took up to 2 s on the emulator, out of an mp3 0.4 s: room for a slower phone. */
     private const val AHEAD_S = 4
     private const val END_WAIT_MS = 500L
     private const val WAIT_MS = 20L

@@ -865,6 +865,7 @@
     <string name="part_reading">still being read</string>
     <string name="part_broken">readable only up to %1$s</string>
     <string name="part_unreadable">can no longer be read</string>
+    <string name="part_busy">can\'t play now: the phone\'s sound is in use</string>
     <string name="part_nothing">Everything between the edges is removed: nothing is left to use.</string>
     <string name="part_play">Play</string>
     <string name="part_pause">Pause</string>

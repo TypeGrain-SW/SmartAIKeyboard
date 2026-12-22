@@ -93,6 +93,8 @@ private class SoundCutScreen(
     private val main = Handler(Looper.getMainLooper())
     private val colors = tools.colors
 
+    /** The phone would not play the last time: that is said until something else is played. */
+    private var refused = false
     private val found = ctx.note("")
     private val even = ctx.outlinedButton(R.string.my_sounds_even_cut) { change(cuts.draft.cutEvenly(), 0) }
     private val wave = BandsView(ctx, cuts, colors, this)
@@ -314,7 +316,8 @@ private class SoundCutScreen(
 
     private fun stop() {
         PiecePlayer.stop()
-        if (!PartPlayer.playing) return
+        // The marker stays where the sound stops: there a sound can be split.
+        cuts.marker = PartPlayer.position() ?: return
         PartPlayer.stop()
         main.removeCallbacks(follow)
     }
@@ -328,8 +331,10 @@ private class SoundCutScreen(
         }
         stop()
         val e = cuts.edges ?: Cut(0, cuts.audio.size)
+        refused = false
         val from = cuts.marker.takeIf { it >= e.start && it < e.end - cuts.draft.minLength } ?: e.start
-        PartPlayer.play(ctx, cuts.source, cuts.rate, listOf(Cut(from, e.end)), cuts.gain) {
+        PartPlayer.play(ctx, cuts.source, cuts.rate, listOf(Cut(from, e.end)), cuts.gain) { end ->
+            refused = end == PartPlayer.End.BUSY
             cuts.marker = e.start
             update()
         }
@@ -370,6 +375,7 @@ private class SoundCutScreen(
         val text = when {
             busy -> ctx.getString(R.string.my_sounds_working)
             MySounds.message != 0 -> ctx.getString(MySounds.message, MySounds.messageArg)
+            refused -> ctx.getString(R.string.part_busy)
             else -> ""
         }
         // Its line is always there: coming up and changing at once, it would be read twice.

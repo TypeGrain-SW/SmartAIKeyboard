@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
@@ -239,6 +240,22 @@ class SoundPartPageTest {
         assertEquals("read to draw it and to play it", 2, asked)
         assertTrue(says(activity, activity.getString(R.string.part_unreadable)))
         assertNotNull("can be tried again", described(activity, activity.getString(R.string.part_play)))
+    }
+
+    @Test
+    fun `during a call nothing is played, and the page says so`() = open { activity ->
+        pick(activity, taps())
+        shadowOf(app.getSystemService(AudioManager::class.java)).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        described(activity, activity.getString(R.string.part_play)).performClick()
+        idle()
+        assertTrue(says(activity, activity.getString(R.string.part_busy)))
+        assertNotNull("not playing", described(activity, activity.getString(R.string.part_play)))
+    }
+
+    @Test
+    fun `access left over from a stopped process is given back as My sounds opens`() {
+        app.contentResolver.takePersistableUriPermission(Uri.parse("content://test/left_over.mp3"), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        open { assertTrue(app.contentResolver.persistedUriPermissions.isEmpty()) }
     }
 
     @Test
