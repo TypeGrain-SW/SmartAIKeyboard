@@ -6,6 +6,8 @@ import android.view.View
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
+import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
+import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
@@ -217,15 +219,49 @@ private fun LinearLayout.addClipboard(ctx: Context) {
         prefs.clipboardKeep = keeps[i] // the keyboard reschedules its expiry when it sees this change
         ClipStore.prune(ctx, System.currentTimeMillis(), keeps[i].ms) // copies already past the new time go now
     }.apply { visibility = if (prefs.clipboardHistory) View.VISIBLE else View.GONE }
+    val availability = ctx.note(if (prefs.clipboardHistory) R.string.clip_chip_history else R.string.clip_chip_no_history)
     addView(ctx.section(R.string.tool_clipboard))
     addView(ctx.switch(R.string.typing_clipboard_history, prefs.clipboardHistory) { on ->
+        availability.setText(if (on) R.string.clip_chip_history else R.string.clip_chip_no_history)
         prefs.clipboardHistory = on
         keepRow.visibility = if (on) View.VISIBLE else View.GONE
-        if (!on) ClipStore.forget(ctx) // turning it off erases what was kept, pinned items too
+        if (!on) ClipStore.forgetHistory(ctx) // turning it off erases what was kept, pinned items too
     })
     addView(keepRow)
     addView(ctx.note(R.string.typing_clipboard_note))
+    addClipChip(ctx, prefs, availability)
 }
+
+private fun LinearLayout.addClipChip(ctx: Context, prefs: TypingPrefs, availability: View) {
+    val limits = ctx.column {
+        visibility = if (prefs.clipChip) View.VISIBLE else View.GONE
+        addView(ctx.subheading(R.string.clip_chip_pastes))
+        val pastes = ClipPastes.entries
+        addView(ctx.clipChoices(pastes.map { it.label(ctx) }, pastes.indexOf(prefs.clipPastes)) {
+            prefs.clipPastes = pastes[it]
+        })
+        addView(ctx.subheading(R.string.clip_chip_time))
+        val times = ClipTime.entries
+        addView(ctx.clipChoices(times.map { it.label(ctx) }, times.indexOf(prefs.clipTime)) {
+            prefs.clipTime = times[it]
+        })
+        addView(ctx.note(R.string.clip_chip_note))
+        addView(availability)
+    }
+    addView(ctx.switch(R.string.clip_chip_switch, prefs.clipChip) { on ->
+        prefs.clipChip = on
+        limits.visibility = if (on) View.VISIBLE else View.GONE
+    })
+    addView(limits)
+}
+
+/** Five choices fit side by side with less horizontal padding than a three-way row. */
+private fun Context.clipChoices(labels: List<String>, selected: Int, pick: (Int) -> Unit) =
+    choiceRow(labels, selected, pick).apply {
+        for (i in 0 until childCount) getChildAt(i).apply {
+            setPadding(dp(2), paddingTop, dp(2), paddingBottom)
+        }
+    }
 
 /** Which language the keyboard opens in (#147): each app's own, the last used, or always one. */
 private fun LinearLayout.addStartLanguage(ctx: Context) {

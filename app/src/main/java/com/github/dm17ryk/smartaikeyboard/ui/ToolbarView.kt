@@ -51,6 +51,23 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     /** A pinned tool was tapped. */
     var onTool: (Tool) -> Unit = {}
     var onHide: () -> Unit = {}
+    /** The copy can be on screen only while the toolbar has its slot and the window is visible. */
+    var onClipSlotChanged: () -> Unit = {}
+    var clipSlotVisible = false
+        private set
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        updateClipSlot(isVisible)
+    }
+
+    private fun updateClipSlot(visible: Boolean = isShown) {
+        val next = visible && clip.parent === this
+        if (next == clipSlotVisible) return
+        clipSlotVisible = next
+        onClipSlotChanged()
+    }
+
     /** The clipboard chip was tapped: paste the last copied text. */
     var onPasteClip: () -> Unit = {}
     var onPastePicture: () -> Unit = {}
@@ -396,6 +413,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         if (visible != (picture.visibility == VISIBLE)) {
             picture.visibility = if (visible) VISIBLE else GONE
             relayout()
+        } else {
+            updateClipSlot()
         }
     }
 
@@ -424,6 +443,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         removeAllViews()
         if (copyAction != null) {
             addView(copyPicture, flexParams())
+            updateClipSlot()
             refresh()
             return
         }
@@ -450,6 +470,7 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         // Outside the state's items: the same place in every state, the bar's far end (#367).
         addButton(undo)
         if (separateRedo) addButton(redo)
+        updateClipSlot()
         grid.contentDescription = if (state.gridOpensPanel) "All tools" else SHOW_TOOLS
         refresh()
     }

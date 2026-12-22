@@ -25,6 +25,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `clip_paste`, `clip_history_paste` | RESET | text pasted where the word was being typed |
  * | `image_clip` | IGNORED | copied picture dimensions and size, no edit |
  * | `nlm_pick`, `nlm_recheck` | RESET | a neural prediction tapped between words, or a re-check offer that changed a word of the sentence just finished (#489, #495): words put in or replaced between keys, not a word being typed |
+ * | `clip_chip_settings` | IGNORED | when the newest copy leaves the bar above the keys was changed in Settings (#706): the text is not touched |
  * | `cursor_pick` | RESET | a candidate tapped for a word the cursor was put in (#385): a finished word replaced between keys, not a word being typed |
  * | `emoji`, `phrase` | RESET | the word being typed replaced by an emoji or finished as a phrase: not a spelling fix |
  * | `emoji_code` | RESET | an emoji tapped for the code being typed (":rose"): the code, colon included, becomes the emoji; codes are never corrected, so it is not a spelling fix |
@@ -105,7 +106,7 @@ internal object SlipEvents {
             "style_own", "log_upload", "update_check", "update_install",
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
-            "name_lowered", "image_clip", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
+            "name_lowered", "image_clip", "clip_chip_settings", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
             "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }
     }

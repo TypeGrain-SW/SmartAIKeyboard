@@ -8,6 +8,8 @@ import com.github.dm17ryk.smartaikeyboard.ime.AutoSpace
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
+import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
+import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 
@@ -137,6 +139,22 @@ class TypingPrefs(context: Context) {
         get() = prefs.getString(KEY_FIXED_LANGUAGE, null)
         set(v) = prefs.edit().putString(KEY_FIXED_LANGUAGE, v).apply()
 
+    var clipChip: Boolean
+        get() = prefs.getBoolean(KEY_CLIP_CHIP, true)
+        set(value) = prefs.edit().putBoolean(KEY_CLIP_CHIP, value).apply()
+
+    var clipPastes: ClipPastes
+        get() = prefs.getString(KEY_CLIP_PASTES, null).let { name ->
+            ClipPastes.entries.firstOrNull { it.name == name } ?: ClipPastes.ONE
+        }
+        set(value) = prefs.edit().putString(KEY_CLIP_PASTES, value.name).apply()
+
+    var clipTime: ClipTime
+        get() = prefs.getString(KEY_CLIP_TIME, null).let { name ->
+            ClipTime.entries.firstOrNull { it.name == name } ?: ClipTime.MIN_1
+        }
+        set(value) = prefs.edit().putString(KEY_CLIP_TIME, value.name).apply()
+
     /** Keep a history of copied texts for the clipboard panel (#22). */
     var clipboardHistory: Boolean
         get() = prefs.getBoolean(KEY_CLIPBOARD, true)
@@ -233,6 +251,9 @@ class TypingPrefs(context: Context) {
         const val KEY_FIXED_LANGUAGE = "fixed_language"
         const val KEY_ONE_HANDED = "one_handed"
         const val KEY_ONE_HANDED_SIDE = "one_handed_side"
+        const val KEY_CLIP_CHIP = "clip_chip"
+        const val KEY_CLIP_PASTES = "clip_pastes"
+        const val KEY_CLIP_TIME = "clip_time"
         const val KEY_CLIPBOARD = "clipboard_history"
         const val KEY_CLIPBOARD_KEEP = "clipboard_keep"
         const val KEY_GROUP_TOOLS = "group_tools"
