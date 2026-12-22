@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -52,6 +53,7 @@ class PlayBuildTest {
         // A build with the crash relay, as the Play release is; this address never resolves.
         CrashRelay.urlForTests = "https://crash-relay.invalid/v1/crash"
         FirstRunHelp.step(app).markShown()
+        AgeGate.answer(app, oldEnough = true) // the age question (#451) has its own tests
     }
 
     @After
@@ -157,16 +159,16 @@ class PlayBuildTest {
     @Test
     fun `the home page has no Debug row`() {
         val texts = shown(null)
-        assertTrue("the home page did not open: $texts", SettingsPage.ABOUT.title in texts)
-        assertFalse(SettingsPage.DEBUG.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertTrue("the home page did not open: $texts", app.getString(SettingsPage.ABOUT.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
     }
 
     @Test
     fun `a link to the Debug page opens the home page`() {
         val texts = shown(SettingsPage.DEBUG.name)
-        assertTrue(SettingsPage.ABOUT.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertTrue(app.getString(SettingsPage.ABOUT.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
     }
 
     @Test
@@ -181,8 +183,8 @@ class PlayBuildTest {
     fun `Help has no Debug row, and its crash card offers the typing logs`() {
         val texts = shown(SettingsPage.HELP.name)
         assertTrue("Help did not open: $texts", "FEEDBACK" in texts)
-        assertFalse(SettingsPage.DEBUG.title in texts)
-        assertFalse(SettingsPage.DEBUG.description in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.titleRes) in texts)
+        assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
         assertTrue(app.getString(R.string.logs_stats_switch) in texts)
         assertTrue(app.getString(R.string.logs_words_switch) in texts)
     }

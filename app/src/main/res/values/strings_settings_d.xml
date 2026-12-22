@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings text moved out of code (#604), group D: About, What's new and the test guide -->
+    <string name="about_tagline">A keyboard that corrects and learns on the phone. English, Russian and Hebrew come first; more languages are on the way.</string>
+    <string name="about_licenses_section">Licenses</string>
+    <string name="about_licenses_text">Typegrain\'s source code is public under the PolyForm Noncommercial License 1.0.0: it is free for noncommercial use, such as personal study, research and hobby projects, or by charities, schools and public institutions. Commercial use needs a separate license from the author. Earlier versions published under the Apache License 2.0 stay under it. The name and logo are not covered by the code license. The data and libraries it is built with keep their own licenses: see Open source below.\n\nTranslation and language detection: Google ML Kit, under the ML Kit Terms of Service (developers.google.com/ml-kit/terms). THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\nSource code, the full notices and how to ask for a commercial license: github.com/TypeGrain-SW/SmartAIKeyboard\n\nLicense text: polyformproject.org/licenses/noncommercial/1.0.0\nRequired Notice: Copyright dm17ryk (https://github.com/dm17ryk)</string>
+
+    <!-- About's build info (#604) -->
+    <string name="about_version">Version %1$s (build %2$d)</string>
+    <string name="about_built_ci">Built %1$s, on CI</string>
+    <string name="about_built_local">Built %1$s, locally on a PC</string>
+    <string name="about_commit">Commit %1$s on %2$s</string>
+    <string name="about_commit_dirty">Commit %1$s on %2$s, with uncommitted changes</string>
+    <string name="about_installed">Installed %1$s</string>
+    <string name="about_installed_updated">Installed %1$s, updated %2$s</string>
+    <string name="about_installed_from">Installed from %1$s</string>
+    <string name="about_install_unknown">unknown</string>
+    <string name="about_whats_new_desc">%1$d changes, %2$d new with this update</string>
+    <string name="about_test_guide_all_tried">Everything here was tried</string>
+    <string name="about_test_guide_count">%1$d to test, untried first</string>
+    <string name="about_to_test_prefix">🧪 %1$d to test · %2$s</string>
+
+    <!-- What's new (#604) -->
+    <string name="about_whats_new_intro">Every change in this build, newest first. New: it came with the update installed %1$s.</string>
+    <string name="about_whats_new_empty">This build has no change notes.</string>
+    <string name="about_new_mark">🆕 New with this update</string>
+
+    <!-- The test guide (#604) -->
+    <string name="about_guide_intro">A change counts as tried when the keyboard sees its feature used after the build with it came to this phone. It counts feature names only, never what you type, and nothing in password or private fields. Changes with nothing to count: switch on Done once you have tested them.</string>
+    <string name="about_guide_to_test">To test (%1$d)</string>
+    <string name="about_guide_tried_section">Tried (%1$d)</string>
+    <string name="about_guide_all_tried">Everything in this build was tried.</string>
+    <string name="about_guide_merged">merged %1$s</string>
+    <string name="about_guide_test">Test</string>
+    <string name="about_guide_watch">Watch for</string>
+    <string name="about_guide_nothing_to_count">Nothing to count: switch on Done once tested.</string>
+    <string name="about_guide_counts_on">Counts as tried on: %1$s</string>
+    <string name="about_status_tried">✅ Tried %1$d×</string>
+    <string name="about_status_tried_last">✅ Tried %1$d× · last %2$s</string>
+    <string name="about_status_done_after_tries">marked done</string>
+    <string name="about_status_done">✅ Marked done</string>
+    <string name="about_status_tested_on">✅ Tested on %1$s, before this guide</string>
+    <string name="about_status_overdue">⏰ Not tried yet: it came %1$s</string>
+    <string name="about_status_untried">Not tried yet</string>
+    <string name="about_ago_today">today</string>
+    <string name="about_ago_yesterday">yesterday</string>
+    <plurals name="about_ago_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+
+    <!-- The crash card and the crash report setting (#604) -->
+    <string name="crash_card_title">%1$s stopped unexpectedly</string>
+    <string name="crash_card_summary" translatable="false">%1$s: %2$s, %3$s</string>
+    <string name="crash_card_summary_newest">%1$s: %2$s, %3$s (newest of %4$d)</string>
+    <string name="crash_card_holds">The report holds the build, the phone model and the lines of code where it failed, never anything you typed.</string>
+    <string name="crash_card_dump_note">A small dump is kept with it: memory, temperature, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. In Debug mode it also has the last debug events and the app\'s own log lines, with every word taken out. Copy shows it, so you can read it before you share it.</string>
+    <string name="crash_card_exit_dump_note">A small dump is kept with it: how much memory the process used when it stopped, from Android\'s record. Copy shows it.</string>
+    <string name="crash_card_github_note">Report opens GitHub in your browser with this report filled in, without the dump. GitHub receives it when the page opens; it becomes public only if you post it. Copy shares it, with the dump, without opening GitHub. The report stays here until you dismiss it.</string>
+    <string name="crash_card_report_github">Report on GitHub</string>
+    <string name="crash_card_dismiss">Dismiss</string>
+    <string name="crash_card_report_copied">The report is also copied, in case the form opens empty.</string>
+    <string name="crash_settings_note">When %1$s stops unexpectedly, Settings offers to report it on GitHub the next time it opens. A report holds the build, the phone model and the lines of code that failed, never what you typed. It also keeps a small dump on the phone: memory, temperature, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. In Debug mode it adds the last debug events and the app\'s own log lines, with every word taken out. The dump is never put in the GitHub link; Copy shows it. Nothing is sent by itself: a report goes out only when you tap Report.</string>
+    <string name="crash_settings_note_relay">The one exception is Send crash reports automatically below, once you turn it on; it works with this switch off too.</string>
+    <string name="crash_settings_offer">Offer to report crashes</string>
+
+    <!-- Help and feedback (#604) -->
+    <string name="help_feedback_section">Feedback</string>
+    <string name="help_feedback_note_github">These open GitHub, where the project\'s issues and discussions are. You post from your own GitHub account. A bug report comes with the build, phone model and Android version filled in, nothing else.</string>
+    <string name="help_help_section">Help</string>
+    <string name="help_wiki_note">The wiki, opened right here.</string>
+    <string name="help_all_pages">All pages</string>
+    <string name="help_all_pages_desc">Every page of the wiki</string>
+    <string name="help_attach_title">Attach the debug logs?</string>
+    <string name="help_attach_text">Debug mode is on, so the logs can go with your report. GitHub\'s form cannot take a file from a link, so Attach logs opens the share sheet instead: pick an app (e-mail, a chat) and say what went wrong. The zip holds the debug logs and the crash reports kept on the phone, and it goes only to the app you pick. Open the form to post on GitHub without the logs.</string>
+    <string name="help_attach_logs">Attach logs</string>
+    <string name="help_open_form">Open the form</string>
+    <string name="help_legal_section">Legal</string>
+    <string name="help_privacy_desc">What the app keeps, what it sends, and when</string>
+    <string name="help_terms">Terms of use</string>
+    <string name="help_terms_desc">The terms for using Typegrain</string>
+
+    <!-- The home page (#604) -->
+    <string name="home_enable_keyboard">Enable keyboard</string>
+    <string name="home_switch_keyboard">Switch keyboard</string>
+    <string name="home_try_hint">Try typing here</string>
+    <string name="home_settings_section">Settings</string>
+    <string name="home_start_over_section">Start over</string>
+    <string name="home_restore_button">Restore default settings</string>
+    <string name="home_restore_note">Every setting goes back to how it came. Your languages and your words stay.</string>
+    <string name="home_restore_title">Restore default settings?</string>
+    <string name="home_restore_message">Goes back to its default: the theme, background, keys, lights, sound and vibration, typing and autocorrect settings, one-handed mode, the toolbar\'s tools, the AI style, the picture art look, and the translate engine and Wi-Fi setting.\n\nStays as it is: your languages (the language the keyboard opens in, in each app and in Translate), your saved and learned words, the clipboard history, recent emoji, your background photo, downloaded models and language packs, and your privacy choices (learning from your typing, incognito, the clipboard history switch and keep time, crash reports, debug mode).</string>
+    <string name="home_restored">Default settings restored.</string>
+
+    <!-- Opening links and copying (#604) -->
+    <string name="links_no_browser_title">No browser</string>
+    <string name="links_no_browser_text">There is no browser on this phone to open the link. Copy it and open it on another device.</string>
+    <string name="links_copy_link">Copy link</string>
+    <string name="links_close">Close</string>
+    <string name="links_copy_failed">Could not copy</string>
+    <string name="links_copied">Copied</string>
+
+    <!-- Sharing the logs (#604) -->
+    <string name="logs_share_zip_error">Could not make the zip: %1$s</string>
+    <string name="logs_share_debug_off">Debug mode was turned off, so nothing was shared</string>
+    <string name="logs_share_nothing">Nothing to share yet</string>
+    <string name="logs_share_chooser">Share logs</string>
+    <string name="logs_share_no_app">No app on this phone can share a file</string>
+
+    <!-- Open source (#604) -->
+    <string name="oss_intro">Typegrain\'s own code is under the PolyForm Noncommercial License 1.0.0. It is built with the data and libraries below, and each keeps its own license. Tap one to open its page.</string>
+    <string name="oss_unreadable">The credits could not be read. The full notices are on GitHub.</string>
+    <string name="oss_data_section">Data</string>
+    <string name="oss_libraries_section">Libraries</string>
+    <string name="oss_fonts_section">Key fonts</string>
+    <string name="oss_notices_section">Full notices</string>
+    <string name="oss_notices_desc">Every credit and license text, in the source on GitHub</string>
+    <string name="oss_by">By %1$s</string>
+    <string name="oss_license">License: %1$s</string>
+    <string name="oss_in_app">In the app: %1$s</string>
+    <string name="oss_license_text">License text ›</string>
+    <string name="oss_license_text_desc">License text of %1$s</string>
+    <string name="oss_card_desc">%1$s, by %2$s. License: %3$s</string>
+
+    <!-- The settings screen (#604) -->
+    <string name="activity_model_busy">A model file is being copied already. Wait for it to finish.</string>
+    <string name="activity_back">Back</string>
+    <string name="activity_photo_failed">Could not open that picture. Try another one.</string>
+</resources>

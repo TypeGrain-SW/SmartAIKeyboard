@@ -5,6 +5,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelCheck
@@ -49,7 +50,7 @@ fun downloadsPage(host: SettingsHost): PageContent {
     fun verifyDefault(state: ModelStore.State) {
         ModelCheck.whenChecking(store, state, LlmModel.GEMMA4_E4B) { ok ->
             ctx.runOnUiThread {
-                if (!ok) Toast.makeText(ctx, DAMAGED_DEFAULT, Toast.LENGTH_LONG).show()
+                if (!ok) Toast.makeText(ctx, ctx.getString(R.string.models_damaged_default), Toast.LENGTH_LONG).show()
                 renderPhone()
             }
         }
@@ -63,25 +64,25 @@ fun downloadsPage(host: SettingsHost): PageContent {
         defaultDownloadRow(ctx, defaultState, cancel = { store.delete(LlmModel.GEMMA4_E4B) }, retry = ::downloadDefault)
             ?.let { runningBox.addView(it, navRowParams(ctx)) }
         items.filter { it.state != DownloadItem.State.DONE }.forEach { runningBox.addView(downloadRow(ctx, it), navRowParams(ctx)) }
-        if (runningBox.childCount == 0) runningBox.addView(ctx.note("Nothing is downloading. Pick a model on the Models page."))
+        if (runningBox.childCount == 0) runningBox.addView(ctx.note(R.string.downloads_nothing))
         finishedBox.removeAllViews()
         val done = items.filter { it.state == DownloadItem.State.DONE }.sortedByDescending { it.finishedAt }
         done.forEach { finishedBox.addView(finishedRow(ctx, it), navRowParams(ctx)) }
-        if (done.isNotEmpty()) finishedBox.addView(ctx.button("Clear the finished ones") { queue.clearFinished() })
-        else finishedBox.addView(ctx.note("None yet."))
+        if (done.isNotEmpty()) finishedBox.addView(ctx.button(R.string.downloads_clear_finished) { queue.clearFinished() })
+        else finishedBox.addView(ctx.note(R.string.downloads_none_yet))
     }
 
     renderDownloads()
     renderPhone()
     val root = ctx.column {
-        addView(ctx.note("Downloads go on with the screen off; the notification shows how far they are."))
-        addView(ctx.section("Downloading"))
+        addView(ctx.note(R.string.downloads_intro))
+        addView(ctx.section(R.string.downloads_section_running))
         addView(runningBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("Finished"))
+        addView(ctx.section(R.string.downloads_section_finished))
         addView(finishedBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("On this phone"))
+        addView(ctx.section(R.string.models_on_phone))
         addView(phoneBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("Download settings"))
+        addView(ctx.section(R.string.downloads_section_settings))
         addView(downloadSettings(ctx), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
@@ -117,6 +118,4 @@ fun downloadsPage(host: SettingsHost): PageContent {
     return PageContent(root, onStart = { renderPhone() })
 }
 
-/** What a page says when the default's check found its file damaged (the check deleted it). */
-internal const val DAMAGED_DEFAULT = "The download was damaged and was deleted. Download it again."
 private const val POLL_MS = 500L

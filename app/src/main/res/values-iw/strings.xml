@@ -2,8 +2,9 @@
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
      emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335),
-     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far; every
-     other string falls back to values/strings.xml. -->
+     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated here, and every
+     Settings page's own texts (#604) in strings_settings_*.xml; any other string falls back to
+     values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
     <string name="help_us_row_desc">דוחות קריסה ומשוב: מה הם עושים ואיך שולחים אותם</string>
@@ -268,7 +269,7 @@
     <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>
     <string name="lens_tool_off">מצב הזכוכית המגדלת כבוי.</string>
     <string name="tool_switch_off">%1$s, כבוי</string>
-    <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
+    <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד „מקשים ומראה” בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
     <string name="emoticons_to_emoji">מוקלד ← אימוג׳י</string>
@@ -325,6 +326,17 @@
     <string name="first_logs_turn_on_note">כפתור ההפעלה מראה את כל מה שכל יומן שולח ומבקש קודם את הסכמתכם. שום דבר לא נשלח עד שתסכימו.</string>
     <string name="first_logs_on">יומני ההקלדה מופעלים. תודה! אפשר לכבות אותם בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
     <string name="first_logs_later">שום דבר לא הופעל. אפשר להפעיל את יומני ההקלדה בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
+    <!-- בדיקת הגיל לפני מתגי שליחת הנתונים (#451); %1$d הוא הגיל (16) -->
+    <string name="age_title">הגיל שלך</string>
+    <string name="age_question">דיווחי קריסות ויומני הקלדה נשלחים למפתח, ולכן רק מגיל %1$d ומעלה אפשר להפעיל אותם. האם הגיל שלך %1$d ומעלה?\n\nאין צורך בתאריך לידה. התשובה נשארת בטלפון הזה: היא לעולם לא נשלחת, ואפשר לשנות אותה בכל עת בעזרה ומשוב.</string>
+    <string name="age_old_enough">הגיל שלי %1$d ומעלה</string>
+    <string name="age_younger">הגיל שלי פחות מזה</string>
+    <string name="age_note_unanswered">אפשר להפעיל שליחה של דיווחי קריסות ויומני הקלדה מגיל %1$d. קודם יש לענות על שאלה אחת. ההקלדה עובדת אותו דבר בכל מקרה.</string>
+    <string name="age_note_old_enough">ענית שהגיל שלך %1$d ומעלה.</string>
+    <string name="age_note_younger">ענית שהגיל שלך פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_note_play">לפי Google Play, הגיל של בעל החשבון פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_answer">לענות</string>
+    <string name="age_change">לשנות את התשובה</string>
     <string name="debug_consent_title">להפעיל מצב ניפוי באגים?</string>
     <string name="debug_consent_text">כל עוד מצב ניפוי באגים פועל, המקלדת שומרת בטלפון יומן מלא של:\n• המקשים שאתם לוחצים, עם מקום הנגיעה\n• המילים והטקסט שאתם מקלידים, וההצעות והתיקונים שהיא מציגה\n• שם האפליקציה שבה אתם מקלידים, וסוג השדה\n• הטקסט של שדות שהיא רשאית ללמוד מהם, כשאתם סוגרים את המקלדת\n\nהיא לעולם לא רושמת שדות סיסמה, כתובות דוא״ל או אתרים, שדות שמבקשים לא ללמוד מהם, שדות גלישה בסתר, או משהו בכלל כשהלמידה מהקלדה כבויה.\n\nהפעלת מצב ניפוי באגים היא הסכמתכם לשלוח את היומן המלא הזה, שכולל את המילים והטקסט שאתם מקלידים, למפתח: פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, דרך שירות דיווחי הקריסות של המפתח, תחת מזהה התקנה אקראי. Share logs שולח אותו גם לאפליקציה שתבחרו.\n\nאפשר לכבות את מצב ניפוי באגים בכל עת. כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="debug_relay_consent_title">לשלוח את היומנים של מצב ניפוי באגים?</string>
@@ -524,6 +536,10 @@
     <string name="skin_ivory_emerald">שנהב על אזמרגד</string>
     <string name="skin_pearl_rose">אם הפנינה</string>
     <string name="skin_watch_dial">לוח שעון</string>
+    <string name="skin_crystal_rose">קריסטל שחור, זהב ורוד</string>
+    <string name="skin_crystal_gold">קריסטל שחור, זהב</string>
+    <string name="skin_crystal_silver">קריסטל שחור, כסף</string>
+    <string name="skin_diamond_platinum">יהלום, פלטינה</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
@@ -649,7 +665,7 @@
     <string name="sound_try_enter">Enter</string>
     <string name="sound_try_keyboard">או הקלידו במקלדת שלמטה.</string>
     <string name="sound_quiet_choose">בחרו צליל למעלה.</string>
-    <string name="sound_quiet_no_skin">אין סקין פעיל: בחרו סקין בעמוד „Keys &amp; look”, או צליל למעלה.</string>
+    <string name="sound_quiet_no_skin">אין סקין פעיל: בחרו סקין בעמוד „מקשים ומראה”, או צליל למעלה.</string>
     <string name="sound_quiet_volume" formatted="false">העוצמה על 0%.</string>
     <string name="sound_quiet_silent">הטלפון במצב שקט או רטט, ולכן המקשים שקטים.</string>
     <string name="sound_quiet_phone_click">הקליק של הטלפון לא נשמע במצב שקט או רטט.</string>

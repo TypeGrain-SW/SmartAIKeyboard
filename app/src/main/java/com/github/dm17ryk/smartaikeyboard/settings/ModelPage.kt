@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
@@ -29,19 +30,19 @@ fun modelPage(host: SettingsHost): PageContent {
         addView(ctx.cardTitle(model?.name ?: CatalogModel.displayName(repo.substringAfter('/'))))
         addView(ctx.dataLine(repo))
         if (model != null) aboutModel(ctx, model).forEach { addView(it) }
-        addView(ctx.button("Open on Hugging Face") { host.activity.openLink(model?.pageUrl ?: "${HfApi.SITE}/$repo") })
-        addView(ctx.section("Files"))
-        addView(ctx.note("Each file is the same model at another quantisation: smaller files run faster, larger ones write better."))
+        addView(ctx.button(R.string.model_open_hf) { host.activity.openLink(model?.pageUrl ?: "${HfApi.SITE}/$repo") })
+        addView(ctx.section(R.string.model_files))
+        addView(ctx.note(R.string.model_files_note))
         addView(files, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     fun render(retry: Boolean = false) {
         files.removeAllViews()
         when (val state = CatalogStore.details(ctx, repo, retry)) {
-            CatalogStore.Details.Loading -> files.addView(ctx.note("Getting the files from Hugging Face…"))
+            CatalogStore.Details.Loading -> files.addView(ctx.note(R.string.model_getting_files))
             is CatalogStore.Details.Failed -> {
-                files.addView(ctx.note(if (state.offline) "Offline. Connect to the internet to see the files." else "Hugging Face did not answer."))
-                files.addView(ctx.button("Retry") { render(retry = true) })
+                files.addView(ctx.note(if (state.offline) R.string.model_offline_files else R.string.model_hf_no_answer))
+                files.addView(ctx.button(R.string.downloads_retry) { render(retry = true) })
             }
             is CatalogStore.Details.Ready -> showFiles(host, registry, model, state.details, files)
         }
@@ -73,13 +74,13 @@ fun modelPage(host: SettingsHost): PageContent {
 
 /** The lines about [model]: maker, size, source and tags, license, and a note when it is gated. */
 private fun aboutModel(ctx: Context, model: CatalogModel): List<View> = buildList {
-    add(ctx.cardMarks(catalogMarks(model)))
-    add(ctx.dataLine(catalogDescription(model)))
-    add(ctx.dataLine("${countLabel(model.downloads)} downloads · ${countLabel(model.likes)} likes"))
-    add(ctx.note("License: " + model.license.ifEmpty { "not given; read the model's page before you use it" }))
+    add(ctx.cardMarks(catalogMarks(ctx, model)))
+    add(ctx.dataLine(catalogDescription(ctx, model)))
+    add(ctx.dataLine(ctx.getString(R.string.model_downloads_likes, countLabel(model.downloads), countLabel(model.likes))))
+    add(ctx.note(ctx.getString(R.string.model_license, model.license.ifEmpty { ctx.getString(R.string.model_license_unknown) })))
     if (model.gated) {
-        val token = if (HfToken(ctx).isSaved()) "Your token is saved." else "Add a token on the Downloads page."
-        add(ctx.note("Its maker asks you to accept their terms on Hugging Face before you download it. $token"))
+        val token = ctx.getString(if (HfToken(ctx).isSaved()) R.string.model_token_saved else R.string.model_token_add)
+        add(ctx.note(ctx.getString(R.string.model_gated, token)))
     }
 }
 
@@ -87,7 +88,7 @@ private fun aboutModel(ctx: Context, model: CatalogModel): List<View> = buildLis
 private fun showFiles(host: SettingsHost, registry: ModelRegistry, model: CatalogModel?, details: ModelDetails, box: LinearLayout) {
     val ctx = host.activity
     if (details.files.isEmpty()) {
-        box.addView(ctx.note("This model has no file the keyboard can run."))
+        box.addView(ctx.note(R.string.model_no_file))
         return
     }
     val queue = ModelDownloads.queue(ctx).items()
@@ -106,26 +107,25 @@ private fun fileCard(
         addView(ctx.cardTitle(file.quant.ifEmpty { "GGUF" }))
         addView(ctx.dataLine("${ModelStore.size(file.sizeBytes)} · ${file.path}"))
         when {
-            here -> addView(ctx.cardMarks(ON_PHONE))
-            // Left to right, as the label is English: a Hebrew page would put the " %" in front.
-            download != null -> addView(ctx.button(downloadLabel(download)) { host.open(SettingsPage.DOWNLOADS) }
-                .apply { textDirection = View.TEXT_DIRECTION_LTR })
+            here -> addView(ctx.cardMarks(ctx.getString(R.string.models_on_phone)))
+            download != null -> addView(ctx.button(downloadLabel(ctx, download)) { host.open(SettingsPage.DOWNLOADS) })
             problem != null -> {
                 addView(ctx.note(problem))
                 alpha = GREYED
             }
-            else -> addView(ctx.button("Download ${ModelStore.size(file.sizeBytes)}") { downloadFile(host, model, details, file) })
+            else -> addView(ctx.button(ctx.getString(R.string.models_download_size, ModelStore.size(file.sizeBytes))) { downloadFile(host, model, details, file) })
         }
     }
 }
 
 /** "Downloading 45 %", "Paused", "Failed": a file's download, on its card (it opens Downloads). */
-private fun downloadLabel(item: DownloadItem): String = when (item.state) {
-    DownloadItem.State.RUNNING -> if (item.percent >= 0) "Downloading ${item.percent} %" else "Downloading"
-    DownloadItem.State.PAUSED -> "Paused"
-    DownloadItem.State.FAILED -> "Failed: see Downloads"
-    DownloadItem.State.CHECKING -> "Checking"
-    else -> "Waiting to download"
+private fun downloadLabel(ctx: Context, item: DownloadItem): String = when (item.state) {
+    DownloadItem.State.RUNNING ->
+        if (item.percent >= 0) ctx.getString(R.string.model_dl_percent, item.percent) else ctx.getString(R.string.model_dl_running)
+    DownloadItem.State.PAUSED -> ctx.getString(R.string.downloads_paused)
+    DownloadItem.State.FAILED -> ctx.getString(R.string.model_dl_failed)
+    DownloadItem.State.CHECKING -> ctx.getString(R.string.model_dl_checking)
+    else -> ctx.getString(R.string.model_dl_waiting)
 }
 
 private const val GREYED = 0.5f

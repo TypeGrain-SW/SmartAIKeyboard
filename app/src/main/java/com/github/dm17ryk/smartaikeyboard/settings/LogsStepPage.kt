@@ -23,7 +23,8 @@ import com.google.android.material.checkbox.MaterialCheckBox
  * Nothing is on before the user agrees, in the same consents as Settings > Typing logs: Turn on asks
  * the stats' consent ([askStatsConsent]) and, with the words ticked, then the words' ([askWordsConsent]).
  * Those write the prefs and the consent version, as the switches do. Cancel there turns nothing on and
- * stays on the step. Agreeing to the stats, or Not now (Back too), leaves it for the home list, with a
+ * stays on the step. Before them, an install that never answered the age question (#451) is asked it
+ * ([whenOldEnough]); "younger" turns nothing on and stays on the step too. Agreeing to the stats, or Not now (Back too), leaves it for the home list, with a
  * short note of what happened. The words' box starts unticked; it keeps its tick across a rotation
  * (its id lets the view save it).
  *
@@ -53,7 +54,7 @@ internal fun logsStepPage(host: SettingsHost): PageContent {
     // The stats are on: the words' consent if they are ticked, then the step closes.
     fun askWordsThenLeave() {
         val done = { leave(R.string.first_logs_on) }
-        if (words.isChecked) ctx.askWordsConsent(suggested = false) { done() } else done()
+        if (words.isChecked) ctx.whenOldEnough(onNo = done) { ctx.askWordsConsent(suggested = false) { done() } } else done()
     }
     var asking = false // a consent is on screen: a second tap must not stack another
     lateinit var turnOn: MaterialButton
@@ -65,13 +66,14 @@ internal fun logsStepPage(host: SettingsHost): PageContent {
             askWordsThenLeave()
             return@button
         }
-        ctx.askStatsConsent(
-            agreed = { askWordsThenLeave() },
-            declined = {
-                asking = false
-                turnOn.isEnabled = true
-            },
-        )
+        val declined = {
+            asking = false
+            turnOn.isEnabled = true
+        }
+        // The age question first, when never answered (#451): "younger" turns nothing on.
+        ctx.whenOldEnough(onNo = declined) {
+            ctx.askStatsConsent(agreed = { askWordsThenLeave() }, declined = declined)
+        }
     }
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         addView(ctx.stepText(ctx.getString(R.string.first_logs_intro), 15f))
