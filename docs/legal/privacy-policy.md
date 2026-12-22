@@ -3,13 +3,13 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.8 (draft) · 19 December 2026**
+**Version 0.9 (draft) · 22 December 2026**
 
 ## Typegrain in one paragraph
 
 Typegrain is a keyboard for Android. It is made for typing in any language; English, Russian and Hebrew are the first languages with full dictionaries, and more are coming. It corrects, suggests and learns on your phone. It is free, and its source code is public: anyone can read the code at <https://github.com/TypeGrain-SW/SmartAIKeyboard>.
 
-This policy covers the Typegrain app as published on Google Play by `[developer name exactly as shown on the Google Play listing]` ("we"). **The Google Play version has no Debug mode.** This policy describes the Google Play version, except for one section near the end, [Test builds with Debug mode](#test-builds-with-debug-mode). Test builds that the developer gives to testers outside Google Play can include Debug mode, which records typing and can send it to the developer. That section describes it.
+This policy covers the Typegrain app as published on Google Play by **TypeGrain**, the developer named on the Google Play listing ("we"; contact: typegrainsw@gmail.com). **The Google Play version has no Debug mode.** This policy describes the Google Play version, except for one section near the end, [Test builds with Debug mode](#test-builds-with-debug-mode). Test builds that the developer gives to testers outside Google Play can include Debug mode, which records typing and can send it to the developer. That section describes it.
 
 `[RELEASE CONDITION: publish this policy only with a Google Play build that leaves out Debug mode, the development updater and the release updater (issue #180, data inventory N16). That is the play build type (./gradlew :app:bundlePlay, made by release.yml for every release tag): it does not compile Debug mode, the development updater or the GitHub release updater, and has neither install permission; CI checks every Play APK for them (tools/check_play_build.py). No -PreleaseUpdates flag is needed for it. (Outside Play, the GitHub release APK's updater asks GitHub once a day, except in an install by Obtainium, where it skips the check and sends nothing: issue #457, data inventory N16.) Upload only that bundle to Google Play, never the debug or release APK. If Debug mode stays in the Play build, the statements below that typing never leaves the phone are false and this policy must be rewritten.]`
 
@@ -29,6 +29,7 @@ A keyboard sees everything you type, including passwords and private messages. Y
 - The **on-device AI** (styles and AI translation) runs on your phone. Text you give it stays in the phone's memory while it works and is not saved.
 - **Translate with Google ML Kit** also translates on your phone. Google says ML Kit does not send the text or the translation to Google.
 - The **feedback form** (Settings > Help & feedback) is the only place where text you write is sent on purpose; apart from it, only the opt-in **Also send corrected words**, or Debug mode in a build from outside Google Play (a test build or an APK from GitHub Releases), sends words you typed (see [Typing logs](#typing-logs)). The form sends only the message you write there, only when you tap **Send** after the preview. The keyboard does not learn from the form's fields, and Debug mode does not record them.
+- **Lens mode can speak** (Settings > Keys & look > Size > **Speak the key in focus**, off by default). The key under your finger is then said aloud by the text-to-speech engine that is set in Android, which is another app on your phone. It gets the name of each key you reach, one at a time, so it can tell what you type while this is on. Typegrain uses only a voice that is installed on the phone and needs no network. Nothing is said in password fields or in fields that ask for privacy.
 
 ## What is kept on your phone
 
@@ -36,9 +37,13 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 
 | What | Why | How to delete it |
 |---|---|---|
-| **Words you use and your own typos**, how you tap the keys, and how strong autocorrect should be for you | Better corrections and suggestions | Settings > Dictionary & learning: remove a word, or **Forget everything learned**. You can also turn learning off there. |
+| **Words and short phrases you use, and your own typos**, how you tap the keys, the long-press options you pick most, and how strong autocorrect should be for you | Better corrections and suggestions | Settings > Dictionary & learning: remove a word, or **Forget everything learned**. You can also turn learning off there. |
+| **Words you never want suggested** | So the keyboard stops offering them | Settings > Dictionary & learning > **Never suggest**: remove a word. **Forget everything learned** leaves this list as it is. |
+| **Instructions you typed in Fix & style** (the recent ones) | So you can use them again | Delete one from the list of recent instructions, or clear the app's storage. |
+| **Your last choices in Picture to art**, for each app you used it in (the app's name and the choices) | So the tool opens as you left it | Uninstall the app or clear its storage. |
+| **Which features of the app you have used, and how often** (never what you typed) | For the tips and the test guide in Settings | Uninstall the app or clear its storage. |
 | **The language you last used in each app** (the app's name and a language code) | So the keyboard opens in the right language | Uninstall the app or clear its storage. |
-| **Clipboard history**: texts you copy, with the time | So you can paste them again from the Clipboard tool | Unpinned copies are deleted automatically after 1 hour (you can choose 15 minutes or 6 hours). Pinned copies stay until you remove them. Delete or Clear in the Clipboard panel. Turning **Keep a clipboard history** off erases everything. Copies marked as sensitive (for example by a password manager), copies made while a password field is open, and very long copies are never kept. |
+| **Clipboard history**: texts and pictures you copy, with the time | So you can paste them again from the Clipboard tool | Unpinned copies are deleted automatically after 1 hour (you can choose 15 minutes or 6 hours). Pinned copies stay until you remove them. Delete or Clear in the Clipboard panel. Turning **Keep a clipboard history** off erases everything. Copies marked as sensitive (for example by a password manager), copies made while a password field is open, very long texts and pictures over 10 MB are never kept. A picture you pasted into another app, or copied again, can stay up to 15 minutes after its card is gone, so that the app can still read it. |
 | **Your background photo**, if you choose one | Your keyboard background | **Remove photo** in the backgrounds gallery. The app keeps a smaller copy without the photo's details, such as where it was taken. It never sees your other photos. |
 | **Your own key sounds**, if you make some: short sounds cut from a recording you make, or from a sound file you pick | So your keys play them | **Delete** on the pack in Settings > Sound & vibration > My sounds. The recording itself is never saved: only the cut sounds are kept, on your phone. |
 | **Crash reports**: what went wrong in the app's code, the app version, and your phone's maker, model and Android version. Never what you typed. Each one also keeps a small dump: free memory, the phone's temperature level, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. Only in Debug mode does the dump also hold the last debug events and the app's own log lines (see [Test builds with Debug mode](#test-builds-with-debug-mode)). | So you can report a crash if you want to | Dismiss it on the crash card. Only the last 3 are kept. (In a test build with Debug mode on, see [Test builds with Debug mode](#test-builds-with-debug-mode).) |
@@ -48,9 +53,9 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **Your Hugging Face token**, only if you save one | To download models whose maker asks you to accept their terms | Downloads > **Delete the token**. It is kept encrypted and never backed up. |
 | **Settings** and recent emoji | Your choices | Change them in Settings. |
 
-<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings and recent emoji** there. Your learned words, per-app languages, clipboard history, photo, own key sounds, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
+<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings, recent emoji and which features you have used** there. Your learned words, Never suggest words, typed instructions, per-app languages and Picture to art choices, clipboard history, photo, own key sounds, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
 
-**A backup file of your own.** Settings > Backup and restore saves your settings, recent emoji, saved words and what the keyboard learned from your typing to one file, only when you tap **Save to a file**. You choose where it goes with Android's file picker: your phone, a memory card or a cloud folder. Typegrain uploads nothing and cannot see the file; if you save it to a cloud folder, that service keeps it under its own terms. You can protect the file with a password (it is then encrypted with AES-256); without a password, anyone who opens the file can read your words, and the app says so before saving. The file **never** holds your clipboard history, background photo, per-app languages, downloaded models, tokens, Debug mode or its logs, crash reports, feedback messages, or anything that identifies your phone. Restoring a file replaces your current settings and words after you confirm, and changes nothing if any part of the file is wrong. Delete the file where you saved it; uninstalling the app does not delete it.
+**A backup file of your own.** Settings > Backup and restore saves your settings, recent emoji, saved words, Never suggest words and what the keyboard learned from your typing to one file, only when you tap **Save to a file**. You choose where it goes with Android's file picker: your phone, a memory card or a cloud folder. Typegrain uploads nothing and cannot see the file; if you save it to a cloud folder, that service keeps it under its own terms. You can protect the file with a password (it is then encrypted with AES-256); without a password, anyone who opens the file can read your words, and the app says so before saving. The file **never** holds your clipboard history, background photo, own key sounds, per-app languages, instructions typed in Fix & style, downloaded models, tokens, Debug mode or its logs, crash reports, feedback messages, or anything that identifies your phone. Restoring a file replaces your current settings and words after you confirm, and changes nothing if any part of the file is wrong. Delete the file where you saved it; uninstalling the app does not delete it.
 
 ## When the app uses the internet
 
@@ -86,9 +91,9 @@ The keyboard works without the internet. It goes online only in the cases below.
 - **Who decides how this data is used:** Google. Google says it uses the data to measure, debug, maintain and improve ML Kit and to detect misuse, that it sends the data over an encrypted connection, and that it does not pass it to third parties. See [ML Kit Terms & Privacy](https://developers.google.com/ml-kit/terms) and [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure). Google's own [Privacy Policy](https://policies.google.com/privacy) applies to it.
 - **How to avoid it:** do not open the Translate panel. Until you do, ML Kit does not start, and Settings > On-device AI does not start it either (unless your settings were restored from a phone where Translate was used). Once Translate has been opened, Settings > On-device AI also starts ML Kit, so avoiding the panel is no longer enough. The app has no switch to stop these metrics. Clearing the app's storage, or uninstalling it, resets this: ML Kit then stays off until you open Translate again.
 
-### 3. Fonts for the keys (only when you pick one)
+### 3. Fonts for the keys (only when you pick one, or a skin that uses one)
 
-When you pick a key font that is not on your phone yet, the app asks **Google Play services** on your phone for it. Google Play services downloads the font from Google Fonts. Only the font's name and weight are asked for. The app keeps a copy so the keyboard works offline. Google's [Privacy Policy](https://policies.google.com/privacy) covers Google Play services.
+When you pick a key font that is not on your phone yet, or a skin whose letters use one, the app asks **Google Play services** on your phone for it. Google Play services downloads the font from Google Fonts. Only the font's name and weight are asked for. The app keeps a copy so the keyboard works offline. Google's [Privacy Policy](https://policies.google.com/privacy) covers Google Play services.
 
 ### 4. Reporting a crash on GitHub (only when you choose to)
 
@@ -172,7 +177,7 @@ At no level is anything logged from password, e-mail, web address or private (in
 
 ## Age check
 
-`[DECISION: lawyer review of the age (16 everywhere), the wording, and whether automatic crash reports with no identifier need consent at all (issue #451).]`
+`[Lawyer: the developer decided on 16 everywhere for these switches, and on 13+ as the app's target age (2026-12-22). Review the age, the wording, and whether automatic crash reports with no identifier need consent at all (issue #451).]`
 
 The switches that send data by themselves (**Send crash reports automatically**, **Anonymous typing stats**, **Also send corrected words**, and Debug mode in test builds) can be turned on only by people **16 or older**. 16 is the highest age at which the EU lets a person consent alone; we use it everywhere, with no rules per country. Typing, and everything else in the app, works the same at any age.
 
@@ -189,7 +194,7 @@ The switches that send data by themselves (**Send crash reports automatically**,
 - We do not show ads, and we do not use advertising or analytics services of our own.
 - We do not sell, rent or trade any data.
 - We do not use your data to train AI models. The model learns nothing from you. Only the keyboard's own small model of your words learns, and it stays on your phone.
-- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only if you tap **Record** in Settings > Sound & vibration > My sounds, to record your own key sounds; it is used only there, while you record, and never by the keyboard.
+- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only when you first tap **Record** in Settings > Sound & vibration > My sounds, to record your own key sounds; it is used only there, while you record, and never by the keyboard.
 
 ## Permissions
 
@@ -207,9 +212,9 @@ The Google Play version asks Android for these permissions:
 
 AndroidX, a library from Google inside the app, also adds a permission of the app's own (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Only apps signed with the app's own key can hold it. It keeps the app's internal messages from other apps and gives no access to anything on the phone.
 
-Builds from outside Google Play (test builds and the APKs on GitHub Releases) also ask for two install permissions, to update themselves (see [Test builds with Debug mode](#test-builds-with-debug-mode)). The Google Play version does not have them. An APK from GitHub Releases that Obtainium installed leaves its updates to Obtainium: it does not check for updates itself, so it sends nothing for them.
+Builds from outside Google Play (test builds and the APKs on GitHub Releases) also ask for two install permissions, to update themselves, and for one to offer to remove the app's older version after a move to the new one (see [Test builds with Debug mode](#test-builds-with-debug-mode)). The Google Play version has none of the three. An APK from GitHub Releases that Obtainium installed leaves its updates to Obtainium: it does not check for updates itself, so it sends nothing for them.
 
-`[Checked on 2026-12-13 against the merged manifests of the play build and of the debug build (the GitHub release build uses the same manifest as the debug build). Check again before each release: libraries can add permissions. The two install permissions must not be in the Play build (issue #180); the Play build removes them and CI fails if either is in its APK.]`
+`[Checked on 2026-12-22 against the Play APK and the debug APK that CI built from master 770ebd2a (tools/check_play_build.py lists the permissions of both; the GitHub release build uses the same manifest as the debug build). The microphone (RECORD_AUDIO) is in both since #577. Check again before each release: libraries can add permissions. The install and delete permissions must not be in the Play build (issues #180, #456); the Play build removes them and CI fails if one is in its APK.]`
 
 The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission. A sound file for your own key sounds comes the same way, through Android's file picker.
 
@@ -222,7 +227,7 @@ The background photo comes through Android's photo picker, which gives the app o
 
 ## Children
 
-Typegrain is a general keyboard. It is not made for children, and we do not knowingly collect any data from anyone, children included. The keyboard sends nothing about what is typed, so this does not change when a child uses it. The switches that send crash reports and typing logs by themselves can be turned on only by someone who says they are 16 or older ([Age check](#age-check)). The ML Kit technical data in section 2 is the same for every user.
+Typegrain is a general keyboard for people aged **13 or older**. It is not made for children, and we do not knowingly collect data from children. The keyboard sends nothing about what is typed unless someone turns on the switches below, so this does not change when a child uses it. The switches that send crash reports and typing logs by themselves can be turned on only by someone who says they are 16 or older ([Age check](#age-check)). Two things are not behind that question, because each goes only when someone taps to send it: a crash sent with **Report** (section 5) and a message in the feedback form (section 6). `[Lawyer: is that enough for users aged 13 to 15? The form can hold an e-mail address.]` The ML Kit technical data in section 2 is the same for every user.
 
 ## Your choices and rights
 
@@ -283,6 +288,6 @@ When the app changes how it handles data, we update this policy first, change th
 
 ## Contact
 
-Questions about this policy or about privacy in Typegrain: open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. GitHub issues are public, so please do not post private information there.
+The developer is **TypeGrain**. For questions about this policy or about privacy in Typegrain, and to have feedback, logs or crash reports deleted, write to **typegrainsw@gmail.com**. This is the private way to reach us.
 
-`[DECISION: a private contact channel for matters that should not be public, for example GitHub private reporting or the contact address shown on the Google Play listing.]`
+You can also open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. GitHub issues are public, so please do not post private information there.

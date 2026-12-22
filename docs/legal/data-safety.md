@@ -9,9 +9,11 @@ Sources read on 2026-12-10:
 - Play Policy Center, [User Data](https://support.google.com/googleplay/android-developer/answer/10144311);
 - Google, [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure) and [ML Kit Terms & Privacy](https://developers.google.com/ml-kit/terms).
 
-Google's help page is the reference. Re-read it before submitting, because the form changes.
+The first two were read again on 2026-12-22 for the closed test (#675). Google's help page is the reference. Re-read it before submitting, because the form changes.
 
-Checked against the code on `origin/master` at `0693e23` (2026-12-12): the typing logs and their consent dialogs (#336, N7b) and the release updater (#335, N16) included.
+**A closed test needs this form.** Google exempts only apps that are active exclusively on the internal testing track.
+
+Checked against the code on `origin/master` at `0693e23` (2026-12-12): the typing logs and their consent dialogs (#336, N7b) and the release updater (#335, N16) included. Checked again at `e9bf2238` (2026-12-22): My sounds and its microphone (S28), copied pictures (S5) and lens speech (S29) add no collected data type.
 
 ## The rules that decide the answers
 
@@ -20,6 +22,7 @@ Summarised from Google's Data safety help page:
 - **Collected** means sent off the user's device by the app. Data that is only processed on the device is not collected and is not declared.
 - **Shared** means passed to a third party. A transfer the user starts and expects (for example, the user chooses to post something) is not counted as sharing. Neither is a transfer to a service provider that works on the developer's instructions.
 - **Libraries count.** What an SDK in the app collects or shares must be declared as if the app did it. That includes ML Kit.
+- **Deletion** counts as offered when users can ask for it, or when the collected data is deleted or anonymized automatically within 90 days (read 2026-12-22).
 - **Every app fills in the form,** even one that collects nothing, and every app needs a privacy policy.
 
 ## Which build the answers are for
@@ -74,17 +77,18 @@ Declare only these two:
 | Data | Why it is not declared |
 |---|---|
 | Typed text, words, corrections, personal model, per-app languages (S1-S4) | Processed and stored only on the phone. One exception, only in a build with a relay address and only after the user turns it on: **Also send corrected words** sends the words of four cases only: a correction (the word or words typed, what they became, and up to 3 words the keyboard considered, usually including the one it chose), an undo, a learned word taken back or fixed, and a picked suggestion; common dictionary words only, and every word of a case as its length when any word of it, apart from the candidates, has a capital (N7b). It is declared under [Typing logs](#typing-logs-only-in-a-build-with-a-relay-address). |
-| Clipboard history (S5, S6) | Only on the phone, and left out of backup. |
+| Clipboard history, copied pictures included (S5, S6) | Only on the phone, and left out of backup. |
 | Text given to the on-device AI or to ML Kit translation (S10, N2) | Processed on the phone. Google says ML Kit does not send input or output to Google. |
 | Background photo (S13) | Only on the phone. The app gets only the one photo the user picks, through Android's photo picker. |
-| The user's own key sounds and the recording they are cut from (S28, #542; "Audio: voice or sound recordings") | Processed and kept only on the phone, and left out of backup. The microphone is used only on Settings > My sounds while the user records; the recording stays in memory and is dropped once the sounds are saved; nothing of it is sent, logged or put in a crash report. A sound file the user picks comes through Android's file picker. **To check before release:** how the current Play Console form treats an app that holds `RECORD_AUDIO` but keeps the audio on the phone. |
+| The user's own key sounds and the recording they are cut from (S28, #542; "Audio: voice or sound recordings") | Processed and kept only on the phone, and left out of backup. The microphone is used only on Settings > My sounds while the user records; the recording stays in memory and is dropped once the sounds are saved; nothing of it is sent, logged or put in a crash report. A sound file the user picks comes through Android's file picker. **Checked 2026-12-22:** the form asks about data that leaves the phone, not about permissions. Google's help page says data "only processed locally on the user's device and not sent off device" is not collected, so **Audio** stays undeclared although the app holds `RECORD_AUDIO`. The My sounds page also says, under its **Record** button, what the microphone is used for and what is kept (`my_sounds_privacy`), before Android asks. |
+| Keys spoken by lens mode (S29) | Off by default. The key's name goes to the phone's own text-to-speech engine, with a voice that needs no network; the app sends nothing off the phone. It does hand data to another app on the phone, at the user's request, which Google does not count as sharing when the user expects it. `[Lawyer: confirm.]` |
 | Crash reports (S14, N6) | Kept on the phone, and, without a relay address, the app makes no network request with them (Debug mode no longer uploads them with its logs since #336; see [Build C](#build-c-debug-mode-kept-not-recommended)). But tapping Report hands the report to the browser inside a GitHub URL, so GitHub receives it as soon as the page opens, before the user posts anything. Whether that is collection or sharing is a separate question with its own reasoning: see [Crash report links](#crash-report-links). It is an open point for the lawyer, not a settled "not collected". In a build with the crash relay (N12), reports sent through it are collected: see [Crash relay](#crash-relay-only-in-a-build-with-a-relay-address). |
 | Help & feedback links (N10) | In a build without the relay (in one with it, the rows open the form instead: see [Feedback form](#feedback-form-only-in-a-build-with-a-relay-address); its **Open on GitHub** works as described here). The user's browser opens a GitHub page; the app makes no network request. Only **Report a bug** carries data: the app version and the phone maker, model and Android version, in the URL, so GitHub receives them when the page opens. Same reasoning as [Crash report links](#crash-report-links), with less data and no crash log. |
 | AI model download (N1) | A file download that the user starts. No user data is sent; Hugging Face sees only what any web server sees. |
 | Model catalogue and model downloads (N14, N15, #327) | Requests to `huggingface.co` (and, for a pasted link, its own https host) for the public list of models, a model's files, and the files the user taps Download for. The requests are fixed or name only the model; no user data is sent. The optional Hugging Face token (S23) is the user's own credential for Hugging Face, sent only to `huggingface.co` to open gated models, never to us; it is not user data the developer collects. |
 | Translation pack download (N2) | A download that the user starts. The ML Kit metrics around it are declared above. |
 | Fonts (N5) | Google Play services, another app on the phone, fetches them. Our app sends it only a font name. |
-| Settings in Android backup (S7, S8) | The system backs them up into the user's own Google account. The developer has no access. |
+| Settings, recent emoji and feature-use counts in Android backup (S7, S8, S33) | The system backs them up into the user's own Google account. The developer has no access. |
 
 ### Crash report links
 
@@ -134,7 +138,7 @@ If the Play build has a relay address, add:
 | **App info and performance > Diagnostics** | Yes (already declared) | No | No | **Optional** | **App functionality** | For a bug with the switch on: the app version, the phone maker and model, and the Android version (N13). |
 
 - **Shared: No.** The message goes to our Worker and into the developer's own private repository; GitHub stores it as our service provider. Nothing is published. If the developer later copies a bug or idea to the public project by hand, that is the developer's own text, without the contact.
-- **Deletion request:** feedback is the one thing users can identify (by its title and day), so the answer for a build with the form is **"Yes"**: users ask through the privacy policy's contact channel. `[Lawyer: confirm; this changes the "No" in section 1 and under Crash relay. It needs the private contact channel decided in the privacy policy.]`
+- **Deletion request:** feedback is the one thing users can identify (by its title and day), so the answer for a build with the form is **"Yes"**: users ask through the privacy policy's contact channel. The channel is typegrainsw@gmail.com (decided 2026-12-22). `[Lawyer: confirm; this changes the "No" in section 1 and under Crash relay.]`
 - **Encrypted in transit:** still **Yes** (HTTPS only, the same address check as the crash relay).
 - **Prominent disclosure:** not needed beyond what is there: the user writes the message and sends it from a preview that shows every field, the form's id included (only the message's own random id, made at Send so the relay does not file a retry twice, is not shown), and says that it goes privately to the developer (`feedback_preview_private`, `feedback_preview_id`). The form also says that the keyboard does not learn from its fields and that Debug mode does not record them (`feedback_form_privacy`).
 
@@ -171,12 +175,12 @@ If the Play build has a relay address, add:
 
 - **Data safety form:** no change. The answer stays on the phone (`crash_relay.xml`, out of Android backup and backup files): it is never sent, so it is not collected.
 - **Google Play Age Signals:** where Play gives an age range (some US states require it), a signal of "under 16" would force the switches off whatever was declared. The app has the hook (`PlayAgeSignal`) but reads no signal yet and has no Play dependency for it. `[Decide: wire the Age Signals API in the Play build once it is available to this app; check where it works and what it returns.]`
-- **Target audience:** consistent with "not aimed at children" below; the age check keeps the data switches from younger users who still use the keyboard. `[Lawyer: confirm that a self-declared age is enough, the wording, and whether automatic crash reports with no identifier need consent at all.]`
+- **Target audience:** consistent with 13+ and "not aimed at children" below; the age check keeps the data switches from younger users who still use the keyboard. `[Lawyer: confirm that a self-declared age is enough, the wording, and whether automatic crash reports with no identifier need consent at all.]`
 
 ### Security practices and other sections
 
 - **Independent security review (MASA):** optional; not planned.
-- **Families policy badge:** not applicable. The app is not aimed at children. The target audience in Play Console should be 13+ or 18+ `[decide]`.
+- **Families policy badge:** not applicable. The app is not aimed at children. The target age is **13+** (decided 2026-12-22): in Play Console, tick 13-15, 16-17 and 18 and over, and nothing younger. Google notes that 13-15 and 16-17 may count as children in some countries. `[Lawyer: does that bring extra duties where we publish?]`
 - **Store listing preview:** check that it shows "Data isn't shared with third parties" and "Data is encrypted in transit". In a build with the crash relay, crash logs are shared (the public issue), so the listing shows that instead of "Data isn't shared", and, with the feedback form and the typing logs, "You can request that data be deleted". With build A, "No data collected" is **not** possible.
 
 ## Build B: without ML Kit
@@ -232,10 +236,10 @@ Under Play's User Data policy, the app must show an in-app disclosure and ask fo
 From the User Data policy:
 
 - [ ] A privacy policy link in Play Console (App content > Privacy policy).
-- [ ] A privacy policy link **inside the app** (Settings > About and the Help & feedback page: #172).
-- [ ] At a public, active URL that is not geofenced, not a PDF, and not editable by visitors. Options: GitHub Pages for `docs/legal/`, or the GitHub file view of `privacy-policy.md` on `master` (public, read-only for visitors). `[DECISION: which URL.]`
-- [ ] Clearly titled as a privacy policy. Names the app (Typegrain) and the developer name shown on the Play listing.
-- [ ] Says who the developer is and how to contact them about privacy. `[DECISION: contact channel; GitHub issues are public.]`
+- [x] A privacy policy link **inside the app** (Settings > About and the Help & feedback page: #172).
+- [ ] At a public, active URL that is not geofenced, not a PDF, and not editable by visitors. **Proposed (2026-12-22):** the GitHub file view of `privacy-policy.md` on `master`, <https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md>. The app already links to it, it is public, and visitors cannot edit it. Tick this when the page is final: today it is headed as a draft.
+- [x] Clearly titled as a privacy policy. Names the app (Typegrain) and the developer name shown on the Play listing (TypeGrain).
+- [x] Says who the developer is and how to contact them about privacy: typegrainsw@gmail.com.
 - [ ] Lists the data accessed, collected, used and shared, and with whom (ML Kit to Google; downloads from Hugging Face, Google and Google Play services; the Hugging Face model list and model downloads, with nothing personal sent except the user's own Hugging Face token when they saved one for gated models; crash reports that reach GitHub when the user opens the Report page, and become public when the user posts them; the same for the app version and phone in the **Report a bug** form; in a build with the relay, crash reports, feedback messages and the opt-in typing logs sent to our Worker, and who reads the logs).
 - [ ] Describes secure handling, retention and deletion (private storage, HTTPS, clipboard expiry, delete buttons, uninstall).
 - [ ] Matches these Data safety answers.

@@ -1,8 +1,8 @@
 # Play Console checklist
 
-> **Draft for review (#63). Nothing is submitted.** What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
+> **Draft for review (#63, #675). Nothing is submitted.** Each rule below with a link to support.google.com was read again on 2026-12-22; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
 
-`[DECISION]` marks a choice for the maintainer. `[lawyer]` marks one for the lawyer review of `docs/legal/`.
+`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). `[lawyer]` marks one for the lawyer review of `docs/legal/`.
 
 ## Before the first upload
 
@@ -15,7 +15,30 @@
 | **Target API level** | OK | `targetSdk` 36. |
 | **applicationId** | Decided (#454): `com.typegrain.keyboard` | Set for every build type in `app/build.gradle.kts`; Play fixes it at the first upload. The Kotlin packages and `namespace` keep `com.github.dm17ryk.smartaikeyboard`: only the installed id changed. Installs of the old id (GitHub and dev builds) move to the new one with the bridge release of #456. |
 | **App signing key backup** | `[DECISION: where]` | The keystore and its password in two places besides GitHub's secrets, one of them offline (a USB stick in a drawer, a password manager entry with the file attached). Without it no GitHub release can ever update the installed app again. Never in the repository, a chat, an issue or a log. |
-| **Closed test** | Plan it | A personal developer account created after November 2023 must run a closed test with at least 12 testers for 14 days in a row before it can apply for production. An organisation account does not have this rule. `[DECISION: account type]` |
+| **Developer account** | Decided: personal; being verified by Google (2026-12-22) | Developer name: **TypeGrain**. A personal account created after 13 November 2023 must run a closed test before production: see [The closed test](#the-closed-test-675). |
+| **Version code** | Watch it | Play takes each version code once. `release.yml` makes it from the tag's `major*10000 + minor*100 + patch`, so a suffix does not count: `v0.2.0-beta.1` and `v0.2.0` have the same code. Raise the patch number for every upload during the test. |
+
+## The closed test (#675)
+
+Rules from Play Console Help, read on 2026-12-22: [testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465), [set up a test](https://support.google.com/googleplay/android-developer/answer/9845334).
+
+- **12 testers, 14 days.** At least 12 testers must be opted in, continuously, for the last 14 days. Someone who leaves early does not count, and after coming back their 14 days start again. Invite more than 12.
+- **Who can join.** Each tester needs a Google account. List them by e-mail address or through a Google Group (a group's members must join the group before they opt in). Keep the list in Play Console or the group only, never in this repository.
+- **The link.** It shows only once the test is published, and can take several hours to work. Each later change can take hours too.
+- **Feedback.** Play asks for a feedback URL or e-mail address and shows it to testers: typegrainsw@gmail.com. Testers cannot leave public reviews on a test version, and their feedback does not change the rating.
+- **The guide for testers:** [closed-test-guide.md](closed-test-guide.md), in English, Russian and Hebrew.
+- **Languages.** The test starts with English, Russian and Hebrew (decided 2026-12-22). The public release waits for all languages (#476).
+- **Keep notes for the application for production.** It asks how easy it was to find testers, whether they used all the features and used the app as real users would, what feedback came and how it was collected, what was changed because of it, and why the app is ready.
+
+**Before the first upload:**
+
+- [ ] The account is verified by Google.
+- [ ] Steps 1 to 5 of [the move](#the-move-to-the-new-app-id-456-the-order-of-steps) are done: the new key is made and backed up, the secrets and variables are set.
+- [ ] A `v*` tag was built by `release.yml`, and its `Typegrain-<version>-play` artifact is downloaded within 30 days. That tag also publishes a GitHub release of the new app id.
+- [ ] The privacy policy is final at its URL: no draft heading and no marks in square brackets.
+- [ ] The rows still marked below are answered, first of all the content rating and the "Rude jokes" sounds.
+- [ ] The listing, the feature graphic and at least 2 screenshots are in.
+- [ ] The foreground service declaration has its video.
 
 ## The move to the new app id (#456): the order of steps
 
@@ -68,26 +91,28 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 
 | Section | Proposed answer | Notes |
 |---|---|---|
-| **Privacy policy** | URL to be decided | The app links to `https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md` (`GithubLinks.PRIVACY_POLICY`). That page is public and not editable by visitors, so Play would accept it, **but** it is a draft marked for lawyer review, with `[DECISION]` placeholders (among them the private contact channel), and the repository has no GitHub Pages site. **Not yet published at a stable, final URL.** `[DECISION: GitHub Pages or the blob URL; finish the lawyer review first.]` The URL in Play Console and in the app must be the same page. |
+| **Privacy policy** | Proposed URL: <https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md> | The app already links to exactly this page (`GithubLinks.PRIVACY_POLICY`), so Play Console and the app show the same one. It meets [Play's rules](https://support.google.com/googleplay/android-developer/answer/10144311) (read 2026-12-22): public, active, not geofenced, not a PDF, not editable by visitors, titled as a privacy policy, naming the app, the developer (TypeGrain) and a contact (typegrainsw@gmail.com). **Not ready yet:** the page still has its draft heading, release conditions and `[Lawyer]` marks. If the file ever moves, change the link in the app and in Play Console together. |
 | **App access** | All functionality is available without special access | No login or account. The AI tools need a model download, which any user can do in Settings. |
 | **Ads** | No, the app contains no ads | |
-| **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | No violence, sexual content, profanity, drugs, gambling or horror made by the app. No user-to-user interaction or sharing of content between users, and no location sharing. **Two answers to think through:** the app gives unrestricted internet access? No (it is not a browser; it opens fixed GitHub pages in the user's browser). The app generates content with AI? Yes: the optional on-device model rewrites text and Draw me makes character pictures; it is the user's own text, nothing is shared with others. Expected rating: Everyone / PEGI 3 or close, to be seen. |
-| **Target audience and content** | 13+ or 18+ `[DECISION]` | Not aimed at children; no Families badge. Choosing an age group under 13 would bring the Families policy, which an IME with an on-device AI and crash relay is not designed for. `docs/legal/data-safety.md` asks the same question. |
+| **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | No violence, drugs, gambling or horror. No user-to-user interaction or sharing of content between users, and no location sharing. **Profanity and crude humor: yes, as the app is today.** The sound pack **Rude jokes** (#529, `SoundProfile.HUMOR`) plays Russian phrases with swear words. It is marked 18+ and plays only when the user picks it, but it is in the Play build and nothing asks for the user's age. **Little toots**, **Real toots** and similar packs are mild crude humor. Answering "no" would misrepresent the app, which Google can answer with removal or suspension ([content ratings](https://support.google.com/googleplay/android-developer/answer/9898843), read 2026-12-22). `[DECISION: leave Rude jokes out of the Play build (it fits badly with a 13+ target), or declare it and accept a higher rating.]` **Also to think through:** the app gives unrestricted internet access? No (it is not a browser; it opens fixed GitHub pages in the user's browser). The app generates content with AI? Yes: the optional on-device model rewrites text and Draw me makes character pictures; it is the user's own text, nothing is shared with others. Without Rude jokes, the expected rating is Everyone / PEGI 3 or close, to be seen. |
+| **Target audience and content** | Decided (2026-12-22): **13+** | The form has no "13+" box: tick **13-15**, **16-17** and **18 and over**, and none of the younger groups ([target audience](https://support.google.com/googleplay/android-developer/answer/9867159), read 2026-12-22). Not aimed at children; no Families badge. Any age group under 13 would bring the Families policy. Google notes that 13-15 and 16-17 may count as children in some countries `[lawyer]`. The switches that send data by themselves stay locked until the user says they are 16 or older (#451, done). Google also rejects a listing that seems to appeal to children under 13: keep cartoon-like skins and sounds out of the graphics. |
 | **News app** | No | |
 | **COVID-19 apps** | No | |
-| **Data safety** | See [data-safety-form.md](data-safety-form.md) | Depends on #180 and on the relay being in the Play build. |
+| **Data safety** | Answers ready: [data-safety-form.md](data-safety-form.md) | #180 is done and the Play bundle has the relay. Required for a closed test. The microphone of My sounds adds no data type. |
 | **Government app** | No | |
 | **Financial features** | None | |
 | **Health** | None | |
-| **Advertising ID** | No, checked 2026-12-15 | The **merged** manifest of the Play build has no `com.google.android.gms.permission.AD_ID`: checked in `processPlayManifest`'s output, the manifest-merger report, the APK (`aapt2 dump permissions`) and the bundle's `base/manifest/AndroidManifest.xml` (master `cb685802`). ML Kit `translate` and `language-id` add only `INTERNET` and `ACCESS_NETWORK_STATE`, which the app declares itself. The Play build's permissions: `VIBRATE`, `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, and androidx.core's own signature permission `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. CI's **Play build** job (and `release.yml`) fails if `AD_ID` ever reaches the Play APK (`tools/check_play_build.py`); then remove it with `tools:node="remove"` in `app/src/play/AndroidManifest.xml`. |
-| **Foreground service permissions** | Declare `dataSync` | `DownloadService` runs as a `dataSync` foreground service (`FOREGROUND_SERVICE_DATA_SYNC`) for the model download the user starts, with a notification. Play asks for a description and a short video of the user-visible task: record the model download started from Settings. |
-| **AI-generated content** | `[DECISION]` | Play's AI-Generated Content policy asks apps that generate content with AI to let users report or flag offensive output from inside the app. Its examples are chatbots and image generators; an on-device text fixer is not named, so whether it applies is unclear. Cheapest safe answer: a "Report a problem with this result" item in the Fix & style panel that opens the feedback form. |
+| **Advertising ID** | No, checked 2026-12-15 | The **merged** manifest of the Play build has no `com.google.android.gms.permission.AD_ID`: checked in `processPlayManifest`'s output, the manifest-merger report, the APK (`aapt2 dump permissions`) and the bundle's `base/manifest/AndroidManifest.xml` (master `cb685802`). ML Kit `translate` and `language-id` add only `INTERNET` and `ACCESS_NETWORK_STATE`, which the app declares itself. The Play build's permissions, from the APK that CI built on master `770ebd2a` (2026-12-22): `VIBRATE`, `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, **`RECORD_AUDIO`** (new: My sounds, #577) and androidx.core's own signature permission `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `AD_ID`. CI's **Play build** job (and `release.yml`) fails if `AD_ID` ever reaches the Play APK (`tools/check_play_build.py`); then remove it with `tools:node="remove"` in `app/src/play/AndroidManifest.xml`. |
+| **Foreground service permissions** | Declare `dataSync` | `DownloadService` runs as a `dataSync` foreground service (`FOREGROUND_SERVICE_DATA_SYNC`) for the model download the user starts, with a notification. Play asks for a description, the effect on the user if the task is put off or interrupted, a use case from its list (**Network transfer: Upload or download**) and a link to a video that shows the user starting the download ([foreground services](https://support.google.com/googleplay/android-developer/answer/13392821), read 2026-12-22): record the model download started from Settings. `[Owner: record the video on a phone and put it at a link.]` |
+| **Microphone (`RECORD_AUDIO`)** | No declaration needed | It is not among the permissions that [Play's policy](https://support.google.com/googleplay/android-developer/answer/9888170) (read 2026-12-22) asks a declaration for; that page asks for permissions to be requested in context. A runtime permission, asked for when the user first taps **Record** on My sounds. The page says before that what it is for. Say so in the test's notes for reviewers: *Settings > Sound & vibration > My sounds; the keyboard itself never records.* |
+| **AI-generated content** | `[DECISION]` | [Play's AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/13985936) (read 2026-12-22) asks apps that generate content with AI to let users report or flag offensive output without leaving the app. Its examples are chatbots and image generators; an on-device text fixer is not named, so whether it applies is unclear. Cheapest safe answer: a "Report a problem with this result" item in the Fix & style panel that opens the feedback form. |
 | **Restricted permissions** | None in the Play build | `REQUEST_INSTALL_PACKAGES` would need a declaration this app cannot justify; the Play build has neither install permission (#180) nor `REQUEST_DELETE_PACKAGES` (#456), and CI fails if one comes back. The debug and release builds keep all three. |
 
 ## Keyboard-specific notes (IME)
 
 - **No special form.** Play Console has no declaration for input methods as such, and the app uses no AccessibilityService, so the Accessibility API declaration does not apply. Re-check when submitting.
 - **Android's keyboard warning.** When the user enables Typegrain, Android warns that a keyboard "may be able to collect all the text you type, including personal data like passwords and credit card numbers". The listings mention it, and the privacy policy lists what the app keeps and sends. Reviewers read the Data safety form with that warning in mind, so the form, the policy and the listings must agree line by line.
+- **The microphone mark on the comma key** stands for a voice input that is not built yet (#53). A reviewer who sees it next to a microphone permission may think that the keyboard listens. Better hidden in the app until #53, also in the screenshots.
 - **The first run** (Settings > enable the keyboard > choose it) must work for a reviewer without any download. It does: typing works without the AI model.
 - **Typed text is not collected in the Play build** (P1), with one opt-in exception: **Also send corrected words** sends common dictionary words of a correction, an undo, a learned word taken back or fixed, or a picked suggestion, after its own consent dialog. The listings name that exception in their privacy section; the form declares it. Anything wider would need a prominent disclosure under the User Data policy (see `docs/legal/data-safety.md` § Prominent disclosure).
 
@@ -95,18 +120,19 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 
 | Item | Status | Where |
 |---|---|---|
-| App name, short and full description, EN | Draft | [listing-en.md](listing-en.md) |
-| Translations, RU and HE | Draft; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
+| App name, short and full description, EN | Draft, updated 2026-12-22 | [listing-en.md](listing-en.md) |
+| Translations, RU and HE | Draft, updated 2026-12-22; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
 | App icon 512 x 512 | Ready | `docs/brand/logos/google-play-icon-512.png` |
-| Feature graphic 1024 x 500 | **Missing, required** | See [screenshots.md](screenshots.md#other-graphics-play-asks-for). |
+| Feature graphic 1024 x 500 | **Variants made, the owner chooses** `[DECISION]` | Required. See [screenshots.md](screenshots.md#other-graphics-play-asks-for). |
 | Phone screenshots (2-8) | Plan and script ready | [screenshots.md](screenshots.md), `tools/make_play_screenshots.py` |
 | 7" and 10" tablet screenshots | Plan ready, optional | Same |
 | App category | **Tools** proposed `[DECISION]` | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
 | Tags | Pick in Console | Up to 5, from Play's list. Choose by what the app does (keyboard, typing, translation), not by other apps. |
-| Contact email | `[DECISION]` | Required and shown publicly on the listing. Use a dedicated project address, for example `play-contact@<project domain>` (placeholder). **Not a personal address.** It should also be the privacy policy's contact channel, or point to it. |
+| Contact email | Decided (2026-12-22): typegrainsw@gmail.com | Required and shown publicly on the listing. It is also the developer e-mail and the privacy policy's contact. |
 | Website | Optional | The repository's README or a Pages site. |
 | Contact phone | Optional | Leave empty. |
-| Developer name | `[DECISION]` | It is shown on the listing and must match the privacy policy's developer name. |
+| Developer name | Decided (2026-12-22): **TypeGrain** | Shown on the listing; the privacy policy and the terms name the same. The app itself is written **Typegrain**. |
+| **What else Google shows about the developer** | Know it before publishing | For a personal account Google shows the developer's **legal name**, **country** and developer e-mail on Google Play, whatever the developer name is, and the full address if the app earns money there ([required account information](https://support.google.com/googleplay/android-developer/answer/13628312), read 2026-12-22; another help page names only the e-mail address). Check the account's public profile in Play Console. An organisation account shows the organisation instead. |
 
 ## After publishing
 
