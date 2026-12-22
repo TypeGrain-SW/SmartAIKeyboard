@@ -5,6 +5,7 @@ import android.os.Looper
 import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadQueue
@@ -20,30 +21,30 @@ import java.util.concurrent.Executors
 internal fun addYourOwn(host: SettingsHost) {
     val ctx = host.activity
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Add your own model")
-        .setItems(arrayOf("A .gguf file on this phone", "A download link")) { _, which ->
+        .setTitle(R.string.models_add_title)
+        .setItems(arrayOf(ctx.getString(R.string.models_add_file), ctx.getString(R.string.models_add_link))) { _, which ->
             if (which == 0) host.pickModelFile() else askForLink(host)
         }
-        .setNegativeButton("Cancel", null)
+        .setNegativeButton(R.string.common_cancel, null)
         .show()
 }
 
 private fun askForLink(host: SettingsHost) {
     val ctx = host.activity
     val field = EditText(ctx).typedText().apply {
-        hint = "https://huggingface.co/…/model-Q4_K_M.gguf"
+        hint = ctx.getString(R.string.models_link_hint)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         textDirection = android.view.View.TEXT_DIRECTION_LTR
     }
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Download from a link")
-        .setMessage("A link to an instruct or chat model in GGUF form, over https. Its size is shown before it downloads.")
+        .setTitle(R.string.models_link_title)
+        .setMessage(R.string.models_link_message)
         .setView(ctx.column {
             setPadding(ctx.dp(20), 0, ctx.dp(20), 0)
             addView(field)
         })
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Next") { _, _ ->
+        .setNegativeButton(R.string.common_cancel, null)
+        .setPositiveButton(R.string.models_next) { _, _ ->
             val url = LinkDownload.normalize(field.text.toString())
             val problem = LinkDownload.problem(url)
             if (problem != null) Toast.makeText(ctx, problem, Toast.LENGTH_LONG).show() else askSize(host, url)
@@ -64,7 +65,7 @@ private fun askSize(host: SettingsHost, url: String) {
         main.post {
             if (ctx.isDestroyed) return@post
             if (size == null) {
-                Toast.makeText(ctx, "The link did not answer. Check it and the connection, then try again.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, ctx.getString(R.string.models_link_no_answer), Toast.LENGTH_LONG).show()
             } else {
                 confirmLink(host, url, size)
             }
@@ -75,12 +76,12 @@ private fun askSize(host: SettingsHost, url: String) {
 private fun confirmLink(host: SettingsHost, url: String, size: Long) {
     val ctx = host.activity
     val request = LinkDownload.request(url, size)
-    val sizeText = if (size > 0) ModelStore.size(size) else "size not known"
+    val sizeText = if (size > 0) ModelStore.size(size) else ctx.getString(R.string.models_size_unknown)
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Download ${request.fileName}?")
-        .setMessage("$sizeText, from ${java.net.URL(url).host}. When it is whole, it is checked like a file you pick, then listed.")
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Download") { _, _ -> startDownload(host, request) }
+        .setTitle(ctx.getString(R.string.models_download_title, request.fileName))
+        .setMessage(ctx.getString(R.string.models_download_message, sizeText, java.net.URL(url).host))
+        .setNegativeButton(R.string.common_cancel, null)
+        .setPositiveButton(R.string.models_download) { _, _ -> startDownload(host, request) }
         .show()
 }
 
@@ -88,7 +89,7 @@ private fun confirmLink(host: SettingsHost, url: String, size: Long) {
 internal fun startDownload(host: SettingsHost, request: DownloadQueue.Request) {
     host.askForNotifications()
     if (ModelDownloads.add(host.activity, request) == null) {
-        Toast.makeText(host.activity, "Only https links can be used.", Toast.LENGTH_LONG).show()
+        Toast.makeText(host.activity, host.activity.getString(R.string.models_https_only), Toast.LENGTH_LONG).show()
         return
     }
     host.open(SettingsPage.DOWNLOADS)

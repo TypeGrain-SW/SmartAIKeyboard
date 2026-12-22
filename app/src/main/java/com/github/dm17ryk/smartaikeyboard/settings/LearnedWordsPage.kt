@@ -56,7 +56,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private val words: LearnedWords get() = stores.getValue(lang)
 
     private val search = EditText(ctx).typedText().apply {
-        hint = "Search"
+        hint = ctx.getString(R.string.learned_search_hint)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         isSingleLine = true
         addTextChangedListener(object : TextWatcher {
@@ -70,23 +70,20 @@ private class LearnedWordsScreen(private val ctx: Context) {
     }
 
     val root: View = ctx.column {
-        addView(ctx.note(
-            "The words the keyboard learned from you, and where each came from. Tap a word to delete, " +
-                "edit or keep it. A kept word is never taken out by a clean-up."
-        ))
+        addView(ctx.note(R.string.learned_intro))
         addView(langRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.choiceRow(listOf("Newest", "Most used"), 0) {
+        addView(ctx.choiceRow(intArrayOf(R.string.learned_sort_newest, R.string.learned_sort_most_used), 0) {
             sort = if (it == 1) WordSort.MOST_USED else WordSort.NEWEST
             render()
         })
-        addView(ctx.button("Add word") { addWord() })
+        addView(ctx.button(R.string.learned_add_button) { addWord() })
 
-        addView(ctx.section("Words"))
+        addView(ctx.section(R.string.never_suggest_words_section))
         addView(list, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-        addView(ctx.section("Removed"))
-        addView(ctx.note("Words you deleted or changed, and words a clean-up took out. They are not learned again on their own."))
+        addView(ctx.section(R.string.learned_removed_section))
+        addView(ctx.note(R.string.learned_removed_note))
         addView(removedList, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
@@ -115,17 +112,17 @@ private class LearnedWordsScreen(private val ctx: Context) {
         never = NeverSuggest(ctx).blocked()
         val shown = words.list(query, sort)
         when {
-            shown.isEmpty() && query.isNotBlank() -> list.addView(ctx.note("No learned word has \"${query.trim()}\" in it."))
-            shown.isEmpty() -> list.addView(ctx.note("No learned words in ${languageName(lang)} yet."))
+            shown.isEmpty() && query.isNotBlank() -> list.addView(ctx.note(ctx.getString(R.string.learned_no_match, query.trim())))
+            shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(lang))))
         }
         shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, e.word in never) { actions(e) }) }
-        if (shown.size > MAX_ROWS) list.addView(ctx.note("Showing $MAX_ROWS of ${shown.size}. Search to find the others."))
+        if (shown.size > MAX_ROWS) list.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, shown.size)))
 
         removedList.removeAllViews()
         val removed = words.removedList(query)
-        if (removed.isEmpty()) removedList.addView(ctx.note("Nothing removed."))
+        if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
         removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change { it.restore(r.word) } }) }
-        if (removed.size > MAX_ROWS) removedList.addView(ctx.note("Showing $MAX_ROWS of ${removed.size}. Search to find the others."))
+        if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
     /** Changes the words of the shown language on disk (the keyboard follows), then redraws. */
@@ -139,7 +136,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private fun actions(e: LearnedWord) {
         val blocked = e.word in never
         val items = arrayOf(
-            if (e.kept) "Stop keeping" else "Keep", "Edit", "Delete",
+            ctx.getString(if (e.kept) R.string.learned_stop_keeping else R.string.learned_keep),
+            ctx.getString(R.string.learned_edit),
+            ctx.getString(R.string.learned_delete),
             ctx.getString(if (blocked) R.string.learned_suggest_again else R.string.learned_never_suggest),
         )
         MaterialAlertDialogBuilder(ctx)
@@ -149,12 +148,12 @@ private class LearnedWordsScreen(private val ctx: Context) {
                     0 -> change { it.setKept(e.word, !e.kept) }
                     1 -> editWord(e.word)
                     2 -> if (change { it.remove(e.word, RemovedReason.DELETED, now()) }) {
-                        Toast.makeText(ctx, "Deleted. You can restore it under Removed.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, R.string.learned_deleted, Toast.LENGTH_SHORT).show()
                     }
                     3 -> neverSuggest(e.word, !blocked)
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
@@ -175,21 +174,23 @@ private class LearnedWordsScreen(private val ctx: Context) {
         render()
     }
 
-    private fun editWord(word: String) = wordDialog("Edit word", word, "Save") { typed ->
+    private fun editWord(word: String) = wordDialog(ctx.getString(R.string.learned_edit_title), word, ctx.getString(R.string.learned_save)) { typed ->
         val to = LearnedWords.normalize(typed)
         when {
-            !LearnedWords.isValid(to) -> NOT_ONE_WORD
+            !LearnedWords.isValid(to) -> ctx.getString(R.string.never_suggest_not_one_word)
             to == word -> null
-            !change { it.rename(word, to, now()) } -> "Could not change the word."
+            !change { it.rename(word, to, now()) } -> ctx.getString(R.string.learned_change_failed)
             else -> null
         }
     }
 
-    private fun addWord() = wordDialog("Add a word to ${languageName(lang)}", "", "Add") { typed ->
+    private fun addWord() = wordDialog(
+        ctx.getString(R.string.learned_add_title, languageName(lang)), "", ctx.getString(R.string.never_suggest_add_action),
+    ) { typed ->
         val w = LearnedWords.normalize(typed)
         when {
-            !LearnedWords.isValid(w) -> NOT_ONE_WORD
-            !change { it.add(w, WordSource.HAND, now()) } -> "\"$w\" is already in your words."
+            !LearnedWords.isValid(w) -> ctx.getString(R.string.never_suggest_not_one_word)
+            !change { it.add(w, WordSource.HAND, now()) } -> ctx.getString(R.string.learned_already, w)
             else -> null
         }
     }
@@ -202,7 +203,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         val field = EditText(ctx).typedText().apply {
             setText(start)
             setSelection(start.length)
-            hint = "Word"
+            hint = ctx.getString(R.string.never_suggest_word_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             isSingleLine = true
         }
@@ -213,7 +214,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(title)
             .setView(box)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(action, null)
             .show()
         // Set here, not in the builder: a wrong word keeps the dialog open.
@@ -228,7 +229,6 @@ private class LearnedWordsScreen(private val ctx: Context) {
     private companion object {
         /** More rows than this make the page slow to build: search finds the others. */
         const val MAX_ROWS = 200
-        const val NOT_ONE_WORD = "Type one word, without spaces."
     }
 }
 
@@ -237,26 +237,26 @@ private fun Context.wordRow(e: LearnedWord, neverSuggested: Boolean, onTap: () -
     e.word,
     listOfNotNull(
         e.source.label,
-        if (e.count == 1) "1 use" else "${e.count} uses",
-        e.added.takeIf { it > 0 }?.let { "added ${shortDate(it)}" },
-        "kept".takeIf { e.kept },
+        resources.getQuantityString(R.plurals.learned_uses, e.count, e.count),
+        e.added.takeIf { it > 0 }?.let { getString(R.string.learned_added, shortDate(it)) },
+        getString(R.string.learned_tag_kept).takeIf { e.kept },
         getString(R.string.learned_never_suggested_tag).takeIf { neverSuggested },
     ).joinToString(" · "),
 ).apply {
     val ripple = TypedValue().also { context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
     setBackgroundResource(ripple.resourceId)
-    contentDescription = "${e.word}. ${e.source.label}. Tap for actions."
+    contentDescription = getString(R.string.learned_row_desc, e.word, e.source.label)
     setOnClickListener { onTap() }
 }
 
 /** A removed word: why and when, and a Restore button. */
 private fun Context.removedRow(r: RemovedWord, onRestore: () -> Unit): View {
-    val why = if (r.reason == RemovedReason.EDITED && r.note != null) "Changed to ${r.note}" else r.reason.label
+    val why = if (r.reason == RemovedReason.EDITED && r.note != null) getString(R.string.learned_changed_to, r.note) else r.reason.label
     return twoLineRow(r.word, "$why · ${shortDate(r.removedAt)}").apply {
         addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Restore"
+            text = getString(R.string.learned_restore)
             isAllCaps = false
-            contentDescription = "Restore ${r.word}"
+            contentDescription = getString(R.string.learned_restore_desc, r.word)
             setOnClickListener { onRestore() }
         })
     }

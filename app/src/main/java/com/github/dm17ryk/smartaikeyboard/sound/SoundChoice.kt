@@ -73,6 +73,11 @@ object SoundChoice {
         "ivory_emerald" to SoundProfile.MAHJONG,
         "pearl_rose" to SoundProfile.STONE,
         "watch_dial" to SoundProfile.STEEL,
+        // Gems (#611): a crystal knock in each metal, a clear diamond.
+        "crystal_rose" to SoundProfile.STONE,
+        "crystal_gold" to SoundProfile.GOLD,
+        "crystal_silver" to SoundProfile.STEEL,
+        "diamond_platinum" to SoundProfile.LINEAR,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */
