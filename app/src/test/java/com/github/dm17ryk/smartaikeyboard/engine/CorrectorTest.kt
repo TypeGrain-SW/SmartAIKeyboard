@@ -1381,6 +1381,28 @@ class CorrectorTest {
     }
 
     @Test
+    fun `an undone fix of another word does not keep a rare word the user's words point away from (#647)`() {
+        // Seen on the phone: "таи" with no word before it (the start of a message) stayed, while
+        // after a word it went in as "там". A fix of another word undone that day had made the
+        // user's boldness negative, and that alone kept every rare word one key from a common one.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru").apply { repeat(5) { learnWord(null, "там") } }
+        c.personal = model
+        assertEquals("там", c.correct("таи").autoCorrection)
+        model.learnRejectedCorrection()
+        assertEquals("там", c.correct("таи").autoCorrection)
+        assertEquals("там", c.correct("таи", BigramModel.START).autoCorrection)
+        repeat(4) { model.learnRejectedCorrection() }
+        assertEquals("там", c.correct("таи").autoCorrection)
+        // The gentle setting still keeps it (#244), and so does the user having written it (#108).
+        c.strength = AutocorrectStrength.GENTLE.boldness
+        assertNull(c.correct("таи").autoCorrection)
+        c.strength = AutocorrectStrength.NORMAL.boldness
+        model.learnWord(null, "таи")
+        assertNull(c.correct("таи").autoCorrection)
+    }
+
+    @Test
     fun `a rare dictionary word stays unless the user's own words point to the common one (#244, #108)`() {
         // With no word of the user's to go by, the common word only leads the strip: in the evals,
         // bigram context alone changed about as many correct words as it fixed typos.

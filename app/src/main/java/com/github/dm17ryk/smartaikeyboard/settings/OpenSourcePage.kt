@@ -7,6 +7,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
 import java.io.IOException
@@ -20,20 +21,20 @@ fun openSourcePage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val credits = loadCredits(ctx.assets)
     val root = ctx.column {
-        addView(ctx.note(
-            "Typegrain's own code is under the PolyForm Noncommercial License 1.0.0. It is built with the data " +
-                "and libraries below, and each keeps its own license. Tap one to open its page."
-        ))
-        if (credits.isEmpty()) addView(ctx.note("The credits could not be read. The full notices are on GitHub."))
-        listOf("Data" to credits.filter { it.isData }, "Libraries" to credits.filterNot { it.isData }).forEach { (title, list) ->
+        addView(ctx.note(R.string.oss_intro))
+        if (credits.isEmpty()) addView(ctx.note(R.string.oss_unreadable))
+        listOf(
+            R.string.oss_data_section to credits.filter { it.isData },
+            R.string.oss_libraries_section to credits.filterNot { it.isData },
+        ).forEach { (title, list) ->
             if (list.isEmpty()) return@forEach
             addView(ctx.section(title))
             list.forEach { addView(ctx.creditCard(it), navRowParams(ctx)) }
         }
-        addView(ctx.section("Key fonts"))
+        addView(ctx.section(R.string.oss_fonts_section))
         addView(ctx.note(LegendFont.noticeText()))
-        addView(ctx.section("Full notices"))
-        addView(ctx.navRow("📄", "NOTICE", "Every credit and license text, in the source on GitHub") {
+        addView(ctx.section(R.string.oss_notices_section))
+        addView(ctx.navRow("📄", "NOTICE", ctx.getString(R.string.oss_notices_desc)) {
             ctx.openInTab(GithubLinks.NOTICE)
         }, navRowParams(ctx))
     }
@@ -75,20 +76,20 @@ private fun Activity.creditCard(credit: Credit): View = column {
         text = credit.name
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
     })
-    addView(detail("By ${credit.by}"))
-    addView(detail("License: ${credit.license}"))
+    addView(detail(getString(R.string.oss_by, credit.by)))
+    addView(detail(getString(R.string.oss_license, credit.license)))
     if (credit.note.isNotEmpty()) addView(detail(credit.note))
-    if (credit.files.isNotEmpty()) addView(detail("In the app: ${credit.files.joinToString(", ")}"))
+    if (credit.files.isNotEmpty()) addView(detail(getString(R.string.oss_in_app, credit.files.joinToString(", "))))
     addView(detail(OpenSourceNotices.displayLink(credit.link) + " ›"))
     if (credit.licenseLink.isNotEmpty()) {
-        addView(detail("License text ›").apply {
+        addView(detail(getString(R.string.oss_license_text)).apply {
             paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
             setPadding(0, dp(8), 0, dp(4))
-            contentDescription = "License text of ${credit.name}"
+            contentDescription = getString(R.string.oss_license_text_desc, credit.name)
             setOnClickListener { openLink(credit.licenseLink) }
         })
     }
-    contentDescription = "${credit.name}, by ${credit.by}. License: ${credit.license}"
+    contentDescription = getString(R.string.oss_card_desc, credit.name, credit.by, credit.license)
     setOnClickListener { openLink(credit.link) }
 }
 

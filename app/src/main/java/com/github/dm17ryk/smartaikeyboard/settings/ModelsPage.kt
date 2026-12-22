@@ -9,6 +9,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelCheck
@@ -43,10 +45,10 @@ fun modelsPage(host: SettingsHost): PageContent {
     val listBox = ctx.column()
     val importState = ctx.note("")
     val progress = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply { max = PROGRESS_MAX }
-    val cancel = ctx.button("Cancel") { ModelImporter.cancel() }
+    val cancel = ctx.button(R.string.common_cancel) { ModelImporter.cancel() }
     var shownImport: ModelImporter.State? = null
-    val refresh = ctx.headerAction("⟳", "Refresh the list") { CatalogStore.load(ctx, force = true) }
-    val downloads = ctx.headerAction("⬇", "Downloads") { host.open(SettingsPage.DOWNLOADS) }
+    val refresh = ctx.headerAction("⟳", ctx.getString(R.string.models_refresh_desc)) { CatalogStore.load(ctx, force = true) }
+    val downloads = ctx.headerAction("⬇", ctx.getString(R.string.page_downloads)) { host.open(SettingsPage.DOWNLOADS) }
 
     fun downloadDefault() {
         host.askForNotifications()
@@ -67,21 +69,21 @@ fun modelsPage(host: SettingsHost): PageContent {
         registry.users().forEach { entry ->
             yoursBox.addView(installedCard(ctx, registry, entry, entry.id == active.id, onChange, ::downloadDefault), navRowParams(ctx))
         }
-        if (registry.users().isEmpty()) yoursBox.addView(ctx.note("None yet: download one from the list below, or add your own."))
+        if (registry.users().isEmpty()) yoursBox.addView(ctx.note(R.string.models_none_yet))
         // "For this phone" marks the picks on the phone: a model listed or deleted changes them.
         renderCatalog()
     }
     fun renderControls() {
         controls.removeAllViews()
         val filtersLit = CatalogUi.filters.active
-        val sort = ctx.outlinedButton("Sort: ${CatalogUi.sort.label} ▾") { pickSort(host) { renderCatalog() } }
-        val filters = (if (filtersLit) ctx.button("Filters") {} else ctx.outlinedButton("Filters") {}).apply {
+        val sort = ctx.outlinedButton(ctx.getString(R.string.models_sort, CatalogUi.sort.label)) { pickSort(host) { renderCatalog() } }
+        val filters = (if (filtersLit) ctx.button(R.string.models_filters) {} else ctx.outlinedButton(R.string.models_filters) {}).apply {
             setOnClickListener {
                 CatalogUi.filtersOpen = !CatalogUi.filtersOpen
                 if (!CatalogUi.filtersOpen) CatalogUi.expanded = null
                 renderCatalog()
             }
-            contentDescription = if (filtersLit) "Filters, on" else "Filters"
+            contentDescription = ctx.getString(if (filtersLit) R.string.models_filters_on else R.string.models_filters)
         }
         // Top-aligned: a long sort name may take two lines, and baselines would push the buttons apart.
         controls.addView(ctx.row(sort, filters).apply { isBaselineAligned = false })
@@ -90,7 +92,7 @@ fun modelsPage(host: SettingsHost): PageContent {
     renderCatalog = {
         renderControls()
         val view = CatalogStore.view
-        status.text = catalogStatus(view, CatalogStore.loading, CatalogStore.clock())
+        status.text = catalogStatus(ctx, view, CatalogStore.loading, CatalogStore.clock())
         val all = view?.models.orEmpty()
         filterBox.removeAllViews()
         if (CatalogUi.filtersOpen) filterBox.addView(filterPanel(ctx, all) { renderCatalog() })
@@ -121,8 +123,11 @@ fun modelsPage(host: SettingsHost): PageContent {
         when (state) {
             ModelImporter.State.Idle -> Unit
             is ModelImporter.State.Copying -> {
-                val of = if (state.total > 0) " of ${ModelStore.size(state.total)}" else ""
-                importState.text = "Copying ${state.name}: ${ModelStore.size(state.done)}$of"
+                importState.text = if (state.total > 0) {
+                    ctx.getString(R.string.models_copying_of, state.name, ModelStore.size(state.done), ModelStore.size(state.total))
+                } else {
+                    ctx.getString(R.string.models_copying, state.name, ModelStore.size(state.done))
+                }
                 if (state.total > 0) {
                     progress.visibility = View.VISIBLE
                     progress.progress = (state.done * PROGRESS_MAX / state.total).toInt()
@@ -136,7 +141,7 @@ fun modelsPage(host: SettingsHost): PageContent {
     }
 
     val search = EditText(ctx).typedText().apply {
-        hint = "Search models"
+        hint = ctx.getString(R.string.models_search_hint)
         setSingleLine()
         setText(CatalogUi.query)
         addTextChangedListener(object : TextWatcher {
@@ -156,37 +161,29 @@ fun modelsPage(host: SettingsHost): PageContent {
     renderInstalled() // the catalogue too
     showImport()
     val root = ctx.column {
-        addView(ctx.note(
-            "The Fix & style panel, the one-tap tools and AI translation run the model chosen here. " +
-                "${ModelEntry.DEFAULT.name} is the default: the keyboard's styles were tuned on it. Text models only. " +
-                "Every model runs on this phone; nothing you write leaves it."
-        ))
+        addView(ctx.note(ctx.getString(R.string.models_intro, ModelEntry.DEFAULT.name)))
         addView(notice)
         addView(status)
         addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(controls, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(filterBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("Default"))
+        addView(ctx.section(R.string.models_mark_default))
         addView(defaultBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(picksBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("Your models"))
+        addView(ctx.section(R.string.models_your_models))
         addView(yoursBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.outlinedButton("Add your own: a file or a link") { addYourOwn(host) })
+        addView(ctx.outlinedButton(R.string.models_add_own) { addYourOwn(host) })
         addView(importState)
         addView(progress, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(cancel)
-        addView(ctx.button("Reset to default") {
+        addView(ctx.button(R.string.models_reset) {
             registry.resetToDefault()
             client.unload()
             renderInstalled()
         })
-        addView(ctx.section("More models"))
+        addView(ctx.section(R.string.models_more))
         addView(listBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.note(
-            "The NPU runs Q4_0 and Q8_0 files; other quantisations run on the GPU or CPU, slower. A model must " +
-                "fit in the phone's memory and leave 1 GB of storage free. Sizes in the list are estimates; " +
-                "a model's page shows each file's exact size."
-        ))
+        addView(ctx.note(R.string.models_footer))
     }
 
     var seenCatalog = -1
@@ -209,7 +206,7 @@ fun modelsPage(host: SettingsHost): PageContent {
             // A download that finished while this page shows is checked from here too, as on Downloads.
             ModelCheck.whenChecking(store, state, LlmModel.GEMMA4_E4B) { ok ->
                 ctx.runOnUiThread {
-                    if (!ok) Toast.makeText(ctx, DAMAGED_DEFAULT, Toast.LENGTH_LONG).show()
+                    if (!ok) Toast.makeText(ctx, ctx.getString(R.string.models_damaged_default), Toast.LENGTH_LONG).show()
                     renderInstalled()
                 }
             }
@@ -218,7 +215,7 @@ fun modelsPage(host: SettingsHost): PageContent {
                 seenDefault = defaultState
                 renderInstalled()
             }
-            downloads.setBadge(runningDownloads(ctx), "Downloads")
+            downloads.setBadge(runningDownloads(ctx), ctx.getString(R.string.page_downloads))
             root.postDelayed(this, POLL_MS)
         }
     }
@@ -249,10 +246,14 @@ internal fun android.content.Context.outlinedButton(text: String, onClick: () ->
         setOnClickListener { onClick() }
     }
 
+/** An outlined button with its text from the app's strings (#604). */
+internal fun android.content.Context.outlinedButton(@StringRes text: Int, onClick: () -> Unit) =
+    outlinedButton(getString(text), onClick)
+
 private fun pickSort(host: SettingsHost, onPick: () -> Unit) {
     val sorts = SortBy.entries
     MaterialAlertDialogBuilder(host.activity)
-        .setTitle("Sort by")
+        .setTitle(R.string.models_sort_by)
         .setSingleChoiceItems(sorts.map { it.label }.toTypedArray(), sorts.indexOf(CatalogUi.sort)) { dialog, which ->
             CatalogUi.sort = sorts[which]
             CatalogUi.shown = CatalogUi.PAGE

@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import androidx.core.view.ViewCompat
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.PhotoEffects
 import kotlin.math.roundToInt
@@ -72,12 +73,12 @@ internal class PhotoFrameView(
     })
 
     init {
-        contentDescription = "Part of the photo behind the keys. Drag to move it, pinch to zoom"
+        contentDescription = context.getString(R.string.backdrop_frame_description)
         isFocusable = true // the D-pad and arrow keys move the frame
-        ViewCompat.addAccessibilityAction(this, "Move frame left") { _, _ -> nudge(-NUDGE_PCT, 0) }
-        ViewCompat.addAccessibilityAction(this, "Move frame right") { _, _ -> nudge(NUDGE_PCT, 0) }
-        ViewCompat.addAccessibilityAction(this, "Move frame up") { _, _ -> nudge(0, -NUDGE_PCT) }
-        ViewCompat.addAccessibilityAction(this, "Move frame down") { _, _ -> nudge(0, NUDGE_PCT) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.backdrop_frame_left)) { _, _ -> nudge(-NUDGE_PCT, 0) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.backdrop_frame_right)) { _, _ -> nudge(NUDGE_PCT, 0) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.backdrop_frame_up)) { _, _ -> nudge(0, -NUDGE_PCT) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.backdrop_frame_down)) { _, _ -> nudge(0, NUDGE_PCT) }
         describe()
     }
 
@@ -188,7 +189,7 @@ internal class PhotoFrameView(
 
     /** Tells TalkBack where the frame is. */
     private fun describe() {
-        ViewCompat.setStateDescription(this, "Frame centre $xPct% across, $yPct% down")
+        ViewCompat.setStateDescription(this, context.getString(R.string.backdrop_frame_state, xPct, yPct))
     }
 
     /** Follows the style when it changes elsewhere (a new photo is framed whole again). */

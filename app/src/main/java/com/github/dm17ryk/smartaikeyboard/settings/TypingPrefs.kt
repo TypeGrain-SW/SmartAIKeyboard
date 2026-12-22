@@ -1,6 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.AutoSpace
 import com.github.dm17ryk.smartaikeyboard.ime.OneHanded
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
@@ -9,11 +11,11 @@ import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 
 /** How boldly the keyboard replaces what was typed. */
-enum class AutocorrectStrength(val title: String, val description: String, val boldness: Double) {
-    OFF("Off", "Nothing is replaced. Suggestions still show above the keys.", 0.0),
-    GENTLE("Gentle", "Fixes only clear typos, such as a letter next to the one you meant.", -1.5),
-    NORMAL("Normal", "Fixes common typos and missing or swapped letters.", 0.0),
-    STRONG("Strong", "Also fixes words that are far off, using the words around them. Expect more replacements.", 1.5);
+enum class AutocorrectStrength(@StringRes val titleRes: Int, @StringRes val descriptionRes: Int, val boldness: Double) {
+    OFF(R.string.autocorrect_off, R.string.autocorrect_off_desc, 0.0),
+    GENTLE(R.string.autocorrect_gentle, R.string.autocorrect_gentle_desc, -1.5),
+    NORMAL(R.string.autocorrect_normal, R.string.autocorrect_normal_desc, 0.0),
+    STRONG(R.string.autocorrect_strong, R.string.autocorrect_strong_desc, 1.5);
 
     companion object {
         val DEFAULT = NORMAL

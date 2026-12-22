@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Keys & look > Themes (#604) -->
+    <string name="look_mode_heading">Режим</string>
+    <string name="look_mode_note">«Системный» следует тёмному режиму телефона. У каждой темы есть светлая и тёмная стороны, а режим выбирает одну из них. «AMOLED» делает фон тёмной стороны чисто чёрным, а её клавиши темнее.</string>
+
+    <!-- Settings > Keys & look (#604) -->
+    <string name="look_section_key_shape">Форма клавиш</string>
+    <string name="look_corner_rounding">Скругление углов</string>
+    <string name="look_depth">Высота 3D</string>
+    <string name="look_reset_shape">Сбросить к значениям формы</string>
+    <string name="look_section_realism">Реализм</string>
+    <string name="look_keycaps">Реалистичные механические колпачки клавиш</string>
+    <string name="look_entrance">Анимация появления</string>
+    <string name="look_entrance_note">Когда клавиатура открывается, колпачки встают на свои переключатели, со звуком клавиш. Касание завершает анимацию сразу.</string>
+    <string name="look_case_heading">Корпус клавиатуры</string>
+    <string name="look_case_note">Корпус занимает место фона за клавишами.</string>
+    <string name="look_section_accents">Акценты</string>
+    <string name="look_accent_keys">Shift и Delete цветом акцента</string>
+    <string name="look_glow_letters">Светящиеся спектральные буквы</string>
+    <string name="look_section_size">Размер</string>
+    <string name="look_key_width">Ширина клавиш</string>
+    <string name="look_key_gap">Расстояние между клавишами</string>
+    <string name="look_key_spring">Упругость клавиш</string>
+    <string name="look_section_legends">Надписи</string>
+    <string name="look_font_heading">Шрифт</string>
+    <string name="look_corner_hints">Символы в углу клавиш</string>
+    <string name="look_letter_size">Размер букв</string>
+    <string name="look_capital_letters">Заглавные буквы на клавишах</string>
+
+    <!-- Settings > Lights (#604) -->
+    <string name="lights_section_backlight">Фоновая подсветка</string>
+    <string name="lights_backlight_brightness">Яркость фоновой подсветки</string>
+    <string name="lights_backlight_note">Вверх: буквы становятся белее и светятся. Вниз: они гаснут, пока подсветка не будет выглядеть выключенной.</string>
+    <string name="lights_function_legends">Надписи на функциональных клавишах</string>
+    <string name="lights_function_note">Shift, Delete, Enter и клавиши страниц. Чем ниже, тем сильнее их символы сливаются с клавишей.</string>
+    <string name="lights_section_rgb">RGB-эффекты</string>
+    <string name="lights_light_brightness">Яркость света</string>
+    <string name="lights_section_reflections">Блики и нажатая клавиша</string>
+    <string name="lights_reflections">Блики</string>
+    <string name="lights_reflection_strength">Сила бликов</string>
+    <string name="lights_color_pressed">Красить нажатую клавишу</string>
+    <string name="lights_pressed_color_heading">Цвет нажатой клавиши</string>
+    <string name="lights_pressed_colors">Цвета нажатой клавиши</string>
+    <string name="lights_use_accent">Использовать цвет акцента темы</string>
+    <string name="lights_use_app_color">Использовать цвет приложения, в котором вы печатаете</string>
+    <string name="lights_keep_shift">Подсвечивать Shift, пока он включён</string>
+    <string name="lights_reflections_note">Свет идёт от цветных клавиш. Без цвета нажатой клавиши и без эффекта его даёт только Enter.</string>
+
+    <!-- Settings > Background (#604) -->
+    <string name="backdrop_match_button">Подобрать клавиши под фон</string>
+    <string name="backdrop_match_note">Клавиши становятся тонированным стеклом в цветах фона, а буквы остаются легко читаемыми.</string>
+    <string name="backdrop_section_moods">Настроения</string>
+    <string name="backdrop_section_photo">Ваше фото</string>
+    <string name="backdrop_photo_pick_note">Выберите картинку на телефоне. Клавиатура хранит собственную копию, которая никогда не покидает телефон.</string>
+    <string name="backdrop_choose_photo">Выбрать фото</string>
+    <string name="backdrop_frame_note">Перетащите рамку, чтобы выбрать часть за клавишами; сведите или разведите пальцы, чтобы изменить масштаб.</string>
+    <string name="backdrop_zoom">Масштаб</string>
+    <string name="backdrop_dim">Затемнение</string>
+    <string name="backdrop_blur">Размытие</string>
+    <string name="backdrop_choose_another">Выбрать другое</string>
+    <string name="backdrop_remove_photo">Удалить фото</string>
+    <string name="backdrop_frame_description">Часть фото за клавишами. Перетащите, чтобы сдвинуть, сведите или разведите пальцы, чтобы изменить масштаб</string>
+    <string name="backdrop_frame_left">Сдвинуть рамку влево</string>
+    <string name="backdrop_frame_right">Сдвинуть рамку вправо</string>
+    <string name="backdrop_frame_up">Сдвинуть рамку вверх</string>
+    <string name="backdrop_frame_down">Сдвинуть рамку вниз</string>
+    <string name="backdrop_frame_state">Центр рамки: %1$d%% по горизонтали, %2$d%% по вертикали</string>
+
+    <!-- Settings > Fonts (#604) -->
+    <string name="fonts_cloud_note">Шрифты с облаком скачиваются при нажатии. Буквы, которых нет в шрифте, рисуются подходящим системным шрифтом.</string>
+    <string name="fonts_weight_heading">Начертание</string>
+    <string name="fonts_weight_missing">У шрифта %1$s нет начертания: %2$s.</string>
+    <string name="fonts_weight_or">" или "</string>
+    <string name="fonts_state_downloading">скачивается</string>
+    <string name="fonts_state_download_needed">нужно скачать</string>
+    <string name="fonts_card_description">%1$s, %2$s</string>
+    <string name="fonts_weight_not_on_phone">Этого начертания шрифта %1$s нет на телефоне, а для скачивания шрифтов нужны сервисы Google Play.</string>
+    <string name="fonts_download_failed">Не удалось скачать %1$s. Проверьте подключение и попробуйте снова.</string>
+</resources>
