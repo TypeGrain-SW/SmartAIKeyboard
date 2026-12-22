@@ -193,7 +193,7 @@ export function fakeContext() {
  * and keeps the issues made.
  */
 export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = () => Date.now(), refuseDeletes: refuseAtStart = false } = {}) {
-  let refuseDeletes = refuseAtStart;
+  let deleteError = refuseAtStart ? 'FORBIDDEN' : null;
   const calls = [];
   const issues = [];
   let nextIssue = firstIssue;
@@ -233,7 +233,7 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
       response = answer(200, ordered.slice((page - 1) * perPage, page * perPage).map((i) => ({ ...i, labels: i.labels.map((name) => ({ name })) })));
     } else if (kind === 'delete') {
       const index = issues.findIndex((i) => i.node_id === body.variables.id);
-      if (refuseDeletes) return answer(200, { data: { deleteIssue: null }, errors: [{ type: 'FORBIDDEN', message: 'must have admin rights' }] });
+      if (deleteError) return answer(200, { data: { deleteIssue: null }, errors: [{ type: deleteError, message: 'refused' }] });
       if (index >= 0) issues.splice(index, 1);
       response = answer(200, { data: { deleteIssue: { clientMutationId: null } } });
     }
@@ -249,13 +249,16 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
      * Adds an issue that was there before: [createdAt] (ms), [labels], [body], [state]. Returns its number.
      * Not recorded as a call.
      */
-    seed({ createdAt, labels = ['feedback'], body = '', state = 'open', title = 'seeded' }) {
+    seed({ createdAt, rawCreatedAt, labels = ['feedback'], body = '', state = 'open', title = 'seeded', pull = false }) {
       const number = nextIssue++;
-      issues.push({ number, title, body, labels, state, node_id: `I_${number}`, created_at: new Date(createdAt).toISOString() });
+      issues.push({
+        number, title, body, labels, state, node_id: `I_${number}`, created_at: rawCreatedAt ?? new Date(createdAt).toISOString(),
+        ...(pull ? { pull_request: {} } : {}),
+      });
       return number;
     },
-    /** From now on deleteIssue answers 200 with a FORBIDDEN error (a token that may not delete). */
-    refuseDeletes() { refuseDeletes = true; },
+    /** From now on deleteIssue answers 200 with an error of [type] (FORBIDDEN: a token that may not delete). */
+    refuseDeletes(type = 'FORBIDDEN') { deleteError = type; },
     /** The recorded calls of one kind: "issue", "list", "labelled" (by label), "delete", "comment" or "file". */
     of: (kind) => calls.filter((call) => callKind(call) === kind),
     /** Lets calls of [kind] succeed, and their answers arrive, from now on. */

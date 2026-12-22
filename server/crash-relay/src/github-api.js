@@ -6,6 +6,19 @@ const API = 'https://api.github.com';
 const USER_AGENT = 'typegrain-crash-relay';
 
 /**
+ * [fetch] that makes at most [limit] requests and then throws: a Worker's invocation may make only so
+ * many subrequests (50 on the Workers Free plan), and a job that is given its share cannot take another's.
+ */
+export function limitedFetch(fetch, limit) {
+  let left = limit;
+  return (...args) => {
+    if (left <= 0) return Promise.reject(new Error(`the budget of ${limit} GitHub calls for this job is used up`));
+    left--;
+    return fetch(...args);
+  };
+}
+
+/**
  * A GitHub client with [token] (the Worker secret GITHUB_TOKEN). Each call throws when GitHub
  * answers with an error; the message names the call and the status, never the token.
  * @param {{fetch: typeof fetch, token: string}} options
@@ -23,7 +36,8 @@ export function githubClient({ fetch, token }) {
       },
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(`GitHub ${method} ${path} answered ${response.status}`);
+    // The query is left out: a look-up by time or label has no business in a log line.
+    if (!response.ok) throw new Error(`GitHub ${method} ${path.split('?')[0]} answered ${response.status}`);
     return response.json();
   }
   return {
@@ -55,13 +69,17 @@ export function githubClient({ fetch, token }) {
     },
     /**
      * Deletes an issue for good by its GraphQL id (the REST API cannot; closing is not deleting). GraphQL
-     * answers 200 with `errors` when it refuses, so those are thrown too, by their type only.
+     * answers 200 with `errors` when it refuses, so those are thrown too, by their type only. An issue
+     * that is already gone (NOT_FOUND) is what was wanted, so that is not an error.
      */
     async deleteIssue(nodeId) {
       const answer = await call('POST', '/graphql', {
         query: 'mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }', variables: { id: nodeId },
       });
-      if (answer.errors?.length) throw new Error(`GitHub deleteIssue refused: ${answer.errors.map((e) => e.type ?? 'error').join(',')}`);
+      const errors = answer.errors ?? [];
+      if (errors.length > 0 && !errors.every((e) => e.type === 'NOT_FOUND')) {
+        throw new Error(`GitHub deleteIssue refused: ${errors.map((e) => e.type ?? 'error').join(',')}`);
+      }
     },
     /** Comments on issue [number] in [repo]. */
     async addComment(repo, number, body) {

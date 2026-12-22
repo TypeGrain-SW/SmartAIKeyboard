@@ -15,8 +15,8 @@ import {
   setIssue, takePendingVersions,
 } from './store.js';
 import { ISSUE_LABELS, issueBody, issueTitle, versionComment } from './github.js';
-import { githubClient } from './github-api.js';
-import { expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
+import { githubClient, limitedFetch } from './github-api.js';
+import { EXPIRY_FETCH_BUDGET, expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
   MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTried, markFeedbackTried,
@@ -46,6 +46,8 @@ export const FEEDBACK_RECORD_ATTEMPTS = 3;
 /** Looking for an issue filed before: pages of issues read, and issues per page (GitHub's maximum). */
 export const FEEDBACK_LOOKUP_PAGES = 10;
 export const FEEDBACK_LOOKUP_PER_PAGE = 100;
+/** GitHub calls the cron's retry of waiting messages may make in one run: its share of the 50 (see feedbackCron). */
+export const FEEDBACK_RETRY_FETCHES = 40;
 export { MAX_NEW_ISSUES_PER_DAY, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY };
 const DAY_MS = 24 * 3600 * 1000;
 /** Rate-limit key for reports without an install id. */
@@ -307,14 +309,20 @@ async function filedFeedbackIssue(github, repo, job) {
 
 /** The cron trigger's feedback work: the retry first, then the cleanup, each on its own. */
 async function feedbackCron(env, deps) {
-  await retryFeedback(env, deps).catch((e) => deps.log.warn(`crash-relay: feedback retry failed: ${e?.message ?? e}`));
+  // A cron invocation may make 50 GitHub calls on the Workers Free plan (Cloudflare's limits page,
+  // "Subrequests"; calls to D1 and R2 are counted apart). The retry and the expiry each get their share,
+  // so neither can use up the other's: 40 + EXPIRY_FETCH_BUDGET (9) leaves 1 spare. 40 files the
+  // 20 messages of a run when each needs one look-up page and one issue; a run with more look-up pages
+  // files fewer and the rest wait for the next day.
+  const retryDeps = { ...deps, fetch: limitedFetch(deps.fetch, FEEDBACK_RETRY_FETCHES) };
+  await retryFeedback(env, retryDeps).catch((e) => deps.log.warn(`crash-relay: feedback retry failed: ${e?.message ?? e}`));
   try {
     const count = await deleteFeedbackBefore(env.DB, deps.now() - FEEDBACK_DAYS * DAY_MS);
     deps.log.info(`crash-relay: deleted ${count} old feedback rows`);
   } catch (e) {
     deps.log.warn(`crash-relay: feedback cleanup failed: ${e?.message ?? e}`);
   }
-  await expireFeedback(env, deps);
+  await expireFeedback(env, { ...deps, fetch: limitedFetch(deps.fetch, EXPIRY_FETCH_BUDGET) });
 }
 
 /**
@@ -336,7 +344,10 @@ async function expireFeedback(env, deps) {
     repo = feedbackRepo(env);
     github = githubClient({ fetch: deps.fetch, token });
     const result = await expireFeedbackIssues(github, repo, { now: deps.now(), apply });
-    deps.log.info(`crash-relay: feedback expiry (${apply ? 'delete' : 'dry run'}): ${result.found} due, ${result.deleted} deleted`);
+    deps.log.info(
+      `crash-relay: feedback expiry (${apply ? 'delete' : 'dry run'}): ${result.found} due, ${result.deleted} deleted, ` +
+        `${result.notDeletable} old but not deletable${result.windowFull ? ', window full' : ''}`,
+    );
     failure = result.error ?? null;
   } catch (e) {
     failure = e;

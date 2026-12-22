@@ -363,13 +363,22 @@ The privacy policy says a message in the private repository is deleted one year 
 daily cron trigger does it: it reads the issues labelled `feedback` in `FEEDBACK_REPO`, oldest first,
 and deletes (not closes) those created 365 days ago or longer. It goes by GitHub's creation time, so
 messages stored before this existed are covered, whether or not D1 still has their row. It deletes
-only issues that the relay filed (the last line of the body is the hidden `feedback-id` marker); crash,
-log and dump issues, pull requests and notes written by hand stay, and nothing in R2 (debug logs, crash
-dumps, dev builds, which have their own terms) is touched. A run reads at most 500 issues and deletes
-at most 30; the rest go the next day. A failed delete leaves the issue, so the next run tries it again.
+only issues that the relay filed (the hidden `feedback-id` marker stands as a line of its own in the
+body, anywhere, so a triage note added below it does not save an issue; no text of a message can make
+such a line, a test proves it); pull requests and notes written by hand without the marker stay, and
+nothing in R2 (debug logs, crash dumps, dev builds, which have their own terms) is touched. A run reads
+the oldest 200 labelled issues and deletes at most 5; the rest go the next day. These small numbers
+come from Cloudflare's limit of 50 subrequests per invocation on the Workers Free plan (Workers
+limits, "Subrequests"; Workers Paid allows 10,000): the retry of waiting messages may use 40 GitHub
+calls of the cron run and the expiry 9, and each gets its own share. A failed delete leaves the issue,
+so the next run tries it again; an issue that is already gone counts as deleted. The log line also
+counts the old issues that are not deletable (a `feedback` label on something without the marker, or
+the marker removed). When the oldest 200 hold nothing deletable at all, the job is stuck behind them;
+that is reported as a failure (in delete mode by the alert below).
 
 It starts as a **dry run** (`FEEDBACK_EXPIRY = "dry"` in `wrangler.toml`): it deletes nothing and logs
-one line with counts only, for example `feedback expiry (dry run): 3 due, 0 deleted`. To turn it on:
+one line with counts only, for example `feedback expiry (dry run): 3 due, 0 deleted, 0 old but not
+deletable`. To turn it on:
 
 1. **The token** (`FEEDBACK_TOKEN`) needs **Issues: Read and write** on `SmartAIKeyboard-debug`, as for
    filing. GitHub's `deleteIssue` may demand more than that, for example that the token's owner is an
@@ -388,7 +397,8 @@ one line with counts only, for example `feedback expiry (dry run): 3 due, 0 dele
    while it is open; close it once fixed. A dry run only logs.
 
 The tests (`tests/feedback-relay.test.js`) cover the limit day, a message one second younger than the
-limit, messages with no D1 row, the dry run, a failed delete tried again and the alert.
+limit, messages with no D1 row, edited bodies, pull requests, the dry run, a failed delete tried again,
+more than a page of old issues, a full window, the alert and the shared call budget.
 
 ### Adding debug logs (#336), once
 
