@@ -265,6 +265,31 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a short word three slips away is offered when a completion scores close (#648)`() {
+        // Seen on the phone: "приип" after "на" went in as "приёме" (three slips) on a lead of
+        // 0.71 over "примерно", a word still being typed, and was undone. A completion longer than
+        // one lost letter never replaces the word, so it was no rival for the lead the third slip
+        // needs (#543): the lead was counted over the typed word alone. The same shape from the
+        // several-slips typos: "לץין" (for "למתים") at a sentence start, two keys pressed on their
+        // edges, went in as "לעתים", three slips away, with a longer word close behind.
+        val typed = "לץין"
+        val touches = listOf(null, Touch(-0.5f, 0f), null, Touch(0.5f, 0f))
+        val wide = TestData.corrector("he", Corrector.Config(maxResults = 20))
+        val r = wide.correct(typed, BigramModel.START, touches)
+        val top = r.suggestions.filter { it.kind == Corrector.Kind.CORRECTION }.maxByOrNull { it.score }!!
+        assertEquals(r.suggestions.toString(), "לעתים", top.text)
+        assertEquals(3, Corrector.slipCount(typed, top.text))
+        assertTrue(r.suggestions.toString(), r.suggestions.any {
+            it.kind == Corrector.Kind.COMPLETION && it.text.length > typed.length + 1 && !it.text.startsWith(top.text) &&
+                top.score - it.score < Corrector.Config().farSlipLead
+        })
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FAR_SLIPS, r.kept)
+        // A word one slip away needs no lead over a completion.
+        assertEquals("привет", ru.correct("привкт").autoCorrection)
+    }
+
+    @Test
     fun `long words a slip or two away are still corrected (#543)`() {
         assertEquals("пожалуйста", ru.correct("пожлуйста").autoCorrection)
         assertEquals("достопримечательность", ru.correct("достопримечательость").autoCorrection)
