@@ -799,6 +799,7 @@
     <string name="cut_none_yet">הציבו את הקצוות סביב צליל והקישו על ״הוספת צליל״. כל צליל יהפוך לפס.</string>
     <string name="cut_new">צליל חדש · %1$s שנ׳</string>
     <string name="cut_full">אין כאן מקום לצליל נוסף</string>
+    <string name="cut_most">אפשר לכל היותר %1$d צלילים, אין מקום לעוד אחד</string>
     <string name="cut_split">פיצול כאן</string>
     <string name="cut_join">איחוד עם הבא</string>
     <string name="cut_delete">הסרת הצליל</string>

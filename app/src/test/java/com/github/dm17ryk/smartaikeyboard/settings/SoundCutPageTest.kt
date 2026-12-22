@@ -515,6 +515,32 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `where no sound can be added the page says why - the gap is too narrow, or the pack is full`() {
+        open { activity ->
+            val next = draft.cuts[1].start
+            cuts.during(end = next - rate / 100)
+            cuts.done()
+            cuts.track.show(next - rate / 10, rate / 5)
+            tapAt(activity, next - rate / 200)
+            assertEquals(-1, cuts.picked)
+            assertNull(cuts.range)
+            assertTrue(says(activity, "No room for another sound here"))
+            assertFalse(shown(activity, R.string.cut_add)!!.isEnabled)
+        }
+        MySounds.reset()
+        val x = OwnSoundSignals.noise(14.0, rms = 0.001f)
+        for (i in 0 until 24) OwnSoundSignals.burst(x, 300 + 500 * i, 200, 0.5f, 400.0)
+        open(x = x) { activity ->
+            assertEquals(24, draft.pieces.size)
+            tapAt(activity, draft.cuts[0].end + rate / 10)
+            assertEquals(-1, cuts.picked)
+            assertTrue(says(activity, activity.getString(R.string.cut_most, 24)))
+            assertTrue("it names the number", says(activity, "24 sounds is the most"))
+            assertFalse(shown(activity, R.string.cut_add)!!.isEnabled)
+        }
+    }
+
+    @Test
     fun `without a pause it says so, and cuts evenly or by hand`() = open(x = FloatArray(3 * OwnSoundSignals.RATE) { (0.5 * kotlin.math.sin(it / 20.0)).toFloat() }) { activity ->
         assertTrue(draft.noPause)
         assertNotNull(shown(activity, R.string.my_sounds_no_pause))
