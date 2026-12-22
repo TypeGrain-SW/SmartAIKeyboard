@@ -115,11 +115,9 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
             throw e
         } catch (e: IOException) {
             false
-        } catch (e: IllegalStateException) { // a codec that gave up on a damaged file
-            false
-        } catch (e: IllegalArgumentException) { // a file the phone has no decoder for
-            false
-        } catch (e: SecurityException) { // the file's app took back the access the picker gave
+        } catch (e: RuntimeException) {
+            // A codec that gave up on a damaged file, a file the phone has no decoder for, a track that does not say its
+            // rate, access taken back by the file's app, or whatever else a file or the app it comes from may bring up.
             false
         } finally {
             try {
@@ -167,6 +165,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         fun run(onMono: (FloatArray, Int, Long) -> Boolean) {
             val info = MediaCodec.BufferInfo()
             var inputDone = false
+            var begun = false
             while (true) {
                 while (!inputDone) {
                     val i = codec.dequeueInputBuffer(0)
@@ -183,12 +182,15 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
                 val o = codec.dequeueOutputBuffer(info, TIMEOUT_US)
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val f = codec.outputFormat
-                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    val now = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    if (begun) sameRate(rate, now)
+                    rate = now
                     channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                     float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
                 } else if (o >= 0) {
                     val n = mix(codec.getOutputBuffer(o)!!, info)
                     codec.releaseOutputBuffer(o, false)
+                    if (n > 0) begun = true
                     if (n > 0 && !onMono(mono, n, info.presentationTimeUs)) return
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
                 }
@@ -208,21 +210,12 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
                 if (floats.size < n) floats = FloatArray(n)
                 val x = floats
                 buffer.asFloatBuffer().get(x, 0, n)
-                for (f in 0 until frames) {
-                    var sum = 0f
-                    for (ch in 0 until chs) sum += x[f * chs + ch]
-                    out[f] = sum / chs
-                }
+                mono(x, frames, chs, out)
             } else {
                 if (shorts.size < n) shorts = ShortArray(n)
                 val x = shorts
                 buffer.asShortBuffer().get(x, 0, n)
-                val scale = 1f / (32768f * chs)
-                for (f in 0 until frames) {
-                    var sum = 0
-                    for (ch in 0 until chs) sum += x[f * chs + ch]
-                    out[f] = sum * scale
-                }
+                mono(x, frames, chs, out)
             }
             return frames
         }
@@ -268,6 +261,28 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
 
         /** The whole factor [inRate] is taken down by to stay within [MAX_RATE] (192 kHz to 48 kHz, 88.2 kHz to 44.1 kHz). */
         fun factor(inRate: Int): Int = ((inRate + MAX_RATE - 1) / MAX_RATE).coerceAtLeast(1)
+
+        /** Positions count samples at one rate: a file that changes it on the way is read up to there, and that is said. */
+        fun sameRate(before: Int, now: Int) = check(now == before) { "the rate changed from $before to $now" }
+
+        /** [frames] of [channels] samples each, 16-bit, one after the other in [x], mixed down to one channel in -1..1. */
+        fun mono(x: ShortArray, frames: Int, channels: Int, out: FloatArray) {
+            val scale = 1f / (32768f * channels)
+            for (f in 0 until frames) {
+                var sum = 0
+                for (ch in 0 until channels) sum += x[f * channels + ch]
+                out[f] = sum * scale
+            }
+        }
+
+        /** As the other, for samples that are floats already. */
+        fun mono(x: FloatArray, frames: Int, channels: Int, out: FloatArray) {
+            for (f in 0 until frames) {
+                var sum = 0f
+                for (ch in 0 until channels) sum += x[f * channels + ch]
+                out[f] = sum / channels
+            }
+        }
 
         /** The first sound track of a file whose tracks have [mimes], or null: a video's picture often comes first. */
         fun soundTrack(mimes: List<String?>): Int? = mimes.indexOfFirst { it?.startsWith("audio/") == true }.takeIf { it >= 0 }

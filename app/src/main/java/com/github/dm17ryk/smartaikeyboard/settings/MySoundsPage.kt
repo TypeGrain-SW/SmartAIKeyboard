@@ -66,7 +66,11 @@ private class MySoundsScreen(private val host: SettingsHost) {
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             // The microphone is used only while the page is on screen.
-            override fun onViewDetachedFromWindow(v: View) = MySounds.stopRecording()
+            override fun onViewDetachedFromWindow(v: View) {
+                MySounds.stopRecording()
+                // A turn of the phone makes the page anew: that is not leaving it.
+                if (!ctx.isChangingConfigurations) MySounds.pageLeft()
+            }
         })
     }
 

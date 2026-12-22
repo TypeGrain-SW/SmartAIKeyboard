@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.EditHistory
 import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
@@ -25,6 +26,9 @@ internal class SoundPart(val source: SoundSource, val rate: Int, length: Int, va
     /** The sound is still being read. */
     var reading = true
         private set
+    /** Where the reading failed: the file is damaged from there on, and ends there. Null when it did not. */
+    var brokenAt: Int? = null
+        private set
     /** Where playing starts. */
     var marker = 0
     /** What the waveform shows. */
@@ -40,7 +44,7 @@ internal class SoundPart(val source: SoundSource, val rate: Int, length: Int, va
     fun readOn(reader: Executor) = reader.execute {
         val maker = OutlineMaker(rate)
         var told = SystemClock.uptimeMillis()
-        try {
+        val whole = try {
             source.read(0) { x, n ->
                 maker.add(x, n)
                 val now = SystemClock.uptimeMillis()
@@ -52,10 +56,16 @@ internal class SoundPart(val source: SoundSource, val rate: Int, length: Int, va
                 !closed
             }
         } catch (e: NoSoundTrackException) {
-            // The file changed since it was opened: what was read stays.
+            false // the file changed since it was opened: what was read stays
+        } catch (e: RuntimeException) {
+            Log.w("SoundPart", "reading stopped", e)
+            false
         }
         val all = maker.outline()
-        main.post { found(all, done = true) }
+        main.post {
+            if (!whole) brokenAt = all.size
+            found(all, done = true)
+        }
     }
 
     private fun found(so: Outline, done: Boolean) {
