@@ -82,6 +82,11 @@ object RecordingCleanup {
     const val MAX_FILLED = 0.9
     /** Quieter than this (about -80 dB) is silence. */
     private const val SILENCE = 1e-4f
+    /**
+     * No sound peaks under this (-60 dB, #683): a microphone's faintest noise is a few steps of 16-bit audio, and
+     * where it also gives exact zeros the noise's level is 0, so without a floor those steps would be sounds.
+     */
+    private const val FAINTEST_SOUND = 1e-3f
 
     /** Kept before each sound, so its start is never clipped. */
     const val PRE_ROLL_MS = 5
@@ -238,9 +243,9 @@ object RecordingCleanup {
         val sorted = level.sorted()
         val noise = sorted[(blocks * NOISE_PERCENTILE).toInt().coerceAtMost(blocks - 1)]
         val loudest = sorted.last()
-        if (loudest <= SILENCE) return emptyList()
+        if (loudest <= FAINTEST_SOUND) return emptyList()
         if (noise > 0f && loudest / noise < db(MIN_RANGE_DB)) return emptyList()
-        val threshold = maxOf(noise * db(OVER_NOISE_DB), loudest / db(UNDER_PEAK_DB), SILENCE)
+        val threshold = maxOf(noise * db(OVER_NOISE_DB), loudest / db(UNDER_PEAK_DB), FAINTEST_SOUND)
 
         val pauseBlocks = MIN_PAUSE_MS / BLOCK_MS
         val cuts = mutableListOf<Cut>()

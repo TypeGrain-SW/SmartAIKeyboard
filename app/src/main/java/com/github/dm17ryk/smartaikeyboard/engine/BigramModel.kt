@@ -142,7 +142,11 @@ class BigramModel private constructor(
         /** How many times the word [id] came right after [contextId]; 0 when never. */
         fun count(contextId: Int, id: Int): Int = map[key(contextId, id)]
 
-        /** [BigramModel.frequentPairs]: in the order of [map]'s slots. */
+        /**
+         * [BigramModel.frequentPairs]: in the order of [map]'s slots. A pair whose word ids are not the
+         * dictionary's (a damaged key of a compiled file; never one read from the text) is skipped, so
+         * its words can be looked up.
+         */
         fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
             val startId = contexts - 1
             var total = 0L
@@ -151,7 +155,8 @@ class BigramModel private constructor(
             val out = ArrayList<Triple<Int, Int, Int>>()
             map.forEach { key, count ->
                 val first = (key ushr 32).toInt()
-                if (first != startId && count >= minCount) out += Triple(first, key.toInt(), count)
+                val second = key.toInt()
+                if (first in 0 until startId && second in 0 until startId && count >= minCount) out += Triple(first, second, count)
             }
             return out
         }

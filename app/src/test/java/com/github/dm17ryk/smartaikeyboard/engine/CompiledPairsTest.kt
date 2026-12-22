@@ -162,11 +162,51 @@ class CompiledPairsTest {
             damaged.formLogProb(c, id)
             damaged.unseenLogWeight(c)
         }
-        assertEquals(0, damaged.pairs.count(lexicon.size, 0)) // no "<s> the": looked for in every slot, then given up
+        assertEquals(0, damaged.pairs.count(lexicon.size, 0)) // no "<s> the": looked for up to the longest probe, then given up
         damaged.frequentPairs(0.01)
         damaged.endingLogRatio(0, "xyzat")
         damaged.pairs.total(-1)
         damaged.pairs.types(1_000_000)
+    }
+
+    /** Even with every slot marked used, a lookup stops after the longest probe the map itself needed. */
+    @Test
+    fun `a lookup in a damaged table visits no more slots than the map needed`() {
+        val lexicon = Lexicon.load((0 until 60).joinToString("") { "w$it\t${1000 - it}\n" }.reader().buffered())
+        val text = BigramModel.load((0 until 59).joinToString("") { "w$it w${it + 1}\t${it + 1}\n" }.reader().buffered(), lexicon)
+        val heap = text.pairs.map as LongIntMap
+        val bytes = LexiconFile.write(lexicon, emptySet(), text)
+        val longest = heap.longestProbe()
+        assertTrue("longest probe $longest of ${heap.capacity} slots", longest in 1 until heap.capacity)
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val used = b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.PAIR_USED.ordinal)
+        val usedBytes = b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.PAIR_USED.ordinal + 4)
+        for (k in 0 until usedBytes / 8) b.putLong(used + 8 * k, -1L)
+        val damaged = BigramModel.compiled(LexiconFile.open(ByteBuffer.wrap(bytes), emptySet(), checkBody = false))!!
+        val map = damaged.pairs.map as MappedLongIntMap
+        val keys = (0..lexicon.size).flatMap { c -> (0 until lexicon.size).map { id -> BigramModel.key(c, id) } }
+        // Every key there is still found where it was, and no lookup goes past the longest probe.
+        heap.forEach { key, count -> assertEquals(count, map[key]) }
+        assertEquals(longest, keys.maxOf { map.probes(it) })
+    }
+
+    /** A damaged key whose ids are not the dictionary's is left out of the frequent pairs, so the corrector is built. */
+    @Test
+    fun `a damaged pair key is skipped and the corrector is still built`() {
+        val lexicon = Lexicon.load("the\t100\ncat\t50\ndog\t45\nsat\t40\non\t30\n".reader().buffered())
+        val text = BigramModel.load("the cat\t7\nthe dog\t3\ncat sat\t2\ndog on\t1\n".reader().buffered(), lexicon)
+        val heap = text.pairs.map as LongIntMap
+        val bytes = LexiconFile.write(lexicon, emptySet(), text)
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val keys = b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.PAIR_KEYS.ordinal)
+        val slots = (0 until heap.capacity).filter { heap.isUsed(it) }
+        b.putLong(keys + 8 * slots[0], BigramModel.key(3, 9_999_999))
+        b.putLong(keys + 8 * slots[1], BigramModel.key(-5, 1))
+        val damaged = BigramModel.compiled(LexiconFile.open(ByteBuffer.wrap(bytes), emptySet(), checkBody = false))!!
+        val frequent = damaged.frequentPairs(0.0)
+        assertEquals(slots.size - 2, frequent.size)
+        assertTrue(frequent.all { (a, b, _) -> a in 0 until lexicon.size && b in 0 until lexicon.size })
+        corrector("en", lexicon, damaged)
     }
 
     /** Every entry of [map] in the order it walks them. */

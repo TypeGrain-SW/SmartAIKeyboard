@@ -14,8 +14,9 @@ import java.nio.LongBuffer
  * and a bit per slot for whether it holds an entry. A key is looked for as the map looks for it
  * ([LongIntMap.slot], then the next slots), and [forEach] walks the slots in the same order, so
  * everything that depends on that order (the frequent pairs, BigramModel.frequentPairs) comes out
- * as from the map. Only absolute reads; a probe stops after [capacity] slots, so a damaged copy
- * cannot loop.
+ * as from the map. Only absolute reads. A probe stops after [longestProbe] slots, the most the map
+ * needed for any of its keys ([LongIntMap.longestProbe]): a key not found by then is not there, so a
+ * damaged copy (every slot marked used) costs no more per lookup than the map itself did.
  */
 internal class MappedLongIntMap(
     private val keys: LongBuffer,
@@ -23,18 +24,39 @@ internal class MappedLongIntMap(
     private val used: LongBuffer,
     /** Slots: a power of two, or 0 for an empty map. */
     private val capacity: Int,
+    /** [LongIntMap.longestProbe] of the map copied: 0..[capacity]. */
+    private val longestProbe: Int,
 ) : LongIntTable {
     private fun isUsed(i: Int): Boolean = (used.get(i ushr 6) ushr (i and 63)) and 1L != 0L
 
     override operator fun get(key: Long): Int {
-        if (capacity == 0) return 0
+        val i = find(key)
+        return if (i >= 0) values.get(i) else 0
+    }
+
+    /** The slot of [key], or -1 when it is not in the map. */
+    private fun find(key: Long): Int {
+        if (capacity == 0) return -1
         var i = LongIntMap.slot(key, capacity)
-        repeat(capacity) {
-            if (!isUsed(i)) return 0
-            if (keys.get(i) == key) return values.get(i)
+        repeat(longestProbe) {
+            if (!isUsed(i)) return -1
+            if (keys.get(i) == key) return i
             i = (i + 1) and (capacity - 1)
         }
-        return 0
+        return -1
+    }
+
+    /** How many slots a lookup of [key] visits: what a test of a damaged copy counts. */
+    internal fun probes(key: Long): Int {
+        if (capacity == 0) return 0
+        var i = LongIntMap.slot(key, capacity)
+        var visited = 0
+        while (visited < longestProbe) {
+            visited++
+            if (!isUsed(i) || keys.get(i) == key) break
+            i = (i + 1) and (capacity - 1)
+        }
+        return visited
     }
 
     override fun forEach(action: (Long, Int) -> Unit) {
