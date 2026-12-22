@@ -39,7 +39,11 @@ import com.github.dm17ryk.smartaikeyboard.move.MoveRole
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
+import com.github.dm17ryk.smartaikeyboard.settings.HomeCardPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
+import com.github.dm17ryk.smartaikeyboard.settings.News
+import com.github.dm17ryk.smartaikeyboard.settings.Tip
+import com.github.dm17ryk.smartaikeyboard.settings.Usage
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
@@ -106,10 +110,14 @@ enum class SettingsScreen(
     val currencyKey: String? = null,
     /** Obtainium installed the build (#457): About says it updates it, in place of the updater. */
     val obtainium: Boolean = false,
+    /** Home keeps its tip and announcement cards (#181); every other image has them closed. */
+    val homeCards: Boolean = false,
     /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
     val russian: Boolean = false,
 ) {
     HOME("home", null),
+    /** Home with an announcement (the new key sounds) and a tip ("Did you know?") above the categories (#181). */
+    HOME_CARDS("home_cards", null, homeCards = true),
     /** Home in Debug mode: Done and Send logs under "Try typing here" (#85). */
     HOME_DEBUG("home_debug", null, debugMode = true),
     CRASH_CARD("crash_card", null, crash = true),
@@ -309,6 +317,14 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         // Destroyed after the image, also when it or a check fails (ActivityController is AutoCloseable).
         if (case.screen.moveCard) AppMove.roleForTests = MoveRole.BRIDGE
         if (case.screen.obtainium) InstallSource.forTests = Installers("dev.imranr.obtainium", "dev.imranr.obtainium")
+        // The home's cards (#181) are closed in every image but their own, which shows a phone that has
+        // used no feature yet (not the features other tests in this JVM used).
+        Usage.usesForTests = emptySet()
+        if (!case.screen.homeCards) {
+            val cards = HomeCardPrefs(app)
+            Tip.entries.forEach { cards.closeTip(it.id) }
+            News.entries.forEach { cards.closeNews(it.id) }
+        }
         try {
             Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
                 draw(controller.setup().get())
@@ -316,6 +332,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         } finally {
             AppMove.roleForTests = null
             InstallSource.forTests = null
+            Usage.usesForTests = null
         }
         idle()
         CatalogScreens.clear()
@@ -576,18 +593,20 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
-                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU,
+                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
             )
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
+            // The home's tip and announcement cards (#181): the phone, light, dark and Hebrew, whose texts are translated.
+            val homeCards = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.HOME_CARDS, Device.PHONE, it) }
             // Backup and restore (#58): the phone, light, dark and Hebrew.
             val backup = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.BACKUP, Device.PHONE, it) }
             val rest = SettingsScreen.entries.filter { it !in own }
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards
         }
     }
 }

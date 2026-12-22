@@ -39,8 +39,7 @@ class ProperNounsTest {
         for (lang in listOf("en", "ru")) {
             val lexicon = TestData.lexicon(lang)
             val file = File(TestData.moduleDir, "src/main/assets/names/$lang.txt")
-            val forms = file.readLines(Charsets.UTF_8).map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
-                .map { it.split(' ')[0] }
+            val forms = listedForms(file)
             for (form in forms) {
                 assertTrue("$lang: $form", form.any(Char::isUpperCase))
                 assertTrue("$lang: $form is not in the dictionary", lexicon.contains(form.lowercase()))
@@ -278,8 +277,7 @@ class ProperNounsTest {
                 lines.take(COMMON_RANK).map { it.substringBefore('\t') }.toHashSet()
             }
             val list = TestData.properNouns(lang)
-            val names = File(TestData.moduleDir, "src/main/assets/names/$lang.txt").readLines(Charsets.UTF_8)
-                .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(' ')[0] }
+            val names = listedForms(File(TestData.moduleDir, "src/main/assets/names/$lang.txt"))
                 .filter { !list.lookup(it)!!.ambiguous }
             assertTrue(lang, names.size >= 1000)
             for (name in names) {
@@ -292,6 +290,11 @@ class ProperNounsTest {
             }
         }
     }
+
+    /** The written forms a names file lists: every line but comments and the "@name-after" cue lines (#643). */
+    private fun listedForms(file: File): List<String> =
+        file.readLines(Charsets.UTF_8).map { it.substringBefore('#').trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("@") }.map { it.split(Regex("\\s+"))[0] }
 
     /** tools/make_proper_nouns.py english_number_forms: "dungeons" -> "dungeon", "dodger" -> "dodgers". */
     private fun englishNumberForms(key: String): Set<String> {

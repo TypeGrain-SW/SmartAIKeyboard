@@ -127,7 +127,12 @@ interface SettingsHost {
     /** Opens [page] (a page of this one, see [SettingsPage.parent]). */
     fun open(page: SettingsPage)
     /** Opens the page of [target] and points out its setting ([Highlight], #260). */
-    fun openAt(target: Highlight)
+    fun openAt(target: Highlight) = openAt(target.page, activity.getString(target.label))
+    /**
+     * Opens [page] and points out the setting labelled [label] on it ([findSetting]): a tip's Show me
+     * (#181). Without a [label], or when the page has no such setting, it just opens the page.
+     */
+    fun openAt(page: SettingsPage, label: String?)
     /** Reads the saved settings again and rebuilds the page and the live keyboard (after Restore defaults). */
     fun reload()
 }

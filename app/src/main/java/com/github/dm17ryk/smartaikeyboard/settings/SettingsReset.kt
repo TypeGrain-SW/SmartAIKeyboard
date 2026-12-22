@@ -121,6 +121,7 @@ object SettingsReset {
         CrashPrefs.FILE to Keep("whether crashes are offered (a privacy choice) and which were already handled"),
         RelayPrefs.FILE to Keep("the crash relay consent, whether crashes are sent automatically, and the typing logs switches (privacy choices)"),
         FirstRunPrefs.FILE to Keep("whether the first-run help step was already shown (#260)"),
+        HomeCardPrefs.FILE to Keep("the settings home's tips and announcements closed (#181): a closed card never comes back"),
         FeedbackPrefs.FILE to Keep("the feedback form's random id, the relay's per-phone daily limit key (#278)"),
         RELEASE_UPDATES_FILE to Keep("the release updates' last check and version found, and Beta versions: which builds this phone takes (#335)"),
         APP_MOVE_FILE to Keep("where the move to the new application id stands (#456): not a setting"),
