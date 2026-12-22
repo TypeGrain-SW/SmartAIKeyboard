@@ -100,9 +100,9 @@ fun keysPage(host: SettingsHost): PageContent {
     }
     // The metal of round keys (#435): shown only while such a shape is chosen.
     val rims = RimPickers(host)
-    val fonts = FontGallery(host)
-    val letters = LetterStylePicker(host)
     val skins = SkinGallery(host)
+    val fonts = FontGallery(host, onFontArrived = { skins.fontsArrived() })
+    val letters = LetterStylePicker(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
         host.update(host.style.copy(heightPct = it))

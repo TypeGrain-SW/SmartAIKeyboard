@@ -9,8 +9,10 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashInfo
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashKind
@@ -224,19 +226,35 @@ private fun Activity.confirmRelay(title: Int, yes: Int, onNo: () -> Unit = {}, o
  * turning it on asks for the relay consent first, when it was not given yet. Only crashes from the
  * moment it is turned on are sent by themselves ([RelayPrefs.autoSendSince]).
  */
-private fun Activity.autoSendSwitch(): View = column {
+private fun Activity.autoSendSwitch(age: AgeCheckUi): View = column {
     val prefs = RelayPrefs(context)
     val switch = switch(getString(R.string.crash_relay_auto_switch), prefs.autoSend && prefs.consent) {}
+    var quiet = false // set while the code moves the switch, so that move is not a new request
+    // Off until the age check allows it (#451); one already on can still be turned off.
+    fun show() {
+        quiet = true
+        switch.isChecked = prefs.autoSend && prefs.consent
+        quiet = false
+        switch.isEnabled = switch.isChecked || AgeGate.allowsOptIn(this@autoSendSwitch)
+    }
+    age.onChange(::show)
+    show()
     switch.setOnCheckedChangeListener { _, on ->
+        if (quiet) return@setOnCheckedChangeListener
+        if (on && !AgeGate.allowsOptIn(this@autoSendSwitch)) {
+            show()
+            return@setOnCheckedChangeListener
+        }
         if (!on) {
             prefs.autoSend = false
+            show()
             // With offers off, crashes kept only to be sent automatically are not wanted any more.
             val app = applicationContext
             crashWork.execute { CrashCatcher.forgetUnoffered(app) }
             return@setOnCheckedChangeListener
         }
         if (prefs.autoSend && prefs.consent) return@setOnCheckedChangeListener
-        confirmRelay(R.string.crash_relay_auto_consent_title, R.string.crash_relay_consent_turn_on, onNo = { switch.isChecked = false }) {
+        confirmRelay(R.string.crash_relay_auto_consent_title, R.string.crash_relay_consent_turn_on, onNo = { show() }) {
             prefs.autoSendSince = System.currentTimeMillis()
             prefs.autoSend = true
         }
@@ -270,9 +288,20 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
                 ctx.runOnUiThread { if (!ctx.isDestroyed) changed() }
             }
         })
-        if (CrashRelay.available) addView(ctx.autoSendSwitch())
-        // Typing logs go through the same relay (#336).
-        if (RelayLogs.available) addView(ctx.typingLogsSettings())
+        // Debug mode is age-checked too, also in a build without a relay: the answer is changed here,
+        // as the age question says, wherever it was given (#451).
+        if (CrashRelay.available || RelayLogs.available || Distribution.DEBUG_MODE) {
+            // The age check comes before every switch that sends data by itself (#451). Google Play
+            // saying the user is too young turns them off before they are drawn.
+            AgeGate.enforce(ctx)
+            val age = AgeCheckUi(ctx)
+            addView(age.view)
+            if (CrashRelay.available) addView(ctx.autoSendSwitch(age))
+            // Typing logs go through the same relay (#336).
+            if (RelayLogs.available) addView(ctx.typingLogsSettings(age))
+            // An install with a switch on from before the age check is asked once, as the page shows.
+            if (!RelayLogs.available) post { ctx.askAgeIfPending(age::refresh) }
+        }
     }
 }
 

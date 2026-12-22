@@ -113,8 +113,11 @@ class BigramModel private constructor(
                 val tab = line.indexOf('\t')
                 if (space <= 0 || tab <= space) return@forEachLine
                 val first = line.substring(0, space)
-                val a = if (first == START) contexts - 1 else lexicon.rank(first) ?: return@forEachLine
-                val b = lexicon.rank(line.substring(space + 1, tab)) ?: return@forEachLine
+                // idOf, not rank: no boxed id for each of the millions of lookups (#644).
+                val a = if (first == START) contexts - 1 else lexicon.idOf(first)
+                if (a < 0) return@forEachLine
+                val b = lexicon.idOf(line.substring(space + 1, tab))
+                if (b < 0) return@forEachLine
                 val count = line.substring(tab + 1).trim().toIntOrNull() ?: return@forEachLine
                 pairs.add(key(a, b), count)
                 total[a] += count

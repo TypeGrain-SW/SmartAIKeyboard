@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
@@ -21,7 +22,7 @@ internal fun Activity.withLogAccess(text: Int): String = getString(text) + "\n\n
  * consent are asked for again once, when the page shows ([askWordsAgain], #437). Debug mode sends the full log
  * instead, with its own consent (not in the Play build, #180: there the note about it never shows).
  */
-internal fun Activity.typingLogsSettings(): View = column {
+internal fun Activity.typingLogsSettings(age: AgeCheckUi): View = column {
     val ctx = this@typingLogsSettings
     addView(section(getString(R.string.logs_section)))
     addView(note(getString(R.string.logs_intro)))
@@ -39,7 +40,10 @@ internal fun Activity.typingLogsSettings(): View = column {
         quiet = true
         stats.isChecked = RelayLogs.statsOn(ctx)
         words.isChecked = RelayLogs.wordsOn(ctx)
-        words.isEnabled = stats.isChecked
+        // Off until the age check allows them (#451); one already on can still be turned off.
+        val allowed = AgeGate.allowsOptIn(ctx)
+        stats.isEnabled = stats.isChecked || allowed
+        words.isEnabled = stats.isChecked && (words.isChecked || allowed)
         quiet = false
         showInstallId()
     }
@@ -48,6 +52,10 @@ internal fun Activity.typingLogsSettings(): View = column {
         if (quiet) return@switch
         if (!on) {
             RelayLogs.setStats(ctx, false)
+            showSwitches()
+            return@switch
+        }
+        if (!AgeGate.allowsOptIn(ctx)) {
             showSwitches()
             return@switch
         }
@@ -64,7 +72,7 @@ internal fun Activity.typingLogsSettings(): View = column {
     words = switch(getString(R.string.logs_words_switch), false) { on ->
         if (quiet) return@switch
         if (on) {
-            askWords(suggested = false)
+            if (AgeGate.allowsOptIn(ctx)) askWords(suggested = false) else showSwitches()
         } else {
             RelayLogs.setWords(ctx, false)
             showSwitches()
@@ -76,11 +84,24 @@ internal fun Activity.typingLogsSettings(): View = column {
     addView(note(getString(R.string.logs_words_note)))
     addView(installId)
     addView(note(getString(R.string.logs_access)))
+    age.onChange(::showSwitches)
     showSwitches()
     // An install that turned the words on before their consent named every case (#437) is asked once,
     // when the page shows; only Keep it on keeps them, anything else turns the switch off. Right after a
     // move the move's own round asks it, after the full log's (#474); the switches follow its answer.
-    post { if (!Distribution.moveAsksConsents(ctx, after = ::showSwitches)) askWordsAgainIfPending(::showSwitches) }
+    // An install with a switch on from before the age check (#451) is asked its age first, once:
+    // "younger" turns the switches off, so the words are then not asked again.
+    post {
+        val afterMove = {
+            showSwitches()
+            askAgeIfPending(age::refresh)
+            Unit
+        }
+        if (!Distribution.moveAsksConsents(ctx, after = afterMove)) {
+            val asked = askAgeIfPending { age.refresh(); askWordsAgainIfPending(::showSwitches) }
+            if (!asked) askWordsAgainIfPending(::showSwitches)
+        }
+    }
 }
 
 /**

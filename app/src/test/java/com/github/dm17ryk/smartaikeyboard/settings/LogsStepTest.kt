@@ -13,6 +13,8 @@ import com.github.dm17ryk.smartaikeyboard.debug.InstallId
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeRule
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
@@ -58,6 +60,8 @@ class LogsStepTest {
             state = HelpStep.State.PENDING
             logsOffer = LogsOffer.State.PENDING
         }
+        // The age question (#451) answered: these tests are about the consents after it.
+        AgeGate.answer(app, oldEnough = true)
     }
 
     @After
@@ -194,6 +198,34 @@ class LogsStepTest {
         assertTrue(onHome(activity))
         focus(activity)
         assertFalse(onLogsStep(activity))
+    }
+
+    @Test
+    fun `never answered, Turn on asks the age first, and younger turns nothing on (#451)`() {
+        RelayPrefs(app).ageAnswer = null
+        val activity = toLogsStep().get()
+        tap(activity, R.string.logs_turn_on)
+        val question = latestDialog()!!
+        assertEquals(app.getString(R.string.age_question, AgeRule.MIN_AGE), message(question))
+        answer(question, DialogInterface.BUTTON_NEGATIVE)
+        assertNull("a consent was asked after younger", latestDialog())
+        assertNothingOn()
+        assertTrue("left the step", onLogsStep(activity))
+        // Asked again, it says why, and still turns nothing on.
+        tap(activity, R.string.logs_turn_on)
+        assertNull(latestDialog())
+        assertEquals(app.getString(R.string.age_note_younger, AgeRule.MIN_AGE), ShadowToast.getTextOfLatestToast())
+        assertNothingOn()
+    }
+
+    @Test
+    fun `never answered, 16 or older goes on to the stats' consent (#451)`() {
+        RelayPrefs(app).ageAnswer = null
+        val activity = toLogsStep().get()
+        tap(activity, R.string.logs_turn_on)
+        answer(latestDialog()!!, DialogInterface.BUTTON_POSITIVE)
+        assertEquals(activity.withLogAccess(R.string.logs_stats_consent_text), message(latestDialog()!!))
+        assertNothingOn()
     }
 
     @Test

@@ -324,6 +324,17 @@
     <string name="first_logs_turn_on_note">כפתור ההפעלה מראה את כל מה שכל יומן שולח ומבקש קודם את הסכמתכם. שום דבר לא נשלח עד שתסכימו.</string>
     <string name="first_logs_on">יומני ההקלדה מופעלים. תודה! אפשר לכבות אותם בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
     <string name="first_logs_later">שום דבר לא הופעל. אפשר להפעיל את יומני ההקלדה בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
+    <!-- בדיקת הגיל לפני מתגי שליחת הנתונים (#451); %1$d הוא הגיל (16) -->
+    <string name="age_title">הגיל שלך</string>
+    <string name="age_question">דיווחי קריסות ויומני הקלדה נשלחים למפתח, ולכן רק מגיל %1$d ומעלה אפשר להפעיל אותם. האם הגיל שלך %1$d ומעלה?\n\nאין צורך בתאריך לידה. התשובה נשארת בטלפון הזה: היא לעולם לא נשלחת, ואפשר לשנות אותה בכל עת בעזרה ומשוב.</string>
+    <string name="age_old_enough">הגיל שלי %1$d ומעלה</string>
+    <string name="age_younger">הגיל שלי פחות מזה</string>
+    <string name="age_note_unanswered">אפשר להפעיל שליחה של דיווחי קריסות ויומני הקלדה מגיל %1$d. קודם יש לענות על שאלה אחת. ההקלדה עובדת אותו דבר בכל מקרה.</string>
+    <string name="age_note_old_enough">ענית שהגיל שלך %1$d ומעלה.</string>
+    <string name="age_note_younger">ענית שהגיל שלך פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_note_play">לפי Google Play, הגיל של בעל החשבון פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_answer">לענות</string>
+    <string name="age_change">לשנות את התשובה</string>
     <string name="debug_consent_title">להפעיל מצב ניפוי באגים?</string>
     <string name="debug_consent_text">כל עוד מצב ניפוי באגים פועל, המקלדת שומרת בטלפון יומן מלא של:\n• המקשים שאתם לוחצים, עם מקום הנגיעה\n• המילים והטקסט שאתם מקלידים, וההצעות והתיקונים שהיא מציגה\n• שם האפליקציה שבה אתם מקלידים, וסוג השדה\n• הטקסט של שדות שהיא רשאית ללמוד מהם, כשאתם סוגרים את המקלדת\n\nהיא לעולם לא רושמת שדות סיסמה, כתובות דוא״ל או אתרים, שדות שמבקשים לא ללמוד מהם, שדות גלישה בסתר, או משהו בכלל כשהלמידה מהקלדה כבויה.\n\nהפעלת מצב ניפוי באגים היא הסכמתכם לשלוח את היומן המלא הזה, שכולל את המילים והטקסט שאתם מקלידים, למפתח: פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, דרך שירות דיווחי הקריסות של המפתח, תחת מזהה התקנה אקראי. Share logs שולח אותו גם לאפליקציה שתבחרו.\n\nאפשר לכבות את מצב ניפוי באגים בכל עת. כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="debug_relay_consent_title">לשלוח את היומנים של מצב ניפוי באגים?</string>
@@ -523,6 +534,10 @@
     <string name="skin_ivory_emerald">שנהב על אזמרגד</string>
     <string name="skin_pearl_rose">אם הפנינה</string>
     <string name="skin_watch_dial">לוח שעון</string>
+    <string name="skin_crystal_rose">קריסטל שחור, זהב ורוד</string>
+    <string name="skin_crystal_gold">קריסטל שחור, זהב</string>
+    <string name="skin_crystal_silver">קריסטל שחור, כסף</string>
+    <string name="skin_diamond_platinum">יהלום, פלטינה</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>

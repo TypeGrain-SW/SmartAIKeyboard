@@ -44,6 +44,7 @@ ru-rare-4 | - | активистам | keep | - | pass | heldout_ru
 ru-rare-5 | - | алмазными | keep | - | pass | heldout_ru
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word five slips from "таблеток"
 ru-far-3 | - | идиокоатия | keep | - | pass | #543, "идиократия" meant, not in the dictionary; "демократия" is four slips away
+ru-far-4 | на | приип | keep | - | pass | #648, phone: "приёме", three slips away, went in 0.71 above "примерно", a longer word still being typed, and was undone
 # --- glued and split words
 ru-split-1 | - | нехватало | fix | не хватало | pass | #503, a good split
 ru-split-2 | - | долбоебиз | keep | - | pass | #503, an unknown word that ends in a short word
@@ -66,7 +67,15 @@ ru-hole-12 | - | мкинам | fix | скинам | pass | #595, the dative plu
 ru-hole-13 | - | мкинами | fix | скинами | pass | #595, the instrumental plural of the same noun
 ru-keep-7 | - | плантаторов | keep | - | pass | #614, a valid word two edits from a generated form stays
 ru-keep-8 | - | сольются | keep | - | pass | #595, a real word one slip from "вольются" stays
+# --- a particle joined by a hyphen is a misspelling (#621): the space is put back
+ru-hyphen-1 | - | всё-же | fix | всё же | pass | #621, "же" is written apart
+ru-hyphen-2 | как | все-же | fix | все же | pass | #621, the same after a word
+ru-hyphen-3 | - | так-же | fix | так же | pass | #621, the hyphen alone is known to be wrong
+ru-hyphen-4 | - | что-бы | fix | чтобы | pass | #621, almost always meant as the one word
+ru-hyphen-5 | как | всеже | fix | все же | pass | #621, two words typed together became the hyphenated misspelling
+ru-hyphen-6 | как | вмежн | suggest | всё же | pass | #621, debug log 2026-12-20: two slips; the strip offered the misspelling, it offers the two words now
 # --- known gaps, each with its issue
+ru-hyphen-7 | как | вмежн | fix | всё же | gap | #621, two slips in two words typed together: one slip is the most a glued pair is searched for; on the phone "важен" went in
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
 ru-abbrev-2 | ^auto | Тв | fix | Ты | pass | #605, after a learned fix the sentence's capital is no evidence for the abbreviation | learned: тв>ты
 ru-abbrev-5 | ^shift | Тв | fix | Ты | pass | #508 at a sentence start: a one-slip fix in context beats the abbreviation, whatever the capital
