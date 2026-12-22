@@ -194,6 +194,8 @@ enum class SettingsScreen(
     KEYS_FONTS("keys_fonts", SettingsPage.KEYS, atRes = R.string.look_font_heading),
     /** Typing, with the live keyboard: its switches, the long-press option picked most first among them (#120). */
     TYPING("typing", SettingsPage.TYPING),
+    TYPING_CLIPBOARD("typing_clipboard", SettingsPage.TYPING, atRes = R.string.typing_clipboard_history),
+    TYPING_CLIPBOARD_RU("typing_clipboard_ru", SettingsPage.TYPING, atRes = R.string.typing_clipboard_history, russian = true),
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
     TYPING_SPACE_KEYS("typing_space_keys", SettingsPage.TYPING, atRes = R.string.comma_key_switch),
     /** Typing's long-press settings (#39): the option picked most first, then the Long-press time slider and its note. */
@@ -631,6 +633,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // About of a build Obtainium installed (#457): the phone, light, dark and Hebrew, whose line is translated.
             val obtainium = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_OBTAINIUM, Device.PHONE, it) }
             // Typing (#120): the phone, light, dark and Hebrew, whose note is translated.
+            val clipboard = listOf(Look.LIGHT, Look.DARK, Look.RTL).map {
+                SettingsCase(SettingsScreen.TYPING_CLIPBOARD, Device.PHONE, it)
+            } + SettingsCase(SettingsScreen.TYPING_CLIPBOARD_RU, Device.PHONE, Look.LIGHT)
             val typing = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING, Device.PHONE, it) }
             // The send's result under Send logs now (#368): the phone, light, dark and Hebrew, whose count is translated.
             val logsSent = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.DEBUG_LOGS_SENT, Device.PHONE, it) }
@@ -652,6 +657,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS, SettingsScreen.MOVE_CARD,
+                SettingsScreen.TYPING_CLIPBOARD, SettingsScreen.TYPING_CLIPBOARD_RU,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
@@ -669,7 +675,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds
         }
     }
 }
