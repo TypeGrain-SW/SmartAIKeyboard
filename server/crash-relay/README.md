@@ -371,7 +371,9 @@ the oldest 200 labelled issues and deletes at most 5; the rest go the next day. 
 come from Cloudflare's limit of 50 subrequests per invocation on the Workers Free plan (Workers
 limits, "Subrequests"; Workers Paid allows 10,000): the retry of waiting messages may use 40 GitHub
 calls of the cron run and the expiry 9, and each gets its own share. A failed delete leaves the issue,
-so the next run tries it again; an issue that is already gone counts as deleted. The log line also
+so the next run tries it again. Any GraphQL error counts as a failure, `NOT_FOUND` too (GitHub also
+answers it when the token may not reach the issue, so a missing right must not look like success), and so
+does an answer with no result; a failure is logged and, in delete mode, raised as the alert. The log line also
 counts the old issues that are not deletable (a `feedback` label on something without the marker, or
 the marker removed). When the oldest 200 hold nothing deletable at all, the job is stuck behind them;
 that is reported as a failure (in delete mode by the alert below).

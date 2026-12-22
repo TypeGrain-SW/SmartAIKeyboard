@@ -194,6 +194,7 @@ export function fakeContext() {
  */
 export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = () => Date.now(), refuseDeletes: refuseAtStart = false } = {}) {
   let deleteError = refuseAtStart ? 'FORBIDDEN' : null;
+  let emptyDeletes = false;
   const calls = [];
   const issues = [];
   let nextIssue = firstIssue;
@@ -233,6 +234,7 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
       response = answer(200, ordered.slice((page - 1) * perPage, page * perPage).map((i) => ({ ...i, labels: i.labels.map((name) => ({ name })) })));
     } else if (kind === 'delete') {
       const index = issues.findIndex((i) => i.node_id === body.variables.id);
+      if (emptyDeletes) return answer(200, { data: { deleteIssue: null } });
       if (deleteError) return answer(200, { data: { deleteIssue: null }, errors: [{ type: deleteError, message: 'refused' }] });
       if (index >= 0) issues.splice(index, 1);
       response = answer(200, { data: { deleteIssue: { clientMutationId: null } } });
@@ -259,6 +261,8 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = 
     },
     /** From now on deleteIssue answers 200 with an error of [type] (FORBIDDEN: a token that may not delete). */
     refuseDeletes(type = 'FORBIDDEN') { deleteError = type; },
+    /** From now on deleteIssue answers 200 with `data.deleteIssue` null and no errors. */
+    emptyDeletes() { emptyDeletes = true; },
     /** The recorded calls of one kind: "issue", "list", "labelled" (by label), "delete", "comment" or "file". */
     of: (kind) => calls.filter((call) => callKind(call) === kind),
     /** Lets calls of [kind] succeed, and their answers arrive, from now on. */

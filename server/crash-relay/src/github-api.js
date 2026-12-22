@@ -69,17 +69,17 @@ export function githubClient({ fetch, token }) {
     },
     /**
      * Deletes an issue for good by its GraphQL id (the REST API cannot; closing is not deleting). GraphQL
-     * answers 200 with `errors` when it refuses, so those are thrown too, by their type only. An issue
-     * that is already gone (NOT_FOUND) is what was wanted, so that is not an error.
+     * answers 200 with `errors` when it refuses, so those are thrown too, by their type only. NOT_FOUND is
+     * an error as well: GitHub also answers it when the token may not reach the issue, so a missing right
+     * must not look like success. Success is only an answer that holds `data.deleteIssue`.
      */
     async deleteIssue(nodeId) {
       const answer = await call('POST', '/graphql', {
         query: 'mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }', variables: { id: nodeId },
       });
       const errors = answer.errors ?? [];
-      if (errors.length > 0 && !errors.every((e) => e.type === 'NOT_FOUND')) {
-        throw new Error(`GitHub deleteIssue refused: ${errors.map((e) => e.type ?? 'error').join(',')}`);
-      }
+      if (errors.length > 0) throw new Error(`GitHub deleteIssue refused: ${errors.map((e) => e.type ?? 'error').join(',')}`);
+      if (!answer.data?.deleteIssue) throw new Error('GitHub deleteIssue answered without a result');
     },
     /** Comments on issue [number] in [repo]. */
     async addComment(repo, number, body) {

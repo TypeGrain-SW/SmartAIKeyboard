@@ -625,16 +625,28 @@ test('an outage of GitHub does not stop the cleanup of the relay\'s own rows', a
   assert.equal(rows().length, 0);
 });
 
-test('an issue that is already gone counts as deleted, not as a failure', async () => {
+test('NOT_FOUND on a delete is a failure: GitHub also says it when the token may not reach the issue', async () => {
   const github = fakeGithub();
   github.refuseDeletes('NOT_FOUND');
   seedFeedback(github, 2 * YEAR_MS);
   seedFeedback(github, 2 * YEAR_MS + 1000);
   const { cron, logs } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
   await cron();
-  assert.match(logs.find((l) => l.includes('feedback expiry')), /\(delete\): 2 due, 2 deleted/);
-  assert.ok(!logs.some((l) => l.includes('expiry failed')));
-  assert.equal(github.issues.filter((i) => i.labels.includes('relay-alert')).length, 0);
+  assert.match(logs.find((l) => l.includes('feedback expiry (')), /\(delete\): 2 due, 0 deleted/);
+  assert.ok(logs.some((l) => l.includes('refused: NOT_FOUND')));
+  assert.equal(github.issues.filter((i) => i.labels.includes('relay-alert')).length, 1);
+  assert.equal(github.of('delete').length, 1, 'stops at the first failure');
+});
+
+test('a 200 answer with no result and no errors is a failure, not a deletion', async () => {
+  const github = fakeGithub();
+  github.emptyDeletes();
+  seedFeedback(github, 2 * YEAR_MS);
+  const { cron, logs } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.match(logs.find((l) => l.includes('feedback expiry (')), /1 due, 0 deleted/);
+  assert.ok(logs.some((l) => l.includes('answered without a result')));
+  assert.equal(github.issues.filter((i) => i.labels.includes('relay-alert')).length, 1);
 });
 
 test('an issue with a time that cannot be read is never taken for old, and is counted', async () => {
@@ -713,6 +725,36 @@ test('the retry of waiting messages and the expiry together stay within the 50 c
   assert.ok(made <= 50, `${made} GitHub calls in one cron run`);
   assert.ok(made > FEEDBACK_RETRY_FETCHES, 'the expiry ran as well as the retry');
   assert.ok(github.of('delete').length > 0);
+});
+
+test('look-ups of two pages each: a run makes at most 40 retry calls, and every message is filed exactly once in the end', async () => {
+  const github = fakeGithub({ failing: ['issue'] });
+  const { send, cron, clock } = setup({ github });
+  const count = FEEDBACK_RETRIES_PER_RUN;
+  for (let i = 0; i < count; i++) {
+    clock.now = NOW + i * 1000;
+    await send(feedbackMessage({ installId: `install-${String(i).padStart(4, '0')}` }));
+  }
+  github.heal('issue');
+  // More than a page of other issues since the messages arrived, so each look-up reads two pages.
+  for (let i = 0; i < 150; i++) github.seed({ createdAt: NOW + i, labels: ['other'], body: 'unrelated' });
+  clock.now = NOW + 60_000;
+  const retryCalls = () => github.of('list').length + github.of('issue').length;
+  let previous = retryCalls();
+  const afterSends = previous;
+  let runs = 0;
+  const filedCount = () => github.issues.filter((i) => i.labels.includes('feedback')).length;
+  while (filedCount() < count && runs < 10) {
+    await cron();
+    runs++;
+    assert.ok(retryCalls() - previous <= FEEDBACK_RETRY_FETCHES, `run ${runs}: ${retryCalls() - previous} retry calls`);
+    previous = retryCalls();
+  }
+  assert.ok(runs >= 2, 'one run cannot file them all with two pages per look-up');
+  assert.ok(github.of('list').length > 0 && previous > afterSends);
+  const filed = github.issues.filter((i) => i.labels.includes('feedback'));
+  assert.equal(filed.length, count);
+  assert.equal(new Set(filed.map((i) => i.body.trimEnd().split('\n').at(-1))).size, count, 'each message once');
 });
 
 test('the shares of the two jobs add up to less than 50', () => {
