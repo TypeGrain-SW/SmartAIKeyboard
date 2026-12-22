@@ -4,7 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class SettingsPageTest {
 
     @Test
@@ -40,8 +43,9 @@ class SettingsPageTest {
             sizeBytes = 386_000_000, quantisation = "Q8_0",
             format = com.github.dm17ryk.smartaikeyboard.llm.ChatFormat.CHATML, contextLength = 8192,
         )
-        assertEquals("386 MB · Q8_0 · ChatML · trained for 8,192 tokens", modelDetails(entry))
-        assertEquals("4.8 GB · Q4_0 · Gemma 4", modelDetails(com.github.dm17ryk.smartaikeyboard.llm.ModelEntry.DEFAULT))
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals("386 MB · Q8_0 · ChatML · trained for 8,192 tokens", modelDetails(ctx, entry))
+        assertEquals("4.8 GB · Q4_0 · Gemma 4", modelDetails(ctx, com.github.dm17ryk.smartaikeyboard.llm.ModelEntry.DEFAULT))
     }
 
     @Test

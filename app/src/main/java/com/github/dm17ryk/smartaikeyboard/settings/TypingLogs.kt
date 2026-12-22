@@ -117,7 +117,7 @@ internal fun Activity.askStatsConsent(agreed: () -> Unit, declined: () -> Unit) 
             RelayLogs.setStats(this, true)
             agreed()
         }
-        .setNegativeButton(R.string.logs_cancel) { _, _ -> declined() }
+        .setNegativeButton(R.string.common_cancel) { _, _ -> declined() }
         .setOnCancelListener { declined() }
         .show()
 }
@@ -132,7 +132,7 @@ internal fun Activity.askWordsConsent(suggested: Boolean, done: () -> Unit) {
         .setTitle(R.string.logs_words_consent_title)
         .setMessage(withLogAccess(R.string.logs_words_consent_text))
         .setPositiveButton(if (suggested) R.string.logs_words_yes else R.string.logs_turn_on) { _, _ -> RelayLogs.setWords(this, true); done() }
-        .setNegativeButton(if (suggested) R.string.logs_words_no else R.string.logs_cancel) { _, _ -> done() }
+        .setNegativeButton(if (suggested) R.string.logs_words_no else R.string.common_cancel) { _, _ -> done() }
         .setOnCancelListener { done() }
         .show()
 }
