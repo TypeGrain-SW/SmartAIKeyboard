@@ -116,7 +116,7 @@ object RecordingCleanup {
     const val START_MS = 150
     /** Left out before the touch on Stop too: the finger is heard a little before the screen reports it. */
     const val STOP_LEAD_MS = 50
-    /** A recording that never gets louder than this (-34 dBFS) has only the room's own noise. */
+    /** With no sound found, a recording that never gets louder than this (-34 dBFS) has only the room's own noise. */
     const val NOTHING_PEAK = 0.02f
 
     /**
@@ -131,8 +131,12 @@ object RecordingCleanup {
         return x.copyOfRange(from, to)
     }
 
-    /** Whether nothing was played in the recording [x]: it is never louder than [NOTHING_PEAK]. */
-    fun isEmpty(x: FloatArray): Boolean = peak(x, 0, x.size) < NOTHING_PEAK
+    /**
+     * Whether nothing was played in the recording [x], in which [cuts] were found: no sound tells itself from the
+     * noise, and it is never louder than [NOTHING_PEAK]. Quiet taps that do are sounds, whatever their level: a
+     * microphone may be weak, and [level] raises them. A loud recording without a pause has a sound in it.
+     */
+    fun isEmpty(x: FloatArray, cuts: List<Cut>): Boolean = cuts.isEmpty() && peak(x, 0, x.size) < NOTHING_PEAK
 
     /** [pcm], at most [MAX_SECONDS] of it, high-passed: what the cuts are found on. */
     fun highPassed(pcm: Pcm): FloatArray {

@@ -286,6 +286,19 @@ class RecordingCleanupTest {
     }
 
     @Test
+    fun `quiet taps of a weak microphone are sounds, the room's noise alone is not`() {
+        // Clicks far under the peak a recording with nothing in it may have, but clear of their noise.
+        val x = noise(4.6, rms = 0.0002f)
+        for (i in 0 until 10) click(x, 400 + 400 * i, 0.01f, seed = 10L + i)
+        assertTrue(x.maxOf { abs(it) } < RecordingCleanup.NOTHING_PEAK)
+        val draft = SoundDraft.ofRecording(Recording(Pcm(x, RATE)))!!
+        assertEquals(10, draft.pieces.size)
+        assertTrue("raised to be heard", draft.pieces.all { p -> RecordingCleanup.loudness(p.samples, RATE) > 0.05f })
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(noise(4.6, rms = 0.0002f), RATE))))
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(noise(4.6, rms = 0.003f), RATE))))
+    }
+
+    @Test
     fun `the microphone's constant offset makes no click where the start is left out`() {
         val x = noise(2.0, rms = 0.002f)
         for (i in x.indices) x[i] += 0.1f

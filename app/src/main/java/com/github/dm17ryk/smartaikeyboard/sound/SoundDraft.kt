@@ -90,7 +90,7 @@ class SoundDraft private constructor(
          * [limit], and handed out in order ([PieceGroup.handOut]). The raw recording is not kept.
          */
         fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
-            ofHighPassed(RecordingCleanup.highPassed(pcm), pcm.rate, limit)
+            RecordingCleanup.highPassed(pcm).let { x -> ofHighPassed(x, pcm.rate, RecordingCleanup.findCuts(x, pcm.rate), limit) }
 
         /**
          * The sounds of a [recording] made here, as [of] finds them, but for the taps on Record and Stop and the
@@ -99,14 +99,13 @@ class SoundDraft private constructor(
         fun ofRecording(recording: Recording, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft? {
             val rate = recording.pcm.rate
             val x = RecordingCleanup.withoutEdges(RecordingCleanup.highPassed(recording.pcm), rate, recording.stopAt)
-            return if (RecordingCleanup.isEmpty(x)) null else ofHighPassed(x, rate, limit)
+            val cuts = RecordingCleanup.findCuts(x, rate)
+            return if (RecordingCleanup.isEmpty(x, cuts)) null else ofHighPassed(x, rate, cuts, limit)
         }
 
-        private fun ofHighPassed(x: FloatArray, rate: Int, limit: LengthLimit): SoundDraft {
-            val cuts = RecordingCleanup.findCuts(x, rate)
-            return SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
+        private fun ofHighPassed(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): SoundDraft =
+            SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
                 .withCuts(cuts, noPause = cuts.isEmpty())
-        }
 
         /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
         fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundDraft =
