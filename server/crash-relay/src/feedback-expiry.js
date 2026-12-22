@@ -1,6 +1,6 @@
 // Feedback messages are deleted one year after they arrived (#694), as the privacy policy says. The
 // private repository's issues are the only copy left after the relay drops its own at 90 days, and GitHub
-// keeps issues until someone deletes them, so the daily cron does it here: it reads the issues that carry
+// keeps issues until someone deletes them, so a cron trigger of its own (EXPIRY_CRON) does it here: it reads the issues that carry
 // the `feedback` label, oldest first, and deletes those a year old that the relay itself made (the hidden
 // feedback-id marker stands as a line of its own in the body). It reads GitHub, not D1, so it also holds
 // for messages stored before this existed. It touches nothing else: not debug logs, crash dumps or dev
@@ -14,20 +14,23 @@ export const FEEDBACK_KEEP_DAYS = 365;
 /** Pages of issues read per run, and issues per page: the oldest 200. */
 export const EXPIRY_PAGES = 2;
 export const EXPIRY_PER_PAGE = 100;
-/**
- * Deletions per run. Small on purpose: the retry of waiting messages needs 40 of the 50 GitHub calls of
- * an invocation (see EXPIRY_FETCH_BUDGET), and nothing is due before December 2027; a day of feedback
- * is a few messages, so 5 a day keeps up with any real flow.
- */
-export const EXPIRY_DELETES_PER_RUN = 5;
+/** Deletions per run: one GitHub call each, within the 50 of an invocation (EXPIRY_FETCH_BUDGET). */
+export const EXPIRY_DELETES_PER_RUN = 40;
 /** The alert: one look-up for an open one, one issue. */
 const ALERT_CALLS = 2;
 /**
- * The GitHub calls one run may make, at most: its pages, its deletes and the alert. The cron gives the
- * expiry exactly this many (9) and the retry of waiting messages FEEDBACK_RETRY_FETCHES (40, relay.js):
- * 49 of the 50 subrequests a Workers Free invocation may make to GitHub, so the worst case of both fits.
+ * The GitHub calls one run may make, at most: its pages, its deletes and the alert (44 of the 50
+ * subrequests an invocation may make on the Workers Free plan). The expiry has triggers of its own, so
+ * no other job shares these calls.
  */
 export const EXPIRY_FETCH_BUDGET = EXPIRY_PAGES + EXPIRY_DELETES_PER_RUN + ALERT_CALLS;
+/**
+ * The expiry's own cron trigger (wrangler.toml, the same string): three runs a day, one trigger of the
+ * account's 5 on the Workers Free plan (Cloudflare's limits page, "Number of Cron Triggers per account").
+ * 3 x EXPIRY_DELETES_PER_RUN = 120 a day covers the 100 messages a day the relay accepts
+ * (MAX_FEEDBACK_PER_DAY); a test keeps the three in step.
+ */
+export const EXPIRY_CRON = '47 4,10,16 * * *';
 /** The label of the issue that tells the developer the job failed. */
 export const ALERT_LABEL = 'relay-alert';
 /** The label every feedback issue carries (feedbackLabels in feedback.js). */

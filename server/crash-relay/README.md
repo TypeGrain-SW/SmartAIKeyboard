@@ -359,18 +359,21 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
 
 ### Deleting old feedback (#694), once
 
-The privacy policy says a message in the private repository is deleted one year after it arrived. The
-daily cron trigger does it: it reads the issues labelled `feedback` in `FEEDBACK_REPO`, oldest first,
+The privacy policy says a message in the private repository is deleted one year after it arrived. A
+cron trigger of its own (`47 4,10,16 * * *`: three runs a day, apart from the daily 03:17 one) does it: it reads the issues labelled `feedback` in `FEEDBACK_REPO`, oldest first,
 and deletes (not closes) those created 365 days ago or longer. It goes by GitHub's creation time, so
 messages stored before this existed are covered, whether or not D1 still has their row. It deletes
 only issues that the relay filed (the hidden `feedback-id` marker stands as a line of its own in the
 body, anywhere, so a triage note added below it does not save an issue; no text of a message can make
 such a line, a test proves it); pull requests and notes written by hand without the marker stay, and
 nothing in R2 (debug logs, crash dumps, dev builds, which have their own terms) is touched. A run reads
-the oldest 200 labelled issues and deletes at most 5; the rest go the next day. These small numbers
-come from Cloudflare's limit of 50 subrequests per invocation on the Workers Free plan (Workers
-limits, "Subrequests"; Workers Paid allows 10,000): the retry of waiting messages may use 40 GitHub
-calls of the cron run and the expiry 9, and each gets its own share. A failed delete leaves the issue,
+the oldest 200 labelled issues (two pages of 100) and deletes at most 40, so the three runs of a day delete up to
+120 and keep up with the 100 messages a day the relay accepts. The numbers come from Cloudflare's limit of 50
+subrequests per invocation on the Workers Free plan (Workers limits, "Subrequests"; Workers Paid allows
+10,000): each run is its own invocation and makes at most 44 GitHub calls (2 reads, 40 deletes, 2 for the alert),
+and the retry of waiting messages in the daily run has its own 45. The Free plan allows 5 cron triggers per
+account, all Workers together; this Worker uses 2 (a test keeps the string in `relay.js` and in
+`wrangler.toml` equal, and any other trigger is treated as the daily run). A failed delete leaves the issue,
 so the next run tries it again. Any GraphQL error counts as a failure, `NOT_FOUND` too (GitHub also
 answers it when the token may not reach the issue, so a missing right must not look like success), and so
 does an answer with no result; a failure is logged and, in delete mode, raised as the alert. The log line also
@@ -388,7 +391,7 @@ deletable`. To turn it on:
    real run is refused, the log shows `GitHub deleteIssue refused: FORBIDDEN` (or similar) and the alert
    below appears; then make the token's owner an admin of `SmartAIKeyboard-debug` (the token still
    covers only that repository).
-2. **Deploy** with `FEEDBACK_EXPIRY = "dry"` (`npx wrangler deploy`) and wait for the 03:17 UTC run, or
+2. **Deploy** with `FEEDBACK_EXPIRY = "dry"` (`npx wrangler deploy`) and wait for the next 04:47, 10:47 or 16:47 UTC run, or
    watch it with `npx wrangler tail`. Check the count in the `feedback expiry (dry run)` line against
    what you expect (nothing is due before the first feedback is a year old).
 3. **Turn it on:** set `FEEDBACK_EXPIRY = "delete"` in `wrangler.toml`, deploy again, and after the next

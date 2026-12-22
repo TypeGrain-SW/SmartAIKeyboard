@@ -16,7 +16,7 @@ import {
 } from './store.js';
 import { ISSUE_LABELS, issueBody, issueTitle, versionComment } from './github.js';
 import { githubClient, limitedFetch } from './github-api.js';
-import { EXPIRY_FETCH_BUDGET, expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
+import { EXPIRY_CRON, EXPIRY_FETCH_BUDGET, expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
   MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTried, markFeedbackTried,
@@ -46,8 +46,8 @@ export const FEEDBACK_RECORD_ATTEMPTS = 3;
 /** Looking for an issue filed before: pages of issues read, and issues per page (GitHub's maximum). */
 export const FEEDBACK_LOOKUP_PAGES = 10;
 export const FEEDBACK_LOOKUP_PER_PAGE = 100;
-/** GitHub calls the cron's retry of waiting messages may make in one run: its share of the 50 (see feedbackCron). */
-export const FEEDBACK_RETRY_FETCHES = 40;
+/** GitHub calls the daily cron's retry of waiting messages may make in one run: most of the 50 of an invocation (see feedbackCron). */
+export const FEEDBACK_RETRY_FETCHES = 45;
 export { MAX_NEW_ISSUES_PER_DAY, MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY };
 const DAY_MS = 24 * 3600 * 1000;
 /** Rate-limit key for reports without an install id. */
@@ -74,6 +74,12 @@ export function createRelay({ fetch, now = Date.now, newId = () => crypto.random
      * stores waiting dumps and deletes those older than DUMP_DAYS (#257).
      */
     async scheduled(controller, env, ctx) {
+      // The expiry of old feedback issues has triggers of its own (#694): each is an invocation with its own
+      // 50 GitHub calls, so it can keep up with the 100 messages a day the relay accepts.
+      if (controller?.cron === EXPIRY_CRON) {
+        ctx.waitUntil(expireFeedback(env, { ...deps, fetch: limitedFetch(deps.fetch, EXPIRY_FETCH_BUDGET) }));
+        return;
+      }
       ctx.waitUntil(
         deleteReportsBefore(env.DB, now() - REPORT_DAYS * DAY_MS).then((count) => log.info(`crash-relay: deleted ${count} old reports`)),
       );
@@ -307,13 +313,12 @@ async function filedFeedbackIssue(github, repo, job) {
   throw new Error(`more than ${FEEDBACK_LOOKUP_PAGES * FEEDBACK_LOOKUP_PER_PAGE} issues since the message arrived; not filed again blind`);
 }
 
-/** The cron trigger's feedback work: the retry first, then the cleanup, each on its own. */
+/** The daily cron trigger's feedback work: the retry first, then the cleanup of D1's rows, each on its own. */
 async function feedbackCron(env, deps) {
   // A cron invocation may make 50 GitHub calls on the Workers Free plan (Cloudflare's limits page,
-  // "Subrequests"; calls to D1 and R2 are counted apart). The retry and the expiry each get their share,
-  // so neither can use up the other's: 40 + EXPIRY_FETCH_BUDGET (9) leaves 1 spare. 40 files the
-  // 20 messages of a run when each needs one look-up page and one issue; a run with more look-up pages
-  // files fewer and the rest wait for the next day.
+  // "Subrequests"; calls to D1 and R2 are counted apart). The retry is the only user of them here (the
+  // expiry runs on its own triggers, see scheduled): 45 files the 20 messages of a run when each needs
+  // one look-up page and one issue; a run with more look-up pages files fewer and the rest wait.
   const retryDeps = { ...deps, fetch: limitedFetch(deps.fetch, FEEDBACK_RETRY_FETCHES) };
   await retryFeedback(env, retryDeps).catch((e) => deps.log.warn(`crash-relay: feedback retry failed: ${e?.message ?? e}`));
   try {
@@ -322,7 +327,6 @@ async function feedbackCron(env, deps) {
   } catch (e) {
     deps.log.warn(`crash-relay: feedback cleanup failed: ${e?.message ?? e}`);
   }
-  await expireFeedback(env, { ...deps, fetch: limitedFetch(deps.fetch, EXPIRY_FETCH_BUDGET) });
 }
 
 /**

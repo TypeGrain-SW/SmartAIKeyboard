@@ -95,10 +95,14 @@ namespace_id = "2484"
   limit = 10
   period = 60
 
-# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), deletes
-# feedback issues a year old in the private repo when FEEDBACK_EXPIRY is "delete" (#694), files
+# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), files
 # the feedback messages GitHub did not take yet, deletes debug logs older than 30 days with the
 # rows and salts of their daily limits (#336), dev builds beyond the newest 30 (#338), and crash dumps
 # that arrived more than 30 days ago, after storing those whose R2 write failed (#257).
+# Three times a day (04:47, 10:47, 16:47 UTC), one trigger of its own: deletes the feedback issues a year
+# old in the private repo when FEEDBACK_EXPIRY is "delete" (#694). Each run is an invocation with its own
+# 50 GitHub calls, so 3 x 40 deletes cover the 100 messages a day the relay accepts. The string must be
+# EXPIRY_CRON of src/feedback-expiry.js (a test checks it). The Workers Free plan allows 5 cron triggers
+# per account (all Workers); this Worker uses 2.
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 3 * * *", "47 4,10,16 * * *"]
