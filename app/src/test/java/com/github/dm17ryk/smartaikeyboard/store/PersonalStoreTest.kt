@@ -244,6 +244,20 @@ class PersonalStoreTest {
     }
 
     @Test
+    fun `a checkpoint owed again and again is counted, and the count ends when it finishes`() {
+        val store = store()
+        store.replaceWords("ru", words())
+        store.busyCheckpoints = 6 // two rounds of tries
+        assertTrue(store.dropRemoved("ru", "кот"))
+        assertEquals(1, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // owed again at this use
+        assertEquals(2, store.owedInARow)
+        assertNotNull(store.loadWords("ru")) // finished
+        assertEquals(0, store.owedInARow)
+        assertEquals(0L, File(dbFile.path + "-wal").length())
+    }
+
+    @Test
     fun `a checkpoint owed by a run that died is finished at the next open`() {
         val words = words()
         val store = store()

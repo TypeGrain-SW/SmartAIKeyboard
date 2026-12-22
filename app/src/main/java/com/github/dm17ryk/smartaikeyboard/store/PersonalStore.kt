@@ -83,6 +83,11 @@ class PersonalStore(
     /** A checkpoint after a delete could not finish (a reader held the log): it is tried again at the next use. */
     private var checkpointOwed = false
 
+    /** How many times in a row the checkpoint was left owed ([owe]); 0 once one finishes. */
+    @get:VisibleForTesting
+    internal var owedInARow = 0
+        private set
+
     /** The database could not be used this run: every read gives null and every write false. */
     @get:Synchronized
     var broken: Boolean = false
@@ -533,13 +538,25 @@ class PersonalStore(
                 db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() && it.getInt(0) != 0 }
             }
             if (!busy) {
+                if (owedInARow > 0) Log.i(TAG, "owed checkpoint finished after $owedInARow owed")
                 checkpointOwed = false
+                owedInARow = 0
                 return true
             }
             if (attempt < CHECKPOINT_TRIES - 1) Thread.sleep(CHECKPOINT_PAUSE_MS)
         }
-        checkpointOwed = true
+        owe("a reader in the way")
         return false
+    }
+
+    /**
+     * Leaves the checkpoint owed, counting how many times in a row it was, in the log: one owed for
+     * ever (a reader that never lets go) shows as a count that keeps growing.
+     */
+    private fun owe(why: String) {
+        checkpointOwed = true
+        owedInARow++
+        Log.w(TAG, "checkpoint owed ($owedInARow in a row): $why")
     }
 
     /**
@@ -551,8 +568,7 @@ class PersonalStore(
         checkpoint(db)
     } catch (e: SQLiteException) {
         if (damaged || e is SQLiteDatabaseCorruptException) throw e
-        checkpointOwed = true
-        Log.w(TAG, "checkpoint owed: ${e.javaClass.simpleName}")
+        owe(e.javaClass.simpleName)
         false
     }
 
