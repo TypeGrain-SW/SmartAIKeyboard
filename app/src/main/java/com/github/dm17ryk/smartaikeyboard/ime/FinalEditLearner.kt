@@ -47,7 +47,9 @@ data class CommittedWord(
  *   completes it: a completion counts as a use of the word, never as a fix (#488);
  * - an unknown word kept as typed several times joins the user's dictionary; a word the user edited
  *   a typo into, or put back over a correction, joins once an earlier message confirmed it, and
- *   nothing that does not look like a word joins ([LearnRule], #89).
+ *   nothing that does not look like a word joins ([LearnRule], #89);
+ * - a short clause typed whole ("see you at home") counts as a phrase of the user's, offered in the
+ *   strip once typed often ([learnPhrases], #140).
  * Pure Kotlin: the service feeds it the field text; tests feed it strings.
  */
 class FinalEditLearner(private val corrector: () -> Corrector?) {
@@ -240,7 +242,10 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
      */
     fun onUndone(restored: String, learned: String? = null) {
         if (!enabled) return
-        val last = journal.removeLastOrNull() ?: return
+        val words = restored.split(' ').filter { it.isNotEmpty() }
+        val undone = takeUndone(words.size) ?: return
+        if (undone.size > 1) return undoneEach(undone, words, learned)
+        val last = undone.single()
         // A word put back in other letters than the ones checked (two alphabets, #245) is not counted as kept.
         val kept = restored.lowercase() == last.word.typed.lowercase()
         val addedNow = rejected(last, kept, learned != null, WordSource.UNDO, listOf("restored" to restored, "learned" to learned))
@@ -250,6 +255,49 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val undoLearned = learnedWord != null && token.lowercase() == learnedWord.lowercase()
             // The same word put back: the learner's events about it name the word the correction replaced.
             journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = last.word.id), last.model)
+        }
+    }
+
+    /**
+     * The journal's last entries an undo putting back [count] words takes back: as many as hold that
+     * many typed words, a word changed by the word after it and that word (#495), or the words of a late
+     * check (#285); else, as always, the last one. Null when the journal is empty.
+     */
+    private fun takeUndone(count: Int): List<Entry>? {
+        if (journal.isEmpty()) return null
+        var words = 0
+        var entries = 0
+        while (entries < journal.size && words < count) {
+            words += typedWords(journal[journal.lastIndex - entries].word)
+            entries++
+        }
+        val taken = if (words == count && entries > 1) entries else 1
+        return List(taken) { journal.removeAt(journal.lastIndex) }.asReversed()
+    }
+
+    private fun typedWords(w: CommittedWord): Int = w.typed.split(' ').count { it.isNotEmpty() }
+
+    /**
+     * An undo put back the [words] of several entries ([takeUndone]): each corrected one is rejected as
+     * one undone alone is ([rejected]), with the words put back in its place; each word goes back in the
+     * journal as typed, numbered as its entry. [learned]: the word the undo added to the user's words.
+     */
+    private fun undoneEach(undone: List<Entry>, words: List<String>, learned: String?) {
+        var at = 0
+        for (entry in undone) {
+            val back = words.subList(at, at + typedWords(entry.word))
+            at += back.size
+            val text = back.joinToString(" ")
+            val learnedHere = learned?.takeIf { it.equals(text, ignoreCase = true) }
+            val addedNow = entry.word.corrected && rejected(
+                entry, text.equals(entry.word.typed, ignoreCase = true), learnedHere != null, WordSource.UNDO,
+                listOf("restored" to text, "learned" to learnedHere),
+            )
+            val learnedWord = learnedHere ?: entry.word.typed.takeIf { addedNow }
+            back.forEach { token ->
+                val undoLearned = learnedWord != null && token.equals(learnedWord, ignoreCase = true)
+                journal += Entry(CommittedWord(token, token, corrected = false, touches = null, undoLearned = undoLearned, id = entry.word.id), entry.model)
+            }
         }
     }
 
@@ -386,7 +434,39 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
             val uses = usesBefore(model, final)
             if (fix(entry, token, final, finalCapital[fi], previous = null, model = model, usesBefore = uses, learnPair = false)) changed += model
         }
+        // The words this message typed, by their place in the final text: kept as typed, or a typo fixed by
+        // hand (a word rewritten into another may have been pasted).
+        val typedAt = HashMap<Int, PersonalModel>()
+        for ((ti, fi) in matches) typedAt[fi] = typedTokens[ti].second.model
+        for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedAt[fi] = typedTokens[ti].second.model
+        learnPhrases(finalText, typedAt, changed)
         changed.forEach(onModelChanged)
+    }
+
+    /**
+     * Learns the short phrases of [finalText] (#140): each clause between punctuation marks of 2 to 5
+     * words ([phraseClauses]) whose every word this message typed ([typedAt]: the index of a word of the
+     * text, among its last [MAX_FINAL_TOKENS], -> the model of the language it was typed in), all in one
+     * language. Text pasted or already in the field, and a phrase picked from the strip, teach nothing.
+     * A phrase counts once a message, however often it has it.
+     */
+    private fun learnPhrases(finalText: String, typedAt: Map<Int, PersonalModel>, changed: MutableSet<PersonalModel>) {
+        val words = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
+        if (words.isEmpty() || typedAt.isEmpty()) return
+        val wordAt = words.withIndex().associate { it.value.range.first to it.index }
+        val learned = HashSet<String>()
+        for ((spans, phrase) in phraseClauses(finalText)) {
+            // Every part of each word ("you-at-home" is "you", "at" and "home"), but the letters after an
+            // apostrophe ("don't"): typing never journals those.
+            val parts = spans.flatMap { span ->
+                listOf(span.first) + (span.first + 1..span.last).filter { at -> at in wordAt && finalText[at - 1] !in APOSTROPHES }
+            }
+            val models = parts.map { at -> wordAt[at]?.let(typedAt::get) }
+            val model = models.firstOrNull() ?: continue
+            if (models.any { it !== model } || !learned.add("${model.lang}\t$phrase")) continue
+            model.learnPhrase(phrase)
+            changed += model
+        }
     }
 
     /**
@@ -444,10 +524,11 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         if (!w.undoLearned && !w.pickLearned) noteUsed(entry, counted)
         if (w.corrected || w.picked || typed != word || c == null) return
         if (c.isKnown(counted)) {
-            // The letters landed where the user meant them: learn their touch points.
+            // The letters landed where the user meant them: learn their touch points. Letters picked with the
+            // lens (#401) were not hit by a finger: they teach nothing about where it lands.
             val touches = w.touches
             if (touches != null && touches.size == word.length) {
-                word.forEachIndexed { i, ch -> touches[i]?.let { model.learnTouch(ch, it, entry.largeKeys) } }
+                word.forEachIndexed { i, ch -> touches[i]?.takeIf { !it.picked }?.let { model.learnTouch(ch, it, entry.largeKeys) } }
             }
         } else if (model.wordCount(counted) >= AUTO_LEARN_COUNT && LearnRule.looksLikeWord(counted)) {
             c.addUserWord(counted, WordSource.TYPED)
@@ -584,6 +665,41 @@ class FinalEditLearner(private val corrector: () -> Corrector?) {
         private val JOURNALED = Regex("([\\p{L}\\p{M}$MARKS]+)(?:['’][\\p{L}\\p{M}$MARKS]+)*")
 
         internal fun tokens(text: String): List<String> = WORD.findAll(text).map { it.value.lowercase() }.toList()
+
+        /** A clause ends here: a phrase does not run across one of these (nor does the strip offer it so). */
+        private const val CLAUSE_END = ".!?,;:…\n"
+
+        /** Apostrophes: the letters after one are glued to the word as typed and never journaled ([JOURNALED]). */
+        private const val APOSTROPHES = "'’"
+
+        /**
+         * The clauses of [text] that can be learned as phrases (#140), each with where its words are in
+         * [text] (one range of characters per word): the text between two marks of [CLAUSE_END] (or the start and the end), 2 to 5 words of
+         * letters split by single spaces ([PersonalModel.isPhrase]). A "?" or "!" right after the clause
+         * stays on its last word, as in the shipped lists ("how are you?"). The capital a sentence starts
+         * with is dropped from the first word, so the phrase reads as in the middle of a sentence; a word
+         * with more capitals ("NASA") keeps them, and so does every word after the first ("say hi to Anna").
+         */
+        internal fun phraseClauses(text: String): List<Pair<List<IntRange>, String>> {
+            val out = ArrayList<Pair<List<IntRange>, String>>()
+            var start = 0
+            for (end in 0..text.length) {
+                if (end < text.length && text[end] !in CLAUSE_END) continue
+                val from = start
+                start = end + 1
+                val body = text.substring(from, end).trim(' ')
+                if (body.isEmpty()) continue
+                val words = body.split(' ')
+                val mark = text.getOrNull(end)?.takeIf { it == '?' || it == '!' }?.toString().orEmpty()
+                val first = words[0].let { w -> if (w.drop(1).any(Char::isUpperCase)) w else w.replaceFirstChar(Char::lowercaseChar) }
+                val phrase = (listOf(first) + words.drop(1)).joinToString(" ") + mark
+                if (!PersonalModel.isPhrase(phrase)) continue
+                var at = from + text.substring(from, end).indexOf(body)
+                val spans = words.map { w -> (at until at + w.length).also { at += w.length + 1 } }
+                out += spans to phrase
+            }
+            return out
+        }
 
         /**
          * The words of [text] as typing journals them, where [onReplaced] lines the text up with the

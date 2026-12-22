@@ -7,15 +7,21 @@ import java.io.File
  * `src/test/resources/eval/regression/regression_<lang>.txt`, of single words and typo/target pairs
  * (never message text), each with the action the keyboard should take.
  *
- * A line is `id | previous | typed | action | target | status | source`; `#` starts a comment and a
- * `# version: N` / `# max-wrong: N` comment is a setting of the file.
+ * A line is `id | previous | typed | action | target | status | source`, with an optional eighth field
+ * `learned: ...`; `#` starts a comment and a `# version: N` / `# max-wrong: N` comment is a setting of the file.
  *
- * - previous: `-` for no word before, `^` for a sentence start, otherwise the word before.
+ * - previous: `-` for no word before, `^` for a sentence start, otherwise the word before. Where the
+ *   capital of a sentence start came from is marked (#605): `^auto` when auto caps put it in,
+ *   `^shift` when the user typed it with Shift; plain `^` reads as `^shift`.
  * - action: [Action.FIX] auto-corrects to the target, [Action.SUGGEST] keeps the word and shows the
  *   target on the strip, [Action.KEEP] leaves the word as typed, [Action.MERGE] joins the two parts
  *   of `left+right` into the target.
  * - status: [Status.PASS] must keep passing, [Status.GAP] is a known failure tracked by the issue in
  *   source (a gap that starts to pass is reported, so it can be promoted).
+ * - learned (optional, #615): `learned:` and the fixes the user made by hand before, each once, as
+ *   `typed>intended` in lower case, comma-separated (`learned: тв>ты`). The case is run with a
+ *   personal model that learned just these. A field without the prefix fails the load, so a `|` in
+ *   a source is never read as a fix ([parseLearned]).
  *
  * The files hold words of any language: nothing here depends on one.
  */
@@ -36,6 +42,10 @@ object RegressionSet {
         val target: String?,
         val status: Status,
         val source: String,
+        /** The first capital of [typed] came from auto caps at a sentence start (`^auto`). */
+        val autoCapital: Boolean = false,
+        /** Fixes the user made by hand before the case, typed to intended (the `learned` field). */
+        val learned: List<Pair<String, String>> = emptyList(),
     )
 
     class Result(val case: Case, val outcome: Outcome, val got: String) {
@@ -70,14 +80,15 @@ object RegressionSet {
                 return@forEachIndexed
             }
             val f = line.split('|').map { it.trim() }
-            require(f.size == 7) { "regression_$lang.txt line ${n + 1}: expected 7 fields, got ${f.size}" }
+            require(f.size == 7 || f.size == 8) { "regression_$lang.txt line ${n + 1}: expected 7 or 8 fields, got ${f.size}" }
             val action = Action.entries.firstOrNull { it.tag == f[3] } ?: error("regression_$lang.txt line ${n + 1}: action '${f[3]}'")
             val status = Status.entries.firstOrNull { it.tag == f[5] } ?: error("regression_$lang.txt line ${n + 1}: status '${f[5]}'")
             val target = f[4].takeUnless { it == "-" }
             require((action == Action.KEEP) == (target == null)) { "regression_$lang.txt line ${n + 1}: a target is for every action but keep" }
             require(action != Action.MERGE || '+' in f[2]) { "regression_$lang.txt line ${n + 1}: merge needs left+right" }
-            val previous = when (f[1]) { "-" -> null; "^" -> BigramModel.START; else -> f[1] }
-            cases += Case(f[0], previous, f[2], action, target, status, f[6])
+            val previous = when (f[1]) { "-" -> null; "^", "^auto", "^shift" -> BigramModel.START; else -> f[1] }
+            val learned = f.getOrNull(7)?.let { parseLearned(it, "regression_$lang.txt line ${n + 1}") }.orEmpty()
+            cases += Case(f[0], previous, f[2], action, target, status, f[6], autoCapital = f[1] == "^auto", learned = learned)
         }
         require(version > 0) { "regression_$lang.txt has no '# version: N'" }
         require(maxWrong != Int.MAX_VALUE) { "regression_$lang.txt has no '# max-wrong: N'" }
@@ -88,7 +99,42 @@ object RegressionSet {
     fun corrector(lang: String, config: Corrector.Config = Corrector.Config()): Corrector =
         TestData.corrector(lang, config, withContext = true, withAbbreviations = true, withNames = true)
 
-    fun run(case: Case, corrector: Corrector): Result {
+    private const val LEARNED = "learned:"
+
+    /**
+     * The fixes of a `learned` field ([field], without the `|`): `learned: тв>ты, un>in`. Fails, naming
+     * [where], on a field without the `learned:` prefix (text of a source with a `|` in it), an empty
+     * list, or a fix that is not `typed>intended` with two different words in lower case.
+     */
+    fun parseLearned(field: String, where: String): List<Pair<String, String>> {
+        require(field.startsWith(LEARNED)) { "$where: an eighth field must start with '$LEARNED', got '$field'" }
+        val fixes = field.removePrefix(LEARNED).split(',').map { it.trim() }
+        require(fixes.none { it.isEmpty() }) { "$where: '$field' has an empty fix" }
+        return fixes.map { fix ->
+            val parts = fix.split('>').map { it.trim() }
+            require(parts.size == 2 && parts.all(::isLowerCaseWord) && parts[0] != parts[1]) {
+                "$where: learned '$fix' is not typed>intended, two different words in lower case"
+            }
+            parts[0] to parts[1]
+        }
+    }
+
+    private fun isLowerCaseWord(s: String): Boolean =
+        s.isNotEmpty() && s == s.lowercase() && s.all { it.isLetter() || it == '\'' || it == '-' }
+
+    /** Runs [case] on [corrector]; a case with [Case.learned] fixes runs with a personal model of [lang] that learned them. */
+    fun run(case: Case, corrector: Corrector, lang: String): Result {
+        if (case.learned.isEmpty()) return judge(case, corrector)
+        val before = corrector.personal
+        corrector.personal = PersonalModel(lang).apply { case.learned.forEach { (typed, intended) -> learnFix(typed, intended) } }
+        try {
+            return judge(case, corrector)
+        } finally {
+            corrector.personal = before
+        }
+    }
+
+    private fun judge(case: Case, corrector: Corrector): Result {
         if (case.action == Action.MERGE) {
             val (left, right) = case.typed.split('+', limit = 2)
             val merged = corrector.tryMerge(left, right, case.previous)
@@ -98,7 +144,7 @@ object RegressionSet {
                 else -> Result(case, Outcome.LEFT, "-")
             }
         }
-        val r = corrector.correct(case.typed, case.previous)
+        val r = corrector.correct(case.typed, case.previous, autoCapital = case.autoCapital)
         val auto = r.autoCorrection
         val got = auto ?: "-"
         return when (case.action) {
@@ -133,7 +179,7 @@ object RegressionSet {
         }
     }
 
-    fun run(file: CaseFile, corrector: Corrector = corrector(file.lang)): List<Result> = file.cases.map { run(it, corrector) }
+    fun run(file: CaseFile, corrector: Corrector = corrector(file.lang)): List<Result> = file.cases.map { run(it, corrector, file.lang) }
 
     /** One line per case, sorted by id, with nothing that changes between runs: a plain `diff` of two reports shows what moved. */
     fun report(file: CaseFile, results: List<Result>): String = buildString {

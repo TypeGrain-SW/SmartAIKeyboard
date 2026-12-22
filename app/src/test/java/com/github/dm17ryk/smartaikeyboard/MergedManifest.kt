@@ -23,12 +23,18 @@ object MergedManifest {
     }
 
     /** The package names the manifest's `<queries>` declare. */
-    fun queriedPackages(): Set<String> {
+    fun queriedPackages(): Set<String> = queried("package")
+
+    /** The intent actions the manifest's `<queries>` declare. */
+    fun queriedActions(): Set<String> = queried("action")
+
+    /** The `android:name` of every [tag] inside the manifest's `<queries>`. */
+    private fun queried(tag: String): Set<String> {
         val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(file())
         val queries = document.getElementsByTagName("queries")
         return (0 until queries.length).flatMap { q ->
-            val packages = (queries.item(q) as Element).getElementsByTagName("package")
-            (0 until packages.length).map { (packages.item(it) as Element).getAttributeNS(ANDROID, "name") }
+            val found = (queries.item(q) as Element).getElementsByTagName(tag)
+            (0 until found.length).map { (found.item(it) as Element).getAttributeNS(ANDROID, "name") }
         }.toSet()
     }
 }

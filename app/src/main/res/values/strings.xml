@@ -66,11 +66,48 @@
     <!-- A pinned tool's tile, read out, when the bar has no room for it: %1$s is the tool's description -->
     <string name="tools_tile_left_out">%1$s, pinned; the window is too narrow to show it on the bar</string>
 
+    <!-- Settings > Typing > Toolbar buttons (#24): which tools are on the bar, and their order; values-ru and values-iw have them too -->
+    <string name="toolbar_buttons_title">Toolbar buttons</string>
+    <string name="toolbar_buttons_desc">Which tools are on the bar above the keys, and their order</string>
+    <string name="toolbar_buttons_intro">Choose the tools on the bar above the keys, and put them in order. When the tools are grouped, they show after you tap the grid button. Every tool stays in the tools panel too, where touching and holding one also pins it or takes it off.</string>
+    <!-- A heading: %1$d tools are on the bar, which holds %2$d at most -->
+    <string name="toolbar_buttons_on_bar">On the bar: %1$d of %2$d</string>
+    <string name="toolbar_buttons_off_bar">Only in the tools panel</string>
+    <string name="toolbar_buttons_none">No tools on the bar. Turn one on below.</string>
+    <string name="toolbar_buttons_summary_none">No tools on the bar</string>
+    <!-- %1$d: how many tools the bar holds at most -->
+    <string name="toolbar_buttons_full">The bar is full: it holds up to %1$d tools. Turn one off above to add another.</string>
+    <!-- %1$s: the tool that was turned on but not added -->
+    <string name="toolbar_buttons_full_tried">The bar is full, so %1$s was not added. Turn a tool off above first.</string>
+    <string name="toolbar_buttons_narrow">A narrow window shows as many as fit; the rest stay in the tools panel.</string>
+    <string name="toolbar_buttons_reset">Reset to default</string>
+    <string name="toolbar_buttons_reset_done">The bar has its default tools again.</string>
+    <!-- A row's actions for a screen reader -->
+    <string name="toolbar_buttons_move_up">Move up</string>
+    <string name="toolbar_buttons_move_down">Move down</string>
+    <!-- A row's state, read out: the tool is %1$d of the %2$d on the bar -->
+    <string name="toolbar_buttons_state_on">On the bar, %1$d of %2$d</string>
+    <string name="toolbar_buttons_state_off">Not on the bar</string>
+
     <!-- One-tap Fix errors and Punctuation in the toolbar (#289); values-ru and values-iw have them too -->
     <string name="tool_fix_errors">Fix errors</string>
     <string name="tool_fix_errors_desc">Fix errors in the text</string>
     <string name="tool_punctuation">Punctuation</string>
     <string name="tool_punctuation_desc">Fix the punctuation</string>
+    <!-- The other tools' names, on their tiles and read out by a screen reader (#600); values-ru and values-iw have them too -->
+    <string name="tool_style">Fix &amp; style</string>
+    <string name="tool_translate">Translate</string>
+    <string name="tool_clipboard">Clipboard</string>
+    <string name="tool_edit">Edit text</string>
+    <string name="tool_language">Next language</string>
+    <string name="tool_emoji">Emoji</string>
+    <string name="tool_settings">Settings</string>
+    <string name="tool_one_handed">One-handed</string>
+    <string name="tool_picture_art">Picture to art</string>
+    <string name="tool_draw_me">Draw me</string>
+    <string name="tool_incognito">Incognito</string>
+    <!-- A switch that is on (Incognito, One-handed), read out: %1$s is the tool's name -->
+    <string name="tool_switched_on_desc">%1$s, on</string>
     <string name="quick_fix_running">Fixing… ✕</string>
     <string name="quick_fix_running_fix_desc">Fixing errors. Tap to stop</string>
     <string name="quick_fix_running_punctuation_desc">Fixing the punctuation. Tap to stop</string>
@@ -91,8 +128,42 @@
     <string name="quick_fix_undone">Undone</string>
     <string name="quick_fix_cannot_undo">The text has changed: nothing to undo</string>
 
+    <!-- The spelling and punctuation check (#126): its chip on the bar, its list and its reasons;
+         values-ru and values-iw have them too. A row of the list reads "before → after · reason". -->
+    <string name="text_check_running">Checking…</string>
+    <string name="text_check_running_desc">Checking the spelling and punctuation</string>
+    <plurals name="text_check_found">
+        <item quantity="one">%d suggestion</item>
+        <item quantity="other">%d suggestions</item>
+    </plurals>
+    <plurals name="text_check_found_desc">
+        <item quantity="one">%d spelling or punctuation suggestion. Tap to see it</item>
+        <item quantity="other">%d spelling or punctuation suggestions. Tap to see them</item>
+    </plurals>
+    <string name="text_check_apply_all">Apply all</string>
+    <string name="text_check_ignore">Ignore</string>
+    <!-- A row of the list, read out: %1$s the text as it is, %2$s as it would be, %3$s why -->
+    <string name="text_check_row_desc">Change %1$s to %2$s: %3$s</string>
+    <string name="text_check_reason_space_before">no space before %1$s</string>
+    <string name="text_check_reason_space_after">a space after %1$s</string>
+    <string name="text_check_reason_double_space">one space between words</string>
+    <string name="text_check_reason_repeated_word">the same word twice</string>
+    <string name="text_check_reason_sentence_capital">a capital at the start of a sentence</string>
+    <string name="text_check_reason_word_form">always written %1$s</string>
+    <string name="text_check_reason_comma_before">a comma before “%1$s”</string>
+    <string name="text_check_reason_dash">a dash between words</string>
+    <string name="text_check_reason_final_letter_end">a final letter at the end of a word</string>
+    <string name="text_check_reason_final_letter_inside">no final letter inside a word</string>
+    <!-- Settings, Autocorrect: the check's setting -->
+    <string name="text_check_title">Spelling and punctuation check</string>
+    <string name="text_check_off">Off</string>
+    <string name="text_check_suggest">Suggest</string>
+    <string name="text_check_note">After a sentence or a few words, a chip on the bar shows what may need a fix: a space, a comma, a capital, a word typed twice. Nothing changes until you tap a suggestion. This version checks punctuation and a few spelling rules; it does not check the words themselves.</string>
+
     <!-- Undo and Redo at the end of the toolbar (#367); values-ru and values-iw have them too -->
     <string name="show_full_suggestions">Show full suggestions</string>
+    <!-- The strip's offer to fix the word before the last one (#495), read by a screen reader: the word, then the fix -->
+    <string name="recheck_offer_description">Change %1$s to %2$s</string>
     <string name="undo_menu_more">More editing actions</string>
     <string name="separate_redo">Separate Redo button</string>
     <string name="undo_menu_select_all">Select all</string>
@@ -271,6 +342,27 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
+    <!-- Lens mode for low vision (#401): its settings under Keys & look > Size, and what its speech says when
+         a hold opens the extra characters; values-ru and values-iw have them too -->
+    <string name="lens_heading">Lens for low vision</string>
+    <string name="lens_note">Turn lens mode on and off with the Lens tool (the grid button on the toolbar; you can pin it). In lens mode, touch the keys and move your finger: a lens above it shows the keys twice as large, with the key under your finger outlined. Lift your finger to type that key. Hold a key to open its extra characters, then slide to one and lift; lift away from them to cancel. Swipes and other gestures are off in lens mode.</string>
+    <string name="lens_offset_slider">Lens above the finger</string>
+    <string name="lens_offset_note">How far above your finger the lens is. Raise it if your finger covers the lens. Near the top of the keyboard the lens moves to the side.</string>
+    <string name="lens_speech_switch">Speak the key in focus</string>
+    <string name="lens_speech_note">In lens mode, says the key under your finger aloud in the keyboard\'s language, says when the extra characters open, and names each one you reach. Nothing is said in password fields.</string>
+    <string name="lens_extras_open">Extra characters open</string>
+    <!-- Key names the lens says aloud (#401) -->
+    <string name="key_name_shift">Shift</string>
+    <string name="key_name_delete">Delete</string>
+    <string name="key_name_space">Space</string>
+    <string name="key_name_enter">Enter</string>
+    <string name="key_name_emoji">Emoji</string>
+    <!-- The Lens tool in the tools panel (#401): a switch for lens mode, and what it says when switched -->
+    <string name="tool_lens">Lens</string>
+    <string name="tool_lens_desc">Lens mode</string>
+    <string name="lens_tool_on">Lens mode is on: touch the keys, slide, and lift to type.</string>
+    <string name="lens_tool_off">Lens mode is off.</string>
+    <string name="tool_switch_off">%1$s, off</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
@@ -535,9 +627,29 @@
     <string name="skin_honey_light">Honeycomb light</string>
     <string name="skin_honey_dark">Honeycomb dark</string>
     <string name="skin_blueprint">Blueprint</string>
+    <string name="skin_quilted_red">Quilted leather</string>
+    <string name="skin_navy_baroque">Navy baroque</string>
+    <string name="skin_ivory_emerald">Ivory on emerald</string>
+    <string name="skin_pearl_rose">Mother-of-pearl</string>
+    <string name="skin_watch_dial">Watch dial</string>
+    <string name="skin_crystal_rose">Black crystal, rose gold</string>
+    <string name="skin_crystal_gold">Black crystal, gold</string>
+    <string name="skin_crystal_silver">Black crystal, silver</string>
+    <string name="skin_diamond_platinum">Clear diamond, platinum</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
+    <string name="skin_eyeshadow_palette">Eyeshadow palette</string>
+    <string name="skin_aqua_gel">Aqua gel</string>
+    <string name="skin_pearl_caramel">Pearl and caramel</string>
+    <string name="skin_perfume_glass">Perfume glass</string>
+    <!-- New Year skins (#535): glass tree ornaments or keys with snow on top, in three colour schemes. -->
+    <string name="skin_newyear_red_gold">Red and gold baubles</string>
+    <string name="skin_newyear_silver_blue">Silver and blue baubles</string>
+    <string name="skin_newyear_night">Night baubles</string>
+    <string name="skin_newyear_red_gold_snow">Snowy red and gold</string>
+    <string name="skin_newyear_silver_blue_snow">Snowy silver and blue</string>
+    <string name="skin_newyear_night_snow">Snowy night</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>

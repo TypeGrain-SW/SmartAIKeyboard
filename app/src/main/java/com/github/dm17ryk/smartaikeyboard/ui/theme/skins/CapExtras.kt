@@ -67,9 +67,13 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private val hatch = look.cap<PressHatch>()
     private val outline = look.outline
     private val seed = look.seed
+    /** The stitching, quilting, dials, knurling, stones and balance wheel of #612. */
+    private val atelier = AtelierCaps(look, density).takeUnless { it.isEmpty }
+    /** The step-cut stones in their settings of #611. */
+    private val gems = GemCaps(look, density).takeUnless { it.isEmpty }
 
     /** Whether it has nothing to draw. */
-    val isEmpty: Boolean get() = sparks == null && facets == null && scan == null && hatch == null
+    val isEmpty: Boolean get() = sparks == null && facets == null && scan == null && hatch == null && atelier == null && gems == null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
@@ -83,8 +87,23 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private var builtW = -1f
     private var builtH = -1f
 
-    /** On the face, under the decorations: the crystal's facets, and the hatching of a pressed key. */
+    /** A new corner at the same size (#434): the paths that follow the face's outline are built again on the next draw. */
+    fun reset() {
+        builtW = -1f
+        atelier?.reset()
+    }
+
+    /** Whether [hintAt] matters here: only a gem stone sets a plate under the hint (#611). */
+    val takesHint: Boolean get() = gems != null
+
+    /** Where the key's corner hint lies, from the face's top left: a gem's plate goes under it (#611); whether that changes the drawing. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
+        gems?.hintAt(left, top, right, bottom) == true
+
+    /** On the face, under the decorations: the dial or quilting of #612, the crystal's facets, and the hatching of a pressed key. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
+        gems?.drawFace(canvas, face, box, press)
+        atelier?.drawFace(canvas, face, box, press)
         val lit = hatch != null && press > 0f
         if (facets == null && !lit) return
         build(face, box)
@@ -114,8 +133,10 @@ internal class CapExtras(look: CapLook, private val density: Float) {
         canvas.restore()
     }
 
-    /** Over everything on the face: the scanlines, then the sparks along the outline. */
+    /** Over everything on the face: the stitching, dials and stones of #612, the scanlines, then the sparks along the outline. */
     fun drawOver(canvas: Canvas, face: Path, box: RectF) {
+        gems?.drawOver(canvas, face, box)
+        atelier?.drawOver(canvas, face, box)
         if (sparks == null && scan == null) return
         build(face, box)
         scan?.let { s ->
