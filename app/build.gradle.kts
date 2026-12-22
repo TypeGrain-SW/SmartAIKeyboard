@@ -355,7 +355,8 @@ val collectChangeNotes by tasks.registering(CollectChangeNotes::class) {
 val lexiconsWanted = !screenshotRun || gradle.startParameter.taskNames.any { !it.startsWith("-") && "Roborazzi" !in it }
 val buildLexicons = tasks.register<BuildLexicons>("buildLexicons") {
     description = "Compiles the bundled word lists into the files the app maps into memory."
-    wordLists.from(fileTree("src/main/assets/dict") { include("*.txt"); exclude("*.bigrams.txt") })
+    // The word lists and their word pairs (<lang>.bigrams.txt, #644 stage 2), compiled into one file.
+    wordLists.from(fileTree("src/main/assets/dict") { include("*.txt") })
     misspellings.set(layout.projectDirectory.dir("src/main/assets/misspell"))
 }
 // And no app or bundle is ever packaged without them: a run that left them out fails here, before it

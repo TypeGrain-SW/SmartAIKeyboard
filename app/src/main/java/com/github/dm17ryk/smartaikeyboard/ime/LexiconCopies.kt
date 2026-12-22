@@ -30,7 +30,8 @@ import java.io.OutputStream
  * Every copy is written to a temporary file of its own, checked, and then renamed into place, so a
  * load cut off leaves the old copy or none, never half a file under the name.
  *
- * The copy of every bundled language used once is kept, up to about 51 MB for the three: the keyboard
+ * The copy of every bundled language used once is kept, up to about 110 MB for the three with their
+ * word pairs (#644 stage 2; each copy's room is checked from its own size in its header): the keyboard
  * cycles through all of them (it has no setting that switches one off), so a later switch maps it at
  * once instead of copying it again. [clean] removes the copies of languages the app no longer bundles.
  */

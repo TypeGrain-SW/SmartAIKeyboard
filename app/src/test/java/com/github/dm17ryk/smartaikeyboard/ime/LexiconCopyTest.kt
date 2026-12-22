@@ -202,7 +202,7 @@ class LexiconCopyTest {
         val good = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
         val damaged = good.copyOf()
         val b = ByteBuffer.wrap(damaged).order(ByteOrder.LITTLE_ENDIAN)
-        b.putInt(b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
+        b.putInt(b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
         // What the open of the mapped copy throws (opened here from the bytes: Windows, where the
         // tests also run, would not delete a file still mapped).
         val error = try {

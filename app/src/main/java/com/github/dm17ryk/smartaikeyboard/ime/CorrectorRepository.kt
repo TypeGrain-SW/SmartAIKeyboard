@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
-import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
@@ -393,7 +392,8 @@ class CorrectorRepository(
             if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
         } ?: return null
         if (lexicon.isMapped) readsText -= lang else readsText += lang
-        val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
+        // From the same compiled file, mapped (#644 stage 2); from the text with the words.
+        val bigrams = Languages.bigrams(language, lexicon)
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
         val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
         val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
