@@ -14,6 +14,12 @@ data class Cut(val start: Int, val end: Int) {
     val length: Int get() = end - start
 }
 
+/**
+ * What the microphone recorded (#665): [pcm], and the sample at which the finger touched Stop ([stopAt]; null when
+ * the recording ended without a tap, at its full length or as the screen closed).
+ */
+class Recording(val pcm: Pcm, val stopAt: Int? = null)
+
 /** How long each of the user's own sounds may be (#542): a sound longer than [ms] is cut there; [WHOLE] keeps it. */
 enum class LengthLimit(val ms: Int?) {
     SHORT(300), MEDIUM(600), LONG(1000), WHOLE(null);
@@ -105,6 +111,28 @@ object RecordingCleanup {
     const val EVEN_PIECE_MS = 300
     const val MIN_EVEN_PIECES = 2
     const val MAX_EVEN_PIECES = 12
+
+    /** The start of a recording left out (#665): the microphone clicks as it starts, and the finger leaves Record. */
+    const val START_MS = 150
+    /** Left out before the touch on Stop too: the finger is heard a little before the screen reports it. */
+    const val STOP_LEAD_MS = 50
+    /** A recording that never gets louder than this (-34 dBFS) has only the room's own noise. */
+    const val NOTHING_PEAK = 0.02f
+
+    /**
+     * [x], a whole recording at [rate] already high-passed, without the taps that started and ended it (#665): its
+     * first [START_MS], and what comes from [STOP_LEAD_MS] before the touch on Stop ([stopAt]) on. A sound that
+     * began before that is kept, only its end is lost. After the high-pass, not before: its start on a raw signal
+     * would be a click of its own.
+     */
+    fun withoutEdges(x: FloatArray, rate: Int, stopAt: Int?): FloatArray {
+        val from = min(ms(START_MS, rate), x.size)
+        val to = if (stopAt == null) x.size else (stopAt - ms(STOP_LEAD_MS, rate)).coerceIn(from, max(from, x.size))
+        return x.copyOfRange(from, to)
+    }
+
+    /** Whether nothing was played in the recording [x]: it is never louder than [NOTHING_PEAK]. */
+    fun isEmpty(x: FloatArray): Boolean = peak(x, 0, x.size) < NOTHING_PEAK
 
     /** [pcm], at most [MAX_SECONDS] of it, high-passed: what the cuts are found on. */
     fun highPassed(pcm: Pcm): FloatArray {

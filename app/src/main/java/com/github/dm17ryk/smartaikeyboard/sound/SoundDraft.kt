@@ -86,14 +86,25 @@ class SoundDraft private constructor(
 
     companion object {
         /**
-         * The sounds of a recording or a file ([pcm]): cleaned, cut at the pauses ([RecordingCleanup]) to
+         * The sounds of a picked file ([pcm]), all of it: cleaned, cut at the pauses ([RecordingCleanup]) to
          * [limit], and handed out in order ([PieceGroup.handOut]). The raw recording is not kept.
          */
-        fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft {
-            val highPassed = RecordingCleanup.highPassed(pcm)
-            val cuts = RecordingCleanup.findCuts(highPassed, pcm.rate)
-            val cleaned = RecordingCleanup.noiseGate(highPassed, pcm.rate)
-            return SoundDraft(pcm.rate, cleaned, emptyList(), limit, false, null, null)
+        fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
+            ofHighPassed(RecordingCleanup.highPassed(pcm), pcm.rate, limit)
+
+        /**
+         * The sounds of a [recording] made here, as [of] finds them, but for the taps on Record and Stop and the
+         * microphone's own click ([RecordingCleanup.withoutEdges], #665). Null when nothing was played.
+         */
+        fun ofRecording(recording: Recording, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft? {
+            val rate = recording.pcm.rate
+            val x = RecordingCleanup.withoutEdges(RecordingCleanup.highPassed(recording.pcm), rate, recording.stopAt)
+            return if (RecordingCleanup.isEmpty(x)) null else ofHighPassed(x, rate, limit)
+        }
+
+        private fun ofHighPassed(x: FloatArray, rate: Int, limit: LengthLimit): SoundDraft {
+            val cuts = RecordingCleanup.findCuts(x, rate)
+            return SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
                 .withCuts(cuts, noPause = cuts.isEmpty())
         }
 

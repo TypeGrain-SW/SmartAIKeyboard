@@ -709,6 +709,7 @@
         <item quantity="many">Найдено %d звуков. Выберите клавиши для каждого.</item>
         <item quantity="other">Найдено %d звука. Выберите клавиши для каждого.</item>
     </plurals>
+    <string name="my_sounds_none_found">В записи не найдено звуков. Нажмите «Записать», издайте звуки и нажмите «Стоп».</string>
     <string name="my_sounds_no_pause">Пауз не найдено, поэтому звуки не удалось разделить. Запишите снова с короткой тишиной между звуками или нарежьте запись поровну.</string>
     <string name="my_sounds_even_cut">Нарезать поровну</string>
     <string name="my_sounds_waveform">Запись с отмеченными звуками</string>
