@@ -451,12 +451,29 @@ class PersonalModel(val lang: String) {
                 if (key == kept) continue
                 if (count < limit) below += key else if (count == limit) ties += key
             }
-            ties.sortWith(TIE_ORDER)
-            return below + ties.take(n - below.size)
+            return below + firstTies(ties, n - below.size)
         }
 
-        /** The order of keys at equal counts in [lowest]. */
-        private val TIE_ORDER: Comparator<String> = compareBy<String> { spread(it) }.thenBy { it }
+        /**
+         * The first [n] of [ties] by [spread], by the key on equal hashes. Each hash is worked out once
+         * and sorted with its key's index as one long: every key of a full table can be a tie (all seen
+         * once), and a comparator working the hash out per comparison took 50 to 140 ms there.
+         */
+        private fun firstTies(ties: List<String>, n: Int): List<String> {
+            val order = LongArray(ties.size) { (spread(ties[it]).toLong() shl 32) or it.toLong() }
+            order.sort()
+            val out = ArrayList<String>(n)
+            var i = 0
+            while (out.size < n && i < order.size) {
+                val hash = order[i] shr 32
+                var j = i + 1
+                while (j < order.size && order[j] shr 32 == hash) j++
+                val run = (i until j).map { ties[(order[it] and 0xFFFF_FFFFL).toInt()] }
+                out += if (run.size == 1) run else run.sorted()
+                i = j
+            }
+            return out.take(n)
+        }
 
         /**
          * The key's string hash, its bits mixed (MurmurHash3's final mix), so keys that differ only in
