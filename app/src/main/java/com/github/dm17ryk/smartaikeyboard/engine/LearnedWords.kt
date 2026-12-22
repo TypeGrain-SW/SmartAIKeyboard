@@ -196,6 +196,12 @@ class LearnedWords {
 
     fun toText(): String = StringBuilder().also(::save).toString()
 
+    /** The learned words in the order [save] writes them: the order they were learned in (#719). */
+    @Synchronized fun entries(): List<LearnedWord> = words.values.toList()
+
+    /** The removed words in the order [save] writes them, the oldest removal first (#719). */
+    @Synchronized fun removedEntries(): List<RemovedWord> = removed.values.toList()
+
     private fun Appendable.appendEntry(kind: String, e: LearnedWord): Appendable =
         append(kind).append('\t').append(e.word).append('\t').append(e.source.code).append('\t')
             .append(e.count.toString()).append('\t').append(e.added.toString()).append('\t')
@@ -240,23 +246,42 @@ class LearnedWords {
             return store
         }
 
+        /**
+         * The learned words of [words] and the removed ones of [removed], in that order, with the checks
+         * [parse] makes of each line: the personal store (#719) keeps them as rows.
+         */
+        fun of(words: List<LearnedWord>, removed: List<RemovedWord>): LearnedWords {
+            val store = LearnedWords()
+            words.forEach { store.putWord(it) }
+            removed.forEach { store.putRemoved(it.entry, it.removedAt, it.reason, it.note) }
+            return store
+        }
+
         private fun LearnedWords.readLine(line: String) {
             val f = line.split('\t')
             when (f.firstOrNull()) {
-                "w" -> {
-                    val e = entryOf(f) ?: return
-                    removed.remove(e.word)
-                    words[e.word] = e
-                }
+                "w" -> putWord(entryOf(f) ?: return)
                 "r" -> {
                     val e = entryOf(f) ?: return
-                    if (f.size < 9 || e.word in words) return
+                    if (f.size < 9) return
                     val at = f[7].toLongOrNull() ?: return
-                    val note = f.getOrNull(9)?.let(::normalize)?.takeIf(::isValid)
-                    removed[e.word] = RemovedWord(e, at, RemovedReason.byCode(f[8]), note)
-                    while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
+                    putRemoved(e, at, RemovedReason.byCode(f[8]), f.getOrNull(9))
                 }
             }
+        }
+
+        /** A learned word read back ([parse], [of]); its word is already normalized and valid. */
+        private fun LearnedWords.putWord(e: LearnedWord) {
+            if (!isValid(e.word) || e.word != normalize(e.word)) return
+            removed.remove(e.word)
+            words[e.word] = e.copy(count = max(1, e.count))
+        }
+
+        /** A removed word read back ([parse], [of]); the oldest removals go beyond [MAX_REMOVED]. */
+        private fun LearnedWords.putRemoved(e: LearnedWord, at: Long, reason: RemovedReason, note: String?) {
+            if (!isValid(e.word) || e.word != normalize(e.word) || e.word in words) return
+            removed[e.word] = RemovedWord(e.copy(count = max(1, e.count)), at, reason, note?.let(::normalize)?.takeIf(::isValid))
+            while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
         }
 
         private fun entryOf(f: List<String>): LearnedWord? {
