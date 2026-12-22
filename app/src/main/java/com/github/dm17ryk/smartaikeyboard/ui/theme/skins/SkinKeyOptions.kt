@@ -78,20 +78,23 @@ object SkinKeyOptions {
      * Glowing letters under a skin of [theme], whose letters are [legend] on their face: [own] (the skin's glow,
      * #478) in its colour, at least [GLOW_DP] wide. A skin without one glows in its accent (its Enter's face)
      * when that is lighter than the letters' face, else in the letters' colour when they are light. A glow is
-     * light round a letter: dark letters on a light skin whose accent is no lighter than their face get none,
-     * not a dark halo.
+     * light round a letter, never a dark halo: dark letters on a light skin whose accent is no lighter than their
+     * face (a typewriter's ink on mint or cream) glow in their face's colour paled toward white ([PALE]).
      */
-    fun legendGlow(own: LegendGlow?, theme: KeyboardTheme, legend: Int): LegendGlow? {
+    fun legendGlow(own: LegendGlow?, theme: KeyboardTheme, legend: Int): LegendGlow {
         if (own != null) return own.copy(radiusDp = maxOf(own.radiusDp, GLOW_DP))
         val face = theme.letter.top
         val accent = enterOf(theme).top
         val color = when {
             ThemeColors.luminance(accent) > ThemeColors.luminance(face) -> accent
             ThemeColors.isLight(legend) -> legend
-            else -> return null
+            else -> ThemeColors.lighten(face or OPAQUE, PALE)
         }
         return LegendGlow((color and 0x00FFFFFF) or (GLOW_ALPHA shl 24), GLOW_DP)
     }
+
+    /** How far toward white the glow round dark letters pales their face's colour. */
+    const val PALE = 0.7f
 
     /** The CIE76 distance between two colours, alpha left out. */
     fun distance(a: Int, b: Int): Double {
