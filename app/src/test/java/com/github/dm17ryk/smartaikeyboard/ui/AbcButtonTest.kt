@@ -30,7 +30,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins522
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -223,6 +225,18 @@ class AbcButtonTest {
     }
 
     @Test
+    fun `on a typewriter skin ABC is a plate as 123 is, its label close to the plate's sides`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle().withSkin(Skins522.WALNUT)
+        val abc = laidOutAbc(keys.theme, keys)
+        val density = abc.resources.displayMetrics.density
+        // The padding is the bar's inset (4dp) and the label's room (8dp) on top of the face's inset in the cap.
+        val faceLeft = abc.paddingLeft - 12 * density
+        val capH = abc.height - 10 * density
+        assertTrue("ABC's face starts $faceLeft px in on a $capH px tall cap: a round cap, not a plate", faceLeft < capH / 4)
+    }
+
+    @Test
     fun `under a skin's shade that follows the label, ABC tells the keycap inside its insets where its letters are`() {
         applyScreen(Device.PHONE, Look.DARK)
         val keys = KeyboardStyle().withSkin(Skins.byId(SHADED_SKIN)!!).shown(systemNight = true)
@@ -241,6 +255,56 @@ class AbcButtonTest {
         val halfH = cap.bounds.height() / 2f
         assertTrue("the label's box $ink is off the keycap (half its height $halfH px)", ink.top > -halfH && ink.bottom < halfH)
     }
+
+    @Test
+    fun `under a New Year ornament skin ABC is a pill with its light inside, not a circle (#680)`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val ornaments = Skins.ALL.filter { it.outline == KeyOutline.BAUBLE }
+        assertEquals("the New Year ornament skins are not three", 3, ornaments.size)
+        for (skin in ornaments) {
+            val keys = KeyboardStyle().withSkin(skin).shown(systemNight = true)
+            val abc = laidOutAbc(keys.theme, keys)
+            assertFalse("${skin.id}: a New Year picture takes the place of ABC's label", abc.cap!!.showsPicture)
+            val bitmap = Bitmap.createBitmap(abc.width, abc.height, Bitmap.Config.ARGB_8888)
+            abc.background!!.apply { setBounds(0, 0, abc.width, abc.height) }.draw(Canvas(bitmap))
+            val across = solidRun(bitmap, horizontal = true)
+            val down = solidRun(bitmap, horizontal = false)
+            assertTrue(
+                "${skin.id}: ABC's keycap is ${across.size()} px across and ${down.size()} px tall: a circle, not a pill",
+                across.size() > down.size() * PILL_MIN_ASPECT,
+            )
+            val drawn = drawnBox(bitmap)
+            assertTrue(
+                "${skin.id}: ABC's keycap draws from x=${drawn.left} to ${drawn.right}, out of its face ($across)",
+                drawn.left >= across.first - EDGE_SLACK_PX && drawn.right <= across.last + EDGE_SLACK_PX,
+            )
+        }
+    }
+
+    /** The solid pixels across the middle of [bitmap] ([horizontal]) or down it, first to last. */
+    private fun solidRun(bitmap: Bitmap, horizontal: Boolean): IntRange {
+        val n = if (horizontal) bitmap.width else bitmap.height
+        val solid = (0 until n).filter { i ->
+            val c = if (horizontal) bitmap.getPixel(i, bitmap.height / 2) else bitmap.getPixel(bitmap.width / 2, i)
+            Color.alpha(c) >= SOLID_ALPHA
+        }
+        return if (solid.isEmpty()) IntRange.EMPTY else solid.first()..solid.last()
+    }
+
+    /** The box of every pixel of [bitmap] that shows, light or face. */
+    private fun drawnBox(bitmap: Bitmap): Rect {
+        val box = Rect(bitmap.width, bitmap.height, -1, -1)
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+            if (Color.alpha(bitmap.getPixel(x, y)) < SHOWS_ALPHA) continue
+            box.left = minOf(box.left, x)
+            box.top = minOf(box.top, y)
+            box.right = maxOf(box.right, x)
+            box.bottom = maxOf(box.bottom, y)
+        }
+        return box
+    }
+
+    private fun IntRange.size() = if (isEmpty()) 0 else last - first + 1
 
     /** ABC alone in [theme] with the keycaps of [keys], laid out as in a panel's bar. */
     private fun laidOutAbc(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)): AbcButton {
@@ -296,5 +360,12 @@ class AbcButtonTest {
         const val SHADED_SKIN = "red_brick"
         /** Rounding in the label's box, in px. */
         const val INK_SLACK_PX = 1.5f
+        /** A circle's face is as wide as tall; ABC's pill, at its least width, is wider than this by far. */
+        const val PILL_MIN_ASPECT = 1.2f
+        /** A face's pixel, and a pixel that shows at all (a faint shadow does not count). */
+        const val SOLID_ALPHA = 200
+        const val SHOWS_ALPHA = 96
+        /** Antialiasing at the face's edge, in px. */
+        const val EDGE_SLACK_PX = 2
     }
 }
