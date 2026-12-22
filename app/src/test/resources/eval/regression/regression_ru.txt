@@ -28,6 +28,7 @@ ru-sound-1 | - | дезайнер | fix | дизайнер | pass | #497, a vowe
 ru-far-1 | - | песпттание | fix | печатание | pass | #543, the word meant, in the dictionary since #246, three slips away; it went in as "печатаете", five away
 ru-rare-word-1 | сейчас | кхал | fix | ехал | pass | #512, a very rare dictionary word one neighbouring key from a common word, after a known word
 ru-rare-word-2 | я | ге | fix | не | pass | #512, debug log 2026-12-20: a rare dictionary word (under 2 in a million) fixed to the common word by hand before | learned: ге>не
+ru-rare-word-3 | ^ | таи | fix | там | pass | #647, phone: a very rare dictionary word one key from a far more common one at the start of a message
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
@@ -44,6 +45,7 @@ ru-rare-4 | - | активистам | keep | - | pass | heldout_ru
 ru-rare-5 | - | алмазными | keep | - | pass | heldout_ru
 ru-far-2 | - | ьаблерлне | keep | - | pass | #543, a made-up word five slips from "таблеток"
 ru-far-3 | - | идиокоатия | keep | - | pass | #543, "идиократия" meant, not in the dictionary; "демократия" is four slips away
+ru-far-4 | на | приип | keep | - | pass | #648, phone: "приёме", three slips away, went in 0.71 above "примерно", a longer word still being typed, and was undone
 # --- glued and split words
 ru-split-1 | - | нехватало | fix | не хватало | pass | #503, a good split
 ru-split-2 | - | долбоебиз | keep | - | pass | #503, an unknown word that ends in a short word

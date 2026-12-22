@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import kotlin.math.cbrt
@@ -53,8 +54,8 @@ object SkinKeyOptions {
      * when it keeps [MIN_LEGEND_CONTRAST] there, else the first of the letters' legend, the letters' face, white
      * and black that does, else the one that stands out most.
      */
-    fun readable(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole): KeyPalette {
-        val face = faceAsDrawn(palette, theme, effects, capRole)
+    fun readable(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole, shape: KeyShape): KeyPalette {
+        val face = faceAsDrawn(palette, theme, effects, capRole, shape)
         if (ThemeColors.contrast(palette.legend, face) >= MIN_LEGEND_CONTRAST) return palette
         val choices = listOf(theme.letter.legend, theme.letter.top, WHITE, BLACK)
         val legend = choices.firstOrNull { ThemeColors.contrast(it, face) >= MIN_LEGEND_CONTRAST }
@@ -62,8 +63,12 @@ object SkinKeyOptions {
         return palette.copy(legend = legend)
     }
 
-    /** The colour [palette]'s face shows under a skin's [capRole] cap: its top, or through a clear one mostly the deck. */
-    fun faceAsDrawn(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole): Int {
+    /**
+     * The colour [palette]'s face shows under a skin's [capRole] cap: its top, or through a clear one mostly the
+     * deck. A rimmed [shape] (a typewriter key the user picked) draws its own solid face, never a clear one.
+     */
+    fun faceAsDrawn(palette: KeyPalette, theme: KeyboardTheme, effects: KeyEffects, capRole: KeyRole, shape: KeyShape): Int {
+        if (shape.rimmed) return palette.top
         val clear = effects.capsFor(capRole).filterIsInstance<CapEffect.Translucent>().firstOrNull() ?: return palette.top
         return ThemeColors.mix(theme.deck or OPAQUE, palette.top or OPAQUE, clear.alpha * (palette.top ushr 24) / 255f)
     }
@@ -75,26 +80,94 @@ object SkinKeyOptions {
     private const val BLACK = 0xFF000000.toInt()
 
     /**
-     * Glowing letters under a skin of [theme], whose letters are [legend] on their face: [own] (the skin's glow,
-     * #478) in its colour, at least [GLOW_DP] wide. A skin without one glows in its accent (its Enter's face)
-     * when that is lighter than the letters' face, else in the letters' colour when they are light. A glow is
-     * light round a letter, never a dark halo: dark letters on a light skin whose accent is no lighter than their
-     * face (a typewriter's ink on mint or cream) glow in their face's colour paled toward white ([PALE]).
+     * Glowing letters under a skin of [theme], [legend] on a key whose face is drawn in [face] ([faceAsDrawn]). A
+     * glow is light round a letter, never a dark halo, so the first of these clearly lighter than that face
+     * ([MIN_LIGHT_CONTRAST]): the skin's [own] glow (#478), at least [GLOW_DP] wide (Smoked amber's, Alien
+     * crystal's and Blueprint's is a dark shadow, no glow), the skin's accent (its Enter's face), light letters'
+     * own colour. Dark letters on a light face glow in that face's colour paled toward white ([PALE]), or in a
+     * light [tint] of the accent's hue where the face is too near white for a paler one to show. A glow in light
+     * letters' way is weaker, so they still read ([strength], on [lightest], the face's lightest part); where even
+     * that is too much and the skin has a shadow to keep its letters readable (Alien crystal's white ones on light
+     * facets), the shadow stays as it is.
      */
-    fun legendGlow(own: LegendGlow?, theme: KeyboardTheme, legend: Int): LegendGlow {
-        if (own != null) return own.copy(radiusDp = maxOf(own.radiusDp, GLOW_DP))
-        val face = theme.letter.top
+    fun legendGlow(own: LegendGlow?, theme: KeyboardTheme, face: Int, legend: Int, lightest: Int = face): LegendGlow {
+        fun light(c: Int) = ThemeColors.luminance(c) > ThemeColors.luminance(face) && ThemeColors.contrast(c, face) >= MIN_LIGHT_CONTRAST
+        if (own != null && light(own.color)) return own.copy(radiusDp = maxOf(own.radiusDp, GLOW_DP))
         val accent = enterOf(theme).top
         val color = when {
-            ThemeColors.luminance(accent) > ThemeColors.luminance(face) -> accent
-            ThemeColors.isLight(legend) -> legend
-            else -> ThemeColors.lighten(face or OPAQUE, PALE)
+            light(accent) -> accent
+            light(legend) -> legend
+            else -> {
+                val pale = ThemeColors.lighten(face or OPAQUE, PALE)
+                if (ThemeColors.contrast(pale, face) >= MIN_PALE_CONTRAST) pale else tint(accent, face) ?: pale
+            }
         }
-        return LegendGlow((color and 0x00FFFFFF) or (GLOW_ALPHA shl 24), GLOW_DP)
+        val alpha = strength(color, lightest, legend)
+        if (alpha == null && own != null) return own
+        return LegendGlow((color and 0x00FFFFFF) or ((alpha ?: MIN_GLOW_ALPHA) shl 24), GLOW_DP)
     }
+
+    /** The alpha, up to [GLOW_ALPHA], at which [legend] keeps [MIN_LEGEND_CONTRAST] on [ground] beside its strokes, lit by a [glow]; null when it does not even at [MIN_GLOW_ALPHA]. */
+    private fun strength(glow: Int, ground: Int, legend: Int): Int? {
+        for (alpha in GLOW_ALPHA downTo MIN_GLOW_ALPHA step GLOW_ALPHA_STEP) {
+            val lit = ThemeColors.mix(ground or OPAQUE, glow or OPAQUE, alpha / 255f * GLOW_COVER)
+            if (ThemeColors.contrast(legend, lit) >= MIN_LEGEND_CONTRAST) return alpha
+        }
+        return null
+    }
+
+    /**
+     * A light saturated colour of [accent]'s hue that shows on a near-white [face]: the lightest one [TINT_DE] from
+     * it, but never darker than [MAX_TINT_CONTRAST], so it reads as coloured light and not as a shadow. Null when
+     * the accent has no hue.
+     */
+    fun tint(accent: Int, face: Int): Int? {
+        val r = (accent shr 16) and 0xFF; val g = (accent shr 8) and 0xFF; val b = accent and 0xFF
+        val most = maxOf(r, g, b)
+        val spread = (most - minOf(r, g, b)).toFloat()
+        if (spread < MIN_HUE_SPREAD) return null
+        val hue = 60f * when (most) {
+            r -> (g - b) / spread
+            g -> 2f + (b - r) / spread
+            else -> 4f + (r - g) / spread
+        }
+        var tint: Int? = null
+        for (percent in LIGHTEST_TINT downTo DARKEST_TINT) {
+            val c = ThemeColors.hsl(hue, 1f, percent / 100f)
+            val darker = ThemeColors.luminance(c) < ThemeColors.luminance(face)
+            if (darker && ThemeColors.contrast(c, face) > MAX_TINT_CONTRAST) return tint
+            tint = c
+            if (distance(c, face) >= TINT_DE) return c
+        }
+        return tint
+    }
+
+    /** The lightest [face] of a skin's [role] key: a cut crystal's facets are lighter than its colour by up to their span. */
+    fun lightestFace(face: Int, effects: KeyEffects, role: KeyRole, shape: KeyShape): Int {
+        val span = if (shape.rimmed) 0 else effects.capsFor(role).filterIsInstance<Facets>().firstOrNull()?.span ?: 0
+        fun up(shift: Int) = minOf(((face shr shift) and 0xFF) + span, 0xFF) shl shift
+        return OPAQUE or up(16) or up(8) or up(0)
+    }
+
+    /** A glow stands out from the face by this much, or it does not show, or shows as a darker ring on a glossy face. */
+    const val MIN_LIGHT_CONTRAST = 2.0
+    /** The share of a glow's strength that lies right beside a letter's strokes, a little over what the keys draw (0.3). */
+    private const val GLOW_COVER = 0.4f
+    /** The weakest glow, where the letters have no contrast to spare (Candy pink's white on pink). */
+    private const val MIN_GLOW_ALPHA = 0x47
+    private const val GLOW_ALPHA_STEP = 8
 
     /** How far toward white the glow round dark letters pales their face's colour. */
     const val PALE = 0.7f
+    /** A paled glow under this contrast to its face hardly shows (Honeycomb light, Ivory, Vintage: 1.02 to 1.10). */
+    const val MIN_PALE_CONTRAST = 1.35
+    /** How far (CIE76 dE) a [tint] stands out from its near-white face, and how much darker than it it may be. */
+    const val TINT_DE = 40.0
+    const val MAX_TINT_CONTRAST = 1.5
+    private const val LIGHTEST_TINT = 97
+    private const val DARKEST_TINT = 50
+    /** An accent whose channels are closer than this is a grey: it has no hue to tint with. */
+    private const val MIN_HUE_SPREAD = 24f
 
     /** The CIE76 distance between two colours, alpha left out. */
     fun distance(a: Int, b: Int): Double {

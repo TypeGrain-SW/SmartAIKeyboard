@@ -71,6 +71,12 @@ import kotlin.math.roundToInt
 
 class DynamicKeyboardView(
     private val context: Context,
+    /**
+     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile: only
+     * for the settings preview (#622), where a pick shows at once. The keyboard itself leaves it off and draws
+     * the deck whole from the first frame. Set once, when the view is made.
+     */
+    val decksInBackground: Boolean = false,
     private val onKey: (KeyEvent) -> Unit
 ) {
     // ВАЖНО: существующий порядок НЕ меняю, новые ключи ДОБАВЛЕНЫ В КОНЕЦ
@@ -350,7 +356,7 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE -> container.background =
                 BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE).withBed(halos, container, density, style.cornerRatio)
-            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density, decksInBackground).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
                 ?: halos?.let { container.background = ColorDrawable(style.theme.deck).withBed(it, container, density, style.cornerRatio) }
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
@@ -398,17 +404,16 @@ class DynamicKeyboardView(
         set(value) { lights.appColor = value }
 
     /** A soft glow around a letter [legend] on [palette] when the backlight is up (#161). */
-    private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
+    private fun glow(tv: TextView, palette: KeyPalette, legend: Int, role: KeyRole) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        val skinGlow = style.effects.legendGlow
         // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
-        val rim = skinGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
+        val rim = style.effects.legendGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
         // Without the backlight's, a skin's own glow (#478); glowing letters under a skin glow in its colours
         // (#623), a typewriter's outlined ones too, the glow round the outline. No glow clears one left from an
         // earlier style.
-        val own = skinLegendGlow(legend)
+        val own = skinLegendGlow(palette, legend, role)
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
             own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
@@ -417,13 +422,16 @@ class DynamicKeyboardView(
     }
 
     /**
-     * The glow or shadow round a label on a skin's keys, letters on [legend]-coloured legends: the skin's own
-     * (#478), or with Glowing letters on, one in its colours (#623). A typewriter skin's outline for the rim
-     * (#598) is not a glow: it is drawn as well, crisp, and the glow goes round it.
+     * The glow or shadow round a [role] key's label, [legend] on [palette]: the skin's own (#478), or with Glowing
+     * letters on, one in its colours (#623), against this key's own face: a skin may colour its letters, digits
+     * and punctuation apart. A typewriter skin's outline for the rim (#598) is not a glow: it is drawn as well,
+     * crisp, and the glow goes round it.
      */
-    private fun skinLegendGlow(legend: Int): LegendGlow? {
+    private fun skinLegendGlow(palette: KeyPalette, legend: Int, role: KeyRole): LegendGlow? {
         val skinGlow = style.effects.legendGlow?.takeUnless { it.overRim }
-        return if (style.glowLegends && skinWorn) SkinKeyOptions.legendGlow(skinGlow, style.theme, legend) else skinGlow
+        if (!style.glowLegends || !skinWorn) return skinGlow
+        val face = SkinKeyOptions.faceAsDrawn(palette, style.theme, style.effects, role, style.shape)
+        return SkinKeyOptions.legendGlow(skinGlow, style.theme, face, legend, SkinKeyOptions.lightestFace(face, style.effects, role, style.shape))
     }
 
     /**
@@ -1035,7 +1043,7 @@ class DynamicKeyboardView(
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend)
+            glow(this, palette, legend, keyRole)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
@@ -1091,8 +1099,12 @@ class DynamicKeyboardView(
             val size = if (cornerIcon != null) (dp(CORNER_ICON_DP) * legendScale).roundToInt() else ViewGroup.LayoutParams.WRAP_CONTENT
             cell.addView(view, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.TOP or Gravity.END })
             // Where it ends up (in the corner, or top centre on round keys) sets how much of each wash reaches it.
+            // A gem skin's stone sets a plate under it there, its sparkle clear of it (#611).
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
-                if (cell.width > 0) cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                if (cell.width > 0) {
+                    cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                    cap.hintAt(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat())
+                }
             }
         }
         // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of
@@ -1638,7 +1650,7 @@ class DynamicKeyboardView(
         val capRole = if (skinAccent && SkinKeyOptions.takesEnter(style.theme)) KeyRole.ENTER else role
         // Their icon in a colour that reads on the face as the skin draws it (a see-through one shows the deck).
         val palette = when {
-            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole)
+            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole, style.shape)
             accented -> given
             else -> style.theme.paletteFor(role, given)
         }
