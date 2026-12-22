@@ -42,6 +42,12 @@ private class MySoundsScreen(private val host: SettingsHost) {
     private val ctx = host.activity
     private val prefs = SoundPrefs(ctx)
     private val render: () -> Unit = { render() }
+
+    /**
+     * The play buttons of the sounds being made: they change nothing, so they stay on while the sounds are saved.
+     * Above [init], which draws them at once when the page opens on sounds being made.
+     */
+    private val plays = mutableListOf<View>()
     val root: LinearLayout = ctx.column().apply {
         // The page holds its listener, so MySounds (which holds it weakly) stops calling once it is gone.
         tag = render
@@ -200,9 +206,6 @@ private class MySoundsScreen(private val host: SettingsHost) {
         }
         addStatus()
     }
-
-    /** The play buttons of the sounds being made: they change nothing, so they stay on while the sounds are saved. */
-    private val plays = mutableListOf<View>()
 
     /** [view] and everything in it made inactive, but the [plays]. */
     private fun disableAll(view: View) {

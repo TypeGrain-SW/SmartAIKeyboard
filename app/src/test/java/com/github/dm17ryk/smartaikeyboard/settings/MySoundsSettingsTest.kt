@@ -135,6 +135,19 @@ class MySoundsSettingsTest {
     }
 
     @Test
+    fun `the page opens again on the sounds just cut, after a turn of the phone or a way back`() {
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.importFile(activity, Uri.parse("content://test/taps.m4a"), decoder = { _, _, _ -> recording() })
+            idle()
+        }
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            assertEquals(4, checkNotNull(MySounds.draft).pieces.size)
+            val play = activity.getString(R.string.my_sounds_play)
+            assertEquals(4, views(activity).count { it.contentDescription?.startsWith("$play. ") == true })
+        }
+    }
+
+    @Test
     fun `a file that cannot be read, or no microphone, says so`() {
         open(SettingsPage.MY_SOUNDS) { activity ->
             MySounds.importFile(activity, Uri.parse("content://test/broken"), decoder = { _, _, _ -> null })
