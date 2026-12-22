@@ -110,6 +110,29 @@ class ProperNounsContextTest {
     }
 
     @Test
+    fun `a late check gives the address-comma cue to the first word of the run only (#677)`() {
+        // Both words wait for the corrector. The first is read after "привет" and its comma; the
+        // second after the first, which is no cue: it stays as typed, as when checked on the spot.
+        var ready: Corrector? = null
+        val editor = Editor()
+        val session = AutocorrectSession(editor) { ready }
+        typeInto(session, "привет, роза роза ")
+        assertEquals("привет, роза роза ", editor.toString())
+        ready = ru
+        session.onCorrectorReady()
+        assertEquals("привет, Роза роза ", editor.toString())
+        assertEquals("привет, Роза роза ", type(ru, "привет, роза роза ").first)
+        // A cue word inside the run still counts for the word after it: "пришла вера" is "пришла Вера".
+        ready = null
+        val second = Editor()
+        val waiting = AutocorrectSession(second) { ready }
+        typeInto(waiting, "привет, пришла вера ")
+        ready = ru
+        waiting.onCorrectorReady()
+        assertEquals("привет, пришла Вера ", second.toString())
+    }
+
+    @Test
     fun `at the start of a sentence the capital is there anyway, and stays`() {
         assertNull(ru.correct("Роза", BigramModel.START).autoCorrection)
         val (text, _) = type(ru, "Роза пришла. Роза ")
