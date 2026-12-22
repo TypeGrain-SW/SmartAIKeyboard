@@ -83,7 +83,7 @@ class SkinEngineScreenshotTest {
         // #484 on engine_craft.png, so this image stays as it was. The New Year ornaments' BAUBLE (#535) is a
         // CIRCLE on these keys: it is on the New Year skins' images.
         val elsewhere = setOf(KeyOutline.ORB, KeyOutline.CUT, KeyOutline.NOTCHES) +
-            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.BAUBLE)
+            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE, KeyOutline.BAUBLE)
         for (o in KeyOutline.entries - elsewhere) row(sheet, o.name, base.copy(outline = o))
     }
 
@@ -207,6 +207,19 @@ class SkinEngineScreenshotTest {
             decor = listOf(KeyDecor.Marks(setOf(KeyRole.SPACE), listOf(MarkKind.HEART), ink = 0xFFFF78BE.toInt(), sizeDp = 6f,
                 place = MarkPlace.FLANK_PAIRS_OUT)),
         )))
+    }
+
+    /**
+     * A spot in the face's middle (#598): a dark shade under the legend that dims a bright film and gloss
+     * there, kept to the face. In `keyboard/skins/engine_legend_shade.png`.
+     */
+    @Test
+    fun legendShade() = sheet("keyboard/skins/engine_legend_shade.png") { sheet ->
+        val film = listOf(CapEffect.Iridescent(edgeAlpha = 0.85f, midAlpha = 0.14f, perKey = true, edgeDp = 9f, fade = true),
+            CapEffect.Gloss(alpha = 0.22f, share = 0.5f, insetDp = 3f))
+        row(sheet, "OVAL_PILL + FILM + GLOSS", base.copy(outline = KeyOutline.OVAL_PILL, effects = KeyEffects(caps = film)))
+        row(sheet, "+ SPOT MIDDLE", base.copy(outline = KeyOutline.OVAL_PILL, effects = KeyEffects(caps = film +
+            CapEffect.Spot(0x8C141032.toInt(), widthDp = 26f, heightDp = 26f, softDp = 3f, middle = true))))
     }
 
     /** Deck layers, a glow and every frame style. */

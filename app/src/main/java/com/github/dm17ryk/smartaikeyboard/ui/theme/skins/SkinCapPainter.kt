@@ -14,6 +14,8 @@ import android.graphics.SweepGradient
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.pow
 
 /** [shape] as an Android path, into [into] (reset first). */
@@ -97,7 +99,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
  * line inside the edge, a soap film and a shaded face. Its shaders and paths are made once per face size
  * and placed by a matrix or a translation, so drawing allocates nothing.
  */
-internal class SkinCapPainter(look: CapLook, private val density: Float) {
+internal class SkinCapPainter(look: CapLook, private val density: Float, faceColor: Int? = null) {
     val outline = CapOutline(look.outline, look.seed)
     private val glow = look.cap<CapEffect.GlowOutline>()
     private val clear = look.cap<CapEffect.Translucent>()
@@ -111,8 +113,10 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     private val glint =look.cap<CapEffect.Glint>()?.let { GlintPainter(it, density) }
     /** The film's hues turned for this key: the skin's turn, and its own by its seed when the film asks. */
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
+    /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
+    val legendInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
-    private val extras = CapExtras(look, density).takeUnless { it.isEmpty }
+    private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
     /** The dome, glass block, ridges and shimmer of #613. */
     private val beauty = BeautyCaps(look, density).takeUnless { it.isEmpty }
     private val spot = look.cap<CapEffect.Spot>()
@@ -124,6 +128,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
                 floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
         }
     }
+    private val material = look.cap<CapEffect.Material>()?.takeIf { it.face == faceColor }
+        ?.let { MaterialPainter(it, look.seed, density) }
     private val texture = look.cap<CapEffect.Texture>()
     private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
     /** Where this key's part of the texture starts: its own, from its seed. */
@@ -223,11 +229,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     }
 
     /**
-     * On the face, after its shading and before the decorations: the dome, glass block, ridges and shimmer
-     * of #613 (a press darkening them toward [side]), the texture, the facets and a pressed key's hatching
-     * ([press] 0..1), the shaded face and the soap film.
+     * On the face, after its shading and before the decorations: the stone and metal material of #516, the
+     * dome, glass block, ridges and shimmer of #613 (a press darkening them toward [side]), the texture, the
+     * facets and a pressed key's hatching ([press] 0..1), the shaded face and the soap film.
      */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f, side: Int = 0) {
+        material?.draw(canvas, face, box, press)
         beauty?.drawFace(canvas, face, box, press, side)
         texturePaint?.let { p ->
             local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
@@ -277,6 +284,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             if (c.underLight ushr 24 != 0) { underPaint.shader?.setLocalMatrix(local); canvas.drawPath(face, underPaint) }
         }
         gloss?.let { g -> drawGloss(canvas, face, box, g) }
+        if (spot?.middle == true) drawSpot(canvas, face, box)
+        val tail = tailBand(box)
         if (bevel != null || inner != null) {
             canvas.save()
             canvas.translate(box.left, box.top)
@@ -287,7 +296,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             inner?.let { l ->
                 stroke.strokeWidth = l.widthDp * density
                 stroke.color = l.color
-                canvas.drawPath(line, stroke)
+                if (tail == null) canvas.drawPath(line, stroke) else drawAroundTail(canvas, line, stroke, tail, box)
             }
             canvas.restore()
         }
@@ -300,20 +309,129 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
             rimPaint.shader?.setLocalMatrix(local)
             rimPaint.strokeWidth = r.widthDp * density
             canvas.drawPath(face, rimPaint)
+            if (tail != null) drawRimUnderTail(canvas, face, box, r, tail)
         }
-        val p = spotPaint
-        if (spot != null && p != null) {
-            val s = spot
-            // An oval of light, as wide and tall as the spot and its soft edge.
-            canvas.save()
-            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
-            canvas.scale((s.widthDp / 2f + s.softDp) * density, (s.heightDp / 2f + s.softDp) * density)
-            canvas.drawCircle(0f, 0f, 1f, p)
-            canvas.restore()
-        }
+        if (spot?.middle == false) drawSpot(canvas, face, box)
         glint?.draw(canvas, box)
         extras?.drawOver(canvas, face, box)
         beauty?.drawOver(canvas, face, box)
+    }
+
+    /**
+     * The band under the key's label where it reaches the rim at the bottom ([CapEffect.Rim.underTail], #598): its
+     * left and right, px from the face's middle, [TAIL_PAD_DP] past the letters; null when the label keeps clear of
+     * the rim, is not reported, or the rim keeps its color under every letter.
+     */
+    private fun tailBand(box: RectF): RectF? {
+        if (rim == null || rim.underTail == 0) return null
+        val ink = legendInk
+        if (ink.isEmpty || ink.bottom <= 0f) return null
+        val edge = min(box.width(), box.height()) / 2f
+        val far = hypot(maxOf(abs(ink.left), abs(ink.right)), ink.bottom)
+        if (far < edge - TAIL_REACH_DP * density) return null
+        val pad = TAIL_PAD_DP * density
+        tailRect.set(ink.left - pad, 0f, ink.right + pad, 0f)
+        return tailRect
+    }
+
+    /** [path] (at the face's top left) stroked with [paint] everywhere but in the lower band under the [tail]. */
+    private fun drawAroundTail(canvas: Canvas, path: Path, paint: Paint, tail: RectF, box: RectF) {
+        val cx = box.width() / 2f
+        val cy = box.height() / 2f
+        val big = box.width() + box.height()
+        for (part in 0 until 3) {
+            canvas.save()
+            when (part) {
+                0 -> canvas.clipRect(-big, -big, big, cy)
+                1 -> canvas.clipRect(-big, cy, cx + tail.left, big)
+                else -> canvas.clipRect(cx + tail.right, cy, big, big)
+            }
+            canvas.drawPath(path, paint)
+            canvas.restore()
+        }
+    }
+
+    /** The rim [r] in its [CapEffect.Rim.underTail] color along the arc under the [tail], fading out at its ends. */
+    private fun drawRimUnderTail(canvas: Canvas, face: Path, box: RectF, r: CapEffect.Rim, tail: RectF) {
+        val fade = TAIL_FADE_DP * density
+        val from = box.centerX() + tail.left
+        val to = box.centerX() + tail.right
+        // Made again only when the arc moves (a new letter, a pressed key): drawing the same key allocates nothing.
+        if (from != tailFrom || to != tailTo) {
+            tailFrom = from
+            tailTo = to
+            val clear = r.underTail and 0x00FFFFFF
+            val share = fade / (to - from + 2 * fade)
+            tailPaint.shader = LinearGradient(
+                from - fade, 0f, to + fade, 0f,
+                intArrayOf(clear, r.underTail, r.underTail, clear), floatArrayOf(0f, share, 1f - share, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        tailPaint.strokeWidth = r.widthDp * density
+        canvas.save()
+        canvas.clipRect(box.left - fade, box.centerY(), box.right + fade, box.bottom + r.widthDp * density)
+        canvas.drawPath(face, tailPaint)
+        canvas.restore()
+    }
+
+    private val tailRect = RectF()
+    private val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var tailFrom = Float.NaN
+    private var tailTo = Float.NaN
+
+    /**
+     * Half the width of the label in the face's middle, in px (the space bar's language name, #598); 0 when not
+     * known. A shade with [CapEffect.Spot.labelReach] grows with it.
+     */
+    var labelHalf = 0f
+
+    /**
+     * Whether something on the face follows the key's label as drawn, so the key reports it ([legendInk], #598):
+     * the shade under the legend ([CapEffect.Spot.legendReach]), the rim's color under a letter's tail
+     * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
+     */
+    val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
+        (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+
+    /**
+     * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
+     * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
+     */
+    val liftsTails: Boolean = (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+
+    /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
+    private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
+        val s = spot ?: return
+        val p = spotPaint ?: return
+        canvas.save()
+        var half = (s.widthDp / 2f + s.softDp) * density
+        var halfH = (s.heightDp / 2f + s.softDp) * density
+        if (s.middle) {
+            canvas.clipPath(face)
+            var cx = 0f
+            var cy = 0f
+            // A pixel past the label's ends, times its reach.
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
+            // it moves to their middle and grows to them.
+            val ink = legendInk
+            if (s.legendReach > 0f && !ink.isEmpty) {
+                val needW = (ink.width() / 2f + density) * s.legendReach
+                val needH = (ink.height() / 2f + density) * s.legendReach
+                if (abs(ink.centerX()) + needW > half || abs(ink.centerY()) + needH > halfH) {
+                    cx = ink.centerX()
+                    cy = ink.centerY()
+                    half = maxOf(half, needW)
+                    halfH = maxOf(halfH, needH)
+                }
+            }
+            canvas.translate(box.centerX() + cx, box.centerY() + cy)
+        } else {
+            canvas.translate(box.centerX(), box.bottom - s.liftDp * density)
+        }
+        canvas.scale(half, halfH)
+        canvas.drawCircle(0f, 0f, 1f, p)
+        canvas.restore()
     }
 
     private fun drawGloss(canvas: Canvas, face: Path, box: RectF, g: CapEffect.Gloss) {
@@ -371,6 +489,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     }
 
     private companion object {
+        /** How near the rim, in dp, a letter's lowest corner must come for the rim under it to change (#598). */
+        const val TAIL_REACH_DP = 2.5f
+        /** How far past the letter, in dp, the rim's arc under a tail reaches before it fades. */
+        const val TAIL_PAD_DP = 1f
+        /** How long the arc's fade into the usual rim is, in dp. */
+        const val TAIL_FADE_DP = 2f
         const val GLOW_STEPS = 3
         const val GLOW_ALPHA = 0.16f
         const val HALO_STEPS = 4

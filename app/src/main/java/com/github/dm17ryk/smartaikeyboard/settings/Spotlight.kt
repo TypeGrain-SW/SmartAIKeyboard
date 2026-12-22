@@ -9,8 +9,11 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.CompoundButton
+import android.widget.EditText
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.R
@@ -21,6 +24,24 @@ import com.github.dm17ryk.smartaikeyboard.R
 internal fun View.findLabelled(label: CharSequence): CompoundButton? {
     if (this is CompoundButton && text?.toString() == label.toString()) return this
     if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).findLabelled(label)?.let { return it }
+    return null
+}
+
+/**
+ * The setting under this view labelled [label] (#181): its switch or check box ([findLabelled]); else its
+ * section heading (shown in capitals) or subheading; else the slider captioned "[label]: ...", with its
+ * caption. Null when there is none.
+ */
+internal fun View.findSetting(label: CharSequence): View? = findLabelled(label) ?: findCaptioned(label.toString())
+
+private fun View.findCaptioned(label: String): View? {
+    if (this is TextView && this !is Button && this !is EditText) {
+        val shown = text?.toString()
+        if (shown == label || shown == label.uppercase()) return this
+        // A slider's caption reads "Label: value" (SettingsUi.slider): the caption and its slider together.
+        if (shown != null && shown.startsWith("$label: ")) return parent as? View ?: this
+    }
+    if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).findCaptioned(label)?.let { return it }
     return null
 }
 

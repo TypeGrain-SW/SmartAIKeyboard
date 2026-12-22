@@ -10,12 +10,16 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.FaceArea
+import com.github.dm17ryk.smartaikeyboard.ui.OutlineFace
+import com.github.dm17ryk.smartaikeyboard.ui.RoundFace
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapLook
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapOutline
@@ -83,7 +87,7 @@ class KeycapDrawable(
 
     /** Draws a skin's cap as a path (an outline or cap effects, #494): only on the plain keycap. */
     private val skinCap: SkinCapPainter? =
-        look?.takeIf { it.pathCap && !morph && !shape.rimmed && !mechanical }?.let { SkinCapPainter(it, density) }
+        look?.takeIf { it.pathCap && !morph && !shape.rimmed && !mechanical }?.let { SkinCapPainter(it, density, palette.top) }
 
     /** A skin's outline other than the rounded rectangle, on this keycap; null keeps the rounded one. */
     private val outline: KeyOutline? = look?.outline?.takeIf { skinCap != null && it != KeyOutline.ROUNDED }
@@ -91,6 +95,37 @@ class KeycapDrawable(
     /** A skin's decorations on the face (#494), kept inside its outline. */
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /**
+     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
+     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
+     * its shade under the label is as wide as it.
+     */
+    var legendHalfWidth: Float = 0f
+        set(value) {
+            if (value == field) return
+            field = value
+            decor?.labelHalf = value
+            skinCap?.labelHalf = value
+            invalidateSelf()
+        }
+
+    /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
+    val followsLegend: Boolean get() = skinCap?.followsLegend == true
+
+    /** Whether a letter with a tail sits a little higher on this face, its tail off the edge (#598). */
+    val liftsTails: Boolean get() = skinCap?.liftsTails == true
+
+    /**
+     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
+     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
+     */
+    fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
+        val ink = skinCap?.legendInk ?: return
+        if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
+        ink.set(left, top, right, bottom)
+        invalidateSelf()
+    }
 
     /** A New Year skin's snow and picture on this key (#535); on the plain keycap only. */
     private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed && !mechanical }
@@ -263,6 +298,18 @@ class KeycapDrawable(
     private val topInset get() = sculpt?.let { it.top * capBox().height() } ?: (inset * 0.5f)
 
     private val capRect = android.graphics.Rect()
+    private var blockReach: android.graphics.Rect? = null
+
+    /** Narrow the seams without changing the cell. Only fitted stones meet at a hairline joint. */
+    internal fun fitBlock(left: Int, top: Int, right: Int, bottom: Int) {
+        if (skinCap == null) return
+        val fitted = outline == KeyOutline.FITTED
+        val limit = (2f * density).roundToInt()
+        val joint = if (fitted) 1 else (density * 1.4f).roundToInt()
+        fun reach(gap: Int) = (min(gap, limit) - joint).coerceAtLeast(0)
+        fun vertical(gap: Int) = if (fitted) (gap - 1).coerceIn(0, limit + 2) else min(gap, density.roundToInt())
+        blockReach = android.graphics.Rect(reach(left), vertical(top), reach(right), vertical(bottom))
+    }
 
     /**
      * A honeycomb's interlock for this key (#482, see [Honeycomb]): its cap draws staggered and reaching past
@@ -289,6 +336,7 @@ class KeycapDrawable(
         capRect.set(bounds)
         val halo = skinCap?.haloPx ?: 0
         if (halo > 0) capRect.inset(halo, halo)
+        blockReach?.let { capRect.set(bounds.left - it.left, bounds.top - it.top, bounds.right + it.right, bounds.bottom + it.bottom) }
         val lock = interlock
         if (lock != null && skinCap != null && !capRect.isEmpty) {
             Honeycomb.reach(lock, capRect.width().toFloat(), capRect.height().toFloat(), reachPx)
@@ -833,6 +881,90 @@ class KeycapDrawable(
         val offset = faceOffset() ?: 0f
         press = saved
         return offset
+    }
+
+    /** [restingFaceOffset] were the key [w] x [h] px: a view laid out before the keycap is drawn there. */
+    fun restingFaceOffset(w: Int, h: Int): Float {
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            return restingFaceOffset()
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
+     * The face inside a rimmed key's rim at rest, were the key [w] x [h] px, from the face's centre (#598): a
+     * label kept on it stays off the metal. Null for the other shapes.
+     */
+    fun restingRoundFace(w: Int, h: Int): RoundFace? {
+        if (!shape.rimmed || morph || w <= 0 || h <= 0) return null
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            return RoundFace(out.width() / 2f, out.height() / 2f, radius(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
+     * How far a label centred on the resting face may reach below the face's middle, px, were the key [w] x [h]
+     * px (#598): the room down to a skin's light bar ([DecorPainter.barTop]), then the room up to the face's top
+     * (half its height). Null without a bar.
+     */
+    fun legendRoom(w: Int, h: Int): Pair<Float, Float>? {
+        val d = decor ?: return null
+        if (morph || w <= 0 || h <= 0) return null
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            val top = d.barTop(out.height()) ?: return null
+            return (out.top + top - out.centerY()) to out.height() / 2f
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
+     * The face a skin draws at rest, in its own outline, were the key [w] x [h] px (#598): a large key's label
+     * is fitted to it, so its letters stay on the key, off its edge and the plate. Null without a skin, and for
+     * a rimmed key (its round face is fitted as such, [restingRoundFace]) or one drawn morphing.
+     */
+    fun restingSkinFace(w: Int, h: Int): FaceArea? {
+        val skin = skinCap ?: return null
+        if (shape.rimmed || morph || w <= 0 || h <= 0) return null
+        val b = bounds
+        val saved = android.graphics.Rect(b)
+        b.set(0, 0, w, h)
+        try {
+            val out = RectF()
+            restingFace(out, keepToCurve = false)
+            val region = Region().apply { setPath(Path(skin.outline.at(CapOutline.FACE, out, cornerRatio)), Region(0, 0, w, h)) }
+            return OutlineFace(region, out.centerX(), out.centerY())
+        } finally {
+            b.set(saved)
+        }
+    }
+
+    /**
+     * The face inside a rimmed key's rim as it is drawn now, pressed or not, from the bounds' centre (#598);
+     * null for the other shapes or without bounds.
+     */
+    @VisibleForTesting
+    internal fun roundFaceNow(): RoundFace? {
+        val b = bounds
+        if (!shape.rimmed || morph || b.isEmpty) return null
+        typewriterGeometry()
+        return RoundFace(face.width() / 2f, face.height() / 2f, radius(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
     }
 
     /**
