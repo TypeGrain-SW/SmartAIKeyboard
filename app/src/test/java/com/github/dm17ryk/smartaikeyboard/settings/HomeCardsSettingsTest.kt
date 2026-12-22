@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
@@ -112,7 +113,18 @@ class HomeCardsSettingsTest {
     }
 
     @Test
-    fun `every tip and announcement points at a setting its page has`() {
+    fun `every tip and announcement points at a setting its page has`() = everyTargetIsOnItsPage()
+
+    /** The settings' labels are translated (#604): a tip finds its setting by the label in that language too. */
+    @Test
+    @Config(qualifiers = "ru")
+    fun `every tip and announcement finds its setting in Russian`() = everyTargetIsOnItsPage()
+
+    @Test
+    @Config(qualifiers = "iw")
+    fun `every tip and announcement finds its setting in Hebrew`() = everyTargetIsOnItsPage()
+
+    private fun everyTargetIsOnItsPage() {
         val targets = Tip.entries.map { Triple(it.name, it.page, it.targetLabel(app)) } +
             News.entries.map { Triple(it.name, it.page, it.targetLabel(app)) }
         // On-device AI asks the model process for its status: one that never answers.

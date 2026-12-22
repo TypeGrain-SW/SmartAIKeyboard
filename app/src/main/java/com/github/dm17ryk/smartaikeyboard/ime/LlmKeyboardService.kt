@@ -2823,7 +2823,8 @@ class LlmKeyboardService : InputMethodService() {
             }
             else -> {
                 // Read the editor on the main thread.
-                val context = session.contextWord()
+                val before = session.wordBefore()
+                val context = before.word
                 val wordsBefore = wordsBeforeTyped(word)
                 // The same touches Space will use, so the middle suggestion is what Space commits.
                 val touches = session.currentTouches()
@@ -2836,7 +2837,7 @@ class LlmKeyboardService : InputMethodService() {
                 val learning = session.learningEnabled
                 suggestionWorker.executeOrDrop {
                     if (suggestionGeneration.get() != generation) return@executeOrDrop
-                    val result = corrector.correct(checked, context, touches, autoCapital)
+                    val result = corrector.correct(checked, context, touches, autoCapital, before.cue)
                     val emoji = emojiFor(lang, word)
                     // The user's own phrases first (those with a Never suggest word already left out, so a
                     // shipped one can stand in), then the shipped list; never a phrase with one of the

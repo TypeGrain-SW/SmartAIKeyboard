@@ -229,9 +229,8 @@ data class KeyboardStyle(
     /**
      * The style the keys are drawn in: every place that draws keys, panels or their samples goes through it.
      *
-     * A worn skin ([skinWorn]) keeps the user's key options (#623), drawn in its own colours: glowing letters
-     * glow in its legend or glow colour, and accent Shift and Delete take its accent ([SkinKeyOptions]), not the
-     * spectrum or the app's accent. Realistic mechanical keycaps scale the skin's own cap onto their smaller top
+     * A worn skin ([skinWorn]) keeps the user's key options (#623): glowing letters take the spectrum, kept
+     * readable on its faces, and accent Shift and Delete take its accent, not the app's ([SkinKeyOptions]). Realistic mechanical keycaps scale the skin's own cap onto their smaller top
      * ([KeycapDrawable]). A New Year skin (#535) paints its baubles or snow caps over its own cap, which a rimmed
      * shape would replace: its keys also keep the skin's shape, outline (the ornaments' circle: a shape chosen
      * later resets it) and corner. Any other style is itself.
@@ -245,8 +244,8 @@ data class KeyboardStyle(
     }
 
     /**
-     * Whether a skin is worn (#623): chosen, and its theme still on. Glowing letters and accent Shift and Delete
-     * then take the skin's own colours ([SkinKeyOptions]).
+     * Whether a skin is worn (#623): chosen, and its theme still on. Glowing spectrum
+     * letters are then fitted to its faces, and accent Shift and Delete take its accent ([SkinKeyOptions]).
      */
     val skinWorn: Boolean get() = chosenSkin?.let { wears(it) } == true
 

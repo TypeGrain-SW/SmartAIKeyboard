@@ -266,8 +266,6 @@
     <string name="lens_tool_on">Режим лупы включён: коснитесь клавиш, ведите пальцем и отпустите, чтобы напечатать.</string>
     <string name="lens_tool_off">Режим лупы выключен.</string>
     <string name="tool_switch_off">%1$s, выкл.</string>
-    <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
-    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
     <string name="resize_grabber_desc">Размер клавиатуры: потяните вверх или вниз. Его также меняет «%1$s» в Настройках, на странице «Клавиши и вид».</string>
     <string name="emoticons_switch_note">Наберите смайлик, например :) или &lt;3, и подсказки предложат его эмодзи. Вставьте эмодзи из панели эмодзи, из подсказок или из буфера, и подсказки предложат его прежний текстовый вид, например ¯\\_(ツ)_/¯. Ничего не меняется, пока вы не нажмёте. Вся таблица есть в разделе «Помощь и отзывы».</string>
     <string name="emoticons_intro">Наберите один из них в начале слова, и подсказки предложат его эмодзи. Вставьте одно из этих эмодзи, и подсказки предложат его текстовый вид. Нажмите, чтобы заменить, и сразу нажмите Delete, чтобы вернуть. Переключатель есть в разделе «Автоисправление и подсказки».</string>
@@ -294,8 +292,6 @@
     <!-- Имена собственные с заглавной буквы (#370), на странице Typing -->
     <string name="capitalize_names">Имена с заглавной буквы</string>
     <string name="capitalize_names_note">Имена, набранные строчными, получают заглавную букву: страны, города, компании, имена людей. Слово, которое бывает и обычным словом, как «роза», только предлагается над клавишами. Нажмите клавишу удаления сразу после, чтобы оставить слово строчными; клавиатура это запомнит.</string>
-    <string name="neural_predictions">Нейросетевые подсказки (бета)</string>
-    <string name="neural_predictions_note">Небольшая языковая модель на телефоне подсказывает следующее слово после пробела и упорядочивает подсказки по всему набранному предложению. В конце предложения она может предложить исправить одно из прежних слов: нажмите на предложение, чтобы принять его. Она учится на ваших словах, только когда обучение включено, и ничего не покидает телефон.</string>
     <string name="faster_delete">Стирание с ускорением при удержании</string>
     <string name="faster_delete_note">Удерживайте клавишу удаления: она стирает буквы, затем целые слова, затем предложения. Выключено: только буквы. Сдвиньте палец с клавиши влево, чтобы выбрать слова, или вверх, чтобы выбрать предложения.</string>
 
@@ -541,39 +537,19 @@
     <string name="skin_crystal_gold">Чёрный кристалл, золото</string>
     <string name="skin_crystal_silver">Чёрный кристалл, серебро</string>
     <string name="skin_diamond_platinum">Бриллиант, платина</string>
-    <string name="skin_glow_red">Сияние, красный</string>
-    <string name="skin_glow_yellow">Сияние, жёлтый</string>
-    <string name="skin_glow_orange">Сияние, оранжевый</string>
-    <string name="skin_pop_art">Комикс</string>
-    <string name="skin_velvet">Красный бархат</string>
-    <string name="skin_satin">Чёрный атлас</string>
-    <string name="skin_ice">Лёд</string>
-    <string name="skin_gunmetal_cockpit">Кабина, тёмный металл</string>
-    <string name="skin_navy_gold">Тёмно-синий и золото</string>
-    <string name="skin_burl_wood">Капокорень</string>
-    <string name="skin_yacht_teak">Штурвал яхты</string>
-    <string name="skin_space_station">Космическая станция</string>
-    <string name="skin_field_moss">Кейс во мху</string>
-    <string name="skin_plate_carrier">Плитоноска</string>
-    <string name="skin_night_rain">Ночной дождь</string>
-    <string name="skin_desert_case">Песчаный кейс</string>
-    <string name="skin_carbon_wheel">Карбоновый руль</string>
-    <string name="skin_blue_carbon">Синий карбон</string>
-    <string name="skin_red_supercar">Красный суперкар</string>
-    <string name="skin_grand_tourer">Гранд-турер</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
+    <string name="skin_eyeshadow_palette">Палетка теней</string>
+    <string name="skin_aqua_gel">Аква-гель</string>
+    <string name="skin_pearl_caramel">Жемчуг и карамель</string>
+    <string name="skin_perfume_glass">Флакон духов</string>
     <string name="skin_newyear_red_gold">Красно-золотые шары</string>
     <string name="skin_newyear_silver_blue">Серебристо-синие шары</string>
     <string name="skin_newyear_night">Ночные шары</string>
     <string name="skin_newyear_red_gold_snow">Красное золото в снегу</string>
     <string name="skin_newyear_silver_blue_snow">Серебро и синь в снегу</string>
     <string name="skin_newyear_night_snow">Снежная ночь</string>
-    <string name="skin_eyeshadow_palette">Палетка теней</string>
-    <string name="skin_aqua_gel">Аква-гель</string>
-    <string name="skin_pearl_caramel">Жемчуг и карамель</string>
-    <string name="skin_perfume_glass">Флакон духов</string>
     <string name="skin_caption_shift">РЕГ.</string>
     <string name="skin_caption_symbols">СИМВ</string>
     <string name="skin_tw_mint_chrome">Мята и хром</string>
@@ -690,6 +666,47 @@
     <string name="sound_quiet_volume" formatted="false">Громкость на 0%.</string>
     <string name="sound_quiet_silent">Телефон в беззвучном режиме или в режиме вибрации, поэтому клавиши молчат.</string>
     <string name="sound_quiet_phone_click">Щелчок телефона не слышен в беззвучном режиме и в режиме вибрации.</string>
+
+    <!-- Карточки совета и новости на главной странице настроек (#181) -->
+    <string name="home_tip_heading">А вы знали?</string>
+    <string name="home_tip_show_me">Показать</string>
+    <string name="home_news_heading">Новое</string>
+    <string name="home_card_close">Закрыть</string>
+    <string name="tip_one_handed">Режим для одной руки сдвигает клавиши к левому или правому краю, ближе к большому пальцу.</string>
+    <string name="tip_clipboard">Инструмент буфера обмена хранит то, что вы скопировали, чтобы это можно было вставить позже. Закрепите копию, чтобы она не пропала.</string>
+    <string name="tip_translate">Инструмент перевода переводит набранный текст на другой язык прямо на телефоне.</string>
+    <string name="tip_letter_size">Буквы мелковаты? Сделайте буквы на клавишах крупнее или включите крупные клавиши.</string>
+    <string name="tip_skins">Скины меняют всю клавиатуру сразу: клавиши, буквы, фон и звук.</string>
+    <string name="tip_incognito">В режиме инкогнито клавиатура ничему не учится на том, что вы печатаете, и не сохраняет новые копии в истории буфера обмена.</string>
+    <string name="tip_backup">Сохраните настройки и слова в файл и верните их на новом телефоне.</string>
+    <string name="news_sounds_title">16 новых звуков клавиш</string>
+    <string name="news_sounds_text">Камень, золото и сталь, игральные карты, маджонг, 8-битные звуки, записанная механическая клавиатура и голос, который называет каждую букву.</string>
+    <string name="news_sounds_action">Послушать</string>
+    <!-- Only in the phone build -->
+    <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
+    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
+    <string name="neural_predictions">Нейросетевые подсказки (бета)</string>
+    <string name="neural_predictions_note">Небольшая языковая модель на телефоне подсказывает следующее слово после пробела и упорядочивает подсказки по всему набранному предложению. В конце предложения она может предложить исправить одно из прежних слов: нажмите на предложение, чтобы принять его. Она учится на ваших словах, только когда обучение включено, и ничего не покидает телефон.</string>
+    <string name="skin_glow_red">Сияние, красный</string>
+    <string name="skin_glow_yellow">Сияние, жёлтый</string>
+    <string name="skin_glow_orange">Сияние, оранжевый</string>
+    <string name="skin_pop_art">Комикс</string>
+    <string name="skin_velvet">Красный бархат</string>
+    <string name="skin_satin">Чёрный атлас</string>
+    <string name="skin_ice">Лёд</string>
+    <string name="skin_gunmetal_cockpit">Кабина, тёмный металл</string>
+    <string name="skin_navy_gold">Тёмно-синий и золото</string>
+    <string name="skin_burl_wood">Капокорень</string>
+    <string name="skin_yacht_teak">Штурвал яхты</string>
+    <string name="skin_space_station">Космическая станция</string>
+    <string name="skin_field_moss">Кейс во мху</string>
+    <string name="skin_plate_carrier">Плитоноска</string>
+    <string name="skin_night_rain">Ночной дождь</string>
+    <string name="skin_desert_case">Песчаный кейс</string>
+    <string name="skin_carbon_wheel">Карбоновый руль</string>
+    <string name="skin_blue_carbon">Синий карбон</string>
+    <string name="skin_red_supercar">Красный суперкар</string>
+    <string name="skin_grand_tourer">Гранд-турер</string>
     <!-- Sticker maker (#541) -->
     <string name="sticker_page_title">Мои стикеры</string>
     <string name="sticker_page_desc">Вырежьте что угодно из своих картинок: эмблему, питомца, лицо</string>
@@ -783,20 +800,4 @@
     <string name="my_sounds_need_letter">Отнесите хотя бы один звук к буквам.</string>
     <string name="my_sounds_saved">Сохранено: теперь клавиши звучат как «%1$s».</string>
     <string name="my_sounds_save_failed">Не удалось сохранить звуки.</string>
-
-    <!-- Карточки совета и новости на главной странице настроек (#181) -->
-    <string name="home_tip_heading">А вы знали?</string>
-    <string name="home_tip_show_me">Показать</string>
-    <string name="home_news_heading">Новое</string>
-    <string name="home_card_close">Закрыть</string>
-    <string name="tip_one_handed">Режим для одной руки сдвигает клавиши к левому или правому краю, ближе к большому пальцу.</string>
-    <string name="tip_clipboard">Инструмент буфера обмена хранит то, что вы скопировали, чтобы это можно было вставить позже. Закрепите копию, чтобы она не пропала.</string>
-    <string name="tip_translate">Инструмент перевода переводит набранный текст на другой язык прямо на телефоне.</string>
-    <string name="tip_letter_size">Буквы мелковаты? Сделайте буквы на клавишах крупнее или включите крупные клавиши.</string>
-    <string name="tip_skins">Скины меняют всю клавиатуру сразу: клавиши, буквы, фон и звук.</string>
-    <string name="tip_incognito">В режиме инкогнито клавиатура ничему не учится на том, что вы печатаете, и не сохраняет новые копии в истории буфера обмена.</string>
-    <string name="tip_backup">Сохраните настройки и слова в файл и верните их на новом телефоне.</string>
-    <string name="news_sounds_title">16 новых звуков клавиш</string>
-    <string name="news_sounds_text">Камень, золото и сталь, игральные карты, маджонг, 8-битные звуки, записанная механическая клавиатура и голос, который называет каждую букву.</string>
-    <string name="news_sounds_action">Послушать</string>
 </resources>

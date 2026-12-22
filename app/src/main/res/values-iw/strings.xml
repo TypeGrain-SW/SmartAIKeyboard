@@ -267,8 +267,6 @@
     <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>
     <string name="lens_tool_off">מצב הזכוכית המגדלת כבוי.</string>
     <string name="tool_switch_off">%1$s, כבוי</string>
-    <string name="icon_follows_enter_switch">הסמל עוקב אחרי צבע Enter</string>
-    <string name="icon_follows_enter_note">סמל האפליקציה לובש את צבע מקש ה-Enter של ערכת הנושא: Sky, Mint, Ember, Cobalt, Sage או Brick, הקרוב ביותר. כבוי: נשאר סמל Sky. בערכת Material You נשאר הסמל הנושאי. משגרים מסוימים מסתירים את הסמל לרגע או מזיזים אותו במסך הבית כשהוא משתנה.</string>
     <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד „מקשים ומראה” בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
@@ -295,8 +293,6 @@
     <!-- שמות באות גדולה (#370), בדף Typing -->
     <string name="capitalize_names">אות גדולה בשמות</string>
     <string name="capitalize_names_note">בשפות עם אותיות גדולות, כמו אנגלית ורוסית, שמות שהוקלדו באותיות קטנות מקבלים אות ראשונה גדולה: ארצות, ערים, חברות, אנשים. מילה שהיא גם מילה רגילה, כמו turkey, רק מוצעת מעל המקשים. לחצו על מחיקה מיד אחרי כדי להשאיר מילה באותיות קטנות; המקלדת תזכור זאת.</string>
-    <string name="neural_predictions">הצעות של רשת נוירונים (בטא)</string>
-    <string name="neural_predictions_note">מודל שפה קטן בטלפון מציע את המילה הבאה אחרי רווח ומסדר את ההצעות לפי כל המשפט שהוקלד. בסוף משפט הוא עשוי להציע לתקן מילה קודמת: לחצו על ההצעה כדי לקבל אותה. הוא לומד מהמילים שלכם רק כשהלמידה פועלת, ושום דבר לא יוצא מהטלפון.</string>
     <string name="faster_delete">מחיקה מואצת בהחזקה</string>
     <string name="faster_delete_note">החזיקו את מקש המחיקה: הוא מוחק אותיות, אחר כך מילים שלמות, ואחר כך משפטים. כבוי: אותיות בלבד. החליקו מהמקש שמאלה כדי לבחור מילים, או למעלה כדי לבחור משפטים.</string>
 
@@ -542,39 +538,19 @@
     <string name="skin_crystal_gold">קריסטל שחור, זהב</string>
     <string name="skin_crystal_silver">קריסטל שחור, כסף</string>
     <string name="skin_diamond_platinum">יהלום, פלטינה</string>
-    <string name="skin_glow_red">זוהר, אדום</string>
-    <string name="skin_glow_yellow">זוהר, צהוב</string>
-    <string name="skin_glow_orange">זוהר, כתום</string>
-    <string name="skin_pop_art">הדפס קומיקס</string>
-    <string name="skin_velvet">קטיפה אדומה</string>
-    <string name="skin_satin">סאטן שחור</string>
-    <string name="skin_ice">קרח</string>
-    <string name="skin_gunmetal_cockpit">תא טייס, מתכת כהה</string>
-    <string name="skin_navy_gold">כחול כהה וזהב</string>
-    <string name="skin_burl_wood">עץ שורש</string>
-    <string name="skin_yacht_teak">הגה יאכטה</string>
-    <string name="skin_space_station">תחנת חלל</string>
-    <string name="skin_field_moss">מארז עם טחב</string>
-    <string name="skin_plate_carrier">מנשא לוחות</string>
-    <string name="skin_night_rain">גשם לילי</string>
-    <string name="skin_desert_case">מארז מדברי</string>
-    <string name="skin_carbon_wheel">הגה קרבון</string>
-    <string name="skin_blue_carbon">קרבון כחול</string>
-    <string name="skin_red_supercar">מכונית־על אדומה</string>
-    <string name="skin_grand_tourer">גרנד טורר</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
+    <string name="skin_eyeshadow_palette">פלטת צלליות</string>
+    <string name="skin_aqua_gel">ג׳ל אקווה</string>
+    <string name="skin_pearl_caramel">פנינה וקרמל</string>
+    <string name="skin_perfume_glass">זכוכית בושם</string>
     <string name="skin_newyear_red_gold">כדורי קישוט באדום וזהב</string>
     <string name="skin_newyear_silver_blue">כדורי קישוט בכסף וכחול</string>
     <string name="skin_newyear_night">כדורי קישוט של לילה</string>
     <string name="skin_newyear_red_gold_snow">אדום וזהב מושלגים</string>
     <string name="skin_newyear_silver_blue_snow">כסף וכחול מושלגים</string>
     <string name="skin_newyear_night_snow">לילה מושלג</string>
-    <string name="skin_eyeshadow_palette">פלטת צלליות</string>
-    <string name="skin_aqua_gel">ג׳ל אקווה</string>
-    <string name="skin_pearl_caramel">פנינה וקרמל</string>
-    <string name="skin_perfume_glass">זכוכית בושם</string>
     <string name="skin_caption_shift">שיפט</string>
     <string name="skin_caption_symbols">סמלים</string>
     <string name="skin_tw_mint_chrome">מנטה וכרום</string>
@@ -691,6 +667,47 @@
     <string name="sound_quiet_volume" formatted="false">העוצמה על 0%.</string>
     <string name="sound_quiet_silent">הטלפון במצב שקט או רטט, ולכן המקשים שקטים.</string>
     <string name="sound_quiet_phone_click">הקליק של הטלפון לא נשמע במצב שקט או רטט.</string>
+
+    <!-- כרטיסי הטיפ וההודעה בדף הבית של ההגדרות (#181) -->
+    <string name="home_tip_heading">הידעת?</string>
+    <string name="home_tip_show_me">הראו לי</string>
+    <string name="home_news_heading">חדש</string>
+    <string name="home_card_close">סגירה</string>
+    <string name="tip_one_handed">מצב יד אחת מזיז את המקשים לקצה השמאלי או הימני, קרוב יותר לאגודל.</string>
+    <string name="tip_clipboard">כלי הלוח שומר את מה שהעתקתם, כדי שתוכלו להדביק אותו שוב מאוחר יותר. הצמידו העתקה כדי לשמור אותה.</string>
+    <string name="tip_translate">כלי התרגום מתרגם את מה שאתם מקלידים לשפה אחרת, ישירות בטלפון.</string>
+    <string name="tip_letter_size">האותיות קטנות מדי? הגדילו את האותיות על המקשים, או הפעילו מקשים גדולים.</string>
+    <string name="tip_skins">סקינים משנים את כל המקלדת בבת אחת: מקשים, אותיות, רקע וצליל.</string>
+    <string name="tip_incognito">כשגלישה בסתר פועלת, המקלדת לא לומדת שום דבר ממה שאתם מקלידים ולא שומרת העתקות חדשות בהיסטוריית הלוח.</string>
+    <string name="tip_backup">שמרו את ההגדרות והמילים שלכם בקובץ, והחזירו אותן בטלפון חדש.</string>
+    <string name="news_sounds_title">16 צלילי מקשים חדשים</string>
+    <string name="news_sounds_text">אבן, זהב ופלדה, קלפים, אבני מהג׳ונג, צלילי 8 ביט, מקלדת מכנית מוקלטת וקול שאומר כל אות.</string>
+    <string name="news_sounds_action">להאזנה</string>
+    <!-- Only in the phone build -->
+    <string name="icon_follows_enter_switch">הסמל עוקב אחרי צבע Enter</string>
+    <string name="icon_follows_enter_note">סמל האפליקציה לובש את צבע מקש ה-Enter של ערכת הנושא: Sky, Mint, Ember, Cobalt, Sage או Brick, הקרוב ביותר. כבוי: נשאר סמל Sky. בערכת Material You נשאר הסמל הנושאי. משגרים מסוימים מסתירים את הסמל לרגע או מזיזים אותו במסך הבית כשהוא משתנה.</string>
+    <string name="neural_predictions">הצעות של רשת נוירונים (בטא)</string>
+    <string name="neural_predictions_note">מודל שפה קטן בטלפון מציע את המילה הבאה אחרי רווח ומסדר את ההצעות לפי כל המשפט שהוקלד. בסוף משפט הוא עשוי להציע לתקן מילה קודמת: לחצו על ההצעה כדי לקבל אותה. הוא לומד מהמילים שלכם רק כשהלמידה פועלת, ושום דבר לא יוצא מהטלפון.</string>
+    <string name="skin_glow_red">זוהר, אדום</string>
+    <string name="skin_glow_yellow">זוהר, צהוב</string>
+    <string name="skin_glow_orange">זוהר, כתום</string>
+    <string name="skin_pop_art">הדפס קומיקס</string>
+    <string name="skin_velvet">קטיפה אדומה</string>
+    <string name="skin_satin">סאטן שחור</string>
+    <string name="skin_ice">קרח</string>
+    <string name="skin_gunmetal_cockpit">תא טייס, מתכת כהה</string>
+    <string name="skin_navy_gold">כחול כהה וזהב</string>
+    <string name="skin_burl_wood">עץ שורש</string>
+    <string name="skin_yacht_teak">הגה יאכטה</string>
+    <string name="skin_space_station">תחנת חלל</string>
+    <string name="skin_field_moss">מארז עם טחב</string>
+    <string name="skin_plate_carrier">מנשא לוחות</string>
+    <string name="skin_night_rain">גשם לילי</string>
+    <string name="skin_desert_case">מארז מדברי</string>
+    <string name="skin_carbon_wheel">הגה קרבון</string>
+    <string name="skin_blue_carbon">קרבון כחול</string>
+    <string name="skin_red_supercar">מכונית־על אדומה</string>
+    <string name="skin_grand_tourer">גרנד טורר</string>
     <!-- Sticker maker (#541) -->
     <string name="sticker_page_title">המדבקות שלי</string>
     <string name="sticker_page_desc">גזרו כל דבר מהתמונות שלכם: סמל, חיית מחמד, פנים</string>
@@ -784,20 +801,4 @@
     <string name="my_sounds_need_letter">שימו לפחות צליל אחד באותיות.</string>
     <string name="my_sounds_saved">נשמר: \"%1$s\" נשמע עכשיו במקשים.</string>
     <string name="my_sounds_save_failed">לא ניתן היה לשמור את הצלילים.</string>
-
-    <!-- כרטיסי הטיפ וההודעה בדף הבית של ההגדרות (#181) -->
-    <string name="home_tip_heading">הידעת?</string>
-    <string name="home_tip_show_me">הראו לי</string>
-    <string name="home_news_heading">חדש</string>
-    <string name="home_card_close">סגירה</string>
-    <string name="tip_one_handed">מצב יד אחת מזיז את המקשים לקצה השמאלי או הימני, קרוב יותר לאגודל.</string>
-    <string name="tip_clipboard">כלי הלוח שומר את מה שהעתקתם, כדי שתוכלו להדביק אותו שוב מאוחר יותר. הצמידו העתקה כדי לשמור אותה.</string>
-    <string name="tip_translate">כלי התרגום מתרגם את מה שאתם מקלידים לשפה אחרת, ישירות בטלפון.</string>
-    <string name="tip_letter_size">האותיות קטנות מדי? הגדילו את האותיות על המקשים, או הפעילו מקשים גדולים.</string>
-    <string name="tip_skins">סקינים משנים את כל המקלדת בבת אחת: מקשים, אותיות, רקע וצליל.</string>
-    <string name="tip_incognito">כשגלישה בסתר פועלת, המקלדת לא לומדת שום דבר ממה שאתם מקלידים ולא שומרת העתקות חדשות בהיסטוריית הלוח.</string>
-    <string name="tip_backup">שמרו את ההגדרות והמילים שלכם בקובץ, והחזירו אותן בטלפון חדש.</string>
-    <string name="news_sounds_title">16 צלילי מקשים חדשים</string>
-    <string name="news_sounds_text">אבן, זהב ופלדה, קלפים, אבני מהג׳ונג, צלילי 8 ביט, מקלדת מכנית מוקלטת וקול שאומר כל אות.</string>
-    <string name="news_sounds_action">להאזנה</string>
 </resources>

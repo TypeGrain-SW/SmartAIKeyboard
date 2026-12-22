@@ -14,11 +14,13 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
@@ -43,7 +45,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * A worn skin keeps the user's key options in its own colours (#623): glowing letters glow in its colours and
+ * A worn skin keeps the user's key options (#623): glowing letters take the spectrum ([SkinGlowTest]) and
  * accent Shift and Delete take its accent, never the app's; realistic mechanical keycaps scale the skin's whole
  * cap onto their smaller top. The options stay saved and draw as before with no skin or a plain theme.
  */
@@ -102,10 +104,11 @@ class SkinOwnKeysTest {
         // alongside, for the report.
         val low = mutableListOf<String>()
         val report = StringBuilder()
-        for (skin in Skins.ALL) for (mechanical in listOf(false, true)) {
-            val style = plain.withSkin(skin).copy(accentKeys = true, mechanical = mechanical)
+        // "typewriter": a rimmed shape the user picked, whose face is solid where the skin's own is see-through.
+        for (skin in Skins.ALL) for (kind in listOf("flat", "mechanical", "typewriter")) {
+            val worn = plain.withSkin(skin).copy(accentKeys = true, mechanical = kind == "mechanical")
+            val style = if (kind == "typewriter") worn.copy(shape = KeyShape.TYPEWRITER) else worn
             val (shift, delete) = accentKeys(style)
-            val kind = if (mechanical) "mechanical" else "flat"
             val enter = lastIconKey
             if (!(enter.background as KeycapDrawable).showsPicture) {
                 report.append("${skin.id} $kind Enter %.2f\n".format(iconContrast(enter, style.theme.deck)))
@@ -147,24 +150,40 @@ class SkinOwnKeysTest {
         // A typewriter skin's legend glow is a crisp outline for the rim (#598), not a glow: the user's glow goes round it.
         for (id in listOf("tw_mint_chrome", "tw_vintage", "tw_black_chrome")) {
             val skin = Skins.byId(id)!!
-            assertTrue("$id: outlined for the rim", skin.effects.legendGlow!!.overRim)
-            val theme = skin.theme
-            val expected = SkinKeyOptions.legendGlow(null, theme, theme.letter.legend)!!
-            for (glowing in listOf(false, true)) {
-                val label = letterLabel(plain.withSkin(skin).copy(glowLegends = glowing))
-                assertTrue("$id: the rim outline stays", (label as OutlinedLegendView).outlined)
-                if (!glowing) {
-                    assertEquals("$id: no glow of its own", 0f, label.shadowRadius)
-                    continue
-                }
-                assertTrue("$id: a glow round the letters", label.shadowRadius >= SkinKeyOptions.GLOW_DP * density - 0.5f)
-                assertEquals("$id: in the skin's colours", expected.color, label.shadowColor)
+            val outline = skin.effects.legendGlow!!
+            assertTrue("$id: outlined for the rim", outline.overRim)
+            val plainLabel = letterLabel(plain.withSkin(skin))
+            assertEquals("$id: no glow of its own", 0f, plainLabel.shadowRadius)
+            val glowing = letterLabel(plain.withSkin(skin).copy(glowLegends = true))
+            for (label in listOf(plainLabel, glowing)) assertTrue("$id: the rim outline stays", (label as OutlinedLegendView).outlined)
+            assertTrue("$id: a glow round the letters", glowing.shadowRadius > 0f && Color.alpha(glowing.shadowColor) > 0)
+
+            // The glow lies under the outline, not over it: every solid pixel of the outline keeps its colour.
+            val before = labelBitmap(plainLabel)
+            val after = labelBitmap(glowing)
+            var solid = 0
+            var lit = 0
+            for (y in 0 until before.height) for (x in 0 until before.width) {
+                if (before.getPixel(x, y) == BACKDROP && after.getPixel(x, y) != BACKDROP) lit++
+                if (before.getPixel(x, y) != outline.color) continue
+                solid++
+                assertEquals("$id: the outline at $x, $y", outline.color, after.getPixel(x, y))
             }
+            assertTrue("$id: an outline to compare", solid > MIN_OUTLINE_PX)
+            assertTrue("$id: a glow outside it", lit > solid)
         }
     }
 
-    /** The label of the first letter key (Q) of the English letters drawn in [style]. */
-    private fun letterLabel(style: KeyboardStyle): android.widget.TextView {
+    /** [label] alone, on a colour no skin's letters have. */
+    private fun labelBitmap(label: TextView): Bitmap =
+        Bitmap.createBitmap(label.width, label.height, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.drawColor(BACKDROP)
+            label.draw(canvas)
+        }
+
+    /** The label of the Q key of the English letters drawn in [style]. */
+    private fun letterLabel(style: KeyboardStyle): TextView {
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
         val keyboard = DynamicKeyboardView(activity) { }
@@ -172,7 +191,7 @@ class SkinOwnKeysTest {
         keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
         keyboard.pauseLights()
         idle()
-        return descendants(container).filterIsInstance<android.widget.TextView>().first { it.text.toString().equals("q", ignoreCase = true) }
+        return descendants(container).filterIsInstance<TextView>().first { it.text.toString().equals("q", ignoreCase = true) }
     }
 
     /** The accent Shift and Delete keys of the English letters drawn in [style]. */
@@ -253,34 +272,6 @@ class SkinOwnKeysTest {
             }
         }
         return false
-    }
-
-    @Test
-    fun `glowing letters under a skin glow in its own colours`() {
-        val laser = Skins.byId("laser")!!
-        val own = laser.effects.legendGlow!!
-        val laserGlow = SkinKeyOptions.legendGlow(own, laser.theme, laser.theme.letter.legend)
-        assertEquals("its own glow's colour", own.color, laserGlow.color)
-        assertTrue("at least as wide as the option's", laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
-        var paled = 0
-        for (skin in Skins.ALL) {
-            if (skin.effects.legendGlow != null) continue
-            val theme = skin.theme
-            val legend = theme.letter.legend
-            val face = theme.letter.top
-            val glow = SkinKeyOptions.legendGlow(null, theme, legend)
-            // No glow of its own: a light one round the letters, in its accent, its light letters' colour or its face's, paled.
-            val enter = theme.paletteFor(KeyRole.ENTER, theme.accent).top
-            val expected = when {
-                ThemeColors.luminance(enter) > ThemeColors.luminance(face) -> enter
-                ThemeColors.isLight(legend) -> legend
-                else -> ThemeColors.lighten(face or 0xFF000000.toInt(), SkinKeyOptions.PALE).also { paled++ }
-            }
-            assertEquals("${skin.id}: its glow's colour", expected and 0xFFFFFF, glow.color and 0xFFFFFF)
-            assertTrue("${skin.id}: lighter than the letters' face, never a dark halo",
-                ThemeColors.luminance(glow.color or 0xFF000000.toInt()) > ThemeColors.luminance(face))
-        }
-        assertTrue("dark letters on a light skin glow too", paled > 0)
     }
 
     @Test
@@ -480,6 +471,8 @@ class SkinOwnKeysTest {
     }
 
     private companion object {
+        val BACKDROP = Color.rgb(0xFF, 0x00, 0xFF)
+        const val MIN_OUTLINE_PX = 100
         /** A letter key on a phone, in px at xxhdpi. */
         const val KEY_W = 108
         const val KEY_H = 150

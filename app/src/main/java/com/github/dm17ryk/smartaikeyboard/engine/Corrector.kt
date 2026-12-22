@@ -554,6 +554,11 @@ class Corrector(
         val kept: Kept? = null,
         /** [autoCorrection] is written as a proper noun ([ProperNouns], #370): the debug log's `capitalized`. */
         val capitalized: Boolean = false,
+        /**
+         * [capitalized] by the context rule (#643): a person's name that is also an ordinary word, after
+         * a cue ("пришла Роза"). The debug log's `nameCue`, a flag without the word.
+         */
+        val nameCue: Boolean = false,
     )
 
     /** What [pickAutoCorrection] chose: a correction, or why there is none. */
@@ -618,15 +623,18 @@ class Corrector(
     @Volatile var blocked: BlockedWords = BlockedWords.EMPTY
         set(value) { field = value; personal?.blocked = value; changes.incrementAndGet() }
 
-    /** [result] with its proper nouns written as names, unless the user turned that off (#370). */
-    private fun named(result: Result): Result =
+    /**
+     * [result] with its proper nouns written as names, unless the user turned that off (#370); after
+     * [cue], the word before, a person's name that is also a word may be one ([ProperNouns], #643).
+     */
+    private fun named(result: Result, cue: String?): Result =
         if (!capitalizeNames) result
-        else properNouns.apply(result, config.maxResults) { w -> w in keptWords || w in userWords }
+        else properNouns.apply(result, config.maxResults, cue) { w -> w in keptWords || w in userWords }
 
     /** The whole answer for [typed]: [compute]'s result, its names written as names, the user's blocked words left out. */
-    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean): Result {
+    private fun answer(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, cue: String?): Result {
         val computed = compute(typed, previous, touches, autoCapital)
-        return withoutBlocked(named(computed), computed)
+        return withoutBlocked(named(computed, cue), computed)
     }
 
     /**
@@ -648,6 +656,7 @@ class Corrector(
             autoCorrection = auto,
             kept = if (auto == null) result.kept ?: Kept.BLOCKED else result.kept,
             capitalized = result.capitalized && auto != null,
+            nameCue = result.nameCue && auto != null,
         )
     }
 
@@ -750,6 +759,7 @@ class Corrector(
         val previous: String?,
         val touches: List<Touch?>?,
         val autoCapital: Boolean,
+        val cue: String?,
         val changes: Long,
         val personal: PersonalModel?,
         val personalChanges: Long,
@@ -831,16 +841,19 @@ class Corrector(
      * where each letter's key was hit (same length as [typed]), when known. [autoCapital] is true
      * when the keyboard's auto caps, not the user's Shift, put in the first capital of [typed] at the
      * start of a sentence (#605); a field's capital for every word after "e.g. " does not count.
+     * [cue] is the word a person's name that is also a word is read after ([ProperNouns], #643):
+     * [previous], or the word before an address comma ("привет, роза"), which [previous] is not.
      */
     fun correct(
         typed: String,
         previous: String? = null,
         touches: List<Touch?>? = null,
         autoCapital: Boolean = false,
+        cue: String? = previous,
     ): Result {
         val me = personal
         val request =
-            Request(typed, previous, touches?.toList(), autoCapital, changes.get(), me, me?.version ?: 0L, geometry)
+            Request(typed, previous, touches?.toList(), autoCapital, cue, changes.get(), me, me?.version ?: 0L, geometry)
         // Waits for the same request if another thread is still computing it.
         latest?.let { (r, task) ->
             if (r == request) {
@@ -848,11 +861,11 @@ class Corrector(
                     return await(task)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt() // keep the flag for the caller, and search here instead
-                    return answer(typed, previous, touches, autoCapital)
+                    return answer(typed, previous, touches, autoCapital, cue)
                 }
             }
         }
-        val task = FutureTask { answer(typed, previous, touches, autoCapital) }
+        val task = FutureTask { answer(typed, previous, touches, autoCapital, cue) }
         latest = request to task
         task.run()
         return await(task)
@@ -1030,6 +1043,9 @@ class Corrector(
         // personal suggestions off, as #244 never is there: the words the user has written, which
         // keep such a word, are not read then.
         val veryRare = usePersonal && common != null && context != null && veryRareSlip(lower, common, ::lp)
+        // The typed word's own score, which [common] must lead when undone fixes made the user's
+        // boldness negative (#647).
+        val typedWordScore = common?.let { lexicon.rank(lower)?.let { id -> lp(id) + personalBonus(lower) } } ?: typedScore
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1111,10 +1127,11 @@ class Corrector(
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: Pick(null, Kept.KNOWN)
-                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare))
+                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
+                    typedWordScore))
             }
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
-                farKeyDiscount, veryRare))
+                farKeyDiscount, veryRare, typedWordScore))
         }
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
@@ -1712,8 +1729,10 @@ class Corrector(
      * lowers the bar the typed word sets, to [common]'s own score: [common] must still win over
      * every other reading in [pool] as any correction does ([pickAutoCorrection]).
      * Another word as likely ("анна" for "ана" after "и") makes a close call the user settles.
-     * The user's [boldness] moves that bar by half, as it does for every other real word, so a
-     * gentle setting keeps the typed word.
+     * A bold [boldness] lowers that bar by half. The gentle setting ([strength]) keeps the typed
+     * word. Caution learned from undone fixes of other words does not end the rule: [common] must
+     * then lead the typed word's own score [typedWordScore] by half of it, as a real word's fix in
+     * context does ("таи" with no word before it is "там" for a user who types "там", #647).
      */
     private fun commonPick(
         typed: String,
@@ -1725,13 +1744,16 @@ class Corrector(
         afterOtherScript: Boolean,
         farKeyDiscount: (Suggestion) -> Double,
         veryRare: Boolean,
+        typedWordScore: Double,
     ): Pick {
         val me = habits
         if (usual.text != null || common == null) return usual
         if (me != null && me.wordCount(typed) > 0.0) return usual
         val userTypesCommon = me != null && me.wordCount(common.text) >= 1.0
         if (!userTypesCommon && !veryRare) return usual
-        val bar = common.score - config.oovMargin - boldness / 2
+        val learnedCaution = boldness < 0 && strength >= 0
+        if (learnedCaution && common.score - typedWordScore < -boldness / 2) return Pick(null, Kept.TYPED)
+        val bar = common.score - config.oovMargin - (if (learnedCaution) 0.0 else boldness) / 2
         val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
     }

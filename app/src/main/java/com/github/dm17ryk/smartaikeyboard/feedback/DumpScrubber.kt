@@ -175,6 +175,8 @@ object DumpScrubber {
             "slip" to ID, "slipAt" to N, "n" to N, LANG,
             // Put in as a proper noun, with its capitals (#370): a flag, never the word.
             "capitalized" to B,
+            // Of those, a person's name that is also a word, put in after a cue ("пришла Роза", #643): a flag.
+            "nameCue" to B,
             // A word finished while the corrector loaded, checked once it came (#285): fixed, kept, changed.
             "late" to ID,
         ),

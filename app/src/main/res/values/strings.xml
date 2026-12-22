@@ -363,8 +363,6 @@
     <string name="lens_tool_on">Lens mode is on: touch the keys, slide, and lift to type.</string>
     <string name="lens_tool_off">Lens mode is off.</string>
     <string name="tool_switch_off">%1$s, off</string>
-    <string name="icon_follows_enter_switch">Icon follows the Enter color</string>
-    <string name="icon_follows_enter_note">The app icon takes the color of the theme\'s Enter key: Sky, Mint, Ember, Cobalt, Sage or Brick, whichever is nearest. Off keeps the Sky icon. Material You keeps the themed icon. Some launchers hide the icon for a moment or move it on the home screen when it changes.</string>
     <string name="resize_grabber_desc">Resize the keyboard: drag up or down. %1$s on the Keys &amp; look page in Settings changes it too.</string>
     <!-- Emoticons and emoji offer each other (#288); values-ru and values-iw have it too -->
     <string name="emoticons_title">Emoticons ↔ emoji</string>
@@ -397,8 +395,6 @@
     <!-- Proper nouns get their capital letter (#370), on the Typing page; values-ru and values-iw have it too -->
     <string name="capitalize_names">Capitalize names</string>
     <string name="capitalize_names_note">Names typed in lower case get their capital letter: countries, cities, companies, people. A word that is also an ordinary word, such as turkey, is only offered above the keys. Press Delete right after to keep a word in lower case; the keyboard remembers it.</string>
-    <string name="neural_predictions">Neural predictions (beta)</string>
-    <string name="neural_predictions_note">A small language model on your phone suggests the next word after a space and orders the suggestions by the whole sentence you typed. At the end of a sentence it may offer to fix an earlier word: tap the offer to take it. It learns from your words only while learning is on, and nothing leaves your phone.</string>
     <string name="faster_delete">Faster delete while holding</string>
     <string name="faster_delete_note">Hold Delete: it deletes letters, then whole words, then sentences. Off: it keeps deleting letters. Slide left on Delete to pick words, or up to pick sentences.</string>
 
@@ -640,29 +636,13 @@
     <string name="skin_crystal_gold">Black crystal, gold</string>
     <string name="skin_crystal_silver">Black crystal, silver</string>
     <string name="skin_diamond_platinum">Clear diamond, platinum</string>
-    <string name="skin_glow_red">Glow, red</string>
-    <string name="skin_glow_yellow">Glow, yellow</string>
-    <string name="skin_glow_orange">Glow, orange</string>
-    <string name="skin_pop_art">Comic print</string>
-    <string name="skin_velvet">Red velvet</string>
-    <string name="skin_satin">Black satin</string>
-    <string name="skin_ice">Ice</string>
-    <string name="skin_gunmetal_cockpit">Gunmetal cockpit</string>
-    <string name="skin_navy_gold">Navy and gold</string>
-    <string name="skin_burl_wood">Burl wood</string>
-    <string name="skin_yacht_teak">Yacht helm</string>
-    <string name="skin_space_station">Space station</string>
-    <string name="skin_field_moss">Moss case</string>
-    <string name="skin_plate_carrier">Plate carrier</string>
-    <string name="skin_night_rain">Night rain</string>
-    <string name="skin_desert_case">Desert case</string>
-    <string name="skin_carbon_wheel">Carbon wheel</string>
-    <string name="skin_blue_carbon">Blue carbon</string>
-    <string name="skin_red_supercar">Red supercar</string>
-    <string name="skin_grand_tourer">Grand tourer</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
+    <string name="skin_eyeshadow_palette">Eyeshadow palette</string>
+    <string name="skin_aqua_gel">Aqua gel</string>
+    <string name="skin_pearl_caramel">Pearl and caramel</string>
+    <string name="skin_perfume_glass">Perfume glass</string>
     <!-- New Year skins (#535): glass tree ornaments or keys with snow on top, in three colour schemes. -->
     <string name="skin_newyear_red_gold">Red and gold baubles</string>
     <string name="skin_newyear_silver_blue">Silver and blue baubles</string>
@@ -670,10 +650,6 @@
     <string name="skin_newyear_red_gold_snow">Snowy red and gold</string>
     <string name="skin_newyear_silver_blue_snow">Snowy silver and blue</string>
     <string name="skin_newyear_night_snow">Snowy night</string>
-    <string name="skin_eyeshadow_palette">Eyeshadow palette</string>
-    <string name="skin_aqua_gel">Aqua gel</string>
-    <string name="skin_pearl_caramel">Pearl and caramel</string>
-    <string name="skin_perfume_glass">Perfume glass</string>
     <!-- Small words under a skin's function keys (#494), as printed on a label key: keep them short. -->
     <string name="skin_caption_shift">SHIFT</string>
     <string name="skin_caption_symbols">SYM</string>
@@ -792,6 +768,47 @@
     <string name="sound_quiet_volume" formatted="false">The volume is at 0%.</string>
     <string name="sound_quiet_silent">The phone is on silent or vibrate, so the keys are quiet.</string>
     <string name="sound_quiet_phone_click">The phone click is quiet on silent or vibrate.</string>
+
+    <!-- The settings home's tip and announcement cards (#181). values-ru and values-iw have them too -->
+    <string name="home_tip_heading">Did you know?</string>
+    <string name="home_tip_show_me">Show me</string>
+    <string name="home_news_heading">New</string>
+    <string name="home_card_close">Close</string>
+    <string name="tip_one_handed">One-handed mode moves the keys to the left or right edge, closer to your thumb.</string>
+    <string name="tip_clipboard">The Clipboard tool keeps what you copied, so you can paste it again later. Pin a copy to keep it.</string>
+    <string name="tip_translate">The Translate tool turns what you type into another language, right on the phone.</string>
+    <string name="tip_letter_size">Letters too small? Make the letters on the keys bigger, or turn on large keys.</string>
+    <string name="tip_skins">Skins change the whole keyboard at once: keys, letters, background and sound.</string>
+    <string name="tip_incognito">With Incognito on, the keyboard learns nothing you type and keeps no new copies in the clipboard history.</string>
+    <string name="tip_backup">Save your settings and words to a file, and bring them back on a new phone.</string>
+    <string name="news_sounds_title">16 new key sounds</string>
+    <string name="news_sounds_text">Stone, gold and steel, playing cards, mahjong tiles, 8-bit blips, a recorded mechanical keyboard and a voice that says each letter.</string>
+    <string name="news_sounds_action">Listen</string>
+    <!-- Only in the phone build -->
+    <string name="icon_follows_enter_switch">Icon follows the Enter color</string>
+    <string name="icon_follows_enter_note">The app icon takes the color of the theme\'s Enter key: Sky, Mint, Ember, Cobalt, Sage or Brick, whichever is nearest. Off keeps the Sky icon. Material You keeps the themed icon. Some launchers hide the icon for a moment or move it on the home screen when it changes.</string>
+    <string name="neural_predictions">Neural predictions (beta)</string>
+    <string name="neural_predictions_note">A small language model on your phone suggests the next word after a space and orders the suggestions by the whole sentence you typed. At the end of a sentence it may offer to fix an earlier word: tap the offer to take it. It learns from your words only while learning is on, and nothing leaves your phone.</string>
+    <string name="skin_glow_red">Glow, red</string>
+    <string name="skin_glow_yellow">Glow, yellow</string>
+    <string name="skin_glow_orange">Glow, orange</string>
+    <string name="skin_pop_art">Comic print</string>
+    <string name="skin_velvet">Red velvet</string>
+    <string name="skin_satin">Black satin</string>
+    <string name="skin_ice">Ice</string>
+    <string name="skin_gunmetal_cockpit">Gunmetal cockpit</string>
+    <string name="skin_navy_gold">Navy and gold</string>
+    <string name="skin_burl_wood">Burl wood</string>
+    <string name="skin_yacht_teak">Yacht helm</string>
+    <string name="skin_space_station">Space station</string>
+    <string name="skin_field_moss">Moss case</string>
+    <string name="skin_plate_carrier">Plate carrier</string>
+    <string name="skin_night_rain">Night rain</string>
+    <string name="skin_desert_case">Desert case</string>
+    <string name="skin_carbon_wheel">Carbon wheel</string>
+    <string name="skin_blue_carbon">Blue carbon</string>
+    <string name="skin_red_supercar">Red supercar</string>
+    <string name="skin_grand_tourer">Grand tourer</string>
     <!-- Sticker maker (#541) -->
     <string name="sticker_page_title">My stickers</string>
     <string name="sticker_page_desc">Cut anything out of your own pictures: an emblem, a pet, a face</string>
@@ -882,20 +899,4 @@
     <string name="my_sounds_need_letter">Put at least one sound in Letters.</string>
     <string name="my_sounds_saved">Saved: \"%1$s\" now plays on the keys.</string>
     <string name="my_sounds_save_failed">The sounds could not be saved.</string>
-
-    <!-- The settings home's tip and announcement cards (#181). values-ru and values-iw have them too -->
-    <string name="home_tip_heading">Did you know?</string>
-    <string name="home_tip_show_me">Show me</string>
-    <string name="home_news_heading">New</string>
-    <string name="home_card_close">Close</string>
-    <string name="tip_one_handed">One-handed mode moves the keys to the left or right edge, closer to your thumb.</string>
-    <string name="tip_clipboard">The Clipboard tool keeps what you copied, so you can paste it again later. Pin a copy to keep it.</string>
-    <string name="tip_translate">The Translate tool turns what you type into another language, right on the phone.</string>
-    <string name="tip_letter_size">Letters too small? Make the letters on the keys bigger, or turn on large keys.</string>
-    <string name="tip_skins">Skins change the whole keyboard at once: keys, letters, background and sound.</string>
-    <string name="tip_incognito">With Incognito on, the keyboard learns nothing you type and keeps no new copies in the clipboard history.</string>
-    <string name="tip_backup">Save your settings and words to a file, and bring them back on a new phone.</string>
-    <string name="news_sounds_title">16 new key sounds</string>
-    <string name="news_sounds_text">Stone, gold and steel, playing cards, mahjong tiles, 8-bit blips, a recorded mechanical keyboard and a voice that says each letter.</string>
-    <string name="news_sounds_action">Listen</string>
 </resources>
