@@ -167,8 +167,8 @@ internal class SkinGallery(private val host: SettingsHost) {
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            skin.description?.let { addView(ctx.note(ctx.getString(it))) }
-            contentDescription = skin.description?.let { "$label. ${ctx.getString(it)}" } ?: label
+            skin.descriptionRes?.let { addView(ctx.note(ctx.getString(it))) }
+            contentDescription = skin.descriptionRes?.let { "$label. ${ctx.getString(it)}" } ?: label
             isFocusable = true
             setOnClickListener { pick(skin) }
             // Read out as a button, like the font and letter cards.

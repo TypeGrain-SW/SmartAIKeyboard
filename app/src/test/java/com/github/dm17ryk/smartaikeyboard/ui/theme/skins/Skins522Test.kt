@@ -28,7 +28,7 @@ class Skins522Test {
                 assertEquals("${skin.id} $role plate", role in Skins522.PLATES, caps.single().plate)
             }
             assertTrue("${skin.id} is in the gallery", skin in Skins.ALL)
-            assertTrue("${skin.id} has a description", skin.description != null)
+            assertTrue("${skin.id} has a description", skin.descriptionRes != null)
         }
     }
 

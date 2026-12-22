@@ -24,7 +24,6 @@ data class SkinFont(
  *
  * [corner] is the keys' corner as a share of their shorter side (null keeps the [shape]'s own); [sculpt]
  * gives each row its own cap (see [CapSculpt]) while the shape and its height are the skin's own.
- * [description] is a line the gallery shows under its name (null for none).
  *
  * Adding a skin is data only: a [Skin] in a list in [Skins.ALL], a theme whose id starts with
  * [Skins.THEME_PREFIX], a name in the strings (en, ru, he), a screenshot test case and its sound pack in
@@ -47,7 +46,8 @@ data class Skin(
     val letterStyle: LetterStyle = LetterStyle.NORMAL,
     val corner: Float? = null,
     val sculpt: CapSculpt? = null,
-    @StringRes val description: Int? = null,
+    /** A line the gallery shows under the skin's name, and reads out after it (null for none). */
+    @StringRes val descriptionRes: Int? = null,
 )
 
 /** Every skin, as the Skins gallery lists them. */

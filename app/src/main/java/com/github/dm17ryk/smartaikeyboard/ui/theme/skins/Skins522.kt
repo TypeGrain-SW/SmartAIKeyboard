@@ -34,7 +34,7 @@ internal object Skins522 {
     val WALNUT = Skin(
         id = "steam_walnut",
         name = R.string.skin_steam_walnut,
-        description = R.string.skin_steam_walnut_description,
+        descriptionRes = R.string.skin_steam_walnut_description,
         theme = KeyboardTheme(
             id = "${Skins.THEME_PREFIX}steam_walnut", name = "Walnut typewriter", dark = true,
             deck = 0xFF4A2A16.toInt(),
@@ -67,7 +67,7 @@ internal object Skins522 {
     val BLACK_GOLD = Skin(
         id = "steam_black_gold",
         name = R.string.skin_steam_black_gold,
-        description = R.string.skin_steam_black_gold_description,
+        descriptionRes = R.string.skin_steam_black_gold_description,
         theme = KeyboardTheme(
             id = "${Skins.THEME_PREFIX}steam_black_gold", name = "Black lacquer and gold", dark = true,
             deck = 0xFF141416.toInt(),
@@ -102,7 +102,7 @@ internal object Skins522 {
     val ROSE_COPPER = Skin(
         id = "steam_rose_copper",
         name = R.string.skin_steam_rose_copper,
-        description = R.string.skin_steam_rose_copper_description,
+        descriptionRes = R.string.skin_steam_rose_copper_description,
         theme = KeyboardTheme(
             id = "${Skins.THEME_PREFIX}steam_rose_copper", name = "Rose copper and leather", dark = true,
             deck = 0xFF1A1A1C.toInt(),
