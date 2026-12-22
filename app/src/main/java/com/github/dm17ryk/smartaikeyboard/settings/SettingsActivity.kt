@@ -32,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
+import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropRenderer
@@ -207,7 +208,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     /**
      * A sound or video file (#701) for the user's own key sounds (#542): ACTION_OPEN_DOCUMENT, no storage permission; it is
-     * read, cleaned and cut off the main thread ([MySounds.importFile]).
+     * opened off the main thread ([MySounds.importFile]), then its part is chosen (#702).
      */
     private val soundFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) MySounds.importFile(this, uri)
@@ -315,6 +316,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun onStop() {
         // The microphone is used only while My sounds is on screen (#542).
         MySounds.stopRecording()
+        PartPlayer.stop()
         previewKeyboard.pauseLights()
         previewKeyboard.finishEntrance()
         super.onStop()

@@ -1,22 +1,28 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
+import android.util.Log
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
-import com.github.dm17ryk.smartaikeyboard.sound.AudioDecoder
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
-import com.github.dm17ryk.smartaikeyboard.sound.MediaDecoder
+import com.github.dm17ryk.smartaikeyboard.sound.MemorySource
 import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
+import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
+import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
 import com.github.dm17ryk.smartaikeyboard.sound.SoundRecorder
+import com.github.dm17ryk.smartaikeyboard.sound.SoundSource
+import com.github.dm17ryk.smartaikeyboard.sound.TrackReader
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executor
@@ -28,6 +34,8 @@ import java.util.concurrent.Executors
  * it and is told of each change ([listen]); the work runs on a background thread, the state changes on
  * the main thread.
  *
+ * What the sounds are cut from is kept while they are made ([part]), so another part of it can be chosen (#702).
+ *
  * Privacy: the recording, the picked file's sound and the cleaned recording live only in memory, never in
  * a file or a log; only the cut sounds are written, when the user saves them ([UserPacks]).
  */
@@ -35,6 +43,11 @@ internal object MySounds {
     /** The sounds being made, or null. */
     var draft: SoundDraft? = null
         private set
+    /** What the sounds are cut from, and which part of it (#702); null when there is nothing to choose from. */
+    var part: SoundPart? = null
+        private set
+    /** A file was just opened: its part is chosen first. The page asks once ([takeOpenPart]). */
+    private var openPart = false
     /** The name typed for the sounds being made. */
     var name: String = ""
     /** How long each sound may be, for the next recording or file. */
@@ -66,6 +79,15 @@ internal object MySounds {
     internal var worker: Executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "own-sounds").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
     }
+    /** Where a sound is read through to draw it; its own thread, as the part can be used meanwhile. */
+    internal var reader: Executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "own-sounds-read").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+    }
+    /** Gives back the access to the file whose part is open ([keepAccess]). */
+    private var leaveFile: (() -> Unit)? = null
+    /** Counts the files opened: one the user did not wait for is let go ([pageLeft]). */
+    private var opening = 0
+    private var opens = false
     private var listener: WeakReference<() -> Unit>? = null
 
     /** [onChange] is called after each change (one listener: the page on screen; held weakly). */
@@ -92,6 +114,7 @@ internal object MySounds {
     fun record(ctx: Context) {
         if (recording || working) return
         PiecePlayer.stop()
+        closePart()
         val r = SoundRecorder(onTick = ::tick, onDone = ::recorded)
         say(0)
         seconds = 0
@@ -115,7 +138,18 @@ internal object MySounds {
             say(R.string.my_sounds_mic_failed)
             tell()
         } else {
-            cut { limit -> SoundDraft.ofRecording(recording, limit) }
+            closePart()
+            start()
+            val limit = limit
+            work(R.string.my_sounds_mic_failed) {
+                val played = SoundDraft.played(recording)
+                val d = played?.let { SoundDraft.ofFiltered(it, limit) }
+                main.post {
+                    // Cut at once; another part of the recording can still be chosen (#702).
+                    if (played != null) setPart(SoundPart(MemorySource(played.samples, played.rate, filtered = true), played.rate, played.samples.size, null))
+                    made(d, R.string.my_sounds_none_found)
+                }
+            }
         }
     }
 
@@ -125,60 +159,170 @@ internal object MySounds {
         tell()
     }
 
-    /** Reads the sound of the sound or video file at [uri] with [decoder], then cleans and cuts it. */
-    fun importFile(ctx: Context, uri: Uri, decoder: AudioDecoder = MediaDecoder) {
+    /** Opens the sound of the sound or video file at [uri]; its part is chosen next ([part]), then cut ([cutPart]). */
+    fun importFile(ctx: Context, uri: Uri, open: (Context, Uri) -> SoundSource = ::TrackReader) {
         if (recording || working) return
         val app = ctx.applicationContext
+        val leave = keepAccess(app, uri)
+        leaveFile = null // the one before is given back by now, unless it is the same file
+        closePart()
+        leaveFile = leave
         start()
-        worker.execute {
+        val id = ++opening
+        opens = true
+        work(R.string.my_sounds_file_failed) {
             var failed = R.string.my_sounds_file_failed
-            val pcm = try {
-                decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            val source = open(app, uri)
+            val rate = try {
+                source.rate()
             } catch (e: NoSoundTrackException) {
                 failed = R.string.my_sounds_no_track
                 null
             }
-            if (pcm == null) {
-                main.post {
-                    working = false
+            val opened = rate?.let { SoundPart(source, it, source.lengthHint(), nameOf(app, uri)) }
+            main.post {
+                working = false
+                opens = false
+                if (id != opening) {
+                    closePart() // the page was left meanwhile
+                } else if (opened == null) {
                     say(failed)
-                    tell()
+                    closePart()
+                } else {
+                    draft = null
+                    setPart(opened)
+                    openPart = true
                 }
-            } else {
-                main.post { cut { limit -> SoundDraft.of(pcm, limit) } }
+                tell()
             }
         }
+    }
+
+    /** The name the file's app gives it, or null. */
+    private fun nameOf(ctx: Context, uri: Uri): String? = try {
+        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: RuntimeException) { // a provider without names, or with trouble of its own
+        null
+    }
+
+    /**
+     * Keeps the access to [uri] the picker gave for as long as its part is open: the file is read again for each playing
+     * and cut, also after the settings were closed and opened. Returns what gives it back, or null when the file's app
+     * does not offer it: the access then lasts as long as the settings are open, and a failure is said.
+     *
+     * Access to any other file is given back, also one left over from a process that was stopped: nothing else in the app
+     * keeps any. Not to the same file picked again: that would take the new offer away with the old one.
+     */
+    private fun keepAccess(app: Context, uri: Uri): (() -> Unit)? {
+        app.contentResolver.persistedUriPermissions.filter { it.uri != uri }.forEach { leaveAccess(app, it.uri) }
+        return try {
+            app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            fun() { leaveAccess(app, uri) }
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    private fun leaveAccess(app: Context, uri: Uri) = try {
+        app.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (e: SecurityException) {
+        // gone already
+    }
+
+    /** My sounds opens: with no file open, access left over from a process that was stopped is given back. */
+    fun pageOpened(ctx: Context) {
+        if (leaveFile != null) return
+        val app = ctx.applicationContext
+        app.contentResolver.persistedUriPermissions.toList().forEach { leaveAccess(app, it.uri) }
+    }
+
+    /** My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there. */
+    fun pageLeft() {
+        if (opens) opening++
+        if (openPart) closePart()
+    }
+
+    /** Runs [task] on the worker. Whatever it throws ends the work with the message [failed]: the buttons never wait for ever. */
+    private fun work(@StringRes failed: Int, task: () -> Unit) = worker.execute {
+        try {
+            task()
+        } catch (e: RuntimeException) {
+            Log.w("MySounds", "work on the user's sounds failed", e)
+            main.post {
+                working = false
+                opens = false
+                say(failed)
+                closePart()
+                tell()
+            }
+        }
+    }
+
+    private fun setPart(p: SoundPart) {
+        part?.close()
+        part = p
+        p.readOn(reader)
+    }
+
+    /** Lets go of what the sounds were cut from. */
+    fun closePart() {
+        PartPlayer.stop()
+        part?.close()
+        part = null
+        openPart = false
+        leaveFile?.invoke()
+        leaveFile = null
+    }
+
+    /** Whether a file just opened waits for its part to be chosen. */
+    val partWaits: Boolean get() = openPart
+
+    /** As [partWaits], true once. */
+    fun takeOpenPart(): Boolean = openPart.also { openPart = false }
+
+    /** Cuts the part chosen into sounds, cleaned; false when it is too long or something else is going on. */
+    fun cutPart(): Boolean {
+        val p = part ?: return false
+        val edit = p.edit
+        if (working || recording || !edit.fits) return false
+        start()
+        val limit = limit
+        work(R.string.my_sounds_file_failed) {
+            val x = try {
+                p.source.gather(edit.parts)
+            } catch (e: NoSoundTrackException) {
+                null
+            }
+            val d = x?.takeIf { it.isNotEmpty() }?.let { if (p.source.filtered) SoundDraft.ofFiltered(Pcm(it, p.rate), limit) else SoundDraft.of(Pcm(it, p.rate), limit) }
+            main.post { made(d, R.string.my_sounds_file_failed) }
+        }
+        return true
+    }
+
+    /** The work ended with the sounds [d], or with none: [none] says why. */
+    private fun made(d: SoundDraft?, @StringRes none: Int) {
+        working = false
+        if (d == null) {
+            say(none)
+            closePart()
+        }
+        draft = d
+        name = ""
+        tell()
     }
 
     private fun start() {
         PiecePlayer.stop()
-        // A file read is cut next: still the same work, told once.
-        val more = working
         working = true
         say(0)
-        if (more) changed() else tell()
-    }
-
-    /** Shows the sounds [make] finds, cut to the length chosen; a message when it finds nothing was played. */
-    private fun cut(make: (LengthLimit) -> SoundDraft?) {
-        start()
-        val limit = limit
-        worker.execute {
-            val d = make(limit)
-            main.post {
-                working = false
-                if (d == null) say(R.string.my_sounds_none_found)
-                draft = d
-                name = ""
-                tell()
-            }
-        }
+        tell()
     }
 
     /** Opens the saved pack [id] to edit its sounds. */
     fun edit(ctx: Context, id: String) {
         if (recording || working) return
         val root = UserPacks.root(ctx)
+        closePart()
         start()
         worker.execute {
             val pack = SoundPack.read(UserPacks.dir(root, id))
@@ -207,6 +351,7 @@ internal object MySounds {
     fun discard() {
         if (working) return
         PiecePlayer.stop()
+        closePart()
         draft = null
         name = ""
         say(0)
@@ -240,6 +385,7 @@ internal object MySounds {
                     say(R.string.my_sounds_save_failed)
                 } else {
                     draft = null
+                    closePart()
                     name = ""
                     SoundPrefs(app).choice = pack.id
                     KeySoundPlayer.get(app).packChanged()
@@ -254,17 +400,23 @@ internal object MySounds {
     internal fun reset() {
         recorder?.stop()
         recorder = null
+        closePart()
         draft = null
         name = ""
         limit = LengthLimit.DEFAULT
         seconds = 0
         working = false
+        opens = false
         say(0)
         listener = null
     }
 
     /** The recording under way is [second] seconds long; for tests. */
     internal fun tickForTests(second: Int) = tick(second)
+
+    /** Puts [source] in place as a file just opened, its part being chosen; for tests and screenshots. */
+    internal fun partForTests(source: SoundSource, length: Int, name: String?): SoundPart =
+        SoundPart(source, checkNotNull(source.rate()), length, name).also(::setPart)
 
     /** Puts [d] in place as if it had just been cut; for tests and screenshots. */
     internal fun showForTests(d: SoundDraft?) {
