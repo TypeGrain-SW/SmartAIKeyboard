@@ -25,12 +25,12 @@ Link: https://tatoeba.org/
 Note: Counted from the Tatoeba sentences (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt in the source), and compiled with the word lists into en.lex, ru.lex and he.lex.
 
 Name: Brand names
-Files: en.txt ru.txt
+Files: en.lex ru.lex
 By: Wikidata contributors
 License: CC0 1.0
 License link: https://creativecommons.org/publicdomain/zero/1.0/
 Link: https://www.wikidata.org/
-Note: Brand, product and company names the list lacked, added after its "#generated brand names" line by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list. Names only.
+Note: Brand, product and company names the list lacked, added after its "#generated brand names" line (en.txt, ru.txt in the source) by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list, and compiled with the list into en.lex and ru.lex. Names only.
 
 Word frequency dictionaries (en.txt, ru.txt, he.txt)
 
