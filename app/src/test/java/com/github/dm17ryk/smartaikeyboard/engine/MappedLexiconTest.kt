@@ -1,0 +1,293 @@
+package com.github.dm17ryk.smartaikeyboard.engine
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/**
+ * The word list compiled at build time and mapped ([LexiconFile], #644 stage 1) is the word list the
+ * text builds on the heap ([Lexicon.load]): the same words, ids, frequencies, generated forms, trie,
+ * words left out and floor, and the corrector gives the same results with either. A file this
+ * version cannot use fails with a clear [LexiconFormatException], and the app then reads the text.
+ */
+class MappedLexiconTest {
+
+    @Test
+    fun `the compiled file holds the very word list the text builds`() {
+        for (lang in LANGUAGES) {
+            val text = TestData.textLexicon(lang)
+            val mapped = TestData.lexicon(lang)
+            assertTrue("$lang is mapped", mapped.isMapped)
+            assertFalse(text.isMapped)
+            assertEquals(lang, text.size, mapped.size)
+            assertEquals(lang, text.floorLogProb.toRawBits(), mapped.floorLogProb.toRawBits())
+            assertEquals(lang, text.logProb(text.size - 1), mapped.floorLogProb, 0.0)
+            assertEquals(lang, text.leftOut, mapped.leftOut)
+            for (id in 0 until text.size) {
+                val w = text.word(id)
+                assertEquals("$lang $id", w, mapped.word(id))
+                assertEquals("$lang $w", text.logProb(id).toRawBits(), mapped.logProb(id).toRawBits())
+                assertEquals("$lang $w", text.isGenerated(id), mapped.isGenerated(id))
+                assertEquals("$lang $w", id, mapped.idOf(w))
+            }
+            assertEquals(lang, text.countedWords(), mapped.countedWords())
+            // The letter model reads them one at a time (#644 review): the same words, in the same order.
+            assertEquals(lang, text.countedWords(), mapped.countedWordSequence().toList())
+            assertEquals(lang, text.countedWords(), text.countedWordSequence().toList())
+            assertEquals(lang, text.words(), mapped.words())
+            assertEquals(lang, text.nodeCount, mapped.nodeCount)
+            for (node in 0 until text.nodeCount) {
+                assertEquals("$lang node $node", text.nodeChar(node), mapped.nodeChar(node))
+                assertEquals("$lang node $node", text.firstChild(node), mapped.firstChild(node))
+                assertEquals("$lang node $node", text.nextSibling(node), mapped.nextSibling(node))
+                assertEquals("$lang node $node", text.wordAt(node), mapped.wordAt(node))
+                for (k in 0 until Lexicon.TOP_PER_NODE) assertEquals("$lang node $node", text.top(node, k), mapped.top(node, k))
+            }
+            for (p in nonWords(lang, text)) assertEquals("$lang: $p", text.idOf(p), mapped.idOf(p))
+            for (w in text.leftOut) assertFalse("$lang: left out $w", mapped.contains(w))
+        }
+    }
+
+    /**
+     * The whole [Corrector.Result] (every suggestion with its score, cost and kind, the
+     * auto-correction, why the word was kept) is the same with the list built from the text and with
+     * the mapped one, for eval typos with the word before them and for rare words with and without a
+     * sentence start. Every run checks [TYPOS] typos and [RARE] rare words per language; with
+     * FOOTPRINT=1 ([CorrectorFootprintTest]) [FULL_TYPOS] and [FULL_RARE].
+     */
+    @Test
+    fun `the corrector gives the same results with the text and the mapped list`() {
+        val full = System.getenv("FOOTPRINT") == "1"
+        val typos = if (full) FULL_TYPOS else TYPOS
+        for (lang in LANGUAGES) {
+            val before = corrector(lang, TestData.textLexicon(lang))
+            val after = corrector(lang, TestData.lexicon(lang))
+            val cases = CorrectorFootprintTest.evalCases(lang, typos, SEED)
+            assertTrue("$lang: ${cases.size} typos", cases.size >= typos / 2)
+            var corrected = 0
+            for (c in cases) {
+                val a = before.correct(c.typed, c.previous)
+                assertEquals("$lang: ${c.typed} after ${c.previous}", a, after.correct(c.typed, c.previous))
+                if (a.autoCorrection != null) corrected++
+            }
+            assertTrue("$lang: no typo was corrected", corrected > 0)
+            val rare = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
+                .filter { it.isNotBlank() && !TestData.lexicon(lang).contains(it) }.take(if (full) FULL_RARE else RARE)
+            for (w in rare) {
+                assertEquals("$lang: $w", before.correct(w, BigramModel.START), after.correct(w, BigramModel.START))
+                assertEquals("$lang: $w", before.correct(w), after.correct(w))
+            }
+        }
+    }
+
+    @Test
+    fun `several threads read one mapped list at once`() {
+        val lexicon = TestData.lexicon("ru")
+        val pool = Executors.newFixedThreadPool(THREADS)
+        try {
+            val jobs = (0 until THREADS).map { t ->
+                Callable {
+                    var wrong = 0
+                    for (id in t until lexicon.size step 3) {
+                        val w = lexicon.word(id)
+                        if (lexicon.idOf(w) != id || lexicon.nodeFor(w)?.let(lexicon::wordAt) != id) wrong++
+                    }
+                    wrong
+                }
+            }
+            for (f in pool.invokeAll(jobs)) assertEquals(0, f.get())
+        } finally {
+            pool.shutdown()
+        }
+    }
+
+    @Test
+    fun `a small list comes back whole, generated forms and words left out included`() {
+        val text = "мама\t50\npapa\t30\nמלך\t20\n😀x\t10\n#generated\nмамы\t5\nalot\t40\n"
+        val exclude = setOf("alot", "nowhere")
+        val built = Lexicon.load(text.reader().buffered(), exclude)
+        val read = LexiconFile.open(ByteBuffer.wrap(LexiconFile.write(built, exclude)), exclude)
+        assertEquals(built.words(), read.words())
+        assertEquals(listOf("мама", "papa", "מלך", "😀x"), read.countedWords())
+        assertEquals(setOf("alot"), read.leftOut)
+        assertEquals(built.floorLogProb, read.floorLogProb, 0.0)
+        for (id in 0 until built.size) assertEquals(built.logProb(id), read.logProb(id), 0.0)
+        assertEquals(3, read.rank("😀x"))
+        assertNull(read.rank("alot"))
+        assertEquals(built.nodeFor("ма")?.let(built::topWords), read.nodeFor("ма")?.let(read::topWords))
+    }
+
+    @Test
+    fun `an empty list comes back empty`() {
+        val read = LexiconFile.open(ByteBuffer.wrap(LexiconFile.write(Lexicon.build(emptyMap()), emptySet())), emptySet())
+        assertEquals(0, read.size)
+        assertTrue(read.floorLogProb.isNaN())
+        assertFalse(read.contains(""))
+        assertFalse(read.contains("a"))
+        assertEquals(listOf<Int>(), read.topWords(Lexicon.ROOT))
+    }
+
+    @Test
+    fun `the file starts with its magic and version and keeps its sections aligned`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        assertArrayEquals("TGLX".toByteArray(), bytes.copyOf(4))
+        assertEquals(LexiconFile.VERSION, b.getInt(4))
+        assertEquals(LexiconFile.HEADER_SIZE, b.getInt(8))
+        assertEquals(bytes.size, b.getInt(12))
+        for (k in LexiconFile.Section.entries.indices) {
+            assertEquals("section $k", 0, b.getInt(72 + 8 * k) % LexiconFile.ALIGN)
+        }
+    }
+
+    @Test
+    fun `a file this version cannot use fails clearly`() {
+        val good = smallFile()
+        fun broken(what: String, change: (ByteBuffer) -> Unit): String {
+            val bytes = good.copyOf()
+            change(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
+            return failure(what) { LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE) }
+        }
+        assertTrue(broken("magic") { it.putInt(0, 0x4B415A50) }.contains("not a compiled word list"))
+        assertTrue(broken("version") { it.putInt(4, LexiconFile.VERSION + 1) }.contains("format version ${LexiconFile.VERSION + 1}"))
+        assertTrue(broken("old version") { it.putInt(4, 0) }.contains("format version 0"))
+        assertTrue(broken("a flipped bit") { it.put(good.size - 3, (good[good.size - 3].toInt() xor 4).toByte()) }.contains("damaged"))
+        assertTrue(broken("word count") { it.putInt(20, 1_000_000) }.contains("slot bits"))
+        assertTrue(broken("section offset") { it.putInt(72 + 8, good.size) }.contains("section WORD_CHARS"))
+        assertTrue(broken("negative count") { it.putInt(28, -1) }.contains("count"))
+        val cut = failure("cut off") { LexiconFile.open(ByteBuffer.wrap(good.copyOf(good.size - 8)), EXCLUDE) }
+        assertTrue(cut, cut.contains("cut off"))
+        assertTrue(failure("short") { LexiconFile.open(ByteBuffer.wrap(good.copyOf(10)), EXCLUDE) }.contains("too short"))
+        assertTrue(failure("empty") { LexiconFile.open(ByteBuffer.allocate(0), EXCLUDE) }.contains("too short"))
+        val other = failure("other misspellings") { LexiconFile.open(ByteBuffer.wrap(good), EXCLUDE + "teh") }
+        assertTrue(other, other.contains("misspellings"))
+    }
+
+    /** #644 review: a copy is checked through a stream, where a bad block throws instead of stopping the app. */
+    @Test
+    fun `a stream check finds what the CRC pass of open finds, and open may then skip it`() {
+        val good = smallFile()
+        LexiconFile.check(good.inputStream())
+        val flipped = good.copyOf().also { it[it.size - 3] = (it[it.size - 3].toInt() xor 4).toByte() }
+        assertTrue(failure("flipped") { LexiconFile.check(flipped.inputStream()) }.contains("damaged"))
+        assertTrue(failure("cut off") { LexiconFile.check(good.copyOf(good.size - 8).inputStream()) }.contains("cut off"))
+        assertTrue(failure("grown") { LexiconFile.check((good + ByteArray(8)).inputStream()) }.contains("cut off or grown"))
+        assertTrue(failure("short") { LexiconFile.check(good.copyOf(10).inputStream()) }.contains("too short"))
+        val version = good.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(4, LexiconFile.VERSION + 1) }
+        assertTrue(failure("version") { LexiconFile.check(version.inputStream()) }.contains("format version"))
+        assertEquals(good.size.toLong(), LexiconFile.fileSize(good.copyOf(LexiconFile.HEADER_SIZE)))
+        assertEquals(-1L, LexiconFile.fileSize(good.copyOf(8)))
+        // Checked already: open reads the counts and bounds only, not every byte of the body.
+        assertEquals(3, LexiconFile.open(ByteBuffer.wrap(flipped), EXCLUDE, checkBody = false).size)
+    }
+
+    /** #644 review: a damaged link back to a node seen already ends the walk; it never loops. */
+    @Test(timeout = 10_000)
+    fun `a trie link that does not move forward ends the walk`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
+        val c = read.firstChild(Lexicon.ROOT) // "cat", "cats" and "the": 'c' first
+        assertEquals('c', read.nodeChar(c))
+        assertNotNull(read.nodeFor("the"))
+        b.putInt(section(LexiconFile.Section.NEXT_SIBLING) + 4 * c, c) // 'c' its own next sibling
+        b.putInt(section(LexiconFile.Section.FIRST_CHILD) + 4 * c, Lexicon.ROOT) // and the root its child
+        val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertNull(damaged.nodeFor("the"))
+        assertNull(damaged.nodeFor("cat"))
+        assertEquals(-1, damaged.nextSibling(c))
+        assertEquals(-1, damaged.firstChild(c))
+    }
+
+    @Test
+    fun `the app reads the text when the compiled file cannot be used`() {
+        val misspellings = Misspellings(mapOf("alot" to "a lot"))
+        val text = "the\t100\nalot\t50\ncat\t10\n"
+        val reasons = ArrayList<String>()
+        fun source(map: (() -> ByteBuffer)?) = object : LanguageSource {
+            override val id = "xx"
+            override val rules = LanguageRules.builtIn("en")
+            override fun open(entry: LanguageEntry): BufferedReader? =
+                if (entry == LanguageEntry.WORDS) text.reader().buffered() else null
+            override fun mapLexicon(): LexiconFile.Mapped? = map?.invoke()?.let { LexiconFile.Mapped(it, bodyChecked = false) }
+        }
+        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
+        val mapped = Languages.lexicon(source { ByteBuffer.wrap(compiled) }, misspellings) { r, _ -> reasons += r }!!
+        assertTrue(mapped.isMapped)
+        assertEquals(listOf<String>(), reasons)
+        val damaged = compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        val cases = listOf<Pair<(() -> ByteBuffer)?, String>>(
+            null to "has no compiled word list",
+            { ByteBuffer.wrap(damaged) } to "damaged",
+            { throw IOException("compressed asset") } to "compressed asset",
+            { throw IndexOutOfBoundsException("a reader past its bounds") } to "a reader past its bounds",
+            { ByteBuffer.wrap(compiled) } to "",
+        )
+        for ((map, why) in cases) {
+            reasons.clear()
+            val read = Languages.lexicon(source(map), if (why.isEmpty()) Misspellings.EMPTY else misspellings) { r, _ -> reasons += r }!!
+            // With no misspellings the file left out other words than the app: the text, without them.
+            val reason = if (why.isEmpty()) "misspellings" else why
+            assertFalse(reason, read.isMapped)
+            assertTrue("$reason: $reasons", reasons.single().contains(reason))
+            val expected = if (why.isEmpty()) listOf("the", "alot", "cat") else listOf("the", "cat")
+            assertEquals(reason, expected, read.words())
+        }
+    }
+
+    private fun smallFile(): ByteArray =
+        LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\ncats\t5\n".reader().buffered(), EXCLUDE), EXCLUDE)
+
+    private fun failure(what: String, open: () -> Unit): String {
+        try {
+            open()
+        } catch (e: LexiconFormatException) {
+            return e.message.orEmpty()
+        }
+        fail("$what: opened")
+        error("unreachable")
+    }
+
+    /** Typos of the eval sentences, the words with a letter more or less. */
+    private fun nonWords(lang: String, lexicon: Lexicon): List<String> =
+        CorrectorFootprintTest.evalCases(lang, NON_WORDS, SEED).flatMap { listOf(it.typed, it.intended + "ъ", it.intended.drop(1)) } +
+            listOf("", " ", "\u0000", "zzzzzzzzzzzzzzzzzzzz", lexicon.word(0).uppercase())
+
+    private fun corrector(lang: String, lexicon: Lexicon): Corrector {
+        val misspellings = TestData.misspellings(lang)
+        return Languages.buildCorrector(
+            TestData.source(lang).rules, lexicon, TestData.letterRows(lang), TestData.shiftKey(lang),
+            charModel = Languages.charModel(lexicon, misspellings),
+            bigrams = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) },
+            abbreviations = TestData.abbreviations(lang),
+            misspellings = misspellings,
+            properNouns = TestData.properNouns(lang),
+            spellingSlips = TestData.spellingSlips(lang),
+        )
+    }
+
+    private companion object {
+        val LANGUAGES = listOf("ru", "en", "he")
+        val EXCLUDE = setOf("alot")
+        const val SEED = 6441
+        const val TYPOS = 500
+        const val RARE = 100
+        const val FULL_TYPOS = 2000
+        const val FULL_RARE = 300
+        const val NON_WORDS = 2000
+        const val THREADS = 3
+    }
+}

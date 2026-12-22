@@ -36,7 +36,7 @@ internal class Inflections(
     private val reliabilities = ConcurrentHashMap<String, Double>()
 
     /** Log-probability of the rarest dictionary word: every form the dictionary lacks is rarer. */
-    private val floorLogProb: Double = if (lexicon.size == 0) 0.0 else lexicon.logProb(lexicon.size - 1)
+    private val floorLogProb: Double = if (lexicon.size == 0) 0.0 else lexicon.floorLogProb
 
     init {
         val lists = HashMap<String, IntList>()
