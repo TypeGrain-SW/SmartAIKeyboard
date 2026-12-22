@@ -907,7 +907,7 @@ class KeycapDrawable(
         try {
             val out = RectF()
             restingFace(out, keepToCurve = false)
-            return RoundFace(out.width() / 2f, out.height() / 2f, radius(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
+            return RoundFace(out.width() / 2f, out.height() / 2f, faceCorner(out), out.centerX() - w / 2f, out.centerY() - h / 2f)
         } finally {
             b.set(saved)
         }
@@ -964,8 +964,11 @@ class KeycapDrawable(
         val b = bounds
         if (!shape.rimmed || morph || b.isEmpty) return null
         typewriterGeometry()
-        return RoundFace(face.width() / 2f, face.height() / 2f, radius(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
+        return RoundFace(face.width() / 2f, face.height() / 2f, faceCorner(face), face.centerX() - b.exactCenterX(), face.centerY() - b.exactCenterY())
     }
+
+    /** The corner radius of a rimmed key's [face] as drawn: a steampunk cap's own (#522, a plate's is not half its height), or the shape's. */
+    private fun faceCorner(face: RectF): Float = typeCap?.faceRadius ?: radius(face)
 
     /**
      * A rimmed key at rest as it is drawn: the corner radius of its cap and the height of its metal wall
