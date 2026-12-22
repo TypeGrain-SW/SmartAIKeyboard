@@ -1,0 +1,7 @@
+# Which of the candidate words (surname_candidates_ru.txt, sent in batches in place of the VALUES
+# placeholder) Wikidata has as the Russian label of a family name (Q101352) (#678). Run by fetch.py on
+# https://query.wikidata.org/.
+SELECT DISTINCT ?label WHERE {
+  VALUES ?label { %VALUES% }
+  ?item rdfs:label ?label ; wdt:P31 wd:Q101352 .
+}

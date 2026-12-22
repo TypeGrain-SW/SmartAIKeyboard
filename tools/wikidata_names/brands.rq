@@ -1,0 +1,24 @@
+# Brands, companies, products, apps and websites with their English and Russian labels and Russian
+# aliases (#678), for tools/make_proper_nouns.py. Run by fetch.py on https://query.wikidata.org/, once
+# for each kind of item on the CLASSES line (in place of the CLASS placeholder), and the rows merged.
+# Items with at least 25 sitelinks (Wikipedia articles and the like); never a person (Q5), and nothing
+# whose kind, genre, industry, subject or facet is pornography, erotica or gambling. brands_ru.rq adds
+# the Russian ones with fewer.
+#
+# brand, trademark, product; business, company, public, private, enterprise, holding; technology,
+# software and video game companies, carmakers, dot-com and telecommunications companies, mobile
+# operators; retail, supermarket and fast food chains, online shops, banks, airlines; mobile apps,
+# application software, software, websites, web and Internet services, social networks, search
+# engines, web browsers, operating systems, mobile operating systems, game consoles, smartphone models.
+# CLASSES: Q431289 Q167270 Q2424752 Q4830453 Q783794 Q891723 Q1589009 Q6881511 Q219577 Q18388277 Q1058914 Q210167 Q786820 Q1194970 Q2401749 Q1941618 Q507619 Q18043413 Q18509232 Q4382945 Q22687 Q46970 Q620615 Q166142 Q7397 Q35127 Q193424 Q1668024 Q3220391 Q4182287 Q6368 Q9135 Q920890 Q8076 Q19723451
+SELECT ?item ?links ?en ?ru ?alias WHERE {
+  { SELECT ?item ?links WHERE { ?item wdt:P31 wd:%CLASS% ; wikibase:sitelinks ?links . FILTER(?links >= 25) } }
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q5 }
+  FILTER NOT EXISTS {
+    VALUES ?adult { wd:Q291 wd:Q104650176 wd:Q185529 wd:Q3244962 wd:Q221618 wd:Q30941437 wd:Q181001 wd:Q11416 wd:Q3550859 }
+    ?item (wdt:P31|wdt:P136|wdt:P452|wdt:P921|wdt:P1269) ?adult .
+  }
+  OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = "en") }
+  OPTIONAL { ?item rdfs:label ?ru FILTER(LANG(?ru) = "ru") }
+  OPTIONAL { ?item skos:altLabel ?alias FILTER(LANG(?alias) = "ru") }
+}
