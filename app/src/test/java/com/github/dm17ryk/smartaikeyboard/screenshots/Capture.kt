@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.dropbox.differ.SimpleImageComparator
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.robolectric.Shadows.shadowOf
@@ -51,18 +52,50 @@ fun capture(activity: Activity, name: String) {
  * the number of change notes (every PR adds one). Each is replaced by a fixed placeholder of the same
  * kind, so the images change only when the screens do.
  */
-private val volatileTexts = listOf(
-    Regex("""Built .*?, (on CI|locally on a PC)""") to "Built 2026-01-01 12:00, on CI",
-    Regex("""Commit \S+ on [^\s,]+(, with uncommitted changes)?""") to "Commit 0000000 on master",
-    Regex("""\d+ changes, \d+ new with this update""") to "99 changes, 9 new with this update",
-    Regex("""\d+ to test, untried first""") to "9 to test, untried first",
-    Regex("""🧪 \d+ to test · """) to "🧪 9 to test · ",
+private class Volatile(
+    val resId: Int,
+    val argPatterns: List<String>,
+    val placeholders: List<Any>,
+    val headOnly: Boolean = false,
+    /** The string the placeholder is made from: every variant (CI or local, clean or dirty) shows the same text. */
+    val shownAs: Int = resId,
 )
+
+private val volatileTexts = listOf(
+    Volatile(R.string.about_built_ci, listOf(".*?"), listOf("2026-01-01 12:00")),
+    Volatile(R.string.about_built_local, listOf(".*?"), listOf("2026-01-01 12:00"), shownAs = R.string.about_built_ci),
+    // The dirty variant first, so its tail is not left behind by the plain one.
+    Volatile(R.string.about_commit_dirty, listOf("\\S+", "[^\\s,]+"), listOf("0000000", "master"), shownAs = R.string.about_commit),
+    Volatile(R.string.about_commit, listOf("\\S+", "[^\\s,]+"), listOf("0000000", "master")),
+    Volatile(R.string.about_whats_new_desc, listOf("\\d+", "\\d+"), listOf(99, 9)),
+    Volatile(R.string.about_test_guide_count, listOf("\\d+"), listOf(9)),
+    // "N to test · <description>": only the head is volatile, the description stays.
+    Volatile(R.string.about_to_test_prefix, listOf("\\d+"), listOf(9, ""), headOnly = true),
+)
+
+/** [template] with each %n$s / %n$d turned into the regex for that argument, the rest quoted. */
+private fun templateRegex(template: String, argPatterns: List<String>): Regex {
+    val arg = Regex("""%(\d)\$[sd]""")
+    val out = StringBuilder()
+    var last = 0
+    for (m in arg.findAll(template)) {
+        out.append(Regex.escape(template.substring(last, m.range.first)))
+        out.append(argPatterns[m.groupValues[1].toInt() - 1])
+        last = m.range.last + 1
+    }
+    out.append(Regex.escape(template.substring(last)))
+    return Regex(out.toString())
+}
 
 private fun stabilizeTexts(view: View) {
     if (view is TextView && view !is android.widget.EditText) {
+        val ctx = view.context
         val text = view.text?.toString().orEmpty()
-        val fixed = volatileTexts.fold(text) { t, (pattern, placeholder) -> pattern.replace(t, placeholder) }
+        val fixed = volatileTexts.fold(text) { t, v ->
+            val template = ctx.getString(v.resId).let { if (v.headOnly) it.substringBefore("%2\$s") else it }
+            val placeholder = ctx.getString(v.shownAs, *v.placeholders.toTypedArray())
+            templateRegex(template, v.argPatterns).replace(t, placeholder)
+        }
         if (fixed != text) view.text = fixed
     }
     if (view is ViewGroup) for (i in 0 until view.childCount) stabilizeTexts(view.getChildAt(i))

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- טקסטי ההגדרות שהועברו מהקוד (#604), קבוצה D: אודות, מה חדש ומדריך הבדיקה -->
+    <string name="about_tagline">מקלדת שמתקנת ולומדת בתוך הטלפון. אנגלית, רוסית ועברית קודם; שפות נוספות בדרך.</string>
+    <string name="about_licenses_section">רישיונות</string>
+    <string name="about_licenses_text">קוד המקור של Typegrain פתוח לציבור ברישיון PolyForm Noncommercial License 1.0.0: השימוש בו חינמי למטרות לא מסחריות, כמו לימוד אישי, מחקר ופרויקטים של תחביב, או בידי עמותות, בתי ספר ומוסדות ציבור. שימוש מסחרי דורש רישיון נפרד מהמחבר. גרסאות קודמות שפורסמו ברישיון Apache License 2.0 נשארות תחתיו. השם והלוגו אינם חלק מרישיון הקוד. הנתונים והספריות ש-Typegrain בנויה מהם שומרים על הרישיונות שלהם: ראו ״קוד פתוח״ למטה.\n\nתרגום וזיהוי שפה: Google ML Kit, לפי תנאי השימוש של ML Kit (developers.google.com/ml-kit/terms). THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\nקוד המקור, ההודעות המלאות ואיך מבקשים רישיון מסחרי: github.com/TypeGrain-SW/SmartAIKeyboard\n\nטקסט הרישיון: polyformproject.org/licenses/noncommercial/1.0.0\nRequired Notice: Copyright dm17ryk (https://github.com/dm17ryk)</string>
+
+    <!-- פרטי הגרסה בדף אודות (#604) -->
+    <string name="about_version">גרסה %1$s (בנייה %2$d)</string>
+    <string name="about_built_ci">נבנה %1$s, ב-CI</string>
+    <string name="about_built_local">נבנה %1$s, מקומית על מחשב</string>
+    <string name="about_commit">קומיט %1$s בענף %2$s</string>
+    <string name="about_commit_dirty">קומיט %1$s בענף %2$s, עם שינויים שלא נשמרו בקומיט</string>
+    <string name="about_installed">הותקן %1$s</string>
+    <string name="about_installed_updated">הותקן %1$s, עודכן %2$s</string>
+    <string name="about_installed_from">הותקן דרך %1$s</string>
+    <string name="about_install_unknown">לא ידוע</string>
+    <string name="about_whats_new_desc">שינויים: %1$d, חדשים בעדכון הזה: %2$d</string>
+    <string name="about_test_guide_all_tried">הכול כאן כבר נוסה</string>
+    <string name="about_test_guide_count">לבדיקה: %1$d, קודם אלה שלא נוסו</string>
+    <string name="about_to_test_prefix">🧪 לבדיקה: %1$d · %2$s</string>
+
+    <!-- מה חדש (#604) -->
+    <string name="about_whats_new_intro">כל השינויים בגרסה הזו, החדשים קודם. ״חדש״: הגיע עם העדכון שהותקן %1$s.</string>
+    <string name="about_whats_new_empty">בגרסה הזו אין הערות שינויים.</string>
+    <string name="about_new_mark">🆕 חדש בעדכון הזה</string>
+
+    <!-- מדריך הבדיקה (#604) -->
+    <string name="about_guide_intro">שינוי נחשב כנוסה כשהמקלדת רואה שנעשה שימוש בתכונה שלו אחרי שהגרסה שכוללת אותו הגיעה לטלפון הזה. נספרים שמות תכונות בלבד, אף פעם לא מה שאתם מקלידים, ושום דבר בשדות סיסמה ובשדות פרטיים. שינויים שאין מה לספור בהם: הפעילו את ״סיום״ אחרי שבדקתם אותם.</string>
+    <string name="about_guide_to_test">לבדיקה (%1$d)</string>
+    <string name="about_guide_tried_section">נוסו (%1$d)</string>
+    <string name="about_guide_all_tried">הכול בגרסה הזו נוסה.</string>
+    <string name="about_guide_merged">מוזג %1$s</string>
+    <string name="about_guide_test">לבדוק</string>
+    <string name="about_guide_watch">שימו לב</string>
+    <string name="about_guide_nothing_to_count">אין מה לספור: הפעילו ״סיום״ אחרי הבדיקה.</string>
+    <string name="about_guide_counts_on">נחשב כנוסה כשמתבצע: %1$s</string>
+    <string name="about_status_tried">✅ נוסה %1$d×</string>
+    <string name="about_status_tried_last">✅ נוסה %1$d× · לאחרונה %2$s</string>
+    <string name="about_status_done_after_tries">סומן ״סיום״</string>
+    <string name="about_status_done">✅ סומן ״סיום״</string>
+    <string name="about_status_tested_on">✅ נבדק ב-%1$s, לפני המדריך הזה</string>
+    <string name="about_status_overdue">⏰ עוד לא נוסה: הגיע %1$s</string>
+    <string name="about_status_untried">עוד לא נוסה</string>
+    <string name="about_ago_today">היום</string>
+    <string name="about_ago_yesterday">אתמול</string>
+    <plurals name="about_ago_days">
+        <item quantity="one">לפני יום</item>
+        <item quantity="two">לפני יומיים</item>
+        <item quantity="many">לפני %d ימים</item>
+        <item quantity="other">לפני %d ימים</item>
+    </plurals>
+
+    <!-- כרטיס הקריסה והגדרת דוחות הקריסה (#604) -->
+    <string name="crash_card_title">%1$s נעצרה באופן בלתי צפוי</string>
+    <string name="crash_card_summary_newest">%1$s: %2$s, %3$s (החדש מבין %4$d)</string>
+    <string name="crash_card_holds">הדוח כולל את הגרסה, דגם הטלפון ושורות הקוד שבהן התרחשה התקלה, אף פעם לא משהו שהקלדתם.</string>
+    <string name="crash_card_dump_note">יחד איתו נשמר קובץ אבחון קטן: זיכרון, טמפרטורה, כמה זמן האפליקציה פעלה, שפת המקלדת, הכלי האחרון שנעשה בו שימוש, והאם מצב ניפוי באגים וגלישה בסתר היו פעילים. במצב ניפוי באגים יש בו גם את אירועי הניפוי האחרונים ואת שורות היומן של האפליקציה עצמה, כשכל מילה הוסרה. ״העתקה״ מציגה אותו, כך שאפשר לקרוא אותו לפני ששולחים.</string>
+    <string name="crash_card_exit_dump_note">יחד איתו נשמר קובץ אבחון קטן: כמה זיכרון השתמש בו התהליך כשנעצר, לפי הרישום של Android. ״העתקה״ מציגה אותו.</string>
+    <string name="crash_card_github_note">״דיווח ב-GitHub״ פותח את GitHub בדפדפן עם הדוח הזה כבר ממולא, בלי קובץ האבחון. GitHub מקבל אותו כשהדף נפתח; הוא נהיה ציבורי רק אם תפרסמו אותו. ״העתקה״ משתפת אותו, עם קובץ האבחון, בלי לפתוח את GitHub. הדוח נשאר כאן עד שתסירו אותו.</string>
+    <string name="crash_card_report_github">דיווח ב-GitHub</string>
+    <string name="crash_card_dismiss">הסרה</string>
+    <string name="crash_card_report_copied">הדוח הועתק גם כן, למקרה שהטופס ייפתח ריק.</string>
+    <string name="crash_settings_note">כש-%1$s נעצרת באופן בלתי צפוי, ההגדרות מציעות לדווח על כך ב-GitHub בפעם הבאה שהן נפתחות. דוח כולל את הגרסה, דגם הטלפון ושורות הקוד שנכשלו, אף פעם לא מה שהקלדתם. כמו כן נשמר בטלפון קובץ אבחון קטן: זיכרון, טמפרטורה, כמה זמן האפליקציה פעלה, שפת המקלדת, הכלי האחרון שנעשה בו שימוש, והאם מצב ניפוי באגים וגלישה בסתר היו פעילים. במצב ניפוי באגים נוספים אליו אירועי הניפוי האחרונים ושורות היומן של האפליקציה עצמה, כשכל מילה הוסרה. קובץ האבחון לעולם לא נכנס לקישור של GitHub; ״העתקה״ מציגה אותו. שום דבר לא נשלח מעצמו: דוח יוצא רק כשתקישו על ״דיווח״.</string>
+    <string name="crash_settings_note_relay">החריג היחיד הוא ״שליחת דוחות קריסה אוטומטית״ שלמטה, אחרי שתפעילו אותו; הוא פועל גם כשהמתג הזה כבוי.</string>
+    <string name="crash_settings_offer">להציע לדווח על קריסות</string>
+
+    <!-- דוחות דרך שירות דיווחי הקריסות, למי שאין לו חשבון GitHub (#248, תרגום ב-#604) -->
+    <string name="crash_relay_consent_title">לשלוח את דוח הקריסה הזה למפתח?</string>
+    <string name="crash_relay_auto_consent_title">לשלוח דוחות קריסה באופן אוטומטי?</string>
+    <string name="crash_relay_consent_text">״דיווח״ שולח את הקריסה הזו לשירות דיווחי הקריסות של המפתח, שירות קטן שפותח עליה סוגיה ב-GitHub. נשלחים:\n• הטלפון: היצרן, הדגם וגרסת Android\n• גרסת האפליקציה, מתי היא קרסה ואיזה תהליך נעצר\n• מחסנית הקריאות: שמות מחלקות ושיטות ומספרי שורות, אף פעם לא הודעות שגיאה\n• קובץ האבחון של הקריסה: זיכרון, טמפרטורה, כמה זמן האפליקציה פעלה, שפת המקלדת, הכלי האחרון שנעשה בו שימוש, והאם מצב ניפוי באגים וגלישה בסתר היו פעילים\n• אם מצב ניפוי באגים היה פעיל בזמן הקריסה, קובץ האבחון כולל גם את אירועי הניפוי האחרונים ואת שורות היומן של האפליקציה עצמה, כשכל מילה הוסרה: שמות אירועים, זמנים, מספרים וסוג המקש שנלחץ (אות, ספרה, רווח…), אף פעם לא המקש עצמו\n• אם מצב ניפוי באגים פעיל עכשיו, מזהה ההתקנה שלו, כדי שאפשר יהיה לצרף את הדוח ליומני הניפוי שלכם\n\nמה שאתם מקלידים לעולם אינו נשלח, בשום מצב.\n\nהסוגיה ב-GitHub היא ציבורית: היא כוללת את מחסנית הקריאות, את גרסת האפליקציה ואת הטלפון, אף פעם לא את קובץ האבחון. קובץ האבחון נשאר פרטי באחסון של השירות עצמו, לעולם לא במאגר קוד: הוא מעובד אוטומטית ואז נמחק, לכל המאוחר 30 יום אחרי שהגיע. השירות לא שומר כתובות IP ומוחק את רשומות הדיווחים אחרי 90 יום.\n\nשואלים אתכם פעם אחת. ״פתיחה ב-GitHub״ נשארת כאפשרות האחרת.</string>
+    <string name="crash_relay_consent_send">שליחה</string>
+    <string name="crash_relay_consent_turn_on">הפעלה</string>
+    <string name="crash_relay_consent_cancel">ביטול</string>
+    <string name="crash_relay_report">דיווח</string>
+    <string name="crash_relay_open_github">פתיחה ב-GitHub</string>
+    <string name="crash_relay_sending">בשליחה…</string>
+    <string name="crash_relay_card_note">״דיווח״ שולח אותו למפתח דרך שירות דיווחי הקריסות, שפותח עליו סוגיה ציבורית ב-GitHub בלי קובץ האבחון; קובץ האבחון נשאר פרטי בשירות ונמחק אחרי העיבוד, לכל המאוחר אחרי 30 יום. ״פתיחה ב-GitHub״ פותחת במקום זאת את הטופס, בלי קובץ האבחון. ״העתקה״ משתפת אותו, עם קובץ האבחון. הדוח נשאר כאן עד שתסירו אותו.</string>
+    <string name="crash_relay_anr_note">שירות הדיווחים מקבל קריסות בלבד, לא תקיעות, ולכן על זו מדווחים דרך GitHub.</string>
+    <string name="crash_relay_reported_as">דווח כ-#%1$d</string>
+    <string name="crash_relay_reported_as_desc">פתיחת סוגיה %1$d ב-GitHub</string>
+    <string name="crash_relay_sent">נשלח. המפתח קיבל אותו; הסוגיה שלו ב-GitHub עדיין לא ידועה.</string>
+    <string name="crash_relay_rejected">שירות הדיווחים לא הצליח לקבל את הדוח הזה (%1$s). ״פתיחה ב-GitHub״ עדיין אפשרית.</string>
+    <string name="crash_relay_rate_limited">יותר מדי דוחות כרגע. נסו שוב בעוד דקה, או השתמשו ב״פתיחה ב-GitHub״.</string>
+    <string name="crash_relay_failed">לא ניתן היה לשלוח את הדוח: %1$s. נסו שוב מאוחר יותר, או השתמשו ב״פתיחה ב-GitHub״.</string>
+    <string name="crash_relay_auto_switch">שליחת דוחות קריסה אוטומטית</string>
+    <string name="crash_relay_auto_note">שולח כל קריסה חדשה פעם אחת דרך שירות דיווחי הקריסות של המפתח, בהפעלה הבאה של האפליקציה או של המקלדת, בכל רשת. כבוי כברירת מחדל. הוא שולח את מה ש״דיווח״ שולח. תקיעות (״לא מגיב״) לא נשלחות: הן נשארות בכרטיס בשביל GitHub. הוא פועל גם כש״להציע לדווח על קריסות״ כבוי: אז קריסות נשמרות רק עד שהן נשלחות.</string>
+
+    <!-- עזרה ומשוב (#604) -->
+    <string name="help_feedback_section">משוב</string>
+    <string name="help_feedback_note_github">אלה נפתחים ב-GitHub, שם נמצאים הבאגים והדיונים של הפרויקט. אתם מפרסמים מחשבון ה-GitHub שלכם. דיווח על באג מגיע עם הגרסה, דגם הטלפון וגרסת Android כבר ממולאים, ושום דבר אחר.</string>
+    <string name="help_help_section">עזרה</string>
+    <string name="help_wiki_note">הוויקי, נפתח ממש כאן.</string>
+    <string name="help_all_pages">כל הדפים</string>
+    <string name="help_all_pages_desc">כל דף בוויקי</string>
+    <string name="help_attach_title">לצרף את יומני הניפוי?</string>
+    <string name="help_attach_text">מצב ניפוי באגים פועל, ולכן אפשר לשלוח את היומנים יחד עם הדוח. הטופס של GitHub לא יכול לקבל קובץ מקישור, ולכן ״צירוף יומנים״ פותח במקומו את תפריט השיתוף: בחרו אפליקציה (אימייל, צ׳אט) וכתבו מה השתבש. קובץ ה-zip כולל את יומני הניפוי ואת דוחות הקריסה ששמורים בטלפון, והוא נשלח רק לאפליקציה שתבחרו. פתחו את הטופס כדי לפרסם ב-GitHub בלי היומנים.</string>
+    <string name="help_attach_logs">צירוף יומנים</string>
+    <string name="help_open_form">פתיחת הטופס</string>
+    <string name="help_legal_section">משפטי</string>
+    <string name="help_privacy_desc">מה האפליקציה שומרת, מה היא שולחת ומתי</string>
+    <string name="help_terms">תנאי שימוש</string>
+    <string name="help_terms_desc">התנאים לשימוש ב-Typegrain</string>
+
+    <!-- דף הבית (#604) -->
+    <string name="home_enable_keyboard">הפעלת המקלדת</string>
+    <string name="home_switch_keyboard">החלפת מקלדת</string>
+    <string name="home_try_hint">נסו להקליד כאן</string>
+    <string name="home_settings_section">הגדרות</string>
+    <string name="home_start_over_section">להתחיל מחדש</string>
+    <string name="home_restore_button">שחזור הגדרות ברירת המחדל</string>
+    <string name="home_restore_note">כל ההגדרות יחזרו למצב ההתחלתי. השפות והמילים שלכם יישארו.</string>
+    <string name="home_restore_title">לשחזר את הגדרות ברירת המחדל?</string>
+    <string name="home_restore_message">חוזר לברירת המחדל: ערכת הנושא, הרקע, המקשים, התאורה, הצליל והרטט, הגדרות ההקלדה והתיקון האוטומטי, מצב יד אחת, הכלים בסרגל הכלים, סגנון הבינה המלאכותית, מראה תמונות האמנות, מנוע התרגום והגדרת ה-Wi-Fi.\n\nנשאר כפי שהוא: השפות שלכם (השפה שבה המקלדת נפתחת, בכל אפליקציה ובתרגום), המילים ששמרתם ושנלמדו, היסטוריית הלוח, אימוג׳ים אחרונים, תמונת הרקע שלכם, מודלים וחבילות שפה שהורדו, ובחירות הפרטיות שלכם (למידה מההקלדה, גלישה בסתר, מתג היסטוריית הלוח וזמן השמירה, דוחות קריסה, מצב ניפוי באגים).</string>
+    <string name="home_restored">הגדרות ברירת המחדל שוחזרו.</string>
+
+    <!-- פתיחת קישורים והעתקה (#604) -->
+    <string name="links_no_browser_title">אין דפדפן</string>
+    <string name="links_no_browser_text">אין בטלפון הזה דפדפן שיפתח את הקישור. העתיקו אותו ופתחו אותו במכשיר אחר.</string>
+    <string name="links_copy_link">העתקת הקישור</string>
+    <string name="links_close">סגירה</string>
+    <string name="links_copy_failed">ההעתקה נכשלה</string>
+    <string name="links_copied">הועתק</string>
+
+    <!-- שיתוף היומנים (#604) -->
+    <string name="logs_share_zip_error">לא ניתן היה ליצור את קובץ ה-zip: %1$s</string>
+    <string name="logs_share_debug_off">מצב ניפוי באגים כובה, ולכן שום דבר לא שותף</string>
+    <string name="logs_share_nothing">אין עדיין מה לשתף</string>
+    <string name="logs_share_chooser">שיתוף יומנים</string>
+    <string name="logs_share_no_app">אין בטלפון הזה אפליקציה שיכולה לשתף קובץ</string>
+
+    <!-- קוד פתוח (#604) -->
+    <string name="oss_intro">הקוד של Typegrain עצמה מוגן ברישיון PolyForm Noncommercial License 1.0.0. היא בנויה מהנתונים והספריות שלמטה, ולכל אחד מהם רישיון משלו. הקישו על אחד כדי לפתוח את הדף שלו.</string>
+    <string name="oss_unreadable">לא ניתן היה לקרוא את רשימת היוצרים. ההודעות המלאות נמצאות ב-GitHub.</string>
+    <string name="oss_data_section">נתונים</string>
+    <string name="oss_libraries_section">ספריות</string>
+    <string name="oss_fonts_section">גופני המקשים</string>
+    <string name="oss_notices_section">הודעות מלאות</string>
+    <string name="oss_notices_desc">כל היוצרים וטקסטי הרישיונות, בקוד המקור ב-GitHub</string>
+    <string name="oss_by">מאת %1$s</string>
+    <string name="oss_license">רישיון: %1$s</string>
+    <string name="oss_in_app">באפליקציה: %1$s</string>
+    <string name="oss_license_text">טקסט הרישיון ›</string>
+    <string name="oss_license_text_desc">טקסט הרישיון של %1$s</string>
+    <string name="oss_card_desc">%1$s, מאת %2$s. רישיון: %3$s</string>
+
+    <!-- מסך ההגדרות (#604) -->
+    <string name="activity_model_busy">קובץ מודל כבר מועתק. המתינו שההעתקה תסתיים.</string>
+    <string name="activity_back">חזרה</string>
+    <string name="activity_photo_failed">לא ניתן היה לפתוח את התמונה הזו. נסו תמונה אחרת.</string>
+</resources>

@@ -22,28 +22,28 @@ fun vibrationPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addSoundSection(host)
 
-        addView(ctx.section("Vibration"))
-        addView(ctx.slider("Vibration", KeyboardStyle.HAPTIC_RANGE, style.hapticPct, "%") { host.update(host.style.copy(hapticPct = it)) })
-        addView(ctx.note("0% turns all keyboard vibration off, including the space bar and ticks below. Bigger keys vibrate deeper, like a real switch."))
-        addView(ctx.switch("Vibrate on key release too", style.releaseHaptic) { host.update(host.style.copy(releaseHaptic = it)) })
-        addView(ctx.note("Press the keys below to feel it."))
+        addView(ctx.section(R.string.vibration_title))
+        addView(ctx.slider(R.string.vibration_title, KeyboardStyle.HAPTIC_RANGE, style.hapticPct, "%") { host.update(host.style.copy(hapticPct = it)) })
+        addView(ctx.note(R.string.vibration_note))
+        addView(ctx.switch(R.string.vibration_release, style.releaseHaptic) { host.update(host.style.copy(releaseHaptic = it)) })
+        addView(ctx.note(R.string.vibration_try))
 
-        addView(ctx.section("Space bar"))
-        val spaceSlider = ctx.slider("Space bar vibration", KeyboardStyle.HAPTIC_RANGE, style.spaceHapticPct, "%") {
+        addView(ctx.section(R.string.vibration_space_section))
+        val spaceSlider = ctx.slider(R.string.vibration_space, KeyboardStyle.HAPTIC_RANGE, style.spaceHapticPct, "%") {
             host.update(host.style.copy(spaceHapticPct = it))
         }.apply { visibility = if (style.spaceHapticOwn) View.VISIBLE else View.GONE }
-        addView(ctx.switch("Own strength for the space bar", style.spaceHapticOwn) {
+        addView(ctx.switch(R.string.vibration_space_own, style.spaceHapticOwn) {
             spaceSlider.visibility = if (it) View.VISIBLE else View.GONE
             host.update(host.style.copy(spaceHapticOwn = it))
         })
         addView(spaceSlider)
-        addView(ctx.note("Off: the space bar follows the key vibration above. 0% keeps the space bar silent."))
+        addView(ctx.note(R.string.vibration_space_note))
 
-        addView(ctx.section("Ticks"))
-        addView(ctx.switch("Tick while moving the cursor", style.cursorTicks) { host.update(host.style.copy(cursorTicks = it)) })
-        addView(ctx.note("Hold the space bar and slide to feel a light tick for each character or line the cursor moves."))
-        addView(ctx.switch("Tick while deleting", style.deleteTicks) { host.update(host.style.copy(deleteTicks = it)) })
-        addView(ctx.note("Hold Delete, or slide left on it to select words to delete, or up for sentences. With Shift on, Delete deletes forward."))
+        addView(ctx.section(R.string.vibration_ticks_section))
+        addView(ctx.switch(R.string.vibration_tick_cursor, style.cursorTicks) { host.update(host.style.copy(cursorTicks = it)) })
+        addView(ctx.note(R.string.vibration_tick_cursor_note))
+        addView(ctx.switch(R.string.vibration_tick_delete, style.deleteTicks) { host.update(host.style.copy(deleteTicks = it)) })
+        addView(ctx.note(R.string.vibration_tick_delete_note))
     }
     return PageContent(root)
 }
@@ -52,13 +52,13 @@ fun typingPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val style = host.style
     val root = ctx.column {
-        addView(ctx.section("Typing"))
-        addView(ctx.switch("Capitalize the start of sentences", style.autoCaps) { host.update(host.style.copy(autoCaps = it)) })
+        addView(ctx.section(R.string.typing_section))
+        addView(ctx.switch(R.string.typing_auto_caps, style.autoCaps) { host.update(host.style.copy(autoCaps = it)) })
         addCapitalizeNames(ctx)
-        addView(ctx.switch("Double space types a period", style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
-        addView(ctx.switch("Hold space and slide to move the cursor", style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
+        addView(ctx.switch(R.string.typing_double_space, style.doubleSpacePeriod) { host.update(host.style.copy(doubleSpacePeriod = it)) })
+        addView(ctx.switch(R.string.typing_space_cursor, style.spaceCursor) { host.update(host.style.copy(spaceCursor = it)) })
         addFasterDelete(host)
-        addView(ctx.switch("Enlarged letter while pressing", style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
+        addView(ctx.switch(R.string.typing_key_preview, style.keyPreview) { host.update(host.style.copy(keyPreview = it)) })
         addLongPressByUse(ctx)
         addLongPressTime(host)
         addSpaceKeys(host)
@@ -174,21 +174,18 @@ private fun LinearLayout.addCurrencyKey(ctx: Context) {
 /** Incognito (#36): the same switch as the Incognito tool on the keyboard. */
 private fun LinearLayout.addIncognito(ctx: Context) {
     val prefs = TypingPrefs(ctx)
-    addView(ctx.section("Privacy"))
-    addView(ctx.switch("Incognito", prefs.incognito) { prefs.incognito = it })
-    addView(ctx.note(
-        "While it is on, nothing you type is learned and new copies are not kept in the clipboard history. " +
-            "Also the Incognito tool in the tools panel."
-    ))
+    addView(ctx.section(R.string.typing_privacy_section))
+    addView(ctx.switch(R.string.tool_incognito, prefs.incognito) { prefs.incognito = it })
+    addView(ctx.note(R.string.typing_incognito_note))
 }
 
 /** One-handed mode (#30): off, or the keys docked to the left or right. */
 private fun LinearLayout.addOneHanded(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = OneHandedMode.entries
-    addView(ctx.section("One-handed mode"))
-    addView(ctx.choiceRow(modes.map { it.title }, modes.indexOf(prefs.oneHanded)) { i -> prefs.oneHanded = modes[i] })
-    addView(ctx.note("Narrower keys at one side of the screen, for typing with one thumb. The buttons beside them move the keys to the other side or back to full width. Also in the tools panel."))
+    addView(ctx.section(R.string.typing_one_handed_section))
+    addView(ctx.choiceRow(modes.map { it.label(ctx) }, modes.indexOf(prefs.oneHanded)) { i -> prefs.oneHanded = modes[i] })
+    addView(ctx.note(R.string.typing_one_handed_note))
 }
 
 /**
@@ -199,16 +196,13 @@ private fun LinearLayout.addToolbar(host: SettingsHost) {
     val ctx = host.activity
     val prefs = TypingPrefs(ctx)
     val buttons = SettingsPage.TOOLBAR_BUTTONS
-    addView(ctx.section("Toolbar"))
+    addView(ctx.section(R.string.typing_toolbar_section))
     addView(
         ctx.navRow(buttons.glyph, ctx.getString(buttons.titleRes), toolbarButtonsSummary(ctx)) { host.open(buttons) },
         navRowParams(ctx),
     )
-    addView(ctx.switch("Group the tools", prefs.groupTools) { prefs.groupTools = it })
-    addView(ctx.note(
-        "On: the bar above the keys shows a grid button; tap it to see your tools. While you type, " +
-            "the suggestions and the grid share the bar. Off: your pinned tools are always on the bar."
-    ))
+    addView(ctx.switch(R.string.typing_group_tools, prefs.groupTools) { prefs.groupTools = it })
+    addView(ctx.note(R.string.typing_group_tools_note))
     addView(ctx.switch(ctx.getString(R.string.separate_redo), prefs.separateRedo) { prefs.separateRedo = it })
 }
 
@@ -216,22 +210,18 @@ private fun LinearLayout.addToolbar(host: SettingsHost) {
 private fun LinearLayout.addClipboard(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val keeps = ClipKeep.entries
-    val keepRow = ctx.choiceRow(keeps.map { it.title }, keeps.indexOf(prefs.clipboardKeep)) { i ->
+    val keepRow = ctx.choiceRow(keeps.map { it.label(ctx) }, keeps.indexOf(prefs.clipboardKeep)) { i ->
         prefs.clipboardKeep = keeps[i] // the keyboard reschedules its expiry when it sees this change
         ClipStore.prune(ctx, System.currentTimeMillis(), keeps[i].ms) // copies already past the new time go now
     }.apply { visibility = if (prefs.clipboardHistory) View.VISIBLE else View.GONE }
-    addView(ctx.section("Clipboard"))
-    addView(ctx.switch("Keep a clipboard history", prefs.clipboardHistory) { on ->
+    addView(ctx.section(R.string.tool_clipboard))
+    addView(ctx.switch(R.string.typing_clipboard_history, prefs.clipboardHistory) { on ->
         prefs.clipboardHistory = on
         keepRow.visibility = if (on) View.VISIBLE else View.GONE
         if (!on) ClipStore.forget(ctx) // turning it off erases what was kept, pinned items too
     })
     addView(keepRow)
-    addView(ctx.note(
-        "Copied texts show in the Clipboard tool for the time chosen above; pinned ones stay until you remove them. " +
-            "The history stays on the phone and is left out of backups. Copies marked as sensitive, such as passwords " +
-            "from a password manager, are never kept."
-    ))
+    addView(ctx.note(R.string.typing_clipboard_note))
 }
 
 /** Which language the keyboard opens in (#147): each app's own, the last used, or always one. */
@@ -239,43 +229,43 @@ private fun LinearLayout.addStartLanguage(ctx: Context) {
     val prefs = TypingPrefs(ctx)
     val modes = StartLanguage.entries
     val languages = KeyboardLanguage.all(ctx)
-    val explain = ctx.note(prefs.startLanguage.description)
+    val explain = ctx.note(prefs.startLanguage.description(ctx))
     val fixedIndex = languages.indexOfFirst { it.id == prefs.fixedLanguage }.coerceAtLeast(0)
     val fixedRow = ctx.choiceRow(languages.map { it.nameOrLabel() }, fixedIndex) { i ->
         prefs.fixedLanguage = languages[i].id
     }.apply { visibility = if (prefs.startLanguage == StartLanguage.FIXED) View.VISIBLE else View.GONE }
-    addView(ctx.section("Language"))
-    addView(ctx.choiceRow(modes.map { it.title }, prefs.startLanguage.ordinal) { i ->
+    addView(ctx.section(R.string.typing_language_section))
+    addView(ctx.choiceRow(modes.map { it.label(ctx) }, prefs.startLanguage.ordinal) { i ->
         prefs.startLanguage = modes[i]
-        explain.text = modes[i].description
+        explain.text = modes[i].description(ctx)
         fixedRow.visibility = if (modes[i] == StartLanguage.FIXED) View.VISIBLE else View.GONE
         // "Always one" needs a language from the start: the one shown selected.
         if (modes[i] == StartLanguage.FIXED && prefs.fixedLanguage == null) prefs.fixedLanguage = languages.getOrNull(fixedIndex)?.id
     })
     addView(explain)
     addView(fixedRow)
-    addView(ctx.note("Private fields, such as passwords, are never remembered."))
+    addView(ctx.note(R.string.typing_language_note))
 }
 
 fun autocorrectPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val prefs = TypingPrefs(ctx)
     val strengths = AutocorrectStrength.entries
-    val explain = ctx.note(prefs.autocorrect.description)
+    val explain = ctx.note(prefs.autocorrect.descriptionRes)
     val root = ctx.column {
-        addView(ctx.section("Autocorrect"))
-        addView(ctx.note("When you finish a word with space or punctuation, the keyboard may replace it with the word you most likely meant. Press Delete right after to get back what you typed."))
-        addView(ctx.choiceRow(strengths.map { it.title }, prefs.autocorrect.ordinal) { i ->
+        addView(ctx.section(R.string.typing_autocorrect_section))
+        addView(ctx.note(R.string.typing_autocorrect_note))
+        addView(ctx.choiceRow(strengths.map { it.titleRes }.toIntArray(), prefs.autocorrect.ordinal) { i ->
             prefs.autocorrect = strengths[i]
-            explain.text = strengths[i].description
+            explain.setText(strengths[i].descriptionRes)
         })
         addView(explain)
 
-        addView(ctx.section("Suggestions"))
-        addView(ctx.switch("Personal suggestions", prefs.personalSuggestions) { prefs.personalSuggestions = it })
-        addView(ctx.note("Use what was learned from your typing: the words and phrases you use most and the typos you usually make. Off: only the dictionary and your saved words count."))
-        addView(ctx.switch("Emoji suggestions", prefs.emojiSuggestions) { prefs.emojiSuggestions = it })
-        addView(ctx.note("Shows an emoji for the word you type, at the right of the suggestions. Tap it before the space to put it in place of the word, or after the space to add it after the word."))
+        addView(ctx.section(R.string.typing_suggestions_section))
+        addView(ctx.switch(R.string.typing_personal, prefs.personalSuggestions) { prefs.personalSuggestions = it })
+        addView(ctx.note(R.string.typing_personal_note))
+        addView(ctx.switch(R.string.typing_emoji, prefs.emojiSuggestions) { prefs.emojiSuggestions = it })
+        addView(ctx.note(R.string.typing_emoji_note))
         // One switch for both ways (#288): the two offers come from one table.
         addView(ctx.switch(ctx.getString(R.string.emoticons_switch), prefs.emoticons) { prefs.emoticons = it })
         addView(ctx.note(ctx.getString(R.string.emoticons_switch_note)))

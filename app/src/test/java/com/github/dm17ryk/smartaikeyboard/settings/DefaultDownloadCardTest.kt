@@ -48,22 +48,22 @@ class DefaultDownloadCardTest {
         listOf(ModelStore.State.Downloading(1, 10), ModelStore.State.Checking).forEach { state ->
             val shown = texts(card(state))
             assertFalse(state.toString(), shown.any { it.startsWith("button:") })
-            assertTrue(state.toString(), shown.contains(defaultDownloadNote(state)))
+            assertTrue(state.toString(), shown.contains(defaultDownloadNote(ctx, state)))
         }
     }
 
     @Test
     fun `the note says where the default's download stands`() {
-        assertEquals("Downloading now. Its progress, and Cancel, are on the Downloads page.", defaultDownloadNote(ModelStore.State.Downloading(1, 10)))
-        assertEquals("Downloaded. Checking the file before it is used…", defaultDownloadNote(ModelStore.State.Checking))
-        assertNull(defaultDownloadNote(ModelStore.State.Missing))
-        assertNull(defaultDownloadNote(ModelStore.State.Ready))
+        assertEquals("Downloading now. Its progress, and Cancel, are on the Downloads page.", defaultDownloadNote(ctx, ModelStore.State.Downloading(1, 10)))
+        assertEquals("Downloaded. Checking the file before it is used…", defaultDownloadNote(ctx, ModelStore.State.Checking))
+        assertNull(defaultDownloadNote(ctx, ModelStore.State.Missing))
+        assertNull(defaultDownloadNote(ctx, ModelStore.State.Ready))
     }
 
     @Test
     fun `the mobile data switch says the default's running download keeps its choice`() {
-        val idle = mobileDataNote(defaultDownloading = false)
-        val running = mobileDataNote(defaultDownloading = true)
+        val idle = mobileDataNote(ctx, defaultDownloading = false)
+        val running = mobileDataNote(ctx, defaultDownloading = true)
         assertTrue(idle, idle.contains("when its download starts"))
         assertTrue(running, running.contains("cancel it on this page and download it again"))
     }
