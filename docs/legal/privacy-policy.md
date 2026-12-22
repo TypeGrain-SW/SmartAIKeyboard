@@ -3,7 +3,7 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.7 (draft) · 13 December 2026**
+**Version 0.8 (draft) · 19 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -106,7 +106,7 @@ The report holds what went wrong in the app's code, the app version, and your ph
 
 So that you can report a crash without a GitHub account, the app can send it to our **crash relay**, a small service we run on Cloudflare. The relay files the crash as an issue on the project's GitHub page for you.
 
-- **When:** only after you agree. The first time you tap **Report** on the crash card, the app shows what a report holds and what it never holds, and sends nothing until you tap **Send**. After that, **Report** sends at once. **Send crash reports automatically** in Settings > Help & feedback is **off** by default; turning it on asks the same question first. With it on, each new crash is sent once, the next time the app or the keyboard starts, on any network. It works even with **Offer to report crashes** off: crashes are then kept on the phone only until they are sent. The app never sends from a process that is crashing. Freezes ("not responding") are never sent to the relay: they stay on the card for GitHub's form.
+- **When:** only after you agree. The first time you tap **Report** on the crash card, the app shows what a report holds and what it never holds, and sends nothing until you tap **Send**. After that, **Report** sends at once. **Send crash reports automatically** in Settings > Help & feedback is **off** by default; it can be turned on only after the [age check](#age-check), and turning it on asks the same question first. With it on, each new crash is sent once, the next time the app or the keyboard starts, on any network. It works even with **Offer to report crashes** off: crashes are then kept on the phone only until they are sent. The app never sends from a process that is crashing. Freezes ("not responding") are never sent to the relay: they stay on the card for GitHub's form.
 - **What is sent:** the kind of crash (in the app's code or in the on-device AI engine), when it happened, the app version, your phone's maker, model and Android version, which part of the app stopped, and the stack: class and method names and line numbers, never error messages. With it goes the dump described in the table above (memory, temperature, how long the app ran, the keyboard language, the last tool used, whether Debug mode and incognito were on). Only if Debug mode was on in a test build does the dump also hold the last debug events and the app's own log lines, and only with every word taken out first: an event keeps its name, its time, numbers, yes/no values and short names chosen by the app (such as the keyboard language), and a pressed key is kept only as its kind (letter, digit, space, delete, Shift, Enter or symbol), never as the key itself. Log lines are kept only when the app's own code wrote them, and of an error only its class and code lines, never its message. While Debug mode is on, the report also carries its random install id. Outside Debug mode, no identifier goes with the report.
 - **What is never sent:** what you type, in any mode: no words, no letters you pressed, no text of a field. Nor your contacts, accounts or files.
 - **What happens to it:**
@@ -169,6 +169,18 @@ At no level is anything logged from password, e-mail, web address or private (in
 
 **Your controls.** Turning a level off stops it and deletes the logs not sent yet; turning the stats off also turns the corrected words off. When the explanation of what corrected words sends changes, the app asks you again, once, on Help & feedback: until you tap **Keep it on**, no words are sent; **Turn it off** turns it off and deletes its logs not sent yet. Logs already sent are deleted by the relay 30 days after they arrived. To have them deleted sooner, ask the developer through the contact channel below, quoting the install id.
 
+## Age check
+
+`[DECISION: lawyer review of the age (16 everywhere), the wording, and whether automatic crash reports with no identifier need consent at all (issue #451).]`
+
+The switches that send data by themselves (**Send crash reports automatically**, **Anonymous typing stats**, **Also send corrected words**, and Debug mode in test builds) can be turned on only by people **16 or older**. 16 is the highest age at which the EU lets a person consent alone; we use it everywhere, with no rules per country. Typing, and everything else in the app, works the same at any age.
+
+- **When it asks:** once, before the first of these switches is turned on: a short question, "I am 16 or older" or "I am younger". No birth date is asked. Until you answer, the switches are disabled, with a note above them in Settings > Help & feedback and a button to answer. The first-run step for typing logs asks it too, when you tap **Turn on**.
+- **"I am younger":** the switches stay disabled, and any that were on are turned off, as their own switch would: logs not sent yet are deleted. You can change your answer any time in the same place.
+- **Switches already on before this check:** they stay as they were until you answer; Settings > Help & feedback asks the question the next time it opens. "I am younger" then turns them off.
+- **Google Play:** where Google Play tells apps that a user is under 16 (some laws require it), the switches are turned off and stay off, whatever was answered. `[RELEASE CONDITION: the app does not read Google Play's age signals yet (issue #451); keep this item only once it does, in the Play build.]`
+- **Your answer** is kept on your phone only, with the switches' consents: it is **never sent** and never written to a log. Like those consents, it is not in Android backup or in a backup file; moving to the new app on the same phone carries it along with the switches.
+
 ## What we do not do
 
 - We do not collect what you type, and we do not send it anywhere, unless you turn on **Also send corrected words** or Debug mode (see [Typing logs](#typing-logs)).
@@ -208,7 +220,7 @@ The background photo comes through Android's photo picker, which gives the app o
 
 ## Children
 
-Typegrain is a general keyboard. It is not made for children, and we do not knowingly collect any data from anyone, children included. The keyboard sends nothing about what is typed, so this does not change when a child uses it. The ML Kit technical data in section 2 is the same for every user.
+Typegrain is a general keyboard. It is not made for children, and we do not knowingly collect any data from anyone, children included. The keyboard sends nothing about what is typed, so this does not change when a child uses it. The switches that send crash reports and typing logs by themselves can be turned on only by someone who says they are 16 or older ([Age check](#age-check)). The ML Kit technical data in section 2 is the same for every user.
 
 ## Your choices and rights
 

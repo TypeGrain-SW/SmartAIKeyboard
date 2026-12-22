@@ -36,8 +36,14 @@ internal object Skins613 {
         CapEffect.Gloss(alpha = 0.55f, share = 0.5f, insetDp = 2f, roles = ENTER),
         inner,
         rim,
-        CapEffect.Halo(0x8C3CE68C.toInt(), spreadDp = 4f, roles = ENTER, under = true),
+        ENTER_GLOW,
     )
+
+    /** The green Enter's light, strong and wide as the mockups': it shows past the rim, on the deck round the key. */
+    private val ENTER_GLOW = CapEffect.Halo(0xD23CF096.toInt(), spreadDp = 7f, roles = ENTER, under = true)
+
+    /** The mockups' framed Enter: a dark green line in the glass, well inside the metal rim. */
+    private val GREEN_FRAME_LINE = CapEffect.InnerLine(GREEN_EDGE, insetDp = 3.5f, widthDp = 0.75f, roles = ENTER)
 
     private val GREEN_EDGE_RIM = CapEffect.Rim(GREEN_EDGE, GREEN_EDGE, GREEN_EDGE, widthDp = 0.75f, roles = ENTER)
     private val GREEN_LIGHT_LINE = CapEffect.InnerLine(0x6EEBFFF1, insetDp = 1.3f, widthDp = 0.5f, roles = ENTER)
@@ -75,7 +81,7 @@ internal object Skins613 {
         shape = KeyShape.FLAT,
         corner = 0.185f,
         effects = KeyEffects(
-            caps = greenGlass(ROSE_GOLD.copy(roles = ENTER), CapEffect.InnerLine(GREEN_EDGE, insetDp = 1f, widthDp = 0.75f, roles = ENTER)) +
+            caps = greenGlass(ROSE_GOLD.copy(roles = ENTER), GREEN_FRAME_LINE) +
                 listOf(
                     // Pressed powder: a shell's ridges fanning up from the bottom, a shimmer, a soft top light.
                     ShellFan(0x28FFFFFF, 0x0A501E1E, roles = LETTERS),
@@ -169,7 +175,7 @@ internal object Skins613 {
                 // A drop of caramel on the Enter's lower left.
                 Drops(x = 0.18f, y = 0.6f, minDp = 5f, maxDp = 5f, body = 0xF0C8862A.toInt(), rim = 0x8C643200.toInt(),
                     shadow = 0x6E281400, light = 0xF0FFF4D2.toInt(), roles = ENTER),
-            ) + greenGlass(GOLD_RIM.copy(widthDp = 2.2f, roles = ENTER), GREEN_LIGHT_LINE) + listOf(
+            ) + greenGlass(GOLD_RIM.copy(widthDp = 2.2f, roles = ENTER), GREEN_FRAME_LINE) + listOf(
                 // Glossy pearls, lit from the top left, a faint rainbow round the edge and warm light below.
                 Dome(0xFFFCF2E2.toInt(), 0xFFD6C2A6.toInt(), x = 0.36f, y = 0.26f, radius = 0.9f, power = 1.1f, roles = MODS),
                 Dome(0xFFFFFEFA.toInt(), 0xFFE0D4C6.toInt(), x = 0.36f, y = 0.26f, radius = 0.9f, power = 1.1f, roles = NOT_ENTER),
@@ -223,7 +229,7 @@ internal object Skins613 {
             caps = listOf(
                 // Faceted glass blocks of golden liquid; the Enter's is green, glowing onto the deck.
                 GREEN_GLASS,
-                CapEffect.Halo(0x963CE68C.toInt(), spreadDp = 4f, roles = ENTER, under = true),
+                ENTER_GLOW,
                 AMBER_GLASS,
             ),
         ),
