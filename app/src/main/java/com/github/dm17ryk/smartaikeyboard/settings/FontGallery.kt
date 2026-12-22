@@ -32,7 +32,11 @@ import java.util.concurrent.Executors
  * there. Its card shows a preview fetched without a tap (see [FontPreviews], #324). Without Google
  * Play services such fonts are not shown.
  */
-internal class FontGallery(private val host: SettingsHost) {
+internal class FontGallery(
+    private val host: SettingsHost,
+    /** Told when a download started here ends, so the skins' cards in that font draw it (#622). */
+    private val onFontArrived: () -> Unit = {},
+) {
     private val ctx = host.activity
     private val provider = FontDownloads.providerPresent(ctx)
     private val grid = ctx.column()
@@ -292,6 +296,7 @@ internal class FontGallery(private val host: SettingsHost) {
         }
         draw(host.style, marks = true)
         showWeights(host.style)
+        onFontArrived()
     }
 
     private companion object {

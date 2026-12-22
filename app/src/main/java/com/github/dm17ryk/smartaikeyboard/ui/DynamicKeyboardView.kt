@@ -70,6 +70,12 @@ import kotlin.math.roundToInt
 
 class DynamicKeyboardView(
     private val context: Context,
+    /**
+     * A skin's deck not drawn before is rendered off the main thread, its colors standing in meanwhile: only
+     * for the settings preview (#622), where a pick shows at once. The keyboard itself leaves it off and draws
+     * the deck whole from the first frame. Set once, when the view is made.
+     */
+    val decksInBackground: Boolean = false,
     private val onKey: (KeyEvent) -> Unit
 ) {
     // ВАЖНО: существующий порядок НЕ меняю, новые ключи ДОБАВЛЕНЫ В КОНЕЦ
@@ -349,7 +355,7 @@ class DynamicKeyboardView(
         when {
             style.backdrop != Backdrop.NONE -> container.background =
                 BackdropDrawable(context, style, BackdropDrawable.KEYBOARD_SIDE).withBed(halos, container, density, style.cornerRatio)
-            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
+            style.case == KeyboardCase.NONE -> style.deck?.let { container.background = DeckDrawable(it, density, decksInBackground).withBed(bedUnder(it, style.effects), container, density, style.cornerRatio) }
                 ?: halos?.let { container.background = ColorDrawable(style.theme.deck).withBed(it, container, density, style.cornerRatio) }
                 ?: container.setBackgroundColor(style.theme.deck)
             else -> container.background =
@@ -1070,8 +1076,12 @@ class DynamicKeyboardView(
             val size = if (cornerIcon != null) (dp(CORNER_ICON_DP) * legendScale).roundToInt() else ViewGroup.LayoutParams.WRAP_CONTENT
             cell.addView(view, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.TOP or Gravity.END })
             // Where it ends up (in the corner, or top centre on round keys) sets how much of each wash reaches it.
+            // A gem skin's stone sets a plate under it there, its sparkle clear of it (#611).
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
-                if (cell.width > 0) cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                if (cell.width > 0) {
+                    cap.washShares(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), hintShare)
+                    cap.hintAt(cell.width, cell.height, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat())
+                }
             }
         }
         // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of

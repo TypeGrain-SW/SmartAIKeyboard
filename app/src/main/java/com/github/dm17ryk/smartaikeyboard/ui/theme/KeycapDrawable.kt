@@ -179,6 +179,20 @@ class KeycapDrawable(
         invalidateSelf()
     }
 
+    /**
+     * Where the key's corner hint lies on this key at rest, [w] x [h] px, as the key's view lays it out (#611):
+     * a gem skin sets a plate under it and its sparkle clear of it. The plate is placed on the face, so it
+     * sinks with the face as the hint does. Nothing to do on the other keys.
+     */
+    fun hintAt(w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float) {
+        val painter = skinCap?.takeIf { it.takesHint } ?: return // no gems: nothing to place, so no face to find
+        restingFaceIn(w, h, hintFace)
+        val f = hintFace
+        if (painter.hintAt(left - f.left, top - f.top, right - f.left, bottom - f.top)) invalidateSelf()
+    }
+
+    private val hintFace = RectF()
+
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
     /** Light under the key (see [KeyLights]): ARGB whose alpha is the intensity; 0 is dark. */
