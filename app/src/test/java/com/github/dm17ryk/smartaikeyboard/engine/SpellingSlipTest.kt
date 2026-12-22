@@ -170,7 +170,72 @@ class SpellingSlipTest {
         for ((typed, meant) in listOf("обявление" to "объявление", "обяснить" to "объяснить", "сезд" to "съезд", "отезд" to "отъезд")) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
             assertEquals(typed, meant, ru.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+            // The keys' search takes the cheap letter left out: the word costs it, not a press missed.
+            val cost = ru.correct(typed).suggestions.first { it.text == meant }.cost
+            val before = ruKeysOnly.correct(typed).suggestions.first { it.text == meant }.cost
+            assertEquals(typed, TestData.spellingSlips("ru").leftOutCost('ъ')!!, cost, 1e-9)
+            assertTrue("$typed: $cost against $before", cost < before)
         }
+        // By the keys alone "изян" was kept, or lost to "из ян", after a word and at a sentence start.
+        for (previous in listOf(BigramModel.START, "на")) {
+            assertEquals("изян after $previous", "изъян", ru.correct("изян", previous).autoCorrection?.lowercase())
+            assertTrue("изян after $previous", ruKeysOnly.correct("изян", previous).autoCorrection?.lowercase() != "изъян")
+        }
+        // "подезд" stays as typed, with "подъезд" first on the strip; by the keys alone it was "поезд".
+        val r = ru.correct("подезд")
+        assertNull(r.autoCorrection)
+        assertEquals(r.suggestions.toString(), "подъезд", r.suggestions.first().text)
+        assertEquals("поезд", ruKeysOnly.correct("подезд").autoCorrection)
+    }
+
+    /** The cheap slips of the keys' search, where they meet other slips, letter cases and short words (#705). */
+    @Test
+    fun `ь for ъ with other slips, in capitals and with both signs (#705)`() {
+        // Two slips in one word: ь for ъ and a key missed or a neighbour hit.
+        assertEquals("съедобный", ru.correct("сьедобнй").autoCorrection)
+        assertEquals("подъезд", ru.correct("подьехд").autoCorrection)
+        // Both signs in one word.
+        assertEquals("съешь", ru.correct("сьешь").autoCorrection)
+        assertEquals("объясниться", ru.correct("обьясниться").autoCorrection)
+        // ъ typed for ь (a long press on purpose) is the spelling channel's, at its own cost.
+        for (previous in listOf(null, BigramModel.START, "на")) {
+            assertEquals("пъеса after $previous", "пьеса", ru.correct("пъеса", previous).autoCorrection?.lowercase())
+        }
+        // All in capitals: offered first, in capitals, never put in (as any word in capitals).
+        for ((typed, meant) in listOf("СЬЕЛ" to "СЪЕЛ", "ПОДЬЕЗД" to "ПОДЪЕЗД")) {
+            for (previous in listOf(null, BigramModel.START)) {
+                val r = ru.correct(typed, previous)
+                assertNull("$typed after $previous", r.autoCorrection)
+                assertEquals("$typed after $previous", meant, r.suggestions.first().text)
+            }
+        }
+        // A short word: two letters are read as by the keys alone.
+        for (w in listOf("ьа", "сь", "ъ", "ь")) {
+            for (previous in listOf(null, BigramModel.START, "на")) {
+                assertEquals("$w after $previous", ruKeysOnly.correct(w, previous).autoCorrection, ru.correct(w, previous).autoCorrection)
+            }
+        }
+    }
+
+    /**
+     * An unknown word with "ь" before a vowel that is no "ъ" word stays as the keys alone left it
+     * (#705): slang ("сорьян", "ньюсы"), a rare form, the river "Обь" ("объ", junk of the word list,
+     * is dropped from it, so "обь" has no cheap target).
+     */
+    @Test
+    fun `an unknown word with ь that is no ъ word stays as before (#705)`() {
+        for (w in listOf("обь", "Обь", "сорьян", "ньюсы", "ньюфаг", "пьянющий", "компьюторный")) {
+            assertTrue(w, !ru.isKnown(w))
+            for (previous in listOf(null, BigramModel.START, "на")) {
+                val r = ru.correct(w, previous)
+                assertEquals("$w after $previous", ruKeysOnly.correct(w, previous).autoCorrection, r.autoCorrection)
+                assertTrue("$w after $previous: ${r.autoCorrection}", r.autoCorrection?.contains('ъ', ignoreCase = true) != true)
+            }
+        }
+        for (w in listOf("сорьян", "ньюсы", "ньюфаг", "пьянющий")) assertNull(w, ru.correct(w, "на").autoCorrection)
+        assertNull(ru.correct("Обь", "на").autoCorrection)
+        for (junk in listOf("объ", "дкъ", "лнъ", "реаъ", "онмърмн")) assertTrue(junk, !ru.isKnown(junk))
+        assertTrue("the letter alone stays", ru.isKnown("ъ"))
     }
 
     /** A dictionary word is searched by the keys alone: "сел" never nears "съел", "пьеса" stays. */

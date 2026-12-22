@@ -2268,11 +2268,17 @@ class Corrector(
      * [Config.nearExactCost], none of its letters another form of the typed one ([isOtherFormOfLetter]).
      * Such a cost comes from the touches ([Typing.touchCost]) or the user's own habits, which point
      * to the word. Another form of a letter costs as little (е for ё, a Hebrew final form) but says
-     * nothing of the touches: with it the Hebrew context eval put in one more wrong word.
+     * nothing of the touches: with it the Hebrew context eval put in one more wrong word. So does a
+     * spelling slip ([SpellingSlips], "ь" for "ъ" at 0.3, #705): it is a slip of spelling, not a
+     * reading of the touches.
      */
     private fun isNearExact(typed: String, s: Suggestion): Boolean =
         s.kind == Kind.CORRECTION && slipsOf(s) < config.nearExactCost && s.text.length == typed.length &&
-            typed.indices.none { i -> isOtherFormOfLetter(s.text[i].lowercaseChar(), typed[i].lowercaseChar()) }
+            typed.indices.none { i ->
+                val meant = s.text[i].lowercaseChar()
+                val typedCh = typed[i].lowercaseChar()
+                isOtherFormOfLetter(meant, typedCh) || (meant != typedCh && spellingSlips.cost(meant, typedCh) != null)
+            }
 
     /**
      * How far [top] must lead [other] for [other] not to be a close reading of [typed] that needing
@@ -3235,10 +3241,22 @@ class Corrector(
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
         }
 
+        /**
+         * [SpellingSlips.leftOutCost] of the [slips] by char code, infinite for a letter they never
+         * leave out; null without any. [miss] runs on every node of the trie search: a table, not a map.
+         */
+        private val leftOutByCode: DoubleArray? = slips?.takeUnless { it.leftOutLetters.isEmpty() }?.let { s ->
+            DoubleArray(TABLE_CHARS) { Double.POSITIVE_INFINITY }.also { table ->
+                for (c in s.leftOutLetters) if (c.code < TABLE_CHARS) table[c.code] = s.leftOutCost(c)!!
+            }
+        }
+
         /** Cost of [intended] never typed: [missCost], or less when leaving it out is one of the [slips] (#705). */
         fun miss(intended: Char, previousIntended: Char?): Double {
             val usual = missCost(intended, previousIntended)
-            val bySound = slips?.leftOutCost(intended) ?: return usual
+            val table = leftOutByCode ?: return usual
+            val code = intended.code
+            val bySound = if (code < TABLE_CHARS) table[code] else slips?.leftOutCost(intended) ?: return usual
             return minOf(usual, bySound)
         }
 

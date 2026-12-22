@@ -50,6 +50,9 @@ class SpellingSlips(
     /** The cost of [meant] left out, or null when leaving it out is no spelling slip here. */
     fun leftOutCost(meant: Char): Double? = leftOut[meant]
 
+    /** The letters with a [leftOutCost]. */
+    val leftOutLetters: Set<Char> get() = leftOut.keys
+
     /** The letters [typed] may have been written for, each with its cost; empty for none. */
     fun meantFor(typed: Char): List<Pair<Char, Double>> = byTyped[typed].orEmpty()
 
