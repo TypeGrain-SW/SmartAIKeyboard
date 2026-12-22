@@ -5,6 +5,8 @@ import android.view.View
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
+import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Edit
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Pick
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Scope
@@ -58,6 +60,8 @@ class StylePanelController(
          * kept only then.
          */
         val remembers: Boolean
+        /** Opens the report of a bad AI result (#676). */
+        fun report(result: AiResult)
     }
 
     private class Applied(val edit: Edit, val original: String, val scopeBefore: Scope)
@@ -108,6 +112,7 @@ class StylePanelController(
         v.onOwnField = { startOwnTyping() }
         v.onRecent = { i -> recent.getOrNull(i)?.let { runRecent(it) } }
         v.onForgetRecent = { i -> recent.getOrNull(i)?.let { forgetRecent(it) } }
+        v.onReport = { report() }
         v.feedback = { host.feedback(it) }
     }
 
@@ -210,6 +215,8 @@ class StylePanelController(
     private var answerUsed = false
     /** What made the answer on screen, for its `llm_result`: a style's name, or [OWN] for an own instruction. */
     private var answerStyle = ""
+    /** The run that made the answer, for a report of it (#676). */
+    private var answerRun: AiRun? = null
 
     /**
      * Debug mode only (#327): what the user did with an answer (insert, add, regenerate, undo, close),
@@ -433,7 +440,9 @@ class StylePanelController(
         model = runner.model
         answerUsed = false
         val previousStyle = answerStyle
+        val previousRun = answerRun
         answerStyle = if (ownInstruction != null) OWN else chosen.name
+        answerRun = AiRun(StylePanelLogic.reportName(chosen.takeIf { ownInstruction == null }, into), mayRemember)
         answer = ""
         forgottenDuringRun = emptyList()
         running = true
@@ -458,6 +467,7 @@ class StylePanelController(
              */
             override fun onDone(stats: NativeLlm.Stats?, slowed: Boolean, cutOff: Boolean) {
                 running = false
+                answerRun?.check(host.remembers)
                 // A chip deleted while this ran stays deleted.
                 val forgotten = forgottenDuringRun.any { ownInstruction != null && RecentInstructions.same(it, ownInstruction) }
                 if (ownInstruction != null && mayRemember && host.remembers && !forgotten) rememberInstruction(ownInstruction)
@@ -498,6 +508,7 @@ class StylePanelController(
             answer = previous
             model = previousModel
             answerStyle = previousStyle
+            answerRun = previousRun
             if (previous.isEmpty()) view.showAnswer(text, hint = true) else view.showAnswer(model.format.clean(previous))
             view.showStatus(ThermalPolicy.HOT_MESSAGE)
             refresh()
@@ -570,12 +581,23 @@ class StylePanelController(
         return true
     }
 
-    private fun refresh() = view.setActions(
-        running = running,
-        actionLabel = actionLabel(),
-        canApply = scope != null && model.format.clean(answer).isNotBlank(),
-        canUndo = applied != null,
-    )
+    private fun refresh() {
+        val hasAnswer = model.format.clean(answer).isNotBlank()
+        view.setActions(
+            running = running,
+            actionLabel = actionLabel(),
+            canApply = scope != null && hasAnswer,
+            canUndo = applied != null,
+        )
+        view.setReportable(hasAnswer && !running)
+    }
+
+    /** Report this result (#676): the answer on screen, its text only where it may be offered. */
+    private fun report() {
+        val text = model.format.clean(answer)
+        if (running || text.isBlank()) return
+        answerRun?.let { host.report(it.result(text, host.remembers)) }
+    }
 
     private fun actionLabel() =
         if (own) context.getString(R.string.style_own_action) else style.action(translating = promptTarget(scope?.text) != null)
