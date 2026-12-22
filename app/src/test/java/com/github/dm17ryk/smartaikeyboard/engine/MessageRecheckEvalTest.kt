@@ -42,6 +42,8 @@ class MessageRecheckEvalTest {
         var changes = 0; var messagesChanged = 0; var locked = 0
         var offers = 0; var offersRight = 0; var offersWrong = 0
         var rare = 0; var rareFirst = 0; var rareFinal = 0
+        /** Rare words the first pass left as typed and the re-check changed, as notes (#672). */
+        val rareRechecked = ArrayList<String>()
         val fixedExamples = ArrayList<String>(); val brokenExamples = ArrayList<String>(); val offerExamples = ArrayList<String>()
         val fixed get() = fixedMissed + fixedOwn
         val broken get() = brokenTyped + brokenFix
@@ -90,6 +92,10 @@ class MessageRecheckEvalTest {
             if (t.fixed <= t.broken) failures += "${lang.code}: fixed ${t.fixed}, broke ${t.broken}"
             if (user.fixed <= user.broken) failures += "${lang.code} with the user: fixed ${user.fixed}, broke ${user.broken}"
             if (rare.rareFinal > rare.rareFirst) failures += "${lang.code}: the re-check changed rare words typed right"
+            // One way too (#672): the totals above miss a re-check that changes some rare words and puts back others.
+            if (rare.rareRechecked.isNotEmpty()) {
+                failures += "${lang.code}: the re-check changed ${rare.rareRechecked.size} rare words the first pass left as typed: ${rare.rareRechecked}"
+            }
         }
         runCatching { File(TestData.moduleDir, "build/recheck495-report.txt").writeText(out.toString(), Charsets.UTF_8) }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
@@ -177,6 +183,7 @@ class MessageRecheckEvalTest {
                 t.rare++
                 if (e.firstPass != p.intended) t.rareFirst++
                 if (e.current != p.intended) t.rareFinal++
+                if (e.firstPass == p.intended && e.current != p.intended) t.rareRechecked += note()
             }
         }
     }
