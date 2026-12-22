@@ -214,16 +214,29 @@ class KeycapDrawable(
     /**
      * Where the key's corner hint lies on this key at rest, [w] x [h] px, as the key's view lays it out (#611):
      * a gem skin sets a plate under it and its sparkle clear of it. The plate is placed on the face, so it
-     * sinks with the face as the hint does. Nothing to do on the other keys.
+     * sinks with the face as the hint does. On a mechanical key the hint lies on the smaller top, but the stone is
+     * laid out on the flat key's face and scaled onto it (#623, [drawScaledSkinFace]): the hint's place is told
+     * where that scaling comes from. Nothing to do on the other keys.
      */
     fun hintAt(w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float) {
         val painter = skinCap?.takeIf { it.takesHint } ?: return // no gems: nothing to place, so no face to find
         restingFaceIn(w, h, hintFace)
         val f = hintFace
-        if (painter.hintAt(left - f.left, top - f.top, right - f.left, bottom - f.top)) invalidateSelf()
+        var sx = 1f
+        var sy = 1f
+        if (mechanical && !f.isEmpty) {
+            val saved = android.graphics.Rect(bounds)
+            bounds.set(0, 0, w, h)
+            flatFaceAtRest(hintFlatFace)
+            bounds.set(saved)
+            sx = hintFlatFace.width() / f.width()
+            sy = hintFlatFace.height() / f.height()
+        }
+        if (painter.hintAt((left - f.left) * sx, (top - f.top) * sy, (right - f.left) * sx, (bottom - f.top) * sy)) invalidateSelf()
     }
 
     private val hintFace = RectF()
+    private val hintFlatFace = RectF()
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -783,6 +796,10 @@ class KeycapDrawable(
         topFace.set(face)
         toTop.setRectToRect(skinFace, topFace, Matrix.ScaleToFit.FILL)
         face.set(skinFace)
+        // The key's view reports its label on the top it is drawn on: here it is told on the face laid out for it (#598).
+        val sx = skinFace.width() / topFace.width()
+        skinCap?.scaleLabel(sx, skinFace.height() / topFace.height())
+        decor?.labelHalf = legendHalfWidth * sx
         canvas.save()
         canvas.concat(toTop)
         drawCapPicture(canvas, p, plainLip, legendsOn = topFace)
@@ -1115,7 +1132,9 @@ class KeycapDrawable(
         try {
             val out = RectF()
             restingFace(out, keepToCurve = false)
-            val top = d.barTop(out.height()) ?: return null
+            // A mechanical key's bar is laid out on the flat key's face and scaled onto the top with it (#623).
+            val laid = if (mechanical && skinCap != null) RectF().also(::flatFaceAtRest).height() else out.height()
+            val top = (d.barTop(laid) ?: return null) * out.height() / laid
             return (out.top + top - out.centerY()) to out.height() / 2f
         } finally {
             b.set(saved)

@@ -340,6 +340,16 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
     val legendInk = RectF()
 
+    private var labelX = 1f
+    private var labelY = 1f
+    private val inkOnFace = RectF()
+
+    /** How much larger the face is laid out than the top the label is reported on, across and down (#623); 1 on a flat key. */
+    fun scaleLabel(x: Float, y: Float) {
+        labelX = x
+        labelY = y
+    }
+
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
     private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
         val s = spot ?: return
@@ -352,10 +362,11 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             var cx = 0f
             var cy = 0f
             // A pixel past the label's ends, times its reach.
-            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * labelX * s.labelReach)
             // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
             // it moves to their middle and grows to them.
-            val ink = legendInk
+            val ink = inkOnFace
+            ink.set(legendInk.left * labelX, legendInk.top * labelY, legendInk.right * labelX, legendInk.bottom * labelY)
             if (s.legendReach > 0f && !ink.isEmpty) {
                 val needW = (ink.width() / 2f + density) * s.legendReach
                 val needH = (ink.height() / 2f + density) * s.legendReach

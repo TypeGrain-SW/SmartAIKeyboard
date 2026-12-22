@@ -27,7 +27,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GemCut
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
@@ -187,6 +189,79 @@ class SkinOwnKeysTest {
             val on = letterLabel(block.copy(glowLegends = true))
             assertEquals("$id: the glow the plain letters have", letterLabel(plain.withSkin(skin).copy(glowLegends = true)).shadowColor, on.shadowColor)
         }
+    }
+
+    @Test
+    fun `a skin's shade and marks follow the label on a mechanical top as on the flat key`() {
+        // The key's view reports its label where it is drawn (#598): on a mechanical key, on the smaller top. The
+        // skin's face is laid out as the flat key's and scaled onto that top (#623), so the same label, scaled as the
+        // face is, must give the same picture. Compared with how much the label changes the picture at all.
+        fun check(what: String, skin: Skin, role: KeyRole, w: Int, label: (KeycapDrawable, Float, Float) -> Unit) {
+            val h = KEY_H
+            val style = plain.withSkin(skin)
+            val palette = skin.theme.paletteFor(role, skin.theme.letter)
+            fun cap(mechanical: Boolean) = style.copy(mechanical = mechanical).keycap(palette, density, role, SEED)
+            val flatFace = RectF().also { cap(false).holdPressed(0f, w, h, it) }
+            val top = RectF().also { cap(true).holdPressed(0f, w, h, it) }
+            val x = top.width() / flatFace.width()
+            val y = top.height() / flatFace.height()
+            val card = CARDS.first().second
+            fun flat(set: Boolean) = drawFace(cap(false).also { if (set) label(it, 1f, 1f) }, w, h, flatFace, card, onto = top)
+            fun mech(set: Boolean) = drawFace(cap(true).also { if (set) label(it, x, y) }, w, h, top, card)
+            val effect = difference(flat(true), flat(false), top)
+            val asIs = difference(flat(false), mech(false), top)
+            val off = difference(flat(true), mech(true), top)
+            assertTrue("$what: the label changes the picture", effect > 0)
+            assertTrue("$what: $off off (without a label $asIs), the label's own change $effect", off < asIs + effect * FOLLOW_SHARE)
+        }
+        // A large key's letter, lower and larger than the shade as sized; the space bar's longer name between its marks.
+        for (id in listOf("bubble_soap", "sweet_candy")) {
+            check("$id's shade", Skins.byId(id)!!, KeyRole.LETTER, KEY_W) { cap, x, y -> cap.setLegendInk(-30f * x, -10f * y, 36f * x, 46f * y) }
+        }
+        check("space_mission's stars", Skins.byId("space_mission")!!, KeyRole.SPACE, KEY_W * 5) { cap, x, _ -> cap.legendHalfWidth = 120f * x }
+    }
+
+    /** The sum of the channel differences between [a] and [b] inside [face], drawn at [MARGIN] ([drawFace]), off its very edge. */
+    private fun difference(a: Bitmap, b: Bitmap, face: RectF): Long {
+        val edge = (face.height() * INNER / 2).toInt()
+        var sum = 0L
+        for (y in MARGIN + edge until MARGIN + face.height().toInt() - edge) for (x in MARGIN + edge until MARGIN + face.width().toInt() - edge) {
+            sum += channelDiff(a.getPixel(x, y), b.getPixel(x, y))
+        }
+        return sum
+    }
+
+    @Test
+    fun `a gem's plate lies under the corner symbol, on a flat key and a mechanical one`() {
+        val bad = mutableListOf<String>()
+        val gems = Skins.ALL.filter { s -> s.effects.caps.any { it is GemCut } }
+        assertTrue(gems.size >= 4)
+        for (skin in gems) for (mechanical in listOf(false, true)) {
+            val style = plain.withSkin(skin).copy(showHints = true, mechanical = mechanical)
+            val plate = (skin.effects.capsFor(KeyRole.LETTER).first { it is GemCut } as GemCut).plate
+            render(style)
+            val cells = descendants(activity.findViewById<View>(android.R.id.content)).filterIsInstance<FrameLayout>()
+                .filter { it.childCount == 3 && it.getChildAt(0).background is KeycapDrawable && it.getChildAt(2) is TextView }.toList()
+            assertTrue("${skin.id}: ${cells.size} keys with a corner symbol", cells.size >= 26)
+            for (cell in cells) {
+                val hint = cell.getChildAt(2) as TextView
+                fun draw(shown: Boolean): Bitmap {
+                    hint.alpha = if (shown) 1f else 0f
+                    return Bitmap.createBitmap(cell.width, cell.height, Bitmap.Config.ARGB_8888).also { cell.draw(Canvas(it)) }
+                }
+                val ground = draw(shown = false)
+                val whole = draw(shown = true)
+                var strokes = 0
+                var off = 0
+                for (y in 0 until cell.height) for (x in 0 until cell.width) {
+                    if (ground.getPixel(x, y) == whole.getPixel(x, y)) continue
+                    strokes++
+                    if (channelDiff(ground.getPixel(x, y), plate) > PLATE_DIFF) off++
+                }
+                if (strokes == 0 || off > strokes * PLATE_MISS) bad += "${skin.id} ${if (mechanical) "mechanical" else "flat"} '${hint.text}': $off of $strokes off its plate"
+            }
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
     /** [label] alone, on a colour no skin's letters have. */
@@ -486,6 +561,12 @@ class SkinOwnKeysTest {
     }
 
     private companion object {
+        /** How much of the label's own change a mechanical top may be off by: the scaling's soft edges. */
+        const val FOLLOW_SHARE = 0.05f
+        /** A channel this far from the plate's colour is the stone's facets or its lines, not the plate. */
+        const val PLATE_DIFF = 24
+        /** The share of a corner symbol's pixels that may lie off its plate: on the plate's own thin edge. */
+        const val PLATE_MISS = 0.05f
         val BACKDROP = Color.rgb(0xFF, 0x00, 0xFF)
         const val MIN_OUTLINE_PX = 100
         /** A letter key on a phone, in px at xxhdpi. */
