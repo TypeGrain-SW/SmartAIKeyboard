@@ -41,6 +41,11 @@ internal object MySounds {
     /** The sounds being made, or null. */
     var draft: SoundDraft? = null
         private set
+    /** The sounds being cut from a recording or a file, with the steps taken (#702); null for a saved pack being edited. */
+    var cuts: SoundCuts? = null
+        private set
+    /** The sounds of a recording were just found: their page opens. My sounds asks once ([takeOpenCuts]). */
+    private var openCuts = false
     /** What the sounds are cut from, and which part of it (#702); null when there is nothing to choose from. */
     var part: SoundPart? = null
         private set
@@ -68,6 +73,9 @@ internal object MySounds {
      */
     var news = 0
         private set
+
+    /** The [news] shown last, on whichever page. */
+    var newsShown = 0
 
     private var recorder: SoundRecorder? = null
     val recording: Boolean get() = recorder != null
@@ -136,11 +144,12 @@ internal object MySounds {
             val limit = limit
             worker.execute {
                 val played = SoundDraft.played(recording)
-                val d = played?.let { SoundDraft.ofFiltered(it, limit) }
+                val made = played?.let { SoundCuts(SoundDraft.ofFiltered(it, limit)) }
                 main.post {
                     // Cut at once; another part of the recording can still be chosen (#702).
                     if (played != null) setPart(SoundPart(MemorySource(played.samples, played.rate, filtered = true), played.rate, played.samples.size, null))
-                    made(d, R.string.my_sounds_none_found)
+                    openCuts = made != null
+                    made(made, R.string.my_sounds_none_found)
                 }
             }
         }
@@ -174,6 +183,7 @@ internal object MySounds {
                     say(failed)
                 } else {
                     draft = null
+                    cuts = null
                     setPart(opened)
                     openPart = true
                 }
@@ -213,8 +223,14 @@ internal object MySounds {
     /** As [partWaits], true once. */
     fun takeOpenPart(): Boolean = openPart.also { openPart = false }
 
-    /** Cuts the part chosen into sounds, cleaned; false when it is too long or something else is going on. */
-    fun cutPart(): Boolean {
+    /** As [takeOpenPart], for the sounds of a recording. */
+    fun takeOpenCuts(): Boolean = openCuts.also { openCuts = false }
+
+    /**
+     * Cleans the part chosen and cuts it into sounds, or leaves that to the user ([byHand]); false when it is too long or
+     * something else is going on.
+     */
+    fun cutPart(byHand: Boolean = false): Boolean {
         val p = part ?: return false
         val edit = p.edit
         if (working || recording || !edit.fits) return false
@@ -226,20 +242,25 @@ internal object MySounds {
             } catch (e: NoSoundTrackException) {
                 null
             }
-            val d = x?.takeIf { it.isNotEmpty() }?.let { if (p.source.filtered) SoundDraft.ofFiltered(Pcm(it, p.rate), limit) else SoundDraft.of(Pcm(it, p.rate), limit) }
-            main.post { made(d, R.string.my_sounds_file_failed) }
+            val made = x?.takeIf { it.isNotEmpty() }?.let {
+                val pcm = Pcm(it, p.rate)
+                val filtered = p.source.filtered
+                SoundCuts(if (byHand) SoundDraft.uncut(pcm, filtered, limit) else if (filtered) SoundDraft.ofFiltered(pcm, limit) else SoundDraft.of(pcm, limit))
+            }
+            main.post { made(made, R.string.my_sounds_file_failed) }
         }
         return true
     }
 
-    /** The work ended with the sounds [d], or with none: [none] says why. */
-    private fun made(d: SoundDraft?, @StringRes none: Int) {
+    /** The work ended with the sounds [made], or with none: [none] says why. */
+    private fun made(made: SoundCuts?, @StringRes none: Int) {
         working = false
-        if (d == null) {
+        if (made == null) {
             say(none)
             closePart()
         }
-        draft = d
+        draft = made?.draft
+        cuts = made
         name = ""
         tell()
     }
@@ -286,6 +307,7 @@ internal object MySounds {
         PiecePlayer.stop()
         closePart()
         draft = null
+        cuts = null
         name = ""
         say(0)
         changed()
@@ -318,6 +340,7 @@ internal object MySounds {
                     say(R.string.my_sounds_save_failed)
                 } else {
                     draft = null
+                    cuts = null
                     closePart()
                     name = ""
                     SoundPrefs(app).choice = pack.id
@@ -335,11 +358,14 @@ internal object MySounds {
         recorder = null
         closePart()
         draft = null
+        cuts = null
+        openCuts = false
         name = ""
         limit = LengthLimit.DEFAULT
         seconds = 0
         working = false
         say(0)
+        newsShown = news
         listener = null
     }
 
@@ -353,5 +379,6 @@ internal object MySounds {
     /** Puts [d] in place as if it had just been cut; for tests and screenshots. */
     internal fun showForTests(d: SoundDraft?) {
         draft = d
+        cuts = d?.takeIf { it.audio != null }?.let(::SoundCuts)
     }
 }

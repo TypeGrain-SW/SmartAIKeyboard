@@ -74,6 +74,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: the same clipboard panel with mechanical SA keycaps: ABC takes the keys' shape (#462) | phone | light |
 | Keyboard: emoji panel, its bar with the ABC key (#462) | phone | right to left, largest font |
 | Keyboard (Hebrew): the strip offering the text forms of 🙂 | phone | right to left |
+| Settings: the sounds cut from a recording, one picked, and cutting by hand from nothing (#702), `settings/sound_cut/`, `settings/sound_cut_hand/`; in Russian also an edge being dragged to a quiet spot, `settings/sound_cut_ru/`, `settings/sound_cut_hand_ru/`, `settings/sound_cut_drag_ru/` | phone | light, dark, right to left; light |
 | Settings: choosing the part of a 4:32 file for My sounds (#702), just opened and with two places cut out, `settings/sound_part/`, `settings/sound_part_cut/`; in Russian, `settings/sound_part_ru/`, `settings/sound_part_cut_ru/`; My sounds in Russian (#711), `settings/my_sounds_ru/` | phone | light, dark, right to left; light |
 | Keyboard: both sides of every gallery theme, Light mode above Dark mode (#311), `keyboard/theme_sides/phone_<theme id>` | phone | light |
 | Keyboard: each Key letters style (Dial, Blade, Block, Circuit, Organic) on the English, Russian and Hebrew letters, the light side with small letters above the dark side with capitals (#487), `keyboard/letter_styles/phone_<style>_<language>` | phone | light |

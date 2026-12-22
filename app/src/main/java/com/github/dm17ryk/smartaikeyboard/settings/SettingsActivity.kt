@@ -95,6 +95,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             show(SettingsPage.LOGS_STEP)
             return
         }
+        // From the sounds cut out of a file back to its part (#702); a recording's part is not on the way.
+        if (page == SettingsPage.SOUND_CUT && MySounds.part?.source?.filtered == false) {
+            show(SettingsPage.SOUND_PART)
+            return
+        }
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)

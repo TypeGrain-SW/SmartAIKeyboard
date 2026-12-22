@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 /**
  * Plays parts of a sound one after the other as they are read (#702), so what is heard is what is used, places cut out
- * skipped, and a long file is never held in memory. Called on the main thread; one plays at a time.
+ * skipped, and a long file is never held in memory. Louder by [gain][play], for a faint recording. Called on the main thread; one plays at a time.
  */
 object PartPlayer {
     private class Run(val parts: List<Cut>, val track: AudioTrack) {
@@ -24,13 +24,13 @@ object PartPlayer {
     val playing: Boolean get() = run != null
 
     /** Plays [parts] of [source] ([rate] samples a second); [onEnd] is called when they are played to their end, not when stopped. */
-    fun play(source: SoundSource, rate: Int, parts: List<Cut>, onEnd: () -> Unit) {
+    fun play(source: SoundSource, rate: Int, parts: List<Cut>, gain: Float = 1f, onEnd: () -> Unit) {
         stop()
         if (parts.isEmpty()) return
         val track = track(rate) ?: return
         val r = Run(parts, track)
         run = r
-        Thread({ loop(source, rate, r, onEnd) }, "own-sounds-play").apply { isDaemon = true }.start()
+        Thread({ loop(source, rate, r, gain, onEnd) }, "own-sounds-play").apply { isDaemon = true }.start()
     }
 
     /** The sample heard now, or null when nothing plays. */
@@ -53,7 +53,7 @@ object PartPlayer {
         run = null
     }
 
-    private fun loop(source: SoundSource, rate: Int, r: Run, onEnd: () -> Unit) {
+    private fun loop(source: SoundSource, rate: Int, r: Run, gain: Float, onEnd: () -> Unit) {
         try {
             r.track.play()
             var pcm = ShortArray(0)
@@ -63,7 +63,7 @@ object PartPlayer {
                 source.read(p.start) { x, n ->
                     val m = minOf(n, left)
                     if (pcm.size < m) pcm = ShortArray(m)
-                    for (i in 0 until m) pcm[i] = (x[i].coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt().toShort()
+                    for (i in 0 until m) pcm[i] = ((x[i] * gain).coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt().toShort()
                     var at = 0
                     // In short pieces, so a stop is heard at once.
                     while (at < m && !r.stopped) {

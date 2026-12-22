@@ -142,9 +142,7 @@ class MySoundsSettingsTest {
             val draft = checkNotNull(MySounds.draft)
             assertEquals(4, draft.pieces.size)
             assertTrue(draft.pieces.all { it.group == PieceGroup.LETTERS })
-            val play = activity.getString(R.string.my_sounds_play)
-            assertEquals(4, views(activity).count { it.contentDescription?.startsWith("$play. ") == true })
-            assertNotNull(views(activity).firstOrNull { it.contentDescription == activity.getString(R.string.my_sounds_waveform) })
+            assertEquals(1, views(activity).count { it is BandsView })
 
             // The last sound goes to Space; another is left out.
             MySounds.update(draft.withGroup(3, PieceGroup.SPACE).without(0))
@@ -173,8 +171,10 @@ class MySoundsSettingsTest {
         }
         open(SettingsPage.MY_SOUNDS) { activity ->
             assertEquals(4, checkNotNull(MySounds.draft).pieces.size)
-            val play = activity.getString(R.string.my_sounds_play)
-            assertEquals(4, views(activity).count { it.contentDescription?.startsWith("$play. ") == true })
+            // They wait on My sounds, and go on from there.
+            button(activity, R.string.cut_continue).performClick()
+            idle()
+            assertEquals(1, views(activity).count { it is BandsView })
         }
     }
 
@@ -282,7 +282,7 @@ class MySoundsSettingsTest {
     }
 
     /** The line with [text], checked to be whole in the visible part of the page, above the keyboard. */
-    private fun assertInView(activity: Activity, text: String, on: String) {
+    private fun assertInView(activity: Activity, text: String, on: String, keyboard: Boolean = true) {
         val line = views(activity).filterIsInstance<TextView>().first { it.text.toString() == text }
         val page = generateSequence(line.parent) { it.parent }.filterIsInstance<PageScrollView>().first()
         val seen = Rect()
@@ -291,7 +291,7 @@ class MySoundsSettingsTest {
         assertTrue(page.getGlobalVisibleRect(part))
         assertEquals("$on: \"$text\" is cut off, $seen in $part", line.height, seen.height())
         assertTrue("$on: $seen in $part", part.contains(seen))
-        assertTrue("$on: the keyboard is under the page", part.bottom < activity.window.decorView.height - 100)
+        if (keyboard) assertTrue("$on: the keyboard is under the page", part.bottom < activity.window.decorView.height - 100)
     }
 
     /** How many times TalkBack was told that a line of text changed by itself (a live region), since the last call. */
@@ -315,9 +315,9 @@ class MySoundsSettingsTest {
             savedPack("Desk")
             open(SettingsPage.MY_SOUNDS) { activity ->
                 // After work, "Working..." was told first.
-                fun check(text: String, afterWork: Boolean = false) {
+                fun check(text: String, afterWork: Boolean = false, keyboard: Boolean = true) {
                     idle()
-                    assertInView(activity, text, phone)
+                    assertInView(activity, text, phone, keyboard)
                     assertEquals("$phone: \"$text\" is read out once", if (afterWork) 2 else 1, announced())
                     // The next message is brought back into view from the top.
                     views(activity).filterIsInstance<PageScrollView>().first().scrollTo(0, 0)
@@ -336,14 +336,17 @@ class MySoundsSettingsTest {
                 idle()
                 announced()
                 button(activity, R.string.part_auto).performClick()
-                check(activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4))
+                check(activity.resources.getQuantityString(R.plurals.cut_found, 4, 4), keyboard = false)
                 val draft = checkNotNull(MySounds.draft)
                 MySounds.update(draft.withGroup(0, PieceGroup.SPACE).without(1).without(1).without(1))
                 MySounds.save(activity, "Pen")
-                check(activity.getString(R.string.my_sounds_need_letter))
+                check(activity.getString(R.string.my_sounds_need_letter), keyboard = false)
                 MySounds.update(draft)
                 MySounds.save(activity, "Pen")
-                check(activity.getString(R.string.my_sounds_saved, "Pen"), afterWork = true)
+                idle()
+                // "Working..." was told on the page left behind.
+                assertInView(activity, activity.getString(R.string.my_sounds_saved, "Pen"), phone)
+                assertTrue(announced() >= 1)
             }
         }
     }
@@ -357,7 +360,7 @@ class MySoundsSettingsTest {
             page.scrollTo(0, 10_000)
             assertTrue(page.scrollY > 0)
             importAndCut(activity)
-            assertInView(activity, activity.resources.getQuantityString(R.plurals.my_sounds_found, 4, 4), "small phone")
+            assertInView(activity, activity.resources.getQuantityString(R.plurals.cut_found, 4, 4), "small phone", keyboard = false)
         }
     }
 

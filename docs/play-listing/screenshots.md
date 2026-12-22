@@ -57,7 +57,7 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 | 3 | phone | `keyboard/text_check/list_en_light.png` / `keyboard/text_check/list_ru_dark.png` / `keyboard/text_check/list_he_rtl.png` | full | Suggests spelling and punctuation fixes; you decide | Подсказывает правки в тексте, а решаете вы | מציעה תיקוני כתיב ופיסוק, ואתם מחליטים |
 | 4 | phone | `keyboard/letters_ru/phone_dark.png` + `keyboard/letters_he/phone_rtl_he.png` | keyboard | English, Russian and Hebrew: swipe the space bar to switch | Английский, русский и иврит: язык меняется свайпом по пробелу | אנגלית, רוסית ועברית: מחליקים על הרווח כדי להחליף שפה |
 | 5 | phone | `keyboard/tools/phone_light.png` / `keyboard/tools_ru/phone_light.png` / `keyboard/tools/phone_rtl_he.png` | keyboard | Translate, Fix & style, clipboard and more above the keys | Перевод, правка текста, буфер обмена и другое над клавишами | תרגום, תיקון וסגנון, לוח העתקה ועוד, מעל המקשים |
-| 6 | phone | `settings/my_sounds_draft/phone_light.png` / `settings/my_sounds_draft/phone_light.png` / `settings/my_sounds_draft/phone_rtl_he.png` | full | Your own key sounds, cut from a recording on the phone | Свои звуки клавиш из записи, прямо на телефоне | צלילי מקשים משלכם, מתוך הקלטה, על הטלפון |
+| 6 | phone | `settings/sound_cut/phone_light.png` / `settings/sound_cut_ru/phone_light.png` / `settings/sound_cut/phone_rtl_he.png` | full | Your own key sounds, cut from a recording on the phone | Свои звуки клавиш из записи, прямо на телефоне | צלילי מקשים משלכם, מתוך הקלטה, על הטלפון |
 | 7 | phone | `settings/keys_fonts/phone_light.png` / `settings/keys_fonts_ru/phone_light.png` / `settings/keys_fonts/phone_rtl_he.png` | full | Key shapes, cases and 27 fonts for the letters | Формы клавиш, корпуса и 27 шрифтов для букв | צורות מקשים, מארזים ו-27 גופנים לאותיות |
 | 8 | phone | `keyboard/large_layout_en/phone_light.png` / `keyboard/large_layout_ru/phone_light.png` / `keyboard/large_layout_he/phone_rtl_he.png` | keyboard | Large keys and letters for low vision | Крупные клавиши и буквы для тех, кто плохо видит | מקשים ואותיות גדולים לבעלי ראייה ירודה |
 | 9 | tablet7 | `keyboard/letters_en/tablet7_light.png` + `keyboard/letters_he/tablet7_rtl_he.png` + `keyboard/letters_en/tablet7_dark.png` / `keyboard/letters_en/tablet7_light.png` + `keyboard/letters_he/tablet7_rtl_he.png` + `keyboard/letters_en/tablet7_dark.png` / `keyboard/letters_he/tablet7_rtl_he.png` + `keyboard/letters_en/tablet7_light.png` + `keyboard/letters_en/tablet7_dark.png` | keyboard | Keys across the whole tablet, light or dark | Клавиши во всю ширину планшета, светлые и тёмные | מקשים לכל רוחב הטאבלט |
@@ -85,13 +85,6 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 **To settle before uploading:**
 
 - **Make the phone set again after the microphone mark is gone.** The small microphone in the comma key's corner marks a voice input that is not built yet (#53). Decided (2026-12-22): #692 hides it until voice input exists. That change records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
-- **My sounds in Russian (phone 6).** The Hebrew golden exists (`my_sounds_draft/phone_rtl_he.png`) and is used. The Russian one is missing, so the Russian set shows the English page. `SettingsScreenshotTest` (`app/src/testFull`) needs one entry in `SettingsScreen`:
-
-  ```kotlin
-  MY_SOUNDS_DRAFT_RU("my_sounds_draft_ru", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.DRAFT, russian = true),
-  ```
-
-  and `SettingsScreen.MY_SOUNDS_DRAFT_RU` in two lists of `cases()`: `russian` (the phone, light) and `own`. Record it, then name `settings/my_sounds_draft_ru/phone_light.png` as the Russian path of shot 6.
 - **The tablets' Settings home in Russian (12 and 16)** is missing too: `HOME_RU` is recorded on the phone only. Add `SettingsCase(SettingsScreen.HOME_RU, Device.TABLET7, Look.LIGHT)` to `cases()`.
 - **Skins on a tablet (10 and 14)** are phone goldens. `SkinsScreenshotTest` draws every skin on `Device.PHONE` only, and a tablet's keys are wider for their height. The shot shows the looks, not a tablet's layout. For real ones the test needs a device parameter, for example these four skins on `Device.TABLET7` and `Device.TABLET10`, named by the device instead of `phone_`. Do that before the tablet sets are used.
 

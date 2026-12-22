@@ -132,6 +132,12 @@ class EditHistory<T>(first: T) {
         after.clear()
     }
 
+    /** [next] in place of what is now: not a step (a look elsewhere, not a change). */
+    fun replace(next: T) {
+        done()
+        now = next
+    }
+
     fun undo() {
         done()
         val back = before.removeLastOrNull() ?: return

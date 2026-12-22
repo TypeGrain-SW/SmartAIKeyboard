@@ -281,10 +281,13 @@ class SoundPartPageTest {
     @Test
     fun `without a sound the page goes back to My sounds, and no link opens it`() {
         assertFalse(SettingsPage.SOUND_PART.linkable)
+        assertFalse(SettingsPage.SOUND_CUT.linkable)
         open { activity ->
-            (activity as SettingsActivity).open(SettingsPage.SOUND_PART)
-            idle()
-            assertNotNull(button(activity, R.string.my_sounds_record))
+            for (page in listOf(SettingsPage.SOUND_PART, SettingsPage.SOUND_CUT)) {
+                (activity as SettingsActivity).open(page)
+                idle()
+                assertNotNull(button(activity, R.string.my_sounds_record))
+            }
         }
     }
 

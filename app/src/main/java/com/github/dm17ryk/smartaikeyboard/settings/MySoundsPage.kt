@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Rect
 import android.text.Editable
 import android.text.InputType
@@ -56,7 +57,6 @@ private class MySoundsScreen(private val host: SettingsHost) {
     /** What the page tells the user now (#691): the last message, or what was found; null for none. */
     private var newsLine: TextView? = null
     /** The [MySounds.news] shown last: what is newer is brought into view, once. */
-    private var newsShown = if (MySounds.working) -1 else MySounds.news // the work begun on the part's page is news here
     private val showNews = Runnable { showNews() }
     /** When the finger last touched Stop (#665): the tap is heard from then on. */
     private var stopTouchedAt: Long? = null
@@ -89,13 +89,14 @@ private class MySoundsScreen(private val host: SettingsHost) {
             // Posted: this may be called while a page is being built.
             root.post { host.open(SettingsPage.SOUND_PART) }
         }
+        if (MySounds.takeOpenCuts()) root.post { host.open(SettingsPage.SOUND_CUT) }
         recordingLine = null
         newsLine = null
         root.removeAllViews()
         val draft = MySounds.draft
-        if (draft != null) renderDraft(draft) else renderHome()
-        if (newsShown != MySounds.news) {
-            newsShown = MySounds.news
+        if (draft != null && MySounds.cuts == null) renderDraft(draft) else renderHome()
+        if (MySounds.newsShown != MySounds.news) {
+            MySounds.newsShown = MySounds.news
             // Work that ends at once has its result to show by now: only that.
             root.removeCallbacks(showNews)
             root.post(showNews)
@@ -110,7 +111,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
     private fun showNews() {
         val line = newsLine
         // New sounds with their heading: from the top of the page to the line saying how many.
-        val top = if (MySounds.draft != null && !hasStatus) 0 else (line ?: recordingLine ?: return).top
+        val top = if (MySounds.draft != null && MySounds.cuts == null && !hasStatus) 0 else (line ?: recordingLine ?: return).top
         val bottom = (line ?: recordingLine ?: root.getChildAt(0) ?: return).bottom
         root.requestRectangleOnScreen(Rect(0, top, root.width, bottom + ctx.dp(8)), true)
         // Made live only now: TalkBack is told as a line on the page becomes live, not as a live one is added.
@@ -125,10 +126,21 @@ private class MySoundsScreen(private val host: SettingsHost) {
             root.addView(ctx.section(ctx.getString(R.string.my_sounds_yours)))
             packs.forEach { root.addView(packCard(it), cardParams()) }
         }
+        if (MySounds.cuts != null) {
+            // Sounds cut but not saved: they wait here (#702).
+            root.addView(ctx.section(R.string.my_sounds_new))
+            root.addView(ctx.note(R.string.cut_waiting))
+            val go = ctx.button(R.string.cut_continue) { host.open(SettingsPage.SOUND_CUT) }
+            val drop = ctx.outlinedButton(R.string.cut_drop) { MySounds.discard() }
+            listOf(go, drop).forEach { it.isEnabled = !MySounds.working }
+            root.addView(ctx.row(go, drop))
+            addStatus()
+            return
+        }
         root.addView(ctx.section(ctx.getString(R.string.my_sounds_make)))
         root.addView(ctx.note(ctx.getString(R.string.my_sounds_how)))
         root.addView(ctx.subheading(ctx.getString(R.string.my_sounds_length)))
-        root.addView(lengthRow(MySounds.limit) { MySounds.limit = it })
+        root.addView(MySoundsLook.lengthRow(ctx, MySounds.limit) { MySounds.limit = it })
         if (MySounds.recording) {
             stopTouchedAt = null
             root.addView(ctx.button(ctx.getString(R.string.my_sounds_stop)) { MySounds.stopRecording(stopTouchedAt) }.apply(::noteTouch))
@@ -183,7 +195,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
     }
 
     private fun askName(pack: SoundPack) {
-        val field = nameField(pack.name ?: ctx.getString(R.string.my_sounds_default_name))
+        val field = MySoundsLook.nameField(ctx, pack.name ?: ctx.getString(R.string.my_sounds_default_name))
         val box = FrameLayout(ctx).apply {
             setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), 0)
             addView(field)
@@ -213,43 +225,17 @@ private class MySoundsScreen(private val host: SettingsHost) {
             .show()
     }
 
-    // The sounds being made.
+    // A saved pack being edited: sounds without their recording. New ones are cut on a page of their own (SoundCutPage).
 
     private fun renderDraft(d: SoundDraft) {
         val draftFrom = root.childCount
         plays.clear()
-        val heading = if (d.editing != null) MySounds.name.ifBlank { ctx.getString(R.string.my_sounds_default_name) } else ctx.getString(R.string.my_sounds_new)
+        val heading = MySounds.name.ifBlank { ctx.getString(R.string.my_sounds_default_name) }
         root.addView(ctx.section(heading))
-        if (d.noPause) {
-            root.addView(ctx.note(ctx.getString(R.string.my_sounds_no_pause)).also { newsLine = it })
-            root.addView(ctx.button(ctx.getString(R.string.my_sounds_even_cut)) {
-                MySounds.update(d.cutEvenly())
-                render()
-            })
-        } else if (d.editing == null) {
-            val n = d.pieces.size
-            root.addView(ctx.statusLine(ctx.resources.getQuantityString(R.plurals.my_sounds_found, n, n)).also { newsLine = it })
-        }
-        if (d.audio != null && MySounds.part != null) {
-            root.addView(ctx.outlinedButton(R.string.part_choose) { host.open(SettingsPage.SOUND_PART) })
-        }
-        d.audio?.let { audio ->
-            val ink = TextView(ctx).currentTextColor
-            root.addView(WaveformView(ctx, ink, host.style.theme.accent.top).apply {
-                show(audio, d.cuts)
-                contentDescription = ctx.getString(R.string.my_sounds_waveform)
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
-            root.addView(ctx.subheading(ctx.getString(R.string.my_sounds_length)))
-            root.addView(lengthRow(d.limit) { limit ->
-                MySounds.limit = limit
-                MySounds.update((MySounds.draft ?: return@lengthRow).withLimit(limit))
-                render()
-            })
-        }
         d.pieces.indices.forEach { root.addView(pieceCard(d, it), cardParams()) }
         if (d.pieces.isNotEmpty()) root.addView(ctx.note(ctx.getString(R.string.my_sounds_turns)))
         root.addView(ctx.subheading(ctx.getString(R.string.my_sounds_name)))
-        root.addView(nameField(MySounds.name).apply {
+        root.addView(MySoundsLook.nameField(ctx, MySounds.name).apply {
             hint = ctx.getString(R.string.my_sounds_default_name)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -304,7 +290,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
         val groups = ctx.choiceRow(GROUP_LABELS.map(ctx::getString), d.pieces[i].group.ordinal) { g ->
             MySounds.update((MySounds.draft ?: return@choiceRow).withGroup(i, PieceGroup.entries[g]))
         }
-        addView(tight(groups))
+        MySoundsLook.tight(groups)
+        addView(groups)
     }
 
     /** A small borderless button showing [glyph], read out as [description]. */
@@ -321,26 +308,6 @@ private class MySoundsScreen(private val host: SettingsHost) {
 
     // Shared bits.
 
-    private fun lengthRow(selected: LengthLimit, onPick: (LengthLimit) -> Unit): View =
-        tight(ctx.choiceRow(LENGTH_LABELS.map(ctx::getString), selected.ordinal) { onPick(LengthLimit.entries[it]) })
-
-    /** [row] with less padding than a usual choice: four words such as "Letters" fit a phone's width (#711). */
-    private fun tight(row: ViewGroup): View = row.apply {
-        for (b in 0 until childCount) {
-            getChildAt(b).apply {
-                minimumWidth = 0
-                setPaddingRelative(ctx.dp(4), paddingTop, ctx.dp(4), paddingBottom)
-            }
-        }
-    }
-
-    private fun nameField(text: String): EditText = EditText(ctx).typedText().apply {
-        setText(text)
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        isSingleLine = true
-        filters = arrayOf(android.text.InputFilter.LengthFilter(SoundPack.MAX_NAME))
-    }
-
     private val hasStatus: Boolean get() = MySounds.working || MySounds.message != 0
 
     /** What is going on, or the last message. */
@@ -356,15 +323,39 @@ private class MySoundsScreen(private val host: SettingsHost) {
     private fun cardParams() = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) }
 
     companion object {
-        /** In the order of [LengthLimit]. */
-        val LENGTH_LABELS = listOf(
-            R.string.my_sounds_length_short, R.string.my_sounds_length_medium,
-            R.string.my_sounds_length_long, R.string.my_sounds_length_whole,
-        )
         /** In the order of [PieceGroup]. */
         val GROUP_LABELS = listOf(
             R.string.my_sounds_group_letters, R.string.my_sounds_group_space,
             R.string.my_sounds_group_enter, R.string.my_sounds_group_delete,
         )
+    }
+}
+
+/** What the pages of My sounds have in common. */
+internal object MySoundsLook {
+    /** In the order of [LengthLimit]. */
+    private val LENGTH_LABELS = listOf(
+        R.string.my_sounds_length_short, R.string.my_sounds_length_medium,
+        R.string.my_sounds_length_long, R.string.my_sounds_length_whole,
+    )
+
+    fun lengthRow(ctx: Context, selected: LengthLimit, onPick: (LengthLimit) -> Unit): View =
+        ctx.choiceRow(LENGTH_LABELS.map(ctx::getString), selected.ordinal) { onPick(LengthLimit.entries[it]) }.also(::tight)
+
+    /** [row] with less padding than a usual choice: four words such as "Letters" fit a phone's width (#711). */
+    fun tight(row: ViewGroup) {
+        for (b in 0 until row.childCount) {
+            row.getChildAt(b).apply {
+                minimumWidth = 0
+                setPaddingRelative(row.context.dp(4), paddingTop, row.context.dp(4), paddingBottom)
+            }
+        }
+    }
+
+    fun nameField(ctx: Context, text: String): EditText = EditText(ctx).typedText().apply {
+        setText(text)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        isSingleLine = true
+        filters = arrayOf(android.text.InputFilter.LengthFilter(SoundPack.MAX_NAME))
     }
 }
