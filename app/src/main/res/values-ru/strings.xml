@@ -799,6 +799,7 @@
     <string name="cut_new">Новый звук · %1$s с</string>
     <string name="cut_full">Здесь нет места для ещё одного звука</string>
     <string name="cut_most">Больше %1$d звуков нельзя, ещё один не добавить</string>
+    <string name="cut_hear">Послушать звук таким, каким он сохранится</string>
     <string name="cut_split">Разрезать здесь</string>
     <string name="cut_join">Склеить со следующим</string>
     <string name="cut_delete">Убрать звук</string>

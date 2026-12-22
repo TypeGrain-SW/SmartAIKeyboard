@@ -21,11 +21,14 @@ import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
 import com.github.dm17ryk.smartaikeyboard.sound.MemorySource
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
+import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
+import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -207,6 +210,24 @@ class SoundCutPageTest {
         assertEquals(before.end + rate / 100, draft.cuts[0].end)
         icon(activity, activity.getString(R.string.cut_earlier, activity.getString(R.string.part_start)))
         assertEquals(before.start - rate / 100, draft.cuts[0].start)
+    }
+
+    @Test
+    fun `the picked sound is heard as it will be saved after a change too, and the big player stops`() = open { activity ->
+        tapAt(activity, mid(1))
+        icon(activity, activity.getString(R.string.cut_later, activity.getString(R.string.part_end)))
+        val marker = cuts.marker
+        views(activity).first { it.contentDescription?.toString() == activity.getString(R.string.part_play) }.performClick()
+        assertTrue("the recording plays", PartPlayer.playing)
+        views(activity).first { it.contentDescription?.toString() == activity.getString(R.string.cut_hear) }.performClick()
+        assertFalse(PartPlayer.playing)
+        assertArrayEquals("to the sample", draft.pieces[1].samples, PiecePlayer.last, 0f)
+        idle()
+        assertEquals("still picked", 1, cuts.picked)
+        assertEquals("the marker stays", marker, cuts.marker)
+        // No sound picked: nothing to hear.
+        tapAt(activity, draft.cuts[5].end + rate / 2)
+        assertTrue(views(activity).none { it.contentDescription?.toString() == activity.getString(R.string.cut_hear) })
     }
 
     @Test
