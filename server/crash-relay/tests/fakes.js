@@ -192,7 +192,8 @@ export function fakeContext() {
  * those that take effect but whose answer never arrives (the fetch throws). Records every request,
  * and keeps the issues made.
  */
-export function fakeGithub({ failing = [], lost = [], firstIssue = 300 } = {}) {
+export function fakeGithub({ failing = [], lost = [], firstIssue = 300, clock = () => Date.now(), refuseDeletes: refuseAtStart = false } = {}) {
+  let refuseDeletes = refuseAtStart;
   const calls = [];
   const issues = [];
   let nextIssue = firstIssue;
@@ -213,14 +214,28 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300 } = {}) {
     if (fail.has(kind)) return answer(500, { message: 'Server Error' });
     let response = answer(201, {});
     if (kind === 'issue') {
-      const issue = { number: nextIssue++, title: body.title, body: body.body, labels: body.labels };
+      const number = nextIssue++;
+      const issue = {
+        number, title: body.title, body: body.body, labels: body.labels, state: 'open',
+        node_id: `I_${number}`, created_at: new Date(clock()).toISOString(),
+      };
       issues.push(issue);
       response = answer(201, { number: issue.number });
-    } else if (kind === 'list') {
+    } else if (kind === 'list' || kind === 'labelled') {
       const perPage = Number(url.searchParams.get('per_page') ?? 30);
       const page = Number(url.searchParams.get('page') ?? 1);
-      const newestFirst = [...issues].reverse();
-      response = answer(200, newestFirst.slice((page - 1) * perPage, page * perPage));
+      const wanted = url.searchParams.get('labels');
+      const state = url.searchParams.get('state') ?? 'open';
+      const chosen = issues.filter((i) => (wanted === null || i.labels.includes(wanted)) && (state === 'all' || i.state === state));
+      const ordered = url.searchParams.get('direction') === 'asc'
+        ? [...chosen].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number)
+        : [...chosen].reverse();
+      response = answer(200, ordered.slice((page - 1) * perPage, page * perPage).map((i) => ({ ...i, labels: i.labels.map((name) => ({ name })) })));
+    } else if (kind === 'delete') {
+      const index = issues.findIndex((i) => i.node_id === body.variables.id);
+      if (refuseDeletes) return answer(200, { data: { deleteIssue: null }, errors: [{ type: 'FORBIDDEN', message: 'must have admin rights' }] });
+      if (index >= 0) issues.splice(index, 1);
+      response = answer(200, { data: { deleteIssue: { clientMutationId: null } } });
     }
     if (lose.has(kind)) throw new TypeError('network connection lost');
     return response;
@@ -230,7 +245,18 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300 } = {}) {
     calls,
     /** The issues made, oldest first. */
     issues,
-    /** The recorded calls of one kind: "issue", "list", "comment" or "file". */
+    /**
+     * Adds an issue that was there before: [createdAt] (ms), [labels], [body], [state]. Returns its number.
+     * Not recorded as a call.
+     */
+    seed({ createdAt, labels = ['feedback'], body = '', state = 'open', title = 'seeded' }) {
+      const number = nextIssue++;
+      issues.push({ number, title, body, labels, state, node_id: `I_${number}`, created_at: new Date(createdAt).toISOString() });
+      return number;
+    },
+    /** From now on deleteIssue answers 200 with a FORBIDDEN error (a token that may not delete). */
+    refuseDeletes() { refuseDeletes = true; },
+    /** The recorded calls of one kind: "issue", "list", "labelled" (by label), "delete", "comment" or "file". */
     of: (kind) => calls.filter((call) => callKind(call) === kind),
     /** Lets calls of [kind] succeed, and their answers arrive, from now on. */
     heal: (kind) => {
@@ -250,9 +276,11 @@ export function fakeGithub({ failing = [], lost = [], firstIssue = 300 } = {}) {
   };
 }
 
-function callKind({ method, path }) {
+function callKind({ method, path, query }) {
+  if (method === 'POST' && path === '/graphql') return 'delete';
   if (method === 'POST' && /^\/repos\/[^/]+\/[^/]+\/issues$/.test(path)) return 'issue';
-  if (method === 'GET' && /^\/repos\/[^/]+\/[^/]+\/issues$/.test(path)) return 'list';
+  // A look-up by label (the expiry job) is told apart from the look-up by time (filing a message again).
+  if (method === 'GET' && /^\/repos\/[^/]+\/[^/]+\/issues$/.test(path)) return query?.has('labels') ? 'labelled' : 'list';
   if (method === 'POST' && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+\/comments$/.test(path)) return 'comment';
   if (method === 'PUT' && /^\/repos\/[^/]+\/[^/]+\/contents\/.+$/.test(path)) return 'file';
   return null;

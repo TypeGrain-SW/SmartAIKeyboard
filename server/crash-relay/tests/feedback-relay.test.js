@@ -5,7 +5,8 @@ import {
 } from '../src/relay.js';
 import { FEEDBACK_KINDS, FEEDBACK_LIMITS, feedbackMarker } from '../src/feedback.js';
 import { FEEDBACK_CLAIM_TIMEOUT_MS } from '../src/feedback-store.js';
-import { fakeD1, flakyD1, brokenD1, fakeLimiter, fakeContext, fakeGithub } from './fakes.js';
+import { FEEDBACK_KEEP_DAYS, EXPIRY_DELETES_PER_RUN } from '../src/feedback-expiry.js';
+import { fakeD1, flakyD1, brokenD1, fakeLimiter, fakeContext, fakeGithub, fakeR2 } from './fakes.js';
 import { NOW, feedbackMessage, javaReport } from './samples.js';
 
 const URL_FEEDBACK = 'https://crash-relay.example.workers.dev/v1/feedback';
@@ -367,7 +368,8 @@ test('an issue filed whose number could not be stored is found after the claim l
   // The claim still holds: the cron trigger leaves the message alone meanwhile.
   db.heal();
   await cron();
-  assert.equal(github.calls.length, 1);
+  // (Only the filing call so far; the daily expiry's look-up by label is not a filing.)
+  assert.equal(github.calls.length - github.of('labelled').length, 1);
   assert.equal(rows()[0].issue_number, null);
   // Once it lapses, the issue is found by its marker and its number stored.
   clock.now = NOW + FEEDBACK_CLAIM_TIMEOUT_MS + 1;
@@ -429,4 +431,167 @@ test('a marker quoted in another message (its contact) is not taken for the issu
   assert.equal(github.issues.length, 2);
   assert.equal(rows().find((r) => r.id === victim).issue_number, 301);
   assert.ok(github.issues[1].body.trimEnd().endsWith(feedbackMarker(victim)));
+});
+
+// Deleting feedback issues a year old (#694): the privacy policy says "deleted one year after it arrived".
+
+const YEAR_MS = FEEDBACK_KEEP_DAYS * DAY_MS;
+let uuids = 0;
+const uuid = () => `00000000-0000-4000-8000-${String(++uuids).padStart(12, '0')}`;
+/** The body the relay files: some text, then the hidden marker as its last line. */
+const filedBody = (id = uuid()) => `Sent from the app.\n\nThe text of the message.\n\n${feedbackMarker(id)}\n`;
+const seedFeedback = (github, ageMs, extra = {}) => github.seed({ createdAt: NOW - ageMs, body: filedBody(), ...extra });
+const remaining = (github) => github.issues.map((issue) => issue.number);
+
+test('a year is 365 days', () => {
+  assert.equal(FEEDBACK_KEEP_DAYS, 365);
+});
+
+test('feedback a year old is deleted, newer feedback is kept', async () => {
+  const github = fakeGithub();
+  const old = seedFeedback(github, YEAR_MS + DAY_MS);
+  const older = seedFeedback(github, 2 * YEAR_MS);
+  const newer = seedFeedback(github, YEAR_MS - DAY_MS);
+  const fresh = seedFeedback(github, 0);
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.deepEqual(remaining(github), [newer, fresh]);
+  assert.equal(github.of('delete').length, 2);
+  assert.ok(![old, older].some((n) => remaining(github).includes(n)));
+});
+
+test('a message one second younger than the limit is NOT deleted; the limit day itself is', async () => {
+  const github = fakeGithub();
+  const youngerBySecond = seedFeedback(github, YEAR_MS - 1000);
+  const onTheLimit = seedFeedback(github, YEAR_MS);
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.deepEqual(remaining(github), [youngerBySecond]);
+  assert.ok(onTheLimit !== youngerBySecond);
+});
+
+test('messages that were stored before, with no row in D1, are deleted too', async () => {
+  const github = fakeGithub();
+  const old = seedFeedback(github, YEAR_MS + 1000, { state: 'closed' });
+  const { cron, rows } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  assert.equal(rows().length, 0);
+  await cron();
+  assert.equal(remaining(github).includes(old), false);
+});
+
+test('only issues the relay filed are touched: no label, no marker, a pull request, or a marker not at the end stay', async () => {
+  const github = fakeGithub();
+  const age = 2 * YEAR_MS;
+  const keep = [
+    github.seed({ createdAt: NOW - age, labels: ['crash'], body: filedBody() }),
+    github.seed({ createdAt: NOW - age, labels: ['feedback'], body: 'A note written by hand.' }),
+    github.seed({ createdAt: NOW - age, labels: ['feedback'], body: `${filedBody()}\nAnd then more text.` }),
+    github.seed({ createdAt: NOW - age, labels: ['feedback'], body: `Quoted ${feedbackMarker(uuid())} in the middle.` }),
+  ];
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.deepEqual(remaining(github), keep);
+  assert.equal(github.of('delete').length, 0);
+});
+
+test('the dry run deletes nothing and logs counts only, never the text', async () => {
+  const github = fakeGithub();
+  const secret = 'my-secret-wish-text';
+  github.seed({ createdAt: NOW - 2 * YEAR_MS, title: secret, body: `${secret}\n\n${feedbackMarker(uuid())}\n` });
+  const { cron, logs } = setup({ github });
+  await cron();
+  assert.equal(github.issues.length, 1);
+  assert.equal(github.of('delete').length, 0);
+  const line = logs.find((l) => l.includes('feedback expiry'));
+  assert.match(line, /dry run\): 1 due, 0 deleted/);
+  assert.ok(!logs.join('\n').includes(secret));
+  assert.ok(!logs.join('\n').includes('private-token'));
+});
+
+test('anything but "delete" in FEEDBACK_EXPIRY is a dry run', async () => {
+  for (const value of [undefined, '', 'dry', 'DELETE', 'true']) {
+    const github = fakeGithub();
+    seedFeedback(github, 2 * YEAR_MS);
+    const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: value } });
+    await cron();
+    assert.equal(github.issues.length, 1, String(value));
+  }
+});
+
+test('a failed delete is tried again at the next run, and the others still go', async () => {
+  const github = fakeGithub({ failing: ['delete'] });
+  const a = seedFeedback(github, 2 * YEAR_MS);
+  const b = seedFeedback(github, 2 * YEAR_MS + 1000);
+  const { cron, logs } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 2);
+  assert.equal(github.of('delete').length, 1, 'stops at the first failure');
+  assert.ok(logs.some((l) => l.includes('feedback expiry failed')));
+  github.heal('delete');
+  await cron();
+  assert.deepEqual(remaining(github).filter((n) => n === a || n === b), []);
+});
+
+test('a refusal inside a 200 answer (no right to delete) counts as a failure', async () => {
+  const github = fakeGithub({ refuseDeletes: true });
+  seedFeedback(github, 2 * YEAR_MS);
+  const { cron, logs } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.ok(logs.some((l) => l.includes('refused: FORBIDDEN')));
+  assert.equal(github.issues.filter((i) => i.labels.includes('feedback')).length, 1);
+});
+
+test('a failure raises one alert issue, and a second failure does not make another', async () => {
+  const github = fakeGithub({ failing: ['delete'] });
+  seedFeedback(github, 2 * YEAR_MS);
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  await cron();
+  const alerts = github.issues.filter((i) => i.labels.includes('relay-alert'));
+  assert.equal(alerts.length, 1);
+  assert.ok(!/feedback-id|Sent from the app/.test(alerts[0].body));
+  assert.match(alerts[0].body, /answered 500/);
+});
+
+test('a dry run that fails files no alert, and an outage of GitHub does not stop the other cron work', async () => {
+  const github = fakeGithub({ failing: ['labelled'] });
+  const { cron, logs } = setup({ github });
+  await cron();
+  assert.equal(github.of('issue').length, 0);
+  assert.ok(logs.some((l) => l.includes('feedback expiry failed')));
+});
+
+test('a run deletes at most a fixed number, and the rest go on the next run', async () => {
+  const github = fakeGithub();
+  for (let i = 0; i < EXPIRY_DELETES_PER_RUN + 5; i++) seedFeedback(github, 2 * YEAR_MS + i * 1000);
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.equal(github.of('delete').length, EXPIRY_DELETES_PER_RUN);
+  assert.equal(github.issues.length, 5);
+  await cron();
+  assert.equal(github.issues.length, 0);
+});
+
+test('the expiry only talks to the private repo and needs a token', async () => {
+  const github = fakeGithub();
+  seedFeedback(github, 2 * YEAR_MS);
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete' } });
+  await cron();
+  assert.ok(github.of('labelled').every((c) => c.path.startsWith('/repos/TypeGrain-SW/SmartAIKeyboard-debug/')));
+  const bare = fakeGithub();
+  seedFeedback(bare, 2 * YEAR_MS);
+  const without = setup({ github: bare, env: { FEEDBACK_EXPIRY: 'delete', GITHUB_TOKEN: undefined, DUMP_TOKEN: undefined } });
+  await without.cron();
+  assert.equal(bare.calls.length, 0);
+  assert.equal(bare.issues.length, 1);
+});
+
+test('the expiry never touches logs, crash dumps or dev builds (R2): they have their own terms', async () => {
+  const github = fakeGithub();
+  seedFeedback(github, 2 * YEAR_MS);
+  // A bucket that throws on every call: the expiry must not use one, so it still deletes the issue.
+  const everything = ['list', 'delete', 'put', 'get', 'head'];
+  const { cron } = setup({ github, env: { FEEDBACK_EXPIRY: 'delete', LOGS: fakeR2({ failing: everything }), DEV: fakeR2({ failing: everything }) } });
+  await cron();
+  assert.equal(github.issues.length, 0);
 });

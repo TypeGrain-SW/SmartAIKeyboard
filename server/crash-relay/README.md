@@ -85,7 +85,8 @@ installs (30 builds of about 64 MB: about 2 GB).
   - 5 messages per install (the form's own random id, not Debug mode's install id);
   - 100 messages from everyone together.
 - **Cleanup:** the daily cron trigger deletes feedback rows older than 90 days, filed or not. The
-  private issues stay until they are deleted by hand.
+  private issues are deleted one year after they arrived (#694, see "Deleting old feedback" below),
+  which is what the privacy policy promises.
 - **Body text:** the issue shows the text as written: every Markdown character is escaped, so no
   `@` ping, link or heading comes from a message. The contact and the phone details appear only
   when the user added them. The form's id is never posted; the message id only on the hidden line.
@@ -356,6 +357,39 @@ To change the Worker later, edit the code and run `npx wrangler deploy` again. A
    in `SmartAIKeyboard-debug`. Close it afterwards. Sending the file again answers `202` and files
    nothing: it is the same message. To test again, change its `messageId` (any other UUID).
 
+### Deleting old feedback (#694), once
+
+The privacy policy says a message in the private repository is deleted one year after it arrived. The
+daily cron trigger does it: it reads the issues labelled `feedback` in `FEEDBACK_REPO`, oldest first,
+and deletes (not closes) those created 365 days ago or longer. It goes by GitHub's creation time, so
+messages stored before this existed are covered, whether or not D1 still has their row. It deletes
+only issues that the relay filed (the last line of the body is the hidden `feedback-id` marker); crash,
+log and dump issues, pull requests and notes written by hand stay, and nothing in R2 (debug logs, crash
+dumps, dev builds, which have their own terms) is touched. A run reads at most 500 issues and deletes
+at most 30; the rest go the next day. A failed delete leaves the issue, so the next run tries it again.
+
+It starts as a **dry run** (`FEEDBACK_EXPIRY = "dry"` in `wrangler.toml`): it deletes nothing and logs
+one line with counts only, for example `feedback expiry (dry run): 3 due, 0 deleted`. To turn it on:
+
+1. **The token** (`FEEDBACK_TOKEN`) needs **Issues: Read and write** on `SmartAIKeyboard-debug`, as for
+   filing. GitHub's `deleteIssue` may demand more than that, for example that the token's owner is an
+   admin of the repository; the GitHub documentation does not say. This is not verified. If the first
+   real run is refused, the log shows `GitHub deleteIssue refused: FORBIDDEN` (or similar) and the alert
+   below appears; then make the token's owner an admin of `SmartAIKeyboard-debug` (the token still
+   covers only that repository).
+2. **Deploy** with `FEEDBACK_EXPIRY = "dry"` (`npx wrangler deploy`) and wait for the 03:17 UTC run, or
+   watch it with `npx wrangler tail`. Check the count in the `feedback expiry (dry run)` line against
+   what you expect (nothing is due before the first feedback is a year old).
+3. **Turn it on:** set `FEEDBACK_EXPIRY = "delete"` in `wrangler.toml`, deploy again, and after the next
+   run check that the line says `(delete)` and that no issue with the label `relay-alert` appeared.
+4. **If it fails:** when deleting, a failure opens one issue titled "The daily cleanup of old feedback
+   failed" with the label `relay-alert` in `SmartAIKeyboard-debug` (GitHub e-mails the repository's
+   watchers), with the failing call and its status, never a message or a token. No second one is made
+   while it is open; close it once fixed. A dry run only logs.
+
+The tests (`tests/feedback-relay.test.js`) cover the limit day, a message one second younger than the
+limit, messages with no D1 row, the dry run, a failed delete tried again and the alert.
+
 ### Adding debug logs (#336), once
 
 1. **Turn on R2** in the Cloudflare dashboard (R2 Object Storage). The free tier is 10 GB, but R2
@@ -521,6 +555,7 @@ CI runs them on every pull request.
 - `src/validate.js`: schema 1 and its caps; `src/signature.js`: signatures.
 - `src/store.js`: the D1 queries; `schema.sql`: the tables; `migrations/`: later tables.
 - `src/feedback.js`: the feedback check and its issue texts; `src/feedback-store.js`: its D1 queries.
+- `src/feedback-expiry.js`: deleting feedback issues a year old, and the failure alert (#694).
 - `src/github.js`: issue, comment and dump texts; `src/github-api.js`: the GitHub calls.
 - `src/dumps-relay.js`: crash dumps in R2 (#257): the write, the read path and the cleanup.
 - `src/logs.js`: the debug log upload's checks and caps; `src/logs-relay.js`: its upload, read path

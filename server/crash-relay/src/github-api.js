@@ -41,6 +41,28 @@ export function githubClient({ fetch, token }) {
       const issues = await call('GET', `/repos/${repo}/issues?${query}`);
       return issues.map((issue) => ({ number: issue.number, body: issue.body ?? '' }));
     },
+    /**
+     * One [page] of the issues of [repo] that carry [label], open and closed, oldest first (so a page
+     * does not move while the old ones are read): number, GraphQL id, creation time, body, and whether
+     * it is a pull request.
+     */
+    async listLabelled(repo, { label, page, perPage, state = 'all' }) {
+      const query = new URLSearchParams({ labels: label, state, sort: 'created', direction: 'asc', per_page: String(perPage), page: String(page) });
+      const issues = await call('GET', `/repos/${repo}/issues?${query}`);
+      return issues.map((issue) => ({
+        number: issue.number, nodeId: issue.node_id, createdAt: issue.created_at, body: issue.body ?? '', isPull: issue.pull_request !== undefined,
+      }));
+    },
+    /**
+     * Deletes an issue for good by its GraphQL id (the REST API cannot; closing is not deleting). GraphQL
+     * answers 200 with `errors` when it refuses, so those are thrown too, by their type only.
+     */
+    async deleteIssue(nodeId) {
+      const answer = await call('POST', '/graphql', {
+        query: 'mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }', variables: { id: nodeId },
+      });
+      if (answer.errors?.length) throw new Error(`GitHub deleteIssue refused: ${answer.errors.map((e) => e.type ?? 'error').join(',')}`);
+    },
     /** Comments on issue [number] in [repo]. */
     async addComment(repo, number, body) {
       await call('POST', `/repos/${repo}/issues/${number}/comments`, { body });

@@ -24,6 +24,10 @@ enabled = false
 [vars]
 ISSUE_REPO = "TypeGrain-SW/SmartAIKeyboard"
 FEEDBACK_REPO = "TypeGrain-SW/SmartAIKeyboard-debug"
+# Deleting the feedback issues a year old (#694, the privacy policy's promise). "dry" only logs how many
+# are due (counts, never text); change it to "delete" and deploy to turn deleting on. See README.md,
+# "Deleting old feedback". The first run of "delete" should come after a look at the dry run's count.
+FEEDBACK_EXPIRY = "dry"
 
 # The D1 database (schema.sql). Paste the database_id that `npx wrangler d1 create crash-relay` prints.
 [[d1_databases]]
@@ -91,7 +95,8 @@ namespace_id = "2484"
   limit = 10
   period = 60
 
-# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), files
+# Daily at 03:17 UTC: deletes reports and feedback rows older than 90 days (signatures stay), deletes
+# feedback issues a year old in the private repo when FEEDBACK_EXPIRY is "delete" (#694), files
 # the feedback messages GitHub did not take yet, deletes debug logs older than 30 days with the
 # rows and salts of their daily limits (#336), dev builds beyond the newest 30 (#338), and crash dumps
 # that arrived more than 30 days ago, after storing those whose R2 write failed (#257).

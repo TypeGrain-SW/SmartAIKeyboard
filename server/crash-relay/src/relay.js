@@ -16,6 +16,7 @@ import {
 } from './store.js';
 import { ISSUE_LABELS, issueBody, issueTitle, versionComment } from './github.js';
 import { githubClient } from './github-api.js';
+import { expireFeedbackIssues, raiseAlert } from './feedback-expiry.js';
 import { FEEDBACK_LIMITS, feedbackBody, feedbackLabels, feedbackMarker, feedbackTitle, validateFeedback } from './feedback.js';
 import {
   MAX_FEEDBACK_PER_DAY, MAX_FEEDBACK_PER_INSTALL_PER_DAY, claimFeedback, deleteFeedbackBefore, feedbackTried, markFeedbackTried,
@@ -312,6 +313,41 @@ async function feedbackCron(env, deps) {
     deps.log.info(`crash-relay: deleted ${count} old feedback rows`);
   } catch (e) {
     deps.log.warn(`crash-relay: feedback cleanup failed: ${e?.message ?? e}`);
+  }
+  await expireFeedback(env, deps);
+}
+
+/**
+ * Deletes the feedback issues a year old from the private repo (#694). FEEDBACK_EXPIRY = "delete" does it;
+ * anything else is a dry run that only logs counts. A failure is logged and, when deleting, raised as one
+ * `relay-alert` issue; the issues stay, so the next run tries them again. Logs counts and error types only.
+ */
+async function expireFeedback(env, deps) {
+  const apply = env.FEEDBACK_EXPIRY === 'delete';
+  const token = env.FEEDBACK_TOKEN || env.DUMP_TOKEN || env.GITHUB_TOKEN;
+  if (!token) {
+    deps.log.warn('crash-relay: feedback expiry skipped: no FEEDBACK_TOKEN, DUMP_TOKEN or GITHUB_TOKEN');
+    return;
+  }
+  let github;
+  let repo;
+  let failure = null;
+  try {
+    repo = feedbackRepo(env);
+    github = githubClient({ fetch: deps.fetch, token });
+    const result = await expireFeedbackIssues(github, repo, { now: deps.now(), apply });
+    deps.log.info(`crash-relay: feedback expiry (${apply ? 'delete' : 'dry run'}): ${result.found} due, ${result.deleted} deleted`);
+    failure = result.error ?? null;
+  } catch (e) {
+    failure = e;
+  }
+  if (failure === null) return;
+  deps.log.warn(`crash-relay: feedback expiry failed: ${failure?.message ?? failure}`);
+  if (!apply || !github) return;
+  try {
+    await raiseAlert(github, repo, failure?.message ?? 'unknown error');
+  } catch (e) {
+    deps.log.warn(`crash-relay: feedback expiry alert failed: ${e?.message ?? e}`);
   }
 }
 
