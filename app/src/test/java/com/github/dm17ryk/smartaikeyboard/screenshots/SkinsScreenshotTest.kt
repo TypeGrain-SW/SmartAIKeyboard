@@ -36,7 +36,7 @@ import java.util.Locale
  *
  * A few skins also with realistic mechanical keycaps, glowing spectrum letters and accent Shift and Delete
  * on (#623), in `keyboard/skins/key_options/`: the mechanical keycaps put the skin's whole face, scaled, on
- * the smaller top of a 3D body with walls in its side colours; the letters glow in the skin's own colour and
+ * the smaller top of a 3D body with walls in its side colours; the letters take the spectrum and
  * Shift and Delete take the skin's own accent.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -94,6 +94,8 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
             "space_mission", "tw_black_chrome", "bubble_sculpted", "pink_crystal",
             // A honeycomb (#482): staggered keys keep their whole contact shadow.
             "honey_dark",
+            // Stone and metal (#516): uneven mid-tone faces, some stones fitted close.
+            "red_brick", "jerusalem_stone", "megalith", "forged_steel", "forged_copper", "verdigris", "bronze", "brass",
         )
 
         @JvmStatic

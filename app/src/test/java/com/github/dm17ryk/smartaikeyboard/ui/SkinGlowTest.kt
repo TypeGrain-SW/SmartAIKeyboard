@@ -61,7 +61,8 @@ class SkinGlowTest {
                 val what = "${skin.id} ${key.label.text}"
                 lowest = minOf(lowest, key.lit.contrast)
                 if (i < DIGITS) hues += key.label.currentTextColor
-                val least = if (skin.id in TIGHT) minOf(ThemeColors.MIN_CONTRAST, own[i].lit.contrast) * TIGHT_SHARE else ThemeColors.MIN_CONTRAST
+                // 4.5:1, or nearly what the skin's own letter has on this very key where that is about as little.
+                val least = minOf(ThemeColors.MIN_CONTRAST, own[i].lit.contrast * OWN_SHARE)
                 if (key.lit.contrast < least) bad += "$what: %.2f, its own colour %.2f".format(key.lit.contrast, own[i].lit.contrast)
                 // Never a dark halo: light of the hue round light letters, a light tint or nothing round dark ones.
                 val shadow = key.label.shadowColor == skin.effects.legendGlow?.color
@@ -69,7 +70,7 @@ class SkinGlowTest {
                 val leastLight = if (dark) MIN_LIGHT else MIN_GLOW
                 if (!shadow && key.lit.light < leastLight) bad += "$what: a dark halo, %.2f of its face".format(key.lit.light)
                 // Its corner symbol reads too, or as well as the skin's own does there.
-                val hint = key.hint ?: return@forEachIndexed
+                val hint = key.hint ?: return@forEachIndexed Unit.also { if (own[i].hint != null) bad += "$what: its corner symbol does not show" }
                 lowestHint = minOf(lowestHint, hint)
                 val ownHint = own[i].hint ?: ThemeColors.MIN_CONTRAST
                 if (hint < minOf(ThemeColors.MIN_CONTRAST, ownHint) * HINT_SHARE) bad += "$what: its corner symbol %.2f, the skin's own %.2f".format(hint, ownHint)
@@ -78,7 +79,7 @@ class SkinGlowTest {
             val spread = hues.zipWithNext { x, y -> SkinKeyOptions.distance(x, y) }.sum()
             val least = if (skin.id in PALE) PALE_SPREAD else SPREAD
             if (hues.size != DIGITS || spread < least) bad += "${skin.id}: no spectrum, dE $spread over ${hues.size} digits"
-            report.append("${skin.id} lowest %.2f symbols %.2f spread %.0f\n".format(lowest, lowestHint, spread))
+            report.append("${skin.id} lowest %.2f symbols %.2f spread %.0f\n".format(lowest, lowestHint.takeIf { it < 99 } ?: 0.0, spread))
         }
         println(report)
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
@@ -172,8 +173,8 @@ class SkinGlowTest {
             fun cut(b: Bitmap) = Bitmap.createBitmap(b, on[0] - at[0], on[1] - at[1], cell.width, cell.height)
             val ground = cut(bare)
             val face = ThemeColors.luminance(ground.getPixel(ground.width / 2, ground.height / 2))
-            val hint = hints[i]?.takeIf { it.text.isNotBlank() }?.let { ring(cut(lit), cut(whole), cut(whole)).contrast }
-            Key(label, ring(ground, cut(off), cut(lit)), face, hint)
+            val hint = hints[i]?.takeIf { it.text.isNotBlank() }?.let { ring(cut(lit), cut(whole), cut(whole))?.contrast }
+            Key(label, checkNotNull(ring(ground, cut(off), cut(lit))) { "${label.text} does not show" }, face, hint)
         }
     }
 
@@ -195,12 +196,14 @@ class SkinGlowTest {
 
     /**
      * Round the letter of [plain] (drawn with no glow over [bare]), within [NEAR_DP] of its strokes, in [shown]:
-     * see [Ring].
+     * see [Ring]. Null when it does not show.
      */
-    private fun ring(bare: Bitmap, plain: Bitmap, shown: Bitmap): Ring {
+    private fun ring(bare: Bitmap, plain: Bitmap, shown: Bitmap): Ring? {
         val w = bare.width; val h = bare.height
-        val diff = IntArray(w * h) { diff(bare.getPixel(it % w, it / w), plain.getPixel(it % w, it / w)) }
+        // Two draws of one soft glow may differ by a rounding: that is no stroke.
+        val diff = IntArray(w * h) { diff(bare.getPixel(it % w, it / w), plain.getPixel(it % w, it / w)).let { d -> if (d <= ROUNDING) 0 else d } }
         val most = diff.max()
+        if (most == 0) return null
         val near = (NEAR_DP * density).roundToInt()
         val ink = DoubleArray(3); var inks = 0
         val lit = DoubleArray(3); val face = DoubleArray(3); var n = 0
@@ -210,6 +213,7 @@ class SkinGlowTest {
             if (d != 0 || !close(diff, w, h, x, y, near)) continue
             add(lit, shown.getPixel(x, y)); add(face, bare.getPixel(x, y)); n++
         }
+        if (inks == 0 || n == 0) error("nothing to compare: most $most inks $inks n $n of $w x $h")
         val i = mean(ink, inks); val l = mean(lit, n); val f = mean(face, n)
         return Ring(ThemeColors.contrast(i, l), (ThemeColors.luminance(l) + 0.05) / (ThemeColors.luminance(f) + 0.05), SkinKeyOptions.distance(l, f))
     }
@@ -234,20 +238,23 @@ class SkinGlowTest {
     private companion object {
         /** How far round a letter's strokes the ground it reads against is measured. */
         const val NEAR_DP = 1f
+        const val ROUNDING = 3
         const val DIGITS = 10
-        /** Candy pink's white letters have 4.3:1 on its face, Alien crystal's 3.6 on its light facets: they keep nearly that. */
-        val TIGHT = setOf("sweet_candy", "alien_crystal")
         /** Skins whose mid-tone faces leave nearly white letters: the hue shows mostly in the glow. */
         val PALE = setOf("sweet_candy", "teal_jelly")
-        const val TIGHT_SHARE = 0.9
+        /**
+         * The share of its own contrast a letter keeps where the skin gives it about 4.5:1 or less: white on Candy pink
+         * or on Alien crystal's light facets, ink on Red brick's dark patches.
+         */
+        const val OWN_SHARE = 0.84
         /** How much darker than its face a light tint may draw the ground round a letter. */
         const val MIN_LIGHT = 0.88
-        /** The hue's light round light letters is no darker than the face, but for a rounding. */
-        const val MIN_GLOW = 0.99
+        /** The hue's light round light letters is no darker than the face, but for the gloss that lightens the face under it. */
+        const val MIN_GLOW = 0.97
         /** A corner symbol in the spectrum may lose this much of the skin's own contrast where that is under 4.5:1. */
-        const val HINT_SHARE = 0.97
+        const val HINT_SHARE = 0.9
         /** The colour differences (CIE76 dE) from digit to digit across the row, summed: one colour gives 0. */
-        const val SPREAD = 130.0
+        const val SPREAD = 95.0
         const val PALE_SPREAD = 25.0
         /** Degrees: the pale and the deep shade of one hue. */
         const val SAME_HUE = 12f

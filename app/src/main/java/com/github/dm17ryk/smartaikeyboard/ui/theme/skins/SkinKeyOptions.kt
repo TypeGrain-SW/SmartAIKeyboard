@@ -113,27 +113,42 @@ object SkinKeyOptions {
         }
         val shadow = own != null && ThemeColors.luminance(own.color) < ThemeColors.luminance(face)
         if (shadow && ThemeColors.contrast(WHITE, lightest) < MIN_LEGEND_CONTRAST) return own
-        // From the hue as bright as it takes to be lighter than the face (a blue or violet is dark at full strength)
-        // down to the first that reads, weaker if need be, never darker than the face.
-        fun lighter(c: Int) = (ThemeColors.luminance(c) + 0.05) / (ThemeColors.luminance(lightest) + 0.05) >= MIN_GLOW_LIGHT
-        fun hued(percent: Int) = ThemeColors.hsl(hue, 1f, percent / 100f)
-        val brightest = (BRIGHT_GLOW..LIGHTEST).firstOrNull { lighter(hued(it)) } ?: return null
-        val glows = (brightest downTo DEEP_GLOW).map(::hued).takeWhile(::lighter)
-        for (alpha in listOf(SPECTRUM_GLOW_ALPHA, WEAK_GLOW_ALPHA)) glows.firstOrNull { reads(it, alpha) }?.let { return glow(it, alpha) }
-        return glow(glows.last(), WEAK_GLOW_ALPHA)
+        // From the hue as bright as it takes to light the face up beside the strokes (a blue, or a hue across the
+        // wheel from the face's, darkens it at full strength) down to the first that reads, weaker if need be.
+        fun lights(c: Int, alpha: Int): Boolean {
+            val lit = ThemeColors.mix(lightest, c, alpha / 255f * GLOW_COVER)
+            return (ThemeColors.luminance(lit) + 0.05) / (ThemeColors.luminance(lightest) + 0.05) >= MIN_GLOW_LIGHT
+        }
+        var last: LegendGlow? = null
+        for (alpha in listOf(SPECTRUM_GLOW_ALPHA, WEAK_GLOW_ALPHA)) {
+            val brightest = (BRIGHT_GLOW..LIGHTEST).firstOrNull { lights(ThemeColors.hsl(hue, 1f, it / 100f), alpha) } ?: continue
+            for (percent in brightest downTo DEEP_GLOW) {
+                val c = ThemeColors.hsl(hue, 1f, percent / 100f)
+                if (!lights(c, alpha)) break
+                last = glow(c, alpha)
+                if (reads(c, alpha)) return last
+            }
+        }
+        return last
     }
 
     /**
-     * A corner symbol beside a spectrum letter [legend] on [face]: that colour, as much softer as keeps the contrast
-     * of the skin's own [hint] (a glossy or see-through cap may need more than the least).
+     * A corner symbol beside a spectrum letter of [hue] drawn in [legend] on [face]: that colour, as much softer as
+     * keeps the contrast of the skin's own [hint] (a glossy or see-through cap needs more than the least in its
+     * corner), or lighter or darker than the letter where that takes it; the skin's own where no shade of the hue does.
      */
-    fun spectrumHint(legend: Int, hint: Int, face: Int): Int {
-        val least = ThemeColors.contrast(hint, face).coerceIn(MIN_LEGEND_CONTRAST, ThemeColors.contrast(legend, face).coerceAtLeast(MIN_LEGEND_CONTRAST))
+    fun spectrumHint(hue: Float, legend: Int, hint: Int, face: Int): Int {
+        val least = maxOf(ThemeColors.contrast(hint, face), MIN_LEGEND_CONTRAST)
         for (percent in SOFTEST_HINT downTo 0 step 5) {
             val c = ThemeColors.mix(legend, face, percent / 100f)
             if (ThemeColors.contrast(c, face) >= least) return c
         }
-        return legend
+        val light = ThemeColors.luminance(legend) > ThemeColors.luminance(face)
+        for (percent in if (light) LIGHT_LETTER..LIGHTEST else DARK_LETTER downTo DARKEST) {
+            val c = ThemeColors.hsl(hue, SPECTRUM_SATURATION, percent / 100f)
+            if (ThemeColors.contrast(c, face) >= least) return c
+        }
+        return hint
     }
 
     /**
@@ -156,6 +171,17 @@ object SkinKeyOptions {
     fun filmed(face: Int, effects: KeyEffects, role: KeyRole, shape: KeyShape): Int {
         val film = if (shape.rimmed) null else effects.capsFor(role).filterIsInstance<CapEffect.Iridescent>().firstOrNull()
         return film?.let { ThemeColors.mix(face or OPAQUE, WHITE, FILM_AND_GLOSS * it.midAlpha) } ?: face
+    }
+
+    /**
+     * [face] where a stone or metal surface ([CapEffect.Material], #516) reads worst under [legend]: its grain, pits
+     * and dents stray from its colour, lighter under light letters, darker under dark ones.
+     */
+    fun worn(face: Int, legend: Int, effects: KeyEffects, role: KeyRole, shape: KeyShape): Int {
+        if (shape.rimmed || effects.capsFor(role).none { it is CapEffect.Material }) return face
+        val span = if (ThemeColors.luminance(legend) > ThemeColors.luminance(face)) MATERIAL_SPAN else -MATERIAL_SPAN
+        fun stray(shift: Int) = (((face shr shift) and 0xFF) + span).coerceIn(0, 0xFF) shl shift
+        return OPAQUE or stray(16) or stray(8) or stray(0)
     }
 
     /** The lightest [face] of a skin's [role] key: a cut crystal's facets are lighter than its colour by up to their span. */
@@ -182,8 +208,8 @@ object SkinKeyOptions {
     const val SPECTRUM_GLOW_DP = 5f
     private const val SPECTRUM_GLOW_ALPHA = 0xE6
     private const val WEAK_GLOW_ALPHA = 0x99
-    /** A glow's least contrast to the face, lighter than it: a skin's gloss draws a face lighter than its colour. */
-    private const val MIN_GLOW_LIGHT = 1.2
+    /** How much lighter than the face a glow makes the ground beside the strokes, at least. */
+    private const val MIN_GLOW_LIGHT = 1.05
     private const val BRIGHT_GLOW = 60
     private const val DEEP_GLOW = 30
     /** The share of a glow's strength that lies right beside a letter's strokes, over what the keys draw (0.3, more round a typewriter's outline). */
@@ -194,6 +220,8 @@ object SkinKeyOptions {
     private const val MAX_TINT_CONTRAST = 1.5
     private const val DARKEST_TINT = 50
     private const val SOFTEST_HINT = 45
+    /** How far a stone or metal surface strays from its colour where the letters lie, per channel. */
+    private const val MATERIAL_SPAN = 12
 
     /** The CIE76 distance between two colours, alpha left out. */
     fun distance(a: Int, b: Int): Double {

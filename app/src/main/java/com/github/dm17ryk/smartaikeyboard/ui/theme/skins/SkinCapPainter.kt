@@ -114,7 +114,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
  * line inside the edge, a soap film and a shaded face. Its shaders and paths are made once per face size
  * and placed by a matrix or a translation, so drawing allocates nothing.
  */
-internal class SkinCapPainter(look: CapLook, private val density: Float) {
+internal class SkinCapPainter(look: CapLook, private val density: Float, faceColor: Int? = null) {
     val outline = CapOutline(look.outline, look.seed)
     private val glow = look.cap<CapEffect.GlowOutline>()
     private val clear = look.cap<CapEffect.Translucent>()
@@ -141,6 +141,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
                 floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
         }
     }
+    private val material = look.cap<CapEffect.Material>()?.takeIf { it.face == faceColor }
+        ?.let { MaterialPainter(it, look.seed, density) }
     private val texture = look.cap<CapEffect.Texture>()
     private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
     /** Where this key's part of the texture starts: its own, from its seed. */
@@ -240,11 +242,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     }
 
     /**
-     * On the face, after its shading and before the decorations: the dome, glass block, ridges and shimmer
-     * of #613 (a press darkening them toward [side]), the texture, the facets and a pressed key's hatching
-     * ([press] 0..1), the shaded face and the soap film.
+     * On the face, after its shading and before the decorations: the stone and metal material of #516, the
+     * dome, glass block, ridges and shimmer of #613 (a press darkening them toward [side]), the texture, the
+     * facets and a pressed key's hatching ([press] 0..1), the shaded face and the soap film.
      */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f, side: Int = 0) {
+        material?.draw(canvas, face, box, press)
         beauty?.drawFace(canvas, face, box, press, side)
         texturePaint?.let { p ->
             local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)
