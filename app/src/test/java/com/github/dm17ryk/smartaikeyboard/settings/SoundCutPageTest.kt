@@ -514,6 +514,69 @@ class SoundCutPageTest {
         }
     }
 
+    /** Six sounds; the second is two, 30 ms apart; with a stray click before them all when [click]. */
+    private fun quick(click: Boolean = false): FloatArray {
+        val x = OwnSoundSignals.noise(4.5, rms = 0.0005f)
+        for (t in listOf(800, 1300, 1480, 2000, 2500, 3000, 3500)) OwnSoundSignals.burst(x, t, 150, 0.4f, 500.0)
+        if (click) OwnSoundSignals.burst(x, 300, 9, 0.02f, 900.0)
+        return x
+    }
+
+    @Test
+    fun `cut finer parts all the sounds or the one picked, as one step, and says when nothing came of it`() = open(x = quick()) { activity ->
+        assertEquals(6, draft.pieces.size)
+        val before = draft.cuts
+        tap(activity, R.string.cut_finer_one)
+        assertEquals("the first one is whole", before, draft.cuts)
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+        assertFalse("no step", cuts.canUndo)
+        tapAt(activity, mid(1))
+        assertFalse("said until something else is done", says(activity, activity.getString(R.string.cut_finer_none)))
+        tap(activity, R.string.cut_finer_one)
+        assertEquals(7, draft.pieces.size)
+        assertEquals("its first part is picked", 1, cuts.picked)
+        icon(activity, activity.getString(R.string.part_undo))
+        assertEquals("one step", before, draft.cuts)
+        assertFalse(cuts.canUndo)
+        tap(activity, R.string.cut_finer_all)
+        assertEquals(7, draft.pieces.size)
+        tap(activity, R.string.cut_finer_all)
+        assertTrue(says(activity, activity.getString(R.string.cut_finer_none)))
+    }
+
+    @Test
+    fun `a click left out is said, seen, heard and taken back, by touch and by its own line`() = open(x = quick(click = true)) { activity ->
+        assertEquals(6, draft.pieces.size)
+        assertTrue(says(activity, activity.resources.getQuantityString(R.plurals.cut_left_count, 1, 1)))
+        val click = draft.leftOut.single()
+        val at = activity.getString(R.string.cut_left_out, PartTime.hundredths(click.extent!!.start, rate))
+        assertTrue(says(activity, at))
+        // Touched a little beside its narrow band, it is heard: the marker goes there, no sound is picked instead.
+        tapAt(activity, click.extent!!.start - rate / 25)
+        assertEquals(click.extent!!.start, cuts.marker)
+        assertEquals("nothing changed", 0, cuts.picked)
+        icon(activity, activity.getString(R.string.part_play) + ". " + at)
+        assertFalse(cuts.canUndo)
+        tap(activity, R.string.cut_take_back)
+        assertEquals(7, draft.pieces.size)
+        assertEquals("it is picked now", 0, cuts.picked)
+        assertEquals(click.extent, draft.cuts[0])
+        assertFalse(says(activity, at))
+        icon(activity, activity.getString(R.string.part_undo))
+        assertEquals(6, draft.pieces.size)
+        assertTrue("left out again", says(activity, at))
+    }
+
+    @Test
+    fun `more sounds than a pack takes are told`() {
+        val x = OwnSoundSignals.noise(16.0, rms = 0.001f)
+        for (i in 0 until 30) OwnSoundSignals.burst(x, 300 + 500 * i, 150, 0.5f, 400.0)
+        open(x = x) { activity ->
+            assertEquals(24, draft.pieces.size)
+            assertTrue(says(activity, activity.getString(R.string.cut_limit, 24)))
+        }
+    }
+
     @Test
     fun `without a pause it says so, and cuts evenly or by hand`() = open(x = FloatArray(3 * OwnSoundSignals.RATE) { (0.5 * kotlin.math.sin(it / 20.0)).toFloat() }) { activity ->
         assertTrue(draft.noPause)

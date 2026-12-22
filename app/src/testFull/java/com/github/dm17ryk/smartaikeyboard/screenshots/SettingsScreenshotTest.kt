@@ -304,6 +304,9 @@ enum class SettingsScreen(
     /** Cut by hand from nothing: two sounds added, the edges around the next. */
     SOUND_CUT_HAND("sound_cut_hand", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.BY_HAND),
     SOUND_CUT_HAND_RU("sound_cut_hand_ru", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.BY_HAND, russian = true),
+    /** A stray click left out (#696): its grey band with a cross, and its line to hear it and take it back. */
+    SOUND_CUT_LEFT("sound_cut_left", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.LEFT_OUT),
+    SOUND_CUT_LEFT_RU("sound_cut_left_ru", SettingsPage.MY_SOUNDS, soundCut = SoundCutShot.LEFT_OUT, russian = true),
     /**
      * Toolbar buttons (#24) with nothing saved: the five default tools on the bar, each with its arrows
      * and switch, the bar full, then the first tools that are only in the tools panel.
@@ -315,15 +318,18 @@ enum class SettingsScreen(
 
 /** The sounds being cut by hand (#702), as an image shows them. */
 enum class SoundCutShot {
-    FOUND, DRAGGED, BY_HAND;
+    FOUND, DRAGGED, BY_HAND, LEFT_OUT;
 
     fun show(activity: SettingsActivity) {
-        val pcm = Pcm(recording(), RATE)
+        val x = recording()
+        // A click before the first tap, much shorter and softer than they are (#696).
+        if (this == LEFT_OUT) for (i in 0 until RATE * 8 / 1000) x[(0.12 * RATE).toInt() + i] += if (i % 2 == 0) 0.03f else -0.03f
+        val pcm = Pcm(x, RATE)
         MySounds.showForTests(if (this == BY_HAND) SoundDraft.uncut(pcm, filtered = true) else SoundDraft.ofFiltered(pcm))
         val cuts = checkNotNull(MySounds.cuts)
         val s = { v: Double -> (v * RATE).toInt() }
         when (this) {
-            FOUND, DRAGGED -> {
+            FOUND, DRAGGED, LEFT_OUT -> {
                 cuts.pick(3)
                 cuts.marker = s(2.61)
             }
@@ -762,7 +768,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
             val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
             // My sounds (#542), its packs and sounds just cut: the phone, light, dark and Hebrew.
-            val mySounds = listOf(SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_CUT, SettingsScreen.SOUND_CUT_HAND)
+            val mySounds = listOf(SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_CUT, SettingsScreen.SOUND_CUT_HAND, SettingsScreen.SOUND_CUT_LEFT)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
@@ -798,6 +804,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.MY_SOUNDS_RU,
                 SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_PART_CUT_RU,
                 SettingsScreen.SOUND_CUT, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND, SettingsScreen.SOUND_CUT_HAND_RU,
+                SettingsScreen.SOUND_CUT_LEFT, SettingsScreen.SOUND_CUT_LEFT_RU,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
                 SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
@@ -814,7 +821,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
             return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds +
-                listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
+                listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU, SettingsScreen.SOUND_CUT_LEFT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
     }
 }

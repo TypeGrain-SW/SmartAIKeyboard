@@ -1,0 +1,166 @@
+package com.github.dm17ryk.smartaikeyboard.sound
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+/** Cut finer, stray clicks left out and the most a pack takes (#696), on the sounds being made. */
+@RunWith(RobolectricTestRunner::class) // a pack's manifest is JSON
+class FinerDraftTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val rate = OwnSoundSignals.RATE
+
+    private fun ms(v: Int) = OwnSoundSignals.ms(v)
+
+    /** Bursts of 150 ms, the k-th [at] ms; two of them 30 ms apart have no pause between them. */
+    private fun recording(vararg at: Int, seconds: Double = at.max() / 1000.0 + 1): FloatArray =
+        OwnSoundSignals.noise(seconds, rms = 0.0005f).also { x -> at.forEachIndexed { k, t -> OwnSoundSignals.burst(x, t, 150, 0.4f, 400.0 + 60 * k) } }
+
+    private fun draft(x: FloatArray, limit: LengthLimit = LengthLimit.DEFAULT) = SoundDraft.of(Pcm(x, rate), limit)
+
+    @Test
+    fun `quick sounds are parted, and keys nobody chose are handed out again`() {
+        val d = draft(recording(500, 680, 860, 1500, 1680, 2500))
+        assertEquals(3, d.pieces.size)
+        val finer = d.finer()
+        assertFalse(finer.full)
+        assertEquals(6, finer.draft.pieces.size)
+        assertEquals(PieceGroup.handOut(6), finer.draft.pieces.map { it.group })
+        assertEquals("the one that was whole is untouched", d.cuts.last(), finer.draft.cuts.last())
+        finer.draft.cuts.zipWithNext { a, b -> assertTrue("$a $b", a.end <= b.start) }
+        assertSame("a second time changes nothing", finer.draft, finer.draft.finer().draft)
+    }
+
+    @Test
+    fun `one sound alone is parted, its parts on its keys`() {
+        val d = draft(recording(500, 680, 1500, 1680, 2500)).withGroup(1, PieceGroup.ENTER)
+        val finer = d.finer(only = 1).draft
+        assertEquals(listOf(PieceGroup.LETTERS, PieceGroup.ENTER, PieceGroup.ENTER, PieceGroup.LETTERS), finer.pieces.map { it.group })
+        assertEquals(d.cuts[0], finer.cuts[0])
+        assertSame("nothing to part in the last", finer, finer.finer(only = 3).draft)
+    }
+
+    @Test
+    fun `a sound longer than its limit is parted past it, one cut by hand only when it is the one asked for`() {
+        val x = recording(500, 680, 860, 1040, 1220, 2500)
+        val d = draft(x, LengthLimit.SHORT)
+        assertTrue(d.cuts[0].length <= ms(300))
+        assertEquals("all five, not only what the limit left", 6, d.finer().draft.pieces.size)
+        val hand = draft(x).moved(0, end = d.cuts[0].start + ms(700))
+        assertEquals(2, hand.finer().draft.pieces.size)
+        val parts = hand.finer(only = 0).draft
+        assertTrue("${parts.pieces.size}", parts.pieces.size > 3)
+        assertTrue(parts.pieces.dropLast(1).all { it.byHand })
+    }
+
+    @Test
+    fun `a recording without any pause is parted at its dips`() {
+        val x = FloatArray(ms(180) * 8)
+        for (k in 0 until 8) OwnSoundSignals.burst(x, 180 * k, 178, 0.4f, 500.0)
+        val hiss = OwnSoundSignals.noise(x.size / rate.toDouble(), rms = 0.0002f)
+        val d = SoundDraft.uncut(Pcm(FloatArray(x.size) { x[it] + hiss.getOrElse(it) { 0f } }, rate), filtered = true)
+        assertSame("cut by hand from nothing: nothing to part", d, d.finer().draft)
+        val whole = draft(FloatArray(3 * rate) { i ->
+            val t = i % ms(200)
+            val env = if (t < ms(170)) 1.0 else 0.08
+            (0.4 * env * kotlin.math.sin(2 * Math.PI * 300 * i / rate)).toFloat()
+        })
+        assertTrue(whole.noPause)
+        assertTrue("${whole.finer().draft.pieces.size}", whole.finer().draft.pieces.size >= 14)
+    }
+
+    @Test
+    fun `no more is parted than a pack takes, and that is told`() {
+        val at = (0 until 23).flatMap { listOf(500 + it * 600, 680 + it * 600) }.toIntArray()
+        val d = draft(recording(*at))
+        assertEquals(23, d.pieces.size)
+        assertFalse(d.limited)
+        val finer = d.finer()
+        assertTrue(finer.full)
+        assertEquals(RecordingCleanup.MAX_PIECES, finer.draft.pieces.size)
+        assertEquals("none is lost", d.cuts.last(), finer.draft.cuts.last())
+    }
+
+    @Test
+    fun `thirty sounds are too many, and that is told`() {
+        val d = draft(recording(*IntArray(30) { 500 + 400 * it }))
+        assertEquals(RecordingCleanup.MAX_PIECES, d.pieces.size)
+        assertTrue(d.limited)
+        assertFalse(draft(recording(*IntArray(24) { 500 + 400 * it })).limited)
+    }
+
+    /** Six sounds with a stray click of 9 ms before the first. */
+    private fun withClick(): FloatArray = recording(800, 1300, 1800, 2300, 2800, 3300).also { OwnSoundSignals.burst(it, 300, 9, 0.02f, 900.0) }
+
+    @Test
+    fun `a stray click is left out, not among the sounds saved, and can be taken back`() {
+        val d = draft(withClick())
+        assertEquals(6, d.pieces.size)
+        assertEquals(PieceGroup.handOut(6), d.pieces.map { it.group })
+        val click = d.leftOut.single()
+        assertTrue(click.samples.isNotEmpty())
+        assertEquals(0.3, click.cut!!.start / rate.toDouble(), 0.01)
+        val back = d.takenBack(0)
+        assertEquals(7, back.pieces.size)
+        assertEquals(click.extent, back.cuts[0])
+        assertTrue(back.leftOut.isEmpty())
+        assertFalse("a step of its own", back.sameAs(d))
+        assertEquals("the limit chosen anew keeps it left out", 1, d.withLimit(LengthLimit.SHORT).leftOut.size)
+        assertTrue("a sound made in its place takes it", d.added(Cut(ms(250), ms(400)), PieceGroup.LETTERS).leftOut.isEmpty())
+    }
+
+    @Test
+    fun `without a stray click the cut is what it always was`() {
+        for (x in listOf(recording(500, 900, 1400, 2000, 2600), recording(500, 680, 1500), recording(*IntArray(30) { 500 + 400 * it }))) {
+            val d = draft(x)
+            val high = RecordingCleanup.highPassed(Pcm(x, rate))
+            val before = RecordingCleanup.pieces(RecordingCleanup.noiseGate(high, rate), rate, RecordingCleanup.findCuts(high, rate), LengthLimit.DEFAULT)
+            assertTrue(d.leftOut.isEmpty())
+            assertEquals(before.size, d.pieces.size)
+            before.zip(d.pieces) { a, b -> assertArrayEquals(a, b.samples, 0f) }
+        }
+    }
+
+    @Test
+    fun `packs saved earlier stay as they are, byte for byte, whatever is cut and saved after`() {
+        val root = folder.root
+        fun save(id: String, d: SoundDraft) = UserPacks.write(root, id, d.name, d.rate, d.pieces.map { it.samples to it.group })!!
+        fun files(id: String) = File(root, id).listFiles()!!.associate { it.name to it.readBytes().toList() }
+        save("mine_1", draft(withClick()))
+        val first = files("mine_1")
+        save("mine_2", draft(withClick()).finer().draft.takenBack(0))
+        assertEquals("another pack", first, files("mine_1"))
+        // Opened to edit and saved again with nothing changed: the same sounds, to the byte.
+        val (r, pieces) = UserPacks.pieces(root, "mine_1")!!
+        val edited = SoundDraft.ofSaved("mine_1", null, r, pieces)
+        assertSame("a saved pack has no recording to cut finer", edited, edited.finer().draft)
+        save("mine_1", edited)
+        assertEquals(first.filterKeys { it.endsWith(".wav") }, files("mine_1").filterKeys { it.endsWith(".wav") })
+    }
+
+    /**
+     * By hand: counts how the WAV files (16-bit) in the folder named by the environment's CUT_FILES are cut. It prints
+     * counts only, no names and no sound, and keeps nothing.
+     */
+    @Test
+    fun `count the cuts of the files in a folder`() {
+        val files = System.getenv("CUT_FILES")?.let(::File)?.listFiles { f -> f.name.endsWith(".wav", ignoreCase = true) }?.sortedBy { it.name }
+        assumeTrue("no folder given", files != null)
+        println("#696 file: seconds | cut at pauses, left out, too many | cut finer, not all split")
+        files!!.forEachIndexed { i, f ->
+            val pcm = Wav.decode(f.readBytes())!!
+            val d = SoundDraft.of(pcm)
+            val finer = d.finer()
+            println("  %2d: %5.1f s | %2d, %d, %-5s | %2d, %s".format(i + 1, pcm.samples.size.toDouble() / pcm.rate, d.pieces.size, d.leftOut.size, d.limited, finer.draft.pieces.size, finer.full))
+        }
+    }
+}

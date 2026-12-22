@@ -818,8 +818,22 @@
     <string name="cut_turns">Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</string>
     <string name="cut_on_key">%1$s: звук %2$s</string>
     <string name="cut_on_keys">%1$s: звуки %2$s, по очереди</string>
+    <!-- Quick sounds parted, stray clicks left out (#696) -->
+    <string name="cut_finer_one">Этот мельче</string>
+    <string name="cut_finer_all">Все мельче</string>
+    <string name="cut_finer_none">Ничего не разрезано: внутри нет явных провалов громкости.</string>
+    <string name="cut_finer_full">Больше %1$d звуков нельзя, поэтому разрезано не всё.</string>
+    <string name="cut_limit">Больше %1$d звуков нельзя: остальное из записи не взято.</string>
+    <string name="cut_left_out">Не взят звук на %1$s: похоже на случайный щелчок</string>
+    <string name="cut_take_back">Вернуть</string>
     <string name="cut_waiting">Есть звуки, которые ещё не сохранены.</string>
     <string name="cut_continue">Продолжить</string>
+    <plurals name="cut_left_count">
+        <item quantity="one">Не взят %d короткий щелчок.</item>
+        <item quantity="few">Не взяты %d коротких щелчка.</item>
+        <item quantity="many">Не взято %d коротких щелчков.</item>
+        <item quantity="other">Не взято %d короткого щелчка.</item>
+    </plurals>
     <plurals name="cut_found">
         <item quantity="one">%d звук. Коснитесь, чтобы услышать и поправить.</item>
         <item quantity="few">%d звука. Коснитесь любого, чтобы услышать и поправить.</item>

@@ -58,6 +58,13 @@ class SoundDraft private constructor(
     val noPause: Boolean,
     val editing: String?,
     val name: String?,
+    /**
+     * Sounds of the recording that look like stray clicks (#696, [FinerCuts.stray]): not among the [pieces], so not saved,
+     * but shown and heard, and taken back on request ([takenBack]).
+     */
+    val leftOut: List<DraftPiece> = emptyList(),
+    /** The recording had more sounds than a pack takes: those after the first [RecordingCleanup.MAX_PIECES] are not here. */
+    val limited: Boolean = false,
 ) {
     /** What each sound in the draft takes of the recording, in order. */
     val cuts: List<Cut> get() = pieces.mapNotNull { it.extent }
@@ -68,8 +75,10 @@ class SoundDraft private constructor(
     /** The sounds found cut again with [newLimit]; each keeps its group, and those cut by hand their edges. */
     fun withLimit(newLimit: LengthLimit): SoundDraft {
         val x = audio ?: return copy(limit = newLimit)
-        val extents = RecordingCleanup.extents(x.size, rate, pieces.map { it.cut ?: return copy(limit = newLimit) }, newLimit)
-        return copy(limit = newLimit, pieces = pieces.mapIndexed { i, p -> if (p.byHand) p else piece(x, p.cut!!, extents[i], p.group, byHand = false) })
+        val all = (pieces + leftOut).sortedBy { it.extent!!.start }
+        val extents = RecordingCleanup.extents(x.size, rate, all.map { it.cut!! }, newLimit)
+        val new = all.indices.associate { i -> all[i] to all[i].let { if (it.byHand) it else piece(x, it.cut!!, extents[i], it.group, byHand = false) } }
+        return copy(limit = newLimit, pieces = pieces.map(new::getValue), leftOut = leftOut.map(new::getValue))
     }
 
     /** The recording cut into even sounds (the fallback when no pause was found), handed out in order. */
@@ -145,6 +154,49 @@ class SoundDraft private constructor(
         return Cut(start, end).takeIf { it.length >= minLength }
     }
 
+    /** The left out sound [i] is one of the sounds after all, on the letters' keys. */
+    fun takenBack(i: Int): SoundDraft {
+        val p = leftOut.getOrNull(i) ?: return this
+        return if (hasRoom) copy(pieces = (pieces + p).sortedBy { it.extent!!.start }, leftOut = leftOut - p) else this
+    }
+
+    /** [draft]: what came of it, the same one when nothing was split. [full]: not all was split, a pack takes no more. */
+    class Finer(val draft: SoundDraft, val full: Boolean)
+
+    /**
+     * Sounds made without a pause between them parted at the dips in their loudness (#696, [FinerCuts.split]): sound
+     * [only], or all but those cut by hand. With no pause in the whole recording, all of it is one sound to part.
+     * Groups nobody chose are handed out again; a sound the user gave its keys keeps them in all its parts.
+     */
+    fun finer(only: Int? = null): Finer {
+        val x = audio ?: return Finer(this, false)
+        if (pieces.isEmpty()) {
+            val parts = if (noPause) FinerCuts.split(x, rate, RecordingCleanup.evenCuts(x, rate, count = 1)) else emptyList()
+            return Finer(if (parts.size > 1) withCuts(parts, noPause = false) else this, false)
+        }
+        var room = RecordingCleanup.MAX_PIECES - pieces.size
+        var full = false
+        val parts = pieces.mapIndexed { i, p ->
+            if (if (only != null) i != only else p.byHand) return@mapIndexed listOf(p.cut!!)
+            val parts = FinerCuts.split(x, rate, listOf(if (p.byHand) p.extent!! else p.cut!!))
+            if (parts.size - 1 > room) {
+                full = true
+                listOf(p.cut!!)
+            } else {
+                room -= parts.size - 1
+                parts
+            }
+        }
+        if (parts.all { it.size == 1 }) return Finer(this, full)
+        val all = (parts.flatten() + leftOut.map { it.cut!! }).sortedBy { it.start }
+        val extents = all.zip(RecordingCleanup.extents(x.size, rate, all, limit)).toMap()
+        val handOut = PieceGroup.handOut(parts.sumOf { it.size }).takeIf { only == null && pieces.map { it.group } == PieceGroup.handOut(pieces.size) }
+        val new = pieces.flatMapIndexed { i, p ->
+            if (parts[i].size == 1) listOf(p) else parts[i].map { c -> piece(x, c, if (p.byHand) c else extents.getValue(c), p.group, p.byHand) }
+        }
+        return Finer(copy(pieces = if (handOut == null) new else new.mapIndexed { i, p -> p.on(handOut[i]) }), full)
+    }
+
     /** Whether one more sound fits in a pack. */
     val hasRoom: Boolean get() = pieces.size < RecordingCleanup.MAX_PIECES
 
@@ -158,7 +210,7 @@ class SoundDraft private constructor(
 
     /** Whether the user would find [other] to be the same: the same stretches on the same keys, and the same length chosen. */
     fun sameAs(other: SoundDraft): Boolean = limit == other.limit && noPause == other.noPause &&
-        cuts == other.cuts && pieces.map { it.group } == other.pieces.map { it.group }
+        cuts == other.cuts && pieces.map { it.group } == other.pieces.map { it.group } && leftOut.map { it.extent } == other.leftOut.map { it.extent }
 
     /** The sound taking the sample [at], or -1. */
     fun indexAt(at: Int): Int = pieces.indexOfFirst { p -> p.extent?.let { at >= it.start && at < it.end } == true }
@@ -175,18 +227,33 @@ class SoundDraft private constructor(
         return DraftPiece(cut, group, extent, byHand, extent.length) { RecordingCleanup.taken(x, r, extent) }
     }
 
-    private fun withCuts(cuts: List<Cut>, noPause: Boolean): SoundDraft {
+    /** The sounds [cuts], as many as a pack takes, handed out in order; [stray] clicks among them are left out. */
+    private fun withCuts(cuts: List<Cut>, noPause: Boolean, stray: Boolean = false): SoundDraft {
         val x = audio ?: return this
         val extents = RecordingCleanup.extents(x.size, rate, cuts, limit)
-        val groups = PieceGroup.handOut(cuts.size)
-        return copy(noPause = noPause, pieces = cuts.indices.map { piece(x, cuts[it], extents[it], groups[it], byHand = false) })
+        val left = if (stray) FinerCuts.stray(x, rate, cuts) else emptySet()
+        val sounds = cuts.indices - left
+        val taken = sounds.take(RecordingCleanup.MAX_PIECES)
+        val groups = PieceGroup.handOut(taken.size)
+        return copy(
+            noPause = noPause,
+            pieces = taken.mapIndexed { k, i -> piece(x, cuts[i], extents[i], groups[k], byHand = false) },
+            leftOut = left.sorted().map { piece(x, cuts[it], extents[it], PieceGroup.LETTERS, byHand = false) },
+            limited = sounds.size > taken.size,
+        )
     }
 
     private fun copy(
         limit: LengthLimit = this.limit,
         pieces: List<DraftPiece> = this.pieces,
         noPause: Boolean = this.noPause,
-    ) = SoundDraft(rate, audio, pieces, limit, noPause, editing, name)
+        leftOut: List<DraftPiece> = this.leftOut,
+        limited: Boolean = this.limited,
+    ): SoundDraft {
+        // A sound the user made where one was left out has taken its place.
+        val still = leftOut.filter { l -> pieces.none { p -> p.extent!!.start < l.extent!!.end && l.extent.start < p.extent.end } }
+        return SoundDraft(rate, audio, pieces, limit, noPause, editing, name, still, limited)
+    }
 
     companion object {
         /**
@@ -194,7 +261,7 @@ class SoundDraft private constructor(
          * [limit], and handed out in order ([PieceGroup.handOut]). The raw recording is not kept.
          */
         fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
-            RecordingCleanup.highPassed(pcm).let { x -> ofHighPassed(x, pcm.rate, RecordingCleanup.findCuts(x, pcm.rate), limit) }
+            RecordingCleanup.highPassed(pcm).let { x -> ofHighPassed(x, pcm.rate, RecordingCleanup.findAllCuts(x, pcm.rate), limit) }
 
         /**
          * The sounds of a [recording] made here, as [of] finds them, but for the taps on Record and Stop and the
@@ -212,7 +279,7 @@ class SoundDraft private constructor(
 
         /** The sounds of [pcm], whose rumble is taken out already ([played]). */
         fun ofFiltered(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
-            ofHighPassed(pcm.samples, pcm.rate, RecordingCleanup.findCuts(pcm.samples, pcm.rate), limit)
+            ofHighPassed(pcm.samples, pcm.rate, RecordingCleanup.findAllCuts(pcm.samples, pcm.rate), limit)
 
         /** [pcm] cleaned, with no sound cut from it yet: the user cuts them by hand (#702). [filtered]: as [ofFiltered]'s. */
         fun uncut(pcm: Pcm, filtered: Boolean, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
@@ -220,7 +287,7 @@ class SoundDraft private constructor(
 
         private fun ofHighPassed(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): SoundDraft =
             SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
-                .withCuts(cuts, noPause = cuts.isEmpty())
+                .withCuts(cuts, noPause = cuts.isEmpty(), stray = true)
 
         /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
         fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundDraft =

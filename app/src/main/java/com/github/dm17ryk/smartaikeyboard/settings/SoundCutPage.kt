@@ -9,6 +9,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -26,6 +27,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
+import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -100,8 +102,10 @@ private class SoundCutScreen(
     private val main = Handler(Looper.getMainLooper())
     private val colors = tools.colors
 
-    /** The phone would not play the last time: that is said until something else is played. */
+    /** The phone would not play the last time: that is said until something else is done. */
     private var refused = false
+    /** What came of the last "Cut finer", when there is something to say; until something else is done. */
+    private var finerSaid: String? = null
     /** An edge is on its way: what changes is said once it is there. */
     private var dragging = false
     private val found = ctx.note("")
@@ -140,6 +144,11 @@ private class SoundCutScreen(
         update()
     }
     private val pickedTools = tools.pairs(split, join, delete, addAnother)
+    private val finerOne = tools.soft(R.string.cut_finer_one) { finer(cuts.picked) }
+    private val finerAll = tools.soft(R.string.cut_finer_all) { finer(null) }
+    /** A line for each sound left out (#696): a click is too narrow a band to find on the waveform alone. */
+    private val leftOut = ctx.column()
+    private var leftOutShown: List<Cut?> = emptyList()
     private val turns = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setPadding(ctx.dp(12), ctx.dp(10), ctx.dp(12), ctx.dp(10))
@@ -179,6 +188,7 @@ private class SoundCutScreen(
         addView(even)
         addView(wave, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(tools.controls(::zoom, R.string.cut_previous, { step(-1) }, play, R.string.cut_next, { step(1) }))
+        addView(leftOut)
         addView(ctx.column {
             background = ctx.outline()
             setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(10), ctx.dp(8))
@@ -188,6 +198,7 @@ private class SoundCutScreen(
         })
         addView(add, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(pickedTools, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
+        addView(tools.sideBySide(finerOne, finerAll, leftToRight = false))
         addView(turns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
         if (MySounds.part != null) addView(ctx.outlinedButton(R.string.part_choose) { host.open(SettingsPage.SOUND_PART) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(6) })
         addView(ctx.subheading(R.string.my_sounds_length))
@@ -248,6 +259,14 @@ private class SoundCutScreen(
         update()
     }
 
+    override fun onLeftOut(i: Int) {
+        stop()
+        val p = cuts.draft.leftOut[i]
+        cuts.marker = p.extent!!.start
+        PiecePlayer.play(p.samples, cuts.rate)
+        update()
+    }
+
     override fun onWindow() = wave.invalidate()
 
     // The buttons.
@@ -267,6 +286,21 @@ private class SoundCutScreen(
         stop()
         cuts.step(next, picked)
         update()
+    }
+
+    /** Parts the sound [only], or all, at the dips in their loudness; says so when nothing came of it. */
+    private fun finer(only: Int?) {
+        val was = cuts.draft
+        val at = cuts.edges?.start
+        val next = was.finer(only)
+        change(next.draft, if (next.draft === was) cuts.picked else at?.let(next.draft::indexAt) ?: 0)
+        finerSaid = when {
+            next.full -> ctx.getString(R.string.cut_finer_full, RecordingCleanup.MAX_PIECES)
+            next.draft === was -> ctx.getString(R.string.cut_finer_none)
+            else -> return
+        }
+        update()
+        found.requestRectangleOnScreen(Rect(0, 0, found.width, found.height), true)
     }
 
     private fun nudgeStart(by: Int) = nudge(start = by)
@@ -323,6 +357,8 @@ private class SoundCutScreen(
 
     private fun stop() {
         PiecePlayer.stop()
+        refused = false
+        finerSaid = null
         // The marker stays where the sound stops: there a sound can be split.
         if (!PartPlayer.playing) return
         PartPlayer.position()?.let { cuts.marker = it }
@@ -339,7 +375,6 @@ private class SoundCutScreen(
         }
         stop()
         val e = cuts.edges ?: Cut(0, cuts.audio.size)
-        refused = false
         val from = cuts.marker.takeIf { it >= e.start && it < e.end - cuts.draft.minLength } ?: e.start
         PartPlayer.play(ctx, cuts.source, cuts.rate, listOf(Cut(from, e.end)), cuts.gain) { end ->
             refused = end == PartPlayer.End.BUSY
@@ -355,12 +390,20 @@ private class SoundCutScreen(
         val n = d.pieces.size
         val i = cuts.picked
         val busy = MySounds.working
-        val said = when {
+        val first = when {
             d.noPause -> ctx.getString(R.string.my_sounds_no_pause)
             n == 0 -> ctx.getString(R.string.cut_none_yet)
             else -> ctx.resources.getQuantityString(R.plurals.cut_found, n, n)
         }
+        val left = d.leftOut.size
+        val said = listOfNotNull(
+            first,
+            if (left > 0) ctx.resources.getQuantityString(R.plurals.cut_left_count, left, left) else null,
+            if (d.limited) ctx.getString(R.string.cut_limit, RecordingCleanup.MAX_PIECES) else null,
+            finerSaid,
+        ).joinToString(" ")
         if (found.text.toString() != said) found.text = said
+        showLeftOut()
         even.visibility = if (d.noPause) View.VISIBLE else View.GONE
         tools.enable(undo, cuts.canUndo && !busy)
         tools.enable(redo, cuts.canRedo && !busy)
@@ -406,8 +449,37 @@ private class SoundCutScreen(
             split.isEnabled = d.canSplit(i, cuts.marker)
             join.isEnabled = d.canJoin(i)
             addAnother.isEnabled = d.hasRoom && freeNear(cuts.marker) != null
+            finerOne.isEnabled = i >= 0
+            finerAll.isEnabled = n > 0 || d.noPause
+            // Each line's last view is its "Take it back".
+            for (k in 0 until leftOut.childCount) (leftOut.getChildAt(k) as ViewGroup).let { it.getChildAt(it.childCount - 1).isEnabled = d.hasRoom }
         }
         wave.invalidate()
+    }
+
+    /** The sounds left out, each to be heard and taken back. */
+    private fun showLeftOut() {
+        val now = cuts.draft.leftOut.map { it.extent }
+        if (now == leftOutShown) return
+        leftOutShown = now
+        leftOut.removeAllViews()
+        cuts.draft.leftOut.forEachIndexed { i, p ->
+            val text = ctx.getString(R.string.cut_left_out, PartTime.hundredths(p.extent!!.start, cuts.rate))
+            leftOut.addView(LinearLayout(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(tools.icon(R.drawable.ic_part_play, R.string.part_play) { onLeftOut(i) }.apply { contentDescription = ctx.getString(R.string.part_play) + ". " + text }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
+                addView(TextView(ctx).apply {
+                    this.text = text
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(tools.soft(R.string.cut_take_back) {
+                    val at = p.extent.start
+                    val next = cuts.draft.takenBack(i)
+                    change(next, next.indexAt(at))
+                    playPicked()
+                }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = ctx.dp(8) })
+            })
+        }
     }
 
     private fun enableAll(view: View, on: Boolean) {
