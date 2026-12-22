@@ -724,4 +724,20 @@
     <string name="my_sounds_need_letter">שימו לפחות צליל אחד באותיות.</string>
     <string name="my_sounds_saved">נשמר: \"%1$s\" נשמע עכשיו במקשים.</string>
     <string name="my_sounds_save_failed">לא ניתן היה לשמור את הצלילים.</string>
+
+    <!-- כרטיסי הטיפ וההודעה בדף הבית של ההגדרות (#181) -->
+    <string name="home_tip_heading">הידעת?</string>
+    <string name="home_tip_show_me">הראו לי</string>
+    <string name="home_news_heading">חדש</string>
+    <string name="home_card_close">סגירה</string>
+    <string name="tip_one_handed">מצב יד אחת מזיז את המקשים לקצה השמאלי או הימני, קרוב יותר לאגודל.</string>
+    <string name="tip_clipboard">כלי הלוח שומר את מה שהעתקתם, כדי שתוכלו להדביק אותו שוב מאוחר יותר. הצמידו העתקה כדי לשמור אותה.</string>
+    <string name="tip_translate">כלי התרגום מתרגם את מה שאתם מקלידים לשפה אחרת, ישירות בטלפון.</string>
+    <string name="tip_letter_size">האותיות קטנות מדי? הגדילו את האותיות על המקשים, או הפעילו מקשים גדולים.</string>
+    <string name="tip_skins">סקינים משנים את כל המקלדת בבת אחת: מקשים, אותיות, רקע וצליל.</string>
+    <string name="tip_incognito">כשגלישה בסתר פועלת, המקלדת לא לומדת שום דבר ממה שאתם מקלידים ולא שומרת העתקות חדשות בהיסטוריית הלוח.</string>
+    <string name="tip_backup">שמרו את ההגדרות והמילים שלכם בקובץ, והחזירו אותן בטלפון חדש.</string>
+    <string name="news_sounds_title">16 צלילי מקשים חדשים</string>
+    <string name="news_sounds_text">אבן, זהב ופלדה, קלפים, אבני מהג׳ונג, צלילי 8 ביט, מקלדת מכנית מוקלטת וקול שאומר כל אות.</string>
+    <string name="news_sounds_action">להאזנה</string>
 </resources>

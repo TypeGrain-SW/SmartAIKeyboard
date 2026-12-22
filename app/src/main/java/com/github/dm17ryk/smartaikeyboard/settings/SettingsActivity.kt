@@ -102,19 +102,19 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun open(page: SettingsPage) = show(page)
 
     /**
-     * Opens [target]'s page, then, once it is laid out, scrolls to its setting, rings it and gives it
-     * the accessibility focus ([spotlight]). The setting is found by its label; a build without it
-     * (no crash relay) just shows the page.
+     * Opens [page], then, once it is laid out, scrolls to the setting labelled [label], rings it and gives
+     * it the accessibility focus ([spotlight]). The setting is found by its label ([findSetting]); a build
+     * without it (no crash relay) just shows the page.
      */
-    override fun openAt(target: Highlight) {
-        show(target.page)
+    override fun openAt(page: SettingsPage, label: String?) {
+        show(page)
+        if (label == null) return
         val root = content?.root ?: return
-        val label = getString(target.label)
         // After show()'s own scroll to the top, which is posted before this.
         root.doOnLayout {
             scroll.post {
                 if (content?.root !== root) return@post // another page opened meanwhile
-                root.findLabelled(label)?.let { spotlight(scroll, it) }
+                root.findSetting(label)?.let { spotlight(scroll, it) }
             }
         }
     }

@@ -56,6 +56,7 @@ package com.github.dm17ryk.smartaikeyboard.sim
  * | `picture_art_failed`, `font_download_failed`, `font_read_failed`, `backdrop_work_failed`, `backdrop_photo_failed` | IGNORED | failures outside typing |
  * | `settings_*` | IGNORED | a Settings page opened, outside any text field |
  * | `backup_saved`, `backup_restored` | IGNORED | a backup file saved or restored in Settings (#58), outside any text field; after a restore the keyboard reads its words again |
+ * | `home_tip_show`, `home_tip_close`, `home_news_open`, `home_news_close` | IGNORED | a tip or announcement card on the Settings home followed or closed (#181), outside any text field |
  * | `app_move` | IGNORED | the move to the new application id (#456): its steps in the old app, and the backup taken in the new one, outside any text field |
  * | `log_upload` | IGNORED | the logs sent through the crash relay (#336): counts only, outside typing |
  * | `corrector_ready` | IGNORED | the language's corrector finished loading, and how long it took (#285; `ms` 0: swapped back in at once), whether another language stays loaded for a switch back (`spare`) and the heap's limit in MB (`heapMb`, #625): app health; the late checks of the words typed meanwhile are their own `word` events |
@@ -102,6 +103,7 @@ internal object SlipEvents {
             "picture_art_failed", "font_download_failed", "font_read_failed", "backdrop_work_failed", "backdrop_photo_failed",
             "catalog_refresh", "model_download", "corrector_ready", "backup_saved", "backup_restored", "app_move", "long_press_first",
             "name_lowered", "image_clip", "lens", "text_check", "text_check_list", "text_check_ignore", "text_check_pack",
+            "home_tip_show", "home_tip_close", "home_news_open", "home_news_close",
         ).forEach { put(it, Use.IGNORED) }
     }
 

@@ -822,4 +822,20 @@
     <string name="my_sounds_need_letter">Put at least one sound in Letters.</string>
     <string name="my_sounds_saved">Saved: \"%1$s\" now plays on the keys.</string>
     <string name="my_sounds_save_failed">The sounds could not be saved.</string>
+
+    <!-- The settings home's tip and announcement cards (#181). values-ru and values-iw have them too -->
+    <string name="home_tip_heading">Did you know?</string>
+    <string name="home_tip_show_me">Show me</string>
+    <string name="home_news_heading">New</string>
+    <string name="home_card_close">Close</string>
+    <string name="tip_one_handed">One-handed mode moves the keys to the left or right edge, closer to your thumb.</string>
+    <string name="tip_clipboard">The Clipboard tool keeps what you copied, so you can paste it again later. Pin a copy to keep it.</string>
+    <string name="tip_translate">The Translate tool turns what you type into another language, right on the phone.</string>
+    <string name="tip_letter_size">Letters too small? Make the letters on the keys bigger, or turn on large keys.</string>
+    <string name="tip_skins">Skins change the whole keyboard at once: keys, letters, background and sound.</string>
+    <string name="tip_incognito">With Incognito on, the keyboard learns nothing you type and keeps no new copies in the clipboard history.</string>
+    <string name="tip_backup">Save your settings and words to a file, and bring them back on a new phone.</string>
+    <string name="news_sounds_title">16 new key sounds</string>
+    <string name="news_sounds_text">Stone, gold and steel, playing cards, mahjong tiles, 8-bit blips, a recorded mechanical keyboard and a voice that says each letter.</string>
+    <string name="news_sounds_action">Listen</string>
 </resources>

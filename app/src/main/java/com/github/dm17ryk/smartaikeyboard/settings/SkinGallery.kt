@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.content.Context
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -38,7 +39,6 @@ internal class SkinGallery(private val host: SettingsHost) {
 
     /** A card's sample keys, which are drawn again in place when its font comes or the keys turn mechanical. */
     private class Card(val view: View, val keys: List<SampleKey>)
-    private class SampleKey(val view: TextView, val palette: KeyPalette, val role: KeyRole, val label: String)
 
     /**
      * Each skin's card, built once with the page (#622). A card shows its own skin, whatever skin is on: a
@@ -127,34 +127,9 @@ internal class SkinGallery(private val host: SettingsHost) {
     /** A card: the skin's keys on its deck, then its name. */
     private fun card(skin: Skin, s: KeyboardStyle): Card {
         val look = s.withSkin(skin)
-        val t = look.theme
-        val density = ctx.resources.displayMetrics.density
-        val keys = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(6), ctx.dp(8), ctx.dp(6), ctx.dp(8))
-            background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
-                ?: android.graphics.drawable.ColorDrawable(t.deck)
-            // The keys are only a sample: the card's description speaks for them.
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
         val samples = ArrayList<SampleKey>()
-        fun key(label: String, palette: KeyPalette, role: KeyRole, weight: Float) = TextView(ctx).apply {
-            text = if (look.uppercaseLegends) label.uppercase(Locale.ROOT) else label
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            setTextColor(palette.legend)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            isClickable = false
-            keys.addView(this, LinearLayout.LayoutParams(0, ctx.dp(42), weight).apply { setMargins(ctx.dp(2), 0, ctx.dp(2), 0) })
-            samples += SampleKey(this, palette, role, label)
-        }
-        // Each letter in the palette the keyboard gives a letter key there: a skin's letter color by role, or its
-        // scattered colors. The theme's own letter palette can be another kind of key's (#535).
-        SAMPLE.forEachIndexed { i, letter ->
-            key(letter, t.paletteFor(KeyRole.LETTER, t.letterAt(SAMPLE_ROW, (i + 0.5f) / SAMPLE.size)), KeyRole.LETTER, 1f)
-        }
-        key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
+        // Laid out only: [drawKeys] draws them below.
+        val keys = ctx.skinSampleKeys(skin, look, samples)
         val label = ctx.getString(skin.name)
         // Not chosen yet: [outline] marks the chosen card.
         val view = ctx.column {
@@ -186,15 +161,10 @@ internal class SkinGallery(private val host: SettingsHost) {
      * the phone (then [fontsArrived] draws them again once it is).
      */
     private fun drawKeys(skin: Skin, card: Card, look: KeyboardStyle) {
-        val density = ctx.resources.displayMetrics.density
-        val face = LegendTypefaces.get(ctx, look.font, look.legendWeight, look.legendItalic)
+        ctx.drawSampleKeys(card.keys, look)
         // Only a typeface read from its file is kept: none kept means the fallback was drawn.
         if (look.font.downloadable && LegendTypefaces.cached(look.font, look.legendWeight) == null) withoutFont += skin
         else withoutFont -= skin
-        card.keys.forEach { k ->
-            k.view.typeface = face
-            k.view.background = look.keycap(k.palette, density, k.role, k.label.hashCode())
-        }
     }
 
     /** Draws [skin]'s sample keys again in [s]'s key options, in place: the card keeps its outline. */
@@ -230,10 +200,64 @@ internal class SkinGallery(private val host: SettingsHost) {
         FontDownloads.download(ctx, font, weight) { gallery.get()?.fontsArrived() }
     }
 
-    private companion object {
-        /** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
-        val SAMPLE = listOf("a", "ж", "א")
-        /** The row the sample letters stand for: the first row of letters (row 0 is the digits). */
-        const val SAMPLE_ROW = 1
+}
+
+/** A Latin, a Cyrillic and a Hebrew letter, as on the font and letter cards. */
+private val SKIN_SAMPLE = listOf("a", "ж", "א")
+
+/** The row the sample letters stand for: the first row of letters (row 0 is the digits). */
+private const val SKIN_SAMPLE_ROW = 1
+
+/**
+ * A few keys of [skin] drawn by the keyboard's own keycaps on its deck, in [look] (a style wearing the
+ * skin): a Latin, a Cyrillic and a Hebrew letter and Enter. Only a sample: hidden from accessibility, the
+ * view it is part of speaks for it. A skin card's picture, and an announcement's (#181).
+ */
+internal fun Context.skinSample(skin: Skin, look: KeyboardStyle): LinearLayout {
+    val samples = ArrayList<SampleKey>()
+    return skinSampleKeys(skin, look, samples).also { drawSampleKeys(samples, look) }
+}
+
+/** A sample key: its view and what it is drawn from. */
+private class SampleKey(val view: TextView, val palette: KeyPalette, val role: KeyRole, val label: String)
+
+/** Draws the sample [keys] in [look]: their keycaps and font (#622: a card's are drawn again in place). */
+private fun Context.drawSampleKeys(keys: List<SampleKey>, look: KeyboardStyle) {
+    val density = resources.displayMetrics.density
+    val face = LegendTypefaces.get(this, look.font, look.legendWeight, look.legendItalic)
+    keys.forEach { k ->
+        k.view.typeface = face
+        k.view.background = look.keycap(k.palette, density, k.role, k.label.hashCode())
     }
+}
+
+/** [skinSample]'s keys laid out on the deck and put in [samples], not drawn yet. */
+private fun Context.skinSampleKeys(skin: Skin, look: KeyboardStyle, samples: MutableList<SampleKey>): LinearLayout {
+    val t = look.theme
+    val density = resources.displayMetrics.density
+    val keys = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+        background = skin.deck?.let { DeckDrawable(it, density).withBed(haloBed(skin.effects), this, density, look.cornerRatio) }
+            ?: android.graphics.drawable.ColorDrawable(t.deck)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+    fun key(label: String, palette: KeyPalette, role: KeyRole, weight: Float) = TextView(this).apply {
+        text = if (look.uppercaseLegends) label.uppercase(Locale.ROOT) else label
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setTextColor(palette.legend)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        isClickable = false
+        keys.addView(this, LinearLayout.LayoutParams(0, dp(42), weight).apply { setMargins(dp(2), 0, dp(2), 0) })
+        samples += SampleKey(this, palette, role, label)
+    }
+    // Each letter in the palette the keyboard gives a letter key there: a skin's letter color by role, or its
+    // scattered colors. The theme's own letter palette can be another kind of key's (#535).
+    SKIN_SAMPLE.forEachIndexed { i, letter ->
+        key(letter, t.paletteFor(KeyRole.LETTER, t.letterAt(SKIN_SAMPLE_ROW, (i + 0.5f) / SKIN_SAMPLE.size)), KeyRole.LETTER, 1f)
+    }
+    key("↵", t.paletteFor(KeyRole.ENTER, t.accent), KeyRole.ENTER, 1.3f)
+    return keys
 }

@@ -52,7 +52,7 @@ enum class Style(
     GEN_Z("Gen Z", "in the slang young people write today (Gen Z), with current words of that language, not English slang translated word by word", StyleGroup.TONE),
 
     // Playful styles (#150): any language.
-    YODA("Yoda", "the way Yoda speaks: the verb and object first, the subject last, short and wise", StyleGroup.FUN, forFun = true),
+    YODA("Yoda", "the way Yoda speaks: the main verb or the object first, then the subject, and the helping verb at the very end", StyleGroup.FUN, forFun = true, guide = SlangGuides.YODA),
     PIRATE("Pirate", "like an old-time pirate, with pirate words and exclamations of that language (arr, matey, ahoy in English)", StyleGroup.FUN, forFun = true),
     SHAKESPEARE("Shakespearean", "in the lofty, theatrical verse of Shakespeare's plays: lines of iambic pentameter (about ten syllables), in rhymed couplets where they come naturally (thou, thee, hath, doth in English; the same old, poetic stage style in other languages)", StyleGroup.FUN, forFun = true, verse = true),
 
@@ -146,9 +146,13 @@ object StylePrompt {
             "Text: יאללה בוא נזוז, מאחרים\n" +
             "Answer: בוא נצא לדרך, אנחנו מאחרים."
 
-    /** The task, the style's guide when it has one (#208), and the text. */
+    /**
+     * The task, the style's guide when it has one (#208), and the text. A guide for any language has examples
+     * in several, and the model then answered in theirs (#658): the answer's language is said again last.
+     */
     fun user(style: Style, targetLanguage: String?, text: String, sourceLanguage: String? = null): String {
-        val guide = style.guide?.let { "$it\n\n" }.orEmpty()
+        val language = if (style.base == null) "Write the answer in ${targetLanguage ?: "the same language as the text below"}.\n" else ""
+        val guide = style.guide?.let { "$it\n\n$language" }.orEmpty()
         return "Task: ${style.task(targetLanguage, sourceLanguage)}\n${guide}Text: ${text.trim()}"
     }
 
