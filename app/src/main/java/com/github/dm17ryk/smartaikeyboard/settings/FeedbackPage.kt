@@ -87,7 +87,7 @@ internal object FeedbackDraft {
     fun startWith(kind: FeedbackKind) {
         if (sending) return // the form shows the send under way; its kind stays as sent
         this.kind = kind
-        report = null
+        if (report != null) forgetReport()
         result = null
         status = null
         expired = 0
@@ -105,9 +105,25 @@ internal object FeedbackDraft {
         report = report?.let(change)
     }
 
-    /** The user left the report without sending it: its text is dropped from memory. */
-    fun dropReport() {
-        if (!sending) report = null
+    /** The settings screen of the [report] closed during its send: the report goes when the send ends. */
+    private var left = false
+
+    /**
+     * The settings screen that showed the report of [shown] closed for good (Back, Done, a swipe from the
+     * recents): the form's copy of the text goes from memory. Not when the phone turns, nor while the screen
+     * is only in the background. A newer report, opened before the old screen was gone, stays.
+     */
+    fun leaveReport(shown: AiResult?) {
+        if (shown == null || report?.result !== shown) return
+        if (sending) left = true else forgetReport()
+    }
+
+    /** Drops the report, the last try of sending it, and the page that shows it. */
+    private fun forgetReport() {
+        report = null
+        lastTry = null
+        observer = null
+        page = null
     }
 
     /** [n] more kept messages expired while the form was closed; the form says so. */
@@ -155,6 +171,8 @@ internal object FeedbackDraft {
     fun finishSend(result: Pair<String, String>?, status: String?, uncertain: Boolean = false) {
         sending = false
         if (!uncertain) lastTry = null
+        val tell = observer
+        val reportOver = report != null && (result != null || left)
         if (result != null) {
             clearMessage()
             this.result = result
@@ -162,7 +180,9 @@ internal object FeedbackDraft {
         } else {
             this.status = status
         }
-        observer?.invoke()
+        left = false
+        if (reportOver) forgetReport()
+        tell?.invoke()
     }
 
     /** After a message went (or was kept to go later): an empty form for the next one. A report leaves the other message as it was. */
@@ -278,7 +298,7 @@ fun feedbackPage(host: SettingsHost): PageContent {
         if (draft.sending) (about.controls + contact + deviceSwitch).forEach { it.isEnabled = false }
 
         addView(ctx.navRow("🐙", ctx.getString(R.string.feedback_form_open_github), ctx.getString(R.string.feedback_form_open_github_desc)) {
-            openOnGithub(ctx, draft.kind)
+            about.openGithub()
         }, navRowParams(ctx).apply { topMargin = ctx.dp(16) })
 
         addView(waiting)
@@ -305,12 +325,13 @@ fun feedbackPage(host: SettingsHost): PageContent {
 
 /**
  * The form's part that says what the message is about: its [view], its [controls] (off while a send is
- * under way), and the [message] it makes, or null when something is missing, which it then points out.
+ * under way), what Open on GitHub opens ([openGithub]), and the [message] it makes, or null when something
+ * is missing, which it then points out.
  */
-internal class FormFields(val view: View, val controls: List<View>, val message: () -> FeedbackMessage?)
+internal class FormFields(val view: View, val controls: List<View>, val openGithub: () -> Unit, val message: () -> FeedbackMessage?)
 
 /** The kind, the title and the text (#278). [onKind] follows a change of the kind. */
-private fun messageFields(ctx: Context, device: FeedbackDevice, onKind: () -> Unit): FormFields {
+private fun messageFields(ctx: Activity, device: FeedbackDevice, onKind: () -> Unit): FormFields {
     val draft = FeedbackDraft
     val kinds = FeedbackKind.entries
     val kindRow = ctx.choiceRow(kinds.map { kindLabel(ctx, it) }, kinds.indexOf(draft.kind)) { i ->
@@ -333,7 +354,7 @@ private fun messageFields(ctx: Context, device: FeedbackDevice, onKind: () -> Un
         addView(kindRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         listOf(title, text).forEach { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) }) }
     }
-    return FormFields(view, buttons + title + text) {
+    return FormFields(view, buttons + title + text, openGithub = { openOnGithub(ctx, draft.kind) }) {
         val message = draft.message(device)
         val sent = FeedbackPayload.clean(message)
         val incomplete = ctx.getString(R.string.feedback_form_incomplete)
@@ -465,6 +486,10 @@ private fun resultView(host: SettingsHost, title: String, text: String): View {
 /** A build without the relay: only GitHub. */
 private fun unavailable(ctx: Activity): View = ctx.column {
     addView(ctx.note(ctx.getString(R.string.feedback_form_unavailable)))
+    FeedbackDraft.report?.let {
+        addView(aiReportGithub(ctx, it))
+        return@column
+    }
     addView(ctx.navRow("🐙", ctx.getString(R.string.feedback_form_open_github), ctx.getString(R.string.feedback_form_open_github_desc)) {
         openOnGithub(ctx, FeedbackDraft.kind)
     }, navRowParams(ctx))

@@ -302,6 +302,7 @@
     <string name="ai_report_wrong">Wrong</string>
     <string name="ai_report_other">Other</string>
     <string name="ai_report_choose">Choose what is wrong first.</string>
+    <string name="ai_report_github_note">The GitHub form opens with the tool, what is wrong, the app version and the phone model filled in, never the text of the result.</string>
     <string name="ai_report_comment_hint">Comment (optional)</string>
     <string name="ai_report_text_switch">Add the text of the result</string>
     <string name="ai_report_text_off">The text of the result is not sent. Turn this on to see exactly what would be added. It can repeat parts of what you wrote.</string>

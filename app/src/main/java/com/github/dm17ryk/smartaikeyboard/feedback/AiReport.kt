@@ -61,19 +61,22 @@ data class AiReport(
 
     /** The message to send, or null while no [problem] is chosen. */
     fun message(contact: String, device: FeedbackDevice?): FeedbackMessage? {
-        val wrong = problem?.wire ?: return null
+        val wrong = problem ?: return null
         val note = FeedbackPayload.text(comment, MAX_COMMENT_CHARS)
         val parts = listOfNotNull(
-            "Tool: ${result.tool}\nProblem: $wrong",
+            about(result.tool, wrong),
             note.takeIf { it.isNotEmpty() }?.let { "Comment:\n$it" },
             sentText?.let { "Result:\n$it" },
         )
         return FeedbackMessage(
-            FeedbackKind.BUG, "AI result ($wrong): ${result.tool}", parts.joinToString("\n\n"), contact.ifBlank { null }, device,
+            FeedbackKind.BUG, title(result.tool, wrong), parts.joinToString("\n\n"), contact.ifBlank { null }, device,
         )
     }
 
     companion object {
         const val MAX_COMMENT_CHARS = 1500
+
+        fun title(tool: String, problem: AiProblem) = "AI result (${problem.wire}): $tool"
+        fun about(tool: String, problem: AiProblem) = "Tool: $tool\nProblem: ${problem.wire}"
     }
 }

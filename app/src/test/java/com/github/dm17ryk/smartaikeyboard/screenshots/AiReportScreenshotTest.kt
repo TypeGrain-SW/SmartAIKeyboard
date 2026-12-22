@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.feedback.AiProblem
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
+import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
@@ -33,7 +34,7 @@ class AiReportScreenshotTest {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
     @After
-    fun clear() = FeedbackDraft.dropReport()
+    fun clear() = FeedbackDraft.leaveReport(FeedbackDraft.report?.result)
 
     @Test fun panelEnglish() = panel("en", Look.LIGHT, "Arr, I can't be comin' to the meetin' tomorrow, matey!")
     @Test fun panelRussian() = panel("ru", Look.DARK, "Добрый день! К сожалению, завтра я не смогу прийти на встречу.")
@@ -45,6 +46,10 @@ class AiReportScreenshotTest {
     @Test fun formTextEnglish() = form("en", Look.LIGHT, addText = true)
     @Test fun formTextHebrew() = form("he", Look.RTL, addText = true)
     @Test fun formPrivate() = form("en", Look.DARK, addText = false, private = true)
+
+    /** A build without the relay: what is wrong, then GitHub's form (RelayShown puts the address back). */
+    @Test fun formGithubEnglish() = form("en", Look.LIGHT, addText = false, relay = false)
+    @Test fun formGithubHebrew() = form("he", Look.RTL, addText = false, relay = false)
 
     private fun screen(language: String, look: Look) {
         applyScreen(Device.PHONE, look)
@@ -65,8 +70,9 @@ class AiReportScreenshotTest {
         }
     }
 
-    private fun form(language: String, look: Look, addText: Boolean, private: Boolean = false) {
+    private fun form(language: String, look: Look, addText: Boolean, private: Boolean = false, relay: Boolean = true) {
         screen(language, look)
+        if (!relay) CrashRelay.urlForTests = ""
         FirstRunHelp.step(app).markShown()
         FeedbackDraft.clearMessage()
         val text = if (look.rtl) "שלום רב, לצערי לא אוכל להגיע מחר לפגישה." else "Arr, I can't be comin' to the meetin' tomorrow, matey!"
@@ -82,7 +88,7 @@ class AiReportScreenshotTest {
                     .run { performClick(); jumpDrawablesToCurrentState() } // the switch drawn where it ends
                 idle()
             }
-            val what = listOfNotNull("form", "text".takeIf { addText }, "private".takeIf { private }, language).joinToString("_")
+            val what = listOfNotNull("form", "text".takeIf { addText }, "private".takeIf { private }, "github".takeIf { !relay }, language).joinToString("_")
             capture(activity, "settings/ai_report/$what")
             val scroll = descendants(activity.window.decorView).filterIsInstance<ScrollView>().first()
             assertEquals(emptyList<String>(), LayoutChecks.rightToLeft(scroll) + LayoutChecks.page(scroll, activity.resources.displayMetrics.density))

@@ -11,6 +11,9 @@ import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.translate.AiTranslator
+import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
+import com.github.dm17ryk.smartaikeyboard.translate.Translator
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,6 +106,7 @@ class AiReportButtonTest {
         assertEquals("Fix errors", tools.reportable("This is a test")!!.tool)
         assertEquals("This is a test", tools.reportable("So. This is a test!")!!.text)
         assertNull("the fix is gone from the field", tools.reportable("Something else"))
+        assertNull("the field cannot be read", tools.reportable(null))
 
         tools.fieldChanged()
         assertNull(tools.reportable("This is a test"))
@@ -114,34 +118,93 @@ class AiReportButtonTest {
         val tools = QuickFixController(context, host, FakeEngine("This is a test"))
         tools.tap(Tool.PUNCTUATION, "en")
         host.remembers = true
-        assertNull(tools.reportable(null)!!.text)
+        assertNull(tools.reportable("This is a test")!!.text)
+    }
+
+    @Test
+    fun `an undo or redo of the field takes the report away, whatever the field then holds`() {
+        val tools = QuickFixController(context, ToolHost(), FakeEngine("This is a test"))
+        tools.tap(Tool.FIX_ERRORS, "en")
+        tools.historyMoved()
+        assertNull(tools.reportable("This is a test"))
     }
 
     // ---- Draw me
 
     @Test
-    fun `Draw me reports the emoji it chose, not the words typed, and nothing for a typed emoji`() {
+    fun `Draw me reports the emoji the AI model chose, not the words typed`() {
         val host = ArtHost()
-        val panel = PictureArtPanelController(context, host)
-        panel.draw("draw me a rose", typed = true, app = "com.example.notes", remember = true, useModel = false)
+        val panel = PictureArtPanelController(context, host) { FakePicker("\uD83C\uDF39") }
+        panel.draw("draw me a zzyzx", typed = true, app = "com.example.notes", remember = true, useModel = true)
         report(panel.view)
         assertEquals("Draw me", host.reports.single().tool)
-        assertFalse(host.reports.single().text!!.contains("rose"))
+        assertEquals("\uD83C\uDF39", host.reports.single().text)
 
         panel.stopRemembering() // incognito switched on
         report(panel.view)
         assertNull(host.reports.last().text)
-
-        panel.draw("🌹", typed = true, app = null, remember = true, useModel = false)
-        assertFalse(offered(panel.view))
     }
 
+    @Test
+    fun `a drawing of our own word table, of the emoji hints or of a typed emoji is no AI result`() {
+        val host = ArtHost(hint = "\uD83C\uDF39")
+        val panel = PictureArtPanelController(context, host) { FakePicker("\uD83D\uDC31") }
+        for (request in listOf("draw me a rose", "draw me a zzyzx", "\uD83C\uDF39")) {
+            panel.draw(request, typed = true, app = null, remember = true, useModel = true)
+            assertTrue("nothing drawn for $request", descendants(panel.view).any { it.contentDescription == "Copy the art" && it.isEnabled })
+            assertFalse(request, offered(panel.view))
+        }
+    }
+
+    // ---- Translate
+
+    @Test
+    fun `Translate reports the AI model's answer under its language, and nothing while it writes`() {
+        val host = TranslateHost()
+        val ai = FakeTranslator()
+        val panel = translate(host, ai)
+        assertEquals("Ths is a tset", ai.text)
+        ai.listener!!.onPiece("Это те")
+        assertFalse("offered while the model writes", offered(panel.view))
+
+        ai.listener!!.onDone("Это тест", "AI")
+        report(panel.view)
+        assertEquals("Translate (in Russian)", host.reports.single().tool)
+        assertEquals("Это тест", host.reports.single().text)
+    }
+
+    @Test
+    fun `a translation that ended in incognito has no text to report`() {
+        val host = TranslateHost()
+        val ai = FakeTranslator()
+        val panel = translate(host, ai)
+        host.remembers = false
+        ai.listener!!.onDone("Это тест", "AI")
+        host.remembers = true
+        report(panel.view)
+        assertNull(host.reports.single().text)
+    }
+
+    @Test
+    fun `an exact encoder's answer is no AI result`() {
+        val panel = translate(TranslateHost(), FakeTranslator(), to = "x-morse")
+        assertTrue(descendants(panel.view).any { it.contentDescription == "Copy the translation" && it.isEnabled })
+        assertFalse(offered(panel.view))
+    }
     // ---- helpers
 
     private fun open(host: PanelHost, engine: FakeEngine): StylePanelController {
         context.getSharedPreferences(StylePanelController.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences(StylePanelController.OWN_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         return StylePanelController(context, host, engine).also { it.open(listOf("en")) }
+    }
+
+    /** The Translate panel opened on the field's text, from English into [to], on the AI model. */
+    private fun translate(host: TranslateHost, ai: FakeTranslator, to: String = "ru"): TranslatePanelController {
+        context.getSharedPreferences(TranslatePanelController.PREFS, Context.MODE_PRIVATE).edit().clear()
+            .putString(TranslatePanelController.KEY_PAIR, TranslateLogic.format(TranslateLogic.LangPair("en", to)))
+            .putString(TranslatePanelController.KEY_ENGINE, TranslateLogic.Engine.AI.name).commit()
+        return TranslatePanelController(context, host, ai).also { it.open(listOf("en")) }
     }
 
     private fun pick(panel: StylePanelController, row: StyleMenu.Row) {
@@ -157,7 +220,7 @@ class AiReportButtonTest {
     }
 
     /** Writes [answer] at once, or what [piece] and [done] say. */
-    private class FakeEngine(private val answer: String? = null) : StyleEngine {
+    internal class FakeEngine(private val answer: String? = null) : StyleEngine {
         override val model = ModelEntry.DEFAULT
         override val modelReady = true
         private var generation = 0
@@ -227,12 +290,51 @@ class AiReportButtonTest {
         override fun runningChanged(tool: Tool?) = Unit
     }
 
-    private inner class ArtHost : PictureArtPanelController.Host {
+    /** The model that picks an emoji for Draw me: [emoji], at once. */
+    private class FakePicker(private val emoji: String) : EmojiPicker {
+        override fun ready() = true
+        override fun ask(query: String, listener: DrawMeModel.Listener) = listener.onEmoji(emoji)
+        override fun cancel() = Unit
+        override fun keyboardHidden() = Unit
+        override fun close() = Unit
+    }
+
+    /** The AI translator: the test ends the run through [listener]. */
+    private class FakeTranslator : AiTranslator {
+        var text = ""
+        var listener: Translator.Listener? = null
+        override fun ready() = true
+        override fun translate(from: String?, to: String, text: String, listener: Translator.Listener) {
+            this.text = text
+            this.listener = listener
+        }
+        override fun cancel() = Unit
+        override fun keyboardHidden() = Unit
+        override fun close() = Unit
+    }
+
+    private inner class TranslateHost(override var remembers: Boolean = true) : TranslatePanelController.Host {
+        val reports = mutableListOf<AiResult>()
+        override val inputConnection: InputConnection = Field(context)
+        override val selStart = TEXT.length
+        override val selEnd = TEXT.length
+        override fun finishWord() = Unit
+        override fun openAiSettings() = Unit
+        override fun feedback(v: View) = Unit
+        override fun close() = Unit
+        override fun startTyping() = Unit
+        override fun stopTyping() = Unit
+        override fun report(result: AiResult) {
+            reports += result
+        }
+    }
+
+    private inner class ArtHost(private val hint: String? = null) : PictureArtPanelController.Host {
         val reports = mutableListOf<AiResult>()
         override val inputConnection: InputConnection = Field(context)
         override fun finishWord() = Unit
         override fun pickPicture() = Unit
-        override fun emojiHint(word: String): String? = null
+        override fun emojiHint(word: String): String? = hint
         override fun feedback(v: View) = Unit
         override fun setTaller(on: Boolean) = Unit
         override fun close() = Unit

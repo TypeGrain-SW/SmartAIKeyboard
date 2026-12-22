@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.feedback.AiProblem
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeState
@@ -29,6 +30,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -61,7 +63,7 @@ class AiReportFormTest {
     fun clear() {
         CrashRelay.urlForTests = null
         FeedbackRelay.senderForTests = null
-        FeedbackDraft.dropReport()
+        FeedbackDraft.leaveReport(FeedbackDraft.report?.result)
         FeedbackDraft.clearMessage()
         FeedbackDraft.startWith(FeedbackKind.BUG)
     }
@@ -144,16 +146,73 @@ class AiReportFormTest {
     }
 
     @Test
-    fun `Back returns to the app typed in and drops the text, a half-written message stays`() {
+    fun `Back returns to the app typed in, a half-written message stays`() {
         FeedbackDraft.title = "Half written"
         onForm(result) { form ->
             form.activity.onBackPressedDispatcher.onBackPressed()
             assertTrue(form.activity.isFinishing)
+        }
+        assertNull(FeedbackDraft.report)
+        assertEquals("Half written", FeedbackDraft.title)
+    }
+
+    @Test
+    fun `the text is dropped when the screen closes, not when the phone turns or the app goes to the back`() {
+        AiReportOpener.open(app, result)
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java, shadowOf(app as Application).nextStartedActivity).setup()
+        FeedbackDraft.editReport { it.copy(comment = "Rude", addText = true) }
+        controller.recreate() // the phone turns
+        assertEquals("Rude", FeedbackDraft.report?.comment)
+        controller.pause().stop() // Home, or Open on GitHub
+        assertEquals(result, FeedbackDraft.report?.result)
+        controller.get().finish() // a swipe from the recents finishes it too
+        controller.destroy()
+        assertNull(FeedbackDraft.report)
+    }
+
+    @Test
+    fun `a try that did not go is forgotten with its text`() {
+        FeedbackDraft.startReport(result)
+        FeedbackDraft.editReport { it.copy(problem = AiProblem.WRONG, addText = true) }
+        val device = FeedbackRelay.device(app)
+        val message = FeedbackDraft.reportMessage(device)!!
+        val first = FeedbackDraft.messageIdFor(message, "form-1") { "id-1" }
+        FeedbackDraft.leaveReport(result)
+        assertNotEquals("the message is still kept", first, FeedbackDraft.messageIdFor(message, "form-1") { "id-2" })
+    }
+
+    @Test
+    fun `left during a send, the report goes when the send ends, also a failed one`() {
+        FeedbackDraft.startReport(result)
+        FeedbackDraft.beginSend()
+        FeedbackDraft.leaveReport(result)
+        FeedbackDraft.finishSend(null, "not sent", uncertain = true)
+        assertNull(FeedbackDraft.report)
+    }
+
+    @Test
+    fun `after the send nothing holds the page that showed the text`() {
+        for (leftDuringSend in listOf(false, true)) {
+            val page = Any()
+            var told = 0
+            FeedbackDraft.startReport(result)
+            FeedbackDraft.observe(page) { told++ }
+            FeedbackDraft.beginSend()
+            if (leftDuringSend) FeedbackDraft.leaveReport(result)
+            FeedbackDraft.finishSend("Thank you!" to "sent", null)
+            assertEquals("the page on screen hears the outcome", 1, told)
+            assertFalse(FeedbackDraft.isCurrent(page))
             assertNull(FeedbackDraft.report)
-            assertEquals("Half written", FeedbackDraft.title)
         }
     }
 
+    @Test
+    fun `an older screen closing late does not drop the report of a newer one`() {
+        val newer = AiResult.of("Draw me", "text", mayShareText = true)
+        FeedbackDraft.startReport(newer)
+        FeedbackDraft.leaveReport(result)
+        assertEquals(newer, FeedbackDraft.report?.result)
+    }
     @Test
     fun `the intent to the form carries nothing of the result`() {
         AiReportOpener.open(app, result)
@@ -163,22 +222,48 @@ class AiReportFormTest {
     }
 
     @Test
-    fun `a build without the relay opens GitHub's bug form without the text`() {
+    fun `without the relay GitHub's form gets the tool and the reason, never the text`() {
         CrashRelay.urlForTests = ""
-        AiReportOpener.open(app, result)
-        val intent = shadowOf(app as Application).nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        val url = intent.dataString!!
-        assertTrue(url, url.startsWith("https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/new?template=bug.yml"))
-        assertEquals(setOf("template", "build", "device"), intent.data!!.queryParameterNames)
-        assertFalse("scurvy" in url || "Pirate" in url)
-        assertNull(FeedbackDraft.report)
+        browserAndGithubApp()
+        onForm(result) { form ->
+            assertNull("the text is offered", form.textSwitch())
+            form.openGithub()
+            assertNull("opened before a problem was chosen", form.started())
+            assertTrue(app.getString(R.string.ai_report_choose) in form.texts())
+
+            form.click(R.string.ai_report_offensive)
+            form.openGithub()
+            assertGithubForm(form.started()!!)
+        }
         assertTrue(sent.isEmpty())
     }
 
     @Test
-    fun `without the relay the form opens in the browser, not in the GitHub app, which would drop it`() {
-        CrashRelay.urlForTests = ""
+    fun `Open on GitHub on the relay's form carries the same`() {
+        browserAndGithubApp()
+        onForm(result) { form ->
+            form.textSwitch()!!.performClick()
+            form.type(R.string.ai_report_comment_hint, "Rude")
+            form.click(R.string.ai_report_offensive)
+            form.openGithub()
+            assertGithubForm(form.started()!!)
+        }
+        assertTrue(sent.isEmpty())
+    }
+
+    /** The bug form in the browser (the GitHub app would drop it), with the tool and the reason only. */
+    private fun assertGithubForm(intent: Intent) {
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("com.example.browser", intent.`package`)
+        val url = intent.data!!
+        assertTrue("$url", "$url".startsWith("https://github.com/TypeGrain-SW/SmartAIKeyboard/issues/new?template=bug.yml"))
+        assertEquals(setOf("template", "title", "what", "build", "device"), url.queryParameterNames)
+        assertEquals("AI result (offensive): Fix & style (Pirate)", url.getQueryParameter("title"))
+        assertEquals("Tool: Fix & style (Pirate)\nProblem: offensive", url.getQueryParameter("what"))
+        assertFalse("$url", "scurvy" in "$url" || "Rude" in "$url")
+    }
+
+    private fun browserAndGithubApp() {
         val packages = shadowOf(app.packageManager)
         listOf("com.example.browser" to null, "com.github.android" to "github.com").forEach { (name, host) ->
             val activity = ComponentName(name, "$name.Main")
@@ -190,10 +275,7 @@ class AiReportFormTest {
                 host?.let { addDataAuthority(it, null) }
             })
         }
-        AiReportOpener.open(app, result)
-        assertEquals("com.example.browser", shadowOf(app as Application).nextStartedActivity.`package`)
     }
-
     // ---- helpers
 
     private fun outbox() = File(app.filesDir, FeedbackOutbox.DIR).listFiles().orEmpty().filter { it.isFile }
@@ -238,6 +320,14 @@ class AiReportFormTest {
 
         fun textSwitch() = views().filterIsInstance<CompoundButton>()
             .firstOrNull { it.text.toString() == activity.getString(R.string.ai_report_text_switch) }
+
+        fun openGithub() {
+            val title = activity.getString(R.string.feedback_form_open_github)
+            views().first { it.contentDescription?.startsWith(title) == true }.performClick()
+            idle()
+        }
+
+        fun started(): Intent? = shadowOf(activity).nextStartedActivity
 
         /** Taps Preview: the dialog, or null when the form asks for something first. */
         fun preview(): AlertDialog? {

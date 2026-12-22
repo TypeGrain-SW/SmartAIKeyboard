@@ -27,6 +27,7 @@ import androidx.core.view.doOnLayout
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
@@ -96,7 +97,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         }
         // A report opened from the keyboard (#676): Back, or Done after sending it, returns to the app typed in.
         if (page == SettingsPage.FEEDBACK && feedbackFrom == null && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
-            FeedbackDraft.dropReport()
             finish()
             return
         }
@@ -255,8 +255,13 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         content?.onStyle?.invoke(style)
     }
 
+    /** The AI result whose report this screen shows (#676); its text is dropped when the screen closes for good. */
+    private var reported: AiResult? = null
+
     override fun onDestroy() {
         if (shown?.get() === this) shown = null
+        // Not on a rotation: the next screen shows the same report.
+        if (isFinishing) FeedbackDraft.leaveReport(reported)
         super.onDestroy()
     }
 
@@ -410,6 +415,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             feedbackFromStepHome = page == SettingsPage.HELP_US && stepFromHome
         }
         page = target
+        if (target == SettingsPage.FEEDBACK) FeedbackDraft.report?.let { reported = it.result }
         stepFromHome = false // set again by the caller that opens the step by itself
         // Which page opened, by name only: the test guide (#223) counts it as that feature tried, also
         // while the keyboard's last field (a password or private one) keeps DebugLog paused.

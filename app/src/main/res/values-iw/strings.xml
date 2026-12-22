@@ -204,6 +204,7 @@
     <string name="ai_report_wrong">שגויה</string>
     <string name="ai_report_other">אחר</string>
     <string name="ai_report_choose">בחרו קודם מה לא בסדר.</string>
+    <string name="ai_report_github_note">הטופס של GitHub נפתח עם הכלי, הסיבה, גרסת האפליקציה ודגם הטלפון, ולעולם לא עם הטקסט של התוצאה.</string>
     <string name="ai_report_comment_hint">הערה (רשות)</string>
     <string name="ai_report_text_switch">הוספת הטקסט של התוצאה</string>
     <string name="ai_report_text_off">הטקסט של התוצאה לא נשלח. הפעילו כדי לראות בדיוק מה יתווסף. הוא עשוי לחזור על חלקים ממה שכתבתם.</string>

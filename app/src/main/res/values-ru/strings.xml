@@ -203,6 +203,7 @@
     <string name="ai_report_wrong">Неверно</string>
     <string name="ai_report_other">Другое</string>
     <string name="ai_report_choose">Сначала выберите, что не так.</string>
+    <string name="ai_report_github_note">Форма GitHub откроется уже с инструментом, причиной, версией приложения и моделью телефона, но никогда с текстом результата.</string>
     <string name="ai_report_comment_hint">Комментарий (по желанию)</string>
     <string name="ai_report_text_switch">Добавить текст результата</string>
     <string name="ai_report_text_off">Текст результата не отправляется. Включите, чтобы увидеть, что именно добавится. В нём могут повторяться части вашего текста.</string>

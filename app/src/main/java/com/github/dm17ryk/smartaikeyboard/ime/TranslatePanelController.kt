@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
 import com.github.dm17ryk.smartaikeyboard.ime.RewriteEdit.Pick
+import com.github.dm17ryk.smartaikeyboard.translate.AiTranslator
 import com.github.dm17ryk.smartaikeyboard.translate.EncoderTranslator
 import com.github.dm17ryk.smartaikeyboard.translate.FigletFonts
 import com.github.dm17ryk.smartaikeyboard.translate.FunTargets
@@ -43,7 +44,11 @@ import java.util.Locale
  * Copy puts the answer on the clipboard; Use puts it in place of the text it came from, and nothing else.
  * Language packs are downloaded from Google only when the user taps Download.
  */
-class TranslatePanelController(private val context: Context, private val host: Host) {
+class TranslatePanelController(
+    private val context: Context,
+    private val host: Host,
+    private val llm: AiTranslator = LlmTranslator(context),
+) {
 
     /** What the panel needs from the keyboard service. */
     interface Host {
@@ -72,7 +77,6 @@ class TranslatePanelController(private val context: Context, private val host: H
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val mlkit = MlKitTranslator()
-    private val llm = LlmTranslator(context)
     /** Runes, Morse, Braille, leet and upside-down text (#150): plain tables, never the AI model. */
     private val encoders = EncoderTranslator(context.getString(R.string.translate_encoder_note))
 

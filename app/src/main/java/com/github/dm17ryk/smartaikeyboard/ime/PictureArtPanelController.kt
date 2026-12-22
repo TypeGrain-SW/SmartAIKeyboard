@@ -28,7 +28,11 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
  * keyboard's emoji hints, then the on-device model), which is drawn large ([EmojiPicture]) and shown as
  * art, in Braille to start with. Insert puts the art in place of the request typed before the cursor.
  */
-class PictureArtPanelController(private val context: Context, private val host: Host) {
+class PictureArtPanelController(
+    private val context: Context,
+    private val host: Host,
+    makeModel: () -> EmojiPicker = { DrawMeModel(context) },
+) {
 
     /** What the panel needs from the keyboard service. */
     interface Host {
@@ -48,7 +52,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
     }
 
     private val choices by lazy { ArtChoices.of(context) }
-    private val model by lazy { DrawMeModel(context) }
+    private val model by lazy(makeModel)
 
     private var picture: Luma? = null
     /** The app the choices are remembered for; null when unknown, private or incognito (nothing is remembered). */
@@ -66,7 +70,10 @@ class PictureArtPanelController(private val context: Context, private val host: 
     private var subject: String? = null
     /** The request typed before the cursor, which Insert replaces; null for a selection or a picture. */
     private var request: String? = null
-    /** Draw me's run, for a report of its drawing (#676). Null for a picked picture and for an emoji the user typed. */
+    /**
+     * Draw me's run, for a report of its drawing (#676), when the AI model picked the emoji. Null for a picked
+     * picture, an emoji the user typed, and one from our own word table or the emoji hints: those are no AI.
+     */
     private var drawing: AiRun? = null
     /** The keyboard may remember things here: false in a private field, and once incognito was on. */
     private var remembers = false
@@ -185,7 +192,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
             return
         }
         subject = emoji
-        drawing = if (found == DrawMe.Found.TYPED) null else AiRun(Tool.DRAW_ME.label, remembers)
+        drawing = if (found == DrawMe.Found.MODEL) AiRun(Tool.DRAW_ME.label, remembers) else null
         picture = drawn
         note = null
         redraw()

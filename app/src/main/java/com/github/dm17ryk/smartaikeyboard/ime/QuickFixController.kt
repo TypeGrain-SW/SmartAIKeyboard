@@ -113,13 +113,18 @@ class QuickFixController(
         clearNotice()
     }
 
+    /** The toolbar's Undo or Redo changed the field: the last fix may be gone, so it is no longer offered for a report. */
+    fun historyMoved() {
+        lastFix = null
+    }
+
     /**
-     * The last fix as a result to report (#676), while [fieldText] (null: not known) still holds what it
-     * wrote; else null.
+     * The last fix as a result to report (#676), while the field still holds what it wrote. Null when
+     * [fieldText] does not, or when the field could not be read ([fieldText] null).
      */
     fun reportable(fieldText: String?): AiResult? {
         val fix = lastFix ?: return null
-        if (fieldText != null && fix.text !in fieldText) return null
+        if (fieldText == null || fix.text !in fieldText) return null
         return fix.run.result(fix.text, host.remembers)
     }
 

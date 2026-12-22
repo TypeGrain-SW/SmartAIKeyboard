@@ -1694,6 +1694,7 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             applyingHistory = false
         }
+        if (what in HISTORY_CHANGED) quickFix?.historyMoved()
         // The field was read back after the edits: [history] has it, and what the keyboard expects starts there.
         editedSinceRead = false
         readOwed = false
@@ -4081,6 +4082,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val TO_TEXT = "to_text"
         /** A key that types one of these ends a sentence: the text check runs soon after it (#126). */
         private const val SENTENCE_ENDS = ".!?…"
+        /** What an Undo or Redo tap says ([historyTap]) when it changed the field: a correction taken back, or a step. */
+        private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,

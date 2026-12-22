@@ -81,6 +81,19 @@ class AiReportTest {
     }
 
     @Test
+    fun `a cut at the limit never leaves half an emoji`() {
+        val head = "x".repeat(AiResult.MAX_TEXT_CHARS - 1)
+        val shown = AiResult.of("Draw me", "$head😀 and more", mayShareText = true).text!!
+        assertEquals(head, shown)
+        // One place earlier the pair fits, and stays whole.
+        val fits = "x".repeat(AiResult.MAX_TEXT_CHARS - 2) + "😀"
+        assertEquals(fits, AiResult.of("Draw me", "$fits and more", mayShareText = true).text)
+        // What the form shows is what the message carries, also there.
+        val sent = FeedbackPayload.clean(AiReport(AiResult.of("Draw me", "$head😀", mayShareText = true), AiProblem.WRONG, addText = true).message("", null)!!)
+        assertTrue(sent.text.endsWith("Result:\n$head"))
+    }
+
+    @Test
     fun `an empty result offers no text`() {
         assertNull(AiResult.of("Draw me", "  \n", mayShareText = true).text)
     }
