@@ -1539,11 +1539,14 @@ class DynamicKeyboardView(
         parent.addView(cell?.root, fixedLp(parent.context, fixedDp, leftM, rightM))
     }
 
-    /** The comma, with a microphone in its corner (voice input will live on its long press). */
+    /** The comma; with [SHOW_VOICE_MARK] on, a microphone in its corner (voice input will live on its long press). */
     fun addSpecialComa(parent: LinearLayout, fixedDp: Int, leftM: Int, rightM: Int) {
         val layout = KeyboardLoader.load(context, R.xml.special_comma)
         val key = layout.rows.firstOrNull()?.keys?.firstOrNull() ?: return
-        val cell = makeKeyCell(key, defaultSinglePreviewDurationMs, cornerIcon = R.drawable.ic_mic_24)
+        val cell = makeKeyCell(
+            key, defaultSinglePreviewDurationMs,
+            cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },
+        )
         parent.addView(cell.root, fixedLp(parent.context, fixedDp, leftM, rightM))
     }
 
@@ -1883,6 +1886,11 @@ class DynamicKeyboardView(
         /** The comma and period keys beside the space bar. */
         const val PUNCT_KEY_DP = 32
         const val CORNER_ICON_DP = 12
+        /**
+         * Whether the comma key shows a microphone in its corner. Off until voice input exists (#53, #692): the
+         * key must not promise what the app cannot do. #53 turns it on again; the icon and its layout stay.
+         */
+        const val SHOW_VOICE_MARK = false
         const val CORNER_GAP_DP = 2
         /** Where the colour of a theme's letters falls: Shift and Delete count as about 1.5 keys each. */
         const val EDGE_KEY_WIDTHS = 1.5f
