@@ -23,6 +23,14 @@ internal object Skins112 {
      */
     val POOL_BED = KeyBed(light = 0xD8FFFFFF.toInt(), blurDp = 4.5f, oval = true, top = 0.85f, sideDp = 5f, belowDp = 9f)
 
+    /**
+     * An outline round the legends (#598): they are fitted large, as on a typewriter, their edges onto the rim's
+     * inner edge, and the outline keeps them readable there. White legends get a dark one; dark legends get one
+     * in their face's color, which carries the face on under the strokes, as a dark outline cannot part a dark
+     * letter from the rim's dark edge.
+     */
+    private val RIM_OUTLINE = LegendGlow(0xFF000000.toInt(), radiusDp = 1f, overRim = true)
+
     private const val MINT_INK = 0xFF1E2E28.toInt()
     private val MINT_FUNCTION = KeyPalette(0xFFD8DED9.toInt(), 0xFFA9B1AD.toInt(), MINT_INK)
 
@@ -41,7 +49,7 @@ internal object Skins112 {
             roles = mapOf(KeyRole.PUNCT to MINT_FUNCTION),
         ),
         shape = KeyShape.TYPEWRITER,
-        effects = KeyEffects(caps = listOf(CapEffect.Halo(0x78FFFFFF))),
+        effects = KeyEffects(caps = listOf(CapEffect.Halo(0x78FFFFFF)), legendGlow = RIM_OUTLINE.copy(color = 0xFFAAE0CA.toInt())),
         // Brushed graphite: the mockup's plate, 15% either side of its grey; a softer light under the keys.
         deck = DeckLook(0xFF2A2C2F.toInt(), texture = DeckTexture.BRUSHED, ink = 0xFF3E4145.toInt(), scaleDp = 5f, amount = 1f, seed = 112,
             bed = POOL_BED.copy(light = 0x78FFFFFF)),
@@ -69,7 +77,7 @@ internal object Skins112 {
             CapEffect.Halo(0x46FFD28C),
             // The bright spot on the dome, up and left.
             CapEffect.Glint(arc = 0, dot = 0xE6FFFFFF.toInt(), dotX = 0.28f, dotY = 0.22f, dotDp = 2.6f),
-        )),
+        ), legendGlow = RIM_OUTLINE.copy(color = 0xFFF2E9D2.toInt())),
         deck = DeckLook(0xFF52321A.toInt(), texture = DeckTexture.WOOD, ink = 0xFF8A6038.toInt(), scaleDp = 3f, amount = 0.6f, seed = 113),
         font = SkinFont(LegendFont.PT_SERIF, LegendWeight.BOLD, uppercase = true),
     )
@@ -94,6 +102,7 @@ internal object Skins112 {
             caps = listOf(CapEffect.Halo(0xE6FFFFFF.toInt())),
             // A white light strip under the space bar's label.
             decor = listOf(KeyDecor.LightBar(setOf(KeyRole.SPACE), ink = 0xFFFFFFFF.toInt())),
+            legendGlow = RIM_OUTLINE,
         ),
         deck = DeckLook(0xFF18181B.toInt(), 0xFF0C0C0E.toInt(), bed = POOL_BED),
         font = SkinFont(LegendFont.COUSINE, LegendWeight.BOLD, uppercase = true),

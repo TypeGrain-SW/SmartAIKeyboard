@@ -69,6 +69,24 @@ class MissingFormsTest {
     }
 
     @Test
+    fun `the prefixed verbs found missing in 654 are known and their typos put right`() {
+        // "впаяли" was missing (the list had "паяли"), so its one-slip typo became a word three edits away.
+        val lexicon = TestData.lexicon("ru")
+        val missing = listOf(
+            "впаять", "впаяли", "впаял", "впаивать", "скручивать", "закусывать",
+            "тестить", "тестил", "тестили", "протестить", "протестил", "затестить", "потестить",
+        ).filterNot(lexicon::contains)
+        assertTrue("not in ru.txt: $missing", missing.isEmpty())
+        val ru = TestData.corrector("ru")
+        assertEquals("впаяли", ru.correct("враяли", null).autoCorrection)
+        // "тестить" was missing too (2026-12-22 log), so "тесьить" stayed as typed.
+        assertEquals("тестить", ru.correct("тесьить", null).autoCorrection)
+        // A form that would take a fix to a far more common word is left out (exclude/ru.txt).
+        assertTrue(!lexicon.contains("охранить"))
+        assertEquals("сохранить", ru.correct("охранить", null).autoCorrection)
+    }
+
+    @Test
     fun `the words the 595 forms were mistaken for stay as typed`() {
         val ru = TestData.corrector("ru")
         val changed = KEPT_595.mapNotNull { word -> ru.correct(word, null).autoCorrection?.let { "$word -> $it" } }
