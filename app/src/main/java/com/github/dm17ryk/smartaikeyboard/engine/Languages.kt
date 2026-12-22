@@ -46,6 +46,14 @@ object Languages {
         return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
     }
 
+    /**
+     * The word pairs of [source] over [lexicon] ([lexicon]'s result): those compiled into its mapped
+     * file (#644 stage 2), off the heap, or, for a word list built from its text, those of the
+     * text, with the same counts. Null when the language has no pairs.
+     */
+    fun bigrams(source: LanguageSource, lexicon: Lexicon): BigramModel? =
+        BigramModel.compiled(lexicon) ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
+
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
         rules: LanguageRules,

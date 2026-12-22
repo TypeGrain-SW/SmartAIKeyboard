@@ -24,13 +24,14 @@ import java.io.OutputStream
  *
  * A copy that could not be made (a full disk, an error of the storage) leaves no mark: it is not tried
  * again until the keyboard starts again ([LexiconCopies] lives as long as the keyboard), so not at
- * every load, and not never. A copy is not started when the disk could not take it and
- * [STORAGE_RESERVE] more.
+ * every load, and not never. A copy is not started when the disk could not take it and the
+ * room it leaves free ([reserve]: 2 % of the disk, at least 16 MB and at most 500 MB).
  *
  * Every copy is written to a temporary file of its own, checked, and then renamed into place, so a
  * load cut off leaves the old copy or none, never half a file under the name.
  *
- * The copy of every bundled language used once is kept, up to about 51 MB for the three: the keyboard
+ * The copy of every bundled language used once is kept, up to about 110 MB for the three with their
+ * word pairs (#644 stage 2; each copy's room is checked from its own size in its header): the keyboard
  * cycles through all of them (it has no setting that switches one off), so a later switch maps it at
  * once instead of copying it again. [clean] removes the copies of languages the app no longer bundles.
  */
@@ -39,6 +40,8 @@ internal class LexiconCopies(
     private val stamp: String,
     /** The bytes the disk under [dir] can still take; tests pass their own. */
     private val usableSpace: (File) -> Long = File::getUsableSpace,
+    /** The size of the disk under [dir], which the room left free follows ([reserve]); tests pass their own. */
+    private val totalSpace: (File) -> Long = File::getTotalSpace,
     /** Writes a new copy; a test passes one that spoils a byte, as a failing storage would. */
     private val writeTo: (File) -> OutputStream = { it.outputStream() },
     /** Told of each copy made: its file name, its size and how long the copy and its check took. */
@@ -138,7 +141,7 @@ internal class LexiconCopies(
         // The old copy, replaced, gives its room back only after the rename.
         val room = usableSpace(dir)
         // A header too short to give a length (-1) is copied anyway: its check then says what is wrong.
-        if (bytes >= 0 && room < bytes + STORAGE_RESERVE) throw IOException("no room for $bytes bytes: $room free")
+        if (bytes >= 0 && room < bytes + reserve(dir)) throw IOException("no room for $bytes bytes: $room free")
         val tmp = File.createTempFile("${target.name}.", TMP, dir)
         try {
             // The APK's file is checked as it is copied: a format error here is the APK's own
@@ -166,6 +169,17 @@ internal class LexiconCopies(
             tmp.delete() // gone already once renamed
         }
     }
+
+    /**
+     * The room a copy leaves free on the disk under [dir], for the rest of the phone: 2 % of the disk
+     * ([RESERVE_PARTS]), at least [STORAGE_RESERVE] and at most [RESERVE_CAP]. A 10 GB disk keeps about
+     * 200 MB free, a 100 GB or 1 TB one 500 MB, so a copy of up to 49 MB never takes the last of a nearly
+     * full disk. The cap is about where Android itself starts to warn of low storage (5 % of the disk, at
+     * most 500 MB, by default): a big phone with a gigabyte free still gets its copy, instead of reading
+     * the language into the heap for nothing.
+     */
+    internal fun reserve(dir: File): Long =
+        maxOf(STORAGE_RESERVE, minOf(totalSpace(dir) / RESERVE_PARTS, RESERVE_CAP))
 
     /** [input], writing every byte read from it to [out]: the copy is made by the check that reads it. */
     private class CopyingStream(private val input: InputStream, private val out: OutputStream) : InputStream() {
@@ -223,8 +237,12 @@ internal class LexiconCopies(
         const val FAILED = ".failed"
         const val TMP = ".tmp"
         const val COPY_BUFFER = 1 shl 16
-        /** Left free on the disk after a copy, for the rest of the phone: 16 MB. */
+        /** Left free on the disk after a copy, for the rest of the phone, at least: 16 MB. */
         const val STORAGE_RESERVE = 16L * 1024 * 1024
+        /** The share of the disk left free after a copy, between [STORAGE_RESERVE] and [RESERVE_CAP]: 1/50, 2 %. */
+        const val RESERVE_PARTS = 50L
+        /** Left free on the disk after a copy, at most: 500 MB, Android's own low-storage line at most. */
+        const val RESERVE_CAP = 500L * 1024 * 1024
         const val NANOS_PER_MS = 1_000_000L
     }
 }

@@ -6,7 +6,7 @@ By: Hermit Dave (FrequencyWords), from the OpenSubtitles 2018 corpus
 License: CC BY-SA 4.0
 License link: https://creativecommons.org/licenses/by-sa/4.0/
 Link: https://github.com/hermitdave/FrequencyWords
-Note: Filtered and cleaned for the keyboard. The changed lists are shared under the same license.
+Note: Filtered and cleaned for the keyboard. The changed lists are shared under the same license. The app reads them compiled, with the word pairs, into en.lex, ru.lex and he.lex.
 
 Name: Russian word forms
 Files: ru.txt
@@ -22,7 +22,7 @@ By: Tatoeba contributors
 License: CC BY 2.0 FR
 License link: https://creativecommons.org/licenses/by/2.0/fr/
 Link: https://tatoeba.org/
-Note: Counted from the Tatoeba sentences.
+Note: Counted from the Tatoeba sentences. The app reads them compiled, with the word lists, into en.lex, ru.lex and he.lex.
 
 Name: Brand names
 Files: en.txt ru.txt
@@ -78,3 +78,10 @@ Changes made here: sentences were lower-cased and split into words; "<s>" marks 
 sentence start. Only pairs whose words are both in the dictionary above and that occur
 at least twice are kept. Every 50th sentence (by id) was held out for evaluation and
 not counted. Format: one "previous next<TAB>count" line per pair (the two words separated by a space).
+
+Compiled files (en.lex, ru.lex, he.lex; #644, #687)
+
+The build compiles each word list, without its common misspellings, and its word pair counts
+into one file per language, <lang>.lex, which the app reads instead of the text. The compiled
+files hold the same words, counts and pairs as the lists above, under the same licenses:
+CC BY-SA 4.0 for the words and CC BY 2.0 FR for the word pairs.
