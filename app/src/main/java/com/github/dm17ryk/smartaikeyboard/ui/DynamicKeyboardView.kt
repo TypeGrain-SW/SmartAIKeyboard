@@ -963,7 +963,9 @@ class DynamicKeyboardView(
     /**
      * Hands the gaps between keys to the keys: every key of every row is wrapped in a [GapFrame]
      * that covers half the gap on each side and half the gap to the rows above and below. The
-     * margins become the frames' padding, so the keys keep their size, place and look.
+     * margins become the frames' padding, so the keys keep their size, place and look. The last row
+     * gets the room under it ([KeyboardSize.bottomMarginPx], #624), where its keys' rims and glow
+     * are drawn whole; a tap there goes to the key above it, as a tap in a gap does.
      */
     private fun fillGaps(container: LinearLayout) {
         val fitted = style.outline == KeyOutline.FITTED
@@ -974,9 +976,10 @@ class DynamicKeyboardView(
         }
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }
         val gapAbove = rows.map { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0 }
+        val below = KeyboardSize.bottomMarginPx(style, density)
         rows.forEachIndexed { j, row ->
             val top = gapAbove[j] - gapAbove[j] / 2
-            val bottom = (gapAbove.getOrNull(j + 1) ?: 0) / 2
+            val bottom = gapAbove.getOrNull(j + 1)?.let { it / 2 } ?: below
             (row.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 lp.topMargin = 0
                 if (lp.height > 0) lp.height += top + bottom
@@ -1011,7 +1014,8 @@ class DynamicKeyboardView(
             val cap = (key.background as? KeycapDrawable) ?: (cell?.getChildAt(0)?.background as? KeycapDrawable)
             if (cap != null) {
                 cell?.clipChildren = false
-                cap.fitBlock(left, top, right, bottom)
+                // The last row's stones reach as far down as the others', whatever room is under them (#624).
+                cap.fitBlock(left, top, right, bottom.coerceAtMost(KeyboardSize.rowGapPx(style, density) / 2))
             }
         }
         val frame = GapFrame(context, key, left, top, right, bottom) { dx, dy ->
