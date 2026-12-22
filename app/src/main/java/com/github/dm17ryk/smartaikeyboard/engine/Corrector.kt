@@ -893,6 +893,8 @@ class Corrector(
         // The same keys costed by distance alone: what a candidate would cost more there is what
         // the cap on a far key ([Config.farSubCost]) took off its cost (#321).
         val byDistance by lazy { Typing(lower, touches?.takeIf { it.size == lower.length }, farCap = MAX_SUB_COST, slips = keySlips) }
+        // The keys without the spelling slips, when the search took them ([byKeySlip]).
+        val keysAlone = keySlips?.let { lazy { Typing(lower, touches?.takeIf { it.size == lower.length }) } }
         val farKeyDiscounts = HashMap<String, Double>()
         val farKeyDiscount = { s: Suggestion ->
             if (s.kind == Kind.SPLIT) 0.0
@@ -1081,9 +1083,11 @@ class Corrector(
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 val byKeys = slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
-                    // The word with one letter more at the end that needs a whole slip more is no rival of
-                    // the word one slip away: "на сезд" is "съезд", not kept for "съезде" (#705).
-                    val rivals = pickable.filterNot { r ->
+                    // Where a spelling slip the keys take made the word one slip away ([SpellingSlips.forKeys]:
+                    // "ъ" left out, "ь" for "ъ"), its form with one letter more at the end that needs a whole
+                    // slip more is no rival: "на сезд" is "съезд", not kept for "съезде" (#705). Only there:
+                    // elsewhere such a longer form (a plural, a case ending) keeps a word typed short, as before.
+                    val rivals = if (!byKeySlip(it, typing, keysAlone)) pickable else pickable.filterNot { r ->
                         isOneLetterLonger(r.text, it.text) && slipsOf(r) - slipsOf(it) >= config.closeCallSlip
                     }
                     pickAutoCorrection(lower, rivals, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
@@ -2351,6 +2355,14 @@ class Corrector(
      * Typing cost of [s] counting a lost last letter ([Kind.COMPLETION] in a [pickAutoCorrection]
      * pool) as the missed press it is: a completion's cost covers only the letters typed.
      */
+    /**
+     * Whether [s] costs less with the spelling slips the keys take ([typing]) than by the keys alone
+     * ([keysAlone], null when the search took no such slip): one of those slips made it (#705).
+     */
+    private fun byKeySlip(s: Suggestion, typing: Typing, keysAlone: Lazy<Typing>?): Boolean =
+        keysAlone != null && s.kind != Kind.SPLIT &&
+            weightedCost(s.text, keysAlone.value) - weightedCost(s.text, typing) > KEY_SLIP_EPSILON
+
     private fun slipsOf(s: Suggestion): Double = s.cost + if (s.kind == Kind.COMPLETION) config.missCost else 0.0
 
     /** [longer] is [shorter] with one letter more at the end ("клавиатуры", "клавиатур"), any case. */
@@ -3430,6 +3442,8 @@ class Corrector(
         private const val MAX_EXTRA_DEPTH = 4
         /** Letters below this char code get a slot in [Typing]'s cost table (up to the end of Hebrew). */
         private const val TABLE_CHARS = 0x600
+        /** Less than any slip's cost: a word that costs this much less with the spelling slips took one ([byKeySlip]). */
+        private const val KEY_SLIP_EPSILON = 1e-6
         private const val UNKNOWN_WORD_SCORE = -25.0
         /** Shortest unknown word read as a longer word missing its last letter. */
         private const val MIN_TRUNCATED = 3

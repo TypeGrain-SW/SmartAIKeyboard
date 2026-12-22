@@ -250,8 +250,33 @@ class SpellingSlipTest {
     fun `ъ left out after a word is put right, as before (#705)`() {
         for (previous in listOf("на", "в")) {
             assertEquals("сезд after $previous", "съезд", ruMaster.correct("сезд", previous).autoCorrection)
-            val fixed = ru.correct("сезд", previous).autoCorrection
-            assertTrue("сезд after $previous: $fixed", fixed == "съезд" || fixed == "съезде")
+            assertEquals("сезд after $previous", "съезд", ru.correct("сезд", previous).autoCorrection)
+        }
+    }
+
+    /**
+     * Outside the slips the keys take, a word's form with one letter more at the end (an English
+     * "-s" or "-ed", a Russian case ending, a Hebrew suffix) still counts against the word one slip
+     * away, and a word of three letters ends the same: as on master (#705).
+     */
+    @Test
+    fun `a longer form outside ъ still counts, as before (#705)`() {
+        val he = TestData.corrector("he", misspellings = Misspellings.EMPTY)
+        val cases = listOf(
+            Triple(en, "carz", null) to null, Triple(en, "carz", BigramModel.START) to "cars", Triple(en, "carz", "the") to "car",
+            Triple(en, "walkd", null) to null, Triple(en, "walkd", "two") to "walks", Triple(en, "walkd", "i") to "walked",
+            Triple(en, "helpd", null) to null, Triple(en, "helpd", "the") to "help", Triple(en, "helpd", "i") to "helped",
+            Triple(en, "cra", null) to null, Triple(en, "cra", "the") to "car", Triple(en, "dgo", null) to "dog",
+            Triple(ru, "книгк", null) to "книгу", Triple(ru, "книгк", "на") to null, Triple(ru, "книгк", "в") to "книге",
+            Triple(ru, "домк", null) to null, Triple(ru, "домк", "в") to "доме", Triple(ru, "домк", "у") to "дома",
+            Triple(ru, "котк", null) to null, Triple(ru, "котк", "у") to "кота", Triple(ru, "котк", "мой") to "кот",
+            Triple(he, "ילג", null) to "ילד", Triple(he, "כלג", null) to null, Triple(he, "דבד", null) to "דבר",
+            Triple(he, "ספרימ", null) to "ספרים", Triple(he, "ספרימ", "את") to "הספרים", Triple(he, "ילדימ", "את") to "הילדים",
+        )
+        for ((input, expected) in cases) {
+            val (c, w, previous) = input
+            assertEquals("$w after $previous", expected, c.correct(w, previous).autoCorrection)
+            if (c === ru) assertEquals("$w after $previous", ruMaster.correct(w, previous).autoCorrection, ru.correct(w, previous).autoCorrection)
         }
     }
 
