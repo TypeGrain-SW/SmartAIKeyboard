@@ -206,6 +206,34 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     /**
+     * A sound or video file (#701) for the user's own key sounds (#542): ACTION_OPEN_DOCUMENT, no storage permission; it is
+     * read, cleaned and cut off the main thread ([MySounds.importFile]).
+     */
+    private val soundFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) MySounds.importFile(this, uri)
+    }
+
+    override fun pickSoundFile() {
+        soundFilePicker.launch(arrayOf("audio/*", "video/*"))
+    }
+
+    /** The microphone (#542): asked for only when the user taps Record on My sounds. */
+    private var micAnswer: ((Boolean) -> Unit)? = null
+    private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micAnswer?.invoke(granted)
+        micAnswer = null
+    }
+
+    override fun askForMicrophone(onResult: (Boolean) -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            onResult(true)
+            return
+        }
+        micAnswer = onResult
+        micAsk.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    /**
      * Copies the picked photo into the app's own files off the main thread, then puts it behind the
      * keys. The result does not depend on this screen: turning the phone recreates it meanwhile.
      */
@@ -285,6 +313,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     }
 
     override fun onStop() {
+        // The microphone is used only while My sounds is on screen (#542).
+        MySounds.stopRecording()
         previewKeyboard.pauseLights()
         previewKeyboard.finishEntrance()
         super.onStop()

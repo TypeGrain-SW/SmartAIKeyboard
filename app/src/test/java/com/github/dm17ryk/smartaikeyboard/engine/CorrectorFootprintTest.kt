@@ -2,6 +2,10 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.File
 import java.io.StringReader
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -13,8 +17,9 @@ import org.junit.Test
  * after each part loads.
  *
  * Run: `FOOTPRINT=1 ./gradlew :app:testDebugUnitTest --tests "*CorrectorFootprintTest*"`. The report
- * is printed and written to app/build/footprint/report.txt. It uses only the public engine API, so
- * the same file runs on an older commit for the numbers before a change.
+ * is printed and written to app/build/footprint/report.txt. Each language is measured twice: with the
+ * word list built from its text (as before #644 stage 1) and with the compiled file mapped
+ * ([LexiconFile]); the rest of the corrector is the same in both.
  */
 class CorrectorFootprintTest {
 
@@ -22,17 +27,164 @@ class CorrectorFootprintTest {
     fun `heap, load and correct time (opt in)`() {
         assumeTrue("set FOOTPRINT=1 to measure", System.getenv("FOOTPRINT") == "1")
         val text = StringBuilder("# Corrector footprint (JVM unit-test run)\n")
-        for (lang in listOf("ru", "en")) text.append(measure(lang))
+        warmUp()
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
+            text.append(measure(lang, "from text") { Lexicon.load(StringReader(wordsText).buffered(), misspellings.words) })
+            // The compiled file (#644): mapped, checked and opened, as the app opens it.
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            text.append(measure(lang, "mapped") { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) })
+        }
+        text.append("\n## Text and mapped word lists in alternating blocks\n")
+        for (lang in listOf("ru", "en", "he")) text.append(alternating(lang))
         File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("report.txt").writeText(text.toString())
         println(text)
     }
 
-    private fun measure(lang: String): String {
-        val out = StringBuilder("\n## $lang\n")
-        val misspellings = TestData.misspellings(lang)
-        val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
+    /**
+     * The heap of the parts of a corrector built over the word list (#644 stage 1b), with the word list
+     * from the text and mapped: the helpers that read every word ([Inflections], [Hyphens],
+     * [AttachedPrefixes], the prefix words, the letter model) and the corrector built on top of them
+     * (its glued pairs among the rest). Run with `FOOTPRINT=parts` (or `1`); written to
+     * app/build/footprint/parts.txt.
+     */
+    @Test
+    fun `heap of the parts of a corrector (opt in)`() {
+        assumeTrue("set FOOTPRINT=parts to measure", System.getenv("FOOTPRINT") in setOf("1", "parts"))
+        val text = StringBuilder("# Corrector parts (JVM unit-test run, MB after GC, median of $HEAP_ROUNDS)\n")
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf<Pair<String, () -> Lexicon>>(
+                "from text" to { TestData.textLexicon(lang) },
+                "mapped" to { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) },
+            )
+            for ((how, load) in kinds) {
+                val lexicon = load()
+                val pairs = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }
+                val rules = TestData.source(lang).rules
+                val parts = linkedMapOf<String, () -> Any>(
+                    "inflections" to { Inflections(lexicon, rules.finalForms) },
+                    "hyphens" to { Hyphens(lexicon, rules.hyphenParticles) },
+                    "attached prefixes" to { AttachedPrefixes(lexicon, rules.wordPrefixes) },
+                    "prefix words" to { Corrector.prefixWords(lexicon, Corrector.Config().prefixWords) },
+                    "letter model" to { Languages.charModel(lexicon, misspellings) },
+                    "whole corrector" to { corrector(lang, lexicon, pairs) },
+                )
+                val line = parts.entries.joinToString(", ") { (name, build) ->
+                    val sizes = (1..HEAP_ROUNDS).map {
+                        val before = usedAfterGc()
+                        val built = build()
+                        val size = usedAfterGc() - before
+                        check(built.hashCode() != 0 || size != 0L)
+                        size
+                    }.sorted()
+                    "$name ${mb(sizes[sizes.size / 2])}"
+                }
+                text.append("- $lang, word list $how: $line\n")
+            }
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("parts.txt").writeText(text.toString())
+        println(text)
+    }
+
+    /**
+     * The word pairs read from their text (as before #644 stage 2) against those compiled into the
+     * mapped word list: their heap, the whole corrector's heap, their load time, a pair lookup
+     * ([BigramModel.logProb] and [BigramModel.formLogProb] of the eval words after the words before
+     * them) and `correct()` per word, the two timed in alternating blocks in one JVM. Run with
+     * `FOOTPRINT=pairs`; written to app/build/footprint/pairs.txt.
+     */
+    @Test
+    fun `heap and time of the word pairs, text and compiled (opt in)`() {
+        assumeTrue("set FOOTPRINT=pairs to measure", System.getenv("FOOTPRINT") == "pairs")
+        val text = StringBuilder("# Word pairs from the text and compiled (JVM unit-test run)\n")
+        for (lang in listOf("ru", "en", "he")) {
+            val lexicon = TestData.lexicon(lang)
+            val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
+            val kinds = listOf<Pair<String, () -> BigramModel>>(
+                "text" to { BigramModel.load(StringReader(pairsText).buffered(), lexicon) },
+                "compiled" to { BigramModel.compiled(lexicon)!! },
+            )
+            text.append("\n## $lang\n")
+            val models = ArrayList<BigramModel>()
+            val correctors = ArrayList<Corrector>()
+            for ((how, load) in kinds) {
+                val heaps = (1..HEAP_ROUNDS).map {
+                    val g0 = usedAfterGc()
+                    val pairs = load()
+                    val g1 = usedAfterGc()
+                    val corrector = corrector(lang, lexicon, pairs)
+                    val g2 = usedAfterGc()
+                    check(corrector.inDictionary(lexicon.word(0)))
+                    longArrayOf(g1 - g0, g2 - g0)
+                }
+                fun heap(k: Int) = mb(heaps.map { it[k] }.sorted()[heaps.size / 2])
+                val loads = (1..LOAD_ROUNDS).map { nanos { load() } }.drop(1).sorted()
+                text.append("- $how: heap of the pairs ${heap(0)} MB, pairs and corrector ${heap(1)} MB (median of $HEAP_ROUNDS); " +
+                    "load %.2f ms (median of ${LOAD_ROUNDS - 1} warm)\n".format(loads[loads.size / 2] / 1e6))
+                models += load()
+                correctors += corrector(lang, lexicon, models.last())
+            }
+            val cases = evalCases(lang, CASES, seed = SEED)
+            val lookups = cases.mapNotNull { c -> models[0].contextId(c.previous)?.let { it to lexicon.idOf(c.intended) } }
+            val warm = evalCases(lang, WARM_CASES, seed = SEED + 1)
+            for (k in models.indices) {
+                repeat(20) { for ((ctx, id) in lookups) models[k].formLogProb(ctx, id) }
+                for (c in warm) correctors[k].correct(c.typed, c.previous)
+            }
+            val lookupTimes = Array(models.size) { DoubleArray(AB_BLOCKS) }
+            val correctTimes = Array(models.size) { DoubleArray(AB_BLOCKS) }
+            var sink = 0.0
+            for (block in 0 until AB_BLOCKS) {
+                val order = if (block % 2 == 0) models.indices else models.indices.reversed()
+                for (k in order) {
+                    lookupTimes[k][block] = nanos {
+                        repeat(AB_LOOKUP_ROUNDS) { for ((ctx, id) in lookups) sink += models[k].logProb(ctx, id) + models[k].formLogProb(ctx, id) }
+                    } / (2.0 * AB_LOOKUP_ROUNDS * lookups.size)
+                    correctTimes[k][block] = nanos { for (c in cases.take(AB_CORRECT_CASES)) correctors[k].correct(c.typed, c.previous) } / 1e6 / AB_CORRECT_CASES
+                }
+            }
+            fun line(name: String, unit: String, times: Array<DoubleArray>, format: String): String {
+                val median = times.map { it.sorted()[AB_BLOCKS / 2] }
+                val min = times.map { it.min() }
+                return "- $name ($unit, $AB_BLOCKS alternating blocks): median text $format, compiled $format (x%.2f); min text $format, compiled $format (x%.2f)\n".format(
+                    median[0], median[1], median[1] / median[0], min[0], min[1], min[1] / min[0])
+            }
+            text.append(line("pair lookup, logProb and formLogProb of ${lookups.size} eval pairs", "ns per call", lookupTimes, "%.1f"))
+            text.append(line("correct() of $AB_CORRECT_CASES eval typos", "ms per word", correctTimes, "%.3f"))
+            if (sink == 42.0) text.append(" ")
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("pairs.txt").writeText(text.toString())
+        println(text)
+    }
+
+    /**
+     * Lookups and pair loads on both kinds of word list of every language before anything is timed.
+     * The JIT compiles a call for the kinds of word list it has seen so far, so without this the
+     * order of the measurements (ru from text first) could favour one kind (#644 review).
+     */
+    private fun warmUp() {
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+            val queries = evalCases(lang, WARM_CASES, seed = SEED + 2).flatMap { listOf(it.typed, it.intended, it.previous) }
+            var sink = 0
+            repeat(WARM_ROUNDS) {
+                for (lexicon in kinds) {
+                    repeat(WARM_LOOKUP_ROUNDS) { for (q in queries) sink += lexicon.rank(q) ?: -1 }
+                    sink += TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }.hashCode()
+                }
+            }
+            check(sink != 42)
+        }
+    }
+
+    private fun measure(lang: String, how: String, loadLexicon: () -> Lexicon): String {
+        val out = StringBuilder("\n## $lang, word list $how\n")
         val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
-        fun loadLexicon() = Lexicon.load(StringReader(wordsText).buffered(), misspellings.words)
         fun loadPairs(lexicon: Lexicon) = BigramModel.load(StringReader(pairsText).buffered(), lexicon)
 
         // Heap: each part's growth of the used heap after GC; the median of three loads.
@@ -50,6 +202,16 @@ class CorrectorFootprintTest {
         fun heap(k: Int) = mb(heaps.map { it[k] }.sorted()[heaps.size / 2])
         out.append("- heap after GC (MB, median of $HEAP_ROUNDS): word list ${heap(0)}, + word pairs ${heap(1)}, " +
             "+ letter model and corrector ${heap(2)}, whole corrector ${heap(3)}\n")
+
+        // The build's peak (#625, #644): the most heap in use while one corrector is built as the app
+        // builds it (the word pairs read from their file), above what was in use before.
+        val build = peakDuring {
+            val lexicon = loadLexicon()
+            val pairs = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }
+            corrector(lang, lexicon, pairs)
+        }
+        out.append("- build (MB, live heap sampled after a full GC every ${PEAK_SAMPLE_MS} ms): peak ${mb(build.peak)}, " +
+            "kept ${mb(build.kept)}, margin ${mb(build.peak - build.kept)} (${build.samples} samples)\n")
 
         // Load times: warm rounds, from the text already in memory.
         val lexTimes = (1..LOAD_ROUNDS).map { nanos { loadLexicon() } }.drop(1).sorted()
@@ -78,6 +240,43 @@ class CorrectorFootprintTest {
         return out.toString()
     }
 
+    /**
+     * The text and the mapped word list of [lang] timed against each other in one JVM, in short
+     * alternating blocks (#644 review): [AB_BLOCKS] blocks of each, the order swapped every block, so
+     * a busy machine slows both alike. Each block times exact lookups and one load of the word pairs.
+     * Reports the median and the minimum of the blocks, and the ratio mapped / text of each.
+     */
+    private fun alternating(lang: String): String {
+        val misspellings = TestData.misspellings(lang)
+        val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+        val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+        val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
+        val queries = evalCases(lang, CASES, seed = SEED).flatMap { listOf(it.typed, it.intended, it.previous) }
+        val lookups = Array(kinds.size) { DoubleArray(AB_BLOCKS) }
+        val pairLoads = Array(kinds.size) { DoubleArray(AB_BLOCKS) }
+        var sink = 0
+        for (block in 0 until AB_BLOCKS) {
+            val order = if (block % 2 == 0) kinds.indices else kinds.indices.reversed()
+            for (k in order) {
+                val lexicon = kinds[k]
+                lookups[k][block] = nanos {
+                    repeat(AB_LOOKUP_ROUNDS) { for (q in queries) sink += lexicon.rank(q) ?: -1 }
+                } / (AB_LOOKUP_ROUNDS * queries.size).toDouble()
+                pairLoads[k][block] = nanos { sink += BigramModel.load(StringReader(pairsText).buffered(), lexicon).hashCode() } / 1e6
+            }
+        }
+        fun line(name: String, unit: String, times: Array<DoubleArray>): String {
+            val median = times.map { it.sorted()[AB_BLOCKS / 2] }
+            val min = times.map { it.min() }
+            return "  - $name ($unit): median text %.1f, mapped %.1f (x%.2f); min text %.1f, mapped %.1f (x%.2f)\n".format(
+                median[0], median[1], median[1] / median[0], min[0], min[1], min[1] / min[0])
+        }
+        val out = "- $lang ($AB_BLOCKS blocks of each, order swapped every block):\n" +
+            line("exact lookup, ${AB_LOOKUP_ROUNDS * queries.size} per block", "ns", lookups) +
+            line("word pairs load", "ms", pairLoads)
+        return if (sink == 42) "$out " else out
+    }
+
     private fun corrector(lang: String, lexicon: Lexicon, pairs: BigramModel): Corrector {
         val misspellings = TestData.misspellings(lang)
         return Languages.buildCorrector(
@@ -92,6 +291,37 @@ class CorrectorFootprintTest {
     }
 
     private inline fun nanos(block: () -> Unit): Long { val t = System.nanoTime(); block(); return System.nanoTime() - t }
+
+    /** A build's heap, above the heap in use before it: the most seen, and what it kept. */
+    private class Build(val peak: Long, val kept: Long, val samples: Int)
+
+    /**
+     * Runs [build] while another thread collects the garbage every [PEAK_SAMPLE_MS] ms and notes the
+     * heap still in use: the live heap, which is what an out-of-memory error counts. Each full
+     * collection stops the build too, so the samples are dense in the build's own progress. A
+     * sample cannot catch a peak shorter than the gap between two, so the peak is a lower bound.
+     */
+    private fun peakDuring(build: () -> Any): Build {
+        val before = usedAfterGc()
+        val peak = AtomicLong(before)
+        val samples = AtomicInteger()
+        val running = AtomicBoolean(true)
+        val sampler = thread(isDaemon = true, name = "heap-sampler") {
+            val rt = Runtime.getRuntime()
+            while (running.get()) {
+                System.gc()
+                peak.accumulateAndGet(rt.totalMemory() - rt.freeMemory()) { a, b -> maxOf(a, b) }
+                samples.incrementAndGet()
+                Thread.sleep(PEAK_SAMPLE_MS)
+            }
+        }
+        val built = build()
+        running.set(false)
+        sampler.join()
+        val after = usedAfterGc()
+        check(built.hashCode() != 0 || after > 0) // keeps what was built alive until the heap after it is read
+        return Build(peak.get() - before, after - before, samples.get())
+    }
 
     private fun mb(bytes: Long) = "%.1f".format(bytes / 1048576.0)
 
@@ -108,6 +338,12 @@ class CorrectorFootprintTest {
         const val LOAD_ROUNDS = 6
         const val TIME_ROUNDS = 5
         const val LOOKUPS = 200_000
+        const val PEAK_SAMPLE_MS = 10L
+        const val WARM_ROUNDS = 2
+        const val WARM_LOOKUP_ROUNDS = 20
+        const val AB_BLOCKS = 30
+        const val AB_LOOKUP_ROUNDS = 5
+        const val AB_CORRECT_CASES = 300
         private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
 
         /** Used heap after a few full collections, in bytes (the #644 spike's method). */

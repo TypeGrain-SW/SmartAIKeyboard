@@ -3,9 +3,9 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer.
 
-**Version 0.1 (draft) · 10 December 2026**
+**Version 0.2 (draft) · 22 December 2026**
 
-These terms are the agreement between you and `[developer name exactly as shown on the Google Play listing]` ("we") for the Typegrain app as we distribute it, for example through Google Play (the "app"). By installing or using the app, you agree to these terms. If you do not agree, please do not use the app and uninstall it.
+These terms are the agreement between you and **TypeGrain**, the developer named on the Google Play listing ("we") for the Typegrain app as we distribute it, for example through Google Play (the "app"). By installing or using the app, you agree to these terms. If you do not agree, please do not use the app and uninstall it.
 
 The [Privacy Policy](privacy-policy.md) explains what the app does with data. It is part of these terms.
 
@@ -95,8 +95,8 @@ You can end this agreement at any time by uninstalling the app. If you break the
 
 ## 13. Which law applies
 
-`[DECISION for the developer: the law that governs these terms and the courts or place for disputes, for example "the laws of <country>, without regard to its conflict-of-law rules; courts of <city>". It must not take away the protection of the consumer law where the user lives.]`
+The laws of the State of Israel govern these terms, without regard to its conflict-of-law rules. The competent courts in Israel have jurisdiction over disputes about them. This does not take away the protection that the consumer law of the country where you live gives you. `[Lawyer: decided by the developer on 2026-12-22; review the law, the courts and the wording.]`
 
 ## 14. Contact
 
-Questions about these terms: open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. Issues are public, so please do not post private information there. `[DECISION: private contact channel, as in the Privacy Policy.]`
+Questions about these terms: write to TypeGrain at **typegrainsw@gmail.com**, or open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. Issues are public, so please do not post private information there.

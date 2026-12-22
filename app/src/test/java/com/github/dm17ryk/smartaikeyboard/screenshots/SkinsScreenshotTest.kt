@@ -33,10 +33,15 @@ import java.util.Locale
  * Drawn as the skins' mockups are, so the two can be laid side by side: without the corner symbols and
  * the light the keys throw on their neighbours (both on by default, and kept by a skin), and in the skin's
  * own font, put on the phone from the test resources as if it had been downloaded.
+ *
+ * A few skins also with realistic mechanical keycaps, glowing spectrum letters and accent Shift and Delete
+ * on (#623), in `keyboard/skins/key_options/`: the mechanical keycaps put the skin's whole face, scaled, on
+ * the smaller top of a 3D body with walls in its side colours; the letters take the spectrum and
+ * Shift and Delete take the skin's own accent.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class SkinsScreenshotTest(private val skinId: String, private val keyboard: LetterLayout) {
+class SkinsScreenshotTest(private val skinId: String, private val keyboard: LetterLayout, private val keyOptions: Boolean) {
     private val skin: Skin = Skins.byId(skinId)!!
 
     @get:Rule
@@ -54,12 +59,15 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
             activity.setContentView(FrameLayout(activity).apply { addView(keys, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
             DynamicKeyboardView(activity) { }.apply {
                 style = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false))
-                    .withSkin(skin).shown(systemNight = true)
+                    .withSkin(skin)
+                    .let { if (keyOptions) it.copy(mechanical = true, glowLegends = true, accentKeys = true) else it }
+                    .shown(systemNight = true)
                 buildInto(keys, KeyboardLoader.load(activity, keyboard.xml))
                 pauseLights()
             }
             idle()
-            keys.captureRoboImage("keyboard/skins/phone_${skin.id}_${keyboard.id}.png", screenshotOptions)
+            val dir = if (keyOptions) "keyboard/skins/key_options" else "keyboard/skins"
+            keys.captureRoboImage("$dir/phone_${skin.id}_${keyboard.id}.png", screenshotOptions)
         }
         idle()
     }
@@ -80,8 +88,19 @@ class SkinsScreenshotTest(private val skinId: String, private val keyboard: Lett
     }
 
     companion object {
+        /** Skins drawn with the key options on too (#623): round, gel, glass, New Year, plain, rimmed, sculpted, crystal. */
+        private val KEY_OPTION_SKINS = listOf(
+            "watch_dial", "navy_baroque", "aqua_gel", "perfume_glass", "newyear_red_gold_snow",
+            "space_mission", "tw_black_chrome", "bubble_sculpted", "pink_crystal",
+            // A honeycomb (#482): staggered keys keep their whole contact shadow.
+            "honey_dark",
+            // Stone and metal (#516): uneven mid-tone faces, some stones fitted close.
+            "red_brick", "jerusalem_stone", "megalith", "forged_steel", "forged_copper", "verdigris", "bronze", "brass",
+        )
+
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}")
-        fun cases(): List<Array<Any>> = Skins.ALL.flatMap { s -> LetterLayout.entries.map { arrayOf<Any>(s.id, it) } }
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}_{2}")
+        fun cases(): List<Array<Any>> = Skins.ALL.flatMap { s -> LetterLayout.entries.map { arrayOf<Any>(s.id, it, false) } } +
+            KEY_OPTION_SKINS.map { arrayOf<Any>(it, LetterLayout.EN, true) }
     }
 }

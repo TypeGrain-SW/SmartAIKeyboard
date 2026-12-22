@@ -947,3 +947,23 @@
 ямсы
 ящуре
 ёжу
+# #654: forms of the prefixed verbs seeded there that took away a fix to a common word (one more
+# common than about 20 times the rarest corpus word) or a split: "охранить" is "сохранить" with its first
+# letter lost, "врос" is "вырос".
+впаяй
+врасти
+врос
+затёр
+зачесть
+навеял
+навеять
+намучиться
+окинуть
+охранить
+поникнуть
+проморгать
+прошить
+сморить
+# The first person of "затестить" and "протестить": rarely typed, and each took a fix away.
+затещу
+протещу

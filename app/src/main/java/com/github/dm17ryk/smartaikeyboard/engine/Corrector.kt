@@ -1382,7 +1382,7 @@ class Corrector(
         if (s.kind != Kind.COMPLETION) s.cost else s.cost + config.missCost * maxOf(0, s.text.length - typed.length)
 
     /** Log-probability of the rarest dictionary word: a word the dictionary lacks is rarer still. */
-    private val floorLogProb: Double = if (lexicon.size == 0) UNKNOWN_WORD_SCORE else lexicon.logProb(lexicon.size - 1)
+    private val floorLogProb: Double = if (lexicon.size == 0) UNKNOWN_WORD_SCORE else lexicon.floorLogProb
 
     /**
      * The dictionary word one slip away from the unknown word [typed] ([isOneSlip]) that leads every
@@ -2770,8 +2770,9 @@ class Corrector(
         return best
     }
 
-    private fun logProbInContext(context: Int?, word: String): Double? {
-        val id = lexicon.rank(word) ?: return logProbOf(word)
+    /** [id]: the dictionary's id of [word] when the caller looked it up already. */
+    private fun logProbInContext(context: Int?, word: String, id: Int = lexicon.idOf(word)): Double? {
+        if (id == WordIndex.ABSENT) return logProbOf(word)
         return if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
     }
 
@@ -2862,21 +2863,33 @@ class Corrector(
     /**
      * The frequent word pairs of the pair data ([BigramModel.frequentPairs], at least
      * [MIN_PHRASE_SHARE] of all pairs) written without the space ("тоесть", "хотябы"), as a trie
-     * ([words]) and with the two words each stands for ([halves]); built with the corrector (#414).
-     * Both words have [MIN_EXACT_HALF] letters or more, neither is an attached prefix
+     * ([words]) and with the two words each stands for ([left], [right]); built with the corrector
+     * (#414). Both words have [MIN_EXACT_HALF] letters or more, neither is an attached prefix
      * ([wordPrefixes]), and the letters together are no dictionary word ("потом" stays a word).
-     * Null without pair data.
+     * Null without pair data. The halves are kept as the dictionary's ids, both in one Long per glued
+     * word: a mapped dictionary (#644) makes each word it is asked for a String of its own, which
+     * kept here would take about a megabyte.
      */
-    private class GluedPairs(val words: Lexicon, val halves: Map<String, Pair<String, String>>)
+    private class GluedPairs(val words: Lexicon, private val halves: LongArray) {
+        /** The dictionary id of the first word of the glued word [id] of [words]. */
+        fun left(id: Int): Int = (halves[id] ushr Int.SIZE_BITS).toInt()
+
+        /** The dictionary id of the second word. */
+        fun right(id: Int): Int = halves[id].toInt()
+    }
 
     // Built with the corrector, off the typing path, like [prefixWordSet]: built lazily it would stall
     // the first unknown word, and a Space that waits for that word on the main thread.
     private val gluedPairs: GluedPairs? = buildGluedPairs()
 
+    /** The glued pairs as (letters, first word id, second word id), in their order: what a test compares (#644 stage 2). */
+    internal fun gluedPairList(): List<Triple<String, Int, Int>> =
+        gluedPairs?.let { g -> (0 until g.words.size).map { Triple(g.words.word(it), g.left(it), g.right(it)) } }.orEmpty()
+
     private fun buildGluedPairs(): GluedPairs? {
         val model = bigrams ?: return null
         val counts = HashMap<String, Long>()
-        val halves = HashMap<String, Pair<String, String>>()
+        val halves = HashMap<String, Long>()
         for ((a, b, count) in model.frequentPairs(MIN_PHRASE_SHARE)) {
             val left = lexicon.word(a)
             val right = lexicon.word(b)
@@ -2886,10 +2899,11 @@ class Corrector(
             // Letters that two pairs spell alike stand for the more frequent one.
             if (count > (counts[glued] ?: 0L)) {
                 counts[glued] = count.toLong()
-                halves[glued] = left to right
+                halves[glued] = (a.toLong() shl Int.SIZE_BITS) or (b.toLong() and INT_MASK)
             }
         }
-        return GluedPairs(Lexicon.build(counts), halves)
+        val words = Lexicon.build(counts)
+        return GluedPairs(words, LongArray(words.size) { halves.getValue(words.word(it)) })
     }
 
     /**
@@ -2908,9 +2922,10 @@ class Corrector(
         val out = ArrayList<Suggestion>()
         for (id in oneEditWords(typed, glued.words)) {
             val text = glued.words.word(id)
-            val (left, right) = glued.halves.getValue(text)
             val cost = weightedCost(text, typing)
             if (cost > config.farSubCost) continue
+            val left = lexicon.word(glued.left(id))
+            val right = lexicon.word(glued.right(id))
             splitLogProb(context, left, right)?.let { lp -> out += split(left, right, lp, config.splitCost + config.slipSplitCost + cost) }
         }
         return out
@@ -2952,8 +2967,9 @@ class Corrector(
         var ctx = context
         var sum = 0.0
         for (w in words) {
-            sum += logProbInContext(ctx, w) ?: return null
-            ctx = bigrams?.contextId(w)
+            val id = lexicon.idOf(w) // once for both, as in [splitLogProb]
+            sum += logProbInContext(ctx, w, id) ?: return null
+            ctx = bigrams?.contextId(w, id, lexicon)
         }
         return sum
     }
@@ -2968,8 +2984,8 @@ class Corrector(
     private fun oneEditWords(s: String, dict: Lexicon = lexicon): Set<Int> {
         val out = HashSet<Int>()
         fun childOf(node: Int, ch: Char): Int {
-            var c = dict.firstChild[node]
-            while (c >= 0 && dict.nodeChar[c] != ch) c = dict.nextSibling[c]
+            var c = dict.firstChild(node)
+            while (c >= 0 && dict.nodeChar(c) != ch) c = dict.nextSibling(c)
             return c
         }
         // The rest of [s] from [pos] on, as typed.
@@ -2979,7 +2995,8 @@ class Corrector(
                 n = childOf(n, s[k])
                 if (n < 0) return
             }
-            if (dict.wordAt[n] >= 0) out += dict.wordAt[n]
+            val id = dict.wordAt(n)
+            if (id >= 0) out += id
         }
         // Up to [pos] as typed; the edit is still to come.
         fun walk(node: Int, pos: Int) {
@@ -2988,13 +3005,13 @@ class Corrector(
                 val a = childOf(node, s[pos + 1])
                 if (a >= 0) childOf(a, s[pos]).takeIf { it >= 0 }?.let { exact(it, pos + 2) }
             }
-            var child = dict.firstChild[node]
+            var child = dict.firstChild(node)
             while (child >= 0) {
                 exact(child, pos) // a letter left out
                 if (pos < s.length) {
-                    if (dict.nodeChar[child] == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
+                    if (dict.nodeChar(child) == s[pos]) walk(child, pos + 1) else exact(child, pos + 1) // one in place of another
                 }
-                child = dict.nextSibling[child]
+                child = dict.nextSibling(child)
             }
         }
         walk(Lexicon.ROOT, 0)
@@ -3009,8 +3026,10 @@ class Corrector(
      * counts as without context.
      */
     private fun splitLogProb(context: Int?, left: String, right: String): Double? {
-        val first = logProbInContext(context, left) ?: return null
-        val second = logProbInContext(bigrams?.contextId(left), right) ?: return null
+        // [left] is looked up once, for its own probability and as the context of [right] (#644 stage 1b).
+        val leftId = lexicon.idOf(left)
+        val first = logProbInContext(context, left, leftId) ?: return null
+        val second = logProbInContext(bigrams?.contextId(left, leftId, lexicon), right) ?: return null
         return first + second
     }
 
@@ -3309,30 +3328,30 @@ class Corrector(
         fun run() {
             val root = row(0)
             for (j in 0..t.length) root[j] = if (j == 0) 0.0 else root[j - 1] + extra[j]
-            var child = lexicon.firstChild[Lexicon.ROOT]
+            var child = lexicon.firstChild(Lexicon.ROOT)
             while (child >= 0) {
                 visit(child, 1, null)
-                child = lexicon.nextSibling[child]
+                child = lexicon.nextSibling(child)
             }
         }
 
         private fun visit(node: Int, depth: Int, parent: Char?) {
             if (depth > t.length + MAX_EXTRA_DEPTH) return
-            val c = lexicon.nodeChar[node]
+            val c = lexicon.nodeChar(node)
             val cur = row(depth)
             fillRow(cur, row(depth - 1), if (depth >= 2) row(depth - 2) else null, c, parent, typing, extra)
             val cost = cur[t.length]
-            val wordId = lexicon.wordAt[node]
+            val wordId = lexicon.wordAt(node)
             if (wordId >= 0 && cost <= maxCost) keepMin(corrections, wordId, cost)
             if (depth == t.length && cost <= completionMaxCost) {
                 lexicon.topWords(node).forEach { keepMin(completions, it, cost) }
             }
             // Keep descending while a transposition from this row could still fit the budget.
             if (cur.min() > maxCost && row(depth - 1).min() + TRANSPOSE_COST > maxCost) return
-            var child = lexicon.firstChild[node]
+            var child = lexicon.firstChild(node)
             while (child >= 0) {
                 visit(child, depth + 1, c)
-                child = lexicon.nextSibling[child]
+                child = lexicon.nextSibling(child)
             }
         }
 
@@ -3455,6 +3474,8 @@ class Corrector(
          * of the corrector eval: 5.8 (en), 5.4 (ru) and 3.8 (he) points more of them are put right.
          */
         private const val MIN_PHRASE_SHARE = 1e-5
+        /** The low 32 bits of a Long: an id packed beside another ([GluedPairs]). */
+        private const val INT_MASK = 0xFFFFFFFFL
         /** Most letters ([letterCount]) of the short word of a split that needs [Config.shortSplitLead] (#384). */
         internal const val MAX_SHORT_HALF = 2
         /**

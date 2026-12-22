@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -168,7 +169,7 @@ class CorrectorSwitchBackTest {
 
     @Test
     fun `the room asked for follows the language to be built`() {
-        assertTrue(CorrectorRepository.need("he") < CorrectorRepository.need("en"))
+        assertTrue(CorrectorRepository.need("he") <= CorrectorRepository.need("en"))
         assertTrue(CorrectorRepository.need("en") < CorrectorRepository.need("ru"))
         val room = CorrectorRepository(app, freeHeap = { CorrectorRepository.need("he") }) { 0L }
         try {
@@ -180,6 +181,62 @@ class CorrectorSwitchBackTest {
             assertEquals("not enough to build Russian: Hebrew let go first", emptyList<String>(), room.kept())
         } finally {
             room.shutdown()
+        }
+    }
+
+    @Test
+    fun `a language that reads its text asks for the text's room`() {
+        for (lang in listOf("ru", "en", "he")) {
+            assertTrue(lang, CorrectorRepository.need(lang, text = true) > CorrectorRepository.need(lang))
+            assertTrue(lang, CorrectorRepository.size(lang, text = true) > CorrectorRepository.size(lang))
+        }
+        // Hebrew's copy did not open in this install (#644): it reads its text, so the room for its
+        // mapped list is not enough to keep English while it is built.
+        val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+        val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
+        File(lexicons, "he.lex.failed").writeText(stamp)
+        var free = CorrectorRepository.need("he")
+        val room = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("en", room)
+            room.request("he", keys("he"))
+            assertEquals("English is let go before Hebrew is built from its text", emptyList<String>(), room.kept())
+            load("he", room)
+            // English, mapped, needs only its mapped room: with that, Hebrew stays while it is built.
+            free = CorrectorRepository.need("en")
+            room.request("en", keys("en"))
+            assertEquals(listOf("he"), room.kept())
+            room.awaitWorker()
+        } finally {
+            room.shutdown()
+            lexicons.deleteRecursively()
+        }
+    }
+
+    /**
+     * The spare let go counts only the heap its corrector takes (#687): Hebrew mapped is about 11 MB,
+     * not the 26 MB it took before its pairs were mapped. So Russian, built from its text, may keep
+     * English only with 102 MB free; at 101 MB English goes before Russian is built.
+     */
+    @Test
+    fun `a mapped spare let go counts only what it takes when the next language reads its text`() {
+        assertEquals(102 * MB, CorrectorRepository.need("ru", text = true) - CorrectorRepository.size("he"))
+        val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+        val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
+        File(lexicons, "ru.lex.failed").writeText(stamp)
+        var free = Long.MAX_VALUE
+        val own = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("he", own)
+            load("en", own)
+            assertEquals("en in use, he kept", listOf("en", "he"), own.kept())
+            free = 101 * MB
+            own.request("ru", keys("ru"))
+            assertEquals("Hebrew goes, and English too: Russian from its text needs more", emptyList<String>(), own.kept())
+            own.awaitWorker()
+        } finally {
+            own.shutdown()
+            lexicons.deleteRecursively()
         }
     }
 

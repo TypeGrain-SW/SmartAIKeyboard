@@ -39,8 +39,9 @@ data class KeyEffects(
 data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f, val overRim: Boolean = false)
 
 /**
- * A change to how the whole keycap is drawn. Only the plain keycap takes them (not round, soft or mechanical
- * keys), except that round (typewriter) keys take a [Halo] and a [Glint] round their own cap.
+ * A change to how the whole keycap is drawn. Only the plain keycap takes them, and a worn skin's mechanical
+ * keycap on its face (#623); not round or soft keys, except that round (typewriter) keys take a [Halo] and a
+ * [Glint] round their own cap, and a [TypeCap] in place of it.
  */
 sealed interface CapEffect {
     /** A stone or metal surface (#516), with its own wear pattern and edge treatment. */
@@ -219,6 +220,32 @@ sealed interface CapEffect {
         val amount: Float = 0.5f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
+
+    /**
+     * The round typewriter cap (#522), on a round (typewriter) key in place of its own rim and wall: a [ring]
+     * of metal round an inset top, a short [stem] (ARGB) under it and a soft shadow on the deck. The top is
+     * the palette's face, blended down to [faceBottom] (0 for one color: glass), with a [grain] of that ink
+     * over it (0 for none: paper), a soft [dome] of light (ARGB) on its upper part and an [innerLine] (ARGB)
+     * round its edge. One-unit keys are round; a [plate] is a wide key's cap: the same ring and top, as tall
+     * as [PLATE_SHARE] of the key, with rounded corners, or ends as round as a [pill]'s. See [TypeCapPainter].
+     */
+    data class TypeCap(
+        val ring: RingMetal,
+        val stem: Int,
+        val plate: Boolean = false,
+        val pill: Boolean = false,
+        val faceBottom: Int = 0,
+        val grain: Int = 0,
+        val dome: Int = 0x37FFFFFF,
+        val innerLine: Int = 0x6E000000,
+        val shadow: Int = 0x96000000.toInt(),
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect {
+        companion object {
+            /** A plate's height as a share of its key's. */
+            const val PLATE_SHARE = 0.6f
+        }
+    }
 }
 
 /** Where on the face a decoration lies. */
@@ -360,11 +387,16 @@ class CapLook(
     companion object {
         /**
          * The look of a key of [role] for [outline] and [effects]; null when it has nothing of its own, so
-         * the keycap draws exactly as it did before skins. [plainCap] is false for round, soft and mechanical
-         * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
+         * the keycap draws exactly as it did before skins. [plainCap] is false for round and soft keys, and
+         * mechanical keys without a worn skin (#623): they keep their own outline and take no cap effects, only the decorations. [text] gives a
          * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
-         * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint].
-         * [outlines] gives some kinds of key their own outline instead of [outline] (see [Skin.outlines]).
+         * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint], and
+         * a [CapEffect.TypeCap] it draws in place of it, unless [typeCap] is false (the user changed what the
+         * typewriter cap does not follow, see KeyboardStyle.keycap). [outlines] gives some kinds of key their own
+         * outline instead of [outline] (see [Skin.outlines]).
+         * [capRole] is the key whose cap effects it takes: its own [role], or the Enter's for an accent Shift
+         * or Delete under a skin (#623), which wears the skin's Enter cap with its own outline, decorations and
+         * New Year picture.
          */
         fun of(
             outline: KeyOutline,
@@ -377,11 +409,13 @@ class CapLook(
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
             outlines: Map<KeyRole, KeyOutline> = emptyMap(),
+            capRole: KeyRole = role,
+            typeCap: Boolean = true,
         ): CapLook? {
             val o = if (plainCap) outlines[role] ?: outline.forRole(role) else KeyOutline.ROUNDED
             val caps = when {
-                plainCap -> effects.capsFor(role)
-                roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint }
+                plainCap -> effects.capsFor(capRole)
+                roundCap -> effects.capsFor(capRole).filter { it is CapEffect.Halo || it is CapEffect.Glint || (typeCap && it is CapEffect.TypeCap) }
                 else -> emptyList()
             }
             val decor = effects.decorFor(role)

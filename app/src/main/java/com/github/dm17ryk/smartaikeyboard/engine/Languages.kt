@@ -16,7 +16,43 @@ object Languages {
      * against 202 (15.6%) before the forms were added, and 15.6% again with them left out here.
      */
     fun charModel(lexicon: Lexicon, misspellings: Misspellings = Misspellings.EMPTY): CharModel =
-        CharModel.train(lexicon.countedWords() + misspellings.words.filter { it in lexicon.leftOut })
+        // One word at a time (#644): a mapped list makes each word a String only while it is counted.
+        CharModel.train((lexicon.countedWordSequence() + misspellings.words.asSequence().filter { it in lexicon.leftOut }).asIterable())
+
+    /**
+     * The word list of [source] without [misspellings] (#205): the file compiled at build time and
+     * mapped ([LanguageSource.mapLexicon], #644), which keeps the words off the Java heap. When there
+     * is none, or it cannot be read (an old format, a damaged file, other misspellings left out, a
+     * file that breaks the reader), [fallBack] is told why and the list is built from its text, with
+     * the same words, ids and trie: a language never goes without its words. Null when the language
+     * has no words at all.
+     */
+    fun lexicon(
+        source: LanguageSource,
+        misspellings: Misspellings,
+        fallBack: (reason: String, error: Exception?) -> Unit,
+    ): Lexicon? {
+        try {
+            val mapped = source.mapLexicon()
+            if (mapped != null) return LexiconFile.open(mapped.buffer, misspellings.words, checkBody = !mapped.bodyChecked)
+            fallBack("${source.id} has no compiled word list", null)
+        } catch (e: java.io.IOException) {
+            // LexiconFormatException too: an old, damaged or mismatched file.
+            fallBack("cannot use the compiled word list of ${source.id}: ${e.message}", e)
+        } catch (e: RuntimeException) {
+            // A file the checks let through that still breaks the reader (an index out of its bounds).
+            fallBack("cannot read the compiled word list of ${source.id}: $e", e)
+        }
+        return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
+    }
+
+    /**
+     * The word pairs of [source] over [lexicon] ([lexicon]'s result): those compiled into its mapped
+     * file (#644 stage 2), off the heap, or, for a word list built from its text, those of the
+     * text, with the same counts. Null when the language has no pairs.
+     */
+    fun bigrams(source: LanguageSource, lexicon: Lexicon): BigramModel? =
+        BigramModel.compiled(lexicon) ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
 
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */

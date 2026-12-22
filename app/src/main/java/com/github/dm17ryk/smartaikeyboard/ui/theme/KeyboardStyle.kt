@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
 
@@ -50,6 +51,12 @@ data class KeyboardStyle(
      * bottom edge is, in dp ([LENS_OFFSET_RANGE]); fingers differ.
      */
     val lensOffsetDp: Int = DEFAULT_LENS_OFFSET_DP,
+    /**
+     * Lens mode: how long the finger rests on a key before its extra characters open (#682), in ms. Its own
+     * time, not [longPressMs]: the finger moves slowly there and rests on a key while the user reads it.
+     * One of [LENS_HOLD_RANGE] in steps of [LENS_HOLD_STEP].
+     */
+    val lensHoldMs: Int = DEFAULT_LENS_HOLD_MS,
     /** Lens mode (#401): says the key in focus aloud, and the extra characters as they open and get focus. */
     val lensSpeech: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
@@ -212,29 +219,53 @@ data class KeyboardStyle(
         spot: KeySpot? = null,
         rows: Int = 0,
         text: ((Int) -> String)? = null,
+        /** The key whose skin cap effects it wears: its [role]'s, or the Enter's for an accent Shift or Delete (#623). */
+        capRole: KeyRole = role,
     ): KeycapDrawable = keysDrawn().run {
         KeycapDrawable(
             palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
             cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+            // A worn skin's cap goes on a mechanical keycap's face too (#623); without one it keeps its plain face.
+            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !shape.rimmed && (!mechanical || skinWorn),
                 spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
-                outlines = roleOutlines),
+                outlines = roleOutlines, capRole = capRole, typeCap = ownRoundKeys),
         )
     }
 
     /**
-     * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
-     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape, outline
-     * (the ornaments' circle: a shape chosen later resets it) and corner, with no mechanical body, whatever the
-     * user's key options. Those stay saved and come back with any other skin. Any other style is itself.
+     * Whether round keys look as the skin worn draws them: its corner, the shape's own height, the theme's rim
+     * metal and finish. A skin's typewriter cap (#522) draws only that look, so once the user changes any of
+     * them the keys are the round keys that follow those settings (#522 review).
+     */
+    internal val ownRoundKeys: Boolean
+        get() = depthPct == OWN && rimColor == RimColor.THEME && rimFinish == RimFinish.THEME &&
+            cornerPct == (chosenSkin?.let { skinCornerPct(it) } ?: OWN)
+
+    /**
+     * The style the keys are drawn in: every place that draws keys, panels or their samples goes through it.
+     *
+     * A worn skin ([skinWorn]) keeps the user's key options (#623): glowing letters take the spectrum, kept
+     * readable on its faces, and accent Shift and Delete take its accent, not the app's ([SkinKeyOptions]). Realistic mechanical keycaps scale the skin's own cap onto their smaller top
+     * ([KeycapDrawable]). A New Year skin (#535) paints its baubles or snow caps over its own cap, which a rimmed
+     * shape would replace: its keys also keep the skin's shape, outline (the ornaments' circle: a shape chosen
+     * later resets it) and corner. Any other style is itself.
      */
     fun keysDrawn(): KeyboardStyle {
-        val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
-        if (shape == skin.shape && outline == skin.outline && !mechanical) return this
+        val skin = chosenSkin?.takeIf { wears(it) } ?: return this
+        if (effects.newYear == null || (shape == skin.shape && outline == skin.outline)) return this
         val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
         val depth = if (shape == skin.shape) depthPct else OWN
-        return copy(shape = skin.shape, outline = skin.outline, mechanical = false, cornerPct = corner, depthPct = depth)
+        return copy(shape = skin.shape, outline = skin.outline, cornerPct = corner, depthPct = depth)
     }
+
+    /**
+     * Whether a skin is worn (#623): chosen, and its theme still on. Glowing spectrum
+     * letters are then fitted to its faces, and accent Shift and Delete take its accent ([SkinKeyOptions]).
+     */
+    val skinWorn: Boolean get() = chosenSkin?.let { wears(it) } == true
+
+    /** Shift and Delete's palette with accent keys on: a worn skin's own accent (#623, [SkinKeyOptions.accent]), else the theme's. */
+    val accentKeyPalette: KeyPalette get() = if (skinWorn) SkinKeyOptions.accent(theme) else theme.accent
 
     /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
     fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn
@@ -371,6 +402,7 @@ data class KeyboardStyle(
         BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
         BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
         LENS_OFFSET to lensOffsetDp.toString(),
+        LENS_HOLD to lensHoldMs.toString(),
         LENS_SPEECH to lensSpeech.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
@@ -447,6 +479,7 @@ data class KeyboardStyle(
         const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
         const val BEFORE_LEGEND = "large_keys_before_legend"
         const val LENS_OFFSET = "lens_offset_dp"
+        const val LENS_HOLD = "lens_hold_ms"
         const val LENS_SPEECH = "lens_speech"
         /**
          * The lens key's setting before lens mode (#401): no longer read, and removed from the stored
@@ -543,6 +576,19 @@ data class KeyboardStyle(
             val steps = ((dp.coerceIn(LENS_OFFSET_RANGE) - from) / LENS_OFFSET_STEP.toFloat()).roundToInt()
             return from + steps * LENS_OFFSET_STEP
         }
+
+        /** The hold time in lens mode (#682): 0.5 to 3 seconds in steps of 0.1, 1 second by default. */
+        val LENS_HOLD_RANGE = 500..3000
+        const val LENS_HOLD_STEP = 100
+        const val DEFAULT_LENS_HOLD_MS = 1000
+
+        /** [ms] as a lens hold time the slider offers: clamped to [LENS_HOLD_RANGE], to the nearest step. */
+        fun lensHoldStep(ms: Int): Int {
+            val from = LENS_HOLD_RANGE.first
+            val steps = ((ms.coerceIn(LENS_HOLD_RANGE) - from) / LENS_HOLD_STEP.toFloat()).roundToInt()
+            return from + steps * LENS_HOLD_STEP
+        }
+
         const val DEFAULT_TINT = 0xFF303030.toInt()
 
         /** The long-press time (#39): 150 to 800 ms in steps of 50, 300 ms as before the setting. */
@@ -586,6 +632,7 @@ data class KeyboardStyle(
                     if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
                 },
                 lensOffsetDp = m[LENS_OFFSET]?.toIntOrNull()?.let(::lensOffsetStep) ?: d.lensOffsetDp,
+                lensHoldMs = m[LENS_HOLD]?.toIntOrNull()?.let(::lensHoldStep) ?: d.lensHoldMs,
                 lensSpeech = bool(LENS_SPEECH, d.lensSpeech),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),

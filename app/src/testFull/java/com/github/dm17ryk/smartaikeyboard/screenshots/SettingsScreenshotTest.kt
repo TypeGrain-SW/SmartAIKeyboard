@@ -39,6 +39,7 @@ import com.github.dm17ryk.smartaikeyboard.move.MoveRole
 import com.github.dm17ryk.smartaikeyboard.settings.FeedbackDraft
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.Highlight
+import com.github.dm17ryk.smartaikeyboard.settings.MySounds
 import com.github.dm17ryk.smartaikeyboard.settings.HomeCardPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.News
@@ -46,7 +47,12 @@ import com.github.dm17ryk.smartaikeyboard.settings.Tip
 import com.github.dm17ryk.smartaikeyboard.settings.Usage
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
+import com.github.dm17ryk.smartaikeyboard.sound.Pcm
+import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
@@ -110,6 +116,8 @@ enum class SettingsScreen(
     val currencyKey: String? = null,
     /** Obtainium installed the build (#457): About says it updates it, in place of the updater. */
     val obtainium: Boolean = false,
+    /** My sounds' state (#542): a saved pack in use, or sounds just cut from a recording. */
+    val mySounds: MySoundsShot? = null,
     /** Home keeps its tip and announcement cards (#181); every other image has them closed. */
     val homeCards: Boolean = false,
     /** The phone in Russian: the page's own strings translated (its image is named "..._ru"). */
@@ -242,10 +250,28 @@ enum class SettingsScreen(
         style = KeyboardStyle().withSkin(Skins.byId("newyear_red_gold")!!),
     ),
     /**
+     * Keys & look's Accents under a worn skin (#623), Space mission with both switches on: they are on offer, with
+     * no note against them, and the live keyboard's letters take the spectrum and its Shift and Delete the skin's orange.
+     */
+    KEYS_SKIN_ACCENTS(
+        "keys_skin_accents", SettingsPage.KEYS, atRes = R.string.look_section_accents,
+        style = KeyboardStyle(glowLegends = true, accentKeys = true).withSkin(Skins.byId("space_mission")!!),
+    ),
+    /**
      * Sound & vibration's Sound (#529): Follow the skin first, chosen, saying what the skin worn (Hazard lab)
      * plays, then every pack, the volume and the try-it row.
      */
     SOUND("sound", SettingsPage.VIBRATION, style = KeyboardStyle().withSkin(Skins.byId("hazard_lab")!!)),
+    /**
+     * My sounds (#542): Your sounds with a saved pack in use and its buttons, then Make new sounds: how to
+     * record, the Length row, Record and Pick a file, and what is kept.
+     */
+    MY_SOUNDS("my_sounds", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.PACKS),
+    /**
+     * My sounds with six sounds just cut from a recording: how many were found, the waveform with each sound
+     * marked, the Length row, and the sounds, each with its play and remove buttons and its keys.
+     */
+    MY_SOUNDS_DRAFT("my_sounds_draft", SettingsPage.MY_SOUNDS, mySounds = MySoundsShot.DRAFT),
     /**
      * Toolbar buttons (#24) with nothing saved: the five default tools on the bar, each with its arrows
      * and switch, the bar full, then the first tools that are only in the tools panel.
@@ -253,6 +279,43 @@ enum class SettingsScreen(
     TOOLBAR_BUTTONS("toolbar_buttons", SettingsPage.TOOLBAR_BUTTONS),
     /** Its end: the rest of the tools, the note on narrow windows and Reset to default. */
     TOOLBAR_BUTTONS_END("toolbar_buttons_end", SettingsPage.TOOLBAR_BUTTONS, atEnd = true),
+}
+
+/** What My sounds (#542) shows in an image. */
+enum class MySoundsShot {
+    PACKS, DRAFT;
+
+    fun prepare(app: Context) {
+        when (this) {
+            PACKS -> {
+                val root = UserPacks.root(app).apply { mkdirs() }
+                val pieces = SoundDraft.of(recording()).pieces.map { it.samples to it.group }
+                val pack = checkNotNull(UserPacks.write(root, UserPacks.newId(root), "Desk", OwnSoundSignals.RATE, pieces))
+                SoundPrefs(app).choice = pack.id
+            }
+            DRAFT -> MySounds.showForTests(SoundDraft.of(recording()))
+        }
+    }
+
+    companion object {
+        /** Forgets My sounds' state and packs, so the next image starts without them. */
+        fun clear(app: Context) {
+            MySounds.reset()
+            UserPacks.root(app).deleteRecursively()
+        }
+
+        /** Six taps of different strength and length over a quiet hiss, made up: always the same. */
+        private fun recording(): Pcm {
+            val x = OwnSoundSignals.noise(2.4, rms = 0.002f)
+            listOf(0.5f, 0.8f, 0.35f, 0.6f, 0.7f, 0.9f).forEachIndexed { i, amp ->
+                val at = 200 + 360 * i
+                OwnSoundSignals.click(x, at, amp, seed = i.toLong())
+                // The key's body: a short low thud under the click.
+                OwnSoundSignals.burst(x, at, 60 + 20 * (i % 3), amp * 0.25f, 160.0 + 40 * i)
+            }
+            return Pcm(x, OwnSoundSignals.RATE)
+        }
+    }
 }
 
 data class SettingsCase(val screen: SettingsScreen, val device: Device, val look: Look) {
@@ -300,6 +363,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         if (case.screen.logsSent) DebugPrefs(app).logStatus = "12:00 " + LogSendStatus.of(app.resources, LogRun(3, 0, null), 3)
         if (case.screen.debugMode) DebugPrefs(app).enabled = true
         if (case.screen.neverSuggestWords) NEVER_SUGGEST_WORDS.forEach { NeverSuggest(app).add(it) }
+        case.screen.mySounds?.prepare(app)
         // The form's draft lives as long as the process: each image starts from a new, empty one.
         FeedbackDraft.startWith(FeedbackKind.BUG)
         FeedbackDraft.clearMessage()
@@ -324,6 +388,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
         } finally {
             AppMove.roleForTests = null
             InstallSource.forTests = null
+            MySoundsShot.clear(app)
             Usage.usesForTests = null
         }
         idle()
@@ -551,11 +616,14 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
             val letters = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LETTERS, Device.PHONE, it) }
-            // Keys & look's Skins (#494): the phone, light, dark and Hebrew, whose skin names are translated.
-            val skins = listOf(SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR)
+            // Keys & look's Skins (#494) and its Accents under a skin (#623): the phone, light, dark and Hebrew.
+            val skins = listOf(SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS)
                 .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // Sound & vibration's Sound, Follow the skin or any pack (#529): the phone, light, dark and Hebrew.
             val sound = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.SOUND, Device.PHONE, it) }
+            // My sounds (#542), its packs and sounds just cut: the phone, light, dark and Hebrew.
+            val mySounds = listOf(SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT)
+                .flatMap { s -> listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(s, Device.PHONE, it) } }
             // A new version on About (#335): the phone, light, dark and Hebrew.
             val update = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.ABOUT_UPDATE, Device.PHONE, it) }
             // About of a build Obtainium installed (#457): the phone, light, dark and Hebrew, whose line is translated.
@@ -581,8 +649,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.THEMES, SettingsScreen.THEMES_LIGHT, SettingsScreen.THEMES_DARK, SettingsScreen.THEMES_AMOLED,
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
-                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.MOVE_CARD,
+                SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
+                SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
                 SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
                 SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
@@ -598,7 +667,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards + mySounds
         }
     }
 }

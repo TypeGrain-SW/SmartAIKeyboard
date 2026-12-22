@@ -255,6 +255,9 @@
     <string name="lens_note">מפעילים ומכבים את מצב הזכוכית המגדלת בכלי ״זכוכית מגדלת״ (כפתור הרשת בסרגל; אפשר להצמיד אותו). במצב הזכוכית המגדלת, געו במקשים והזיזו את האצבע: זכוכית מגדלת מעל האצבע מראה את המקשים פי שניים, והמקש שמתחת לאצבע מסומן. הרימו את האצבע כדי להקליד אותו. החזיקו מקש כדי לפתוח את התווים הנוספים שלו, החליקו אל אחד מהם והרימו; הרימו הרחק מהם כדי לבטל. החלקות ומחוות אחרות כבויות במצב הזכוכית המגדלת.</string>
     <string name="lens_offset_slider">הזכוכית מעל האצבע</string>
     <string name="lens_offset_note">כמה גבוה מעל האצבע נמצאת הזכוכית המגדלת. הגדילו אם האצבע מסתירה אותה. ליד החלק העליון של המקלדת הזכוכית זזה הצידה.</string>
+    <string name="lens_hold_slider">זמן ההחזקה במצב הזכוכית המגדלת</string>
+    <string name="lens_hold_value">%1$s שנ׳</string>
+    <string name="lens_hold_note">כמה זמן האצבע נחה על מקש עד שנפתחים התווים הנוספים שלו. מעבר למקש אחר מתחיל את הספירה מחדש. משך הלחיצה הארוכה הרגיל אינו משפיע על הזכוכית המגדלת.</string>
     <string name="lens_speech_switch">הקראת המקש שבמיקוד</string>
     <string name="lens_speech_note">במצב הזכוכית המגדלת, אומר בקול את המקש שמתחת לאצבע בשפת המקלדת, מודיע כשהתווים הנוספים נפתחים ומקריא כל אחד מהם. בשדות סיסמה לא נאמר דבר.</string>
     <string name="lens_extras_open">תווים נוספים פתוחים</string>
@@ -561,6 +564,12 @@
     <string name="skin_bubble_pastel">בועות פסטל</string>
     <string name="skin_bubble_soap">בועות סבון</string>
     <string name="skin_bubble_sculpted">שורות מפוסלות</string>
+    <string name="skin_steam_walnut">מכונת כתיבה מעץ אגוז</string>
+    <string name="skin_steam_walnut_description">מקשים עגולים בטבעות פליז, עם ראש מנייר ישן ואותיות סריף, על לוח עץ אגוז.</string>
+    <string name="skin_steam_black_gold">לכה שחורה וזהב</string>
+    <string name="skin_steam_black_gold_description">מקשים בטבעות כרום עם ראש מזכוכית שחורה, על לכה שחורה במסגרת זהב. למקש הרווח טבעת זהב.</string>
+    <string name="skin_steam_rose_copper">נחושת ורודה ועור</string>
+    <string name="skin_steam_rose_copper_description">טבעות נחושת ורודה סביב ראש שחור, על עור שחור מחוספס, ומקשים רחבים בצורת גלולה.</string>
 
     <!-- המעבר למזהה האפליקציה החדש (#456): הגרסה האחרונה במזהה הישן (הגשר) מציעה אותו, והאפליקציה החדשה מקבלת אותו -->
     <string name="move_title">‏Typegrain עוברת לשם החדש שלה</string>
@@ -669,6 +678,65 @@
     <string name="sound_quiet_volume" formatted="false">העוצמה על 0%.</string>
     <string name="sound_quiet_silent">הטלפון במצב שקט או רטט, ולכן המקשים שקטים.</string>
     <string name="sound_quiet_phone_click">הקליק של הטלפון לא נשמע במצב שקט או רטט.</string>
+    <string name="my_sounds_title">הצלילים שלי</string>
+    <string name="my_sounds_desc">הקליטו או בחרו צלילי מקשים משלכם, ואז שנו להם שם, ערכו או מחקו אותם</string>
+    <string name="my_sounds_card_desc">הצלילים שלכם.</string>
+    <string name="my_sounds_default_name">הצלילים שלי</string>
+    <string name="my_sounds_yours">הצלילים שלכם</string>
+    <plurals name="my_sounds_count">
+        <item quantity="one">צליל אחד</item>
+        <item quantity="two">שני צלילים</item>
+        <item quantity="many">%d צלילים</item>
+        <item quantity="other">%d צלילים</item>
+    </plurals>
+    <string name="my_sounds_in_use">בשימוש</string>
+    <string name="my_sounds_use">בחירה</string>
+    <string name="my_sounds_rename">שינוי שם</string>
+    <string name="my_sounds_edit">עריכה</string>
+    <string name="my_sounds_delete">מחיקה</string>
+    <string name="my_sounds_delete_confirm">למחוק את \"%1$s\"? הצלילים שלו יימחקו מהטלפון.</string>
+    <string name="my_sounds_name">שם</string>
+    <string name="my_sounds_make">צלילים חדשים</string>
+    <string name="my_sounds_how">הקליטו 4 עד 10 צלילים קצרים עם הפסקה ביניהם בשביל האותיות, ואז צליל אחד לכל אחד מהמקשים רווח, Enter ומחיקה. ההקלטה מנוקה, נחתכת בהפסקות והצלילים מחולקים בסדר הזה. או בחרו קובץ צליל (m4a,‏ mp3,‏ ogg,‏ wav) או סרטון (mp4,‏ webm): הצליל יילקח ממנו.</string>
+    <string name="my_sounds_length">אורך כל צליל</string>
+    <string name="my_sounds_length_short">0.3 שנ׳</string>
+    <string name="my_sounds_length_medium">0.6 שנ׳</string>
+    <string name="my_sounds_length_long">1 שנ׳</string>
+    <string name="my_sounds_length_whole">כולו</string>
+    <string name="my_sounds_record">הקלטה</string>
+    <string name="my_sounds_stop">עצירה</string>
+    <string name="my_sounds_pick_file">בחירת צליל או סרטון</string>
+    <string name="my_sounds_recording">מקליט: %1$d שנ׳ מתוך %2$d. הקישו על עצירה כשתסיימו.</string>
+    <string name="my_sounds_working">מנקה וחותך את הצלילים…</string>
+    <string name="my_sounds_privacy">המיקרופון פועל רק כאן, בזמן ההקלטה, ואף פעם לא במקלדת. נשמרים רק הצלילים החתוכים: ההקלטה עצמה לא נשמרת, והצלילים שלכם לא נכנסים לגיבויים. מסרטון נקרא רק הצליל, אף פעם לא התמונה.</string>
+    <string name="my_sounds_no_mic">אין הרשאה למיקרופון, ולכן שום דבר לא הוקלט. אפשר לבחור קובץ צליל או סרטון במקום.</string>
+    <string name="my_sounds_mic_failed">לא ניתן היה להפעיל את המיקרופון.</string>
+    <string name="my_sounds_file_failed">לא ניתן היה לקרוא את הקובץ הזה. נסו קובץ m4a,‏ mp3,‏ ogg או wav, או סרטון mp4 או webm.</string>
+    <string name="my_sounds_no_track">אין צליל בקובץ הזה. בחרו קובץ אחר.</string>
+    <string name="my_sounds_new">צלילים חדשים</string>
+    <plurals name="my_sounds_found">
+        <item quantity="one">נמצא צליל אחד. בחרו באילו מקשים הוא יישמע.</item>
+        <item quantity="two">נמצאו שני צלילים. בחרו את המקשים של כל אחד.</item>
+        <item quantity="many">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
+        <item quantity="other">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
+    </plurals>
+    <string name="my_sounds_none_found">לא נמצאו צלילים בהקלטה. הקישו על הקלטה, השמיעו את הצלילים ואז הקישו על עצירה.</string>
+    <string name="my_sounds_no_pause">לא נמצאה הפסקה, ולכן לא ניתן היה להפריד בין הצלילים. הקליטו שוב עם שקט קצר בין הצלילים, או חתכו את ההקלטה לחלקים שווים.</string>
+    <string name="my_sounds_even_cut">חיתוך לחלקים שווים</string>
+    <string name="my_sounds_waveform">ההקלטה, עם הצלילים החתוכים מסומנים</string>
+    <string name="my_sounds_piece">צליל %1$d · %2$s שנ׳</string>
+    <string name="my_sounds_play">השמעה</string>
+    <string name="my_sounds_remove">הסרה</string>
+    <string name="my_sounds_group_letters">אותיות</string>
+    <string name="my_sounds_group_space">רווח</string>
+    <string name="my_sounds_group_enter">Enter</string>
+    <string name="my_sounds_group_delete">מחיקה</string>
+    <string name="my_sounds_turns">האותיות משמיעות את הצלילים שלהן לפי התור, כל פעם קצת גבוה או נמוך יותר. Shift,‏ 123 ושאר מקשי הפעולה משמיעים את צלילי האותיות קצת נמוך יותר. רווח, Enter ומחיקה בלי צליל משלהם משמיעים צליל של אות.</string>
+    <string name="my_sounds_save">שמירה</string>
+    <string name="my_sounds_discard">ביטול</string>
+    <string name="my_sounds_need_letter">שימו לפחות צליל אחד באותיות.</string>
+    <string name="my_sounds_saved">נשמר: \"%1$s\" נשמע עכשיו במקשים.</string>
+    <string name="my_sounds_save_failed">לא ניתן היה לשמור את הצלילים.</string>
 
     <!-- כרטיסי הטיפ וההודעה בדף הבית של ההגדרות (#181) -->
     <string name="home_tip_heading">הידעת?</string>

@@ -31,6 +31,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins522
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -223,6 +224,18 @@ class AbcButtonTest {
     }
 
     @Test
+    fun `on a typewriter skin ABC is a plate as 123 is, its label close to the plate's sides`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle().withSkin(Skins522.WALNUT)
+        val abc = laidOutAbc(keys.theme, keys)
+        val density = abc.resources.displayMetrics.density
+        // The padding is the bar's inset (4dp) and the label's room (8dp) on top of the face's inset in the cap.
+        val faceLeft = abc.paddingLeft - 12 * density
+        val capH = abc.height - 10 * density
+        assertTrue("ABC's face starts $faceLeft px in on a $capH px tall cap: a round cap, not a plate", faceLeft < capH / 4)
+    }
+
+    @Test
     fun `under a skin's shade that follows the label, ABC tells the keycap inside its insets where its letters are`() {
         applyScreen(Device.PHONE, Look.DARK)
         val keys = KeyboardStyle().withSkin(Skins.byId(SHADED_SKIN)!!).shown(systemNight = true)
@@ -234,7 +247,10 @@ class AbcButtonTest {
         assertFalse("ABC does not tell its keycap where its label is (#598)", ink.isEmpty)
         val letters = Rect().also { abc.paint.getTextBounds(abc.text.toString(), 0, abc.text.length, it) }
         assertEquals("the label's box is not as wide as its letters", letters.width().toFloat(), ink.width(), INK_SLACK_PX)
-        assertEquals("the label's box is not across the keycap's middle", 0f, ink.centerX(), INK_SLACK_PX)
+        // The line is centred on the keycap by its advance; its letters sit as far off that as their side bearings.
+        val lettersOffMiddle = (letters.left + letters.right) / 2f - abc.paint.measureText(abc.text.toString()) / 2f
+        assertEquals("the label's box is not across the keycap's middle", lettersOffMiddle, ink.centerX(), INK_SLACK_PX)
+        faceOf(abc, Color.BLACK) // drawn once: the keycap gets its bounds, inside the insets
         val halfH = cap.bounds.height() / 2f
         assertTrue("the label's box $ink is off the keycap (half its height $halfH px)", ink.top > -halfH && ink.bottom < halfH)
     }
