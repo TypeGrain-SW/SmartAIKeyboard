@@ -18,7 +18,8 @@ internal object Skins483 {
     private val ENTER = setOf(KeyRole.ENTER)
 
     // ------------------------------------------------------------------ Crystal shards ---
-    private const val CRYSTAL_BLUE = 0xFF3C60A0.toInt()
+    // A shade deeper than the first 3C60A0, so the lightest facet keeps a white legend at 4.5:1 (#598).
+    private const val CRYSTAL_BLUE = 0xFF395C9A.toInt()
     private const val CRYSTAL_VIOLET = 0xFF9650D2.toInt()
     private val CRYSTAL_KEY = KeyPalette(CRYSTAL_BLUE, 0xFF1A2A50.toInt(), 0xFFFFFFFF.toInt())
     private val CRYSTAL_ENTER = KeyPalette(CRYSTAL_VIOLET, 0xFF4A2070.toInt(), 0xFFFFFFFF.toInt())
@@ -45,12 +46,13 @@ internal object Skins483 {
                 CapEffect.GlowOutline(0xFF78C8FF.toInt(), widthDp = 0.9f, glowDp = 1.4f, roles = REST),
                 CapEffect.GlowOutline(0xFFC878FF.toInt(), widthDp = 0.9f, glowDp = 1.4f, roles = ENTER),
                 // Lit from the top left, each facet a shade of the key's own color, with faint edges between them.
-                Facets(0xF03C60A0.toInt(), span = 48, line = 0x2DC8EBFF, roles = REST),
-                Facets(0xF09650D2.toInt(), span = 48, line = 0x2DC8EBFF, roles = ENTER),
+                // The facets' shades kept close enough that the lightest stays dark under a white legend (#598).
+                Facets(0xF0395C9A.toInt(), span = 30, line = 0x2DC8EBFF, roles = REST),
+                Facets(0xF09650D2.toInt(), span = 30, line = 0x2DC8EBFF, roles = ENTER),
                 CapEffect.Rim(0xFFD7F0FF.toInt(), 0xFFD7F0FF.toInt(), 0xFFB4D2F0.toInt(), widthDp = 0.75f),
             ),
-            // A dark shadow under the white letters keeps them clear on the light facets.
-            legendGlow = LegendGlow(0xFF08081E.toInt(), radiusDp = 1.2f, dyDp = 0.75f),
+            // A dark shadow all round the white letters keeps them clear on the light facets (#598).
+            legendGlow = LegendGlow(0xFF08081E.toInt(), radiusDp = 2f),
         ),
         deck = DeckLook(
             0xFF0A0818.toInt(), 0xFF060612.toInt(),

@@ -2,7 +2,6 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -10,12 +9,13 @@ import android.graphics.drawable.InsetDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -55,11 +55,6 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
 
     private val face = RectF()
 
-    /** How far the label has sunk with the face below where it rests, in px (0 while the key is up). */
-    @VisibleForTesting
-    internal var labelTravel = 0f
-        private set
-
     init {
         id = R.id.abc
         text = context.getString(R.string.abc_label)
@@ -90,36 +85,30 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
         val styled = keys.copy(theme = theme)
         val density = resources.displayMetrics.density
         setTextColor(styled.functionLegend(theme.function))
-        val cap = styled.keycap(theme.function, density)
+        val role = capRole(styled)
+        val cap = styled.keycap(theme.function, density, role)
         cap.wearSeed = text.hashCode()
-        cap.onFaceMoved = { dy -> sinkLabel(dy - cap.restingFaceOffset()) }
+        followPress(cap)
         this.cap = cap
-        probe = styled.keycap(theme.function, density)
+        probe = styled.keycap(theme.function, density, role)
         roomForCapH = -1
-        labelTravel = 0f
+        sinkLabel(0f)
         background = InsetDrawable(cap, dp(INSET_H_DP), dp(INSET_V_DP), dp(INSET_H_DP), dp(INSET_V_DP))
         requestLayout() // the label's room follows the cap's face (onMeasure)
     }
+
+    /**
+     * The kind of key ABC's cap is drawn as: a letter key's, as before (the skins' looks for it are made so),
+     * but a mode key's on a skin whose 123 is a typewriter plate (#522), so ABC is the same plate and not a
+     * round cap: a round cap would leave the probe's wide room as padding beside a small face.
+     */
+    private fun capRole(style: KeyboardStyle): KeyRole =
+        if (style.effects.capsFor(KeyRole.MODE).any { it is CapEffect.TypeCap && it.plate }) KeyRole.MODE else KeyRole.LETTER
 
     /** Puts the label on the cap's face at the bar's height, then measures as a [FittedButton]. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         placeLabel(MeasureSpec.getSize(heightMeasureSpec))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
-    /** The label, sunk by [labelTravel]; the keycap behind it is drawn before, where it is. */
-    override fun onDraw(canvas: Canvas) {
-        if (labelTravel == 0f) return super.onDraw(canvas)
-        val saved = canvas.save()
-        canvas.translate(0f, labelTravel)
-        super.onDraw(canvas)
-        canvas.restoreToCount(saved)
-    }
-
-    private fun sinkLabel(travel: Float) {
-        if (travel == labelTravel) return
-        labelTravel = travel
-        invalidate()
     }
 
     /**
