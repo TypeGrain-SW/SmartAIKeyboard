@@ -160,10 +160,12 @@ android {
         }
     }
     // Debug mode and the self-updates, with their tests: only in the dev (debug) and GitHub (release)
-    // builds. The play build type has its own source set, src/play, and src/testPlay for its tests.
+    // builds, with the 18+ sound pack (src/full/assets). The play build type has its own source set, src/play, and src/testPlay for its tests.
     listOf("debug", "release").forEach { type ->
         sourceSets.getByName(type) {
             kotlin.directories += "src/full/java"
+            // The 18+ sound pack stays out of the Play build (#695): its recordings are only here.
+            assets.directories += "src/full/assets"
             manifest.srcFile("src/full/AndroidManifest.xml")
         }
         sourceSets.getByName("test${type.replaceFirstChar(Char::uppercase)}").kotlin.directories += "src/testFull/java"

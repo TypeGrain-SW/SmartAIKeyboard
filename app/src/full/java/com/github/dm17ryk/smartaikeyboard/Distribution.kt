@@ -26,6 +26,9 @@ object Distribution {
     /** Debug mode is in this build (its page, its full log, its install id on crash reports). */
     const val DEBUG_MODE = true
 
+    /** The 18+ sound pack ("Rude jokes", #529) is in this build: its recordings are in src/full/assets (#695). */
+    const val ADULT_SOUND_PACKS = true
+
     /**
      * The keyboard hid: the dev builds' check (Debug mode or a token), and the release builds' daily
      * check. The bridge (#456) updates neither way: it reminds of the move instead.

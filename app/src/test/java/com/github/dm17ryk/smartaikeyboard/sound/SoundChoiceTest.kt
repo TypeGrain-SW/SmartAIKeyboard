@@ -34,15 +34,14 @@ class SoundChoiceTest {
     fun `the adult pack is only ever the user's own pick`() {
         val adult = SoundProfile.entries.filter { it.adult }
         assertEquals(listOf(SoundProfile.HUMOR), adult)
+        assertTrue(adult.all { it.recorded })
         // Never a skin's default, so never played by Follow the skin.
         assertTrue(SoundChoice.SKIN_PACKS.values.none { it.adult })
         for (skin in SoundChoice.SKIN_PACKS.keys + Skins.ALL.map { it.id } + null) {
             assertTrue("$skin", !SoundChoice.resolve(SoundChoice.FOLLOW_SKIN, skin).adult)
             assertTrue("$skin", !SoundChoice.forSkin(skin).adult)
         }
-        // Picked on purpose, it plays for every skin like any pack.
-        assertEquals("humor", SoundChoice.parse("humor"))
-        assertEquals(SoundProfile.HUMOR, SoundChoice.resolve("humor", "piggy"))
+        // Picked on purpose it plays for every skin where the build has it (FullAdultPackTest); Google Play's has not (PlayAdultPackTest).
     }
 
     @Test

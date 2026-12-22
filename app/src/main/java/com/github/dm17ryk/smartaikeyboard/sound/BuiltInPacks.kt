@@ -19,8 +19,8 @@ object BuiltInPacks {
     /** The pack id of [profile]: its name in lower case (clicky, typewriter, ...). */
     fun id(profile: SoundProfile): String = profile.name.lowercase(Locale.ROOT)
 
-    /** The profile whose pack is [id]; null for none (Follow the skin, or a pack that is not built in). */
-    fun byId(id: String?): SoundProfile? = SoundProfile.entries.firstOrNull { id(it) == id }
+    /** The profile whose pack is [id]; null for none (Follow the skin, a pack that is not built in, or an adult one this build leaves out, #695). */
+    fun byId(id: String?): SoundProfile? = SoundProfile.offered.firstOrNull { id(it) == id }
 
     /** The file of take [take] of [kind], e.g. letter_0.wav (the names the cache had before #529). */
     fun fileName(kind: KeySound, take: Int): String = "${SoundPack.kindName(kind)}_$take.wav"
