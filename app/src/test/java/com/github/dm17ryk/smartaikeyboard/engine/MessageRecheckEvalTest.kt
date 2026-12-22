@@ -80,9 +80,11 @@ class MessageRecheckEvalTest {
             say("   offers: " + t.offerExamples.take(EXAMPLES))
             val user = run(lang, test, userActs = true)
             say("   with the user's undo/pick (locked %d words): fixed %d broken %d net %+d".format(user.locked, user.fixed, user.broken, user.fixed - user.broken))
-            val rare = run(lang, rareMessages(lang, sentences), userActs = false)
-            say("   rare words typed right (one per message, %d): first pass changed %.1f%%, after re-check %.1f%%; other words broken %d".format(
-                rare.rare, 100.0 * rare.rareFirst / maxOf(1, rare.rare), 100.0 * rare.rareFinal / maxOf(1, rare.rare), rare.broken))
+            val rareSet = rareMessages(lang, sentences)
+            val rare = run(lang, rareSet.messages, userActs = false)
+            say("   rare words typed right (one per message, %d; %d held-out places skipped as known): first pass changed %.1f%%, after re-check %.1f%%; other words broken %d".format(
+                rare.rare, rareSet.skipped, 100.0 * rare.rareFirst / maxOf(1, rare.rare), 100.0 * rare.rareFinal / maxOf(1, rare.rare), rare.broken))
+            if (rare.rare < RARE_MESSAGES) failures += "${lang.code}: only ${rare.rare} rare words checked"
             // The guard: bounds with room around the first run (2026-12-19), so tuning moves a few words without failing.
             if (t.perK(t.broken) > MAX_BROKEN_PER_K) failures += "${lang.code}: broke %.2f words per 1000".format(t.perK(t.broken))
             if (t.fixed <= t.broken) failures += "${lang.code}: fixed ${t.fixed}, broke ${t.broken}"
@@ -203,22 +205,43 @@ class MessageRecheckEvalTest {
         }
     }
 
-    /** The odd sentences typed right, one word replaced by a rare valid word the dictionary lacks (eval/heldout_*.txt). */
-    private fun rareMessages(lang: Lang, sentences: List<Sentence>): List<List<Planned>> {
-        val rare = File(TestData.resourceDir, "eval/heldout_${lang.code}.txt").readLines(Charsets.UTF_8)
-            .map { it.trim().lowercase() }.filter { it.isNotEmpty() && !lang.corrector.isKnown(it) }
-        return sentences.withIndex().filter { (k, s) -> s.words.size >= 2 && k % 2 == 1 }.map { (k, s) ->
-            val rnd = Random(RARE_SEED + k)
-            val at = rnd.nextInt(s.words.size)
-            val word = rare[k % rare.size]
-            s.words.mapIndexed { i, w -> if (i == at) Planned(word, word, rare = true) else Planned(w, w, glued = s.glued[i]) }
+    /** The rare-word messages, and how many places of the held-out list were skipped as words the dictionary knows. */
+    private class RareMessages(val messages: List<List<Planned>>, val skipped: Int)
+
+    /**
+     * The odd sentences typed right, one word replaced by a rare valid word the dictionary lacks
+     * (eval/heldout_*.txt). Message `n` always pairs the same sentence (`n` modulo their count) with
+     * the same place of the whole held-out list (`n` modulo its length), and is skipped when the
+     * dictionary knows that place's word (#672): a word the dictionary learns takes only its own
+     * messages away and moves no other word to another sentence. Messages are made until there are
+     * [RARE_MESSAGES], so the skips never lower the count.
+     */
+    private fun rareMessages(lang: Lang, sentences: List<Sentence>): RareMessages {
+        val list = File(TestData.resourceDir, "eval/heldout_${lang.code}.txt").readLines(Charsets.UTF_8)
+            .map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val odd = sentences.withIndex().filter { (k, s) -> s.words.size >= 2 && k % 2 == 1 }
+        val messages = ArrayList<List<Planned>>(RARE_MESSAGES)
+        var skipped = 0
+        var n = 0
+        while (messages.size < RARE_MESSAGES && n < RARE_MESSAGES * RARE_PLACE_TRIES) {
+            val (k, s) = odd[n % odd.size]
+            val word = list[n % list.size]
+            n++
+            if (lang.corrector.isKnown(word)) { skipped++; continue }
+            val at = Random(RARE_SEED + k).nextInt(s.words.size)
+            messages += s.words.mapIndexed { i, w -> if (i == at) Planned(word, word, rare = true) else Planned(w, w, glued = s.glued[i]) }
         }
+        return RareMessages(messages, skipped)
     }
 
     private companion object {
         const val SEED = 11L
         const val USER_SEED = 4951L
         const val RARE_SEED = 4952L
+        /** Rare-word messages per language: as many as the odd sentences gave before #672. */
+        const val RARE_MESSAGES = 1500
+        /** Places of the held-out list tried per message wanted, a bound for a list the dictionary mostly knows. */
+        const val RARE_PLACE_TRIES = 4
         const val UNDO_CHANCE = 0.5
         const val PICK_CHANCE = 0.3
         const val EXAMPLES = 12
