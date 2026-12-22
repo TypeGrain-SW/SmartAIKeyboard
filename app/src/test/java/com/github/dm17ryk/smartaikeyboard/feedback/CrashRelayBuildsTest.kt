@@ -51,6 +51,19 @@ class CrashRelayBuildsTest {
         }
     }
 
+    /** Without the relay a bad AI result cannot be reported inside the app, which Google Play asks for (#676). */
+    @Test
+    fun `a release checks the address before it builds, and in the APKs and the bundle it built`() {
+        val text = repoFile(".github/workflows/release.yml").readText().replace("\r\n", "\n")
+        val before = text.indexOf("- name: Crash relay address")
+        assertTrue("no check before the builds", before in 0 until text.indexOf(":app:assembleRelease"))
+        val check = text.substring(text.indexOf("check_play_build.py --relay")).substringBefore("\n\n")
+        listOf("apk/release/app-release.apk", "apk/play/app-play.apk", "bundle/play/app-play.aab").forEach {
+            assertTrue("$it is not checked", it in check)
+        }
+        assertTrue("checked after the upload", text.indexOf("check_play_build.py --relay") < text.indexOf("- name: Upload Play bundle"))
+    }
+
     @Test
     fun `plain test builds keep the empty default`() {
         assertTrue(!repoFile(".github/workflows/ci.yml").readText().contains("crashRelayUrl"))

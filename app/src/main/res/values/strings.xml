@@ -293,6 +293,22 @@
     <string name="feedback_preview_id">With it goes a random id of this app, %1$s. It only limits how many messages one phone can send in a day, and it is not posted with your message.</string>
     <string name="feedback_preview_send">Send</string>
     <string name="feedback_preview_edit">Edit</string>
+    <!-- Reporting a bad AI result (#676): the keyboard's button, then its part of the feedback form. -->
+    <string name="ai_report_button">Report</string>
+    <string name="ai_report_action">Report this result</string>
+    <string name="ai_report_tool">Report an AI result: %1$s</string>
+    <string name="ai_report_problem">What is wrong with it?</string>
+    <string name="ai_report_offensive">Offensive</string>
+    <string name="ai_report_wrong">Wrong</string>
+    <string name="ai_report_other">Other</string>
+    <string name="ai_report_choose">Choose what is wrong first.</string>
+    <string name="ai_report_github_note">The GitHub form opens with the tool, what is wrong, the app version and the phone model filled in, never the text of the result.</string>
+    <string name="ai_report_comment_hint">Comment (optional)</string>
+    <string name="ai_report_text_switch">Add the text of the result</string>
+    <string name="ai_report_text_off">The text of the result is not sent. Turn this on to see exactly what would be added. It can repeat parts of what you wrote.</string>
+    <string name="ai_report_text_on">Exactly this text will be added. It can repeat parts of what you wrote, so read it first:</string>
+    <string name="ai_report_text_private">The text of the result cannot be added: it comes from incognito or from a private field.</string>
+    <string name="ai_report_privacy">Only what this page shows is sent, with a random id that Preview shows. The text you gave to the tool is never added. The keyboard does not learn from these fields, and Debug mode does not log them.</string>
     <string name="feedback_sending">Sending…</string>
     <string name="feedback_thanks_title">Thank you!</string>
     <string name="feedback_thanks_text">Your message reached the developer privately.</string>

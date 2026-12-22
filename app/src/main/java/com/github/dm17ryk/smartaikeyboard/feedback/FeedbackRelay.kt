@@ -61,8 +61,13 @@ object FeedbackRelay {
     /** One request at a time, in the order asked. */
     private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "feedback-relay").apply { isDaemon = true } }
 
-    fun outbox(context: Context) =
-        FeedbackOutbox(File(context.applicationContext.filesDir, FeedbackOutbox.DIR), RelayFeedbackSender(url))
+    /** Takes the messages in place of the relay in a test, so no test ever posts one. */
+    @Volatile
+    internal var senderForTests: FeedbackSender? = null
+
+    fun outbox(context: Context) = FeedbackOutbox(
+        File(context.applicationContext.filesDir, FeedbackOutbox.DIR), senderForTests ?: RelayFeedbackSender(url),
+    )
 
     /** The build, the phone model and the Android version: all a bug report may add. */
     fun device(context: Context): FeedbackDevice = FeedbackDevice.of(CrashCatcher.version(context), CrashCatcher.device())

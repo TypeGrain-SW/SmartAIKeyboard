@@ -11,13 +11,22 @@ import com.github.dm17ryk.smartaikeyboard.llm.ThermalWatch
 import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.translate.RunEnds
 
+/** What picks an emoji when the word table and the hints have none: [DrawMeModel]; a test brings its own. */
+interface EmojiPicker {
+    fun ready(): Boolean
+    fun ask(query: String, listener: DrawMeModel.Listener)
+    fun cancel()
+    fun keyboardHidden()
+    fun close()
+}
+
 /**
  * "Draw me ..." when the table has no word for it (#217): the on-device model picks one emoji, which is
  * used only when it is exactly one emoji (DrawMe.modelAnswer). The model never draws. Only when the model
  * is downloaded, never in a password field (the caller checks), and with the heat limits of #148, which the
  * model process applies: a hot phone runs nothing. Callbacks come on the main thread.
  */
-class DrawMeModel(private val context: Context) {
+class DrawMeModel(private val context: Context) : EmojiPicker {
 
     /** One request's end: [emoji] is the model's pick, or null when its answer was not one emoji. */
     interface Listener {
@@ -36,10 +45,10 @@ class DrawMeModel(private val context: Context) {
     private val ends = RunEnds()
 
     /** Whether the model is downloaded and checked. */
-    fun ready() = store.state(model) == ModelStore.State.Ready
+    override fun ready() = store.state(model) == ModelStore.State.Ready
 
     /** Asks the model for one emoji for [query]; an earlier request is cancelled. */
-    fun ask(query: String, listener: Listener) {
+    override fun ask(query: String, listener: Listener) {
         cancel()
         val heat = thermal.status()
         val limits = ThermalPolicy.limits(heat, DrawMe.MODEL_MAX_TOKENS)
@@ -93,13 +102,13 @@ class DrawMeModel(private val context: Context) {
     }
 
     /** Stops the running request; its answer is dropped. */
-    fun cancel() {
+    override fun cancel() {
         client?.cancel(requestId)
         generation++
     }
 
     /** The keyboard hid: on a hot phone the model is unloaded now, as the style panel does (#645). */
-    fun keyboardHidden() {
+    override fun keyboardHidden() {
         cancel()
         val c = client ?: return
         val status = thermal.status()
@@ -108,7 +117,7 @@ class DrawMeModel(private val context: Context) {
         c.unload(hiddenHot = true)
     }
 
-    fun close() {
+    override fun close() {
         cancel()
         // A closed client reports nothing more, so the runs still open end here.
         ends.endAll().forEach { _ -> logEnd(RunEnds.CANCELLED) }

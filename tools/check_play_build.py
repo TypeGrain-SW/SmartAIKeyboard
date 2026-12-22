@@ -22,11 +22,17 @@ script. With --expect-full it checks the opposite on a debug or release APK: all
 every one of those classes are there. CI runs it that way too, so a check that finds nothing because
 it looks in the wrong place fails.
 
+With --relay it checks one thing only, in any number of APKs and bundles: that the relay's address
+(tools/crash-relay-url.txt) is in their code. Without it the app has no feedback form, so a bad AI result
+could not be reported inside the app, which Google Play's AI-Generated Content policy asks for (#676).
+The release workflow runs it on everything it publishes. The address itself is never printed.
+
 Usage (needs Python 3 and aapt2 from the Android SDK's build-tools: $AAPT2, $ANDROID_HOME or
 local.properties' sdk.dir; a bundle gets only the sound pack check, which needs no aapt2):
   python tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
   python tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
   python tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
+  python tools/check_play_build.py --relay app-play.apk app-play.aab
 """
 import argparse
 import glob
@@ -138,12 +144,51 @@ def dex_names(apk):
     return found
 
 
+def relay_address():
+    """The relay's address as the builds get it. Its text goes into no message."""
+    path = os.path.join(ROOT, 'tools', 'crash-relay-url.txt')
+    try:
+        with open(path, encoding='utf-8') as f:
+            address = f.read().strip()
+    except FileNotFoundError:
+        address = ''
+    if not re.fullmatch(r'https://[^\s"\\]+/v1/crash', address):
+        sys.exit('tools/crash-relay-url.txt is missing or does not hold one https address ending in /v1/crash')
+    return address
+
+
+def has_relay(package, address):
+    """Whether [address] is in the dex files of [package]: an APK, or a bundle (its dex are in <module>/dex)."""
+    with zipfile.ZipFile(package) as z:
+        dexes = [n for n in z.namelist() if re.fullmatch(r'(?:\w+/dex/)?classes\d*\.dex', n)]
+        if not dexes:
+            sys.exit(f'{package}: no dex file')
+        return any(address.encode() in z.read(n) for n in dexes)
+
+
+def check_relay(packages):
+    address = relay_address()
+    found = {package: has_relay(package, address) for package in packages}
+    for package, present in found.items():
+        print(f'{package}: relay address {"present" if present else "MISSING"}')
+    if not all(found.values()):
+        sys.exit('a build without the relay address must not be published: pass -PcrashRelayUrl (#676)')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('apk')
+    parser.add_argument('apk', nargs='+', help='one APK; with --relay any number of APKs and bundles')
     parser.add_argument('--expect-full', action='store_true',
                         help='check a debug or release APK: everything the Play build leaves out is there')
+    parser.add_argument('--relay', action='store_true', help="check only that the relay's address is in each file")
     args = parser.parse_args()
+    if args.relay:
+        if args.expect_full:
+            parser.error('--relay checks only the address: run --expect-full on its own')
+        return check_relay(args.apk)
+    if len(args.apk) != 1:
+        parser.error('give one APK')
+    args.apk = args.apk[0]
 
     adult = adult_packs()
     present = adult & packs_in(args.apk)

@@ -37,7 +37,7 @@ class LogMask {
         // Events that put a word into the text with no Space key after it (a picked suggestion, a phrase, a
         // paste) or that report a finished word that is not a part of an address end an address that was
         // going on, once their own line is masked.
-        val ends = !line.contains(KEY_EVENT) && (ENDERS.any { line.contains(it) } || (line.contains(WORD_EVENT) && !line.contains(ADDRESS_WORD)))
+        val ends = !line.contains(KEY_EVENT) && (ENDERS.any { line.contains(it) } || (line.contains(WORD_EVENT) && PART_OF_WORD.none { line.contains(it) }))
         try {
             return maskNow(line)
         } finally {
@@ -160,6 +160,13 @@ class LogMask {
         private const val KEY_EVENT = "\"e\":\"key\""
         private const val ADDRESS_WORD = "\"why\":\"address\""
         private const val WORD_EVENT = "\"e\":\"word\""
+
+        /**
+         * A word event with one of these `why` is not a finished word of its own: a part of an address, or a
+         * word committed with no check (correction off, a fragment typed onto a word, a word with marks), which an
+         * address being typed is too. It does not end the address.
+         */
+        private val PART_OF_WORD = listOf("address", "off", "fragment", "marks").map { "\"why\":\"$it\"" }
         private val ENDERS = listOf("pick", "cursor_pick", "phrase", "emoji", "merge", "clip_paste", "clip_history_paste").map { "\"e\":\"$it\"" }
         private val NEUTRAL_KEYS = listOf("SHIFT", "DELETE", "CURSOR_", "MODE_", "LANG", "SELECT_")
         private const val KEY_FIELD = "\"k\":\""

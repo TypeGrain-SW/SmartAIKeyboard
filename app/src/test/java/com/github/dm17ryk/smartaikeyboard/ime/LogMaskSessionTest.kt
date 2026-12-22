@@ -79,7 +79,7 @@ class LogMaskSessionTest {
                 assertFalse("the domain is left in $text of $line", "site" in text)
             }
             assertFalse("the address is left in $line", "anna@" in line || "@site" in line || "site.com" in line)
-            assertFalse("the number is left in $line", "4827" in line)
+            assertFalse("the number is left in $line", "4827" in line.replace(Regex("\"t\":\\d+"), "")) // the stamp is a number of its own, and may hold these digits
         }
         assertEquals("the app's own name stays whole", "org.example.chat", JSONObject(written.first { "\"e\":\"text\"" in it }).getString("app"))
     }

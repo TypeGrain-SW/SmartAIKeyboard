@@ -149,6 +149,18 @@ class LogMaskTest {
     }
 
     @Test
+    fun `a word event that was not checked, a fragment or a word with marks does not end the address`() {
+        val suggest = """{"t":1,"e":"suggest","word":"site","shown":["site"],"lang":"en"}"""
+        listOf("off", "fragment", "marks").forEach { why ->
+            val mask = LogMask()
+            mask.maskLine(keyLine("@"))
+            val word = JSONObject(mask.maskLine("""{"t":1,"e":"word","typed":"site","why":"$why","n":1}"""))
+            assertEquals("the word itself is stars for $why", stars(4), word.getString("typed"))
+            assertEquals("still in the address after $why", stars(4), JSONObject(mask.maskLine(suggest)).getString("word"))
+        }
+    }
+
+    @Test
     fun `circled, superscript, fraction and Roman number signs are stars, CJK numerals stay`() {
         assertEquals(stars(3), LogMask.maskText("①²½")) // circled one, superscript two, one half
         assertEquals("room " + stars(2), LogMask.maskText("room ⅧⅠ")) // Roman numerals

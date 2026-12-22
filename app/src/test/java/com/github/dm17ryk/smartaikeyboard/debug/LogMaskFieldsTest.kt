@@ -60,7 +60,7 @@ class LogMaskFieldsTest {
                 "LlmKeyboardService.kt", "PicturePickActivity.kt", "TextCheckController.kt",
             ), // exception class names
             "why" to setOf("AutocorrectSession.kt", "LlmClient.kt", "LlmKeyboardService.kt"),
-            "what" to setOf("LlmKeyboardService.kt", "MainThreadWatch.kt"),
+            "what" to setOf("GithubLinks.kt", "LlmKeyboardService.kt", "MainThreadWatch.kt"), // GithubLinks: a field of a GitHub issue form, no log event
             "action" to setOf("DownloadService.kt", "LlmKeyboardService.kt", "ModelDownloads.kt", "PictureArtPanelController.kt", "StylePanelController.kt"),
             "outcome" to setOf("DrawMeModel.kt", "LensController.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt", "TextCheckController.kt"),
             "finish" to setOf("DynamicKeyboardView.kt"),

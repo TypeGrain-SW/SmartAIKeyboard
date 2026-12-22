@@ -152,6 +152,10 @@ jobs:
           python3 tools/test_check_play_build.py
           python3 tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
+          # CI builds without the relay address: the release's check for it must notice.
+          if python3 tools/check_play_build.py --relay app/build/outputs/apk/play/app-play-unsigned.apk; then
+            echo "::error::check_play_build.py --relay passes a build without the relay address"; exit 1
+          fi
 
       - name: Lint (Play build)
         run: ./gradlew --console=plain :app:lintPlay
