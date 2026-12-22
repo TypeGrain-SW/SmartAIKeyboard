@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
+import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PieceGroup
@@ -170,6 +171,27 @@ class MySoundsSettingsTest {
             assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_file_failed) })
             MySounds.noMicrophone()
             assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_no_mic) })
+        }
+    }
+
+    @Test
+    fun `a video without sound has its own message (#701)`() {
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            MySounds.importFile(activity, Uri.parse("content://test/silent.mp4"), decoder = { _, _, _ -> throw NoSoundTrackException() })
+            idle()
+            assertNull(MySounds.draft)
+            assertEquals(R.string.my_sounds_no_track, MySounds.message)
+            assertNotNull(views(activity).firstOrNull { (it as? TextView)?.text == activity.getString(R.string.my_sounds_no_track) })
+        }
+    }
+
+    @Test
+    fun `the picker offers sound and video files (#701)`() {
+        open(SettingsPage.MY_SOUNDS) { activity ->
+            button(activity, R.string.my_sounds_pick_file).performClick()
+            val asked = shadowOf(activity).nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.action)
+            assertEquals(listOf("audio/*", "video/*"), asked.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)!!.toList())
         }
     }
 
