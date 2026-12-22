@@ -56,11 +56,21 @@ object LauncherIcon {
         else -> nearest(style.shown(systemNight).theme.accent.top)
     }
 
-    /** Makes the icon match [style]; true when the wanted alias is enabled afterwards. Never throws. */
-    fun sync(context: Context, style: KeyboardStyle): Boolean {
-        val target = wanted(style, StylePrefs.systemNight(context)) ?: current(context) ?: DEFAULT
+    /**
+     * Makes the icon match [style] as the keyboard shows it with the phone's dark mode [systemNight] (the
+     * phone's own by default); true when the wanted alias is enabled afterwards. Never throws.
+     */
+    fun sync(context: Context, style: KeyboardStyle, systemNight: Boolean = StylePrefs.systemNight(context)): Boolean {
+        val target = wanted(style, systemNight) ?: current(context) ?: DEFAULT
         return apply(context, target)
     }
+
+    /**
+     * The phone's dark mode changed to [systemNight] while the app runs: a theme whose mode follows the
+     * phone shows its other side, so the icon follows its Enter key there too (#183 review).
+     */
+    fun onSystemNight(context: Context, systemNight: Boolean): Boolean =
+        sync(context, StylePrefs.load(context), systemNight)
 
     /** The variant that is enabled now, or null when none or more than one is (a state [apply] repairs). */
     fun current(context: Context): IconVariant? =
