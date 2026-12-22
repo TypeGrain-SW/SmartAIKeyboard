@@ -69,7 +69,12 @@ enum class SettingsPage(
      * The feedback form (#278): opened for its kind from the feedback rows of Help & feedback and of
      * the first-run step; Back returns to the page it was opened from.
      */
-    FEEDBACK("✉️", R.string.feedback_form_title, R.string.page_feedback_desc, false, parent = HELP);
+    FEEDBACK("✉️", R.string.feedback_form_title, R.string.page_feedback_desc, false, parent = HELP),
+    /**
+     * The user's own key sounds (#542), opened from Sound & vibration: make them from a recording or a
+     * sound file, and rename, edit or delete them. The live keyboard below plays them.
+     */
+    MY_SOUNDS("🎙️", R.string.my_sounds_title, R.string.my_sounds_desc, true, parent = VIBRATION);
 
     /**
      * Whether this build has the page: Debug and its token guide are only in builds with Debug mode,
@@ -124,6 +129,16 @@ interface SettingsHost {
     fun openBackupFile() {}
     /** Asks once for the notification permission (Android 13+), so a download shows its progress (#327). */
     fun askForNotifications() {}
+    /**
+     * Opens the system file picker for a sound file (#542, ACTION_OPEN_DOCUMENT, any audio type, no
+     * storage permission); the file picked goes to [MySounds.importFile].
+     */
+    fun pickSoundFile() {}
+    /**
+     * Asks for the microphone (#542) when it is not allowed yet, right when the user taps Record, then
+     * calls [onResult] with whether it is allowed.
+     */
+    fun askForMicrophone(onResult: (Boolean) -> Unit) = onResult(false)
     /** Opens [page] (a page of this one, see [SettingsPage.parent]). */
     fun open(page: SettingsPage)
     /** Opens the page of [target] and points out its setting ([Highlight], #260). */
@@ -179,4 +194,5 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.LOGS_STEP -> logsStepPage(host)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)
+    SettingsPage.MY_SOUNDS -> mySoundsPage(host)
 }
