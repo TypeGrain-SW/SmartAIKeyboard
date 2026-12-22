@@ -38,7 +38,9 @@ internal class LetterStylePicker(private val host: SettingsHost) {
         onStyle(host.style)
     }
 
-    fun onStyle(s: KeyboardStyle) {
+    fun onStyle(style: KeyboardStyle) {
+        // The keycaps as the keyboard draws them: a worn skin's own (#623).
+        val s = style.keysDrawn()
         val d = drawn
         if (d != null && s.theme == d.theme && s.shape == d.shape && s.mechanical == d.mechanical && s.cornerRatio == d.cornerRatio &&
             s.depthDp == d.depthDp && s.metal == d.metal && s.rimFinish == d.rimFinish && s.font == d.font &&

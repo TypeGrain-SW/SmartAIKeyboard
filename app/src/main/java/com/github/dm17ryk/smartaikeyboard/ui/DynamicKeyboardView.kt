@@ -52,7 +52,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.bedUnder
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.haloBed
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.withBed
@@ -163,10 +165,13 @@ class DynamicKeyboardView(
 
     /**
      * Look and feel of the keys; takes effect on the next [buildInto]. Kept as the keys are drawn
-     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the key options (#535).
+     * ([KeyboardStyle.keysDrawn]): a New Year skin's own keys whatever the shape (#535).
      */
     var style: KeyboardStyle = KeyboardStyle()
-        set(value) { field = value.keysDrawn() }
+        set(value) { field = value.keysDrawn(); skinWorn = field.skinWorn }
+
+    /** Whether the [style] wears a skin, its key options drawn in the skin's colours (#623). */
+    private var skinWorn = false
 
     /** Lighting under the keys; [buildInto] registers every keycap with it. */
     private val lights = KeyLightAnimator()
@@ -202,11 +207,14 @@ class DynamicKeyboardView(
         letter: String? = null,
         /** Whether the key carries its role's caption: not ABC, which goes back to the letters (#593). */
         captioned: Boolean = true,
+        /** The key whose skin cap it wears: its [role]'s, or the Enter's for an accent Shift or Delete (#623). */
+        capRole: KeyRole = role,
         onLegend: ((Int) -> Unit)? = null,
     ) = style.keycap(
         palette, context.resources.displayMetrics.density, role, seed,
         spot = if (buildRow >= 0) KeySpot(buildRow, col) else null, rows = buildRows,
         text = if (captioned) { id -> context.getString(id) } else null,
+        capRole = capRole,
     ).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
@@ -396,21 +404,45 @@ class DynamicKeyboardView(
         get() = lights.appColor
         set(value) { lights.appColor = value }
 
-    /** A soft glow around a letter [legend] on [palette] when the backlight is up (#161). */
-    private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
+    /**
+     * A soft glow around a letter [legend] on [palette] when the backlight is up (#161); without the backlight's,
+     * [own]. No glow clears one left from an earlier style.
+     */
+    private fun glow(tv: TextView, palette: KeyPalette, legend: Int, own: LegendGlow?) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        // Without the backlight's, a skin's own glow (#478). No glow clears one left from an earlier style.
-        val own = style.effects.legendGlow
-        // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
-        val rim = own?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
+        // A typewriter skin's outline for the rim (#598) is no glow: it is drawn crisp round the letters, [radiusDp]
+        // out, and a glow (#623) goes round it. A letter style's view draws no outline: it keeps it as a thin shadow.
+        val rim = style.effects.legendGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
+        val round = own?.takeUnless { it.overRim && tv is OutlinedLegendView }
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
-            rim != null -> tv.setShadowLayer(0f, 0f, 0f, 0)
-            own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
+            round != null -> tv.setShadowLayer(round.radiusDp * density, 0f, round.dyDp * density, round.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
+    }
+
+    /** A letter under a skin with Glowing spectrum letters on (#623): its key's palette with that legend, its corner symbol, its glow. */
+    private class SpectrumLetter(val palette: KeyPalette, val hint: Int, val glow: LegendGlow?)
+
+    /** The [hue] of the spectrum on a skin's [role] key drawn in [own], kept readable on that key's own face as the skin draws it. */
+    private fun spectrumLetter(hue: Float, own: KeyPalette, role: KeyRole): SpectrumLetter {
+        val face = SkinKeyOptions.faceAsDrawn(own, style.theme, style.effects, role, style.shape)
+        val filmed = SkinKeyOptions.filmed(face, style.effects, role, style.shape)
+        val lightest = SkinKeyOptions.lightestFace(filmed, style.effects, role, style.shape)
+        val worn = SkinKeyOptions.worn(face, own.legend, style.effects, role, style.shape)
+        val legend = SkinKeyOptions.spectrumLegend(hue, own.legend, listOf(face, own.top, filmed, worn))
+        val glow = SkinKeyOptions.spectrumGlow(style.effects.legendGlow?.takeUnless { it.overRim }, hue, legend, face, if (worn != face) worn else lightest)
+        val hint = SkinKeyOptions.spectrumHint(hue, legend, style.theme.hintFor(own), worn)
+        return SpectrumLetter(own.copy(legend = legend), hint, glow?.dimmed(style.lighting.backlightPct))
+    }
+
+    /** This glow under a backlight turned down to [pct]: it goes out with the letters. */
+    private fun LegendGlow.dimmed(pct: Int): LegendGlow {
+        if (pct >= Backlight.NEUTRAL) return this
+        val alpha = (color ushr 24) * pct.coerceAtLeast(0) / Backlight.NEUTRAL
+        return copy(color = (color and 0x00FFFFFF) or (alpha shl 24))
     }
 
     /**
@@ -440,15 +472,20 @@ class DynamicKeyboardView(
     private fun letterPalette(row: Int, pos: Float, width: Float): KeyPalette {
         val x = pos / width
         val p = style.theme.letterAt(row, x)
-        if (!style.glowLegends) return p
-        // A spectrum from warm on the left to violet on the right, kept readable on the key.
-        val glow = ThemeColors.hsl(20f + 280f * x, 0.95f, if (ThemeColors.isLight(p.top)) 0.38f else 0.68f)
+        // A skin may colour letters and digits apart: there the key takes the spectrum itself ([spectrumLetter], #623).
+        if (!style.glowLegends || skinWorn) return p
+        val glow = ThemeColors.hsl(spectrumHue(pos, width), 0.95f, if (ThemeColors.isLight(p.top)) 0.38f else 0.68f)
         return p.copy(legend = ThemeColors.legendOn(p.top, glow))
     }
 
-    /** Shift and Delete: the accent palette when the style asks for accent keys. */
-    private val editPalette get() = if (style.accentKeys) style.theme.accent else style.theme.function
+    /** The spectrum's hue at [pos] of a row [width] keys wide: warm on the left to violet on the right. */
+    private fun spectrumHue(pos: Float, width: Float): Float = 20f + 280f * pos / width
 
+    /** The hue of a letter there under a worn skin with Glowing spectrum letters on (#623); null when it keeps its colour. */
+    private fun skinHue(pos: Float, width: Float): Float? = if (style.glowLegends && skinWorn) spectrumHue(pos, width) else null
+
+    /** Shift and Delete: the accent palette when the style asks for accent keys; a worn skin's own accent (#623). */
+    private val editPalette get() = if (style.accentKeys) style.accentKeyPalette else style.theme.function
     /** Поставщик подписей языков для бабла: Triple(prev, current, next) */
     var langPeekProvider: (() -> Triple<String, String, String>)? = null
 
@@ -677,6 +714,7 @@ class DynamicKeyboardView(
                 // over to the symbols there (#593).
                 val cell = makeKeyCell(
                     k, defaultSinglePreviewDurationMs, letterPalette(0, i + 0.5f, numbers.keys.size.toFloat()), col = i,
+                    hue = skinHue(i + 0.5f, numbers.keys.size.toFloat()),
                     role = KeyRole.DIGIT,
                 )
                 val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -774,7 +812,7 @@ class DynamicKeyboardView(
                 lensTargets += LensTarget(b, character = false, label = { label }) { onKey(KeyEvent(special = SpecialKey.MODE_ALPHA)) }
             }
             else -> {
-                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i)
+                val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, letterPalette(r, i + 0.5f, count.toFloat()), legendSp = PAD_LEGEND_SP, col = i, hue = skinHue(i + 0.5f, count.toFloat()))
                 row.addView(cell.root, weighted); letterViews.add(cell)
             }
         }
@@ -881,8 +919,9 @@ class DynamicKeyboardView(
                 }
                 row.keys.forEachIndexed { i, k ->
                     // Shift and Delete take about 1.5 key widths each.
-                    val palette = letterPalette(buildRow, leftEdge + i + 0.5f, row.keys.size + leftEdge + EDGE_KEY_WIDTHS)
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
+                    val width = row.keys.size + leftEdge + EDGE_KEY_WIDTHS
+                    val palette = letterPalette(buildRow, leftEdge + i + 0.5f, width)
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i, hue = skinHue(leftEdge + i + 0.5f, width))
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -892,7 +931,7 @@ class DynamicKeyboardView(
             } else {
                 row.keys.forEachIndexed { i, k ->
                     val palette = letterPalette(buildRow, i + 0.5f, row.keys.size.toFloat())
-                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i)
+                    val cell = makeKeyCell(k, defaultSinglePreviewDurationMs, palette, large = large, col = i, hue = skinHue(i + 0.5f, row.keys.size.toFloat()))
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         leftMargin = halfGap; rightMargin = halfGap
                     }
@@ -1015,13 +1054,17 @@ class DynamicKeyboardView(
         col: Int = -1,
         /** What the key is for, when not what its label says (the digit row's place, #593). */
         role: KeyRole? = null,
+        /** Its hue of the spectrum under a skin ([skinHue]); null for the skin's own colours. */
+        hue: Float? = null,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
         val altHint = altHintRaw?.let { displayAlt(it) }
 
         // A skin may color digits and the punctuation keys apart from the letters (#494).
         val keyRole = role ?: KeyRole.ofLabel(k.label)
-        val palette = style.theme.paletteFor(keyRole, given)
+        val own = style.theme.paletteFor(keyRole, given)
+        val spectrum = hue?.let { spectrumLetter(it, own, keyRole) }
+        val palette = spectrum?.palette ?: own
         // A skin's marks on chosen keys go to the letters and digits there: a symbol in a letter's place on
         // another page gets none (#593).
         val markCol = if (markable(k.label)) col else -1
@@ -1029,7 +1072,7 @@ class DynamicKeyboardView(
         val buttonBg = View(context).apply { background = cap }
         val cell = FrameLayout(context)
         val legend = style.letterLegend(palette)
-        val themeHint = style.theme.hintFor(palette)
+        val themeHint = spectrum?.hint ?: style.theme.hintFor(palette)
         val hint = style.hintLegend(palette, themeHint)
         val fullPx = large?.labelPx ?: legendPx(legendSp)
         val hintFullPx = large?.hintPx ?: hintPx(HINT_LEGEND_SP)
@@ -1037,7 +1080,7 @@ class DynamicKeyboardView(
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend)
+            glow(this, palette, legend, if (spectrum != null) spectrum.glow else style.effects.legendGlow)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
@@ -1649,9 +1692,20 @@ class DynamicKeyboardView(
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         val role = roleOf(which)
         // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
-        val palette = if (style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)) given else style.theme.paletteFor(role, given)
+        val accented = style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)
+        val skinAccent = accented && skinWorn
+        // Under a skin they are drawn as its Enter (#623): its cap effects too, not the letters' dial or picture.
+        val capRole = if (skinAccent && SkinKeyOptions.takesEnter(style.theme)) KeyRole.ENTER else role
+        // Their icon in a colour that reads on the face as the skin draws it (a see-through one shows the deck).
+        val palette = when {
+            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole, style.shape)
+            accented -> given
+            else -> style.theme.paletteFor(role, given)
+        }
         // The light retints the icon, kept readable on the lit face (#48).
-        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
+        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role, capRole = capRole) {
+            imageTintList = ColorStateList.valueOf(it)
+        }
         background = cap
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false

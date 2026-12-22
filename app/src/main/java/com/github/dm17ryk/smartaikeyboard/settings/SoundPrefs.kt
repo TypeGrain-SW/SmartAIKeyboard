@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.github.dm17ryk.smartaikeyboard.sound.BuiltInPacks
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 
 /**
  * Key sound settings (#20, #529), shared by the settings screen and the keyboard. Stored in the "sound"
@@ -12,14 +13,20 @@ import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
  */
 class SoundPrefs(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val packs by lazy { UserPacks.root(context) }
 
     /**
      * The sound: [SoundChoice.FOLLOW_SKIN] or a pack id (#529). A profile picked before #529 (stored under
-     * [KEY_PROFILE]) is its built-in pack; with neither stored, the default, Follow the skin.
+     * [KEY_PROFILE]) is its built-in pack; with neither stored, the default, Follow the skin. One of the
+     * user's own packs (#542) that is no longer on the phone (deleted, or a backup restored on another phone:
+     * the packs stay out of backups) follows the skin too.
      */
     var choice: String
         get() {
-            prefs.getString(KEY_PACK, null)?.let { return SoundChoice.parse(it) }
+            prefs.getString(KEY_PACK, null)?.let { stored ->
+                val c = SoundChoice.parse(stored)
+                return if (SoundChoice.mine(c) != null && !UserPacks.exists(packs, c)) SoundChoice.DEFAULT else c
+            }
             val legacy = prefs.getString(KEY_PROFILE, null) ?: return SoundChoice.DEFAULT
             return BuiltInPacks.id(SoundProfile.byName(legacy))
         }

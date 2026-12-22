@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
 import android.os.Looper
 import android.view.View
@@ -29,6 +30,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins522
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -233,6 +235,26 @@ class AbcButtonTest {
         assertTrue("ABC's face starts $faceLeft px in on a $capH px tall cap: a round cap, not a plate", faceLeft < capH / 4)
     }
 
+    @Test
+    fun `under a skin's shade that follows the label, ABC tells the keycap inside its insets where its letters are`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle().withSkin(Skins.byId(SHADED_SKIN)!!).shown(systemNight = true)
+        val abc = laidOutAbc(keys.theme, keys)
+        val cap = abc.cap!!
+        assertTrue("$SHADED_SKIN's function keys no longer follow their label: pick a skin whose do", cap.followsLegend)
+        assertTrue("ABC's keycap is not inside an inset", abc.background is InsetDrawable)
+        val ink = cap.legendInk()!!
+        assertFalse("ABC does not tell its keycap where its label is (#598)", ink.isEmpty)
+        val letters = Rect().also { abc.paint.getTextBounds(abc.text.toString(), 0, abc.text.length, it) }
+        assertEquals("the label's box is not as wide as its letters", letters.width().toFloat(), ink.width(), INK_SLACK_PX)
+        // The line is centred on the keycap by its advance; its letters sit as far off that as their side bearings.
+        val lettersOffMiddle = (letters.left + letters.right) / 2f - abc.paint.measureText(abc.text.toString()) / 2f
+        assertEquals("the label's box is not across the keycap's middle", lettersOffMiddle, ink.centerX(), INK_SLACK_PX)
+        faceOf(abc, Color.BLACK) // drawn once: the keycap gets its bounds, inside the insets
+        val halfH = cap.bounds.height() / 2f
+        assertTrue("the label's box $ink is off the keycap (half its height $halfH px)", ink.top > -halfH && ink.bottom < halfH)
+    }
+
     /** ABC alone in [theme] with the keycaps of [keys], laid out as in a panel's bar. */
     private fun laidOutAbc(theme: KeyboardTheme, keys: KeyboardStyle = KeyboardStyle(theme = theme)): AbcButton {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -283,5 +305,9 @@ class AbcButtonTest {
         const val DIM_BACKLIGHT_PCT = 20
         /** Rounding in the face's place, in px. */
         const val TRAVEL_SLACK_PX = 0.5f
+        /** A skin with a shade under its keys' labels that follows them (#598). */
+        const val SHADED_SKIN = "red_brick"
+        /** Rounding in the label's box, in px. */
+        const val INK_SLACK_PX = 1.5f
     }
 }

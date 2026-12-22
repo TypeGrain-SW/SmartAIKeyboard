@@ -8,6 +8,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import kotlin.math.roundToInt
 
@@ -212,13 +213,16 @@ data class KeyboardStyle(
         spot: KeySpot? = null,
         rows: Int = 0,
         text: ((Int) -> String)? = null,
+        /** The key whose skin cap effects it wears: its [role]'s, or the Enter's for an accent Shift or Delete (#623). */
+        capRole: KeyRole = role,
     ): KeycapDrawable = keysDrawn().run {
         KeycapDrawable(
             palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
             cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
-            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
+            // A worn skin's cap goes on a mechanical keycap's face too (#623); without one it keeps its plain face.
+            look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !shape.rimmed && (!mechanical || skinWorn),
                 spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
-                outlines = roleOutlines, typeCap = ownRoundKeys),
+                outlines = roleOutlines, capRole = capRole, typeCap = ownRoundKeys),
         )
     }
 
@@ -232,18 +236,30 @@ data class KeyboardStyle(
             cornerPct == (chosenSkin?.let { skinCornerPct(it) } ?: OWN)
 
     /**
-     * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own
-     * plain cap, which mechanical keys or a rimmed shape would replace: its keys keep the skin's shape, outline
-     * (the ornaments' circle: a shape chosen later resets it) and corner, with no mechanical body, whatever the
-     * user's key options. Those stay saved and come back with any other skin. Any other style is itself.
+     * The style the keys are drawn in: every place that draws keys, panels or their samples goes through it.
+     *
+     * A worn skin ([skinWorn]) keeps the user's key options (#623): glowing letters take the spectrum, kept
+     * readable on its faces, and accent Shift and Delete take its accent, not the app's ([SkinKeyOptions]). Realistic mechanical keycaps scale the skin's own cap onto their smaller top
+     * ([KeycapDrawable]). A New Year skin (#535) paints its baubles or snow caps over its own cap, which a rimmed
+     * shape would replace: its keys also keep the skin's shape, outline (the ornaments' circle: a shape chosen
+     * later resets it) and corner. Any other style is itself.
      */
     fun keysDrawn(): KeyboardStyle {
-        val skin = chosenSkin?.takeIf { effects.newYear != null && wears(it) } ?: return this
-        if (shape == skin.shape && outline == skin.outline && !mechanical) return this
+        val skin = chosenSkin?.takeIf { wears(it) } ?: return this
+        if (effects.newYear == null || (shape == skin.shape && outline == skin.outline)) return this
         val corner = if (shape == skin.shape) cornerPct else skinCornerPct(skin)
         val depth = if (shape == skin.shape) depthPct else OWN
-        return copy(shape = skin.shape, outline = skin.outline, mechanical = false, cornerPct = corner, depthPct = depth)
+        return copy(shape = skin.shape, outline = skin.outline, cornerPct = corner, depthPct = depth)
     }
+
+    /**
+     * Whether a skin is worn (#623): chosen, and its theme still on. Glowing spectrum
+     * letters are then fitted to its faces, and accent Shift and Delete take its accent ([SkinKeyOptions]).
+     */
+    val skinWorn: Boolean get() = chosenSkin?.let { wears(it) } == true
+
+    /** Shift and Delete's palette with accent keys on: a worn skin's own accent (#623, [SkinKeyOptions.accent]), else the theme's. */
+    val accentKeyPalette: KeyPalette get() = if (skinWorn) SkinKeyOptions.accent(theme) else theme.accent
 
     /** Whether keys drawn in [drawn] (a keyboard's [keysDrawn] style) are this style's: the keyboard need not be built again. */
     fun drawnAs(drawn: KeyboardStyle): Boolean = keysDrawn() == drawn

@@ -52,9 +52,15 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     private val base = Array(SLOTS) { Path() }
     private val baseW = FloatArray(SLOTS) { -1f }
     private val baseH = FloatArray(SLOTS)
-    private val now = Array(SLOTS) { Path() }
-    private val last = Array(SLOTS) { RectF() }
-    private val lastValid = BooleanArray(SLOTS)
+    /**
+     * Each part's outline laid on the last two rectangles asked for ([KEPT] per part): a skinned mechanical key
+     * draws its face's outline on its top and on the flat face scaled onto it (#623) on every draw.
+     */
+    private val now = Array(SLOTS * KEPT) { Path() }
+    private val last = Array(SLOTS * KEPT) { RectF() }
+    private val lastValid = BooleanArray(SLOTS * KEPT)
+    /** Which of a part's two kept outlines was laid last. */
+    private val newest = IntArray(SLOTS)
     private val matrix = Matrix()
 
     /** How many outlines were built (a test counts them: never per frame). */
@@ -73,16 +79,26 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
             OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
             baseW[slot] = r.width().coerceAtLeast(1f)
             baseH[slot] = r.height().coerceAtLeast(1f)
-            lastValid[slot] = false
+            for (k in 0 until KEPT) lastValid[slot * KEPT + k] = false
             builds++
         }
-        if (lastValid[slot] && last[slot] == r) return now[slot]
+        for (k in 0 until KEPT) {
+            val i = slot * KEPT + k
+            if (lastValid[i] && last[i] == r) {
+                newest[slot] = k
+                return now[i]
+            }
+        }
+        // The older of the two makes way.
+        val k = (newest[slot] + 1) % KEPT
+        val i = slot * KEPT + k
         matrix.setScale(r.width() / baseW[slot], r.height() / baseH[slot])
         matrix.postTranslate(r.left, r.top)
-        base[slot].transform(matrix, now[slot])
-        last[slot].set(r)
-        lastValid[slot] = true
-        return now[slot]
+        base[slot].transform(matrix, now[i])
+        last[i].set(r)
+        lastValid[i] = true
+        newest[slot] = k
+        return now[i]
     }
 
     companion object {
@@ -90,6 +106,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
         const val SIDE = 1
         const val FACE = 2
         private const val SLOTS = 3
+        private const val KEPT = 2
     }
 }
 
@@ -101,6 +118,8 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
  */
 internal class SkinCapPainter(look: CapLook, private val density: Float, faceColor: Int? = null) {
     val outline = CapOutline(look.outline, look.seed)
+    /** Whether the face is a circle (the skin's own round outline, not a key shape chosen over it). */
+    private val round = look.outline == KeyOutline.CIRCLE
     private val glow = look.cap<CapEffect.GlowOutline>()
     private val clear = look.cap<CapEffect.Translucent>()
     private val rim = look.cap<CapEffect.Rim>()
@@ -115,6 +134,9 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
     val legendInk = RectF()
+
+    /** [legendInk] as the key's view reports it, on the face as drawn: a mechanical key's smaller top (#623, [scaleLabel]). */
+    val reportedInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
     private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
     /** The dome, glass block, ridges and shimmer of #613. */
@@ -319,16 +341,19 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
 
     /**
      * The band under the key's label where it reaches the rim at the bottom ([CapEffect.Rim.underTail], #598): its
-     * left and right, px from the face's middle, [TAIL_PAD_DP] past the letters; null when the label keeps clear of
-     * the rim, is not reported, or the rim keeps its color under every letter.
+     * left and right, px from the face's middle, [TAIL_PAD_DP] past the letters. Null when the label's lowest corner
+     * stays inside the rim's inner edge (a wide letter without a tail, as Ш, Ж or Ы, keeps the usual rim like its
+     * row), when the label is not reported, when the rim keeps its color under every letter, and on a face that is
+     * not round (a key shape chosen over the skin's): the arc follows a circle's rim only.
      */
     private fun tailBand(box: RectF): RectF? {
-        if (rim == null || rim.underTail == 0) return null
+        if (rim == null || rim.underTail == 0 || !round) return null
         val ink = legendInk
         if (ink.isEmpty || ink.bottom <= 0f) return null
-        val edge = min(box.width(), box.height()) / 2f
+        // The rim is stroked on the outline: half of it lies inside the face.
+        val inner = min(box.width(), box.height()) / 2f - rim.widthDp * density / 2f
         val far = hypot(maxOf(abs(ink.left), abs(ink.right)), ink.bottom)
-        if (far < edge - TAIL_REACH_DP * density) return null
+        if (far < inner) return null
         val pad = TAIL_PAD_DP * density
         tailRect.set(ink.left - pad, 0f, ink.right + pad, 0f)
         return tailRect
@@ -391,13 +416,24 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
      */
     val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
-        (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+        (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
 
     /**
      * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
      * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
      */
-    val liftsTails: Boolean = (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
+
+    private var labelX = 1f
+
+    /**
+     * Tells the label ([reportedInk], [labelHalf]) on the face as it is laid out: [x] times as wide and [y] times as
+     * tall as the top it is reported on (#623). A flat key's face is drawn as laid out: 1.
+     */
+    fun scaleLabel(x: Float = 1f, y: Float = 1f) {
+        labelX = x
+        legendInk.set(reportedInk.left * x, reportedInk.top * y, reportedInk.right * x, reportedInk.bottom * y)
+    }
 
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
     private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
@@ -411,7 +447,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             var cx = 0f
             var cy = 0f
             // A pixel past the label's ends, times its reach.
-            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * labelX * s.labelReach)
             // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
             // it moves to their middle and grows to them.
             val ink = legendInk
@@ -489,8 +525,6 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     }
 
     private companion object {
-        /** How near the rim, in dp, a letter's lowest corner must come for the rim under it to change (#598). */
-        const val TAIL_REACH_DP = 2.5f
         /** How far past the letter, in dp, the rim's arc under a tail reaches before it fades. */
         const val TAIL_PAD_DP = 1f
         /** How long the arc's fade into the usual rim is, in dp. */

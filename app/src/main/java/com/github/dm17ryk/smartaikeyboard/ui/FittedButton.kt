@@ -5,7 +5,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.InsetDrawable
+import android.text.Layout
 import android.util.TypedValue
+import android.view.Gravity
 import android.widget.Button
 import androidx.annotation.VisibleForTesting
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
@@ -75,15 +78,48 @@ internal open class FittedButton(context: Context) : Button(context) {
      * the legend ([KeycapDrawable.followsLegend]) reaches a large keyboard's wider label too.
      */
     private fun reportInk() {
-        val cap = background as? KeycapDrawable ?: return
         val line = layout
-        if (!cap.followsLegend || line == null || width == 0 || height == 0) return
+        if (line == null || width == 0 || height == 0) return
+        val capBox = Rect()
+        val cap = capUnderLabel(capBox)?.takeIf { it.followsLegend } ?: return
         val shown = text.toString()
         if (shown.isEmpty()) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
         val r = Rect().also { paint.getTextBounds(shown, 0, shown.length, it) }
-        val x = compoundPaddingLeft + line.getLineLeft(0) - width / 2f
-        val y = baseline + onFace - height / 2f - cap.restingFaceOffset(width, height)
+        val x = compoundPaddingLeft + lineLeft(line) - capBox.exactCenterX()
+        val y = baseline + onFace - capBox.exactCenterY() - cap.restingFaceOffset(capBox.width(), capBox.height())
         cap.setLegendInk(x + r.left, y + r.top, x + r.right, y + r.bottom)
+    }
+
+    /**
+     * Where the label's line starts across the room inside the padding, as it is seen. A one-line label measured
+     * with no width limit is laid out on a very wide line and scrolled when drawn (the panels' ABC key, as its bar
+     * measures it): centred, it shows in the middle of the room, not where its wide line puts it.
+     */
+    private fun lineLeft(line: Layout): Float {
+        val room = width - compoundPaddingLeft - compoundPaddingRight
+        if (line.width <= room) return line.getLineLeft(0)
+        return if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) {
+            (room - line.getLineWidth(0)) / 2f
+        } else {
+            line.getLineLeft(0) - scrollX
+        }
+    }
+
+    /**
+     * The keycap behind the label and, in [box], where it is in this view: the background itself, or the keycap
+     * inside an [InsetDrawable] (the panels' ABC key, [AbcButton]), inside its insets. Null without a keycap.
+     */
+    private fun capUnderLabel(box: Rect): KeycapDrawable? {
+        box.set(0, 0, width, height)
+        val back = background
+        if (back is KeycapDrawable) return back
+        val cap = (back as? InsetDrawable)?.drawable as? KeycapDrawable ?: return null
+        // The inset's padding is its insets plus the keycap's own padding: what is left is the keycap's room. Read
+        // without setting any bounds, so nothing is drawn differently.
+        val outer = Rect().also { back.getPadding(it) }
+        val own = Rect().also { cap.getPadding(it) }
+        box.set(outer.left - own.left, outer.top - own.top, width - (outer.right - own.right), height - (outer.bottom - own.bottom))
+        return cap
     }
 
     /** The label, on the face's middle ([onFace]) and sunk with it ([labelTravel]); the keycap behind it is drawn before. */

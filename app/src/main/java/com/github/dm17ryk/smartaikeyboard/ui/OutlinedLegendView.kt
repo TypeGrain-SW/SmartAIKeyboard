@@ -42,12 +42,17 @@ class OutlinedLegendView(context: Context) : TextView(context) {
             paint.strokeWidth = outlineWidth
             paint.strokeJoin = Paint.Join.ROUND
             super.onDraw(canvas)
+            // The outline has cast the glow (#623), if any: the letters' own would be painted over the outline.
+            paint.style = Paint.Style.FILL
+            setTextColor(letters)
+            paint.clearShadowLayer()
+            super.onDraw(canvas)
         } finally {
             paint.style = Paint.Style.FILL
             setTextColor(letters)
+            paint.setShadowLayer(shadowRadius, shadowDx, shadowDy, shadowColor)
             outlining = false
         }
-        super.onDraw(canvas)
     }
 
     /** The color swaps in [onDraw] would ask for another draw: they are part of this one. */

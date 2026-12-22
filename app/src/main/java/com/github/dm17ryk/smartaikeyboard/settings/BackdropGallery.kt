@@ -92,7 +92,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
 
     fun onStyle(s: KeyboardStyle) {
         val d = drawn
-        val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical ||
+        val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical || s.skin != d.skin ||
             s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme ||
             s.rimColor != d.rimColor || s.rimFinish != d.rimFinish
         val photoChanged = d == null || s.photoZoomPct != d.photoZoomPct || s.photoXPct != d.photoXPct ||
@@ -164,9 +164,13 @@ internal class BackdropGallery(private val host: SettingsHost) {
         }
     }
 
-    /** A letter, Shift and Enter in [t]'s colors and the style's key shape. */
-    private fun addKeys(face: LinearLayout, t: KeyboardTheme, s: KeyboardStyle) {
+    /**
+     * A letter, Shift and Enter in [t]'s colors and the style's key shape, drawn as the keys would be in [t]:
+     * a skin still worn draws its own keys (#623).
+     */
+    private fun addKeys(face: LinearLayout, t: KeyboardTheme, style: KeyboardStyle) {
         val density = ctx.resources.displayMetrics.density
+        val s = style.copy(theme = t).keysDrawn()
         fun key(p: KeyPalette, label: String, weight: Float) {
             face.addView(TextView(ctx).apply {
                 text = label

@@ -1,0 +1,251 @@
+package com.github.dm17ryk.smartaikeyboard.settings
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.sound.AudioDecoder
+import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
+import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
+import com.github.dm17ryk.smartaikeyboard.sound.MediaDecoder
+import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
+import com.github.dm17ryk.smartaikeyboard.sound.Recording
+import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
+import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
+import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
+import com.github.dm17ryk.smartaikeyboard.sound.SoundRecorder
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/**
+ * The state of My sounds (#542) for as long as the app runs, so turning the phone keeps it: the sounds
+ * being made ([draft]), the recording under way, the work being done and the last message. The page shows
+ * it and is told of each change ([listen]); the work runs on a background thread, the state changes on
+ * the main thread.
+ *
+ * Privacy: the recording, the picked file's sound and the cleaned recording live only in memory, never in
+ * a file or a log; only the cut sounds are written, when the user saves them ([UserPacks]).
+ */
+internal object MySounds {
+    /** The sounds being made, or null. */
+    var draft: SoundDraft? = null
+        private set
+    /** The name typed for the sounds being made. */
+    var name: String = ""
+    /** How long each sound may be, for the next recording or file. */
+    var limit: LengthLimit = LengthLimit.DEFAULT
+    /** The seconds recorded so far, while [recording]. */
+    var seconds = 0
+        private set
+    /** Cleaning and cutting, reading a pack or saving: the buttons wait. */
+    var working = false
+        private set
+    /** The last message for the user (an error, or that the sounds were saved), with its [messageArg]. */
+    @StringRes var message = 0
+        private set
+    var messageArg: String? = null
+        private set
+
+    private var recorder: SoundRecorder? = null
+    val recording: Boolean get() = recorder != null
+
+    private val main = Handler(Looper.getMainLooper())
+    /** Where the slow work runs; tests may run it in place. */
+    internal var worker: Executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "own-sounds").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+    }
+    private var listener: WeakReference<() -> Unit>? = null
+
+    /** [onChange] is called after each change (one listener: the page on screen; held weakly). */
+    fun listen(onChange: () -> Unit) {
+        listener = WeakReference(onChange)
+    }
+
+    private fun changed() {
+        listener?.get()?.invoke()
+    }
+
+    private fun say(@StringRes text: Int, arg: String? = null) {
+        message = text
+        messageArg = arg
+    }
+
+    /** Starts recording (the microphone must be allowed); a message says why when it cannot. */
+    fun record(ctx: Context) {
+        if (recording || working) return
+        PiecePlayer.stop()
+        val r = SoundRecorder(onTick = ::tick, onDone = ::recorded)
+        say(0)
+        seconds = 0
+        if (r.start(ctx)) recorder = r else say(R.string.my_sounds_mic_failed)
+        changed()
+    }
+
+    private fun tick(second: Int) {
+        seconds = second
+        changed()
+    }
+
+    /** Ends the recording, if one is under way; its sounds follow. [touchedAt]: when the finger touched Stop ([SoundRecorder.stop]). */
+    fun stopRecording(touchedAt: Long? = null) {
+        recorder?.stop(touchedAt)
+    }
+
+    internal fun recorded(recording: Recording?) {
+        recorder = null
+        if (recording == null) {
+            say(R.string.my_sounds_mic_failed)
+            changed()
+        } else {
+            cut { limit -> SoundDraft.ofRecording(recording, limit) }
+        }
+    }
+
+    /** The microphone was not allowed: nothing is recorded. */
+    fun noMicrophone() {
+        say(R.string.my_sounds_no_mic)
+        changed()
+    }
+
+    /** Reads the sound file at [uri] with [decoder], then cleans and cuts it. */
+    fun importFile(ctx: Context, uri: Uri, decoder: AudioDecoder = MediaDecoder) {
+        if (recording || working) return
+        val app = ctx.applicationContext
+        start()
+        worker.execute {
+            val pcm = decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            if (pcm == null) {
+                main.post {
+                    working = false
+                    say(R.string.my_sounds_file_failed)
+                    changed()
+                }
+            } else {
+                main.post { cut { limit -> SoundDraft.of(pcm, limit) } }
+            }
+        }
+    }
+
+    private fun start() {
+        PiecePlayer.stop()
+        working = true
+        say(0)
+        changed()
+    }
+
+    /** Shows the sounds [make] finds, cut to the length chosen; a message when it finds nothing was played. */
+    private fun cut(make: (LengthLimit) -> SoundDraft?) {
+        start()
+        val limit = limit
+        worker.execute {
+            val d = make(limit)
+            main.post {
+                working = false
+                if (d == null) say(R.string.my_sounds_none_found)
+                draft = d
+                name = ""
+                changed()
+            }
+        }
+    }
+
+    /** Opens the saved pack [id] to edit its sounds. */
+    fun edit(ctx: Context, id: String) {
+        if (recording || working) return
+        val root = UserPacks.root(ctx)
+        start()
+        worker.execute {
+            val pack = SoundPack.read(UserPacks.dir(root, id))
+            val pieces = UserPacks.pieces(root, id)
+            main.post {
+                working = false
+                if (pack == null || pieces == null) {
+                    say(R.string.my_sounds_save_failed)
+                } else {
+                    draft = SoundDraft.ofSaved(id, pack.name, pieces.first, pieces.second)
+                    name = pack.name.orEmpty()
+                }
+                changed()
+            }
+        }
+    }
+
+    /** The draft changed on the page (a group picked, a sound removed, another length). */
+    fun update(d: SoundDraft) {
+        // While the sounds are saved they stay as sent (#577 review): what is saved and chosen is what was shown.
+        if (working) return
+        draft = d
+    }
+
+    /** Drops the sounds being made; nothing is kept. Not while they are saved: the saved pack would be chosen anyway. */
+    fun discard() {
+        if (working) return
+        PiecePlayer.stop()
+        draft = null
+        name = ""
+        say(0)
+        changed()
+    }
+
+    /**
+     * Saves the sounds being made as a pack named [typedName] (the default name when blank), as a new pack
+     * or in place of the one edited, and makes it the sound the keys play. The draft, and with it the
+     * cleaned recording, is dropped.
+     */
+    fun save(ctx: Context, typedName: String) {
+        val d = draft ?: return
+        if (working) return
+        if (!d.hasLetter) {
+            say(R.string.my_sounds_need_letter)
+            changed()
+            return
+        }
+        val app = ctx.applicationContext
+        val root = UserPacks.root(app)
+        val packName = SoundPack.cleanName(typedName) ?: app.getString(R.string.my_sounds_default_name)
+        start()
+        worker.execute {
+            root.mkdirs()
+            val id = d.editing ?: UserPacks.newId(root)
+            val pack = UserPacks.write(root, id, packName, d.rate, d.pieces.map { it.samples to it.group })
+            main.post {
+                working = false
+                if (pack == null) {
+                    say(R.string.my_sounds_save_failed)
+                } else {
+                    draft = null
+                    name = ""
+                    SoundPrefs(app).choice = pack.id
+                    KeySoundPlayer.get(app).packChanged()
+                    say(R.string.my_sounds_saved, packName)
+                }
+                changed()
+            }
+        }
+    }
+
+    /** Forgets everything; for tests. */
+    internal fun reset() {
+        recorder?.stop()
+        recorder = null
+        draft = null
+        name = ""
+        limit = LengthLimit.DEFAULT
+        seconds = 0
+        working = false
+        say(0)
+        listener = null
+    }
+
+    /** The recording under way is [second] seconds long; for tests. */
+    internal fun tickForTests(second: Int) = tick(second)
+
+    /** Puts [d] in place as if it had just been cut; for tests and screenshots. */
+    internal fun showForTests(d: SoundDraft?) {
+        draft = d
+    }
+}

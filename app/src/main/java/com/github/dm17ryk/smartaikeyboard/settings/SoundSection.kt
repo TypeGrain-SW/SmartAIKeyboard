@@ -12,12 +12,13 @@ import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.SoundChoice
 import com.github.dm17ryk.smartaikeyboard.sound.SoundGroup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundProfile
+import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 
 /**
- * The key sound settings (#20) at the top of the Sound & vibration page: the sound (Follow the skin, or any
- * pack, #529), its volume, silent mode, and buttons to hear each kind of key. The keyboard below the page
- * plays the chosen sound too.
+ * The key sound settings (#20) at the top of the Sound & vibration page: the sound (Follow the skin, the
+ * user's own sounds, #542, or any pack, #529), the way to My sounds, its volume, silent mode, and buttons to
+ * hear each kind of key. The keyboard below the page plays the chosen sound too.
  */
 internal fun LinearLayout.addSoundSection(host: SettingsHost) {
     val ctx = host.activity
@@ -50,11 +51,27 @@ internal fun LinearLayout.addSoundSection(host: SettingsHost) {
     }
     val follow = ctx.soundCard(ctx.getString(R.string.sound_follow_skin), followSkinLine(ctx, host.style)) { pick(SoundChoice.FOLLOW_SKIN) }
     cards += follow to SoundChoice.FOLLOW_SKIN
+    // The user's own sounds (#542): never adult, so their names carry no mark.
+    val own = UserPacks.list(UserPacks.root(ctx)).map { p ->
+        val name = p.name ?: ctx.getString(R.string.my_sounds_default_name)
+        ctx.soundCard(name, ctx.getString(R.string.my_sounds_card_desc)) { pick(p.id) }.also { cards += it to p.id }
+    }
 
     addView(ctx.section(ctx.getString(R.string.sound_heading)))
-    // Follow the skin, None and the phone's click, then the packs under their headings (#529).
+    // Follow the skin, None and the phone's click; then the user's own sounds and the way to make them
+    // (#542), near the top where they are found; then the packs under their headings (#529).
     val byGroup = SoundProfile.entries.groupBy { it.group }
     addView(ctx.twoColumns(listOf(follow) + byGroup[SoundGroup.BASIC].orEmpty().map(::card)))
+    if (own.isNotEmpty()) {
+        addView(ctx.subheading(ctx.getString(R.string.my_sounds_yours)))
+        addView(ctx.twoColumns(own))
+    }
+    addView(
+        ctx.navRow("🎙️", ctx.getString(R.string.my_sounds_title), ctx.getString(R.string.my_sounds_desc)) {
+            host.open(SettingsPage.MY_SOUNDS)
+        },
+        navRowParams(ctx).apply { topMargin = ctx.dp(8) },
+    )
     SoundGroup.entries.forEach { group ->
         val heading = group.heading ?: return@forEach
         addView(ctx.subheading(ctx.getString(heading)))

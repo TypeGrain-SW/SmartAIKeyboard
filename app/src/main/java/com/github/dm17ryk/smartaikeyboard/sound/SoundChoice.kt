@@ -96,10 +96,13 @@ object SoundChoice {
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */
     val COMING_SKINS = setOf("piggy", "cute_paws")
 
-    /** A stored choice as this version plays it: an unknown pack (from a newer version) follows the skin. */
+    /**
+     * A stored choice as this version plays it: an unknown pack (from a newer version) follows the skin. One
+     * of the user's own packs (#542) is kept; SoundPrefs checks it is still on the phone.
+     */
     fun parse(stored: String?): String = when {
         stored == FOLLOW_SKIN -> FOLLOW_SKIN
-        BuiltInPacks.byId(stored) != null -> stored!!
+        BuiltInPacks.byId(stored) != null || UserPacks.isId(stored) -> stored!!
         else -> DEFAULT
     }
 
@@ -110,9 +113,15 @@ object SoundChoice {
     fun forSkin(skinId: String?): SoundProfile =
         skinId?.let { SKIN_PACKS[it] }?.takeUnless { it.adult } ?: SoundProfile.NONE
 
-    /** What plays for [choice] while the skin [skinId] is worn ([skinId] null: no skin). */
+    /**
+     * What plays for [choice] while the skin [skinId] is worn ([skinId] null: no skin). For one of the user's
+     * own packs (#542), which is not a profile, the player plays that pack instead (see [mine]).
+     */
     fun resolve(choice: String, skinId: String?): SoundProfile =
         if (choice == FOLLOW_SKIN) forSkin(skinId) else BuiltInPacks.byId(choice) ?: forSkin(skinId)
+
+    /** The user's own pack [choice] names (#542), or null for Follow the skin or a built-in pack. */
+    fun mine(choice: String?): String? = choice?.takeIf(UserPacks::isId)
 
     /**
      * The skin worn by a keyboard style stored with [skinId] and [themeId]: the skin, while its theme is still
