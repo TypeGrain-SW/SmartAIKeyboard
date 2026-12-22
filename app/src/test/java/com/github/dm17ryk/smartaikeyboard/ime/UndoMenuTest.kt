@@ -30,6 +30,14 @@ class UndoMenuTest {
         assertEquals(listOf(SELECT_ALL), menu("two  words", 4).items)
     }
 
+    /** Report this result (#676) comes last, after a one-tap fix only. */
+    @Test
+    fun reportOfTheLastFix() {
+        val items = UndoMenu(FieldState("This is a test", 14, 14), redo = false, paste = false, fix = false, report = true).items
+        assertEquals(REPORT, items.last())
+        assertFalse(REPORT in menu("This is a test").items)
+    }
+
     @Test
     fun emptyField() {
         assertEquals(emptyList<UndoItem>(), menu("").items)

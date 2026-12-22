@@ -29,3 +29,12 @@ interface Translator {
     /** Frees what the engine holds. */
     fun close()
 }
+
+/** The engine on the on-device AI model ([LlmTranslator]): its answers can be reported (#676). */
+interface AiTranslator : Translator {
+    /** Whether the model is downloaded and checked. */
+    fun ready(): Boolean
+
+    /** The keyboard hid: on a hot phone the model is unloaded now. */
+    fun keyboardHidden()
+}

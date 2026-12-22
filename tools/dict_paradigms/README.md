@@ -27,7 +27,9 @@ python -m venv .venv
 The result depends only on the dictionary file, `seeds/<lang>.txt`, `misspell/<lang>.txt` and the
 pinned packages, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
-again (all corpus lines have 20 or more; keep it so when the lists are rebuilt).
+again (all corpus lines have 20 or more; keep it so when the lists are rebuilt). The brand names
+that `tools/make_proper_nouns.py` adds at the end, after its own `#generated brand names` line (#678),
+are not read as forms and are written back as they are.
 
 The app reads the `#generated` line too (`Lexicon.GENERATED_MARKER`). The words after it are known
 like any other, but:

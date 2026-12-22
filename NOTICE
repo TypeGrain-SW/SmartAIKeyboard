@@ -66,6 +66,11 @@ Proper nouns (app/src/main/assets/names/*.txt)
     2000-2018 by Kevin Atkinson; the SCOWL license grants permission to use,
     copy, modify, distribute and sell the word lists provided the copyright
     notice appears in all copies.
+  - in en.txt and ru.txt, brand, product and company names, and (ru.txt) family
+    names, from Wikidata, https://www.wikidata.org/, a pinned snapshot in
+    tools/wikidata_names (#678). Names only. License: Creative Commons CC0 1.0
+    (public domain). The brands the word lists lacked are also added at the end
+    of app/src/main/assets/dict/en.txt and ru.txt.
   See app/src/main/assets/names/NOTICE.txt.
 
 Emoji data (app/src/main/assets/emoji/emoji.tsv)

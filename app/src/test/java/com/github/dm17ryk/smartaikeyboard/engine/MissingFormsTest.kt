@@ -13,17 +13,31 @@ import org.junit.Test
  */
 class MissingFormsTest {
 
-    /** The lines of ru.txt before the [Lexicon.GENERATED_MARKER] line and after it. */
-    private val parts: Pair<List<Pair<String, Long>>, List<Pair<String, Long>>> by lazy {
+    /**
+     * The lines of ru.txt before the [Lexicon.GENERATED_MARKER] line and after it, up to the brand
+     * names tools/make_proper_nouns.py adds at the end after its own "#generated" line (#678): the
+     * forms of tools/dict_paradigms. The brand names are [brands].
+     */
+    private val parts: Pair<List<Pair<String, Long>>, List<Pair<String, Long>>> by lazy { sections.first to sections.second }
+
+    /** The brand names after the [BRAND_MARKER] line (#678): generated words too, each counted once. */
+    private val brands: List<Pair<String, Long>> by lazy { sections.third }
+
+    private val sections: Triple<List<Pair<String, Long>>, List<Pair<String, Long>>, List<Pair<String, Long>>> by lazy {
         val lines = TestData.source("ru").open(LanguageEntry.WORDS)!!.useLines { it.toList() }
         val marker = lines.indexOfFirst { it.startsWith(Lexicon.GENERATED_MARKER) }
         assertTrue("ru.txt has no ${Lexicon.GENERATED_MARKER} line", marker > 0)
+        val brandMarker = lines.indexOfFirst { it.startsWith(BRAND_MARKER) }.takeIf { it > marker } ?: lines.size
         fun parse(part: List<String>) = part.map { line ->
             val fields = line.split('\t')
             assertEquals("not word<TAB>count: $line", 2, fields.size)
             fields[0] to fields[1].trim().toLong()
         }
-        parse(lines.subList(0, marker)) to parse(lines.subList(marker + 1, lines.size))
+        Triple(
+            parse(lines.subList(0, marker)),
+            parse(lines.subList(marker + 1, brandMarker)),
+            parse(lines.subList(minOf(brandMarker + 1, lines.size), lines.size)),
+        )
     }
 
     @Test
@@ -124,14 +138,17 @@ class MissingFormsTest {
         assertTrue("corpus lines below the cut: ${belowCut.take(10)}", belowCut.isEmpty())
         val outOfRange = added.filter { it.second !in GENERATED_COUNTS }
         assertTrue("added forms with a count out of range: ${outOfRange.take(10)}", outOfRange.isEmpty())
-        val words = (corpus + added).map { it.first }
+        // The brand names come last, each counted once, so each ranks as the rarest word (#678).
+        assertTrue("no brand names", brands.isNotEmpty())
+        assertTrue("brand names counted more than once: ${brands.filter { it.second != 1L }.take(10)}", brands.all { it.second == 1L })
+        val words = (corpus + added + brands).map { it.first }
         assertEquals("a word is listed twice", words.size, words.toSet().size)
     }
 
     @Test
     fun `no added form is a known misspelling`() {
         val table = TestData.misspellings("ru").words
-        val misspelt = parts.second.map { it.first }.filter { it in table }
+        val misspelt = (parts.second + brands).map { it.first }.filter { it in table }
         assertTrue("added misspellings: $misspelt", misspelt.isEmpty())
     }
 
@@ -141,8 +158,10 @@ class MissingFormsTest {
         val lexicon = TestData.lexicon("ru")
         val counted = lexicon.countedWords().toSet()
         val table = TestData.misspellings("ru").words
+        // Neither the added forms nor the brand names (#678): every word after the first marker is generated.
         assertEquals(corpus.map { it.first }.filter { it !in table }.toSet(), counted)
-        assertEquals(corpus.size + added.size - lexicon.leftOut.size, lexicon.size)
+        assertEquals(corpus.size + added.size + brands.size - lexicon.leftOut.size, lexicon.size)
+        assertTrue(brands.all { (word, _) -> lexicon.rank(word)?.let(lexicon::isGenerated) ?: (word in lexicon.leftOut) })
     }
 
     @Test
@@ -179,6 +198,9 @@ class MissingFormsTest {
         /** The corpus lines of ru.txt have this count or more (assets/dict/NOTICE.txt). */
         const val CORPUS_MIN_COUNT = 20L
         val GENERATED_COUNTS = 15L..19L
+
+        /** tools/make_proper_nouns.py WIKIDATA_MARKER: the brand names after it (#678). */
+        const val BRAND_MARKER = "#generated brand names"
 
         /** The words of #246's comments that the dictionary lacked. */
         val ISSUE_WORDS = listOf(

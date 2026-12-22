@@ -332,27 +332,79 @@ class PersonalModel(val lang: String) {
         }
     }
 
+    /**
+     * Forgets [word] everywhere in this model (Dmitry on #644: a word the user deletes is deleted
+     * everywhere): its count, every pair with it on either side, the fixes to it and from it with the
+     * letter confusions they added, its count of fields kept over a correction, and every phrase that
+     * holds it as a whole word. Words compare as [ForgottenWord] folds them (case, "ё", apostrophes),
+     * as the Never suggest words do. Where the keys are touched and the boldness are no word's, and stay.
+     */
+    fun forgetWord(word: String) {
+        val gone = ForgottenWord(word)
+        changing {
+            words.keys.removeIf(gone::isWord)
+            pairs.keys.removeIf(gone::inKey)
+            fixes.keys.filter(gone::inKey).forEach { forgetFix(it.substringBefore('\t'), it.substringAfter('\t')) }
+            keptOverCorrection.keys.removeIf(gone::isWord)
+            if (phrases.keys.removeIf(gone::inPhrase)) phraseChanges.incrementAndGet()
+        }
+    }
+
     // ---------------------------------------------------------------- saving
+
+    /**
+     * One saved entry of the model, as a line of [save] holds it: [tag] ("b" boldness, "w" word, "p"
+     * pair, "f" fix, "r" kept over a correction, "c" confusion, "s" phrase, "t" and "T" touches on the
+     * standard and the large keys), [key] (the word, "previous\tword" for a pair, "typed\tintended" for
+     * a fix, two letters for a confusion, one letter for a touch, "" for the boldness) and [values]
+     * (one count; count, sum dx, sum dy for a touch). The personal store keeps the same entries as
+     * rows (#719).
+     */
+    class Entry(val tag: Char, val key: String, val values: DoubleArray) {
+        val value: Double get() = values[0]
+    }
+
+    /** Every entry of the model, in the order [save] writes them. */
+    fun entries(): Sequence<Entry> = sequence {
+        yield(Entry(BOLDNESS, "", doubleArrayOf(boldness)))
+        for ((tag, table) in counts()) table.forEach { (k, c) -> yield(Entry(tag, k, doubleArrayOf(c))) }
+        standardTouches.forEach { (ch, a) -> yield(Entry(TOUCH, ch.toString(), a.copyOf())) }
+        largeTouches.forEach { (ch, a) -> yield(Entry(LARGE_TOUCH, ch.toString(), a.copyOf())) }
+    }
+
+    /**
+     * The tables of counts, in the order [save] writes them. Phrases come after the confusions: a
+     * keyboard from before #140 skips their lines.
+     */
+    private fun counts(): List<Pair<Char, Map<String, Double>>> =
+        listOf(WORD to words, PAIR to pairs, FIX to fixes, KEPT to keptOverCorrection, CONFUSION to confusions, PHRASE to phrases)
 
     fun save(out: Appendable) {
         out.append(HEADER).append('\n')
-        out.append("b\t").append(boldness.toString()).append('\n')
-        words.forEach { (w, c) -> out.append("w\t").append(w).append('\t').append(c.toString()).append('\n') }
-        pairs.forEach { (k, c) -> out.append("p\t").append(k).append('\t').append(c.toString()).append('\n') }
-        fixes.forEach { (k, c) -> out.append("f\t").append(k).append('\t').append(c.toString()).append('\n') }
-        keptOverCorrection.forEach { (w, c) -> out.append("r\t").append(w).append('\t').append(c.toString()).append('\n') }
-        confusions.forEach { (k, c) -> out.append("c\t").append(k).append('\t').append(c.toString()).append('\n') }
-        // A keyboard from before #140 skips these lines.
-        phrases.forEach { (p, c) -> out.append("s\t").append(p).append('\t').append(c.toString()).append('\n') }
-        saveTouches(out, "t", standardTouches)
-        // Its own lines, which a keyboard without the large keys layout skips.
-        saveTouches(out, "T", largeTouches)
+        for (e in entries()) {
+            out.append(e.tag)
+            if (e.tag != BOLDNESS) out.append('\t').append(e.key)
+            e.values.forEach { out.append('\t').append(it.toString()) }
+            out.append('\n')
+        }
     }
 
-    private fun saveTouches(out: Appendable, tag: String, table: Map<Char, DoubleArray>) {
-        table.forEach { (ch, a) ->
-            out.append(tag).append('\t').append(ch).append('\t').append(a[0].toString()).append('\t')
-                .append(a[1].toString()).append('\t').append(a[2].toString()).append('\n')
+    /**
+     * Takes [e] into the model when it is one [save] could have written and the model still keeps:
+     * the checks of a saved line, whether it was read from the text or from the personal store.
+     */
+    private fun put(e: Entry) {
+        if (e.values.size != valueCount(e.tag)) return
+        val parts = e.key.split('\t')
+        when (e.tag) {
+            BOLDNESS -> boldness = e.value.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS)
+            WORD -> if (parts.size == 1) words[e.key] = e.value
+            PAIR -> if (parts.size == 2) pairs[e.key] = e.value
+            FIX -> if (parts.size == 2 && !isLetterSwap(parts[0], parts[1]) && !isCompletion(parts[0], parts[1])) fixes[e.key] = e.value
+            KEPT -> if (parts.size == 1) keptOverCorrection[e.key] = e.value
+            CONFUSION -> if (e.key.length == 2 && parts.size == 1) confusions[e.key] = e.value
+            PHRASE -> if (parts.size == 1 && isPhrase(e.key)) phrases[e.key] = e.value
+            TOUCH, LARGE_TOUCH -> if (e.key.length == 1) touches(e.tag == LARGE_TOUCH)[e.key[0]] = e.values.copyOf()
         }
     }
 
@@ -438,36 +490,52 @@ class PersonalModel(val lang: String) {
          * keys ([useKeys]).
          */
         fun load(lang: String, reader: BufferedReader): PersonalModel {
+            val first = reader.readLine() ?: return PersonalModel(lang)
+            if (first != HEADER) return PersonalModel(lang)
+            return fromEntries(lang, reader.lineSequence().mapNotNull(::entryOf))
+        }
+
+        /**
+         * A model of [entries] ([Entry], as [entries] gives them or the personal store keeps them, #719),
+         * with the checks [load] makes of each saved line: an entry the model would not keep is left out.
+         */
+        fun fromEntries(lang: String, entries: Sequence<Entry>): PersonalModel {
             val m = PersonalModel(lang)
-            val first = reader.readLine() ?: return m
-            if (first != HEADER) return m
-            reader.forEachLine { line ->
-                val f = line.split('\t')
-                when (f.firstOrNull()) {
-                    "b" -> f.getOrNull(1)?.toDoubleOrNull()?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
-                    "w" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.words[f[1]] = it }
-                    "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
-                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
-                        m.fixes[pairKey(f[1], f[2])] = it
-                    }
-                    "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
-                    "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
-                    "s" -> if (f.size == 3 && isPhrase(f[1])) f[2].toDoubleOrNull()?.let { m.phrases[f[1]] = it }
-                    "t" -> loadTouch(f, m.standardTouches)
-                    "T" -> loadTouch(f, m.largeTouches)
-                }
-            }
+            entries.forEach(m::put)
             m.rebuildTargets()
             return m
         }
 
-        /** A "t" or "T" line's fields [f] (tag, letter, count, sum dx, sum dy) into [table]. */
-        private fun loadTouch(f: List<String>, table: MutableMap<Char, DoubleArray>) {
-            if (f.size != 5 || f[1].length != 1) return
-            val n = f[2].toDoubleOrNull() ?: return
-            val x = f[3].toDoubleOrNull() ?: return
-            val y = f[4].toDoubleOrNull() ?: return
-            table[f[1][0]] = doubleArrayOf(n, x, y)
+        /**
+         * The entry of a saved [line], null when it is not one: a tag with its key and values, split at
+         * tabs. The boldness line needs only its value.
+         */
+        private fun entryOf(line: String): Entry? {
+            val f = line.split('\t')
+            val tag = f.first().singleOrNull() ?: return null
+            if (tag == BOLDNESS) return f.getOrNull(1)?.toDoubleOrNull()?.let { Entry(tag, "", doubleArrayOf(it)) }
+            val keyParts = when (tag) {
+                PAIR, FIX -> 2
+                WORD, KEPT, CONFUSION, PHRASE, TOUCH, LARGE_TOUCH -> 1
+                else -> return null
+            }
+            if (f.size != 1 + keyParts + valueCount(tag)) return null
+            val values = DoubleArray(valueCount(tag))
+            for (i in values.indices) values[i] = f[1 + keyParts + i].toDoubleOrNull() ?: return null
+            return Entry(tag, f.subList(1, 1 + keyParts).joinToString("\t"), values)
         }
+
+        /** How many values an entry of [tag] holds: count, sum dx and sum dy for a touch, one count otherwise. */
+        private fun valueCount(tag: Char): Int = if (tag == TOUCH || tag == LARGE_TOUCH) 3 else 1
+
+        const val BOLDNESS = 'b'
+        const val WORD = 'w'
+        const val PAIR = 'p'
+        const val FIX = 'f'
+        const val KEPT = 'r'
+        const val CONFUSION = 'c'
+        const val PHRASE = 's'
+        const val TOUCH = 't'
+        const val LARGE_TOUCH = 'T'
     }
 }

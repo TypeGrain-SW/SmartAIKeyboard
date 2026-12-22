@@ -24,6 +24,14 @@ License link: http://wordlist.aspell.net/scowl-readme/
 Link: http://wordlist.aspell.net/
 Note: Names the en_US Hunspell dictionary has only with their capital letter (#643). Copyright 2000-2018 by Kevin Atkinson; permission to use, copy, modify, distribute and sell these word lists is granted provided the copyright notice appears in all copies.
 
+Name: Brands and family names from Wikidata
+Files: en.txt ru.txt
+By: Wikidata contributors
+License: CC0 1.0
+License link: https://creativecommons.org/publicdomain/zero/1.0/
+Link: https://www.wikidata.org/
+Note: Brand, product and company names written as one word, and Russian family names, from a pinned Wikidata snapshot (tools/wikidata_names, #678). Names only: no descriptions, slogans or logos.
+
 Proper nouns (en.txt, ru.txt), #370
 
 Source: Tatoeba sentence collection - https://tatoeba.org/ (sentence exports per language)
@@ -53,3 +61,16 @@ and none of its words are in the list. Added by hand: well-known brands with the
 names that are also ordinary words (" ?f", " ?m", " ?d", " ?o", " ?p"; " !" for very frequent words), and
 "@name-after" lines, the words after which such a name is the person. ru.txt, with OpenCorpora's
 data, is shared under CC BY-SA 4.0 (a later version of OpenCorpora's license).
+
+Brands and family names (#678): from Wikidata (https://www.wikidata.org/, CC0 1.0, public domain), a
+small pinned snapshot kept with its queries, date and hashes in tools/wikidata_names. Only the names
+are used, as words: the English and Russian labels (and Russian aliases that sound like the English
+name) of well-known brands, products, companies, services and websites, written as one word of
+letters, mixed case, 4 letters or more; items for people and adult content are left out. One brand
+gets one spelling: its other spellings of the same word are left out, as misspellings. A name
+that is also a word of the word list is only offered (" ?") unless the Tatoeba counts, a name
+dictionary or the tool's hand list show it is a name, and one ranked among the everyday words is
+left out. A brand the word list lacks is added to ../dict/<lang>.txt as well (see there), so the
+keyboard can write it, unless it is one slip of a key from an everyday word. For ru.txt, a surname
+that OpenCorpora tags only as a surname but that the Tatoeba sentences never capitalise is kept, only
+offered, when Wikidata has its base form as a family name.

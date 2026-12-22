@@ -96,12 +96,19 @@ class SoundDraft private constructor(
          * The sounds of a [recording] made here, as [of] finds them, but for the taps on Record and Stop and the
          * microphone's own click ([RecordingCleanup.withoutEdges], #665). Null when nothing was played.
          */
-        fun ofRecording(recording: Recording, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft? {
+        fun ofRecording(recording: Recording, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft? =
+            played(recording)?.let { ofFiltered(it, limit) }
+
+        /** What was played in a [recording], its rumble and the taps that started and ended it taken out; null for nothing. */
+        fun played(recording: Recording): Pcm? {
             val rate = recording.pcm.rate
             val x = RecordingCleanup.withoutEdges(RecordingCleanup.highPassed(recording.pcm), rate, recording.stopAt)
-            val cuts = RecordingCleanup.findCuts(x, rate)
-            return if (RecordingCleanup.isEmpty(x, cuts)) null else ofHighPassed(x, rate, cuts, limit)
+            return if (RecordingCleanup.isEmpty(x, RecordingCleanup.findCuts(x, rate))) null else Pcm(x, rate)
         }
+
+        /** The sounds of [pcm], whose rumble is taken out already ([played]). */
+        fun ofFiltered(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
+            ofHighPassed(pcm.samples, pcm.rate, RecordingCleanup.findCuts(pcm.samples, pcm.rate), limit)
 
         private fun ofHighPassed(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): SoundDraft =
             SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)

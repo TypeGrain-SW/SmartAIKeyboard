@@ -1,0 +1,357 @@
+package com.github.dm17ryk.smartaikeyboard.store
+
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteStatement
+import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedWord
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+
+/**
+ * The tables of the personal store ([PersonalStore], #719) and how rows map to the learned words
+ * ([LearnedWords]) and the personal model ([PersonalModel.Entry]). Every table is WITHOUT ROWID with
+ * its language first in the key; [CHANGED_AT] is when a row was last written. A word is kept as the
+ * text holds it: [LearnedWords.normalize] for the learned and removed words, as typed for the model.
+ *
+ * A write puts only what changed: the rows of the language are read, and only the rows that are new
+ * or differ are written and only the rows no longer there deleted (each one overwritten with zeros
+ * on disk, `secure_delete`), so a flush of the model at its caps does not rewrite 62,000 rows.
+ */
+internal object StoreRows {
+    const val SCHEMA_VERSION = 1
+
+    private const val CHANGED_AT = "changed_at INTEGER NOT NULL"
+
+    /** The tables in the order they are made. Codes ([WordSource.code], [RemovedReason.code]) never change. */
+    val SCHEMA = listOf(
+        // The learned words, in the order they were learned ([seq], rising, not dense).
+        "CREATE TABLE learned_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, " +
+            "source TEXT NOT NULL, count INTEGER NOT NULL, added INTEGER NOT NULL, last_used INTEGER NOT NULL, " +
+            "kept INTEGER NOT NULL, $CHANGED_AT, PRIMARY KEY(lang, word)) WITHOUT ROWID",
+        // The Removed list the user sees on the dictionary page, the oldest removal first: the one
+        // table that still holds a deleted word, so it can be restored and is not learned back.
+        "CREATE TABLE removed_word(lang TEXT NOT NULL, word TEXT NOT NULL, seq INTEGER NOT NULL, " +
+            "source TEXT NOT NULL, count INTEGER NOT NULL, added INTEGER NOT NULL, last_used INTEGER NOT NULL, " +
+            "kept INTEGER NOT NULL, removed_at INTEGER NOT NULL, reason TEXT NOT NULL, note TEXT, $CHANGED_AT, " +
+            "PRIMARY KEY(lang, word)) WITHOUT ROWID",
+        // The model's counts, by the tag of its saved line: word, pair, fix, kept over a correction,
+        // confusion, phrase.
+        "CREATE TABLE personal_count(lang TEXT NOT NULL, kind TEXT NOT NULL " +
+            "CHECK(kind IN ('w', 'p', 'f', 'r', 'c', 's')), key TEXT NOT NULL, value REAL NOT NULL, " +
+            "$CHANGED_AT, PRIMARY KEY(lang, kind, key)) WITHOUT ROWID",
+        // Where the finger lands on each key: count, sum dx, sum dy; [large] for the large keys layout.
+        "CREATE TABLE touch(lang TEXT NOT NULL, large INTEGER NOT NULL, letter TEXT NOT NULL, " +
+            "count REAL NOT NULL, dx REAL NOT NULL, dy REAL NOT NULL, $CHANGED_AT, " +
+            "PRIMARY KEY(lang, large, letter)) WITHOUT ROWID",
+        // Single values of the model: the boldness.
+        "CREATE TABLE personal_value(lang TEXT NOT NULL, name TEXT NOT NULL, value REAL NOT NULL, " +
+            "$CHANGED_AT, PRIMARY KEY(lang, name)) WITHOUT ROWID",
+        // The capital letters the user keeps on a word (#679): nothing writes it yet.
+        "CREATE TABLE learned_capital(lang TEXT NOT NULL, word TEXT NOT NULL, form TEXT NOT NULL, " +
+            "capital_uses INTEGER NOT NULL, lower_uses INTEGER NOT NULL, undone INTEGER NOT NULL, " +
+            "undone_at INTEGER NOT NULL, last_used INTEGER NOT NULL, $CHANGED_AT, " +
+            "PRIMARY KEY(lang, word, form)) WITHOUT ROWID",
+        // Which text files were moved in ([PersonalStore.WORDS], [PersonalStore.MODEL]), with how many rows.
+        "CREATE TABLE migration(lang TEXT NOT NULL, file TEXT NOT NULL, rows INTEGER NOT NULL, " +
+            "done_at INTEGER NOT NULL, PRIMARY KEY(lang, file)) WITHOUT ROWID",
+    )
+
+    /** Every table that holds data of a language: [PersonalStore.deleteLanguage] empties them. */
+    val DATA_TABLES = listOf("learned_word", "removed_word", "personal_count", "touch", "personal_value", "learned_capital")
+
+    /** Every table. */
+    val TABLES = DATA_TABLES + "migration"
+
+    private const val BOLDNESS = "boldness"
+
+    /** The kinds of [PersonalModel.Entry] that hold a word or words, and go when one of them is deleted. */
+    private val WORD_KINDS = listOf(PersonalModel.WORD, PersonalModel.PAIR, PersonalModel.FIX, PersonalModel.KEPT, PersonalModel.PHRASE)
+
+    // ------------------------------------------------------------ reading
+
+    fun readWords(db: SQLiteDatabase, lang: String): LearnedWords {
+        val learned = ArrayList<LearnedWord>()
+        db.rawQuery(
+            "SELECT word, source, count, added, last_used, kept FROM learned_word WHERE lang = ? ORDER BY seq",
+            arrayOf(lang),
+        ).use { c -> while (c.moveToNext()) learned += c.learnedWord() }
+        val removed = ArrayList<RemovedWord>()
+        db.rawQuery(
+            "SELECT word, source, count, added, last_used, kept, removed_at, reason, note FROM removed_word " +
+                "WHERE lang = ? ORDER BY seq",
+            arrayOf(lang),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val note = if (c.isNull(8)) null else c.getString(8)
+                removed += RemovedWord(c.learnedWord(), c.getLong(6), RemovedReason.byCode(c.getString(7)), note)
+            }
+        }
+        return LearnedWords.of(learned, removed)
+    }
+
+    private fun Cursor.learnedWord() = LearnedWord(
+        word = getString(0),
+        source = WordSource.byCode(getString(1)),
+        count = getInt(2),
+        added = getLong(3),
+        lastUsed = getLong(4),
+        kept = getInt(5) != 0,
+    )
+
+    fun readModel(db: SQLiteDatabase, lang: String): PersonalModel {
+        val entries = ArrayList<PersonalModel.Entry>()
+        db.rawQuery("SELECT name, value FROM personal_value WHERE lang = ?", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) {
+                if (c.getString(0) == BOLDNESS) entries += PersonalModel.Entry(PersonalModel.BOLDNESS, "", doubleArrayOf(c.getDouble(1)))
+            }
+        }
+        db.rawQuery("SELECT kind, key, value FROM personal_count WHERE lang = ?", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) {
+                val tag = c.getString(0).singleOrNull() ?: continue
+                entries += PersonalModel.Entry(tag, c.getString(1), doubleArrayOf(c.getDouble(2)))
+            }
+        }
+        db.rawQuery("SELECT large, letter, count, dx, dy FROM touch WHERE lang = ?", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) {
+                val tag = if (c.getInt(0) != 0) PersonalModel.LARGE_TOUCH else PersonalModel.TOUCH
+                entries += PersonalModel.Entry(tag, c.getString(1), doubleArrayOf(c.getDouble(2), c.getDouble(3), c.getDouble(4)))
+            }
+        }
+        return PersonalModel.fromEntries(lang, entries.asSequence())
+    }
+
+    fun isMoved(db: SQLiteDatabase, lang: String, file: String): Boolean =
+        db.rawQuery("SELECT 1 FROM migration WHERE lang = ? AND file = ?", arrayOf(lang, file)).use { it.moveToFirst() }
+
+    // ------------------------------------------------------------ writing
+
+    /**
+     * Puts [words] in place of the learned and removed words of [lang], writing only what changed.
+     * Both lists are taken at one moment ([LearnedWords.snapshot]): a word the user restores or removes
+     * meanwhile is stored in exactly one table. [midway] runs between the two (a test makes it fail, or
+     * change [words], there). Returns the number of rows the words have (all of them, not only those
+     * written).
+     */
+    fun writeWords(db: SQLiteDatabase, lang: String, words: LearnedWords, now: Long, midway: () -> Unit = {}): Int {
+        val both = words.snapshot()
+        val learned = both.learned
+        val seqs = sequenced(db, "learned_word", lang, learned.map { it.word })
+        val wanted = LinkedHashMap<List<Any>, List<Any?>>()
+        learned.forEachIndexed { i, e -> wanted[listOf(e.word)] = listOf(seqs[i]) + e.columns() }
+        sync(db, Table.LEARNED, lang, wanted, now)
+        midway()
+        return learned.size + putRemoved(db, lang, both.removed, now)
+    }
+
+    /** Puts the Removed list of [words] in place of the one of [lang], writing only what changed. Returns its size. */
+    fun writeRemoved(db: SQLiteDatabase, lang: String, words: LearnedWords, now: Long): Int =
+        putRemoved(db, lang, words.removedEntries(), now)
+
+    private fun putRemoved(db: SQLiteDatabase, lang: String, removed: List<RemovedWord>, now: Long): Int {
+        val seqs = sequenced(db, "removed_word", lang, removed.map { it.word })
+        val wanted = LinkedHashMap<List<Any>, List<Any?>>()
+        removed.forEachIndexed { i, r ->
+            wanted[listOf(r.word)] = listOf(seqs[i]) + r.entry.columns() + listOf(r.removedAt, r.reason.code, r.note)
+        }
+        sync(db, Table.REMOVED, lang, wanted, now)
+        return removed.size
+    }
+
+    /** source, count, added, last_used and kept, as stored. */
+    private fun LearnedWord.columns(): List<Any?> = listOf(source.code, count.toLong(), added, lastUsed, if (kept) 1L else 0L)
+
+    /**
+     * The `seq` of each of [words] (in their order) in [table]: the stored one while the order holds,
+     * else one past the largest so far, so a word that keeps its place keeps its row as it is.
+     */
+    private fun sequenced(db: SQLiteDatabase, table: String, lang: String, words: List<String>): List<Long> {
+        val stored = HashMap<String, Long>()
+        var next = 0L
+        db.rawQuery("SELECT word, seq FROM $table WHERE lang = ?", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) {
+                stored[c.getString(0)] = c.getLong(1)
+                next = maxOf(next, c.getLong(1) + 1)
+            }
+        }
+        var last = -1L
+        return words.map { w ->
+            val seq = stored[w]?.takeIf { it > last } ?: next++
+            last = seq
+            seq
+        }
+    }
+
+    /**
+     * Puts [model] in place of the model of [lang], writing only what changed. An entry with a NaN
+     * value is left out: SQLite cannot keep one, and no count of the model is meant to be one.
+     * [midway] runs between the counts and the touches. Returns the number of rows the model has.
+     */
+    fun writeModel(db: SQLiteDatabase, lang: String, model: PersonalModel, now: Long, midway: () -> Unit = {}): Int {
+        val values = LinkedHashMap<List<Any>, List<Any?>>()
+        val counts = LinkedHashMap<List<Any>, List<Any?>>()
+        val touches = LinkedHashMap<List<Any>, List<Any?>>()
+        for (e in model.entries()) {
+            if (e.values.any { it.isNaN() }) continue
+            when (e.tag) {
+                PersonalModel.BOLDNESS -> values[listOf(BOLDNESS)] = listOf(e.value)
+                PersonalModel.TOUCH, PersonalModel.LARGE_TOUCH ->
+                    touches[listOf(if (e.tag == PersonalModel.LARGE_TOUCH) 1L else 0L, e.key)] = e.values.toList()
+                else -> counts[listOf(e.tag.toString(), e.key)] = listOf(e.value)
+            }
+        }
+        sync(db, Table.VALUE, lang, values, now)
+        sync(db, Table.COUNT, lang, counts, now)
+        midway()
+        sync(db, Table.TOUCH, lang, touches, now)
+        return values.size + counts.size + touches.size
+    }
+
+    fun markMoved(db: SQLiteDatabase, lang: String, file: String, rows: Int, now: Long) {
+        db.compileStatement("INSERT OR REPLACE INTO migration(lang, file, rows, done_at) VALUES (?, ?, ?, ?)").use {
+            it.bindAll(listOf(lang, file, rows.toLong(), now))
+            it.executeInsert()
+        }
+    }
+
+    // ------------------------------------------------------------ rows that changed
+
+    /** A table as [sync] writes it: its key columns after `lang`, then its value columns. */
+    private enum class Table(val table: String, val keys: List<String>, val values: List<String>) {
+        LEARNED("learned_word", listOf("word"), listOf("seq", "source", "count", "added", "last_used", "kept")),
+        REMOVED(
+            "removed_word", listOf("word"),
+            listOf("seq", "source", "count", "added", "last_used", "kept", "removed_at", "reason", "note"),
+        ),
+        COUNT("personal_count", listOf("kind", "key"), listOf("value")),
+        TOUCH("touch", listOf("large", "letter"), listOf("count", "dx", "dy")),
+        VALUE("personal_value", listOf("name"), listOf("value")),
+    }
+
+    /**
+     * Makes the rows of [lang] in [t] (those [where] picks, with [whereArgs]) the [wanted] ones, by key:
+     * deletes the rows not wanted and writes those that are new or differ, with [now] as their
+     * [CHANGED_AT]. Integers are Long, reals Double, text String, as SQLite gives them back.
+     */
+    private fun sync(
+        db: SQLiteDatabase,
+        t: Table,
+        lang: String,
+        wanted: Map<List<Any>, List<Any?>>,
+        now: Long,
+        where: String = "",
+        whereArgs: List<String> = emptyList(),
+    ) {
+        val stored = HashMap<List<Any>, List<Any?>>()
+        val columns = (t.keys + t.values).joinToString(", ")
+        db.rawQuery("SELECT $columns FROM ${t.table} WHERE lang = ?$where", (listOf(lang) + whereArgs).toTypedArray()).use { c ->
+            while (c.moveToNext()) {
+                val key = t.keys.indices.map { c.value(it) ?: "" }
+                stored[key] = t.values.indices.map { c.value(t.keys.size + it) }
+            }
+        }
+        val keyMatch = t.keys.joinToString(" AND ") { "$it = ?" }
+        db.compileStatement("DELETE FROM ${t.table} WHERE lang = ? AND $keyMatch").use { del ->
+            for (key in stored.keys) {
+                if (key in wanted) continue
+                del.bindAll(listOf(lang) + key)
+                del.executeUpdateDelete()
+            }
+        }
+        val marks = List(1 + t.keys.size + t.values.size + 1) { "?" }.joinToString(", ")
+        db.compileStatement("INSERT OR REPLACE INTO ${t.table}(lang, $columns, changed_at) VALUES ($marks)").use { put ->
+            for ((key, values) in wanted) {
+                if (stored[key] == values) continue
+                put.bindAll(listOf(lang) + key + values + now)
+                put.executeInsert()
+            }
+        }
+    }
+
+    private fun Cursor.value(i: Int): Any? = when (getType(i)) {
+        Cursor.FIELD_TYPE_NULL -> null
+        Cursor.FIELD_TYPE_INTEGER -> getLong(i)
+        Cursor.FIELD_TYPE_FLOAT -> getDouble(i)
+        else -> getString(i)
+    }
+
+    private fun SQLiteStatement.bindAll(args: List<Any?>) {
+        clearBindings()
+        args.forEachIndexed { i, a ->
+            when (a) {
+                null -> bindNull(i + 1)
+                is String -> bindString(i + 1, a)
+                is Long -> bindLong(i + 1, a)
+                is Double -> bindDouble(i + 1, a)
+                else -> error("unexpected ${a.javaClass}")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ forgetting
+
+    /**
+     * Deletes [word] from every table of [lang] but the Removed list (Dmitry on #644), as the store has
+     * it, not as memory has it: every learned word that is the word as [ForgottenWord] compares words
+     * (any case, "ё" as "е"), the counts, pairs, fixes, kept marks and phrases that hold it, every note
+     * of the Removed list that names it, and its capitals. The confusions are put as [model] has them,
+     * which forgot the ones the word's fixes added; the Removed list as [words] has it, the word now in it.
+     */
+    fun deleteWord(db: SQLiteDatabase, lang: String, word: String, words: LearnedWords, model: PersonalModel, now: Long) {
+        val gone = ForgottenWord(word)
+        deleteWhere(db, "learned_word", lang, listOf("word")) { gone.isWord(it[0]) }
+        writeRemoved(db, lang, words, now)
+        clearNotes(db, lang, gone)
+        val kinds = WORD_KINDS.joinToString(", ") { "'$it'" }
+        deleteWhere(db, "personal_count", lang, listOf("kind", "key"), " AND kind IN ($kinds)") { (kind, key) ->
+            when (kind.singleOrNull()) {
+                PersonalModel.PAIR, PersonalModel.FIX -> gone.inKey(key)
+                PersonalModel.PHRASE -> gone.inPhrase(key)
+                else -> gone.isWord(key)
+            }
+        }
+        val confusions = LinkedHashMap<List<Any>, List<Any?>>()
+        model.entries().filter { it.tag == PersonalModel.CONFUSION && !it.value.isNaN() }
+            .forEach { confusions[listOf(it.tag.toString(), it.key)] = listOf(it.value) }
+        sync(db, Table.COUNT, lang, confusions, now, " AND kind = ?", listOf(PersonalModel.CONFUSION.toString()))
+        deleteWhere(db, "learned_capital", lang, listOf("word", "form")) { (w, form) -> gone.isWord(w) || gone.isWord(form) }
+    }
+
+    /** Takes [word] off the Removed list of [lang] (its own row only), and the word out of every note there. */
+    fun dropRemoved(db: SQLiteDatabase, lang: String, word: String) {
+        db.delete("removed_word", "lang = ? AND word = ?", arrayOf(lang, LearnedWords.normalize(word)))
+        clearNotes(db, lang, ForgottenWord(word))
+    }
+
+    /** Sets to null every note of the Removed list of [lang] that is [gone] (the new spelling of an edit). */
+    private fun clearNotes(db: SQLiteDatabase, lang: String, gone: ForgottenWord) {
+        val words = ArrayList<String>()
+        db.rawQuery("SELECT word, note FROM removed_word WHERE lang = ? AND note IS NOT NULL", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) if (gone.isWord(c.getString(1))) words += c.getString(0)
+        }
+        for (w in words) db.execSQL("UPDATE removed_word SET note = NULL WHERE lang = ? AND word = ?", arrayOf(lang, w))
+    }
+
+    /** Deletes the rows of [lang] in [table] whose [keys] (text columns) [match]. */
+    private fun deleteWhere(
+        db: SQLiteDatabase,
+        table: String,
+        lang: String,
+        keys: List<String>,
+        where: String = "",
+        match: (List<String>) -> Boolean,
+    ) {
+        val found = ArrayList<List<String>>()
+        db.rawQuery("SELECT ${keys.joinToString(", ")} FROM $table WHERE lang = ?$where", arrayOf(lang)).use { c ->
+            while (c.moveToNext()) {
+                val key = keys.indices.map { c.getString(it) }
+                if (match(key)) found += key
+            }
+        }
+        val keyMatch = keys.joinToString(" AND ") { "$it = ?" }
+        for (key in found) db.delete(table, "lang = ? AND $keyMatch", (listOf(lang) + key).toTypedArray())
+    }
+}

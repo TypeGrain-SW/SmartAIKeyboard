@@ -1,0 +1,38 @@
+# Names put in by themselves that are words of dict/ru.txt and spellings of the Wikidata
+# snapshot, and their proof (#678). Written by tools/make_proper_nouns.py; read by ProperNounsTest.
+Азал	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Байкал	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Барби	counts: 15 with a capital, 0 in lower case
+Белград	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Билла	counts: 16 with a capital, 0 in lower case
+ВКонтакте	hand list BRANDS
+Гиннес	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Гугл	hand list BRANDS
+Дисней	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Икар	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Инстаграм	counts: 10 with a capital, 0 in lower case
+Интел	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Калашников	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Купер	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Лексус	hand list BRANDS
+Линкольн	counts: 15 with a capital, 0 in lower case
+Линукс	counts: 12 with a capital, 0 in lower case
+Майкрософт	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
+Макдональдс	counts: 8 with a capital, 0 in lower case
+Москва	counts: 34 with a capital, 0 in lower case
+Найк	hand list BRANDS
+Нетфликс	hand list BRANDS
+Петербург	counts: 25 with a capital, 0 in lower case
+Плимут	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Рено	counts: 6 with a capital, 0 in lower case
+Россия	counts: 112 with a capital, 0 in lower case
+Светлана	OpenCorpora: a name in every reading, counts: 2 with a capital, 0 in lower case
+Сибирь	counts: 22 with a capital, 0 in lower case
+Скайп	hand list BRANDS
+Спарта	OpenCorpora: a name in every reading, counts: 3 with a capital, 0 in lower case
+Твикс	hand list BRANDS
+Фаберже	hand list BRANDS
+Элиза	OpenCorpora: a name in every reading, counts: 1 with a capital, 0 in lower case
+Эриксон	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
+Ютуб	hand list BRANDS
+Яковлев	OpenCorpora: a name in every reading, counts: 0 with a capital, 0 in lower case
