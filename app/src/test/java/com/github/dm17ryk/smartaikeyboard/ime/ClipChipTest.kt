@@ -86,22 +86,59 @@ class ClipChipTest {
     }
 
     @Test
-    fun `a copy is offered for an hour`() {
+    fun `a late first appearance gets a minute even for a copy more than an hour old`() {
         val copied = 1_000_000L
-        assertTrue(ClipChip.isFresh(copied, copied))
-        assertTrue(ClipChip.isFresh(copied, copied + ClipChip.FRESH_MS - 1))
-        assertFalse(ClipChip.isFresh(copied, copied + ClipChip.FRESH_MS))
-        assertFalse(ClipChip.isFresh(copied, copied - 1)) // a clock that went back
+        val seen = copied + ClipTime.HOUR_1.ms + 1
+        val chip = ClipChip.Progress("k").shown(seen)
+        fun left(now: Long) = chip.remaining(now, copied, ClipKeep.HOURS_6.ms)
+        assertEquals(60_000L, left(seen))
+        assertEquals(1L, left(seen + 59_999))
+        assertEquals(0L, left(seen + 60_000))
+        assertEquals(0L, left(seen - 1)) // a clock that went back
+        assertEquals(0L, chip.remaining(copied - 1, copied, null))
+        assertEquals(chip, chip.shown(seen + 50_000))
     }
 
     @Test
     fun `the chip is never offered longer than the history keeps the copy`() {
         val quarter = ClipKeep.MIN_15.ms
-        assertEquals(quarter, ClipChip.window(historyOn = true, keepMs = quarter))
-        assertEquals(ClipChip.FRESH_MS, ClipChip.window(historyOn = true, keepMs = ClipKeep.HOURS_6.ms))
-        assertEquals(ClipChip.FRESH_MS, ClipChip.window(historyOn = false, keepMs = quarter))
         val copied = 1_000_000L
-        assertFalse(ClipChip.isFresh(copied, copied + quarter, ClipChip.window(true, quarter)))
+        val seen = copied + quarter - 500
+        val chip = ClipChip.Progress("k").shown(seen)
+        fun left(now: Long, keep: Long?) = chip.remaining(now, copied, keep, ClipTime.HOUR_1)
+        assertEquals(500L, left(seen, quarter))
+        assertEquals(0L, left(copied + quarter, quarter))
+        assertEquals(3_600_000L, left(seen, ClipKeep.HOURS_6.ms))
+        assertEquals(3_600_000L, left(seen, null))
+        assertEquals(1L, left(seen + 3_599_999, null))
+        assertEquals(0L, left(seen + 3_600_000, null))
+        assertEquals(0L, ClipChip.Progress("k").remaining(copied + quarter, copied, quarter))
+    }
+
+    @Test
+    fun `each paste limit and the time limit independently end an offer`() {
+        assertEquals(listOf(30L, 60L, 300L, 900L, 3600L), ClipTime.entries.map { it.ms / 1000 })
+        assertEquals(listOf(1, 2, 3, 5, null), ClipPastes.entries.map { it.count })
+        for (time in ClipTime.entries) for (limit in ClipPastes.entries) {
+            var chip = ClipChip.Progress("k").shown(1000)
+            repeat(7) { count ->
+                val left = chip.remaining(999 + time.ms, 100, null, time, limit)
+                assertEquals(if (count < (limit.count ?: 99)) 1L else 0L, left)
+                assertEquals(0L, chip.remaining(1000 + time.ms, 100, null, time, limit))
+                chip = chip.pasted()
+            }
+        }
+    }
+
+    @Test
+    fun `a matching text card is identified by the event key, including after unpinning`() {
+        val chip = ClipChip.Progress(ClipHistory.eventKey(100, 4))
+        assertTrue(chip.matches(ClipItem("blue", 100)))
+        assertFalse(chip.matches(ClipItem("blue", 101)))
+        assertFalse(chip.matches(ClipItem("red", 100)))
+        val unpinned = chip.copy(unpinnedAt = 200)
+        assertTrue(unpinned.matches(ClipItem("blue", 200)))
+        assertFalse(unpinned.matches(ClipItem("blue", 201)))
     }
 
     @Test
