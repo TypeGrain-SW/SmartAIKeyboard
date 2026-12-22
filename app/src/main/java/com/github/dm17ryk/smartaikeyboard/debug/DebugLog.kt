@@ -239,9 +239,16 @@ object DebugLog {
         writer.execute { append(line, at) }
     }
 
-    /** [line] as it is kept at [at]: whole in Debug mode, through [DumpScrubber] below it; null: not kept. */
-    private fun scrubbed(line: String, at: LogLevel): String? = when (at) {
-        LogLevel.FULL -> line
+    /** Takes e-mail addresses, phone numbers and card-like digits out of Debug mode's lines (#662); touched only on the writer thread. */
+    private val mask = LogMask()
+
+    /**
+     * [line] as it is kept at [at]: in Debug mode whole, but for the addresses and numbers [LogMask] takes
+     * out (also in the file that [RelayLogs] and [LogShare] send, since they only send what is written);
+     * through [DumpScrubber] below it; null: not kept. On the writer thread. Internal for its test.
+     */
+    internal fun scrubbed(line: String, at: LogLevel): String? = when (at) {
+        LogLevel.FULL -> mask.maskLine(line)
         LogLevel.ANON -> DumpScrubber.event(line)
         LogLevel.WORDS -> DumpScrubber.event(line, DumpScrubber.Mode.WORDS, commonWords)
     }

@@ -260,6 +260,8 @@ Debug mode is **off** by default.
 
 Nothing is recorded in password, e-mail, web address or private (incognito) fields, in fields that ask not to be learned from, or while **learning from typing** is turned off.
 
+Before a line is written, e-mail addresses, phone numbers and long digit runs such as card numbers are taken out of the text in it: each becomes stars, and only its length stays. This catches an address typed in an ordinary text field, which the field type does not mark. While an address is being typed, the keys before the @ are still logged one by one, and the keys after it are hidden.
+
 The logs waiting on the phone take at most 10 MB together. When a new log file starts and they would take more, the oldest are deleted first.
 
 **Crash dumps.** A crash report kept in Debug mode carries a dump, which goes with it when it is shared or reported. It holds the last 200 debug events before the crash and the app's own last log lines, both with every word taken out before the dump is kept (as described in section 5): unlike the log itself, a dump never holds keys you pressed, words or field text. Neither is kept from password or private fields, or while incognito is on. The dump is never put in the link that opens GitHub's crash form. A report sent through the crash relay (section 5) takes its dump along; the relay keeps it only in its own private storage, never in a repository, and deletes it once it is processed and at most 30 days after it arrived. While Debug mode is on, the report also carries the install id.
