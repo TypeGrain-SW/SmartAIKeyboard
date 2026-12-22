@@ -29,8 +29,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The comma key shows no microphone (#692): voice input does not exist yet (#53), so the key must not
- * promise it. Checked in every layout the app ships, flat and mechanical, with and without the second
- * line of hints, on the letters pages and on the 123 and symbols pages. The key still types a comma and
+ * promise it. Checked in every layout the app ships, flat and mechanical, on the letters pages and on
+ * the 123 and symbols pages. The key still types a comma and
  * keeps its long press without anything that leads to voice input.
  */
 @RunWith(RobolectricTestRunner::class)

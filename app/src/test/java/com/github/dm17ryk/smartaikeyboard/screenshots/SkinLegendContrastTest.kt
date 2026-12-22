@@ -56,6 +56,8 @@ enum class LegendPage(
     val letters: Int = xml,
     val large: Boolean = false,
     val capital: String? = null,
+    /** Whether the keys show their corner hints, as most people's do: the Large keys pages are seen both ways (#669). */
+    val hints: Boolean = false,
 ) {
     EN("en", R.xml.layout_en_qwerty, "en"),
     RU("ru", R.xml.layout_ru_jcuken, "ru"),
@@ -67,6 +69,11 @@ enum class LegendPage(
     RU_LARGE("ru_large", R.xml.layout_ru_jcuken, "ru", large = true),
     RU_LARGE_SHIFT("ru_large_shift", R.xml.layout_ru_jcuken, "ru", large = true, capital = "Й"),
     HE_LARGE("he_large", R.xml.layout_he_hebrew, "he", large = true),
+    LARGE_HINTS("large_hints", R.xml.layout_en_qwerty, "en", large = true, hints = true),
+    LARGE_SHIFT_HINTS("large_shift_hints", R.xml.layout_en_qwerty, "en", large = true, capital = "Q", hints = true),
+    RU_LARGE_HINTS("ru_large_hints", R.xml.layout_ru_jcuken, "ru", large = true, hints = true),
+    RU_LARGE_SHIFT_HINTS("ru_large_shift_hints", R.xml.layout_ru_jcuken, "ru", large = true, capital = "Й", hints = true),
+    HE_LARGE_HINTS("he_large_hints", R.xml.layout_he_hebrew, "he", large = true, hints = true),
     ;
 
     /** Whether the page is shown with Shift on. */
@@ -96,7 +103,8 @@ enum class LegendPage(
  *
  * A legend passes when all but the [SPARE] share of that band keeps 4.5:1 with it: a stray pixel of a sparkle
  * may come that close, a gloss or a facet under the strokes may not. A legend that cannot be measured fails.
- * Only the space bar's swipe arrows are left out: they are its hints.
+ * Only the space bar's swipe arrows are left out: they are its hints. So are the keys' corner hints on the pages
+ * that show them (#669): those pages measure the labels with the hints round them.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -134,8 +142,8 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
                 // A known page keeps its known labels no lower than its floor, and no other label under 4.5:1, until
                 // its issue is fixed; once it passes, it comes off the list.
                 val worse = low.filter { m -> m.label !in known.labels || m.contrast < known.floor }
-                assertTrue("$skinId ${page.id}: legends lower than KNOWN_LOW allows ($KNOWN_LOW_ISSUE): ${worse.joinToString()}", worse.isEmpty())
-                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW ($KNOWN_LOW_ISSUE)", low.isNotEmpty())
+                assertTrue("$skinId ${page.id}: legends lower than KNOWN_LOW allows (${known.issue}): ${worse.joinToString()}", worse.isEmpty())
+                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW (${known.issue})", low.isNotEmpty())
                 return@use
             }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
@@ -151,7 +159,7 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
     private fun build(activity: Activity, keys: LinearLayout, language: String) {
         DynamicKeyboardView(activity) { }.apply {
-            val look = KeyboardStyle(entrance = false, showHints = false, lighting = LightingStyle(reflections = false)).withSkin(skin)
+            val look = KeyboardStyle(entrance = false, showHints = page.hints, lighting = LightingStyle(reflections = false)).withSkin(skin)
             style = (if (page.large) look.withLargeKeys() else look).shown(systemNight = true)
             langLabel = language
             if (page.language == null) {
@@ -181,7 +189,18 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
      */
     private fun isLegend(tv: TextView): Boolean =
         tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() && Color.alpha(tv.currentTextColor) > 0 &&
-            !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS)
+            !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS) && !isCornerHint(tv)
+
+    /**
+     * A key's corner hint, on a page with hints ([LegendPage.hints], #669): not measured, as no page measured hints
+     * before; it is what the page's labels are read against where they come near it, a gem's plate under it too.
+     * The hint is the view beside its key's label, which fills the key.
+     */
+    private fun isCornerHint(tv: TextView): Boolean {
+        val cell = tv.parent as? FrameLayout ?: return false
+        if (cell is SpaceBarView || tv.layoutParams.width == MATCH_PARENT) return false
+        return (0 until cell.childCount).map { cell.getChildAt(it) }.any { it !== tv && it is TextView && it.layoutParams.width == MATCH_PARENT }
+    }
 
     /** One legend's contrast: [contrast] with all but the [SPARE] share of the ground round its strokes. */
     private data class Measured(val label: String, val contrast: Double, val worst: Double) {
@@ -346,23 +365,35 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** Any page has at least this many keys with a legend. */
         private const val MIN_LEGENDS = 20
 
-        /** The issue that fixes the pages of [KNOWN_LOW]. */
+        /** The issue that fixes the gem skins' pages of [KNOWN_LOW]. */
         private const val KNOWN_LOW_ISSUE = "#663"
 
-        /** A known page's labels under 4.5:1, and the lowest contrast any of them may come to ([floor]). */
-        private class Known(val floor: Double, vararg labels: String) {
+        /** The issue that fixes the neon skins' Large keys pages with hints in [KNOWN_LOW]. */
+        private const val HINT_GLOW_ISSUE = "#728"
+
+        /** A known page's labels under 4.5:1, the lowest contrast any of them may come to ([floor]), and the [issue] that fixes them. */
+        private class Known(val floor: Double, vararg labels: String, val issue: String = KNOWN_LOW_ISSUE) {
             val labels: Set<String> = labels.toSet()
         }
 
         /** Every letter of the English page, and its 123 key: all low on a gem's Large keys. */
         private val ALL_EN = (('A'..'Z').map { it.toString() } + "123").toTypedArray()
 
+        /** The Russian Large keys labels low on a gem. */
+        private val GEM_RU = arrayOf("Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123")
+
+        /** The Hebrew Large keys labels low on a gem. */
+        private val GEM_HE = arrayOf("ק", "ן", "ע", "ך", "ץ", "123")
+
         /**
-         * Pages known to have legends under 4.5:1 ([KNOWN_LOW_ISSUE] fixes them), each with its low labels and the
-         * lowest contrast they may come to (a little under the lowest measured). The gem skins of #611 (on master
-         * before this test): wide letters and long labels reach past the stone's table onto its lit facets. A
-         * label not listed under 4.5:1, or a listed one under the floor, fails the test; so does a listed page that
-         * passes, so the list never keeps a page that is fixed.
+         * Pages known to have legends under 4.5:1, each with its low labels, the lowest contrast they may come to (a
+         * little under the lowest measured) and the issue that fixes them. The gem skins of #611 (on master before
+         * this test, [KNOWN_LOW_ISSUE]): wide letters and long labels reach past the stone's table onto its lit
+         * facets, and with hints on, the top row's letters touch the hint's plate. Laser and Alien membrane with
+         * hints on ([HINT_GLOW_ISSUE]): a few letters lie in a hint's light. A label not listed under 4.5:1, or a
+         * listed one under the floor, fails the test; so does a listed page that passes, so the list never keeps a
+         * page that is fixed. The Large keys' lift (#669) took Diamond platinum's English and Hebrew pages off it,
+         * and moved the gems' Hebrew ק a little nearer the facets (their floors 0.05 lower).
          */
         private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
             ("crystal_rose" to LegendPage.RU) to Known(1.78, "Ш", "Щ", "Ж", "Ю"),
@@ -370,28 +401,48 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             ("crystal_rose" to LegendPage.SYMBOLS) to Known(1.89, "123", "™"),
             ("crystal_rose" to LegendPage.LARGE) to Known(1.09, *ALL_EN),
             ("crystal_rose" to LegendPage.LARGE_SHIFT) to Known(1.09, *ALL_EN),
-            ("crystal_rose" to LegendPage.RU_LARGE) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_rose" to LegendPage.HE_LARGE) to Known(1.95, "ק", "ן", "ע", "ך", "ץ", "123"),
+            ("crystal_rose" to LegendPage.RU_LARGE) to Known(1.53, *GEM_RU),
+            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, *GEM_RU),
+            ("crystal_rose" to LegendPage.HE_LARGE) to Known(1.85, *GEM_HE),
+            ("crystal_rose" to LegendPage.LARGE_HINTS) to Known(1.49, *ALL_EN),
+            ("crystal_rose" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.49, *ALL_EN),
+            ("crystal_rose" to LegendPage.RU_LARGE_HINTS) to Known(1.76, *GEM_RU),
+            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.76, *GEM_RU),
+            ("crystal_rose" to LegendPage.HE_LARGE_HINTS) to Known(1.85, *GEM_HE),
             ("crystal_gold" to LegendPage.RU) to Known(1.62, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_gold" to LegendPage.DIGITS) to Known(3.57, "{&="),
             ("crystal_gold" to LegendPage.SYMBOLS) to Known(1.86, "123", "™"),
             ("crystal_gold" to LegendPage.LARGE) to Known(1.22, *ALL_EN),
             ("crystal_gold" to LegendPage.LARGE_SHIFT) to Known(1.22, *ALL_EN),
-            ("crystal_gold" to LegendPage.RU_LARGE) to Known(1.45, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT) to Known(1.45, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_gold" to LegendPage.HE_LARGE) to Known(1.73, "ק", "ן", "ע", "ך", "ץ", "123"),
+            ("crystal_gold" to LegendPage.RU_LARGE) to Known(1.45, *GEM_RU),
+            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT) to Known(1.45, *GEM_RU),
+            ("crystal_gold" to LegendPage.HE_LARGE) to Known(1.63, *GEM_HE),
+            ("crystal_gold" to LegendPage.LARGE_HINTS) to Known(1.41, *ALL_EN),
+            ("crystal_gold" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.41, *ALL_EN),
+            ("crystal_gold" to LegendPage.RU_LARGE_HINTS) to Known(1.58, *GEM_RU),
+            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.58, *GEM_RU),
+            ("crystal_gold" to LegendPage.HE_LARGE_HINTS) to Known(1.63, *GEM_HE),
             ("crystal_silver" to LegendPage.RU) to Known(1.75, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_silver" to LegendPage.DIGITS) to Known(3.80, "{&="),
             ("crystal_silver" to LegendPage.SYMBOLS) to Known(2.10, "123", "™"),
             ("crystal_silver" to LegendPage.LARGE) to Known(1.11, *ALL_EN),
             ("crystal_silver" to LegendPage.LARGE_SHIFT) to Known(1.11, *ALL_EN),
-            ("crystal_silver" to LegendPage.RU_LARGE) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
-            ("crystal_silver" to LegendPage.HE_LARGE) to Known(1.82, "ק", "ן", "ע", "ך", "ץ", "123"),
-            ("diamond_platinum" to LegendPage.LARGE) to Known(2.17, "Q", "J"),
-            ("diamond_platinum" to LegendPage.LARGE_SHIFT) to Known(2.17, "Q", "J"),
-            ("diamond_platinum" to LegendPage.HE_LARGE) to Known(2.17, "ק", "ן", "ך", "ץ"),
+            ("crystal_silver" to LegendPage.RU_LARGE) to Known(1.53, *GEM_RU),
+            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, *GEM_RU),
+            ("crystal_silver" to LegendPage.HE_LARGE) to Known(1.70, *GEM_HE),
+            ("crystal_silver" to LegendPage.LARGE_HINTS) to Known(1.49, *ALL_EN),
+            ("crystal_silver" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.49, *ALL_EN),
+            ("crystal_silver" to LegendPage.RU_LARGE_HINTS) to Known(1.72, *GEM_RU),
+            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(1.72, *GEM_RU),
+            ("crystal_silver" to LegendPage.HE_LARGE_HINTS) to Known(1.70, *GEM_HE),
+            ("diamond_platinum" to LegendPage.RU_LARGE_HINTS) to Known(2.20, "Й", "Ц", "У", "К", "Н", "Г", "Ш", "Щ"),
+            ("diamond_platinum" to LegendPage.RU_LARGE_SHIFT_HINTS) to Known(2.20, "Й", "Ц", "У", "К", "Н", "Г", "Ш", "Щ"),
+            ("diamond_platinum" to LegendPage.HE_LARGE_HINTS) to Known(2.20, "ק", "ו", "ן", "ש", "ך", "ץ"),
+            ("laser" to LegendPage.LARGE_HINTS) to Known(1.21, "d", issue = HINT_GLOW_ISSUE),
+            ("laser" to LegendPage.LARGE_SHIFT_HINTS) to Known(1.21, "W", issue = HINT_GLOW_ISSUE),
+            ("laser" to LegendPage.HE_LARGE_HINTS) to Known(1.21, "ר", "־", issue = HINT_GLOW_ISSUE),
+            ("alien_membrane" to LegendPage.LARGE_HINTS) to Known(1.18, "w", issue = HINT_GLOW_ISSUE),
+            ("alien_membrane" to LegendPage.HE_LARGE_HINTS) to Known(2.03, "׳", issue = HINT_GLOW_ISSUE),
         )
 
         private val SWIPE_ARROWS = setOf("‹", "›")

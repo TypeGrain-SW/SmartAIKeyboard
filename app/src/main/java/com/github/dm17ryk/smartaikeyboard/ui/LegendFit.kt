@@ -161,6 +161,22 @@ data class KeyFit(
     }
 
     /**
+     * How far up, in px, the label drawn at [labelShare] of its size can move and stay [gap] clear of the hint at
+     * the size it keeps beside it ([hintShare]): the room between the hint's foot and the tops of the letters
+     * under it (#669). 0 when a letter already reaches the hint's foot; [Float.MAX_VALUE] with no hint, or with no
+     * letter under it.
+     */
+    fun liftRoom(labelShare: Float): Float {
+        val x = anchorX ?: return Float.MAX_VALUE
+        val share = hintShare(labelShare)
+        val left = x - hintLeft * share - gap
+        val bottom = anchorY + hintBottom * share + gap
+        return letters.minOfOrNull { (right, top) ->
+            if (centerX + right * labelShare <= left) Float.MAX_VALUE else centerY + top * labelShare - bottom
+        }?.coerceAtLeast(0f) ?: Float.MAX_VALUE
+    }
+
+    /**
      * The share (between [LegendFit.MIN_HINT_SHARE] and 1) of its size the hint can keep, clear of the
      * label drawn at [labelShare] of its size, beside it or over it.
      */
@@ -259,7 +275,7 @@ internal class KeyLegend(
     /**
      * Draws the label at [labelShare] of its size and the hint at what is left for it. An icon in the corner
      * gets smaller into its corner as a hint does (#598): a label drawn under it, as a comma under the
-     * microphone, rises towards it as the label gets smaller.
+     * microphone when SHOW_VOICE_MARK is on, rises towards it as the label gets smaller.
      */
     fun apply(labelShare: Float) {
         main.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, fullPx * labelShare)

@@ -57,6 +57,20 @@ class LegendFitTest {
     }
 
     @Test
+    fun `a label goes up only as far as the hint over its letters leaves room (#669)`() {
+        // Letters to 95, their top at 45, the hint's foot at 40: 5 px.
+        assertEquals(5f, key(right = 45f, top = -5f).liftRoom(1f), 1e-6f)
+        // At half size they end at 72.5, left of the hint: nothing over them.
+        assertEquals(Float.MAX_VALUE, key(right = 45f, top = -5f).liftRoom(0.5f), 0f)
+        // Letters to 70: left of the hint.
+        assertEquals(Float.MAX_VALUE, key(right = 20f, top = -20f).liftRoom(1f), 0f)
+        // Letters already up at the hint, which shrinks to half beside them (foot at 25): none.
+        assertEquals(0f, key(right = 40f, top = -40f).liftRoom(1f), 0f)
+        // No hint at all.
+        assertEquals(Float.MAX_VALUE, KeyFit(50f, 50f, listOf(KeyFit.Letters(45f, -5f)), anchorX = null).liftRoom(1f), 0f)
+    }
+
+    @Test
     fun `the page takes the smallest share of its keys but not below the floor`() {
         val keys = listOf(key(right = 20f, top = -20f), key(right = 40f, top = -40f))
         // The second key allows 0.75 beside its full hint; with its hint at half size, 35 / 40.
