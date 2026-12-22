@@ -171,6 +171,20 @@ class LexiconCopyTest {
     }
 
     @Test
+    fun `a copy leaves 2 percent of a large disk free, and 16 MB of a small one`() {
+        val gb = 1024L * 1024 * 1024
+        val mb = 1024L * 1024
+        assertEquals(16 * mb, LexiconCopies(dir, "1", totalSpace = { 500 * mb }).reserve(dir))
+        assertEquals(2 * gb, LexiconCopies(dir, "1", totalSpace = { 100 * gb }).reserve(dir))
+        assertEquals(16 * mb, LexiconCopies(dir, "1", totalSpace = { 800 * mb }).reserve(dir)) // 2 % is exactly 16 MB
+        // 1 GB free of a 100 GB disk: room for the file and 16 MB, but not for the file and 2 GB.
+        val nearlyFull = LexiconCopies(dir, "1", usableSpace = { gb }, totalSpace = { 100 * gb })
+        assertTrue(failure { nearlyFull.map("dict/en.lex") { ByteArrayInputStream(first) } }.contains("no room"))
+        assertFalse(File(dir, "en.lex").exists())
+        open(LexiconCopies(dir, "1", usableSpace = { 3 * gb }, totalSpace = { 100 * gb }).map("dict/en.lex") { ByteArrayInputStream(first) })
+    }
+
+    @Test
     fun `the languages marked failed in this install read their text`() {
         place("ru.lex", first)
         copies().openFailed("ru", formatError = true)
@@ -202,7 +216,7 @@ class LexiconCopyTest {
         val good = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
         val damaged = good.copyOf()
         val b = ByteBuffer.wrap(damaged).order(ByteOrder.LITTLE_ENDIAN)
-        b.putInt(b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
+        b.putInt(b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
         // What the open of the mapped copy throws (opened here from the bytes: Windows, where the
         // tests also run, would not delete a file still mapped).
         val error = try {
