@@ -233,7 +233,7 @@ internal object MySounds {
     fun pageOpened(ctx: Context) {
         if (leaveFile != null) return
         val app = ctx.applicationContext
-        app.contentResolver.persistedUriPermissions.forEach { leaveAccess(app, it.uri) }
+        app.contentResolver.persistedUriPermissions.toList().forEach { leaveAccess(app, it.uri) }
     }
 
     /** My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there. */
