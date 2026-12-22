@@ -51,6 +51,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckSpillDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.LegendGlow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.NewYearOverlay
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
@@ -206,11 +207,14 @@ class DynamicKeyboardView(
         letter: String? = null,
         /** Whether the key carries its role's caption: not ABC, which goes back to the letters (#593). */
         captioned: Boolean = true,
+        /** The key whose skin cap it wears: its [role]'s, or the Enter's for an accent Shift or Delete (#623). */
+        capRole: KeyRole = role,
         onLegend: ((Int) -> Unit)? = null,
     ) = style.keycap(
         palette, context.resources.displayMetrics.density, role, seed,
         spot = if (buildRow >= 0) KeySpot(buildRow, col) else null, rows = buildRows,
         text = if (captioned) { id -> context.getString(id) } else null,
+        capRole = capRole,
     ).also { cap ->
         cap.wearSeed = seed
         if (lit) lights.register(cap, palette, function, onLegend)
@@ -409,19 +413,29 @@ class DynamicKeyboardView(
     private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
-        // Without the backlight's, a skin's own glow (#478); glowing letters under a skin glow in its colours
-        // (#623). No glow clears one left from an earlier style.
         val skinGlow = style.effects.legendGlow
-        val own = if (style.glowLegends && skinWorn) SkinKeyOptions.legendGlow(skinGlow, legend) else skinGlow
         // A typewriter skin's outline for the rim (#598) is drawn crisp round the letters, [radiusDp] out.
         val rim = skinGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
+        // Without the backlight's, a skin's own glow (#478); glowing letters under a skin glow in its colours
+        // (#623), a typewriter's outlined ones too, the glow round the outline. No glow clears one left from an
+        // earlier style.
+        val own = skinLegendGlow(legend)
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
-            rim != null -> tv.setShadowLayer(0f, 0f, 0f, 0)
             own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
+    }
+
+    /**
+     * The glow or shadow round a label on a skin's keys, letters on [legend]-coloured legends: the skin's own
+     * (#478), or with Glowing letters on, one in its colours (#623). A typewriter skin's outline for the rim
+     * (#598) is not a glow: it is drawn as well, crisp, and the glow goes round it.
+     */
+    private fun skinLegendGlow(legend: Int): LegendGlow? {
+        val skinGlow = style.effects.legendGlow?.takeUnless { it.overRim }
+        return if (style.glowLegends && skinWorn) SkinKeyOptions.legendGlow(skinGlow, style.theme, legend) else skinGlow
     }
 
     /**
@@ -1643,9 +1657,20 @@ class DynamicKeyboardView(
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         val role = roleOf(which)
         // A skin's own colors for this kind of key (#494); accent Shift and Delete keep the accent.
-        val palette = if (style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)) given else style.theme.paletteFor(role, given)
+        val accented = style.accentKeys && (role == KeyRole.SHIFT || role == KeyRole.DELETE)
+        val skinAccent = accented && skinWorn
+        // Under a skin they are drawn as its Enter (#623): its cap effects too, not the letters' dial or picture.
+        val capRole = if (skinAccent && SkinKeyOptions.takesEnter(style.theme)) KeyRole.ENTER else role
+        // Their icon in a colour that reads on the face as the skin draws it (a see-through one shows the deck).
+        val palette = when {
+            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole)
+            accented -> given
+            else -> style.theme.paletteFor(role, given)
+        }
         // The light retints the icon, kept readable on the lit face (#48).
-        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role) { imageTintList = ColorStateList.valueOf(it) }
+        val cap = keycap(palette, sound = sound, function = true, seed = which.wearSeed, role = role, capRole = capRole) {
+            imageTintList = ColorStateList.valueOf(it)
+        }
         background = cap
         // The key sounds come from the keycap (#20): no extra system click when a click is performed.
         isSoundEffectsEnabled = false

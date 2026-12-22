@@ -213,6 +213,8 @@ data class KeyboardStyle(
         spot: KeySpot? = null,
         rows: Int = 0,
         text: ((Int) -> String)? = null,
+        /** The key whose skin cap effects it wears: its [role]'s, or the Enter's for an accent Shift or Delete (#623). */
+        capRole: KeyRole = role,
     ): KeycapDrawable = keysDrawn().run {
         KeycapDrawable(
             palette, shape, theme.dark, density, releaseMs(springPct), theme.morph, mechanical, metal,
@@ -220,7 +222,7 @@ data class KeyboardStyle(
             // A worn skin's cap goes on a mechanical keycap's face too (#623); without one it keeps its plain face.
             look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !shape.rimmed && (!mechanical || skinWorn),
                 spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
-                outlines = roleOutlines),
+                outlines = roleOutlines, capRole = capRole),
         )
     }
 
