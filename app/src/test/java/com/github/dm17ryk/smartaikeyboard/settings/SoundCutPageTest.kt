@@ -416,6 +416,27 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `changes older than the steps kept are asked about too, and with none left it does not ask`() = open { activity ->
+        assertFalse(cuts.edited)
+        tap(activity, R.string.cut_delete)
+        // More steps than are kept: the first one, the sound removed, can no longer be undone.
+        repeat(201) { cuts.step(draft.withGroup(0, if (it % 2 == 0) PieceGroup.SPACE else PieceGroup.LETTERS)) }
+        while (cuts.canUndo) cuts.undo()
+        assertEquals(5, draft.pieces.size)
+        icon(activity, activity.getString(R.string.cut_next))
+        tap(activity, R.string.cut_drop)
+        assertNotNull("asked first", MySounds.draft)
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertNull(MySounds.draft)
+        MySounds.showForTests(com.github.dm17ryk.smartaikeyboard.sound.SoundDraft.ofFiltered(Pcm(recording(), rate)))
+        cuts.step(draft.without(0))
+        assertTrue(cuts.edited)
+        cuts.undo()
+        assertFalse("as it was cut", cuts.edited)
+    }
+
+    @Test
     fun `turned while it asks whether to drop them, the sounds stay and it asks again`() {
         val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.MY_SOUNDS.name)
         Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
