@@ -58,8 +58,8 @@ class LexiconFormatException(message: String) : IOException(message)
  * | 80 | UTF-16 code units of the endings |
  * | 84 | context classes ([Endings.contextKey]) |
  * | 88 | per [Table], the slots of its map (a power of two, or 0) |
- * | 100 | reserved, 0 |
- * | 104 | the section table: per [Section], its offset and its size in bytes |
+ * | 100 | per [Table], the longest probe of its map ([LongIntMap.longestProbe]: 0 to its slots) |
+ * | 112 | the section table: per [Section], its offset and its size in bytes |
  *
  * Every section starts at a multiple of [ALIGN] bytes, in [Section] order, after the header. Ids are
  * frequency ranks (0 = most frequent); a node or word id of -1 means none; the sentence start is
@@ -185,9 +185,10 @@ object LexiconFile {
     private const val ENDING_CHARS_AT = 80
     private const val CLASSES_AT = 84
     private const val CAPACITIES_AT = 88
+    private const val PROBES_AT = 100
 
     /** Where the section table starts: per [Section], its offset and its size in bytes. */
-    internal const val TABLE_AT = 104
+    internal const val TABLE_AT = 112
 
     /** The most slots a map of the file may have. */
     private const val MAX_CAPACITY = 1 shl 28
@@ -210,11 +211,14 @@ object LexiconFile {
         val hasPairs: Boolean, val contexts: Int, val endings: Int, val endingChars: Int, val classes: Int,
         /** Slots of the map of each [Table]. */
         val capacities: List<Int>,
+        /** The longest probe of the map of each [Table] ([LongIntMap.longestProbe]). */
+        val probes: List<Int>,
     ) {
         fun capacity(table: Table): Int = capacities[table.ordinal]
+        fun probe(table: Table): Int = probes[table.ordinal]
 
         companion object {
-            val NONE = PairCounts(false, 0, 0, 0, 0, Table.entries.map { 0 })
+            val NONE = PairCounts(false, 0, 0, 0, 0, Table.entries.map { 0 }, Table.entries.map { 0 })
         }
     }
 
@@ -237,7 +241,7 @@ object LexiconFile {
 
         fun counts(): PairCounts = PairCounts(
             true, pairs.totals.size, endingKeys.size, checkedSize(endingKeys.sumOf { it.length.toLong() }),
-            endings.classTotals.size, maps().map { it.capacity },
+            endings.classTotals.size, maps().map { it.capacity }, maps().map { it.longestProbe() },
         )
     }
 
@@ -352,12 +356,14 @@ object LexiconFile {
         b.putInt(ENDING_CHARS_AT, p.endingChars)
         b.putInt(CLASSES_AT, p.classes)
         for (table in Table.entries) b.putInt(CAPACITIES_AT + 4 * table.ordinal, p.capacity(table))
+        for (table in Table.entries) b.putInt(PROBES_AT + 4 * table.ordinal, p.probe(table))
     }
 
     private fun readPairCounts(b: ByteBuffer): PairCounts = PairCounts(
         b.getInt(FLAGS_AT) and HAS_PAIRS != 0, b.getInt(CONTEXTS_AT),
         b.getInt(ENDINGS_AT), b.getInt(ENDING_CHARS_AT), b.getInt(CLASSES_AT),
         Table.entries.map { b.getInt(CAPACITIES_AT + 4 * it.ordinal) },
+        Table.entries.map { b.getInt(PROBES_AT + 4 * it.ordinal) },
     )
 
     /** Writes the word pairs and endings of [t] into their sections ([at]), each map slot by slot. */
@@ -501,7 +507,8 @@ object LexiconFile {
         val p = counts.pairs
         expect(p.endings >= 0 && p.endingChars >= 0 && p.classes >= 0 &&
             p.contexts == (if (p.hasPairs) counts.words + 1 else 0) &&
-            p.capacities.all { it in 0..MAX_CAPACITY && it and (it - 1) == 0 }) {
+            p.capacities.all { it in 0..MAX_CAPACITY && it and (it - 1) == 0 } &&
+            Table.entries.all { p.probe(it) in 0..p.capacity(it) }) {
             "a negative or impossible count of the word pairs"
         }
         expect(counts.slotBits == CompactWordIndex.slotBits(counts.words)) { "${counts.slotBits} slot bits for ${counts.words} words" }
@@ -560,7 +567,7 @@ internal class MappedLexiconStore(
         fun part(part: LexiconFile.Part) = view(LexiconFile.sectionOf(table, part))
         return MappedLongIntMap(
             part(LexiconFile.Part.KEYS).asLongBuffer(), part(LexiconFile.Part.COUNTS).asIntBuffer(),
-            part(LexiconFile.Part.USED).asLongBuffer(), pairCounts.capacity(table),
+            part(LexiconFile.Part.USED).asLongBuffer(), pairCounts.capacity(table), pairCounts.probe(table),
         )
     }
 

@@ -541,10 +541,11 @@ class CorrectorRepository(
          * agrees with (used heap after a collection, before and after one load). A JVM measurement, not
          * an ART one: the phone's numbers may differ, so they are only a guide. Measured 2026-12-22 with
          * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3;
-         * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8. Measure
-         * again when a language's files grow.
+         * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8; with the word
+         * pairs mapped from the same file as well (#687, CorrectorFootprintTest `FOOTPRINT=pairs`, "pairs
+         * and corrector, compiled"): ru 12.3, en 11.9, he 11.1. Measure again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 49L, "en" to 48L, "he" to 26L)
+        private val CORRECTOR_MB = mapOf("ru" to 13L, "en" to 12L, "he" to 12L)
 
         /**
          * The same with the words read from the text, as a language whose compiled list cannot be used
@@ -572,9 +573,9 @@ class CorrectorRepository(
 
         /**
          * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
-         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 75 MB, en 74 MB, he 52 MB with the word list
-         * mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not measured counts as
-         * the largest one.
+         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
+         * and its pairs mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not
+         * measured counts as the largest one.
          */
         fun need(lang: String, text: Boolean = false): Long = size(lang, text) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 

@@ -54,6 +54,19 @@ internal class LongIntMap(initialCapacity: Int = 1 shl 12) : LongIntTable {
     fun keyAt(i: Int): Long = keys[i]
     fun valueAt(i: Int): Int = values[i]
 
+    /**
+     * The most slots a lookup of a key in the map visits to find it: one more than the farthest any
+     * entry sits from its first slot ([slot]), 0 when the map is empty. A key not found within that
+     * many slots is not in the map, so its compiled copy stops there (MappedLongIntMap).
+     */
+    fun longestProbe(): Int {
+        var longest = 0
+        for (i in keys.indices) {
+            if (used[i]) longest = maxOf(longest, ((i - slot(keys[i], keys.size)) and (keys.size - 1)) + 1)
+        }
+        return longest
+    }
+
     private fun grow() {
         val oldKeys = keys; val oldValues = values; val oldUsed = used
         keys = LongArray(oldKeys.size * 2); values = IntArray(oldKeys.size * 2); used = BooleanArray(oldKeys.size * 2)
