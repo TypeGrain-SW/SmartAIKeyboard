@@ -411,7 +411,9 @@ private class SoundCutScreen(
         val picked = when {
             i >= 0 -> ctx.getString(R.string.my_sounds_piece, i + 1, seconds(d.pieces[i].length))
             e != null -> ctx.getString(R.string.cut_new, seconds(e.length))
-            else -> ctx.getString(R.string.cut_full, n)
+            // Nothing to add: the pack is full, or no sound fits between those on both sides.
+            !d.hasRoom -> ctx.getString(R.string.cut_most, RecordingCleanup.MAX_PIECES)
+            else -> ctx.getString(R.string.cut_full)
         }
         titleLine.show(picked, speak = !dragging)
         start.show(PartTime.hundredths(e?.start ?: 0, cuts.rate), speak = !dragging)
