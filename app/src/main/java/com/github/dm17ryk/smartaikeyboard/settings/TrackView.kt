@@ -68,7 +68,7 @@ internal abstract class TrackView(context: Context, protected val track: TrackWi
             onWindow()
             return true
         }
-    })
+    }).apply { isQuickScaleEnabled = false } // a tap, then soon an edge dragged, is not a zoom
 
     /** The edges to drag, or null for none. */
     protected abstract fun edges(): Cut?

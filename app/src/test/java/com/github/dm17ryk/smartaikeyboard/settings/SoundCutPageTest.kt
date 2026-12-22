@@ -139,6 +139,7 @@ class SoundCutPageTest {
         val v = wave(activity)
         val before = draft.cuts[1]
         val low = v.height - 10f
+        cuts.track.show(0, 2 * rate) // closer: a fifth of a second is more than a finger's tremble
         touch(v, MotionEvent.ACTION_DOWN, xOf(v, before.end) + 14f, low)
         for (k in 1..5) touch(v, MotionEvent.ACTION_MOVE, xOf(v, before.end + rate / 25 * k) + 14f, low)
         touch(v, MotionEvent.ACTION_UP, xOf(v, before.end + rate / 5) + 14f, low)

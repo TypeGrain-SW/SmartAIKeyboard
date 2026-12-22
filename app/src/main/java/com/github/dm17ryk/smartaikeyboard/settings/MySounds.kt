@@ -1,10 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
@@ -89,6 +91,11 @@ internal object MySounds {
     internal var reader: Executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "own-sounds-read").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
     }
+    /** Gives back the access to the file whose part is open ([keepAccess]). */
+    private var leaveFile: (() -> Unit)? = null
+    /** Counts the files opened: one the user did not wait for is let go ([pageLeft]). */
+    private var opening = 0
+    private var opens = false
     private var listener: WeakReference<() -> Unit>? = null
 
     /** [onChange] is called after each change (one listener: the page on screen; held weakly). */
@@ -142,7 +149,7 @@ internal object MySounds {
             closePart()
             start()
             val limit = limit
-            worker.execute {
+            work(R.string.my_sounds_mic_failed) {
                 val played = SoundDraft.played(recording)
                 val made = played?.let { SoundCuts(SoundDraft.ofFiltered(it, limit)) }
                 main.post {
@@ -165,9 +172,14 @@ internal object MySounds {
     fun importFile(ctx: Context, uri: Uri, open: (Context, Uri) -> SoundSource = ::TrackReader) {
         if (recording || working) return
         val app = ctx.applicationContext
+        val leave = keepAccess(app, uri)
+        leaveFile = null // the one before is given back by now, unless it is the same file
         closePart()
+        leaveFile = leave
         start()
-        worker.execute {
+        val id = ++opening
+        opens = true
+        work(R.string.my_sounds_file_failed) {
             var failed = R.string.my_sounds_file_failed
             val source = open(app, uri)
             val rate = try {
@@ -179,8 +191,12 @@ internal object MySounds {
             val opened = rate?.let { SoundPart(source, it, source.lengthHint(), nameOf(app, uri)) }
             main.post {
                 working = false
-                if (opened == null) {
+                opens = false
+                if (id != opening) {
+                    closePart() // the page was left meanwhile
+                } else if (opened == null) {
                     say(failed)
+                    closePart()
                 } else {
                     draft = null
                     cuts = null
@@ -195,12 +211,55 @@ internal object MySounds {
     /** The name the file's app gives it, or null. */
     private fun nameOf(ctx: Context, uri: Uri): String? = try {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    } catch (e: SecurityException) {
+    } catch (e: RuntimeException) { // a provider without names, or with trouble of its own
         null
-    } catch (e: IllegalArgumentException) { // a provider without names
-        null
-    } catch (e: UnsupportedOperationException) {
-        null
+    }
+
+    /**
+     * Keeps the access to [uri] the picker gave for as long as its part is open: the file is read again for each playing
+     * and cut, also after the settings were closed and opened. Returns what gives it back, or null when the file's app
+     * does not offer it: the access then lasts as long as the settings are open, and a failure is said.
+     *
+     * Access to any other file is given back, also one left over from a process that was stopped: nothing else in the app
+     * keeps any. Not to the same file picked again: that would take the new offer away with the old one.
+     */
+    private fun keepAccess(app: Context, uri: Uri): (() -> Unit)? {
+        val files = app.contentResolver
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        fun leave(u: Uri) = try {
+            files.releasePersistableUriPermission(u, read)
+        } catch (e: SecurityException) {
+            // gone already
+        }
+        files.persistedUriPermissions.filter { it.uri != uri }.forEach { leave(it.uri) }
+        return try {
+            files.takePersistableUriPermission(uri, read)
+            fun() { leave(uri) }
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    /** My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there. */
+    fun pageLeft() {
+        if (opens) opening++
+        if (openPart) closePart()
+    }
+
+    /** Runs [task] on the worker. Whatever it throws ends the work with the message [failed]: the buttons never wait for ever. */
+    private fun work(@StringRes failed: Int, task: () -> Unit) = worker.execute {
+        try {
+            task()
+        } catch (e: RuntimeException) {
+            Log.w("MySounds", "work on the user's sounds failed", e)
+            main.post {
+                working = false
+                opens = false
+                say(failed)
+                closePart()
+                tell()
+            }
+        }
     }
 
     private fun setPart(p: SoundPart) {
@@ -215,6 +274,8 @@ internal object MySounds {
         part?.close()
         part = null
         openPart = false
+        leaveFile?.invoke()
+        leaveFile = null
     }
 
     /** Whether a file just opened waits for its part to be chosen. */
@@ -236,7 +297,7 @@ internal object MySounds {
         if (working || recording || !edit.fits) return false
         start()
         val limit = limit
-        worker.execute {
+        work(R.string.my_sounds_file_failed) {
             val x = try {
                 p.source.gather(edit.parts)
             } catch (e: NoSoundTrackException) {
@@ -364,6 +425,7 @@ internal object MySounds {
         limit = LengthLimit.DEFAULT
         seconds = 0
         working = false
+        opens = false
         say(0)
         newsShown = news
         listener = null

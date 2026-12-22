@@ -760,6 +760,9 @@
     <string name="part_too_long">Выбрано %1$s с. Чтобы нарезать, сократите до %2$d с.</string>
     <string name="part_auto">Нарезать автоматически</string>
     <string name="part_reading">ещё читается</string>
+    <string name="part_broken">читается только до %1$s</string>
+    <string name="part_unreadable">больше не читается</string>
+    <string name="part_nothing">Всё между краями вырезано: брать нечего.</string>
     <string name="part_play">Слушать</string>
     <string name="part_pause">Пауза</string>
     <string name="part_to_start">К началу части</string>
@@ -779,7 +782,7 @@
     <string name="cut_new">Новый звук · %1$s с</string>
     <string name="cut_full">Здесь нет места для ещё одного звука</string>
     <string name="cut_split">Разрезать здесь</string>
-    <string name="cut_join">Склеить с соседним</string>
+    <string name="cut_join">Склеить со следующим</string>
     <string name="cut_delete">Убрать звук</string>
     <string name="cut_add">Добавить звук</string>
     <string name="cut_quiet_spot">тихое место</string>

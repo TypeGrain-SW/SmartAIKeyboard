@@ -329,7 +329,7 @@ private class SoundCutScreen(
         stop()
         val e = cuts.edges ?: Cut(0, cuts.audio.size)
         val from = cuts.marker.takeIf { it >= e.start && it < e.end - cuts.draft.minLength } ?: e.start
-        PartPlayer.play(cuts.source, cuts.rate, listOf(Cut(from, e.end)), cuts.gain) {
+        PartPlayer.play(ctx, cuts.source, cuts.rate, listOf(Cut(from, e.end)), cuts.gain) {
             cuts.marker = e.start
             update()
         }

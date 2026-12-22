@@ -3,6 +3,8 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
+import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
+import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
@@ -134,3 +136,19 @@ internal fun StartLanguage.description(ctx: Context): String = when (this) {
     StartLanguage.LAST -> ctx.getString(R.string.desc_startlang_last)
     StartLanguage.FIXED -> ctx.getString(R.string.desc_startlang_fixed)
 }
+
+internal fun ClipPastes.label(ctx: Context): String = ctx.getString(when (this) {
+    ClipPastes.ONE -> R.string.clip_pastes_one
+    ClipPastes.TWO -> R.string.clip_pastes_two
+    ClipPastes.THREE -> R.string.clip_pastes_three
+    ClipPastes.FIVE -> R.string.clip_pastes_five
+    ClipPastes.NEVER -> R.string.clip_pastes_never
+})
+
+internal fun ClipTime.label(ctx: Context): String = ctx.getString(when (this) {
+    ClipTime.SEC_30 -> R.string.clip_time_sec_30
+    ClipTime.MIN_1 -> R.string.clip_time_min_1
+    ClipTime.MIN_5 -> R.string.clip_time_min_5
+    ClipTime.MIN_15 -> R.string.clip_time_min_15
+    ClipTime.HOUR_1 -> R.string.clip_time_hour_1
+})

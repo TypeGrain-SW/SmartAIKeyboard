@@ -761,6 +761,9 @@
     <string name="part_too_long">נבחרו %1$s שנ׳. כדי לחתוך, קצרו ל־%2$d שנ׳.</string>
     <string name="part_auto">חיתוך אוטומטי</string>
     <string name="part_reading">עדיין בקריאה</string>
+    <string name="part_broken">ניתן לקריאה רק עד %1$s</string>
+    <string name="part_unreadable">כבר לא ניתן לקריאה</string>
+    <string name="part_nothing">כל מה שבין הקצוות נגזר: לא נשאר במה להשתמש.</string>
     <string name="part_play">השמעה</string>
     <string name="part_pause">השהיה</string>
     <string name="part_to_start">לתחילת הקטע</string>

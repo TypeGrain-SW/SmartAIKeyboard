@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.doOnNextLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
@@ -66,7 +67,11 @@ private class MySoundsScreen(private val host: SettingsHost) {
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             // The microphone is used only while the page is on screen.
-            override fun onViewDetachedFromWindow(v: View) = MySounds.stopRecording()
+            override fun onViewDetachedFromWindow(v: View) {
+                MySounds.stopRecording()
+                // A turn of the phone makes the page anew: that is not leaving it.
+                if (!ctx.isChangingConfigurations) MySounds.pageLeft()
+            }
         })
     }
 
@@ -99,7 +104,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
             MySounds.newsShown = MySounds.news
             // Work that ends at once has its result to show by now: only that.
             root.removeCallbacks(showNews)
-            root.post(showNews)
+            // On a page just opened, only once it is laid out: before that nothing has a place to scroll to.
+            if (root.isLaidOut) root.post(showNews) else root.doOnNextLayout { root.post(showNews) }
         }
     }
 

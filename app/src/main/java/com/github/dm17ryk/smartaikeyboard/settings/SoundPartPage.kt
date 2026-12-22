@@ -45,7 +45,10 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     private val redo = tools.icon(R.drawable.ic_tb_redo, R.string.part_redo) { step { part.history.redo() } }
     val actions: List<View> = listOf(undo, redo)
 
+    /** The file's name and length, and what is wrong with it. */
     private val about = ctx.note("")
+    /** Playing failed: the file cannot be read any more. */
+    private var unreadable = false
     private val strip = PartStrip(ctx, part, colors) { redraw() }
     private val wave = PartView(ctx, part, colors, this)
     /** Shown where the edges' flags are when they are out of view: a long file's part is moved to what is shown. */
@@ -194,8 +197,11 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         }
         val e = part.edit
         // From the marker, or from the part's start when the marker is outside it or at its end.
-        val from = part.marker.takeIf { it >= e.start && it < e.parts.last().end } ?: e.start
-        PartPlayer.play(part.source, part.rate, e.withStart(from).parts) {
+        val last = e.parts.lastOrNull() ?: return // both edges in a place cut out: nothing to play
+        val from = part.marker.takeIf { it >= e.start && it < last.end } ?: e.start
+        unreadable = false
+        PartPlayer.play(ctx, part.source, part.rate, e.withStart(from).parts) { ok ->
+            unreadable = !ok
             part.marker = e.start
             update()
         }
@@ -206,7 +212,15 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     fun update() {
         val e = part.edit
         val length = PartTime.short(((e.total + part.rate / 2) / part.rate))
-        about.text = listOfNotNull(part.name, length, ctx.getString(R.string.part_reading).takeIf { part.reading }).joinToString(" · ")
+        val state = when {
+            unreadable -> ctx.getString(R.string.part_unreadable)
+            part.reading -> ctx.getString(R.string.part_reading)
+            else -> part.brokenAt?.let { ctx.getString(R.string.part_broken, PartTime.short(it / part.rate)) }
+        }
+        val text = listOfNotNull(part.name, length, state).joinToString(" · ")
+        if (about.text.toString() != text) about.text = text
+        // TalkBack says what is wrong as it turns up, not each length on the way.
+        about.accessibilityLiveRegion = if (part.reading && !unreadable) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
         tools.enable(undo, part.history.canUndo)
         tools.enable(redo, part.history.canRedo)
         start.show(PartTime.tenths(e.start, part.rate))
@@ -214,10 +228,14 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         cutOut.isEnabled = e.cutOut() != null
         val seconds = PartTime.seconds(e.length, part.rate)
         val fits = e.fits
-        taken.text = if (fits) ctx.getString(R.string.part_taken, seconds, RecordingCleanup.MAX_SECONDS)
-        else ctx.getString(R.string.part_too_long, seconds, RecordingCleanup.MAX_SECONDS)
+        taken.text = when {
+            fits -> ctx.getString(R.string.part_taken, seconds, RecordingCleanup.MAX_SECONDS)
+            e.length == 0 -> ctx.getString(R.string.part_nothing)
+            else -> ctx.getString(R.string.part_too_long, seconds, RecordingCleanup.MAX_SECONDS)
+        }
         auto.isEnabled = fits
         byHand.isEnabled = fits
+        tools.enable(play, e.length > 0)
         val playing = PartPlayer.playing
         play.setImageResource(if (playing) R.drawable.ic_part_pause else R.drawable.ic_part_play)
         play.contentDescription = ctx.getString(if (playing) R.string.part_pause else R.string.part_play)

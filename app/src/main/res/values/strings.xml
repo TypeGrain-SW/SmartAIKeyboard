@@ -863,6 +863,9 @@
     <string name="part_too_long">Used: %1$s s. Shorten it to %2$d s to cut it.</string>
     <string name="part_auto">Cut automatically</string>
     <string name="part_reading">still being read</string>
+    <string name="part_broken">readable only up to %1$s</string>
+    <string name="part_unreadable">can no longer be read</string>
+    <string name="part_nothing">Everything between the edges is removed: nothing is left to use.</string>
     <string name="part_play">Play</string>
     <string name="part_pause">Pause</string>
     <string name="part_to_start">To the start of the part</string>

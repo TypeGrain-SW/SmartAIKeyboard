@@ -20,6 +20,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
+import com.github.dm17ryk.smartaikeyboard.sound.SoundSource
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -74,12 +75,31 @@ class SoundPartPageTest {
 
     private fun pick(activity: Activity, x: FloatArray, hint: Int = x.size) {
         MySounds.importFile(activity, Uri.parse("content://test/taps.mp3")) { _, _ ->
-            object : com.github.dm17ryk.smartaikeyboard.sound.SoundSource by MemorySource(x, rate) {
+            object : SoundSource by MemorySource(x, rate) {
                 override fun lengthHint(): Int = hint
             }
         }
         idle()
     }
+
+    /** A file whose reading goes as [read] says, from its start: the samples to give, then true to fail there. */
+    private fun pickOdd(activity: Activity, x: FloatArray, uri: String = "content://test/odd.mp3", end: () -> Boolean) {
+        val whole = MemorySource(x, rate)
+        MySounds.importFile(activity, Uri.parse(uri)) { _, _ ->
+            object : SoundSource {
+                override fun rate(): Int = whole.rate()
+                override fun lengthHint(): Int = s(10.0)
+                override fun read(from: Int, onSamples: (FloatArray, Int) -> Boolean): Boolean {
+                    var asked = true
+                    whole.read(from) { p, n -> onSamples(p, n).also { asked = it } }
+                    return !asked || end()
+                }
+            }
+        }
+        idle()
+    }
+
+    private fun says(activity: Activity, text: String) = views(activity).filterIsInstance<TextView>().any { text in it.text }
 
     private fun views(activity: Activity) = descendants(activity.window.decorView).filter { it.isShown }
     private fun button(activity: Activity, text: Int): View = views(activity).filterIsInstance<TextView>().first { it.text.toString().equals(activity.getString(text), ignoreCase = true) }
@@ -158,6 +178,142 @@ class SoundPartPageTest {
         button(activity, R.string.part_auto).performClick()
         idle()
         assertEquals(8, MySounds.draft!!.pieces.size)
+    }
+
+    @Test
+    fun `with both edges in a place cut out nothing is used, and no button fails on it`() = open { activity ->
+        pick(activity, FloatArray(s(60.0)))
+        MySounds.part!!.history.step(edit.withStart(s(10.0)).withEnd(s(20.0)).cutOut()!!)
+        MySounds.part!!.history.step(edit.withStart(s(12.0)).withEnd(s(18.0)))
+        MySounds.part!!.onChange!!.invoke()
+        assertTrue(edit.parts.isEmpty())
+        for (at in listOf(R.string.part_to_start, R.string.part_play, R.string.part_to_end, R.string.part_play, R.string.part_zoom_in)) {
+            views(activity).first { it.contentDescription?.toString() == activity.getString(at) }.performClick()
+            idle()
+        }
+        button(activity, R.string.part_keep).performClick()
+        idle()
+        assertFalse(button(activity, R.string.part_auto).isEnabled)
+        assertFalse(MySounds.cutPart())
+        assertTrue("says why", says(activity, activity.getString(R.string.part_nothing)))
+    }
+
+    @Test
+    fun `a file that fails on the way is used up to there, and the page says so`() {
+        for (end in listOf({ false }, { throw IllegalStateException("the codec gave up") })) {
+            open { activity ->
+                pickOdd(activity, taps().copyOf(s(3.0)), end = end)
+                assertEquals(s(3.0), edit.total)
+                assertFalse(MySounds.part!!.reading)
+                assertTrue(says(activity, activity.getString(R.string.part_broken, "0:03")))
+                button(activity, R.string.part_auto).performClick()
+                idle()
+                assertEquals(3, MySounds.draft!!.pieces.size)
+            }
+        }
+    }
+
+    @Test
+    fun `a file with no samples in it gives no sounds, and says so`() = open { activity ->
+        pickOdd(activity, FloatArray(0)) { true }
+        assertTrue(MySounds.cutPart())
+        idle()
+        assertNull(MySounds.draft)
+        assertEquals(R.string.my_sounds_file_failed, MySounds.message)
+    }
+
+    @Test
+    fun `playing a file that can no longer be read says so`() = open { activity ->
+        var gone = false
+        var asked = 0
+        pickOdd(activity, taps()) { asked++; !gone }
+        gone = true
+        // A part with nothing to read, as when the file is gone: the reading fails at once.
+        MySounds.part!!.history.onAll { it.resized(s(11.0)).withEnd(s(11.0)).withStart(s(10.0)) }
+        described(activity, activity.getString(R.string.part_play)).performClick()
+        var tries = 0
+        while (!says(activity, activity.getString(R.string.part_unreadable)) && tries++ < 200) {
+            Thread.sleep(25)
+            idle()
+        }
+        assertEquals("read to draw it and to play it", 2, asked)
+        assertTrue(says(activity, activity.getString(R.string.part_unreadable)))
+        assertNotNull("can be tried again", described(activity, activity.getString(R.string.part_play)))
+    }
+
+    @Test
+    fun `whatever goes wrong as a file is opened, the page says so and its buttons work again`() = open { activity ->
+        MySounds.importFile(activity, Uri.parse("content://test/odd")) { _, _ -> throw NullPointerException("an odd provider") }
+        idle()
+        assertFalse(MySounds.working)
+        assertNull(MySounds.part)
+        assertEquals(R.string.my_sounds_file_failed, MySounds.message)
+        assertTrue(app.contentResolver.persistedUriPermissions.isEmpty())
+        pick(activity, taps())
+        assertNotNull(MySounds.part)
+    }
+
+    @Test
+    fun `whatever goes wrong as a part is cut, the page says so and its buttons work again`() = open { activity ->
+        var odd = false
+        pickOdd(activity, taps().copyOf(s(3.0))) { if (odd) throw IllegalArgumentException("odd") else true }
+        odd = true
+        MySounds.part!!.history.onAll { it.resized(s(4.0)).withEnd(s(4.0)) }
+        assertTrue(MySounds.cutPart())
+        idle()
+        assertFalse(MySounds.working)
+        assertEquals(R.string.my_sounds_file_failed, MySounds.message)
+    }
+
+    @Test
+    fun `the access to a file is kept while its part is open, and given back after`() = open { activity ->
+        fun kept() = app.contentResolver.persistedUriPermissions.map { it.uri.toString() }
+        app.contentResolver.takePersistableUriPermission(Uri.parse("content://test/left_over.mp3"), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        pick(activity, taps())
+        assertEquals("a stopped process's is given back", listOf("content://test/taps.mp3"), kept())
+        pick(activity, taps())
+        assertEquals("the same file again", listOf("content://test/taps.mp3"), kept())
+        pickOdd(activity, taps()) { true }
+        assertEquals("another file", listOf("content://test/odd.mp3"), kept())
+        button(activity, R.string.part_auto).performClick()
+        idle()
+        assertEquals("another part of it may be chosen", 1, kept().size)
+        MySounds.discard()
+        assertTrue(kept().isEmpty())
+    }
+
+    @Test
+    fun `leaving My sounds while a file is opened does not call the user back there`() {
+        val later = mutableListOf<Runnable>()
+        MySounds.worker = Executor { later += it }
+        open { activity ->
+            pick(activity, taps())
+            (activity as SettingsActivity).open(SettingsPage.VIBRATION)
+            idle()
+            later.forEach(Runnable::run)
+            idle()
+            assertFalse(MySounds.working)
+            assertNull(MySounds.part)
+            assertTrue(app.contentResolver.persistedUriPermissions.isEmpty())
+            activity.open(SettingsPage.MY_SOUNDS)
+            idle()
+            assertNotNull(button(activity, R.string.my_sounds_record))
+            assertTrue(views(activity).none { it is PartView })
+        }
+    }
+
+    @Test
+    fun `turning the phone while a file is opened still opens its part`() {
+        val later = mutableListOf<Runnable>()
+        MySounds.worker = Executor { later += it }
+        open { activity ->
+            pick(activity, taps())
+            activity.recreate()
+            idle()
+            later.forEach(Runnable::run)
+            idle()
+            assertNotNull(MySounds.part)
+        }
     }
 
     @Test
