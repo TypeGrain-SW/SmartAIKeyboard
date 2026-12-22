@@ -67,12 +67,90 @@
         <activity
             android:name="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
             android:exported="true"
+            android:label="@string/app_name" />
+
+        <!-- The launcher icon (#183): one alias of SettingsActivity per Enter key color, and exactly one is
+             enabled at any time (LauncherIcon). Sky is the default and the only one enabled here; the others
+             are switched on by the "Icon follows the Enter color" setting. The activity itself has no launcher
+             entry: the app's own intents name it by class, and that works whichever alias is enabled. -->
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Sky"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Mint"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mint"
+            android:roundIcon="@mipmap/ic_launcher_mint_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Ember"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_ember"
+            android:roundIcon="@mipmap/ic_launcher_ember_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Cobalt"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cobalt"
+            android:roundIcon="@mipmap/ic_launcher_cobalt_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Sage"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sage"
+            android:roundIcon="@mipmap/ic_launcher_sage_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.github.dm17ryk.smartaikeyboard.launcher.Brick"
+            android:targetActivity="com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_brick"
+            android:roundIcon="@mipmap/ic_launcher_brick_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name="com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService"
