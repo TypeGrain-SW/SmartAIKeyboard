@@ -234,7 +234,10 @@ class AbcButtonTest {
         assertFalse("ABC does not tell its keycap where its label is (#598)", ink.isEmpty)
         val letters = Rect().also { abc.paint.getTextBounds(abc.text.toString(), 0, abc.text.length, it) }
         assertEquals("the label's box is not as wide as its letters", letters.width().toFloat(), ink.width(), INK_SLACK_PX)
-        assertEquals("the label's box is not across the keycap's middle", 0f, ink.centerX(), INK_SLACK_PX)
+        // The line is centred on the keycap by its advance; its letters sit as far off that as their side bearings.
+        val lettersOffMiddle = (letters.left + letters.right) / 2f - abc.paint.measureText(abc.text.toString()) / 2f
+        assertEquals("the label's box is not across the keycap's middle", lettersOffMiddle, ink.centerX(), INK_SLACK_PX)
+        faceOf(abc, Color.BLACK) // drawn once: the keycap gets its bounds, inside the insets
         val halfH = cap.bounds.height() / 2f
         assertTrue("the label's box $ink is off the keycap (half its height $halfH px)", ink.top > -halfH && ink.bottom < halfH)
     }
