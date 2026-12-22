@@ -52,9 +52,15 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     private val base = Array(SLOTS) { Path() }
     private val baseW = FloatArray(SLOTS) { -1f }
     private val baseH = FloatArray(SLOTS)
-    private val now = Array(SLOTS) { Path() }
-    private val last = Array(SLOTS) { RectF() }
-    private val lastValid = BooleanArray(SLOTS)
+    /**
+     * Each part's outline laid on the last two rectangles asked for ([KEPT] per part): a skinned mechanical key
+     * draws its face's outline on its top and on the flat face scaled onto it (#623) on every draw.
+     */
+    private val now = Array(SLOTS * KEPT) { Path() }
+    private val last = Array(SLOTS * KEPT) { RectF() }
+    private val lastValid = BooleanArray(SLOTS * KEPT)
+    /** Which of a part's two kept outlines was laid last. */
+    private val newest = IntArray(SLOTS)
     private val matrix = Matrix()
 
     /** How many outlines were built (a test counts them: never per frame). */
@@ -73,16 +79,26 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
             OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
             baseW[slot] = r.width().coerceAtLeast(1f)
             baseH[slot] = r.height().coerceAtLeast(1f)
-            lastValid[slot] = false
+            for (k in 0 until KEPT) lastValid[slot * KEPT + k] = false
             builds++
         }
-        if (lastValid[slot] && last[slot] == r) return now[slot]
+        for (k in 0 until KEPT) {
+            val i = slot * KEPT + k
+            if (lastValid[i] && last[i] == r) {
+                newest[slot] = k
+                return now[i]
+            }
+        }
+        // The older of the two makes way.
+        val k = (newest[slot] + 1) % KEPT
+        val i = slot * KEPT + k
         matrix.setScale(r.width() / baseW[slot], r.height() / baseH[slot])
         matrix.postTranslate(r.left, r.top)
-        base[slot].transform(matrix, now[slot])
-        last[slot].set(r)
-        lastValid[slot] = true
-        return now[slot]
+        base[slot].transform(matrix, now[i])
+        last[i].set(r)
+        lastValid[i] = true
+        newest[slot] = k
+        return now[i]
     }
 
     companion object {
@@ -90,6 +106,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
         const val SIDE = 1
         const val FACE = 2
         private const val SLOTS = 3
+        private const val KEPT = 2
     }
 }
 
@@ -117,6 +134,9 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
     val legendInk = RectF()
+
+    /** [legendInk] as the key's view reports it, on the face as drawn: a mechanical key's smaller top (#623, [scaleLabel]). */
+    val reportedInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
     private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
     /** The dome, glass block, ridges and shimmer of #613. */
@@ -404,6 +424,17 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      */
     val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
 
+    private var labelX = 1f
+
+    /**
+     * Tells the label ([reportedInk], [labelHalf]) on the face as it is laid out: [x] times as wide and [y] times as
+     * tall as the top it is reported on (#623). A flat key's face is drawn as laid out: 1.
+     */
+    fun scaleLabel(x: Float = 1f, y: Float = 1f) {
+        labelX = x
+        legendInk.set(reportedInk.left * x, reportedInk.top * y, reportedInk.right * x, reportedInk.bottom * y)
+    }
+
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
     private fun drawSpot(canvas: Canvas, face: Path, box: RectF) {
         val s = spot ?: return
@@ -416,7 +447,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             var cx = 0f
             var cy = 0f
             // A pixel past the label's ends, times its reach.
-            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * s.labelReach)
+            if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * labelX * s.labelReach)
             // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
             // it moves to their middle and grows to them.
             val ink = legendInk
