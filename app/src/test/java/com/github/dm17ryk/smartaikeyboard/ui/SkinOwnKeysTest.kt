@@ -218,6 +218,10 @@ class SkinOwnKeysTest {
         for (id in listOf("bubble_soap", "sweet_candy")) {
             check("$id's shade", Skins.byId(id)!!, KeyRole.LETTER, KEY_W) { cap, x, y -> cap.setLegendInk(-30f * x, -10f * y, 36f * x, 46f * y) }
         }
+        // A letter's tail down to the edge: the rim's color under it, the dial's hour mark left out.
+        for (id in listOf("pearl_rose", "watch_dial")) {
+            check("$id's edge under a tail", Skins.byId(id)!!, KeyRole.LETTER, KEY_W) { cap, x, y -> cap.setLegendInk(-20f * x, -20f * y, 24f * x, 44f * y) }
+        }
         check("space_mission's stars", Skins.byId("space_mission")!!, KeyRole.SPACE, KEY_W * 5) { cap, x, _ -> cap.legendHalfWidth = 120f * x }
     }
 

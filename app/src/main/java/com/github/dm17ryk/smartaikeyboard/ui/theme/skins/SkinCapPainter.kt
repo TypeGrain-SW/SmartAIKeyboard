@@ -132,6 +132,9 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     private val filmTurn = film?.let { it.turn + if (it.perKey) SeededRandom(look.seed).next() else 0f } ?: 0f
     /** The key's label as drawn, in px from the face's middle (y down); empty when not reported. */
     val legendInk = RectF()
+
+    /** [legendInk] as the key's view reports it, on the face as drawn: a mechanical key's smaller top (#623, [scaleLabel]). */
+    val reportedInk = RectF()
     /** The sparks, facets, scanlines and pressed hatching of #478 and #483. */
     private val extras = CapExtras(look, density, legendInk).takeUnless { it.isEmpty }
     /** The dome, glass block, ridges and shimmer of #613. */
@@ -417,13 +420,14 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     val liftsTails: Boolean = (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
 
     private var labelX = 1f
-    private var labelY = 1f
-    private val inkOnFace = RectF()
 
-    /** How much larger the face is laid out than the top the label is reported on, across and down (#623); 1 on a flat key. */
-    fun scaleLabel(x: Float, y: Float) {
+    /**
+     * Tells the label ([reportedInk], [labelHalf]) on the face as it is laid out: [x] times as wide and [y] times as
+     * tall as the top it is reported on (#623). A flat key's face is drawn as laid out: 1.
+     */
+    fun scaleLabel(x: Float = 1f, y: Float = 1f) {
         labelX = x
-        labelY = y
+        legendInk.set(reportedInk.left * x, reportedInk.top * y, reportedInk.right * x, reportedInk.bottom * y)
     }
 
     /** The spot: an oval as wide and tall as it and its soft edge, low on the face, or a shade on its middle. */
@@ -441,8 +445,7 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
             if (s.labelReach > 0f && labelHalf > 0f) half = maxOf(half, (labelHalf + density) * labelX * s.labelReach)
             // A pixel round the label's letters, times its reach, when the shade as sized does not reach them all:
             // it moves to their middle and grows to them.
-            val ink = inkOnFace
-            ink.set(legendInk.left * labelX, legendInk.top * labelY, legendInk.right * labelX, legendInk.bottom * labelY)
+            val ink = legendInk
             if (s.legendReach > 0f && !ink.isEmpty) {
                 val needW = (ink.width() / 2f + density) * s.legendReach
                 val needH = (ink.height() / 2f + density) * s.legendReach

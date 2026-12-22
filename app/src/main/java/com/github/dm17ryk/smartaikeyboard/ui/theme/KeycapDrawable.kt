@@ -128,9 +128,11 @@ class KeycapDrawable(
      * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
      */
     fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
-        val ink = skinCap?.legendInk ?: return
+        val skin = skinCap ?: return
+        val ink = skin.reportedInk
         if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
         ink.set(left, top, right, bottom)
+        skin.scaleLabel() // a mechanical key scales it when it draws ([drawScaledSkinFace])
         invalidateSelf()
     }
 
