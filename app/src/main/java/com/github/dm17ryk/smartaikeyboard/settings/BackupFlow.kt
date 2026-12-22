@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
@@ -265,7 +266,7 @@ internal object BackupFlow {
     }
 
     /** The typed characters as a char array (no String copy), and the field emptied. */
-    private fun Editable.takeChars(): CharArray = CharArray(length).also { getChars(0, length, it, 0); clear() }
+    private fun Editable.takeChars(): CharArray = CharArray(length).also { TextUtils.getChars(this, 0, length, it, 0); clear() }
 
     private fun progress(ctx: Context, @StringRes message: Int): AlertDialog =
         MaterialAlertDialogBuilder(ctx).setMessage(message).setCancelable(false).show()

@@ -77,7 +77,7 @@ internal object PanelControl {
                 info.className = role
                 val on = checked() ?: return
                 info.isCheckable = true
-                info.isChecked = on
+                info.checked = if (on) AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE
             }
         })
     }
