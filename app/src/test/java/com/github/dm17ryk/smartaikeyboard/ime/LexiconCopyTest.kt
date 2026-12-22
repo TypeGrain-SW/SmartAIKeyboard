@@ -171,6 +171,25 @@ class LexiconCopyTest {
     }
 
     @Test
+    fun `a copy leaves 2 percent of the disk free, at least 16 MB and at most 500 MB`() {
+        val gb = 1024L * 1024 * 1024
+        val mb = 1024L * 1024
+        fun reserve(total: Long) = LexiconCopies(dir, "1", totalSpace = { total }).reserve(dir)
+        assertEquals(16 * mb, reserve(500 * mb))
+        assertEquals(16 * mb, reserve(800 * mb)) // 2 % is exactly 16 MB
+        assertEquals(10 * gb / 50, reserve(10 * gb)) // about 200 MB
+        assertEquals(500 * mb, reserve(100 * gb))
+        assertEquals(500 * mb, reserve(1024 * gb))
+        // 1 GB free of a 100 GB disk: room for the file and 500 MB, so the copy is made.
+        open(LexiconCopies(dir, "1", usableSpace = { gb }, totalSpace = { 100 * gb }).map("dict/en.lex") { ByteArrayInputStream(first) })
+        // 510 MB free there, for a file of 49 MB (its header says so): no room for it and 500 MB.
+        val big = first.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, (49 * mb).toInt()) }
+        val nearlyFull = LexiconCopies(dir, "1", usableSpace = { 510 * mb }, totalSpace = { 100 * gb })
+        assertTrue(failure { nearlyFull.map("dict/ru.lex") { ByteArrayInputStream(big) } }.contains("no room"))
+        assertFalse(File(dir, "ru.lex").exists())
+    }
+
+    @Test
     fun `the languages marked failed in this install read their text`() {
         place("ru.lex", first)
         copies().openFailed("ru", formatError = true)
@@ -202,7 +221,7 @@ class LexiconCopyTest {
         val good = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
         val damaged = good.copyOf()
         val b = ByteBuffer.wrap(damaged).order(ByteOrder.LITTLE_ENDIAN)
-        b.putInt(b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
+        b.putInt(b.getInt(LexiconFile.TABLE_AT + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
         // What the open of the mapped copy throws (opened here from the bytes: Windows, where the
         // tests also run, would not delete a file still mapped).
         val error = try {

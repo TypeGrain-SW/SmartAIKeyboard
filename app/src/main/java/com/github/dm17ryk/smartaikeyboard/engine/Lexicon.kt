@@ -5,8 +5,9 @@ import java.util.BitSet
 import kotlin.math.ln
 
 // Compiled into buildSrc as well (the dictionary compiler, #644): this file, WordIndex.kt,
-// LexiconFile.kt and Misspellings.kt use only the Kotlin and Java libraries, never Android or another
-// engine type.
+// LexiconFile.kt, Misspellings.kt and, for the word pairs (stage 2), BigramModel.kt, Endings.kt,
+// LongIntMap.kt and CompiledPairs.kt use only the Kotlin and Java libraries and one another, never
+// Android or another engine type.
 
 /**
  * Word list with frequencies, stored as a compact array-based trie.
