@@ -223,5 +223,99 @@ class RecordingCleanupTest {
         assertEquals(0.0, kotlin.math.hypot(sine[5], zero[5]), 1e-9)
     }
 
+    /** Ten key sounds, 400 ms apart from 400 ms on, between the microphone's click at 20 ms and a tap on Stop at [stopMs]. */
+    private fun taken(stopMs: Int, vararg extra: Int): Recording {
+        val x = noise((stopMs + 150) / 1000.0, rms = 0.002f)
+        click(x, 20, 0.7f, seed = 1)
+        for (i in 0 until 10) click(x, 400 + 400 * i, 0.5f, seed = 10L + i)
+        extra.forEach { click(x, it, 0.5f, seed = it.toLong()) }
+        // The finger is heard just before the screen reports it, and again as it lifts.
+        click(x, stopMs - 15, 0.6f, seed = 2)
+        click(x, stopMs + 100, 0.3f, seed = 3)
+        return Recording(Pcm(x, RATE), stopAt = ms(stopMs))
+    }
+
+    @Test
+    fun `the microphone's click and the tap on Stop are no sounds, the ten between them are`() {
+        val recording = taken(stopMs = 4600)
+        val draft = SoundDraft.ofRecording(recording)!!
+        assertEquals(List(7) { PieceGroup.LETTERS } + listOf(PieceGroup.SPACE, PieceGroup.ENTER, PieceGroup.DELETE), draft.pieces.map { it.group })
+        draft.cuts.forEachIndexed { i, c ->
+            val at = 400 + 400 * i - RecordingCleanup.START_MS
+            assertTrue("sound $i starts at ${c.start}, not ${ms(at)}", abs(c.start - ms(at)) <= ms(5))
+        }
+        // The same sound as a picked file is used whole: the microphone, the tap and the lift count.
+        assertEquals(13, SoundDraft.of(recording.pcm).pieces.size)
+    }
+
+    @Test
+    fun `a sound close to either end of a recording is kept`() {
+        // 60 ms after the part left out at the start; 120 ms before the finger touched Stop.
+        val draft = SoundDraft.ofRecording(taken(stopMs = 4600, 210, 4480))!!
+        assertEquals(12, draft.pieces.size)
+        assertTrue(abs(draft.cuts.first().start - ms(210 - RecordingCleanup.START_MS)) <= ms(5))
+        assertTrue(abs(draft.cuts.last().start - ms(4480 - RecordingCleanup.START_MS)) <= ms(5))
+        // One still sounding at the touch loses only its end.
+        val x = noise(2.0, rms = 0.002f)
+        burst(x, 1000, 600, 0.4f)
+        val long = SoundDraft.ofRecording(Recording(Pcm(x, RATE), stopAt = ms(1400)))!!
+        assertEquals(1, long.pieces.size)
+        assertTrue("${long.cuts[0].length}", abs(long.cuts[0].length - ms(400 - RecordingCleanup.STOP_LEAD_MS)) <= ms(5))
+    }
+
+    @Test
+    fun `a recording that no finger ended keeps its end`() {
+        val x = noise(1.0, rms = 0.002f)
+        click(x, 500, 0.5f)
+        click(x, 960, 0.5f)
+        assertEquals(2, SoundDraft.ofRecording(Recording(Pcm(x, RATE)))!!.pieces.size)
+    }
+
+    @Test
+    fun `with nothing played, a recording has no sounds, not one to cut evenly`() {
+        val x = noise(3.0, rms = 0.002f)
+        click(x, 5, 0.7f)
+        click(x, 2900, 0.6f)
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(x, RATE), stopAt = ms(2910))))
+        // Silence, and one shorter than what is left out.
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(FloatArray(RATE), RATE), stopAt = RATE)))
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(x.copyOf(ms(100)), RATE), stopAt = ms(60))))
+        // A hum was played: it is there, only with no pause.
+        val hum = FloatArray(2 * RATE) { (0.3 * sin(2 * PI * 600 * it / RATE)).toFloat() }
+        assertTrue(SoundDraft.ofRecording(Recording(Pcm(hum, RATE), stopAt = 2 * RATE))!!.noPause)
+    }
+
+    @Test
+    fun `quiet taps of a weak microphone are sounds, the room's noise alone is not`() {
+        // Clicks far under the peak a recording with nothing in it may have, but clear of their noise.
+        val x = noise(4.6, rms = 0.0002f)
+        for (i in 0 until 10) click(x, 400 + 400 * i, 0.01f, seed = 10L + i)
+        assertTrue(x.maxOf { abs(it) } < RecordingCleanup.NOTHING_PEAK)
+        val draft = SoundDraft.ofRecording(Recording(Pcm(x, RATE)))!!
+        assertEquals(10, draft.pieces.size)
+        assertTrue("raised to be heard", draft.pieces.all { p -> RecordingCleanup.loudness(p.samples, RATE) > 0.05f })
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(noise(4.6, rms = 0.0002f), RATE))))
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(noise(4.6, rms = 0.003f), RATE))))
+    }
+
+    @Test
+    fun `the microphone's constant offset makes no click where the start is left out`() {
+        val x = noise(2.0, rms = 0.002f)
+        for (i in x.indices) x[i] += 0.1f
+        click(x, 1000, 0.5f)
+        val draft = SoundDraft.ofRecording(Recording(Pcm(x, RATE)))!!
+        assertEquals(1, draft.pieces.size)
+        assertTrue(abs(draft.cuts[0].start - ms(1000 - RecordingCleanup.START_MS)) <= ms(5))
+    }
+
+    @Test
+    fun `the touch on Stop is found in the recording by its time`() {
+        assertEquals(RATE, SoundRecorder.sampleAt(time = 5_000, readAt = 5_000, size = RATE, rate = RATE))
+        assertEquals(RATE - ms(120), SoundRecorder.sampleAt(time = 4_880, readAt = 5_000, size = RATE, rate = RATE))
+        // Touched after the last read, or before the recording: at its ends.
+        assertEquals(RATE, SoundRecorder.sampleAt(time = 5_040, readAt = 5_000, size = RATE, rate = RATE))
+        assertEquals(0, SoundRecorder.sampleAt(time = 1_000, readAt = 5_000, size = RATE, rate = RATE))
+    }
+
     private fun db(ratio: Float): Double = 20 * log10(ratio.toDouble())
 }
