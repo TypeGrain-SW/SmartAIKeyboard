@@ -2058,8 +2058,11 @@ class Corrector(
     ): Pick {
         val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
+        // Completions that never replace the word still read its keys another way: a word several
+        // slips away must lead them too (#648).
+        val farRivals = ranked.filter { it.kind == Kind.COMPLETION && !readsTyped(it, typed, truncated) }
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
-        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
+        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         if (pool === eligible) return pick
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
         if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
@@ -2071,11 +2074,14 @@ class Corrector(
         val oneEditFar = byKeyDistance(typed, eligible, maxCost, typedScore) {
             if (isOneEdit(typed, it.text)) 0.0 else farKeyDiscount(it)
         }
-        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
+        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
-    /** [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final. */
+    /**
+     * [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final.
+     * [farRivals]: completions outside [pool] that a word several slips away must still lead (#648).
+     */
     private fun pickFrom(
         typed: String,
         pool: List<Suggestion>,
@@ -2085,6 +2091,7 @@ class Corrector(
         typedFloor: Double,
         noRival: Set<String>,
         completionPrefixes: Set<String>,
+        farRivals: List<Suggestion> = emptyList(),
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
@@ -2123,12 +2130,17 @@ class Corrector(
         // not dispute them), and not a reading above it that the rules above already set aside for
         // it ([withoutLostLetter], [fewerSlipsReading]): "кдпвиаьур" after "обычных" is
         // "клавиатур", whatever "клавиатуры" and "клавиатуре" score.
+        // A longer word still being typed counts as well ([farRivals], #648), unless it is the
+        // pick with more letters: "приип" after "на" is no "приёме" (three slips) when
+        // "примерно" scores 0.71 below it.
         if (!habit && top.kind != Kind.SPLIT) {
             val below = pool.firstOrNull {
                 it !== top && it.score <= top.score && !isSameWord(it, top, pool) &&
                     !isOneLetterLonger(it.text, top.text) && !isOneLetterLonger(top.text, it.text)
             }
-            val farLead = top.score - maxOf(below?.score ?: Double.NEGATIVE_INFINITY, typedScore)
+            val completion = farRivals.filter { !it.text.startsWith(top.text, ignoreCase = true) }.maxByOrNull { it.score }
+            val rival = maxOf(below?.score ?: Double.NEGATIVE_INFINITY, completion?.score ?: Double.NEGATIVE_INFINITY)
+            val farLead = top.score - maxOf(rival, typedScore)
             if (farLead < farSlipsLead(typed, top)) return Pick(null, Kept.FAR_SLIPS)
         }
         if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text, top.score - typedFloor)
@@ -3072,6 +3084,9 @@ class Corrector(
 
     @Volatile private var keys = Keys(geometry, sameKey)
     private val geometry: KeyGeometry get() = keys.geometry
+    /** Where the letters are now ([useGeometry]): a corrector kept for a switch back follows the keys too (#625). */
+    @androidx.annotation.VisibleForTesting
+    internal val keyGeometry: KeyGeometry get() = keys.geometry
     internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 
