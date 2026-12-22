@@ -19,8 +19,10 @@ import java.io.OutputStream
  *   IOException, but through a map it stops the app at every load.
  * - `<lang>.lex.failed` holds the stamp under which a checked copy still did not open ([openFailed]:
  *   another format version, other misspellings left out), or the APK's own file failed its check.
- *   Until the app changes, that language reads the APK's file into the heap ([notMapped], #698): a new copy
- *   of the same file would not open either.
+ *   Until the app changes, no copy of it is made again, as a new copy of the same file would not
+ *   open either: the language reads the APK's file into the heap ([notMapped], #698). When the
+ *   APK's file is the damaged one, that read fails as well, once for the life of the process
+ *   (CorrectorRepository), and the language types without corrections until an update.
  *
  * A copy that could not be made (a full disk, an error of the storage) leaves no mark: it is not tried
  * again until the keyboard starts again ([LexiconCopies] lives as long as the keyboard), so not at
@@ -97,8 +99,8 @@ internal class LexiconCopies(
      * The checked copy of [lang] was mapped but could not be used. When it no longer passes its
      * stream check, the storage spoiled it since: the copy and its mark go, and the next load copies
      * it again. When it still passes and the open found a [formatError], the file itself is wrong for
-     * this app (other misspellings left out): a new copy would not open either, so the APK's file is read into the heap
-     * until the app changes. Any other error leaves the copy as it is.
+     * this app (other misspellings left out): a new copy would not open either, so the APK's file is
+     * read into the heap until the app changes. Any other error leaves the copy as it is.
      */
     fun openFailed(lang: String, formatError: Boolean) = synchronized(LOCK) {
         val name = "$lang.${LexiconFile.EXTENSION}"
@@ -111,7 +113,10 @@ internal class LexiconCopies(
         }
     }
 
-    /** The languages that read their file into the heap in this install (`.failed` marks of this stamp). */
+    /**
+     * The languages that read the APK's file into the heap in this install, or try to (`.failed`
+     * marks of this stamp): their room is counted as the heap read's.
+     */
     fun notMapped(): Set<String> = synchronized(LOCK) {
         dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(FAILED) && read(it) == stamp }
             .mapTo(HashSet()) { it.name.removeSuffix(FAILED).substringBefore('.') }

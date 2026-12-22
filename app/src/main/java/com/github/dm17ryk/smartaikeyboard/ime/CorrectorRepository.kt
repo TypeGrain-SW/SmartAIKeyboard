@@ -203,6 +203,43 @@ class CorrectorRepository(
 
     fun isLoading(lang: String): Boolean = requestedLang == lang && loadedLang != lang
 
+    /** Why a language's last load gave no corrector (#698). */
+    enum class Failure {
+        /** Its word list could not be read: the APK's own file is damaged, which an update or a reinstall fixes. */
+        UNREADABLE,
+
+        /** The heap ran out while it was built: built again at a later request ([retryAfterMs]). */
+        OUT_OF_MEMORY,
+
+        /** Something else failed while it was built (its learned words, say): built again at the next switch to it. */
+        ERROR,
+    }
+
+    /** Each language's last failure, with when it came ([nowMs]); none once it loaded. */
+    private val failures = ConcurrentHashMap<String, Pair<Failure, Long>>()
+
+    /** Why the last load of [lang] gave no corrector; null when it gave one, or none finished. */
+    fun failure(lang: String): Failure? = failures[lang]?.first
+
+    /**
+     * How long after a build that ran out of memory the next request of the same language builds it
+     * again: the page is built for every field and more, and a build takes a second or more.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var retryAfterMs = OUT_OF_MEMORY_RETRY_MS
+
+    private fun nowMs(): Long = System.nanoTime() / NANOS_PER_MS
+
+    /**
+     * Whether a request of [lang], the language asked for already, builds it again: its last build ran
+     * out of memory at least [retryAfterMs] ago (#698). Under [cacheLock].
+     */
+    private fun retryDue(lang: String): Boolean {
+        if (loadedLang != lang || corrector != null) return false
+        val (failure, at) = failures[lang] ?: return false
+        return failure == Failure.OUT_OF_MEMORY && nowMs() - at >= retryAfterMs
+    }
+
     /**
      * Where the letter page's keys are: its [letterRows] (labels, without the digit row) and whether it
      * shows Shift ([shiftKey], [KeyboardSpec.cased][com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec.cased]).
@@ -245,7 +282,10 @@ class CorrectorRepository(
                     "large=${wanted.large} rows=${wanted.letterRows.size} stretchPct=${(100 * wanted.rowStretch).roundToInt()}")
             }
             ready?.let { useKeys(it, geometry, wanted.large) }
-            if (!switching) return
+            if (!switching) {
+                if (!retryDue(lang)) return
+                loadedLang = null // built again: loading meanwhile
+            }
             swappedIn = ready
         }
         if (swappedIn != null) {
@@ -267,6 +307,12 @@ class CorrectorRepository(
                 attempt.exceptionOrNull()?.let { Log.e(TAG, "cannot load corrector for $lang", it) }
             }
             val result = attempt.getOrNull()
+            val failure = when {
+                result != null -> null
+                attempt.exceptionOrNull() == null -> Failure.UNREADABLE // no word list it could read
+                attempt.exceptionOrNull() is OutOfMemoryError -> Failure.OUT_OF_MEMORY
+                else -> Failure.ERROR
+            }
             // A layout change either reaches this load here or moves the published corrector in request().
             synchronized(cacheLock) {
                 if (closed || requestedLang != lang || generation != gen) {
@@ -278,6 +324,7 @@ class CorrectorRepository(
                 // Swapped in or built by another load meanwhile (#625): that one stays, reported once.
                 if (loadedLang == lang && corrector != null) return@executeOrDrop
                 keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
+                if (failure == null) failures.remove(lang) else failures[lang] = failure to nowMs()
                 corrector = result
                 // A concurrent block() reaches the published corrector here or in block() itself.
                 result?.let { if (it.blocked != blocked) it.blocked = blocked }
@@ -387,17 +434,25 @@ class CorrectorRepository(
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
                 // the error, when there is one, says what was wrong with the file.
                 if (error == null) {
-                    Log.w(TAG, "no compiled word list for $lang; reading the words from the text")
+                    Log.w(TAG, "no compiled word list to map for $lang")
                 } else {
                     Log.w(TAG, "cannot map the compiled word list of $lang; reading it into memory", error)
                 }
                 if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
             },
             // The APK's own file is damaged: the language types without corrections (onLoaded: null).
-            readFailed = { _, error -> Log.e(TAG, "cannot read the compiled word list of $lang into memory", error) },
+            // Remembered for the life of the process, so it is not inflated whole again at each switch.
+            readFailed = { _, error ->
+                if (error == null) {
+                    Log.w(TAG, "the compiled word list of $lang was found damaged before; not read again")
+                } else {
+                    Log.e(TAG, "cannot read the compiled word list of $lang into memory", error)
+                }
+            },
+            damaged = damagedLexicons,
         ) ?: return null
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
-        // From the same compiled file, mapped (#644 stage 2); from the text with the words.
+        // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
         val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
@@ -538,7 +593,18 @@ class CorrectorRepository(
     internal companion object {
         private const val TAG = "CorrectorRepository"
         private const val NANOS_PER_MS = 1_000_000L
+
+        /** [retryAfterMs] on a phone: half a minute, so a heap that stays full is not hammered by builds. */
+        const val OUT_OF_MEMORY_RETRY_MS = 30_000L
         private const val MB = 1024L * 1024L
+
+        /**
+         * The languages whose compiled word list in the APK failed to read into the heap (damaged,
+         * cut off, a bad block): [Languages.lexicon] does not read such a file again. Kept for the
+         * life of the process, across keyboard restarts: the APK does not change while it runs, and
+         * an update starts a new process.
+         */
+        private val damagedLexicons: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         /**
          * The heap one corrector of each language takes, in MB, rounded up: the "whole corrector, word
@@ -609,8 +675,8 @@ class CorrectorRepository(
          * Whether the [error] marks the language failed until the app changes, when its copy still
          * passes its check ([LexiconCopies.openFailed]): only a format error of the open
          * (LexiconFormatException), as the file itself is then wrong for this app. Anything else (an
-         * error reading the assets' list, a reader that broke on a file) is no reason to read the text
-         * until the next update.
+         * error reading the assets' list, a reader that broke on a file) is no reason to read the file
+         * into the heap until the next update.
          */
         internal fun marksFailed(error: Exception?): Boolean = error is LexiconFormatException
     }

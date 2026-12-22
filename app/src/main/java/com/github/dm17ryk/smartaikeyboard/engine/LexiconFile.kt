@@ -444,18 +444,24 @@ object LexiconFile {
     /**
      * Reads the compiled file in [input] whole into a buffer on the heap, for [open] (#698): what the
      * app does when it cannot map a copy of the file. The array is the length the header gives, so a
-     * file of N bytes takes N bytes of heap, with no larger buffer on the way. [open] then checks the
-     * rest, the CRC of the body too.
+     * file of N bytes takes N bytes of heap, with no larger buffer on the way. Nothing is allocated
+     * before the header is checked (its magic, version and size) and the length it gives is the
+     * file's own [length], where the caller knows it (the asset's length in the APK): a damaged
+     * header asks for no array of a size it made up. [open] then checks the rest, the CRC of the
+     * body too.
      *
-     * @throws LexiconFormatException when the header gives no length this app could hold, or the file
-     *   ends before it or goes on after it.
+     * @param length the file's length, or -1 when it is not known.
+     * @throws LexiconFormatException when the header is not one of this version, gives no length
+     *   this app could hold or another than [length], or the file ends before it or goes on after it.
      */
-    fun read(input: InputStream): ByteBuffer {
+    fun read(input: InputStream, length: Long = -1L): ByteBuffer {
         val header = ByteArray(HEADER_SIZE)
         val got = readFully(input, header, 0)
-        val size = fileSize(header.copyOf(got))
-        if (size < HEADER_SIZE || size > MAX_READ_SIZE) {
-            throw LexiconFormatException("compiled word list: a file of $size bytes ($got of its header read)")
+        checkHeader(header, got)
+        val size = fileSize(header)
+        if (size < HEADER_SIZE || size > MAX_READ_SIZE || (length >= 0 && size != length)) {
+            val known = if (length >= 0) " in a file of $length bytes" else ""
+            throw LexiconFormatException("compiled word list: a header that gives a file of $size bytes$known")
         }
         val bytes = ByteArray(size.toInt())
         header.copyInto(bytes)
@@ -464,6 +470,23 @@ object LexiconFile {
             throw LexiconFormatException("compiled word list: $size bytes written, ${if (read < size) "$read" else "more"} read: cut off or grown")
         }
         return ByteBuffer.wrap(bytes)
+    }
+
+    /**
+     * Checks a [header] of which [got] bytes were read: whole, with the magic, the version and the
+     * header size of this format.
+     *
+     * @throws LexiconFormatException when it is not.
+     */
+    private fun checkHeader(header: ByteArray, got: Int) {
+        fun expect(ok: Boolean, problem: () -> String) {
+            if (!ok) throw LexiconFormatException("compiled word list: ${problem()}")
+        }
+        expect(got == HEADER_SIZE) { "$got bytes, too short for its header" }
+        val h = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+        expect(h.getInt(MAGIC_AT) == MAGIC) { "not a compiled word list (magic 0x${Integer.toHexString(h.getInt(MAGIC_AT))})" }
+        expect(h.getInt(VERSION_AT) == VERSION) { "format version ${h.getInt(VERSION_AT)}, this app reads version $VERSION" }
+        expect(h.getInt(HEADER_SIZE_AT) == HEADER_SIZE) { "header of ${h.getInt(HEADER_SIZE_AT)} bytes, not $HEADER_SIZE" }
     }
 
     /** Reads [input] into [into] from [from] until it is full or [input] ends: the number of bytes read. */
@@ -486,20 +509,12 @@ object LexiconFile {
      */
     fun check(input: InputStream) {
         val header = ByteArray(HEADER_SIZE)
-        var got = 0
-        while (got < header.size) {
-            val n = input.read(header, got, header.size - got)
-            if (n < 0) break
-            got += n
-        }
+        val got = readFully(input, header, 0)
+        checkHeader(header, got)
         val h = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
         fun expect(ok: Boolean, problem: () -> String) {
             if (!ok) throw LexiconFormatException("compiled word list: ${problem()}")
         }
-        expect(got == header.size) { "$got bytes, too short for its header" }
-        expect(h.getInt(MAGIC_AT) == MAGIC) { "not a compiled word list (magic 0x${Integer.toHexString(h.getInt(MAGIC_AT))})" }
-        expect(h.getInt(VERSION_AT) == VERSION) { "format version ${h.getInt(VERSION_AT)}, this app reads version $VERSION" }
-        expect(h.getInt(HEADER_SIZE_AT) == HEADER_SIZE) { "header of ${h.getInt(HEADER_SIZE_AT)} bytes, not $HEADER_SIZE" }
         val crc = CRC32()
         val chunk = ByteArray(CRC_CHUNK)
         var size = HEADER_SIZE.toLong()

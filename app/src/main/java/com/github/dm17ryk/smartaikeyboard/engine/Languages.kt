@@ -28,11 +28,18 @@ object Languages {
      * trie. When that fails too, [readFailed] is told why, and the list is built from its text where
      * the language has one (a test's assets, a language pack; the APK has none). Null when the
      * language has no words that can be read: it then types without corrections.
+     *
+     * [damaged] holds the languages whose file failed to read before: it is filled here, and such a
+     * file is not read again ([readFailed] is told so, with no error). A file in the APK does not
+     * change while the app runs, so the app keeps this for the life of its process, and a damaged
+     * file is not inflated whole again at every switch to its language. Running out of memory
+     * while it is read is no damage: that error goes to the caller, and the file is read again later.
      */
     fun lexicon(
         source: LanguageSource,
         misspellings: Misspellings,
-        readFailed: (reason: String, error: Exception) -> Unit = { _, _ -> },
+        readFailed: (reason: String, error: Exception?) -> Unit = { _, _ -> },
+        damaged: MutableSet<String>? = null,
         fallBack: (reason: String, error: Exception?) -> Unit,
     ): Lexicon? {
         try {
@@ -46,14 +53,20 @@ object Languages {
             // A file the checks let through that still breaks the reader (an index out of its bounds).
             fallBack("cannot read the compiled word list of ${source.id}: $e", e)
         }
-        try {
-            // Its CRC is checked as it opens: a bad block of the APK shows here, as a format error.
-            val read = source.readLexicon()
-            if (read != null) return LexiconFile.open(read, misspellings.words, checkBody = true)
-        } catch (e: java.io.IOException) {
-            readFailed("cannot read the compiled word list of ${source.id} into memory: ${e.message}", e)
-        } catch (e: RuntimeException) {
-            readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
+        if (damaged != null && source.id in damaged) {
+            readFailed("the compiled word list of ${source.id} was found damaged before; not read again", null)
+        } else {
+            try {
+                // Its CRC is checked as it opens: a bad block of the APK shows here, as a format error.
+                val read = source.readLexicon()
+                if (read != null) return LexiconFile.open(read, misspellings.words, checkBody = true)
+            } catch (e: java.io.IOException) {
+                damaged?.add(source.id)
+                readFailed("cannot read the compiled word list of ${source.id} into memory: ${e.message}", e)
+            } catch (e: RuntimeException) {
+                damaged?.add(source.id)
+                readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
+            }
         }
         return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
     }

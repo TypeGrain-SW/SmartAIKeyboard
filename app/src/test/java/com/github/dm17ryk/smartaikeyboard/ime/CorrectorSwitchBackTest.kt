@@ -195,13 +195,13 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
-    fun `a language that reads its text asks for the text's room`() {
+    fun `a language that reads its file into the heap asks for that room`() {
         for (lang in listOf("ru", "en", "he")) {
             assertTrue(lang, CorrectorRepository.need(lang, inHeap = true) > CorrectorRepository.need(lang))
             assertTrue(lang, CorrectorRepository.size(lang, inHeap = true) > CorrectorRepository.size(lang))
         }
-        // Hebrew's copy did not open in this install (#644): it reads its text, so the room for its
-        // mapped list is not enough to keep English while it is built.
+        // Hebrew's copy did not open in this install (#644): it reads the APK's file into the heap
+        // (#698), so the room for its mapped list is not enough to keep English while it is built.
         val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "he.lex.failed").writeText(stamp)
@@ -210,7 +210,7 @@ class CorrectorSwitchBackTest {
         try {
             load("en", room)
             room.request("he", keys("he"))
-            assertEquals("English is let go before Hebrew is built from its text", emptyList<String>(), room.kept())
+            assertEquals("English is let go before Hebrew is read into the heap", emptyList<String>(), room.kept())
             load("he", room)
             // English, mapped, needs only its mapped room: with that, Hebrew stays while it is built.
             free = CorrectorRepository.need("en")
@@ -297,7 +297,7 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
-    fun `a build out of memory with no spare is not tried again`() {
+    fun `a build out of memory with no spare is not tried again at once`() {
         val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
         try {
             var builds = 0
@@ -314,8 +314,65 @@ class CorrectorSwitchBackTest {
             assertEquals("nothing to free: one build only", 1, builds)
             assertNull(own.get("en"))
             assertEquals("reported as not found", listOf<Corrector?>(null), reported)
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+            // The next field, at once: not built again yet.
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            assertEquals(1, builds)
         } finally {
             own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory is built again at a later request, and then loads`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            val real = own.builder
+            var builds = 0
+            own.builder = { lang, wanted, gen ->
+                builds++
+                if (builds == 1) throw OutOfMemoryError("a test's build") else real(lang, wanted, gen)
+            }
+            own.retryAfterMs = 0L
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(own.get("en"))
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+
+            val english = load("en", own) // the next field asks for the same language
+            assertEquals("built again", 2, builds)
+            assertSame(english, own.get("en"))
+            assertNull("no failure once loaded", own.failure("en"))
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `an unreadable word list or another failure is not built again at the next field`() {
+        for ((thrown, failure) in listOf(null to CorrectorRepository.Failure.UNREADABLE, IllegalStateException("a test's build") to CorrectorRepository.Failure.ERROR)) {
+            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+            try {
+                var builds = 0
+                own.builder = { _, _, _ ->
+                    builds++
+                    thrown?.let { throw it }
+                    null // no word list could be read
+                }
+                own.retryAfterMs = 0L
+                repeat(2) {
+                    own.request("en", keys("en"))
+                    own.awaitWorker()
+                    shadowOf(Looper.getMainLooper()).idle()
+                }
+                assertEquals("$failure: one build", 1, builds)
+                assertEquals(failure, own.failure("en"))
+                assertFalse(own.isLoading("en"))
+            } finally {
+                own.shutdown()
+            }
         }
     }
 

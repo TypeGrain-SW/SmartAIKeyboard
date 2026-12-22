@@ -2454,9 +2454,10 @@ class LlmKeyboardService : InputMethodService() {
         logEvent("corrector_ready", listOf(
             "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
         ))
-        // No corrector (#698): its dictionary could not be read, as when the APK's own file is damaged.
-        // Typing goes on without corrections; the user is told once per keyboard start, not at every field.
-        if (CorrectionsNotice.shouldTell(toldNoCorrections, lang, loaded != null)) {
+        // No corrector (#698) because its dictionary could not be read, as when the APK's own file is
+        // damaged: typing goes on without corrections; the user is told once per keyboard start, not at
+        // every field. A build that ran out of memory or failed otherwise is tried again, untold.
+        if (CorrectionsNotice.shouldTell(toldNoCorrections, lang, loaded != null, correctors.failure(lang))) {
             val name = Locale.forLanguageTag(lang).displayLanguage.replaceFirstChar { it.titlecase() }.ifEmpty { lang }
             Toast.makeText(this, getString(R.string.corrections_unavailable, name), Toast.LENGTH_LONG).show()
         }

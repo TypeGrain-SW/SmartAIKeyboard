@@ -65,6 +65,8 @@ interface LanguageSource {
  * a file by its path in the assets; both come from the app's AssetManager, or from a folder in tests.
  * [mapAsset] maps the compiled word list (the app maps a copy of it, BuiltInLanguages); null where
  * nothing is mapped, and the file is read into the heap ([readLexicon]) or the words from their text.
+ * [assetLength] gives the length of an asset from its stream, just opened, so a damaged header
+ * cannot ask [LexiconFile.read] for more than the file holds; null where it is not known.
  */
 class AssetSource(
     override val id: String,
@@ -72,6 +74,7 @@ class AssetSource(
     private val openAsset: (path: String) -> InputStream,
     override val rules: LanguageRules = LanguageRules.builtIn(id),
     private val mapAsset: ((path: String) -> LexiconFile.Mapped)? = null,
+    private val assetLength: ((InputStream) -> Long)? = null,
 ) : LanguageSource {
 
     override fun open(entry: LanguageEntry): BufferedReader? {
@@ -90,7 +93,10 @@ class AssetSource(
     override fun readLexicon(): ByteBuffer? {
         val name = lexiconName()
         if (name !in list(DICT_DIR).orEmpty()) return null
-        return openAsset("$DICT_DIR/$name").buffered(READ_BUFFER).use { LexiconFile.read(it) }
+        return openAsset("$DICT_DIR/$name").use { asset ->
+            val length = assetLength?.invoke(asset)?.takeIf { it > 0 } ?: -1L
+            LexiconFile.read(asset.buffered(READ_BUFFER), length)
+        }
     }
 
     private fun lexiconName() = "$id.${LexiconFile.EXTENSION}"

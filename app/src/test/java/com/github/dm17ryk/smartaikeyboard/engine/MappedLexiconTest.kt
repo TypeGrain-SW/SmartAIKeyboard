@@ -368,6 +368,83 @@ class MappedLexiconTest {
         assertEquals(LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE).words(), LexiconFile.open(buffer, EXCLUDE).words())
         val huge = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, -1) } // 4 GB
         assertTrue(failure("4 GB") { LexiconFile.read(huge.inputStream()) }.contains("a file of"))
+        // The asset's own length, where it is known, is the one the header must give.
+        assertEquals(bytes.size, LexiconFile.read(bytes.inputStream(), bytes.size.toLong()).capacity())
+        val other = failure("another length") { LexiconFile.read(bytes.inputStream(), bytes.size + 1L) }
+        assertTrue(other, other.contains("a file of ${bytes.size + 1} bytes"))
+    }
+
+    /**
+     * A damaged header asks for no array (#698 review): it is checked before anything is allocated,
+     * and the length it gives must be the asset's. A header of 900 MB would otherwise take 900 MB of
+     * heap before the read found the file too short.
+     */
+    @Test
+    fun `a damaged header is refused before an array of its size is made`() {
+        val bytes = smallFile()
+        fun spoiled(at: Int, value: Int) = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(at, value) }
+        val big = 900 shl 20
+        for ((what, file) in listOf(
+            "magic" to spoiled(0, 0x12345678),
+            "version" to spoiled(4, 99),
+            "header size" to spoiled(8, 7),
+        )) {
+            // The same header with the size of a big file: refused for what it is, not for the size.
+            val bad = file.also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, big) }
+            val message = failure(what) { LexiconFile.read(bad.inputStream()) }
+            assertFalse("$what: $message", message.contains("a file of"))
+        }
+        // A whole header that gives 900 MB, under the cap: the asset's own length refuses it at once.
+        val tooBig = spoiled(12, big)
+        val message = failure("900 MB") { LexiconFile.read(tooBig.inputStream(), bytes.size.toLong()) }
+        assertTrue(message, message.contains("gives a file of $big bytes in a file of ${bytes.size} bytes"))
+        assertTrue(failure("no header") { LexiconFile.read(bytes.copyOf(10).inputStream()) }.contains("too short for its header"))
+    }
+
+    /**
+     * A damaged file in the APK is read once for the life of the process (#698 review): the app keeps
+     * the set, and the next load of the language does not open it again. Running out of memory is no
+     * damage: it goes to the caller and leaves nothing remembered, so a later load reads it again.
+     */
+    @Test
+    fun `a damaged APK file is not read again, and running out of memory is not taken for damage`() {
+        val misspellings = Misspellings(mapOf("alot" to "a lot"))
+        val compiled = LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\n".reader().buffered(), misspellings.words), misspellings.words)
+        val damaged = compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        var bytes = damaged
+        val opened = ArrayList<String>()
+        val source = AssetSource(
+            "xx", list = { folder -> if (folder == "dict") arrayOf("xx.lex") else null },
+            openAsset = { path -> opened += path; bytes.inputStream() },
+            rules = LanguageRules.builtIn("en"), assetLength = { it.available().toLong() },
+        )
+        val remembered = HashSet<String>()
+        val unread = ArrayList<Pair<String, Exception?>>()
+        fun load() = Languages.lexicon(source, misspellings, readFailed = { r, e -> unread += r to e }, damaged = remembered) { _, _ -> }
+
+        assertNull(load())
+        assertEquals(setOf("xx"), remembered)
+        assertTrue(unread.toString(), unread.single().first.contains("into memory") && unread.single().second != null)
+        unread.clear()
+        opened.clear()
+        bytes = compiled // the APK does not change while the app runs: the set is not cleared here
+        assertNull(load())
+        assertEquals("not opened again", listOf<String>(), opened)
+        assertTrue(unread.toString(), unread.single().first.contains("found damaged before") && unread.single().second == null)
+
+        val failing = object : LanguageSource {
+            override val id = "yy"
+            override val rules = LanguageRules.builtIn("en")
+            override fun open(entry: LanguageEntry): BufferedReader? = null
+            override fun readLexicon(): ByteBuffer = throw OutOfMemoryError("test")
+        }
+        try {
+            Languages.lexicon(failing, misspellings, damaged = remembered) { _, _ -> }
+            fail("out of memory went unseen")
+        } catch (e: OutOfMemoryError) {
+            assertEquals("test", e.message)
+        }
+        assertEquals(setOf("xx"), remembered)
     }
 
     private fun smallFile(): ByteArray =
