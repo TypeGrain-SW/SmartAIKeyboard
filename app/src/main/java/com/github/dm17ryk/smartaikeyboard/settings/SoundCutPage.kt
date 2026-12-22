@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -13,7 +14,13 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.RangeInfoCompat
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
@@ -95,15 +102,15 @@ private class SoundCutScreen(
 
     /** The phone would not play the last time: that is said until something else is played. */
     private var refused = false
+    /** An edge is on its way: what changes is said once it is there. */
+    private var dragging = false
     private val found = ctx.note("")
     private val even = ctx.outlinedButton(R.string.my_sounds_even_cut) { change(cuts.draft.cutEvenly(), 0) }
     private val wave = BandsView(ctx, cuts, colors, this)
     private val play = tools.play(::playOrPause)
 
-    private val title = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
+    private val title = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f) }
+    private val titleLine = LiveLine(title)
     private val start = tools.edge(R.string.part_start, cuts.rate / 100, R.string.cut_earlier, R.string.cut_later, ::nudgeStart, ::settled)
     private val end = tools.edge(R.string.part_end, cuts.rate / 100, R.string.cut_earlier, R.string.cut_later, ::nudgeEnd, ::settled)
     private val keys = keysRow()
@@ -128,7 +135,6 @@ private class SoundCutScreen(
     private val add = ctx.button(R.string.cut_add) {
         stop()
         if (cuts.add()) {
-            MySounds.update(cuts.draft)
             playPicked()
         }
         update()
@@ -165,7 +171,7 @@ private class SoundCutScreen(
     }
     private val drop = ctx.outlinedButton(R.string.cut_drop) {
         stop()
-        MySounds.discard()
+        MySoundsLook.drop(ctx)
     }
 
     val root: LinearLayout = ctx.column {
@@ -216,6 +222,7 @@ private class SoundCutScreen(
     }
 
     init {
+        markerWithoutTouch()
         update()
     }
 
@@ -223,8 +230,8 @@ private class SoundCutScreen(
 
     override fun onDrag(start: Int?, end: Int?) {
         stop()
+        dragging = true
         cuts.during(start, end)
-        MySounds.update(cuts.draft)
         update()
     }
 
@@ -251,7 +258,7 @@ private class SoundCutScreen(
     private fun back(go: () -> Unit) {
         stop()
         go()
-        MySounds.update(cuts.draft)
+        MySounds.limit = cuts.draft.limit // the next cut is as the page shows
         cuts.edges?.let { cuts.track.bringIntoView(it.start) }
         update()
     }
@@ -259,7 +266,6 @@ private class SoundCutScreen(
     private fun change(next: SoundDraft, picked: Int = cuts.picked) {
         stop()
         cuts.step(next, picked)
-        MySounds.update(cuts.draft)
         update()
     }
 
@@ -274,6 +280,7 @@ private class SoundCutScreen(
 
     /** A drag or a held button ended: one step. */
     private fun settled() {
+        dragging = false
         cuts.done()
         update()
     }
@@ -358,13 +365,16 @@ private class SoundCutScreen(
         tools.enable(undo, cuts.canUndo && !busy)
         tools.enable(redo, cuts.canRedo && !busy)
         val e = cuts.edges
-        title.text = when {
+        val picked = when {
             i >= 0 -> ctx.getString(R.string.my_sounds_piece, i + 1, seconds(d.pieces[i].length))
             e != null -> ctx.getString(R.string.cut_new, seconds(e.length))
             else -> ctx.getString(R.string.cut_full, n)
         }
-        start.show(PartTime.hundredths(e?.start ?: 0, cuts.rate))
-        end.show(PartTime.hundredths(e?.end ?: 0, cuts.rate))
+        titleLine.show(picked, speak = !dragging)
+        start.show(PartTime.hundredths(e?.start ?: 0, cuts.rate), speak = !dragging)
+        end.show(PartTime.hundredths(e?.end ?: 0, cuts.rate), speak = !dragging)
+        if (!dragging) ViewCompat.setStateDescription(wave, ctx.getString(R.string.cut_marker) + " " + PartTime.hundredths(cuts.marker, cuts.rate) + ". " + picked)
+        check(length, d.limit.ordinal)
         check(keys, GroupLook.of(if (i >= 0) d.pieces[i].group else cuts.addTo).ordinal)
         add.visibility = if (i >= 0) View.GONE else View.VISIBLE
         add.isEnabled = e != null
@@ -407,18 +417,59 @@ private class SoundCutScreen(
 
     private fun seconds(samples: Int) = String.format(Locale.getDefault(), "%.2f", samples.toFloat() / cuts.rate)
 
+    /**
+     * The marker without touch (TalkBack): on the waveform a swipe up or down, or a volume key, moves it by a tenth of a
+     * second, and two actions by a hundredth. As under a finger, it picks the sound it comes to, or a free place, so a
+     * sound can be split or added there.
+     */
+    private fun markerWithoutTouch() {
+        ViewCompat.setAccessibilityDelegate(wave, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = SeekBar::class.java.name
+                val all = cuts.audio.size.toFloat() / cuts.rate
+                info.rangeInfo = RangeInfoCompat.obtain(RangeInfoCompat.RANGE_TYPE_FLOAT, 0f, all, cuts.marker.toFloat() / cuts.rate)
+                info.addAction(AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
+                info.addAction(AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean = when (action) {
+                AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> moveMarker(cuts.rate / 10)
+                AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> moveMarker(-cuts.rate / 10)
+                else -> super.performAccessibilityAction(host, action, args)
+            }
+        })
+        val name = ctx.getString(R.string.cut_marker)
+        ViewCompat.addAccessibilityAction(wave, ctx.getString(R.string.cut_earlier, name)) { _, _ -> moveMarker(-cuts.rate / 100) }
+        ViewCompat.addAccessibilityAction(wave, ctx.getString(R.string.cut_later, name)) { _, _ -> moveMarker(cuts.rate / 100) }
+    }
+
+    private fun moveMarker(by: Int): Boolean {
+        val at = (cuts.marker + by).coerceIn(0, cuts.audio.size - 1)
+        if (!wave.isEnabled || at == cuts.marker) return false
+        cuts.track.bringIntoView(at)
+        onTouched(at)
+        return true
+    }
+
     /** Which sounds play on which keys: several on one kind of keys take turns, and a kind without one plays a letter's. */
     private fun turnsText(): String {
         val by = cuts.draft.pieces.indices.groupBy { cuts.draft.pieces[it].group }
         fun numbers(g: PieceGroup) = by[g].orEmpty().joinToString(", ") { (it + 1).toString() }
         val letters = by[PieceGroup.LETTERS].orEmpty().size
-        val first = if (letters == 0) ctx.getString(R.string.cut_no_letters)
-        else ctx.resources.getQuantityString(R.plurals.cut_turns, letters, letters, numbers(PieceGroup.LETTERS))
+        val first = when (letters) {
+            0 -> ctx.getString(R.string.cut_no_letters)
+            1 -> ctx.resources.getQuantityString(R.plurals.cut_letters, 1, 1, numbers(PieceGroup.LETTERS))
+            else -> ctx.resources.getQuantityString(R.plurals.cut_letters, letters, letters, numbers(PieceGroup.LETTERS)) + " " + ctx.getString(R.string.cut_turns)
+        }
         val others = GroupLook.entries.filter { it != GroupLook.LETTERS }.map { look ->
             val k = by[look.group].orEmpty().size
             val name = ctx.getString(look.label)
-            if (k == 0) ctx.getString(R.string.cut_as_letters, name)
-            else ctx.resources.getQuantityString(R.plurals.cut_on_keys, k, name, numbers(look.group))
+            when (k) {
+                0 -> ctx.getString(R.string.cut_as_letters, name)
+                1 -> ctx.getString(R.string.cut_on_key, name, numbers(look.group))
+                else -> ctx.getString(R.string.cut_on_keys, name, numbers(look.group))
+            }
         }
         return (listOf(first) + others).joinToString("\n")
     }

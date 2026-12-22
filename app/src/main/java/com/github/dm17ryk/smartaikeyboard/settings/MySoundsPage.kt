@@ -30,6 +30,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
 import com.github.dm17ryk.smartaikeyboard.sound.UserPacks
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 
@@ -65,12 +66,12 @@ private class MySoundsScreen(private val host: SettingsHost) {
         // The page holds its listener, so MySounds (which holds it weakly) stops calling once it is gone.
         tag = render
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewAttachedToWindow(v: View) = MySounds.pageShown()
             // The microphone is used only while the page is on screen.
             override fun onViewDetachedFromWindow(v: View) {
                 MySounds.stopRecording()
                 // A turn of the phone makes the page anew: that is not leaving it.
-                if (!ctx.isChangingConfigurations) MySounds.pageLeft()
+                MySounds.pageLeft(turned = ctx.isChangingConfigurations)
             }
         })
     }
@@ -138,7 +139,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
             root.addView(ctx.section(R.string.my_sounds_new))
             root.addView(ctx.note(R.string.cut_waiting))
             val go = ctx.button(R.string.cut_continue) { host.open(SettingsPage.SOUND_CUT) }
-            val drop = ctx.outlinedButton(R.string.cut_drop) { MySounds.discard() }
+            val drop = ctx.outlinedButton(R.string.cut_drop) { MySoundsLook.drop(ctx) }
             listOf(go, drop).forEach { it.isEnabled = !MySounds.working }
             root.addView(ctx.row(go, drop))
             addStatus()
@@ -198,6 +199,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
         val edit = ctx.button(ctx.getString(R.string.my_sounds_edit)) { MySounds.edit(ctx, pack.id) }
         val delete = ctx.button(ctx.getString(R.string.my_sounds_delete)) { confirmDelete(pack, title) }
         listOf(rename, edit, delete).forEach { it.isEnabled = !MySounds.working && !MySounds.recording }
+        // Not over sounds that wait to be saved: there is one place for sounds being made.
+        if (MySounds.cuts != null) edit.isEnabled = false
         addView(ctx.twoColumns(listOf(use, rename, edit, delete)))
     }
 
@@ -346,8 +349,22 @@ internal object MySoundsLook {
         R.string.my_sounds_length_long, R.string.my_sounds_length_whole,
     )
 
-    fun lengthRow(ctx: Context, selected: LengthLimit, onPick: (LengthLimit) -> Unit): View =
+    fun lengthRow(ctx: Context, selected: LengthLimit, onPick: (LengthLimit) -> Unit): MaterialButtonToggleGroup =
         ctx.choiceRow(LENGTH_LABELS.map(ctx::getString), selected.ordinal) { onPick(LengthLimit.entries[it]) }.also(::tight)
+
+    /** Drops the sounds being cut; those changed by hand only after a question. */
+    fun drop(ctx: Context) {
+        PiecePlayer.stop()
+        if (MySounds.cuts?.edited != true) {
+            MySounds.discard()
+            return
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setMessage(R.string.cut_drop_ask)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cut_drop) { _, _ -> MySounds.discard() }
+            .show()
+    }
 
     /** [row] with less padding than a usual choice: four words such as "Letters" fit a phone's width (#711). */
     fun tight(row: ViewGroup) {

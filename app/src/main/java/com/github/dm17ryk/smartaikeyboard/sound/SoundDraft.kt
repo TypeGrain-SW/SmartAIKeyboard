@@ -156,6 +156,10 @@ class SoundDraft private constructor(
         return copy(noPause = false, pieces = (pieces + piece(x, range, range, group)).sortedBy { it.extent!!.start })
     }
 
+    /** Whether the user would find [other] to be the same: the same stretches on the same keys, and the same length chosen. */
+    fun sameAs(other: SoundDraft): Boolean = limit == other.limit && noPause == other.noPause &&
+        cuts == other.cuts && pieces.map { it.group } == other.pieces.map { it.group }
+
     /** The sound taking the sample [at], or -1. */
     fun indexAt(at: Int): Int = pieces.indexOfFirst { p -> p.extent?.let { at >= it.start && at < it.end } == true }
 

@@ -794,29 +794,28 @@
     <string name="cut_later">%1$s: на сотую секунды позже</string>
     <string name="cut_no_letters">На буквах пока нет звука: положите туда хотя бы один.</string>
     <string name="cut_as_letters">%1$s: играет звук буквы</string>
-    <string name="cut_length_note">Для звуков, найденных автоматически. Если вы двигали края звука, он останется таким, как вы сделали.</string>
+    <string name="cut_length_note">Для звуков, найденных автоматически. Звук, который вы двигали, резали, склеивали или добавили, останется таким, как вы сделали.</string>
     <string name="cut_drop">Не сохранять</string>
     <string name="cut_replace">Вы меняли звуки вручную. Новая нарезка их заменит.</string>
     <string name="cut_replace_yes">Нарезать снова</string>
+    <string name="cut_marker">Метка</string>
+    <string name="cut_drop_ask">Вы меняли звуки вручную. Они пропадут.</string>
+    <string name="cut_turns">Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</string>
+    <string name="cut_on_key">%1$s: звук %2$s</string>
+    <string name="cut_on_keys">%1$s: звуки %2$s, по очереди</string>
     <string name="cut_waiting">Есть звуки, которые ещё не сохранены.</string>
     <string name="cut_continue">Продолжить</string>
     <plurals name="cut_found">
-        <item quantity="one">%d звук. Коснитесь его, чтобы услышать и поправить.</item>
+        <item quantity="one">%d звук. Коснитесь, чтобы услышать и поправить.</item>
         <item quantity="few">%d звука. Коснитесь любого, чтобы услышать и поправить.</item>
         <item quantity="many">%d звуков. Коснитесь любого, чтобы услышать и поправить.</item>
         <item quantity="other">%d звука. Коснитесь любого, чтобы услышать и поправить.</item>
     </plurals>
-    <plurals name="cut_turns">
+    <plurals name="cut_letters">
         <item quantity="one">На буквах %1$d звук: %2$s.</item>
-        <item quantity="few">На буквах %1$d звука: %2$s. Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</item>
-        <item quantity="many">На буквах %1$d звуков: %2$s. Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</item>
-        <item quantity="other">На буквах %1$d звука: %2$s. Они играют по очереди: каждая новая буква — следующий звук, потом снова первый.</item>
-    </plurals>
-    <plurals name="cut_on_keys">
-        <item quantity="one">%1$s: звук %2$s</item>
-        <item quantity="few">%1$s: звуки %2$s, по очереди</item>
-        <item quantity="many">%1$s: звуки %2$s, по очереди</item>
-        <item quantity="other">%1$s: звуки %2$s, по очереди</item>
+        <item quantity="few">На буквах %1$d звука: %2$s.</item>
+        <item quantity="many">На буквах %1$d звуков: %2$s.</item>
+        <item quantity="other">На буквах %1$d звука: %2$s.</item>
     </plurals>
     <plurals name="cut_wave_desc">
         <item quantity="one">Запись, на ней %d звук</item>

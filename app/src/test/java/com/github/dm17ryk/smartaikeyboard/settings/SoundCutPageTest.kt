@@ -8,6 +8,9 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
@@ -15,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.sound.KeySound
+import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
 import com.github.dm17ryk.smartaikeyboard.sound.MemorySource
 import com.github.dm17ryk.smartaikeyboard.sound.OwnSoundSignals
 import com.github.dm17ryk.smartaikeyboard.sound.Pcm
@@ -33,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 import java.util.concurrent.Executor
 
@@ -118,7 +123,7 @@ class SoundCutPageTest {
         assertTrue(views(activity).filterIsInstance<TextView>().none { it.text.toString() == "q" })
         // Which sounds take turns on the letters, and what the other keys play.
         assertTrue(says(activity, "Letters have 3 sounds: 1, 2, 3. They take turns"))
-        assertTrue(says(activity, activity.resources.getQuantityString(R.plurals.cut_on_keys, 1, activity.getString(R.string.my_sounds_group_space), "4")))
+        assertTrue(says(activity, activity.getString(R.string.cut_on_key, activity.getString(R.string.my_sounds_group_space), "4")))
     }
 
     @Test
@@ -296,8 +301,188 @@ class SoundCutPageTest {
     fun `the length is chosen for the sounds found, not for one cut by hand`() = open { activity ->
         icon(activity, activity.getString(R.string.cut_later, activity.getString(R.string.part_end)))
         val own = draft.cuts[0]
-        MySounds.cuts!!.step(draft.withLimit(com.github.dm17ryk.smartaikeyboard.sound.LengthLimit.SHORT))
+        MySounds.cuts!!.step(draft.withLimit(LengthLimit.SHORT))
         assertEquals(own, cuts.draft.cuts[0])
+    }
+
+    /** My sounds, opened with [before] done on the page; the worker's tasks wait in [later] when it is given. */
+    private fun mySounds(later: MutableList<Runnable>? = null, test: (SettingsActivity) -> Unit) {
+        if (later != null) MySounds.worker = Executor { later += it }
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.MY_SOUNDS.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            controller.setup()
+            idle()
+            test(controller.get())
+        }
+    }
+
+    @Test
+    fun `a saved pack cannot be edited over sounds that wait, and what waits is what is saved`() {
+        val old = UserPacks.write(UserPacks.root(app), "mine_1", "Desk", rate, listOf(FloatArray(rate / 10) { 0.1f } to PieceGroup.LETTERS))!!
+        mySounds { activity ->
+            MySounds.recorded(Recording(Pcm(recording(), rate), stopAt = null))
+            idle()
+            tap(activity, R.string.cut_delete) // work by hand
+            activity.onBackPressed()
+            idle()
+            assertFalse("Edit is off", shown(activity, R.string.my_sounds_edit)!!.isEnabled)
+            MySounds.edit(activity, old.id) // as a tap that came just before
+            idle()
+            assertEquals(5, draft.pieces.size)
+            // Another name for the pack, or its end, is nothing to what waits.
+            tap(activity, R.string.my_sounds_delete)
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            tap(activity, R.string.cut_continue)
+            assertEquals(5, draft.pieces.size)
+            tap(activity, R.string.my_sounds_save)
+            val saved = UserPacks.list(UserPacks.root(app)).single()
+            assertEquals(5, saved.sounds.filterKeys { PieceGroup.of(it) != null }.values.sumOf { it.files.size })
+        }
+    }
+
+    private fun act(v: View, says: String) {
+        val info = AccessibilityNodeInfo.obtain().also { v.onInitializeAccessibilityNodeInfo(it); v.accessibilityDelegate?.onInitializeAccessibilityNodeInfo(v, it) }
+        val action = checkNotNull(info.actionList.firstOrNull { it.label?.toString()?.contains(says) == true }) { info.actionList.toString() }
+        assertTrue(v.performAccessibilityAction(action.id, null))
+        idle()
+    }
+
+    @Test
+    fun `without touch the marker is moved, a sound split there, and one added there`() = open { activity ->
+        tapAt(activity, mid(1))
+        val v = wave(activity)
+        val from = cuts.marker
+        assertTrue(v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+        assertEquals("a tenth of a second on", from + rate / 10, cuts.marker)
+        assertTrue(v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+        act(v, "hundredth of a second later")
+        assertEquals(from + rate / 100, cuts.marker)
+        act(v, "hundredth of a second earlier")
+        assertEquals(from, cuts.marker)
+        tap(activity, R.string.cut_split)
+        assertEquals(listOf(from, from), listOf(draft.cuts[1].end, draft.cuts[2].start))
+        // On to where there is no sound: one can be added there.
+        repeat(4) { if (cuts.picked >= 0) v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null) }
+        idle()
+        assertEquals(-1, cuts.picked)
+        tap(activity, R.string.cut_add)
+        assertEquals(8, draft.pieces.size)
+    }
+
+    @Test
+    fun `a drag that ends where it began is no step, and what was undone can still be done again`() = open { activity ->
+        tap(activity, R.string.cut_delete)
+        icon(activity, activity.getString(R.string.part_undo))
+        val before = draft
+        val e = cuts.edges!!
+        cuts.during(end = e.end + rate / 50)
+        cuts.during(end = e.end)
+        cuts.done()
+        assertFalse("no step", cuts.canUndo)
+        assertTrue("redo stays", cuts.canRedo)
+        assertFalse("nor cut by hand now", cuts.draft.pieces[0].byHand)
+        assertEquals(before.cuts, cuts.draft.cuts)
+    }
+
+    @Test
+    fun `undo of another length brings the row and the next cut back too`() = open { activity ->
+        val was = MySounds.limit
+        tap(activity, R.string.my_sounds_length_short)
+        assertEquals(LengthLimit.SHORT, MySounds.limit)
+        icon(activity, activity.getString(R.string.part_undo))
+        assertEquals(was, draft.limit)
+        assertEquals(was, MySounds.limit)
+        val chosen = views(activity).filterIsInstance<com.google.android.material.button.MaterialButton>().filter { it.isChecked }.map { it.text.toString() }
+        assertFalse("$chosen", activity.getString(R.string.my_sounds_length_short) in chosen)
+        assertTrue("$chosen", activity.getString(R.string.my_sounds_length_medium) in chosen)
+    }
+
+    @Test
+    fun `sounds changed by hand are not dropped without a question, on either page`() = open { activity ->
+        tap(activity, R.string.cut_delete)
+        tap(activity, R.string.cut_drop)
+        assertNotNull("kept until the answer", MySounds.draft)
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertEquals(5, draft.pieces.size)
+        (activity as SettingsActivity).open(SettingsPage.MY_SOUNDS)
+        idle()
+        tap(activity, R.string.cut_drop)
+        assertNotNull(MySounds.draft)
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertNull(MySounds.draft)
+    }
+
+    @Test
+    fun `sounds found after My sounds was left wait there, and do not open by themselves`() {
+        val later = mutableListOf<Runnable>()
+        mySounds(later) { activity ->
+            MySounds.recorded(Recording(Pcm(recording(), rate), stopAt = null))
+            activity.open(SettingsPage.VIBRATION)
+            idle()
+            MySounds.listen { } // the page left is held weakly: on a phone it is gone by now
+            later.forEach(Runnable::run)
+            idle()
+            activity.open(SettingsPage.MY_SOUNDS)
+            idle()
+            assertTrue("not the cutting page", views(activity).none { it is BandsView })
+            assertNotNull(shown(activity, R.string.cut_waiting))
+        }
+    }
+
+    @Test
+    fun `sounds found on My sounds open by themselves, also after a turn of the phone meanwhile`() {
+        val later = mutableListOf<Runnable>()
+        mySounds(later) { activity ->
+            MySounds.recorded(Recording(Pcm(recording(), rate), stopAt = null))
+            activity.open(SettingsPage.VIBRATION)
+            activity.open(SettingsPage.MY_SOUNDS)
+            idle()
+            later.forEach(Runnable::run)
+            idle()
+            assertEquals(1, views(activity).count { it is BandsView })
+        }
+    }
+
+    @Test
+    fun `TalkBack says the times as a drag ends, not on its way`() {
+        val manager = shadowOf(app.getSystemService(AccessibilityManager::class.java)).also { it.setEnabled(true) }
+        fun said() = manager.sentAccessibilityEvents.count { it.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && it.className == TextView::class.java.name }
+        open { activity ->
+            tapAt(activity, mid(1))
+            val v = wave(activity)
+            val e = draft.cuts[1]
+            val low = v.height - 10f
+            cuts.track.show(0, 2 * rate)
+            touch(v, MotionEvent.ACTION_DOWN, xOf(v, e.end) + 14f, low)
+            val before = said()
+            for (k in 1..5) touch(v, MotionEvent.ACTION_MOVE, xOf(v, e.end + rate / 25 * k) + 14f, low)
+            assertTrue("it moved", draft.cuts[1].end > e.end)
+            assertEquals("silent on the way", before, said())
+            touch(v, MotionEvent.ACTION_UP, xOf(v, e.end + rate / 5) + 14f, low)
+            assertTrue("said at the end", said() > before)
+        }
+    }
+
+    @Test
+    fun `21 sounds read right in Russian`() {
+        RuntimeEnvironment.setQualifiers("ru-w411dp-h891dp-mdpi")
+        val x = OwnSoundSignals.noise(12.0, rms = 0.001f)
+        for (i in 0 until 21) OwnSoundSignals.burst(x, 300 + 500 * i, 200, 0.5f, 400.0)
+        open(x = x) { activity ->
+            assertEquals(21, draft.pieces.size)
+            assertTrue(says(activity, "21 звук."))
+            assertFalse("not of one sound only", says(activity, "Коснитесь его"))
+            while (draft.pieces.any { it.group != PieceGroup.LETTERS }) {
+                cuts.step(draft.withGroup(draft.pieces.indexOfFirst { it.group != PieceGroup.LETTERS }, PieceGroup.LETTERS))
+            }
+            MySounds.update(cuts.draft)
+            icon(activity, activity.getString(R.string.cut_next))
+            assertTrue(says(activity, "На буквах 21 звук: 1, 2"))
+            assertTrue("they take turns", says(activity, "по очереди"))
+        }
     }
 
     @Test

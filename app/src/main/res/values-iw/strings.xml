@@ -795,10 +795,15 @@
     <string name="cut_later">%1$s: מאית שנייה מאוחר יותר</string>
     <string name="cut_no_letters">עדיין אין צליל לאותיות: שימו שם לפחות אחד.</string>
     <string name="cut_as_letters">%1$s: משמיע צליל של אות</string>
-    <string name="cut_length_note">לצלילים שנמצאו אוטומטית. צליל שהזזתם את קצותיו נשאר באורך שקבעתם.</string>
+    <string name="cut_length_note">לצלילים שנמצאו אוטומטית. צליל שהזזתם, פיצלתם, איחדתם או הוספתם נשאר כמו שעשיתם אותו.</string>
     <string name="cut_drop">לא לשמור</string>
     <string name="cut_replace">שיניתם את הצלילים ידנית. חיתוך חדש יחליף אותם.</string>
     <string name="cut_replace_yes">לחתוך שוב</string>
+    <string name="cut_marker">סמן</string>
+    <string name="cut_drop_ask">שיניתם את הצלילים ידנית. הם לא יישמרו.</string>
+    <string name="cut_turns">הם מתחלפים: כל אות חדשה משמיעה את הצליל הבא, ואז שוב את הראשון.</string>
+    <string name="cut_on_key">%1$s: צליל %2$s</string>
+    <string name="cut_on_keys">%1$s: צלילים %2$s, לסירוגין</string>
     <string name="cut_waiting">יש צלילים שעדיין לא נשמרו.</string>
     <string name="cut_continue">המשך</string>
     <plurals name="cut_found">
@@ -807,17 +812,11 @@
         <item quantity="many">%d צלילים. הקישו על אחד מהם כדי לשמוע ולתקן.</item>
         <item quantity="other">%d צלילים. הקישו על אחד מהם כדי לשמוע ולתקן.</item>
     </plurals>
-    <plurals name="cut_turns">
+    <plurals name="cut_letters">
         <item quantity="one">לאותיות יש צליל אחד: %2$s.</item>
-        <item quantity="two">לאותיות יש שני צלילים: %2$s. הם מתחלפים: כל אות חדשה משמיעה את הצליל הבא, ואז שוב את הראשון.</item>
-        <item quantity="many">לאותיות יש %1$d צלילים: %2$s. הם מתחלפים: כל אות חדשה משמיעה את הצליל הבא, ואז שוב את הראשון.</item>
-        <item quantity="other">לאותיות יש %1$d צלילים: %2$s. הם מתחלפים: כל אות חדשה משמיעה את הצליל הבא, ואז שוב את הראשון.</item>
-    </plurals>
-    <plurals name="cut_on_keys">
-        <item quantity="one">%1$s: צליל %2$s</item>
-        <item quantity="two">%1$s: צלילים %2$s, לסירוגין</item>
-        <item quantity="many">%1$s: צלילים %2$s, לסירוגין</item>
-        <item quantity="other">%1$s: צלילים %2$s, לסירוגין</item>
+        <item quantity="two">לאותיות יש שני צלילים: %2$s.</item>
+        <item quantity="many">לאותיות יש %1$d צלילים: %2$s.</item>
+        <item quantity="other">לאותיות יש %1$d צלילים: %2$s.</item>
     </plurals>
     <plurals name="cut_wave_desc">
         <item quantity="one">ההקלטה עם צליל אחד</item>

@@ -48,6 +48,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     /** The file's name and length, and what is wrong with it. */
     private val about = ctx.note("")
+    /** An edge is on its way: its time is said once it is there. */
+    private var dragging = false
     /** Why playing failed, or 0. */
     @StringRes private var trouble = 0
     private val strip = PartStrip(ctx, part, colors) { redraw() }
@@ -125,11 +127,13 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     override fun onDrag(edit: PartEdit) {
         stop()
+        dragging = true
         part.history.during(edit)
         update()
     }
 
     override fun onDragEnd() {
+        dragging = false
         part.history.done()
         update()
     }
@@ -230,8 +234,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         about.accessibilityLiveRegion = if (part.reading && trouble == 0) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
         tools.enable(undo, part.history.canUndo)
         tools.enable(redo, part.history.canRedo)
-        start.show(PartTime.tenths(e.start, part.rate))
-        end.show(PartTime.tenths(e.end, part.rate))
+        start.show(PartTime.tenths(e.start, part.rate), speak = !dragging)
+        end.show(PartTime.tenths(e.end, part.rate), speak = !dragging)
         cutOut.isEnabled = e.cutOut() != null
         val seconds = PartTime.seconds(e.length, part.rate)
         val fits = e.fits

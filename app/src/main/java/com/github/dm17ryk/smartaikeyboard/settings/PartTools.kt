@@ -35,13 +35,38 @@ internal object PartTime {
     fun seconds(samples: Int, rate: Int): String = String.format(Locale.getDefault(), "%.1f", samples.toFloat() / rate)
 }
 
-/** The time of an edge with its two buttons. */
-internal class EdgeTime(val view: View, private val time: TextView, private val label: String) {
-    fun show(text: String) {
-        if (time.text.toString() == text) return
-        time.text = text
-        time.contentDescription = "$label $text"
+/** A line TalkBack reads out as it changes; what changes under a moving finger, once the finger lifts. */
+internal class LiveLine(private val line: TextView, private val description: ((String) -> String)? = null) {
+    /** Changed while silent: to be said. */
+    private var waits = false
+
+    init {
+        line.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+
+    /** [speak]: say it now, if it changed; else with the next one that is said. */
+    fun show(text: String, speak: Boolean = true) {
+        if (line.text.toString() != text) {
+            if (!speak && !waits) {
+                waits = true
+                line.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+            }
+            line.text = text
+            if (description != null) line.contentDescription = description.invoke(text)
+        }
+        if (speak && waits) {
+            waits = false
+            // A line is said as it becomes live.
+            line.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+    }
+}
+
+/** The time of an edge with its two buttons. */
+internal class EdgeTime(val view: View, time: TextView, label: String) {
+    private val line = LiveLine(time) { "$label $it" }
+
+    fun show(text: String, speak: Boolean) = line.show(text, speak)
 }
 
 /** What the two pages that work on a waveform (#702) are built from. */
@@ -136,7 +161,6 @@ internal class PartTools(private val ctx: Context) {
     fun edge(@StringRes label: Int, step: Int, @StringRes earlier: Int, @StringRes later: Int, onStep: (Int) -> Unit, onEnd: () -> Unit): EdgeTime {
         val time = TextView(ctx).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val view = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL

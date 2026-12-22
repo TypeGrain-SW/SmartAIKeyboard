@@ -40,12 +40,13 @@ import java.util.concurrent.Executors
  * a file or a log; only the cut sounds are written, when the user saves them ([UserPacks]).
  */
 internal object MySounds {
-    /** The sounds being made, or null. */
-    var draft: SoundDraft? = null
-        private set
     /** The sounds being cut from a recording or a file, with the steps taken (#702); null for a saved pack being edited. */
     var cuts: SoundCuts? = null
         private set
+    /** The saved pack being edited; never while there are [cuts]. */
+    private var edited: SoundDraft? = null
+    /** The sounds being made, or null. */
+    val draft: SoundDraft? get() = cuts?.draft ?: edited
     /** The sounds of a recording were just found: their page opens. My sounds asks once ([takeOpenCuts]). */
     private var openCuts = false
     /** What the sounds are cut from, and which part of it (#702); null when there is nothing to choose from. */
@@ -96,6 +97,8 @@ internal object MySounds {
     /** Counts the files opened: one the user did not wait for is let go ([pageLeft]). */
     private var opening = 0
     private var opens = false
+    /** How many My sounds pages are on screen: one, and two or none for a moment as the page is made anew. */
+    private var shown = 0
     private var listener: WeakReference<() -> Unit>? = null
 
     /** [onChange] is called after each change (one listener: the page on screen; held weakly). */
@@ -155,7 +158,8 @@ internal object MySounds {
                 main.post {
                     // Cut at once; another part of the recording can still be chosen (#702).
                     if (played != null) setPart(SoundPart(MemorySource(played.samples, played.rate, filtered = true), played.rate, played.samples.size, null))
-                    openCuts = made != null
+                    // Found after My sounds was left, they wait there.
+                    openCuts = made != null && shown > 0
                     made(made, R.string.my_sounds_none_found)
                 }
             }
@@ -198,7 +202,7 @@ internal object MySounds {
                     say(failed)
                     closePart()
                 } else {
-                    draft = null
+                    edited = null
                     cuts = null
                     setPart(opened)
                     openPart = true
@@ -246,8 +250,19 @@ internal object MySounds {
         app.contentResolver.persistedUriPermissions.toList().forEach { leaveAccess(app, it.uri) }
     }
 
-    /** My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there. */
-    fun pageLeft() {
+    /** My sounds is on screen, until [pageLeft]. */
+    fun pageShown() {
+        shown++
+    }
+
+    /**
+     * My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there, nor
+     * do sounds just found. [turned]: only made anew, as the phone was turned.
+     */
+    fun pageLeft(turned: Boolean) {
+        shown = (shown - 1).coerceAtLeast(0)
+        if (turned) return
+        openCuts = false
         if (opens) opening++
         if (openPart) closePart()
     }
@@ -326,7 +341,7 @@ internal object MySounds {
             say(none)
             closePart()
         }
-        draft = made?.draft
+        edited = null
         cuts = made
         name = ""
         tell()
@@ -339,9 +354,9 @@ internal object MySounds {
         tell()
     }
 
-    /** Opens the saved pack [id] to edit its sounds. */
+    /** Opens the saved pack [id] to edit its sounds; not over sounds that wait to be saved. */
     fun edit(ctx: Context, id: String) {
-        if (recording || working) return
+        if (recording || working || cuts != null) return
         val root = UserPacks.root(ctx)
         closePart()
         start()
@@ -353,7 +368,7 @@ internal object MySounds {
                 if (pack == null || pieces == null) {
                     say(R.string.my_sounds_save_failed)
                 } else {
-                    draft = SoundDraft.ofSaved(id, pack.name, pieces.first, pieces.second)
+                    edited = SoundDraft.ofSaved(id, pack.name, pieces.first, pieces.second)
                     name = pack.name.orEmpty()
                 }
                 tell()
@@ -365,7 +380,8 @@ internal object MySounds {
     fun update(d: SoundDraft) {
         // While the sounds are saved they stay as sent (#577 review): what is saved and chosen is what was shown.
         if (working) return
-        draft = d
+        val c = cuts
+        if (c != null) c.step(d) else edited = d
     }
 
     /** Drops the sounds being made; nothing is kept. Not while they are saved: the saved pack would be chosen anyway. */
@@ -373,7 +389,7 @@ internal object MySounds {
         if (working) return
         PiecePlayer.stop()
         closePart()
-        draft = null
+        edited = null
         cuts = null
         name = ""
         say(0)
@@ -406,7 +422,7 @@ internal object MySounds {
                 if (pack == null) {
                     say(R.string.my_sounds_save_failed)
                 } else {
-                    draft = null
+                    edited = null
                     cuts = null
                     closePart()
                     name = ""
@@ -424,9 +440,10 @@ internal object MySounds {
         recorder?.stop()
         recorder = null
         closePart()
-        draft = null
+        edited = null
         cuts = null
         openCuts = false
+        shown = 0
         name = ""
         limit = LengthLimit.DEFAULT
         seconds = 0
@@ -446,7 +463,7 @@ internal object MySounds {
 
     /** Puts [d] in place as if it had just been cut; for tests and screenshots. */
     internal fun showForTests(d: SoundDraft?) {
-        draft = d
         cuts = d?.takeIf { it.audio != null }?.let(::SoundCuts)
+        edited = d?.takeIf { it.audio == null }
     }
 }

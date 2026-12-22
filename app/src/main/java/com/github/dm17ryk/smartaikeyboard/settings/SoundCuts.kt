@@ -16,7 +16,11 @@ import kotlin.math.abs
  * which can be added as a sound, or neither, when no sound more fits.
  */
 internal class SoundCuts(first: SoundDraft) {
-    private class Step(val draft: SoundDraft, val picked: Int, val range: Cut?)
+    /** Equal when its sounds are: what is only looked at is no step. */
+    private class Step(val draft: SoundDraft, val picked: Int, val range: Cut?) {
+        override fun equals(other: Any?): Boolean = other is Step && draft.sameAs(other.draft)
+        override fun hashCode(): Int = draft.cuts.hashCode()
+    }
 
     private val history = EditHistory(Step(first, if (first.pieces.isEmpty()) -1 else 0, null))
     val draft: SoundDraft get() = history.now.draft

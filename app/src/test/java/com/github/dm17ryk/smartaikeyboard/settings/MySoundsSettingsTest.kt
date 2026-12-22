@@ -337,11 +337,18 @@ class MySoundsSettingsTest {
                 announced()
                 button(activity, R.string.part_auto).performClick()
                 check(activity.resources.getQuantityString(R.plurals.cut_found, 4, 4), keyboard = false)
-                val draft = checkNotNull(MySounds.draft)
-                MySounds.update(draft.withGroup(0, PieceGroup.SPACE).without(1).without(1).without(1))
+                // Every sound goes to Space, by the page's buttons.
+                repeat(4) { i ->
+                    if (i > 0) views(activity).first { it.contentDescription?.toString() == activity.getString(R.string.cut_next) }.performClick()
+                    button(activity, R.string.my_sounds_group_space).performClick()
+                    idle()
+                }
+                announced()
                 MySounds.save(activity, "Pen")
                 check(activity.getString(R.string.my_sounds_need_letter), keyboard = false)
-                MySounds.update(draft)
+                button(activity, R.string.my_sounds_group_letters).performClick()
+                idle()
+                announced()
                 MySounds.save(activity, "Pen")
                 idle()
                 // "Working..." was told on the page left behind.

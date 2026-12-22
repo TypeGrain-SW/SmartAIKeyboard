@@ -898,23 +898,24 @@
     <string name="cut_later">%1$s: a hundredth of a second later</string>
     <string name="cut_no_letters">No sound on Letters yet: put at least one there.</string>
     <string name="cut_as_letters">%1$s: plays a letter\'s sound</string>
-    <string name="cut_length_note">For the sounds found by themselves. One whose edges you moved is as long as you made it.</string>
+    <string name="cut_length_note">For the sounds found by themselves. One you moved, split, joined or added stays as you made it.</string>
     <string name="cut_drop">Don\'t save</string>
     <string name="cut_replace">You changed the sounds by hand. Cutting again replaces them.</string>
     <string name="cut_replace_yes">Cut again</string>
+    <string name="cut_marker">Marker</string>
+    <string name="cut_drop_ask">You changed the sounds by hand. They will be gone.</string>
+    <string name="cut_turns">They take turns: each letter you type plays the next one, then the first again.</string>
+    <string name="cut_on_key">%1$s: sound %2$s</string>
+    <string name="cut_on_keys">%1$s: sounds %2$s, in turn</string>
     <string name="cut_waiting">You have sounds that are not saved yet.</string>
     <string name="cut_continue">Go on</string>
     <plurals name="cut_found">
         <item quantity="one">%d sound. Tap it to hear and correct it.</item>
         <item quantity="other">%d sounds. Tap one to hear and correct it.</item>
     </plurals>
-    <plurals name="cut_turns">
+    <plurals name="cut_letters">
         <item quantity="one">Letters play one sound: %2$s.</item>
-        <item quantity="other">Letters have %1$d sounds: %2$s. They take turns: each letter you type plays the next one, then the first again.</item>
-    </plurals>
-    <plurals name="cut_on_keys">
-        <item quantity="one">%1$s: sound %2$s</item>
-        <item quantity="other">%1$s: sounds %2$s, in turn</item>
+        <item quantity="other">Letters have %1$d sounds: %2$s.</item>
     </plurals>
     <plurals name="cut_wave_desc">
         <item quantity="one">The recording with %d sound</item>
