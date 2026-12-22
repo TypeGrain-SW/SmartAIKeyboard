@@ -86,16 +86,26 @@ class SoundDraft private constructor(
 
     companion object {
         /**
-         * The sounds of a recording or a file ([pcm]): cleaned, cut at the pauses ([RecordingCleanup]) to
+         * The sounds of a picked file ([pcm]), all of it: cleaned, cut at the pauses ([RecordingCleanup]) to
          * [limit], and handed out in order ([PieceGroup.handOut]). The raw recording is not kept.
          */
-        fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft {
-            val highPassed = RecordingCleanup.highPassed(pcm)
-            val cuts = RecordingCleanup.findCuts(highPassed, pcm.rate)
-            val cleaned = RecordingCleanup.noiseGate(highPassed, pcm.rate)
-            return SoundDraft(pcm.rate, cleaned, emptyList(), limit, false, null, null)
-                .withCuts(cuts, noPause = cuts.isEmpty())
+        fun of(pcm: Pcm, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft =
+            RecordingCleanup.highPassed(pcm).let { x -> ofHighPassed(x, pcm.rate, RecordingCleanup.findCuts(x, pcm.rate), limit) }
+
+        /**
+         * The sounds of a [recording] made here, as [of] finds them, but for the taps on Record and Stop and the
+         * microphone's own click ([RecordingCleanup.withoutEdges], #665). Null when nothing was played.
+         */
+        fun ofRecording(recording: Recording, limit: LengthLimit = LengthLimit.DEFAULT): SoundDraft? {
+            val rate = recording.pcm.rate
+            val x = RecordingCleanup.withoutEdges(RecordingCleanup.highPassed(recording.pcm), rate, recording.stopAt)
+            val cuts = RecordingCleanup.findCuts(x, rate)
+            return if (RecordingCleanup.isEmpty(x, cuts)) null else ofHighPassed(x, rate, cuts, limit)
         }
+
+        private fun ofHighPassed(x: FloatArray, rate: Int, cuts: List<Cut>, limit: LengthLimit): SoundDraft =
+            SoundDraft(rate, RecordingCleanup.noiseGate(x, rate), emptyList(), limit, false, null, null)
+                .withCuts(cuts, noPause = cuts.isEmpty())
 
         /** A saved pack's sounds ([pieces], each with its group), to be edited and saved again as [id]. */
         fun ofSaved(id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundDraft =

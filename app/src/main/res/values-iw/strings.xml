@@ -710,6 +710,7 @@
         <item quantity="many">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
         <item quantity="other">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
     </plurals>
+    <string name="my_sounds_none_found">לא נמצאו צלילים בהקלטה. הקישו על הקלטה, השמיעו את הצלילים ואז הקישו על עצירה.</string>
     <string name="my_sounds_no_pause">לא נמצאה הפסקה, ולכן לא ניתן היה להפריד בין הצלילים. הקליטו שוב עם שקט קצר בין הצלילים, או חתכו את ההקלטה לחלקים שווים.</string>
     <string name="my_sounds_even_cut">חיתוך לחלקים שווים</string>
     <string name="my_sounds_waveform">ההקלטה, עם הצלילים החתוכים מסומנים</string>
