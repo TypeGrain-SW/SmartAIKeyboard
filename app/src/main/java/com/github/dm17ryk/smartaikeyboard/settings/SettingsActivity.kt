@@ -94,6 +94,12 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             show(SettingsPage.LOGS_STEP)
             return
         }
+        // A report opened from the keyboard (#676): Back, or Done after sending it, returns to the app typed in.
+        if (page == SettingsPage.FEEDBACK && feedbackFrom == null && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
+            FeedbackDraft.dropReport()
+            finish()
+            return
+        }
         val target = backFrom(page, stepFromHome, feedbackFrom)
         val restoreStep = page == SettingsPage.FEEDBACK && target == SettingsPage.HELP_US && feedbackFromStepHome
         show(target)
@@ -492,6 +498,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
          * it brings its own page and wins over [EXTRA_PAGE].
          */
         const val EXTRA_HIGHLIGHT = "highlight"
+        /** True when the keyboard opened the feedback form for an AI result (#676): Back closes Settings. */
+        const val EXTRA_BACK_TO_APP = "back_to_app"
         private const val KEY_PAGE = "settings_page"
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
         private const val KEY_FEEDBACK_FROM = "feedback_from"

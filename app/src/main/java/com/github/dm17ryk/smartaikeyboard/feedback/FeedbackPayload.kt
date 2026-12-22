@@ -106,12 +106,12 @@ object FeedbackPayload {
 
     /**
      * The text: line ends become "\n", control characters but tabs and line ends go, and so do
-     * reordering characters; trimmed and cut to [MAX_TEXT_CHARS].
+     * reordering characters; trimmed and cut to [max].
      */
-    fun text(text: String): String =
+    fun text(text: String, max: Int = MAX_TEXT_CHARS): String =
         cutTo(
             wholeChars(text).replace("\r\n", "\n").replace('\r', '\n').replace(CONTROL_BUT_LINES, "").replace(REORDERING, "").trim(),
-            MAX_TEXT_CHARS,
+            max,
         ).trim()
 
     private fun deviceLine(text: String) = line(text, MAX_DEVICE_FIELD_CHARS).ifEmpty { UNKNOWN }

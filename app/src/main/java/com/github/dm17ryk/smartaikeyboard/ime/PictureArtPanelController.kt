@@ -6,6 +6,8 @@ import android.content.Context
 import android.view.View
 import android.view.inputmethod.InputConnection
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
+import com.github.dm17ryk.smartaikeyboard.feedback.AiRun
 import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.translate.Luma
 import com.github.dm17ryk.smartaikeyboard.translate.PictureArt
@@ -40,6 +42,8 @@ class PictureArtPanelController(private val context: Context, private val host: 
         fun feedback(v: View)
         /** Makes the area of the panel taller (about 70% of the screen for the whole keyboard), or as the keys again. */
         fun setTaller(on: Boolean)
+        /** Opens the report of a bad AI result (#676). */
+        fun report(result: AiResult)
         fun close()
     }
 
@@ -62,6 +66,10 @@ class PictureArtPanelController(private val context: Context, private val host: 
     private var subject: String? = null
     /** The request typed before the cursor, which Insert replaces; null for a selection or a picture. */
     private var request: String? = null
+    /** Draw me's run, for a report of its drawing (#676). Null for a picked picture and for an emoji the user typed. */
+    private var drawing: AiRun? = null
+    /** The keyboard may remember things here: false in a private field, and once incognito was on. */
+    private var remembers = false
     /** What the panel says in place of art (no picture for a word, the model at work); null to draw. */
     private var note: String? = null
 
@@ -83,6 +91,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
         v.onPicture = { host.pickPicture() }
         v.onCopy = { copy() }
         v.onInsert = { insert() }
+        v.onReport = { report() }
         v.feedback = { host.feedback(it) }
     }
 
@@ -105,6 +114,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
     /** Incognito was switched on while the panel is open (#36): from now on nothing is remembered. */
     fun stopRemembering() {
         app = null
+        remembers = false
     }
 
     /**
@@ -116,6 +126,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
     fun draw(text: String, typed: Boolean, app: String?, remember: Boolean, useModel: Boolean) {
         // Drawn emoji start in Braille: it keeps one width in most phone fonts; invert, contrast and taller stay.
         start(app, remember, choices.look().copy(mode = PictureArt.DEFAULT_MODE))
+        remembers = remember
         val found = DrawMe.parse(text) { host.emojiHint(it) }
         if (found == null || found.query.isEmpty() && found.emoji == null) {
             logDrawn(DrawMe.Found.NONE)
@@ -143,6 +154,8 @@ class PictureArtPanelController(private val context: Context, private val host: 
         subject = null
         request = null
         note = null
+        drawing = null
+        remembers = false
     }
 
     /** The keyboard hid: a hot phone also unloads the model (#645). */
@@ -172,6 +185,7 @@ class PictureArtPanelController(private val context: Context, private val host: 
             return
         }
         subject = emoji
+        drawing = if (found == DrawMe.Found.TYPED) null else AiRun(Tool.DRAW_ME.label, remembers)
         picture = drawn
         note = null
         redraw()
@@ -261,6 +275,16 @@ class PictureArtPanelController(private val context: Context, private val host: 
             view.showStatus(status.text, warn = status.warn)
         }
         view.setActions(canUse = art.isNotEmpty())
+        view.setReportable(drawing != null && art.isNotEmpty())
+    }
+
+    /**
+     * Report this result (#676): Draw me's drawing. What was chosen for the words is the emoji; the
+     * characters only draw it, so the emoji is the result's text. The words typed never go along.
+     */
+    private fun report() {
+        val emoji = subject ?: return
+        drawing?.let { host.report(it.result(emoji, remembers)) }
     }
 
     private fun copy() {

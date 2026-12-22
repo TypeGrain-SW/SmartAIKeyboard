@@ -19,6 +19,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.feedback.AiReport
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackDevice
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackKind
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackMessage
@@ -45,6 +47,10 @@ internal object FeedbackDraft {
     var addDevice = true
     /** What the page shows in place of the form after a send ([title] and [text]); null for the form. */
     var result: Pair<String, String>? = null
+
+    /** The report of a bad AI result the form is open for (#676), in place of the kind, title and text; else null. */
+    var report: AiReport? = null
+        private set
 
     /**
      * A send is under way: its outcome is not known yet. The form takes no other send meanwhile, so
@@ -81,9 +87,27 @@ internal object FeedbackDraft {
     fun startWith(kind: FeedbackKind) {
         if (sending) return // the form shows the send under way; its kind stays as sent
         this.kind = kind
+        report = null
         result = null
         status = null
         expired = 0
+    }
+
+    /** The form for reporting [bad] (#676), opened from the keyboard. A message half written in the form stays for later. */
+    fun startReport(bad: AiResult) {
+        if (sending) return
+        startWith(FeedbackKind.BUG)
+        report = AiReport(bad)
+    }
+
+    /** The user changed the report on the form. */
+    fun editReport(change: (AiReport) -> AiReport) {
+        report = report?.let(change)
+    }
+
+    /** The user left the report without sending it: its text is dropped from memory. */
+    fun dropReport() {
+        if (!sending) report = null
     }
 
     /** [n] more kept messages expired while the form was closed; the form says so. */
@@ -141,14 +165,20 @@ internal object FeedbackDraft {
         observer?.invoke()
     }
 
-    /** After a message went (or was kept to go later): an empty form for the next one. */
+    /** After a message went (or was kept to go later): an empty form for the next one. A report leaves the other message as it was. */
     fun clearMessage() {
-        title = ""
-        text = ""
+        if (report == null) {
+            title = ""
+            text = ""
+        }
+        report = null
         contact = ""
         addDevice = true
         lastTry = null
     }
+
+    /** The [report] as a message, with [device] only with the switch on; null while no problem is chosen. */
+    fun reportMessage(device: FeedbackDevice): FeedbackMessage? = report?.message(contact, device.takeIf { addDevice })
 
     /** The message as the form holds it, with [device] only for a bug with the switch on. */
     fun message(device: FeedbackDevice): FeedbackMessage = message(kind, title, text, contact, addDevice, device)
@@ -182,6 +212,8 @@ internal fun SettingsHost.openFeedback(kind: FeedbackKind) {
  * what they are. Preview shows the whole message as it will go, and Send sends it. A message that
  * cannot go now is kept on the phone and goes later ([FeedbackOutbox]); every outcome is said.
  * Open on GitHub stays as the other way. In a build without the relay, only that way is offered.
+ * Opened from the keyboard for a bad AI result (#676), it asks what is wrong with it instead of the
+ * kind, the title and the text ([aiReportFields]); the rest is the same.
  */
 fun feedbackPage(host: SettingsHost): PageContent {
     val ctx = host.activity
@@ -220,32 +252,13 @@ fun feedbackPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.note(ctx.getString(R.string.feedback_form_intro)))
         addView(expiredNote)
-        addView(ctx.subheading(ctx.getString(R.string.feedback_form_kind)))
-        val kinds = FeedbackKind.entries
-        val kindRow = ctx.choiceRow(kinds.map { kindLabel(ctx, it) }, kinds.indexOf(draft.kind)) { i ->
-            draft.kind = kinds[i]
-            updateDevice()
-        }
-        addView(kindRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        (0 until kindRow.childCount).map { kindRow.getChildAt(it) }.forEach { button ->
-            // Four in a row: the buttons' wide default side padding would cut "Feature" and "Question" on a phone.
-            button.setPaddingRelative(ctx.dp(KIND_PADDING_DP), button.paddingTop, ctx.dp(KIND_PADDING_DP), button.paddingBottom)
-            if (draft.sending) button.isEnabled = false
-        }
-
-        val title = ctx.formField(
-            ctx.getString(R.string.feedback_form_title_hint), draft.title, FeedbackPayload.MAX_TITLE_CHARS,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, multiLine = false,
-        ) { draft.title = it }
-        val text = ctx.formField(
-            ctx.getString(R.string.feedback_form_text_hint), draft.text, FeedbackPayload.MAX_TEXT_CHARS,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE, multiLine = true,
-        ) { draft.text = it }
+        val about = draft.report?.let { aiReportFields(ctx, it, device) } ?: messageFields(ctx, device) { updateDevice() }
+        addView(about.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val contact = ctx.formField(
             ctx.getString(R.string.feedback_form_contact_hint), draft.contact, FeedbackPayload.MAX_CONTACT_CHARS,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, multiLine = false,
         ) { draft.contact = it }.apply { helperText = ctx.getString(R.string.feedback_form_contact_help) }
-        listOf(title, text, contact).forEach { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) }) }
+        addView(contact, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
 
         deviceSwitch = ctx.switch(ctx.getString(R.string.feedback_form_device_switch), draft.addDevice) {
             draft.addDevice = it
@@ -256,22 +269,13 @@ fun feedbackPage(host: SettingsHost): PageContent {
         addView(deviceNote)
         updateDevice()
 
-        addView(ctx.note(ctx.getString(R.string.feedback_form_privacy)))
+        addView(ctx.note(ctx.getString(if (draft.report == null) R.string.feedback_form_privacy else R.string.ai_report_privacy)))
         addView(status)
         addView(ctx.button(ctx.getString(R.string.feedback_form_preview)) {
-            if (draft.sending) return@button
-            val message = draft.message(device)
-            if (!FeedbackPayload.isComplete(message)) {
-                if (FeedbackPayload.clean(message).title.isEmpty()) title.error = ctx.getString(R.string.feedback_form_incomplete)
-                if (FeedbackPayload.clean(message).text.isEmpty()) text.error = ctx.getString(R.string.feedback_form_incomplete)
-                return@button
-            }
-            title.error = null
-            text.error = null
-            preview(host, message)
+            if (!draft.sending) about.message()?.let { preview(host, it) }
         }.apply { isEnabled = !draft.sending }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
         // While a send is under way the message is fixed: what went is what the form shows.
-        if (draft.sending) listOf(title, text, contact, deviceSwitch).forEach { it.isEnabled = false }
+        if (draft.sending) (about.controls + contact + deviceSwitch).forEach { it.isEnabled = false }
 
         addView(ctx.navRow("🐙", ctx.getString(R.string.feedback_form_open_github), ctx.getString(R.string.feedback_form_open_github_desc)) {
             openOnGithub(ctx, draft.kind)
@@ -297,6 +301,46 @@ fun feedbackPage(host: SettingsHost): PageContent {
         }
     }
     return PageContent(root, onStart = { FeedbackRelay.pending(ctx, showWaiting) })
+}
+
+/**
+ * The form's part that says what the message is about: its [view], its [controls] (off while a send is
+ * under way), and the [message] it makes, or null when something is missing, which it then points out.
+ */
+internal class FormFields(val view: View, val controls: List<View>, val message: () -> FeedbackMessage?)
+
+/** The kind, the title and the text (#278). [onKind] follows a change of the kind. */
+private fun messageFields(ctx: Context, device: FeedbackDevice, onKind: () -> Unit): FormFields {
+    val draft = FeedbackDraft
+    val kinds = FeedbackKind.entries
+    val kindRow = ctx.choiceRow(kinds.map { kindLabel(ctx, it) }, kinds.indexOf(draft.kind)) { i ->
+        draft.kind = kinds[i]
+        onKind()
+    }
+    val buttons = (0 until kindRow.childCount).map { kindRow.getChildAt(it) }
+    // Four in a row: the buttons' wide default side padding would cut "Feature" and "Question" on a phone.
+    buttons.forEach { it.setPaddingRelative(ctx.dp(KIND_PADDING_DP), it.paddingTop, ctx.dp(KIND_PADDING_DP), it.paddingBottom) }
+    val title = ctx.formField(
+        ctx.getString(R.string.feedback_form_title_hint), draft.title, FeedbackPayload.MAX_TITLE_CHARS,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, multiLine = false,
+    ) { draft.title = it }
+    val text = ctx.formField(
+        ctx.getString(R.string.feedback_form_text_hint), draft.text, FeedbackPayload.MAX_TEXT_CHARS,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE, multiLine = true,
+    ) { draft.text = it }
+    val view = ctx.column {
+        addView(ctx.subheading(ctx.getString(R.string.feedback_form_kind)))
+        addView(kindRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        listOf(title, text).forEach { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) }) }
+    }
+    return FormFields(view, buttons + title + text) {
+        val message = draft.message(device)
+        val sent = FeedbackPayload.clean(message)
+        val incomplete = ctx.getString(R.string.feedback_form_incomplete)
+        title.error = incomplete.takeIf { sent.title.isEmpty() }
+        text.error = incomplete.takeIf { sent.text.isEmpty() }
+        message.takeIf { FeedbackPayload.isComplete(it) }
+    }
 }
 
 /** The preview: exactly what will be sent, where it goes, then Send or Edit. */
@@ -331,7 +375,7 @@ private fun previewText(ctx: Context, sent: FeedbackMessage, id: String): String
  * Hebrew, "0.1.0-dev (build 1)" or an e-mail address would otherwise be split and reordered around
  * the sentence it sits in.
  */
-private fun isolated(value: String): String = BidiFormatter.getInstance().unicodeWrap(value)
+internal fun isolated(value: String): String = BidiFormatter.getInstance().unicodeWrap(value)
 
 /**
  * Sends the preview's message [sent] with the form's id [formId], at most one at a time
@@ -470,7 +514,7 @@ private fun kindLabel(ctx: Context, kind: FeedbackKind): String = ctx.getString(
  * A text field of the form: [hint] above, at most [max] characters with a counter, never learned
  * from or logged ([FEEDBACK_FIELD_IME_OPTIONS]) and left out of autofill. [onChange] gets each edit.
  */
-private fun Context.formField(
+internal fun Context.formField(
     hint: String, value: String, max: Int, inputType: Int, multiLine: Boolean, onChange: (String) -> Unit,
 ): TextInputLayout {
     val layout = TextInputLayout(this).apply {

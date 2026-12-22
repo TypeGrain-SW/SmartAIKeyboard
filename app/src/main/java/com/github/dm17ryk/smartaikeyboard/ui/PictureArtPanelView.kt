@@ -40,6 +40,8 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
     var onPicture: () -> Unit = {}
     var onCopy: () -> Unit = {}
     var onInsert: () -> Unit = {}
+    /** Report this result (#676): only for Draw me. */
+    var onReport: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
@@ -68,6 +70,11 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
     }
 
+    private val resultArea = ResultArea(context, previewScroll, status).also { r ->
+        r.onReport = { onReport() }
+        r.feedback = { feedback(it) }
+    }
+
     private val abc = AbcButton(context) { feedback(it); onAbc() }
     private val picture = barButton("Picture", "Pick another picture") { onPicture() }
     private val copy = barButton("Copy", "Copy the art") { onCopy() }
@@ -89,8 +96,7 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
             addView(widthSlider, LayoutParams(0, MATCH, 1f))
             addView(codeBlock, LayoutParams(WRAP, MATCH))
         }, LayoutParams(MATCH, dp(PanelControl.TOUCH_DP)))
-        addView(previewScroll, LayoutParams(MATCH, 0, 1f))
-        addView(status, LayoutParams(MATCH, dp(STATUS_DP)))
+        addView(resultArea, LayoutParams(MATCH, 0, 1f))
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -180,11 +186,15 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
         enable(insert, canUse)
     }
 
+    /** Whether the art shown is a Draw me result that can be reported (#676). */
+    fun setReportable(on: Boolean) = resultArea.setReportable(on)
+
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
         setBackgroundColor(theme.deck)
         colors = PanelColors.of(theme)
         preview.setTextColor(if (previewIsHint) colors.hint else colors.text)
         status.setTextColor(if (statusWarns) colors.accent else colors.hint)
+        resultArea.setTextColor(colors.hint)
         abc.applyTheme(theme, keys)
         for (b in listOf(picture, copy)) b.setTextColor(colors.text)
         // Insert is the one filled button: it is what the panel is for.
@@ -263,7 +273,6 @@ class PictureArtPanelView(context: Context) : LinearLayout(context) {
     private fun dp(v: Int) = (resources.displayMetrics.density * v).toInt()
 
     private companion object {
-        const val STATUS_DP = 20
         const val BAR_DP = 44
         const val MAX_PREVIEW_SP = 14f
         const val HINT_SP = 14f

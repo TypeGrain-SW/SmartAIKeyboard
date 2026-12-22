@@ -26,7 +26,7 @@
 - **2026-12-15 (#454):** the application id `com.typegrain.keyboard` and our own signing key.
 - **2026-12-22 (#675):** developer name TypeGrain; contact and developer e-mail typegrainsw@gmail.com; target age 13+; a personal developer account, so a closed test with 12 testers for 14 days, which starts with English, Russian and Hebrew. The public release waits for all languages (#476).
 - **2026-12-22, later that day:** the app names in the three listing pages; category Tools; feedback messages are kept for one year; the law of Israel and the competent courts in Israel for the [terms](../legal/terms-of-use.md#13-which-law-applies), still to be reviewed by the lawyer; no tablet screenshots in the closed test; the microphone mark on the comma key is hidden until voice input exists (#53).
-- **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle.
+- **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle. A way to report a bad AI result inside the app (#676).
 
 ## Open questions
 
@@ -36,6 +36,5 @@
 4. **Feature graphic:** which variant.
 5. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first.
 6. **Deleting feedback after one year:** by hand or automated? Nothing does it today.
-7. **AI-generated content:** add an in-app way to report a bad AI result?
-8. **Translations:** a native read of the Russian and Hebrew texts.
-9. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
+7. **Translations:** a native read of the Russian and Hebrew texts.
+8. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
