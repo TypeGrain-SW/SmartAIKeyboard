@@ -248,6 +248,8 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">שורת ספרות</string>
     <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
+    <string name="icon_follows_enter_switch">הסמל עוקב אחרי צבע Enter</string>
+    <string name="icon_follows_enter_note">סמל האפליקציה לובש את צבע מקש ה-Enter של ערכת הנושא: Sky, Mint, Ember, Cobalt, Sage או Brick, הקרוב ביותר. כבוי: נשאר סמל Sky. בערכת Material You נשאר הסמל הנושאי. משגרים מסוימים מסתירים את הסמל לרגע או מזיזים אותו במסך הבית כשהוא משתנה.</string>
     <!-- Lens mode for low vision (#401) -->
     <string name="lens_heading">זכוכית מגדלת לראייה ירודה</string>
     <string name="lens_note">מפעילים ומכבים את מצב הזכוכית המגדלת בכלי ״זכוכית מגדלת״ (כפתור הרשת בסרגל; אפשר להצמיד אותו). במצב הזכוכית המגדלת, געו במקשים והזיזו את האצבע: זכוכית מגדלת מעל האצבע מראה את המקשים פי שניים, והמקש שמתחת לאצבע מסומן. הרימו את האצבע כדי להקליד אותו. החזיקו מקש כדי לפתוח את התווים הנוספים שלו, החליקו אל אחד מהם והרימו; הרימו הרחק מהם כדי לבטל. החלקות ומחוות אחרות כבויות במצב הזכוכית המגדלת.</string>

@@ -25,7 +25,7 @@ cap effects, decorations, a deck behind the keys and a legend font. It is pure d
 Plain keyboards draw exactly as before: a key with no look of its own (`CapLook.of` returns null) takes
 none of the new paths, and all non-skin screenshots stay the same.
 
-## The 31 mockups: what the engine covers
+## The 39 mockups and the skin engine
 
 | Mockups | Covered | Not yet |
 |---|---|---|
@@ -42,6 +42,19 @@ none of the new paths, and all non-skin screenshots stay the same.
 | #612 Quilted leather, Navy baroque, Ivory on emerald, Mother-of-pearl, Watch dial | all: built (black leather pillows stitched round with a quilted space bar on red satin, navy lacquer with gold rims and gold scrolls on navy velvet, ivory keys with gold rims and ruled lines on emerald satin, round mother-of-pearl keys in rose gold with a pavé Enter on pink satin, round sunburst dials with hour marks in knurled steel and a balance wheel by the Enter's legend on brushed steel; a green glass Enter glowing under the keys in all five; serif capitals) | the red and emerald satins' crests are deeper than the mockups' so the strip and panel text keeps 4.5:1 on them; no makers' marks, monograms, chains or crowns (generic crafts only); the balance wheel shows only on an Enter wide enough for it beside its legend; Hebrew letters in the phone's own serif |
 | #611 Black crystal (rose gold, gold, silver), Clear diamond (platinum) | all: built (black step-cut crystals in rose-gold, gold or silver settings, clear diamonds with a faint pastel fire in platinum, each stone's facets its own; four claws, a sparkle now and then; a green emerald-cut Enter glowing under the keys in all four; serif capitals on the stone's table; dark boards lit faintly from the top right) | the corner hints lie on a small plate in the stone (the facets under them run from near black to light); a label wider than the table ("123") runs onto the facets; generic gems only, no maker's cut, mark or setting; Hebrew letters in the phone's own serif |
 | #535 New Year: red and gold, silver and blue, night; glass ornaments or snowy caps | all six: built as six skins (the engine has no per-skin choice, so each colour scheme and key style is its own skin). Silver and blue with snowy caps had no mockup of its own: it takes the silver and blue colours with the snowy caps of the other two | the lights glow but do not twinkle: they are drawn lit and still |
+| #516 Red brick, Jerusalem stone, Megalith, Forged steel, Forged copper, Verdigris, Bronze, Brass | All eight use `CapEffect.Material`. The fitted andesite blocks reach into the gaps. The copper plates and the steel rivets reflect light from above. | Megalith uses pale inlays for contrast. The app keeps its own key layout, icons and letter sizes. |
+
+### Stone and metal surfaces
+
+`MaterialTextures` generates relief at three samples per dp. `MaterialPainter` shares a 4 MiB cache of
+bitmap tiles across keys and keeps the shader and matrix on the key. A new sample is needed only on a
+cache miss for a size, finish and seed variant. There are no packaged texture images.
+
+`Skins516Test` checks all 16 variants of the four contrast-adjusted finishes and their Enter keys.
+On the Russian phone goldens it also compares the median luminance of the solid part of each digit
+with the least favourable pixel in two bands just above and below it. This excludes the bevel and
+antialiased edges. `Skins516LayoutTest` compares touch cells at maximum key height and letter size
+on the Hebrew, digit and symbol pages.
 
 Long-press hints: the mockups show none, so the skin screenshots turn them off (and the key reflections,
 which the mockups do not draw). The keyboard keeps the user's own setting.
@@ -130,10 +143,10 @@ built-in one:
 | Pastel and Soap bubbles, the sweet skins, Hologram HUD, Teal jelly, Bio-membrane, Aqua gel | Bubble pop |
 | Laser | Pixel |
 | Honeycomb light and dark, Crystal shards | Wooden block |
-| Carved stone, Pearl and caramel, Mother-of-pearl, Black crystal in rose gold | Stone |
-| Perfume glass, Navy baroque, Red and gold baubles, Night baubles (#535), Black crystal in gold | Gold |
+| Carved stone, Pearl and caramel, Mother-of-pearl, Black crystal in rose gold, Red brick, Jerusalem stone, Megalith (#516) | Stone |
+| Perfume glass, Navy baroque, Red and gold baubles, Night baubles (#535), Black crystal in gold, Forged copper, Verdigris, Bronze, Brass (#516) | Gold |
 | Ivory on emerald | Mahjong tiles |
-| Silver and blue baubles (#535), Watch dial, Black crystal in silver | Steel |
+| Silver and blue baubles (#535), Watch dial, Black crystal in silver, Forged steel (#516) | Steel |
 | Blueprint, Calligraphy, Parchment, Eyeshadow palette, Quilted leather, the three snowy New Year skins (#535) | Soft tap |
 | Piggy (#528, still to come) | Piggy |
 | Paws and backsides (#528, still to come) | Real toots |
