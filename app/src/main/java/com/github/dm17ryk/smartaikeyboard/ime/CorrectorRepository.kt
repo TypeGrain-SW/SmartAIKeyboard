@@ -540,17 +540,18 @@ class CorrectorRepository(
          * list mapped" of CorrectorFootprintTest (`FOOTPRINT=1`), which CorrectorSwitchBackTest's print
          * agrees with (used heap after a collection, before and after one load). A JVM measurement, not
          * an ART one: the phone's numbers may differ, so they are only a guide. Measured 2026-12-22 with
-         * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3.
-         * Measure again when a language's files grow.
+         * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3;
+         * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8. Measure
+         * again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 51L, "en" to 49L, "he" to 29L)
+        private val CORRECTOR_MB = mapOf("ru" to 49L, "en" to 48L, "he" to 26L)
 
         /**
          * The same with the words read from the text, as a language whose compiled list cannot be used
          * takes ([readsText]): CorrectorFootprintTest's "whole corrector, text", measured 2026-12-22:
-         * ru 88.2, en 71.5, he 46.7, rounded up.
+         * ru 88.2, en 71.5, he 46.7; after #667 ru 87.7, en 71.1, he 45.8, rounded up.
          */
-        private val CORRECTOR_TEXT_MB = mapOf("ru" to 89L, "en" to 72L, "he" to 47L)
+        private val CORRECTOR_TEXT_MB = mapOf("ru" to 88L, "en" to 72L, "he" to 46L)
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -571,8 +572,8 @@ class CorrectorRepository(
 
         /**
          * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
-         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 77 MB, en 75 MB, he 55 MB with the word list
-         * mapped; ru 115, en 98, he 73 MB when it reads its [text]. A language not measured counts as
+         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 75 MB, en 74 MB, he 52 MB with the word list
+         * mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not measured counts as
          * the largest one.
          */
         /**
