@@ -7,7 +7,7 @@
 # previous: - none, ^ sentence start (^auto: auto caps put its capital in, ^shift or ^: the user's Shift), else the word before. merge: typed is "left+right".
 # action: fix (auto-corrects to target), suggest (kept, target on the strip), keep (left as typed), merge (parts joined into target).
 # status: pass (must keep passing; a break fails the build) or gap (known failure, tracked by the issue in source).
-# learned (optional eighth field): "learned:" and the fixes the user made by hand before, typed>intended in lower case, comma-separated.
+# learned (optional eighth field): "learned:" and the fixes the user made by hand before, typed>intended in lower case, comma-separated; each also counts the word it put in once, as on the phone.
 #
 # --- fixes that must stay fixed
 ru-basic-1 | - | привкт | fix | привет | pass | synthetic
@@ -29,6 +29,8 @@ ru-far-1 | - | песпттание | fix | печатание | pass | #543, th
 ru-rare-word-1 | сейчас | кхал | fix | ехал | pass | #512, a very rare dictionary word one neighbouring key from a common word, after a known word
 ru-rare-word-2 | я | ге | fix | не | pass | #512, debug log 2026-12-20: a rare dictionary word (under 2 in a million) fixed to the common word by hand before | learned: ге>не
 ru-rare-word-3 | ^ | таи | fix | там | pass | #647, phone: a very rare dictionary word one key from a far more common one at the start of a message
+ru-rare-word-4 | keys | ге | fix | не | pass | #657, debug log 2026-12-22: a two-letter slip after an English word (no context), fixed by hand before | learned: ге>не
+ru-rare-word-5 | keys | фа | keep | - | pass | #657, a rare two-letter word (a note) after an English word stays
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed

@@ -1381,6 +1381,29 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a two-letter slip after a word in another language is fixed when the user types the common word (#657)`() {
+        // Seen on the phone: "ге" after the English "keys" (no context: the pair data has no "keys")
+        // was kept; the user then typed "не" by hand. The user types "не": fixed, also after undos (#647).
+        val types = TestData.corrector("ru")
+        val model = PersonalModel("ru").apply { repeat(20) { learnWord(null, "не") } }
+        types.personal = model
+        assertEquals("не", types.correct("ге", "keys").autoCorrection)
+        assertEquals("не", types.correct("ге", null).autoCorrection)
+        model.learnRejectedCorrection()
+        assertEquals("не", types.correct("ге", "keys").autoCorrection)
+        // One fix of it by hand is enough: learning a fix also counts the word it put in (FinalEditLearner).
+        val fixed = TestData.corrector("ru")
+        fixed.personal = PersonalModel("ru").apply { learnFix("ге", "не"); learnWord(null, "не") }
+        assertEquals("не", fixed.correct("ге", "keys").autoCorrection)
+        // Without the user's words, a two-letter word stays with no context (#244, #512).
+        assertNull(ru.correct("ге", "keys").autoCorrection)
+        // Two-letter words typed on purpose stay: one the user has written, and any other rare one.
+        model.learnWord("keys", "ге")
+        assertNull(types.correct("ге", "keys").autoCorrection)
+        assertNull(types.correct("фа", "keys").autoCorrection)
+    }
+
+    @Test
     fun `an undone fix of another word does not keep a rare word the user's words point away from (#647)`() {
         // Seen on the phone: "таи" with no word before it (the start of a message) stayed, while
         // after a word it went in as "там". A fix of another word undone that day had made the

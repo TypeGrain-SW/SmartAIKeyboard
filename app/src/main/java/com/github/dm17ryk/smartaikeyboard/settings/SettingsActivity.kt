@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
+import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -102,19 +103,19 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun open(page: SettingsPage) = show(page)
 
     /**
-     * Opens [target]'s page, then, once it is laid out, scrolls to its setting, rings it and gives it
-     * the accessibility focus ([spotlight]). The setting is found by its label; a build without it
-     * (no crash relay) just shows the page.
+     * Opens [page], then, once it is laid out, scrolls to the setting labelled [label], rings it and gives
+     * it the accessibility focus ([spotlight]). The setting is found by its label ([findSetting]); a build
+     * without it (no crash relay) just shows the page.
      */
-    override fun openAt(target: Highlight) {
-        show(target.page)
+    override fun openAt(page: SettingsPage, label: String?) {
+        show(page)
+        if (label == null) return
         val root = content?.root ?: return
-        val label = getString(target.label)
         // After show()'s own scroll to the top, which is posted before this.
         root.doOnLayout {
             scroll.post {
                 if (content?.root !== root) return@post // another page opened meanwhile
-                root.findLabelled(label)?.let { spotlight(scroll, it) }
+                root.findSetting(label)?.let { spotlight(scroll, it) }
             }
         }
     }
@@ -139,6 +140,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     override fun reload() {
         style = StylePrefs.load(this)
+        // A restored backup or a settings reset may have changed the icon setting or the theme (#183).
+        LauncherIcon.sync(this, style)
         renderPreview()
         show(page)
     }
@@ -290,8 +293,12 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun update(newStyle: KeyboardStyle) {
         if (newStyle == style) return
         val turnedOn = newStyle.entrance && !style.entrance
+        // The launcher icon changes only when the variant wanted changes, not at every slider move (#183).
+        val night = StylePrefs.systemNight(this)
+        val iconChanged = LauncherIcon.wanted(newStyle, night) != LauncherIcon.wanted(style, night)
         style = newStyle
         StylePrefs.save(this, style)
+        if (iconChanged) LauncherIcon.sync(this, style)
         renderPreview()
         // Turning the entrance animation on shows it on the keyboard below the page.
         if (turnedOn && preview.visibility == View.VISIBLE) previewKeyboard.playEntrance()
@@ -476,7 +483,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
          * A photo import ended: the new photo goes behind the keys in the saved style, which the
          * keyboard and any recreated screen read; the screen on show, if any, follows at once.
          */
-        private fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
+        internal fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
             val screen = shown?.get()?.takeUnless { it.isDestroyed }
             if (saved == null) {
                 Toast.makeText(app, R.string.activity_photo_failed, Toast.LENGTH_LONG).show()
@@ -484,6 +491,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             }
             val style = (screen?.style ?: StylePrefs.load(app)).withNewPhoto(saved.tint, saved.rev)
             StylePrefs.save(app, style)
+            // The photo's keys have their own Enter color: the launcher icon follows it too (#183).
+            LauncherIcon.sync(app, style)
             screen?.showSaved(style)
         }
     }

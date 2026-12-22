@@ -37,6 +37,14 @@ internal object CraftOutlines {
         KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB -> hex(l, t, r, b)
         KeyOutline.ROUGH -> rough(l, t, r, b, seed)
         KeyOutline.CHIPPED -> chipped(l, t, r, b, seed)
+        KeyOutline.PLATE -> {
+            val s = min(r - l, b - t) * 0.085f
+            OutlineShape.Polygon(floatArrayOf(
+                l + s, t, r - s, t, r, t + s, r, b - s,
+                r - s, b, l + s, b, l, b - s, l, t + s,
+            ), smooth = false)
+        }
+        KeyOutline.FITTED -> fitted(l, t, r, b, seed)
         else -> error("$outline is not a craft outline")
     }
 
@@ -58,6 +66,27 @@ internal object CraftOutlines {
                 set(l + d, t + d, r - d, b - d)
             }
         }
+    }
+
+    /** One to three slant cuts. Leave the other corners flush with their neighbours. */
+    private fun fitted(l: Float, t: Float, r: Float, b: Float, seed: Int): OutlineShape.Polygon {
+        val rng = SeededRandom(seed)
+        val s = min(r - l, b - t)
+        val count = 1 + (rng.next() * 2).toInt() + (rng.next() * 2).toInt()
+        val order = intArrayOf(0, 1, 2, 3)
+        val x = FloatArray(4)
+        val y = FloatArray(4)
+        for (i in 0 until count) {
+            val j = i + (rng.next() * (4 - i)).toInt()
+            val corner = order[j]
+            order[j] = order[i]
+            x[corner] = s * (0.05f + rng.next() * 0.13f)
+            y[corner] = s * (0.09f + rng.next() * 0.19f)
+        }
+        return OutlineShape.Polygon(floatArrayOf(
+            l + x[0], t, r - x[1], t, r, t + y[1], r, b - y[2],
+            r - x[2], b, l + x[3], b, l, b - y[3], l, t + y[0],
+        ), smooth = false)
     }
 
     /** How tall a standing hexagon key's points are. */

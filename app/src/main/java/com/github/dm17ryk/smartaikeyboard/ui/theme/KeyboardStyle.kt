@@ -151,6 +151,8 @@ data class KeyboardStyle(
     val deck: DeckLook? = null,
     /** Slanted legends, as a skin's font may ask (#494). */
     val legendItalic: Boolean = false,
+    /** The launcher icon takes the color of the theme's Enter key (#183, see LauncherIcon); off keeps the Sky icon. */
+    val iconFollowsEnter: Boolean = false,
 ) {
     /**
      * The corner as a share of the shorter key side (0.5 is fully round), after the user's setting. Round
@@ -418,6 +420,7 @@ data class KeyboardStyle(
         SKIN_EFFECTS to (!effects.isEmpty).toString(),
         SKIN_DECK to (deck != null).toString(),
         ITALIC to legendItalic.toString(),
+        ICON_FOLLOWS_ENTER to iconFollowsEnter.toString(),
     ) + lighting.toMap()
 
     /** Vibration strength for a key press: the space bar may have its own. */
@@ -497,6 +500,7 @@ data class KeyboardStyle(
         const val SKIN_EFFECTS = "skin_effects"
         const val SKIN_DECK = "skin_deck"
         const val ITALIC = "legend_italic"
+        const val ICON_FOLLOWS_ENTER = "icon_follows_enter"
 
         /** [cornerPct] and [depthPct]: follow the key shape. */
         const val OWN = -1
@@ -635,6 +639,7 @@ data class KeyboardStyle(
                 effects = if (skin != null && bool(SKIN_EFFECTS, false)) skin.effects else KeyEffects.NONE,
                 deck = if (skin != null && bool(SKIN_DECK, false)) skin.deck else null,
                 legendItalic = bool(ITALIC, d.legendItalic),
+                iconFollowsEnter = bool(ICON_FOLLOWS_ENTER, d.iconFollowsEnter),
             )
         }
 
