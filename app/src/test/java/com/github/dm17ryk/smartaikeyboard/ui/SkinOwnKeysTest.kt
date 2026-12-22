@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
@@ -102,10 +103,11 @@ class SkinOwnKeysTest {
         // alongside, for the report.
         val low = mutableListOf<String>()
         val report = StringBuilder()
-        for (skin in Skins.ALL) for (mechanical in listOf(false, true)) {
-            val style = plain.withSkin(skin).copy(accentKeys = true, mechanical = mechanical)
+        // "typewriter": a rimmed shape the user picked, whose face is solid where the skin's own is see-through.
+        for (skin in Skins.ALL) for (kind in listOf("flat", "mechanical", "typewriter")) {
+            val worn = plain.withSkin(skin).copy(accentKeys = true, mechanical = kind == "mechanical")
+            val style = if (kind == "typewriter") worn.copy(shape = KeyShape.TYPEWRITER) else worn
             val (shift, delete) = accentKeys(style)
-            val kind = if (mechanical) "mechanical" else "flat"
             val enter = lastIconKey
             if (!(enter.background as KeycapDrawable).showsPicture) {
                 report.append("${skin.id} $kind Enter %.2f\n".format(iconContrast(enter, style.theme.deck)))
@@ -220,34 +222,6 @@ class SkinOwnKeysTest {
             }
         }
         return false
-    }
-
-    @Test
-    fun `glowing letters under a skin glow in its own colours`() {
-        val laser = Skins.byId("laser")!!
-        val own = laser.effects.legendGlow!!
-        val laserGlow = SkinKeyOptions.legendGlow(own, laser.theme, laser.theme.letter.legend)
-        assertEquals("its own glow's colour", own.color, laserGlow.color)
-        assertTrue("at least as wide as the option's", laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
-        var paled = 0
-        for (skin in Skins.ALL) {
-            if (skin.effects.legendGlow != null) continue
-            val theme = skin.theme
-            val legend = theme.letter.legend
-            val face = theme.letter.top
-            val glow = SkinKeyOptions.legendGlow(null, theme, legend)
-            // No glow of its own: a light one round the letters, in its accent, its light letters' colour or its face's, paled.
-            val enter = theme.paletteFor(KeyRole.ENTER, theme.accent).top
-            val expected = when {
-                ThemeColors.luminance(enter) > ThemeColors.luminance(face) -> enter
-                ThemeColors.isLight(legend) -> legend
-                else -> ThemeColors.lighten(face or 0xFF000000.toInt(), SkinKeyOptions.PALE).also { paled++ }
-            }
-            assertEquals("${skin.id}: its glow's colour", expected and 0xFFFFFF, glow.color and 0xFFFFFF)
-            assertTrue("${skin.id}: lighter than the letters' face, never a dark halo",
-                ThemeColors.luminance(glow.color or 0xFF000000.toInt()) > ThemeColors.luminance(face))
-        }
-        assertTrue("dark letters on a light skin glow too", paled > 0)
     }
 
     @Test

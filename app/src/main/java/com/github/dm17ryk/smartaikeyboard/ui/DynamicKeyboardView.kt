@@ -403,13 +403,17 @@ class DynamicKeyboardView(
         set(value) { lights.appColor = value }
 
     /** A soft glow around a letter [legend] on [palette] when the backlight is up (#161). */
-    private fun glow(tv: TextView, palette: KeyPalette, legend: Int) {
+    private fun glow(tv: TextView, palette: KeyPalette, legend: Int, role: KeyRole) {
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
         // Without the backlight's, a skin's own glow (#478); glowing letters under a skin glow in its colours
         // (#623). No glow clears one left from an earlier style.
         val skinGlow = style.effects.legendGlow
-        val own = if (style.glowLegends && skinWorn) SkinKeyOptions.legendGlow(skinGlow, style.theme, legend) else skinGlow
+        val own = if (style.glowLegends && skinWorn) {
+            // Against this key's own face: a skin may colour its letters, digits and punctuation apart.
+            val face = SkinKeyOptions.faceAsDrawn(palette, style.theme, style.effects, role, style.shape)
+            SkinKeyOptions.legendGlow(skinGlow, style.theme, face, legend, SkinKeyOptions.lightestFace(face, style.effects, role, style.shape))
+        } else skinGlow
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
             own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
@@ -1021,7 +1025,7 @@ class DynamicKeyboardView(
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend)
+            glow(this, palette, legend, keyRole)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
@@ -1573,7 +1577,7 @@ class DynamicKeyboardView(
         val capRole = if (skinAccent && SkinKeyOptions.takesEnter(style.theme)) KeyRole.ENTER else role
         // Their icon in a colour that reads on the face as the skin draws it (a see-through one shows the deck).
         val palette = when {
-            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole)
+            skinAccent -> SkinKeyOptions.readable(given, style.theme, style.effects, capRole, style.shape)
             accented -> given
             else -> style.theme.paletteFor(role, given)
         }
