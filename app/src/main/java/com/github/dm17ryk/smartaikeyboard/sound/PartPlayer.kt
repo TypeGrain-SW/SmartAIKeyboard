@@ -13,8 +13,8 @@ import kotlin.math.roundToInt
 
 /**
  * Plays parts of a sound one after the other as they are read (#702), so what is heard is what is used, places cut out
- * skipped, and a long file is never held in memory. Two seconds are read ahead: opening the file again after a place cut
- * out takes a moment, which must not be heard. Other apps' music pauses meanwhile, and a call stops the playing.
+ * skipped, and a long file is never held in memory. Some seconds are read ahead: going on after a long place cut out
+ * takes a moment, which must not be heard. Other apps' music pauses meanwhile, and a call stops the playing.
  * Called on the main thread; one plays at a time.
  */
 object PartPlayer {
@@ -118,30 +118,24 @@ object PartPlayer {
         }
     }
 
-    /** Writes the parts to the track as it takes them; false when the sound cannot be read. */
+    /** Writes the parts to the track as it takes them; false when the sound cannot be read or played. */
     private fun write(source: SoundSource, rate: Int, r: Run): Boolean {
         var pcm = ShortArray(0)
-        for (p in r.parts) {
-            var left = p.length
-            if (r.stopped) return true
-            val read = source.read(p.start) { x, n ->
-                val m = minOf(n, left)
-                if (pcm.size < m) pcm = ShortArray(m)
-                for (i in 0 until m) pcm[i] = pcm16(x[i])
-                var at = 0
-                // In short pieces, so a stop is heard at once.
-                while (at < m && !r.stopped) {
-                    val done = r.track.write(pcm, at, minOf(rate / 20, m - at))
-                    if (done <= 0) return@read false
-                    at += done
-                    r.written += done
-                }
-                left -= m
-                left > 0 && !r.stopped
+        var taken = true
+        val read = source.readParts(r.parts) { x, n ->
+            if (pcm.size < n) pcm = ShortArray(n)
+            for (i in 0 until n) pcm[i] = pcm16(x[i])
+            var at = 0
+            // In short pieces, so a stop is heard at once.
+            while (at < n && taken && !r.stopped) {
+                val done = r.track.write(pcm, at, minOf(rate / 20, n - at))
+                taken = done > 0
+                if (taken) at += done
             }
-            if (!read) return false
+            r.written += at
+            taken && !r.stopped
         }
-        return true
+        return read && taken
     }
 
     /**
@@ -150,11 +144,16 @@ object PartPlayer {
      */
     private fun playOut(rate: Int, r: Run) {
         val silence = ShortArray(rate / 20)
+        var toFill = r.track.bufferSizeInFrames
         var waits = (1000L * (r.written - r.track.playbackHeadPosition).coerceAtLeast(0) / rate + END_WAIT_MS) / WAIT_MS
         while (!r.stopped && r.track.playbackHeadPosition < r.written && waits > 0) {
-            if (r.track.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING) > 0) continue
-            Thread.sleep(WAIT_MS)
-            waits--
+            val n = if (toFill > 0) r.track.write(silence, 0, silence.size, AudioTrack.WRITE_NON_BLOCKING) else 0
+            if (n > 0) {
+                toFill -= n
+            } else {
+                Thread.sleep(WAIT_MS)
+                waits--
+            }
         }
     }
 
@@ -175,7 +174,7 @@ object PartPlayer {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(maxOf(min, rate * AHEAD_S * 2))
                 .build()
-                // Heard soon, not once all two seconds are read.
+                // Heard soon, not once all of the buffer is filled.
                 .also { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it.setStartThresholdInFrames(rate / 5) }
         } catch (e: UnsupportedOperationException) {
             null
@@ -185,7 +184,8 @@ object PartPlayer {
     }
 
     private const val TAG = "PartPlayer"
-    private const val AHEAD_S = 2
+    /** Going on after a minute cut out of a long video took 1.2 s on the emulator: this leaves room for a phone three times slower. */
+    private const val AHEAD_S = 4
     private const val END_WAIT_MS = 500L
     private const val WAIT_MS = 20L
 }

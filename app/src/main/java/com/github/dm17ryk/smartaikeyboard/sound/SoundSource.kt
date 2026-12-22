@@ -25,21 +25,36 @@ interface SoundSource {
      */
     fun read(from: Int, onSamples: (FloatArray, Int) -> Boolean): Boolean
 
+    /**
+     * As [read], for [parts] in their order: their samples one after the other, without what is between. A file goes on
+     * to the next part from where it is: opening it again deep inside takes seconds, and playing would stop for them.
+     */
+    fun readParts(parts: List<Cut>, onSamples: (FloatArray, Int) -> Boolean): Boolean {
+        for (p in parts) {
+            var left = p.length
+            var wanted = true
+            val ok = left == 0 || read(p.start) { x, n ->
+                val m = minOf(n, left)
+                left -= m
+                wanted = onSamples(x, m)
+                wanted && left > 0
+            }
+            if (!ok) return false
+            if (!wanted) return true
+        }
+        return true
+    }
+
     /** The samples of [parts], one after the other; fewer when the sound ends before, null when it cannot be read. */
     fun gather(parts: List<Cut>): FloatArray? {
         val out = FloatArray(parts.sumOf { it.length })
         var size = 0
-        for (p in parts) {
-            var left = p.length
-            val ok = left == 0 || read(p.start) { x, n ->
-                val m = minOf(n, left)
-                x.copyInto(out, size, 0, m)
-                size += m
-                left -= m
-                left > 0
-            }
-            if (!ok) return null
+        val ok = readParts(parts) { x, n ->
+            x.copyInto(out, size, 0, n)
+            size += n
+            true
         }
+        if (!ok) return null
         return if (size == out.size) out else out.copyOf(size)
     }
 }

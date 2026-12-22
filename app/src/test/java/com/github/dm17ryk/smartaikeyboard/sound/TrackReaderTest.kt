@@ -76,6 +76,36 @@ class TrackReaderTest {
     }
 
     @Test
+    fun `parts are taken out of a sound to the sample, however its pieces fall`() {
+        val x = FloatArray(100) { it.toFloat() }
+        val parts = listOf(Cut(3, 5), Cut(6, 7), Cut(20, 45), Cut(90, 100))
+        val expected = parts.flatMap { it.start until it.end }.map { it.toFloat() }
+        for (size in listOf(1, 7, 10, 64, 100)) {
+            val got = mutableListOf<Float>()
+            val taker = PartTaker(parts) { p, n -> got.addAll(p.take(n)) }
+            var at = 0
+            while (at < 100) {
+                val n = minOf(size, 100 - at)
+                if (!taker.take(x.copyOfRange(at, at + n), n, at)) break
+                at += n
+            }
+            assertEquals("pieces of $size", expected, got)
+            assertArrayEquals(expected.toFloatArray(), MemorySource(x, 1000).gather(parts), 0f)
+        }
+    }
+
+    @Test
+    fun `what is left to take begins with the next sample to come, and a stop is heeded`() {
+        val x = FloatArray(30)
+        val taker = PartTaker(listOf(Cut(5, 25), Cut(40, 50))) { _, _ -> true }
+        assertEquals(true, taker.take(x, 10, 0))
+        assertEquals(listOf(Cut(10, 25), Cut(40, 50)), taker.left())
+        assertEquals(true, taker.take(x, 30, 10))
+        assertEquals(1 to 40, taker.part to taker.next)
+        assertEquals(false, PartTaker(listOf(Cut(0, 25))) { _, _ -> false }.take(x, 10, 0))
+    }
+
+    @Test
     fun `a sound louder than full is played at full, not turned over`() {
         assertEquals(listOf(32767, 32767, -32767, 0), listOf(1f, 1.5f, -3f, 0f).map { PartPlayer.pcm16(it).toInt() })
     }

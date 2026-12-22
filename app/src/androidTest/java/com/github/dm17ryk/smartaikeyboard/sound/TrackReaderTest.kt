@@ -53,6 +53,16 @@ class TrackReaderTest {
                 Log.i("JUMP", "$name from $from: off by ${off * 32768} steps")
                 assertTrue("$name from $from: off by ${off * 32768} steps of 16 bits", off <= 2f / 32768)
             }
+            // Several parts in one go: one near the one before it, one far enough to step over what is between.
+            fun s(v: Double) = (v * rate).toInt() + 13
+            for (parts in listOf(listOf(Cut(0, s(0.2)), Cut(s(0.3), s(0.5)), Cut(s(4.6), s(5.2))), listOf(Cut(s(1.0), s(1.1)), Cut(s(4.9), s(5.5))))) {
+                val got = reader.gather(parts)!!
+                val expected = parts.flatMap { p -> whole.samples.slice(p.start until p.end) }
+                assertEquals("$name $parts", expected.size, got.size)
+                val off = got.indices.maxOf { abs(got[it] - expected[it]) }
+                Log.i("JUMP", "$name in one go: off by ${off * 32768} steps")
+                assertTrue("$name $parts: off by ${off * 32768} steps of 16 bits", off <= 2f / 32768)
+            }
         } finally {
             file.delete()
         }

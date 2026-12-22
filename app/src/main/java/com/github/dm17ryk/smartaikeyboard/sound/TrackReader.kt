@@ -40,15 +40,43 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         if (from > 0) {
             var begun = false
             var late = false
-            val ok = decode(s, from) { x, n, at ->
-                late = !begun && at > from
-                begun = true
-                !late && drop(x, n, from - at, onSamples)
+            val ok = session { track ->
+                decode(track, s, from) { x, n, at ->
+                    late = !begun && at > from
+                    begun = true
+                    !late && drop(x, n, from - at, onSamples)
+                }
             }
             // The first piece came after the part's start, as the packets' times left a gap: read it all, always right.
             if (!late) return ok
         }
-        return decode(s, 0) { x, n, at -> drop(x, n, from - at, onSamples) }
+        return session { track -> decode(track, s, 0) { x, n, at -> drop(x, n, from - at, onSamples) } }
+    }
+
+    override fun readParts(parts: List<Cut>, onSamples: (FloatArray, Int) -> Boolean): Boolean {
+        val wanted = parts.filter { it.length > 0 }
+        if (wanted.size < 2 || wanted.zipWithNext().any { (a, b) -> b.start < a.end }) return super.readParts(wanted, onSamples)
+        val s = start() ?: return false
+        val taker = PartTaker(wanted, onSamples)
+        var late = false
+        val ok = session { track ->
+            var far = true
+            while (far) {
+                far = false
+                var begun = false
+                decode(track, s, taker.next) { x, n, at ->
+                    late = !begun && at > taker.next
+                    begun = true
+                    val part = taker.part
+                    if (late || !taker.take(x, n, at)) return@decode false
+                    // A part far ahead is gone to by stepping over packets; to a near one, decoding goes on.
+                    far = taker.part != part && track.isBefore(timeOf(s, taker.next))
+                    !far
+                }
+            }
+        }
+        // As in [read]: what the packets' times left a gap in is read the way that is always right.
+        return ok && (!late || super.readParts(taker.left(), onSamples))
     }
 
     /** Hands on [x]'s [n] samples without the first [skip]. */
@@ -62,23 +90,30 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
     private fun start(): Start? {
         start?.let { return it }
         var found: Start? = null
-        session(Long.MIN_VALUE) { s ->
-            s.run { _, _, us ->
-                found = Start(us, s.rate, factor(s.rate), s.durationUs)
-                false
+        session { track ->
+            track.decoder(Long.MIN_VALUE) { s ->
+                s.run { _, _, us ->
+                    found = Start(us, s.rate, factor(s.rate), s.durationUs)
+                    false
+                }
             }
         }
         return found.also { start = it }
     }
 
+    /** The time decoding begins at to have the samples from [from] on: a little before them. */
+    private fun timeOf(s: Start, from: Int): Long =
+        if (from == 0) Long.MIN_VALUE else s.originUs + from.toLong() * s.factor * 1_000_000 / s.inRate - PREROLL_US
+
     /** Decodes from a little before [from]; [onSamples] is told where each piece begins, first the one found first. */
-    private fun decode(s: Start, from: Int, onSamples: (FloatArray, Int, Int) -> Boolean): Boolean {
-        val fromUs = if (from == 0) Long.MIN_VALUE else s.originUs + from.toLong() * s.factor * 1_000_000 / s.inRate - PREROLL_US
-        return session(fromUs) { session ->
+    private fun decode(track: Track, s: Start, from: Int, onSamples: (FloatArray, Int, Int) -> Boolean) {
+        val fromUs = timeOf(s, from)
+        track.decoder(fromUs) { session ->
             var at = -1L // of the input's samples, the next one to come
             val out = Means(s.factor)
             session.run { x, n, us ->
                 if (at < 0) {
+                    sameRate(s.inRate, session.rate)
                     at = if (fromUs == Long.MIN_VALUE) 0 else session.opusStart ?: Math.round((us - s.originUs) * s.inRate / 1e6)
                     if (at < 0) at = 0
                     // Means are taken over the same samples as from the start of the file.
@@ -92,10 +127,9 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         }
     }
 
-    /** Opens the file with its packets before [fromUs] stepped over, and lets [use] decode; false when it cannot be read. */
-    private fun session(fromUs: Long, use: (Session) -> Unit): Boolean {
+    /** Opens the file for [use]; false when it cannot be read. */
+    private fun session(use: (Track) -> Unit): Boolean {
         val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
         return try {
             extractor.setDataSource(ctx, uri, null)
             // A damaged file (a video cut off before its index) may open without an error, with nothing in it.
@@ -103,13 +137,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
             val track = soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
                 ?: throw NoSoundTrackException()
             extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
-            val opusStart = stepOver(extractor, format, fromUs)
-            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-            codec = c
-            c.configure(format, null, null, 0)
-            c.start()
-            use(Session(extractor, c, format, opusStart))
+            use(Track(extractor, extractor.getTrackFormat(track)))
             true
         } catch (e: NoSoundTrackException) {
             throw e
@@ -120,38 +148,62 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
             // rate, access taken back by the file's app, or whatever else a file or the app it comes from may bring up.
             false
         } finally {
-            try {
-                codec?.stop()
-            } catch (e: IllegalStateException) {
-                // never started
-            }
-            codec?.release()
             extractor.release()
         }
     }
 
-    /**
-     * Goes to the first packet at [fromUs] or later. For Opus, returns the sample the decoder will begin with: its
-     * packets' times are rounded (webm keeps milliseconds), so their lengths are added up instead.
-     */
-    private fun stepOver(extractor: MediaExtractor, format: MediaFormat, fromUs: Long): Long? {
-        if (fromUs == Long.MIN_VALUE) return null
-        val opus = format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_OPUS
-        val packet = if (opus) ByteBuffer.allocate(OPUS_MAX_PACKET) else null
-        var samples = 0L
-        while (extractor.sampleTime < fromUs) {
-            if (packet != null) {
-                val n = extractor.readSampleData(packet, 0)
-                if (n > 0) samples += OpusPacket.samples(packet, n)
-            }
-            if (!extractor.advance()) break
+    /** The sound track of the open file: its packets are gone through once, from the first on. */
+    private class Track(private val extractor: MediaExtractor, private val format: MediaFormat) {
+        private val mime = format.getString(MediaFormat.KEY_MIME)!!
+        private val opus = mime == MediaFormat.MIMETYPE_AUDIO_OPUS
+        private val packet = if (opus) ByteBuffer.allocate(OPUS_MAX_PACKET) else null
+        /** The samples in the packets gone by; counted for Opus only. */
+        private var passed = 0L
+
+        /** The next packet's time. */
+        val time: Long get() = extractor.sampleTime
+
+        /** Whether there are packets to step over on the way to [us]. */
+        fun isBefore(us: Long): Boolean = time in 0 until us
+
+        /** Puts the next packet into [buffer]; its size, or less than 0 at the end. [next] goes past it. */
+        fun packet(buffer: ByteBuffer): Int {
+            val n = extractor.readSampleData(buffer, 0)
+            if (opus && n > 0) passed += OpusPacket.samples(buffer, n)
+            return n
         }
-        // The decoder leaves out the same number of samples at its start wherever it starts: what is left is this many on.
-        return samples.takeIf { opus }
+
+        fun next(): Boolean = extractor.advance()
+
+        /**
+         * Goes to the first packet at [fromUs] or later and lets [use] decode from there. For Opus, the session is told
+         * the sample the decoder will begin with: its packets' times are rounded (webm keeps milliseconds), so their
+         * lengths are added up instead. The decoder leaves out the same number of samples at its start wherever it starts.
+         */
+        fun decoder(fromUs: Long, use: (Session) -> Unit) {
+            while (time < fromUs) {
+                if (packet != null) packet(packet)
+                if (!next()) break
+            }
+            val opusStart = passed.takeIf { opus && fromUs != Long.MIN_VALUE }
+            val codec = MediaCodec.createDecoderByType(mime)
+            try {
+                codec.configure(format, null, null, 0)
+                codec.start()
+                use(Session(this, codec, format, opusStart))
+            } finally {
+                try {
+                    codec.stop()
+                } catch (e: IllegalStateException) {
+                    // never started, or it gave up
+                }
+                codec.release()
+            }
+        }
     }
 
     /** One decoder at work. */
-    private class Session(private val extractor: MediaExtractor, private val codec: MediaCodec, format: MediaFormat, val opusStart: Long?) {
+    private class Session(private val track: Track, private val codec: MediaCodec, format: MediaFormat, val opusStart: Long?) {
         var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             private set
         val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
@@ -170,13 +222,13 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
                 while (!inputDone) {
                     val i = codec.dequeueInputBuffer(0)
                     if (i < 0) break
-                    val n = extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
+                    val n = track.packet(codec.getInputBuffer(i)!!)
                     if (n < 0) {
                         codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         inputDone = true
                     } else {
-                        codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
-                        extractor.advance()
+                        codec.queueInputBuffer(i, 0, n, track.time, 0)
+                        track.next()
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, TIMEOUT_US)
@@ -294,6 +346,36 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         private const val PREROLL_US = 1_000_000L
         /** More than any Opus packet holds (RFC 6716: 1275 bytes a frame, 120 ms at most). */
         private const val OPUS_MAX_PACKET = 64 * 1024
+    }
+}
+
+/** Takes [parts], in their order and apart, out of pieces of a sound that come one after the other. */
+internal class PartTaker(private val parts: List<Cut>, private val onSamples: (FloatArray, Int) -> Boolean) {
+    /** The part being taken, and the next sample of it to come. */
+    var part = 0
+        private set
+    var next = parts.first().start
+        private set
+    private var piece = FloatArray(0)
+
+    /** What is still to be taken. */
+    fun left(): List<Cut> = listOf(Cut(next, parts[part].end)) + parts.drop(part + 1)
+
+    /** Hands on what is wanted of [x]'s [n] samples, the first of them sample [at]; false when no more are wanted. */
+    fun take(x: FloatArray, n: Int, at: Int): Boolean {
+        while (true) {
+            val skip = next - at
+            if (skip >= n) return true
+            val end = parts[part].end
+            val m = minOf(n - skip, end - next)
+            if (piece.size < m) piece = FloatArray(m)
+            x.copyInto(piece, 0, skip, skip + m)
+            next += m
+            if (!onSamples(piece, m)) return false
+            if (next < end) return true
+            if (part == parts.lastIndex) return false
+            next = parts[++part].start
+        }
     }
 }
 

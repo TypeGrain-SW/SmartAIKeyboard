@@ -225,17 +225,18 @@ class SoundPartPageTest {
     @Test
     fun `playing a file that can no longer be read says so`() = open { activity ->
         var gone = false
-        pickOdd(activity, taps()) { !gone }
+        var asked = 0
+        pickOdd(activity, taps()) { asked++; !gone }
         gone = true
-        MySounds.part!!.history.step(edit.withStart(s(9.9)))
-        // The file ends before the part does, as far as this reading comes.
-        MySounds.part!!.history.onAll { it.resized(s(11.0)).withEnd(s(11.0)) }
+        // A part with nothing to read, as when the file is gone: the reading fails at once.
+        MySounds.part!!.history.onAll { it.resized(s(11.0)).withEnd(s(11.0)).withStart(s(10.0)) }
         described(activity, activity.getString(R.string.part_play)).performClick()
         var tries = 0
         while (!says(activity, activity.getString(R.string.part_unreadable)) && tries++ < 200) {
             Thread.sleep(25)
             idle()
         }
+        assertEquals("read to draw it and to play it", 2, asked)
         assertTrue(says(activity, activity.getString(R.string.part_unreadable)))
         assertNotNull("can be tried again", described(activity, activity.getString(R.string.part_play)))
     }
