@@ -103,12 +103,60 @@ Usage with the second source: python tools/make_proper_nouns.py <lang> <sentence
   where <hunspell> is the path of en_US or ru_RU without its extension (en_US.dic and en_US.aff,
   ru_RU.dic and ru_RU.aff, from https://github.com/LibreOffice/dictionaries); Russian needs pymorphy3
   and pymorphy3-dicts-ru installed (tools/dict_paradigms/requirements.txt); both need spylls.
+
+Brands and family names from Wikidata (CC0, #678): python tools/make_proper_nouns.py <lang> <sentences>
+<dict> <out> <hunspell> tools/wikidata_names. The folder holds a small pinned snapshot (see its fetch.py
+and SNAPSHOT.txt); it is read as data only.
+  - Brands (brands.tsv): the English label (en) or the Russian label and aliases (ru) of a well-known
+    brand, company, product, app or website with at least MIN_SITELINKS sitelinks. Not an item whose
+    English or Russian label is in lower case: a kind of thing ("blouse", "блузка"). A spelling is taken
+    when it is one word of the language's letters (BRAND_LETTERS), at least LEXICON_MIN_LENGTH long, with
+    a capital and not all in capitals (an abbreviation), and not in WIKIDATA_DENY. A Russian one must
+    spell the English name in Russian letters (NAME_LIKENESS: "Ватсап" of WhatsApp, not "Яблочники", a
+    nickname of Apple), and not be the Latin name in look-alike letters (LOOKALIKE: "Орега" for Opera).
+    A Russian spelling that starts with "Е" for an English "E" is a typo ("ЕксонМобил": Russian writes
+    "Э"; but "Евро" for "Euro").
+    One brand has one spelling: all the items with one English name (english_key) and the hand list
+    BRANDS are one brand. Of its spellings that are one word written two ways (one_word: a translit
+    likeness of SAME_WORD or more, or two letters swapped: "Авалар" of "Алавар"; not a compound with
+    another ending, "УралАЗ" beside "УралЗИС") only one is taken: the hand list's, else a Russian label
+    (the one of most sitelinks), else the one the dictionary ranks first, else the one most like the
+    English name by VARIANT_TIE or more; with none of these, none is taken (trusted_spellings). A hand
+    list spelling also stands against a variant it is like by VARIANT_LIKENESS ("Тоёта" of "Тойота").
+    The others are left out everywhere, as misspellings for the keyboard to fix, and printed as notes.
+    Of several brands with one spelling, the one with the most sitelinks gives the written form; the
+    hand list BRANDS still says how its brands are written.
+    A spelling is an ordinary word too when the spelling dictionary has it in lower case, Tatoeba writes
+    it in lower case after a word more than LEXICON_LOWER_SHARE of the times, the rules above only
+    offer it (a unit: "siemens"), or, for Russian, OpenCorpora has a reading of it that is no name
+    ("дзен"; "тойота", a car).
+    Wikidata alone never makes a word of the dictionary a name: the dictionary is in lower case, so it
+    cannot tell "Оранж" from "оранж". One the dictionary has is only offered (" ?"), and never when it
+    is one of the COMMON_RANK most frequent words ("signal"; for no ordinary word, the OFFER_MIN_RANK).
+    It is put in by itself only when the counts, a name dictionary (OpenCorpora, en_US) or a sure entry
+    of the hand list say so; each such entry and its proof is written to OUT_DIR/proofs_<lang>.txt,
+    which ProperNounsTest checks against the lists.
+    One the dictionary lacks, and no ordinary word, is a name and is added to the dictionary too, after
+    the WIKIDATA_MARKER line at its end (scored as its rarest word, like tools/dict_paradigms' forms), and
+    so is a brand of the hand list BRANDS the dictionary lacks ("Авито", "Venmo"); but not one a slip
+    from a word people type (one_slip: one of the SLIP_RANK most frequent words, not a name, with a near
+    key, a doubled, left-out or swapped letter, or a lost space: "claas" of "class", "hattrick" of "hat
+    trick"), which would keep the keyboard from fixing that slip.
+    tools/dict_paradigms reads no form from these words and writes them back as they are; run this
+    after it all the same, so that a brand that has become one of its forms is listed once.
+  - Russian family names (surnames_ru.tsv): a surname alone that Tatoeba never writes with a capital
+    (see above) is offered (" ?") when Wikidata has its lemma as a family name (Q101352): the sentences
+    cannot tell it from an ordinary word, so it is never put in by itself. The lemmas checked are written
+    to OUT_DIR/surname_candidates_ru.txt, which fetch.py copies into the snapshot and sends to Wikidata.
+  The snapshot's files must match the SHA-256 in its SNAPSHOT.txt (check_snapshot); this script writes
+  nothing into the snapshot folder.
 """
 import bz2
 import os
 import re
 import sys
 from collections import Counter, defaultdict
+from difflib import SequenceMatcher
 
 SHARE = 0.97
 MIN_CAPITAL = 5
@@ -266,6 +314,7 @@ LEXICON_DENY = {
         'бнр',
         'мэн',     # slang, "man"
         'мон',     # "мон шер"
+        'вагине',  # a form of an ordinary noun: OpenCorpora reads only the surname Вагин
     },
     'en': {
         'hun',      # "love you, hun"
@@ -304,6 +353,16 @@ BRANDS = {
         'Майкрософт', 'Самсунг', 'Сяоми', 'Хуавей', 'Билайн', 'Аэрофлот', 'Газпром', 'Лукойл', 'Макдональдс',
         'Икея', 'Ватсап', 'Ватсапе', 'Тикток', 'Тиктоке', 'Нетфликс', 'Скайп', 'Вотсап', 'Вайбер', 'Айфон ?',
         'Озон ?', 'Мегафон ?', 'Магнит ?', 'Лента ?', 'Пятёрочка ?', 'Пятерочка ?',
+        # Russian spellings Wikidata gives but the likeness rule misses, or lacks (#678); " ?" where the
+        # ordinary-word test of wikidata_brands reads an ordinary word or a unit ("сименс").
+        'Найк', 'Фаберже', 'Клабхаус', 'Твикс', 'Эйрбас', 'Пежо', 'Лексус',
+        'Хендай', 'Хёндай', 'Опель ?', 'Моторола ?', 'Мицубиси ?', 'Рамблер ?', 'Сименс ?', 'Джакузи ?',
+        'Филипс ?', 'Ситроен ?', 'Шкода ?',
+        # Written in lower case too: "в дикси", "аякс" (a cleaner), "путинка" (a vodka); "волт" beside "вольт".
+        'Дикси ?', 'Аякс ?', 'Путинка ?', 'Волт ?',
+        # Spellings checked in use, of a pair Wikidata gives (#678 review): Цессна, not "Сессна"; Фудзицу,
+        # the maker's own, not "Фуджитсу".
+        'Цессна', 'Фудзицу',
     ],
     'en': [
         'iPhone', 'iPad', 'iPod', 'iOS', 'iTunes', 'iCloud', 'YouTube', 'WhatsApp', 'Facebook', 'Instagram',
@@ -344,6 +403,57 @@ CUES = {
         ],
     },
 }
+
+# Wikidata (#678): see the docstring.
+WIKIDATA_MARKER = '#generated brand names (Wikidata, CC0, and the hand list), added by tools/make_proper_nouns.py (#678), not counted in the corpus'
+# The count a word added to the dictionary is given: the keyboard scores it as the dictionary's rarest word.
+WIKIDATA_COUNT = 1
+BRAND_LETTERS = {'en': re.compile(r'^[A-Za-z]+$'), 'ru': re.compile(r'^[А-Яа-яЁё]+$')}
+# The sitelinks an item needs (brands.rq takes 25 and up, brands_ru.rq the Russian ones from 5).
+MIN_SITELINKS = {'en': 25, 'ru': 5}
+# A Russian spelling of a brand is taken only when it is its English name in Russian letters: their
+# likeness (difflib's ratio) to the English label, or its first word, at least this ("Ватсап" of
+# WhatsApp, "Яндекс" of Yandex; not "Яблочники", a nickname of Apple).
+NAME_LIKENESS = 0.6
+# A spelling this like one of the hand list in Latin letters (difflib's ratio of the transliterations),
+# of the same English name, is another spelling of it ("Хундай" of "Хендай", 0.83): left out, as the
+# keyboard should fix it (trusted_spellings).
+VARIANT_LIKENESS = 0.8
+# Two Russian spellings of one English name write one word when they are this alike in Latin letters
+# (difflib's ratio of their transliterations: "Тоёта" and "Тойота" 0.73; "Авито" and "АвтоВАЗ" 0.67).
+SAME_WORD = 0.7
+# Of two such spellings that no label, hand list or dictionary tells apart, the one more like the English
+# name is taken only when it is at least this much more like it ("Люфтханза" 0.84, "Люфтганза" 0.74);
+# else neither is ("Нвидиа" 1.0, "Нвидия" 0.92: trusted_spellings).
+VARIANT_TIE = 0.1
+# The Russian letters that look like Latin ones: an alias written with them for the Latin name ("Орега"
+# for Opera) is no Russian spelling of it (looks_latin).
+LOOKALIKE = str.maketrans('авекмнорстухг', 'abekmhopctyxr')
+TRANSLIT = dict(zip('абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
+                    ['a', 'b', 'v', 'g', 'd', 'e', 'e', 'zh', 'z', 'i', 'y', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's',
+                     't', 'u', 'f', 'h', 'ts', 'ch', 'sh', 'sch', '', 'y', '', 'e', 'yu', 'ya']))
+# Checked by hand: labels that pass the rules but are no brand to type, or not one to put in.
+WIKIDATA_DENY = {
+    'en': {
+        'bitchute', 'liveleak',  # video sites for hate and gore: not to be offered
+    },
+    'ru': {
+        'московия',      # an old name of Muscovy, used as a slur; the airline is gone
+        'алькантара',    # a fabric, written in lower case
+        'винершницель',  # the dish ("венский шницель"), not the American chain
+        'заполярье',     # the polar region, often in lower case ("в заполярье")
+        'тасма',         # the Kazan film factory: a generic name, checked by hand (#678 review)
+        'секам',         # SECAM, a television standard, not a brand to type
+        'аирболтик',     # a typo of airBaltic ("Эйр Балтик"), its only Russian spelling here
+        'каматсу',       # a typo of Komatsu ("Комацу"), its only Russian spelling here
+        'хундай',        # a typo of Hyundai: Russian writes "Хендай", "Хёндай" (the hand list)
+    },
+}
+# A brand the dictionary lacks is not added when it is one slip from one of the SLIP_RANK most frequent
+# words ("cherry" 4,379th, "academic" 8,472nd): it is far more often a typo of that word (one_slip).
+SLIP_RANK = 10000
+# The keyboard's letter rows: a brand one near key from a frequent word is a typo of it (one_slip).
+KEY_ROWS = {'en': ('qwertyuiop', 'asdfghjkl', 'zxcvbnm'), 'ru': ('йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю')}
 
 WORD = re.compile(r"[^\W\d_]+")
 # What may stand between two words for the second to count: spaces, a comma, a hyphen, an apostrophe.
@@ -454,13 +564,14 @@ def offer_only(lang, key, rank, capital, lower):
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 
 
-def lexicon_names(lang, rank, hunspell, family=None, places=None, surnames=None):
+def lexicon_names(lang, rank, hunspell, family=None, places=None, surnames=None, lemmas=None):
     """
     {word (lower case): written form} of the words the second source has only as names (see the
     docstring). For Russian, [family] (a dict, when given) gets each word's forms that are names alone,
     [places] (a set) the words none of whose readings is a person's name (OpenCorpora tags a few
-    ordinary nouns as places: "минивэн"), and [surnames] those whose every reading is a surname (many
-    surnames share forms with ordinary nouns OpenCorpora lacks: "Вагине").
+    ordinary nouns as places: "минивэн"), [surnames] those whose every reading is a surname (many
+    surnames share forms with ordinary nouns OpenCorpora lacks: "Вагине"), and [lemmas] (a dict) the
+    lemmas of those surnames ("вагин").
     """
     if lang == 'ru':
         import pymorphy3
@@ -478,6 +589,8 @@ def lexicon_names(lang, rank, hunspell, family=None, places=None, surnames=None)
                     places.add(w)
                 if surnames is not None and all('Surn' in p.tag.grammemes for p in readings):
                     surnames.add(w)
+                    if lemmas is not None:
+                        lemmas[w] = {p.normal_form for p in readings}
         if family is not None:
             # Only the forms that are names alone: "петь" (of "Петя") and "сани" (of "Саня") are other words.
             only_names = {}
@@ -532,10 +645,280 @@ def ambiguous_names(lang):
     return out
 
 
-def main(lang, sentences, dictionary, out, hunspell=None):
+def read_tsv(folder, name):
+    """The lines of [folder]/[name], split at tabs; comment lines (#) and blank lines skipped."""
+    path = os.path.join(folder, name)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8') as f:
+        return [l.rstrip('\n').split('\t') for l in f if l.strip() and not l.startswith('#')]
+
+
+def transliterated(word):
+    """[word] (Russian) in Latin letters, lower case, one simple way ("Ватсап" -> "vatsap")."""
+    return ''.join(TRANSLIT.get(ch, ch) for ch in word.lower())
+
+
+def likeness(form, name):
+    """How like [name] (Latin) [form] (Russian) is in Latin letters: difflib's ratio to the whole name or its first word."""
+    letters = re.sub(r'[^a-z]', '', name.lower())
+    first = re.sub(r'[^a-z]', '', name.lower().split()[0]) if name.split() else ''
+    t = transliterated(form)
+    return max((SequenceMatcher(None, t, n).ratio() for n in (letters, first) if n), default=0.0)
+
+
+def sounds_like(form, name):
+    """Whether [form] (Russian) spells [name] (Latin) in Russian letters: see NAME_LIKENESS."""
+    return likeness(form, name) >= NAME_LIKENESS
+
+
+def looks_latin(form, name):
+    """Whether [form] is [name] written with the Russian letters that look like Latin ones ("Орега": Opera)."""
+    return form.lower().translate(LOOKALIKE) == re.sub(r'[^a-z]', '', name.lower())
+
+
+def one_word(a, b):
+    """
+    Whether [a] and [b], two Russian spellings of one English name, write one word: alike in Latin
+    letters (SAME_WORD: "Тоёта" and "Тойота"), or the same letters in another order; not two cases of
+    one ("БелАз", "Белаз"), nor a name and one made of it and a part with its own capital ("Пепси",
+    "ПепсиКо"; "Кубань", "АвтоКубань"), nor two made of one part and two others ("УралАЗ", "УралЗИС").
+    """
+    short, long_ = sorted((a, b), key=len)
+    if long_.startswith(short) and long_[len(short):][:1].isupper() or len(long_) > len(short) and long_.endswith(short):
+        return False  # "ПепсиКо", "АвтоКубань": made of the name and another part with its own capital
+    stem = os.path.commonprefix([a, b])
+    if len(stem) >= LEXICON_MIN_LENGTH - 1 and a[len(stem):][:1].isupper() and b[len(stem):][:1].isupper():
+        return False  # "УралАЗ", "УралЗИС": one name with two other parts
+    x, y = a.lower(), b.lower()
+    if x != y and sorted(x) == sorted(y):
+        return True  # the same letters in another order: two swapped ("Авалар" of "Алавар")
+    return x != y and SequenceMatcher(None, transliterated(a), transliterated(b)).ratio() >= SAME_WORD
+
+
+def trusted_spellings(forms, labels, en, rank, anchors, hand):
+    """
+    The spellings of one brand to take from [forms] (the Russian ones of every item with that English
+    name that passed the other rules: each spells that name, so two of one word are a typo and its fix,
+    "Фольцваген" and "Фольксваген", "Тоёта" and "Тойота"), and {form: why} of those left out (#678).
+    Of one word only the spelling most to be trusted is taken: one of the hand list BRANDS (all of
+    them: "Хендай" and "Хёндай"; and then no other that is no label, is VARIANT_LIKENESS alike and no
+    closer to the English name, [anchors] being the hand-list spellings that sound like it); else the
+    items' Russian label ([labels], {label: sitelinks}), the one with the most sitelinks
+    first; else the one the dictionary ranks first (people type it); else the only one there is, or the
+    one clearly most like the English name (VARIANT_TIE). Of two or more that none of these tells apart
+    ("Нвидия", "Нвидиа"), none is taken.
+    """
+    label_links = {l.lower(): n for l, n in labels.items()}
+    by_trust = sorted(forms, key=lambda f: (f.lower() not in hand, f.lower() not in label_links,
+                                            -label_links.get(f.lower(), 0), rank.get(f.lower(), len(rank)),
+                                            -likeness(f, en), f))
+    kept, left = [], {}
+    for form in by_trust:
+        key = form.lower()
+        if form in left or any(key == k.lower() for k in kept):
+            continue  # the same word in another case: the first one kept says how it is written
+        if key in label_links and form not in labels:
+            continue  # the label says how the word is written ("КАМАЗ", an abbreviation, not "КамАЗ")
+        if key in hand:
+            kept.append(form)  # checked by hand
+            continue
+        # A hand-list spelling of this name outranks one this like it that is no item's label and is no
+        # closer to the English name (a label is checked; "Леста" of Lesta, "Рутуб" of Rutube stay beside
+        # the hand list's "Лента" and "Ютуб").
+        rival = next((a for a in anchors if key not in label_links and one_word(form, a)
+                      and SequenceMatcher(None, transliterated(form), transliterated(a)).ratio() >= VARIANT_LIKENESS
+                      and likeness(a, en) >= likeness(form, en)), None) \
+            or next((a for a in kept if one_word(form, a)), None)
+        if rival is not None:
+            left[form] = 'another spelling of %s' % rival
+            continue
+        others = [f for f in by_trust if f != form and f not in left and f not in kept and one_word(form, f)]
+        if key not in label_links and key not in rank and \
+                any(likeness(form, en) - likeness(f, en) < VARIANT_TIE for f in others):
+            for f in [form] + others:
+                left[f] = 'no spelling to trust among %s' % ', '.join([form] + others)
+            continue
+        kept.append(form)
+    return kept, left
+
+
+def english_key(name):
+    """[name] (English) in lower-case letters and digits only: items with one key are one brand ("ExxonMobil", "Exxon Mobil")."""
+    return ''.join(re.findall(r'[a-z0-9]+', name.lower()))
+
+
+def near_keys(lang):
+    """{letter: the letters on the keys next to it} of the language's KEY_ROWS (each row sits half a key right of the one above)."""
+    rows, near = KEY_ROWS.get(lang, ()), defaultdict(set)
+    for r, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            near[ch].update(row[j] for j in (i - 1, i + 1) if 0 <= j < len(row))
+            if r:
+                for j in (i, i + 1):
+                    if j < len(rows[r - 1]):
+                        near[ch].add(rows[r - 1][j])
+                        near[rows[r - 1][j]].add(ch)
+    return near
+
+
+def one_slip(form, lang, common, pairs, near):
+    """
+    How [form] (a brand) is one slip from a frequent word ([common]: the SLIP_RANK most frequent that
+    are no names), or None: a near key ("claas" of "class"), a letter doubled, a letter left out ("chery"
+    of "cherry", "academi" of "academic"), two letters swapped, or a lost space ("hattrick", "hat trick",
+    a pair of [pairs]: the dictionary's word pairs; not in "BlackRock", written with two capitals). Such
+    a brand is a typo of a word people type every day, so the keyboard should fix it, not know it (#678
+    review).
+    """
+    key = form.lower()
+    letters = ''.join(KEY_ROWS.get(lang, ()))
+    for i, ch in enumerate(key):
+        if i and key[i - 1] == ch and key[:i] + key[i + 1:] in common:
+            return 'a letter doubled of "%s"' % (key[:i] + key[i + 1:])
+        for c in sorted(near.get(ch, ())):
+            if key[:i] + c + key[i + 1:] in common:
+                return 'a near key of "%s"' % (key[:i] + c + key[i + 1:])
+        if i + 1 < len(key) and key[i] != key[i + 1]:
+            swapped = key[:i] + key[i + 1] + ch + key[i + 2:]
+            if swapped in common:
+                return 'two letters swapped of "%s"' % swapped
+    for i in range(len(key) + 1):
+        for c in letters:
+            if key[:i] + c + key[i:] in common:
+                return 'one letter less than "%s"' % (key[:i] + c + key[i:])
+    if sum(1 for ch in form if ch.isupper()) == 1:  # "BlackRock", with a capital for each word, is a name made so
+        for i in range(3, len(key) - 2):  # two words of 3 letters or more: not "she in" of "Shein"
+            if key[:i] + ' ' + key[i:] in pairs:
+                return 'the pair "%s %s" without its space' % (key[:i], key[i:])
+    return None
+
+
+def read_pairs(dictionary):
+    """The word pairs ("hat trick") of [dictionary]'s <lang>.bigrams.txt beside it, if there is one."""
+    path = dictionary[:-len('.txt')] + '.bigrams.txt' if dictionary.endswith('.txt') else ''
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding='utf-8') as f:
+        return {p for p in (line.split('\t', 1)[0] for line in f) if not p.startswith('<')}
+
+
+def wikidata_brands(lang, folder, rank, entries, capital, lower, spelling, pairs):
+    """
+    The brands of the Wikidata snapshot (see the docstring): {word (lower case): (written form, mark)}
+    of those to list, and the set of those the dictionary lacks, to add to it.
+    """
+    hand_forms = [b.split(' ', 1)[0] for b in BRANDS.get(lang, ())]
+    hand = {f.lower() for f in hand_forms}
+    groups = {}  # English name (english_key) -> the items' sitelinks, English name, labels and spellings
+    notes = []  # (form, why) of the spellings left out
+    for row in read_tsv(folder, 'brands.tsv'):
+        links, en, ru, aliases = int(row[1]), row[2], row[3], row[4].split('|') if len(row) > 4 and row[4] else []
+        if links < MIN_SITELINKS[lang]:
+            continue  # a Russian company few languages write about (brands_ru.rq): for Russian only
+        if not en or en == en.lower() or ru == ru.lower() and ru:
+            continue  # a kind of thing ("blouse", "блузка"), not a brand
+        label = ru if lang == 'ru' and BRAND_LETTERS['ru'].match(ru) else None
+        forms = []
+        for form in {'en': [en], 'ru': [ru] + aliases}.get(lang, []):
+            if not BRAND_LETTERS[lang].match(form) or len(form) < LEXICON_MIN_LENGTH:
+                continue
+            if form == form.lower() or form.isupper():
+                continue  # a thing ("самолёт"), or an abbreviation ("IKEA": they have their own list)
+            if lang == 'ru' and not sounds_like(form, en):
+                continue  # a nickname or a description ("Яблочники" of Apple), not the name
+            if lang == 'ru' and looks_latin(form, en):
+                continue  # the Latin name in look-alike letters ("Орега" for Opera)
+            key = form.lower()
+            if key in WIKIDATA_DENY.get(lang, ()) or key in DENY.get(lang, ()) or key in LEXICON_DENY.get(lang, ()):
+                continue
+            if lang == 'ru' and form[:1] == 'Е' and en[:1] in 'Ee' and not en.lower().startswith('eu'):
+                # Russian writes a foreign word's first "e" with "Э" ("Эксон"; but "Евро" for "Euro"):
+                # "ЕксонМобил" is a typo.
+                notes.append((form, '"Е" for the English "E", which Russian writes "Э"'))
+                continue
+            if form not in forms:
+                forms.append(form)
+        group = groups.setdefault(english_key(en), {'links': {}, 'en': en, 'top': -1, 'labels': {}})
+        if links > group['top']:
+            group['top'], group['en'] = links, en
+        if label:
+            group['labels'][label] = max(links, group['labels'].get(label, 0))
+        for form in forms:
+            group['links'][form] = max(links, group['links'].get(form, 0))
+    best = {}  # word -> (sitelinks, written form)
+    for group in groups.values():
+        forms = sorted(group['links'], key=lambda f: (-group['links'][f], f))
+        if lang == 'ru':
+            # Other spellings of one word, of all the items with this English name and the hand list
+            # ("Тамогочи" of "Тамагочи", "Фольцваген" beside "Фольксваген"): misspellings for the
+            # keyboard to fix, not names.
+            anchors = [h for h in hand_forms if sounds_like(h, group['en'])]
+            forms, left = trusted_spellings(forms, group['labels'], group['en'], rank, anchors, hand)
+            notes += sorted(left.items())
+        for form in forms:
+            key = form.lower()
+            if key not in best or group['links'][form] > best[key][0]:
+                best[key] = (group['links'][form], form)
+    # A spelling one brand left out as a variant is no name, though another may give it ("Вайлдбериз").
+    for form, why in notes:
+        if form.lower() not in hand:
+            best.pop(form.lower(), None)
+        print('note: %s: Wikidata spelling "%s" left out: %s' % (lang, form, why), file=sys.stderr)
+    # Russian: OpenCorpora reads an ordinary word too ("дзен", "сбербанк"), not only a name.
+    morph = None
+    if lang == 'ru':
+        import pymorphy3
+        morph = pymorphy3.MorphAnalyzer()
+    common = {w for w, r in rank.items() if r < SLIP_RANK and not (w in entries and not entries[w][1])}
+    near = near_keys(lang)
+    listed, added = {}, set()
+    for key, (_, form) in sorted(best.items()):
+        if key in entries or key in hand:
+            continue  # the counts or the second source said already, or the hand list says (main)
+        caps, low = capital[key], lower[key]
+        # Also the words this script only offers whatever the counts: a unit ("siemens"), OFFER_ONLY.
+        ordinary = (spelling is not None and spelling.lookup(key)) or low > LEXICON_LOWER_SHARE * (caps + low) \
+            or offer_only(lang, key, rank, capital, lower) \
+            or (morph is not None and any(p.is_known and not NAME_TAGS & set(p.tag.grammemes) for p in morph.parse(key)))
+        if key in rank:
+            if rank[key] < (COMMON_RANK if ordinary else OFFER_MIN_RANK):
+                continue  # not offered for a word people type every day ("signal", "wise"): the strip keeps its words
+            # Wikidata alone never makes a word people type a name ("оранж", "трансформеры"): the word
+            # list is in lower case, so it cannot tell; only the counts or the hand list can (#678 review).
+            listed[key] = (form, '?')
+        elif not ordinary:
+            slip = one_slip(form, lang, common, pairs, near)
+            if slip:
+                print('note: %s: Wikidata spelling "%s" left out: %s' % (lang, form, slip), file=sys.stderr)
+                continue
+            added.add(key)
+            listed[key] = (form, '')
+    return listed, added
+
+
+def write_dictionary_names(dictionary, added):
+    """[dictionary] with [added] after its WIKIDATA_MARKER line, which ends it (made anew)."""
+    with open(dictionary, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    if WIKIDATA_MARKER in lines:
+        lines = lines[:lines.index(WIKIDATA_MARKER)]
+    while lines and not lines[-1]:
+        lines.pop()
+    if added:
+        lines += [WIKIDATA_MARKER] + ['%s\t%d' % (w, WIKIDATA_COUNT) for w in sorted(added)]
+    with open(dictionary, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+
+
+def main(lang, sentences, dictionary, out, hunspell=None, wikidata=None):
+    if wikidata:
+        check_snapshot(wikidata)
     rank = {}
     with open(dictionary, encoding='utf-8') as f:
         for i, line in enumerate(f):
+            if line.rstrip('\n') == WIKIDATA_MARKER:
+                break  # the words this script added before (see the docstring)
             rank.setdefault(line.split('\t', 1)[0].strip(), i)
     # The app takes a known misspelling ("ухты", of "ух ты") out of the dictionary: it is no name either.
     misspell = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(dictionary))), 'misspell', os.path.basename(dictionary))
@@ -560,6 +943,8 @@ def main(lang, sentences, dictionary, out, hunspell=None):
         elif share >= OFFER_SHARE and caps >= OFFER_MIN_CAPITAL and rank[key] >= OFFER_MIN_RANK and len(key) > 1:
             offers.append(form)
     listed = {n.lower() for n in names + offers}
+    # Why each name is put in by itself, for the proofs written with the Wikidata brands (#678 review).
+    proof = {n.lower(): 'counts: %d with a capital, %d in lower case' % (capital[n.lower()], lower[n.lower()]) for n in names}
     for extra in sorted(EXTRA_NAMES.get(lang, ())):
         if extra.lower() not in rank:
             print('warning: %s: EXTRA_NAMES "%s" left out: not in the dictionary' % (lang, extra), file=sys.stderr)
@@ -567,18 +952,22 @@ def main(lang, sentences, dictionary, out, hunspell=None):
             print('note: %s: EXTRA_NAMES "%s" is in the counted list already' % (lang, extra), file=sys.stderr)
         else:
             names.append(extra)
+            proof[extra.lower()] = 'hand list EXTRA_NAMES'
     # The written form and mark of every entry, by its lower case ("" for a name, "?" for an offer).
     entries = {n.lower(): (n, '') for n in names}
     entries.update({o.lower(): (o, '?') for o in offers})
     counted = len(entries)
     deny = LEXICON_DENY.get(lang, set()) | DENY.get(lang, set())
-    family, places, surnames = {}, set(), set()
+    family, places, surnames, lemmas = {}, set(), set(), {}
     # Russian: a spelling dictionary that has the word in lower case knows an ordinary word ("калиф").
     spelling = None
     if lang == 'ru' and hunspell:
         from spylls.hunspell import Dictionary
         spelling = Dictionary.from_files(hunspell)
-    for key, form in sorted(lexicon_names(lang, rank, hunspell, family, places, surnames).items()):
+    # Wikidata's family names (#678): the lemmas it has, and those this run asks about.
+    family_names = {row[0].lower() for row in read_tsv(wikidata, 'surnames_ru.tsv')} if wikidata and lang == 'ru' else set()
+    candidates = set()
+    for key, form in sorted(lexicon_names(lang, rank, hunspell, family, places, surnames, lemmas).items()):
         caps, low = capital[key], lower[key]
         short = len(key) == LEXICON_MIN_LENGTH - 1 and caps >= MIN_CAPITAL_SHORT
         if key in entries or key in deny or '-' in key or (len(key) < LEXICON_MIN_LENGTH and not short):
@@ -592,16 +981,24 @@ def main(lang, sentences, dictionary, out, hunspell=None):
         if key in places and family_low > LEXICON_LOWER_SHARE * (family_caps + family_low):
             continue
         # A surname alone needs a capital in the sentences, in some form: "вагине" is a form of the
-        # surname Вагин for OpenCorpora, which lacks the ordinary noun.
+        # surname Вагин for OpenCorpora, which lacks the ordinary noun (so does ru_RU). When Wikidata
+        # has it as a family name (#678) it is only offered: the sentences cannot tell it from a word.
+        wikidata_surname = False
         if key in surnames and not family_caps:
-            continue
-        mark = '?' if spelling is not None and spelling.lookup(key) else ''
+            candidates.update(lemmas.get(key, ()))
+            if not lemmas.get(key, set()) & family_names:
+                continue
+            wikidata_surname = True
+        mark = '?' if wikidata_surname or (spelling is not None and spelling.lookup(key)) else ''
         if mark and rank[key] < OFFER_MIN_RANK:
             continue  # never offered for one of the most frequent words
         entries[key] = (forms[key].most_common(1)[0][0] if caps else form, mark)
+        proof[key] = '%s, counts: %d with a capital, %d in lower case' % (
+            'OpenCorpora: a name in every reading' if lang == 'ru' else 'en_US: only with a capital', caps, low)
     for name in sorted(NAMES_OVER_RARE_WORDS.get(lang, ())):
         if name.lower() in rank:
             entries[name.lower()] = (name, '')  # checked by hand: a name, whatever the dictionaries say
+            proof[name.lower()] = 'hand list NAMES_OVER_RARE_WORDS'
     from_lexicon = len(entries) - counted
     for form, mark in sorted(ambiguous_names(lang).items()):
         key = form.lower()
@@ -609,21 +1006,40 @@ def main(lang, sentences, dictionary, out, hunspell=None):
             continue
         # One of the most frequent words ("mark", "любовь") is never offered: put in after a cue only.
         entries[key] = (form, ('?' if rank[key] >= OFFER_MIN_RANK else '!') + mark)
+    added = set()
+    if wikidata:
+        if lang == 'ru':
+            write_candidates(wikidata, sorted(c[:1].upper() + c[1:] for c in candidates))
+        if lang == 'en' and hunspell:
+            from spylls.hunspell import Dictionary
+            spelling = Dictionary.from_files(hunspell)
+        listed, added = wikidata_brands(lang, wikidata, rank, entries, capital, lower, spelling, read_pairs(dictionary))
+        entries.update(listed)
+        print('%s: %d from Wikidata (%d of them surnames), %d added to the dictionary'
+              % (lang, len(listed) + sum(1 for k in lemmas if k in entries and lemmas[k] & family_names),
+                 sum(1 for k in lemmas if k in entries and lemmas[k] & family_names), len(added)))
     for brand in BRANDS.get(lang, ()):
         form, _, mark = brand.partition(' ')
-        if form.lower() not in rank:
-            print('note: %s: BRANDS "%s" left out: not in the dictionary' % (lang, form), file=sys.stderr)
-            continue
-        if mark and rank[form.lower()] < OFFER_MIN_RANK:
+        if form.lower() not in rank and form.lower() not in added:
+            if not wikidata:
+                print('note: %s: BRANDS "%s" left out: not in the dictionary' % (lang, form), file=sys.stderr)
+                continue
+            added.add(form.lower())  # checked by hand: the dictionary gets it with the Wikidata brands (#678)
+        if mark and rank.get(form.lower(), OFFER_MIN_RANK) < OFFER_MIN_RANK:
             continue  # never offered for one of the most frequent words ("word" is not "Word")
         # The counts' " ?" stays: Tatoeba writes "google" and "фейсбук" in lower case too ("google it").
         entries[form.lower()] = (form, entries.get(form.lower(), ('', mark))[1] or mark)
+        if not entries[form.lower()][1]:
+            proof.setdefault(form.lower(), 'hand list BRANDS')  # a sure name of the hand list, not a " ?" one
+    if wikidata:
+        write_proofs(lang, wikidata, entries, rank, proof)
     lines = sorted((form + (' ' + mark if mark else '') for form, mark in entries.values()), key=lambda s: (s.lower(), s))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Proper nouns of "%s" and how they are written (#370, #643; see engine/ProperNouns.kt).\n' % lang)
         f.write('# Generated by tools/make_proper_nouns.py from Tatoeba sentences (CC BY 2.0 FR, https://tatoeba.org/)')
-        f.write({'ru': ' and OpenCorpora (CC BY-SA 3.0, https://opencorpora.org/).\n',
-                 'en': ' and the Hunspell dictionary en_US (SCOWL, http://wordlist.aspell.net/).\n'}.get(lang, '.\n'))
+        f.write({'ru': ' and OpenCorpora (CC BY-SA 3.0, https://opencorpora.org/)',
+                 'en': ' and the Hunspell dictionary en_US (SCOWL, http://wordlist.aspell.net/)'}.get(lang, ''))
+        f.write(', with brands and family names from Wikidata (CC0, https://www.wikidata.org/).\n' if wikidata else '.\n')
         f.write('# A form followed by " ?" is also an ordinary word: only offered, never put in by itself;\n')
         f.write('# "?f", "?m", "?d", "?o", "?p": a person\'s name, put in after a word of the "@name-after" lines;\n')
         f.write('# " !" instead of " ?": a very frequent word, put in after such a word and never offered otherwise.\n')
@@ -631,11 +1047,77 @@ def main(lang, sentences, dictionary, out, hunspell=None):
             f.write(line + '\n')
         for cls, words in CUES.get(lang, {}).items():
             f.write('@name-after %s %s\n' % (cls, ' '.join(words)))
+    if wikidata:
+        write_dictionary_names(dictionary, added)
+        print('%s: %d brands added to the dictionary in all (Wikidata and BRANDS)' % (lang, len(added)))
     offered = sum(1 for _, mark in entries.values() if mark)
     print('%s: %d names (%d from the second source), %d offered only' % (lang, len(entries) - offered, from_lexicon, offered))
 
 
+def write_lines(path, lines):
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        for line in lines:
+            f.write(line + '\n')
+
+
+# What a run writes besides the lists: the surname candidates and the proofs (#678 review).
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make_proper_nouns_out')
+
+
+def lf_bytes(path):
+    """The bytes of [path] with LF line ends: a Windows checkout may give it CRLF."""
+    with open(path, 'rb') as f:
+        return f.read().replace(b'\r\n', b'\n')
+
+
+def check_snapshot(folder):
+    """Stops the run when a file of the pinned snapshot is not the one SNAPSHOT.txt records (see fetch.py)."""
+    import hashlib
+    for row in read_tsv(folder, 'SNAPSHOT.txt'):
+        name, digest = row[0], row[1]
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path) or hashlib.sha256(lf_bytes(path)).hexdigest() != digest:
+            sys.exit('%s does not match SNAPSHOT.txt: check it out again, or refresh the snapshot with fetch.py' % path)
+
+
+def write_candidates(folder, candidates):
+    """
+    Writes the surname lemmas this run asks Wikidata about to OUT_DIR, not into the pinned snapshot, and
+    says so when they differ from the ones the snapshot asked about (fetch.py surnames asks again).
+    """
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, 'surname_candidates_ru.txt')
+    write_lines(path, ['# The lemmas of the surnames make_proper_nouns.py asks Wikidata about (#678); see fetch.py.']
+                + candidates)
+    pinned = os.path.join(folder, 'surname_candidates_ru.txt')
+    if not os.path.isfile(pinned) or lf_bytes(pinned) != lf_bytes(path):
+        print('note: ru: the surname candidates differ from the snapshot\'s: run tools/wikidata_names/fetch.py surnames',
+              file=sys.stderr)
+
+
+def write_proofs(lang, folder, entries, rank, proof):
+    """
+    Writes OUT_DIR/proofs_<lang>.txt: every name put in by itself that is a word of the list and a
+    spelling of the Wikidata snapshot, with what makes it a name (the counts, a name dictionary, or a
+    sure name of a hand list). Wikidata alone never does: ProperNounsTest checks the list against it.
+    """
+    spellings = set()
+    for row in read_tsv(folder, 'brands.tsv'):
+        spellings.update(c.lower() for c in [row[2], row[3]] + (row[4].split('|') if len(row) > 4 else []) if c)
+    lines = ['# Names put in by themselves that are words of dict/%s.txt and spellings of the Wikidata' % lang,
+             '# snapshot, and their proof (#678). Written by tools/make_proper_nouns.py; read by ProperNounsTest.']
+    for key, (form, mark) in sorted(entries.items()):
+        if mark or key not in rank or key not in spellings:
+            continue
+        if key not in proof:
+            print('warning: %s: "%s" is a name with no proof' % (lang, form), file=sys.stderr)
+            continue
+        lines.append('%s\t%s' % (form, proof[key]))
+    os.makedirs(OUT_DIR, exist_ok=True)
+    write_lines(os.path.join(OUT_DIR, 'proofs_%s.txt' % lang), lines)
+
+
 if __name__ == '__main__':
-    if len(sys.argv) not in (5, 6):
+    if len(sys.argv) not in (5, 6, 7):
         sys.exit(__doc__)
     main(*sys.argv[1:])
