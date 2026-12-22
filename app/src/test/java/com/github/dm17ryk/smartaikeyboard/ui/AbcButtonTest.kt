@@ -31,8 +31,8 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
-import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins522
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,7 +170,7 @@ class AbcButtonTest {
             val cap = abc.cap
             assertNotNull("$name: no keycap behind ABC", cap)
             val drawn = pixelsOf(cap!!)
-            val asTheKeys = keys.keycap(keys.theme.function, density, role = KeyRole.MODE).also { it.wearSeed = cap.wearSeed }
+            val asTheKeys = keys.keycap(keys.theme.function, density).also { it.wearSeed = cap.wearSeed }
             assertTrue("$name: ABC is not drawn as the keys' keycap", drawn.contentEquals(pixelsOf(asTheKeys)))
             val asDefault = plain.keycap(plain.theme.function, density).also { it.wearSeed = cap.wearSeed }
             assertFalse("$name: ABC is drawn in the default shape", drawn.contentEquals(pixelsOf(asDefault)))
@@ -195,7 +195,7 @@ class AbcButtonTest {
             val abc = abcOf(keyboard.keysContainer) as AbcButton
             val cap = abc.cap
             assertNotNull("no keycap behind the clipboard's ABC", cap)
-            val asTheKeys = keys.keycap(keys.theme.function, context.resources.displayMetrics.density, role = KeyRole.MODE)
+            val asTheKeys = keys.keycap(keys.theme.function, context.resources.displayMetrics.density)
                 .also { it.wearSeed = cap!!.wearSeed }
             assertTrue("the clipboard's ABC is not in the keys' shape", pixelsOf(cap!!).contentEquals(pixelsOf(asTheKeys)))
             assertEquals("the clipboard's ABC label is not the 123 key's", keys.functionLegend(keys.theme.function), abc.currentTextColor)
@@ -222,6 +222,18 @@ class AbcButtonTest {
         assertTrue("ABC's label stays up while the key is down (moved $sunk px)", sunk > TRAVEL_SLACK_PX)
         press(abc, false)
         assertEquals("ABC's label does not come back up after a press", 0f, abc.labelTravel, TRAVEL_SLACK_PX)
+    }
+
+    @Test
+    fun `on a typewriter skin ABC is a plate as 123 is, its label close to the plate's sides`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle().withSkin(Skins522.WALNUT)
+        val abc = laidOutAbc(keys.theme, keys)
+        val density = abc.resources.displayMetrics.density
+        // The padding is the bar's inset (4dp) and the label's room (8dp) on top of the face's inset in the cap.
+        val faceLeft = abc.paddingLeft - 12 * density
+        val capH = abc.height - 10 * density
+        assertTrue("ABC's face starts $faceLeft px in on a $capH px tall cap: a round cap, not a plate", faceLeft < capH / 4)
     }
 
     @Test
