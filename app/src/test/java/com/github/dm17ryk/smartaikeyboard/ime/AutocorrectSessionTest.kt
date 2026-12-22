@@ -853,6 +853,16 @@ class AutocorrectSessionTest {
     }
 
     @Test
+    fun `the last letters of an address are no previous word (#662)`() {
+        // The words after "write anna@zorbex.qrnt " have no "qrnt" as context, so the debug log never carries it.
+        listOf("write anna@zorbex.qrnt ", "anna@zorbex.qrnt", "mail an_na＠zor。bex ", "(anna@zorbex.qrnt) ", "anna@ ").forEach {
+            assertEquals(it, null, AutocorrectSession.previousWordOf(it, atFieldStart = true))
+        }
+        // A mention is no address: the word before stays context.
+        assertEquals("bob", AutocorrectSession.previousWordOf("hi @bob ", atFieldStart = true))
+    }
+
+    @Test
     fun `a sentence starts where auto caps starts one (#605)`() {
         val start = com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START
         // Behind the marks of a quote, auto caps starts a sentence: so does the context.

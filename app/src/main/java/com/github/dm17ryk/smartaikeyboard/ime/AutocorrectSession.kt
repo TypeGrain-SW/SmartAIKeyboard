@@ -7,6 +7,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Emoticons
 import com.github.dm17ryk.smartaikeyboard.engine.KnownLanguages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
+import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
@@ -1618,6 +1619,9 @@ class AutocorrectSession(
         internal fun previousWordOf(text: String, atFieldStart: Boolean): String? {
             val trimmed = text.trimEnd(' ')
             if (trimmed.isEmpty()) return if (atFieldStart) BigramModel.START else null
+            // The last letters of an address ("qrnt" of "anna@zorbex.qrnt ") are no word before the next one: no context from it, and none
+            // for the log to carry (#662).
+            if (AddressToken.endsWithAddress(trimmed)) return null
             // A sentence starts where auto caps starts one (#605), so a word it capitalised is read at
             // a sentence start: also behind the marks of a quote ("Да. \"").
             if (sentenceStartsAfter(text, atFieldStart) == true) return BigramModel.START

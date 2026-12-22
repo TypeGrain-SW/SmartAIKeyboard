@@ -45,6 +45,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.AiReportOpener
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.MainThreadWatch
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
@@ -456,6 +457,12 @@ class LlmKeyboardService : InputMethodService() {
         learner = FinalEditLearner { currentCorrector() }
         // "Also send corrected words" (#336): a word is kept only when the loaded dictionary calls it common.
         DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
+        // Whether the token at the cursor is an address, for the flag of every event of typed text (#662): from the keyboard's own copy of
+        // the field, no read of the editor. It is main thread state; an event logged elsewhere gets no flag.
+        DebugLog.addressProbe = {
+            Looper.myLooper() === Looper.getMainLooper() &&
+                expected.state?.let { AddressToken.around(it.text, it.selStart, it.selEnd) } == true
+        }
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
@@ -619,6 +626,8 @@ class LlmKeyboardService : InputMethodService() {
         if (keyTiming.active) return handleKeyEvent(ev)
         val start = SystemClock.uptimeMillis()
         val timed = DebugLog.enabled && !DebugLog.paused
+        // A key typed into the translate or style-search panel is no key event of the log: its text is not written (#662).
+        val intoPanel = translateTyping || styleSearching
         if (timed) keyTiming.start()
         try {
             handleKeyEvent(ev)
@@ -628,15 +637,7 @@ class LlmKeyboardService : InputMethodService() {
         val ms = SystemClock.uptimeMillis() - start
         if (ms < SLOW_KEY_MS) return
         val device = if (timed && deviceStateDue) deviceState().also { deviceStateDue = false } else null
-        val hide = hidesKey(ev)
-        val fields = SlowKeyReport.fields(
-            k = if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
-            keyClass = if (hide) hiddenKeyClass(ev) else null,
-            ms = ms,
-            waitMs = ev.upAt?.let { start - it },
-            timing = keyTiming.takeIf { timed },
-            device = device,
-        )
+        val fields = slowKeyFields(ev, intoPanel, ms, ev.upAt?.let { start - it }, keyTiming.takeIf { timed }, device)
         DebugLog.event("slow_key", *fields.toTypedArray())
     }
 
@@ -1427,7 +1428,7 @@ class LlmKeyboardService : InputMethodService() {
      */
     private fun logFieldText(why: String) {
         if (!DebugLog.enabled || DebugLog.paused || fieldHadIncognito) return
-        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog(DebugLog.hidden))
+        DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to fieldWindow?.forLog())
     }
 
     /**
@@ -4145,6 +4146,24 @@ class LlmKeyboardService : InputMethodService() {
                 stretched -> fields + ("stretched" to true)
                 else -> fields
             }
+        }
+
+        /**
+         * The fields of the `slow_key` event of [ev], which took [ms]. The key's text is hidden like a key event's (#45), and
+         * not written at all for a key typed into a panel ([intoPanel]: translate, style search), which writes no key event, so
+         * no address state ever starts there to hide what follows (#662). Special keys keep their names.
+         */
+        internal fun slowKeyFields(
+            ev: DynamicKeyboardView.KeyEvent, intoPanel: Boolean, ms: Long, waitMs: Long?, timing: KeyTiming?,
+            device: SlowKeyReport.DeviceState?, hidden: BlockedWords = DebugLog.hidden,
+        ): List<Pair<String, Any?>> {
+            val typedText = ev.text != null
+            val hide = hidesKey(ev, hidden)
+            return SlowKeyReport.fields(
+                k = if (intoPanel && typedText) null else if (hide) HIDDEN_KEY else ev.text ?: ev.special?.name,
+                keyClass = if (hide && !(intoPanel && typedText)) hiddenKeyClass(ev) else null,
+                ms = ms, waitMs = waitMs, timing = timing, device = device,
+            )
         }
 
         /** The debug log's `k` for a letter or a digit while the user has Never suggest words (#45). */

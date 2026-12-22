@@ -148,7 +148,7 @@ class LogMaskSessionTest {
         assertNoneOf(lines, "\"k\":\"5\"", "\"k\":\"3\"")
     }
 
-    // ------------------------------------------------------------------ whole addresses, every way of typing one (round 6)
+    // ------------------------------------------------------------------ whole addresses, every way of typing one (rounds 6 and 7)
 
     /** How one run types an address; each combination is a test of its own below. */
     private class Way(
@@ -157,6 +157,10 @@ class LogMaskSessionTest {
         val symbolPage: Boolean = false,   // the @ comes from the symbol page
         val slowKeys: Boolean = false,     // every key also reports itself as a slow key
         val correctionOff: Boolean = false,
+        val local: String = "anna",        // what is typed before the @ (it stays readable in the key events: the policy's limit)
+        val domain: String = "zorbex.qrnt", // what is typed after it: found in no line
+        val secrets: List<String> = listOf("zorbex", "qrnt"), // the parts of the domain to look for, in any line
+        val after: String = "hello ",       // the readable words after the address, one of them a plain letter word
     )
 
     /**
@@ -165,11 +169,8 @@ class LogMaskSessionTest {
      * domain and any digit, in every text and every key of every event: no list of fields. What the local
      * part is, the log does keep (the limit the policy states), so it is not looked for.
      */
-    private fun typeAddress(way: Way) {
-        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
-        start { prefs -> if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF }
-        if (way.blocked != null) DebugLog.hidden = BlockedWords.of(listOf(way.blocked))
-        typeKeys("mail anna", way)
+    private fun typeAddress(way: Way) = checkTyped(way) {
+        typeKeys("mail ${way.local}", way)
         if (way.symbolPage) {
             press(SpecialKey.MODE_NUM)
             typeKeys("@", way)
@@ -177,16 +178,29 @@ class LogMaskSessionTest {
         } else {
             typeKeys("@", way)
         }
-        typeKeys("zor", way)
+        val half = way.domain.length / 2
+        typeKeys(way.domain.substring(0, half), way)
         if (way.hideKeyboard) {
             service.onWindowHidden()
             pause()
             service.onWindowShown()
             pause()
         }
-        typeKeys("bex.qrnt ", way)
+        typeKeys(way.domain.substring(half) + " ", way)
         typeKeys("4827", way)
-        typeKeys("𝟘 ok hello ", way) // a digit outside the BMP, then ordinary words
+        typeKeys("𝟘 ok ${way.after}", way) // a digit outside the BMP, then ordinary words
+    }
+
+    /**
+     * Runs [typing] on a fresh field and then looks in every line, those written and those kept for a crash report, for a
+     * digit and for any part of the domain of [way] ([Way.secrets]): in every text and every key of every event.
+     * The words after the address stay readable; the keys of the domain are in the log as stars, so the log really holds them.
+     */
+    private fun checkTyped(way: Way, typing: () -> Unit) {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start { prefs -> if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF }
+        if (way.blocked != null) DebugLog.hidden = BlockedWords.of(listOf(way.blocked))
+        typing()
         service.onFinishInputView(true)
         pause()
         val files = DebugLog.closeAndList()
@@ -200,10 +214,12 @@ class LogMaskSessionTest {
                 val texts = json.keys().asSequence().filter { it != "app" }.flatMap { strings(json.get(it)) + it }.toList()
                 texts.forEach { text ->
                     assertFalse("a digit is left in $text of the $where line $line", DIGIT.containsMatchIn(text))
-                    assertFalse("the domain is left in $text of the $where line $line", listOf("zorbex", "qrnt").any { it in text.lowercase() })
+                    assertFalse("the domain is left in $text of the $where line $line", way.secrets.any { it in text.lowercase() })
                 }
-                assertFalse("a part of the domain is left in the $where line $line", listOf("@zor", "bex", "qrn").any { it in line.lowercase() })
+                assertFalse("a part of the domain is left in the $where line $line", way.secrets.any { it in line.lowercase() })
             }
+            val hiddenKeys = lines.count { "\"e\":\"key\"" in it && "\"k\":\"*\"" in it }
+            assertTrue("the $where lines hold the starred keys of the domain: $hiddenKeys", hiddenKeys >= way.secrets.sumOf { it.length } / 2)
         }
         assertTrue("the ordinary words stay readable", written.any { "hello" in it })
     }
@@ -213,7 +229,10 @@ class LogMaskSessionTest {
         while (i < text.length) {
             val cp = text.codePointAt(i)
             val key = String(Character.toChars(cp))
-            val event = if (key == " ") DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE) else DynamicKeyboardView.KeyEvent(text = key)
+            val event = when (key) {
+                " " -> DynamicKeyboardView.KeyEvent(special = SpecialKey.SPACE)
+                else -> DynamicKeyboardView.KeyEvent(text = key)
+            }
             call("timedKey", event)
             if (way.slowKeys) slowKey(event)
             report()
@@ -222,14 +241,9 @@ class LogMaskSessionTest {
         }
     }
 
-    /** What [LlmKeyboardService.timedKey] logs for a key that took 50 ms or more. */
+    /** What [LlmKeyboardService.timedKey] logs for a key that took 60 ms. */
     private fun slowKey(ev: DynamicKeyboardView.KeyEvent) {
-        val hide = LlmKeyboardService.hidesKey(ev)
-        val fields = SlowKeyReport.fields(
-            k = if (hide) LlmKeyboardService.HIDDEN_KEY else ev.text ?: ev.special?.name,
-            keyClass = if (hide) LlmKeyboardService.hiddenKeyClass(ev) else null,
-            ms = 60L, waitMs = null, timing = null, device = null,
-        )
+        val fields = LlmKeyboardService.slowKeyFields(ev, intoPanel = false, ms = 60L, waitMs = null, timing = null, device = null)
         DebugLog.event("slow_key", *fields.toTypedArray())
     }
 
@@ -244,6 +258,77 @@ class LogMaskSessionTest {
     @Test fun `a whole address, correction off and slow keys`() = typeAddress(Way(correctionOff = true, slowKeys = true))
     @Test fun `a whole address, every way at once`() =
         typeAddress(Way(blocked = "anna", hideKeyboard = true, symbolPage = true, slowKeys = true, correctionOff = true))
+
+    @Test fun `a whole address, a plain letter word right after it`() = typeAddress(Way(after = "hello world "))
+    @Test fun `a whole address with a Devanagari domain`() = typeAddress(Way(domain = "उदाहरण.भारत", secrets = listOf("उदाहरण", "भारत")))
+    @Test fun `a whole address with a Thai domain`() = typeAddress(Way(domain = "ตัวอย่าง.ไทย", secrets = listOf("ตัวอย่าง", "ไทย")))
+    @Test fun `a whole address with a zero-width non-joiner in it`() =
+        typeAddress(Way(domain = "zor\u200Cbex.qrnt", secrets = listOf("zor\u200Cbex", "zorbex", "qrnt")))
+    @Test fun `a whole address with an ideographic full stop`() = typeAddress(Way(domain = "zorbex。qrnt"))
+    @Test fun `a whole address with underscores`() = typeAddress(Way(local = "an_na", domain = "zor_bex.qrnt", secrets = listOf("zor_bex", "qrnt")))
+
+    @Test
+    fun `a whole address with a quoted local part`() = checkTyped(Way()) {
+        val way = Way()
+        typeKeys("mail \"anna\"@zorbex.qrnt hello ", way)
+    }
+
+    @Test
+    fun `a Space and a Backspace after an address, then more letters, are still hidden`() = checkTyped(Way()) {
+        val way = Way()
+        typeKeys("mail anna@zorbex.qr", way)
+        typeKeys(" ", way)
+        press(SpecialKey.DELETE)
+        typeKeys("nt hello ", way)
+    }
+
+    @Test
+    fun `two addresses in a row and the words between them`() = checkTyped(Way(secrets = listOf("zorbex", "qrnt", "kwlmx", "dypt"))) {
+        typeKeys("mail anna@zorbex.qrnt bob@kwlmx.dypt hello ", Way())
+    }
+
+    @Test
+    fun `the cursor put into an address by touch, behind its at sign, then typing`() = checkTyped(Way(secrets = listOf("zorbex", "qrnt", "xzvk"))) {
+        typeKeys("mail anna@zorbex.qrnt hello ", Way())
+        moveCursor(field.text.indexOf('@') + 1) // behind the @, as a tap does
+        typeKeys("xzvk", Way())
+    }
+
+    @Test
+    fun `a mention and a chat stay readable outside the token`() {
+        val way = Way()
+        val lines = session {
+            typeKeys("hi @bobby how are you ", way)
+            typeKeys("mail anna@zorbex.qrnt hello ", way)
+        }
+        assertReadable(lines, "bobby", "how", "hello")
+        assertNoneOf(lines, "zorbex", "qrnt")
+        // Its keys are readable, one by one.
+        val keys = lines.map { JSONObject(it) }.filter { it.getString("e") == "key" }.mapNotNull { it.optString("k") }
+        assertTrue("the mention's letters are readable keys: $keys", keys.containsAll(listOf("b", "o", "y")))
+    }
+
+    @Test
+    fun `the editor is read as often with Debug mode on as with the log off`() {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        val way = Way()
+        fun readsPerKey(debug: Boolean): List<Int> {
+            val counts = mutableListOf<Int>()
+            start(debug = debug) { }
+            val counter = reads
+            "mail anna@zorbex.qrnt hello ".forEach { c ->
+                val before = counter.get()
+                typeKeys(c.toString(), way)
+                counts.add(counter.get() - before)
+            }
+            keyboard.close()
+            return counts
+        }
+        val off = readsPerKey(debug = false)
+        val on = readsPerKey(debug = true)
+        assertEquals("reads of the editor per key, log off and on", off, on)
+        assertTrue("some reads happened", off.sum() > 0)
+    }
 
     /** The lines Debug mode would write for [action] on a fresh field: the log's kept events, put through [LogMask] in order. */
     private fun session(action: () -> Unit): List<String> {
@@ -274,7 +359,11 @@ class LogMaskSessionTest {
 
     // ------------------------------------------------------------------ the keyboard and the field
 
-    private fun start(prefs: (TypingPrefs) -> Unit = {}) {
+    /** How many times the editor was asked for text, caps mode or the selection since [start]. */
+    private val reads = java.util.concurrent.atomic.AtomicInteger()
+
+    private fun start(debug: Boolean = true, prefs: (TypingPrefs) -> Unit = {}) {
+        reads.set(0)
         applyScreen(Device.PHONE, Look.LIGHT)
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start("en")
@@ -292,13 +381,23 @@ class LogMaskSessionTest {
             initialSelStart = 0
             initialSelEnd = 0
         }
-        serviceField("mStartedInputConnection", field.onCreateInputConnection(EditorInfo()))
+        val base = field.onCreateInputConnection(EditorInfo())
+        serviceField("mStartedInputConnection", object : android.view.inputmethod.InputConnectionWrapper(base, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = super.getTextBeforeCursor(n, flags).also { reads.incrementAndGet() }
+            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? = super.getTextAfterCursor(n, flags).also { reads.incrementAndGet() }
+            override fun getSelectedText(flags: Int): CharSequence? = super.getSelectedText(flags).also { reads.incrementAndGet() }
+            override fun getCursorCapsMode(reqModes: Int): Int = super.getCursorCapsMode(reqModes).also { reads.incrementAndGet() }
+            override fun getSurroundingText(before: Int, after: Int, flags: Int): android.view.inputmethod.SurroundingText? =
+                super.getSurroundingText(before, after, flags).also { reads.incrementAndGet() }
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int): android.view.inputmethod.ExtractedText? =
+                super.getExtractedText(request, flags).also { reads.incrementAndGet() }
+        })
         serviceField("mInputEditorInfo", info)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
         idleUntil("the English dictionary") { (serviceOwn("correctors") as CorrectorRepository).get("en") != null }
         idle()
-        DebugLog.setEnabled(service, true)
+        if (debug) DebugLog.setEnabled(service, true)
     }
 
     private fun type(text: String) = text.forEach { c ->

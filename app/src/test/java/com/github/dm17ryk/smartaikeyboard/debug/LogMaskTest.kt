@@ -17,14 +17,14 @@ class LogMaskTest {
     @Test
     fun `an address in the middle of a sentence keeps only its length`() {
         val address = "anna.k+shop@example.co.uk"
-        assertEquals("write to ${stars(address.length)}, please", LogMask.maskText("write to $address, please"))
+        assertEquals("the token with its comma is stars", "write to ${stars(address.length + 1)} please", LogMask.maskText("write to $address, please"))
     }
 
     @Test
     fun `an address being typed is masked from its first character`() {
         assertEquals(stars(5), LogMask.maskText("name@"))
         assertEquals(stars(8), LogMask.maskText("name@exa"))
-        assertEquals("mail ${stars(12)}.", LogMask.maskText("mail name@example."))
+        assertEquals("mail ${stars(13)}", LogMask.maskText("mail name@example."))
     }
 
     @Test
@@ -127,14 +127,13 @@ class LogMaskTest {
     }
 
     @Test
-    fun `a pick, a phrase, a paste or a finished word that is no address part ends the address`() {
+    fun `a pick, a phrase or a paste ends the address, a finished word does not`() {
         val suggest = """{"t":1,"e":"suggest","word":"hello","shown":["hello"],"lang":"en"}"""
         listOf(
             """{"t":1,"e":"pick","typed":"joh","picked":"john","len":3}""",
             """{"t":1,"e":"cursor_pick","typed":"joh","picked":"john"}""",
             """{"t":1,"e":"phrase","typed":"joh","phrase":"john"}""",
             """{"t":1,"e":"clip_paste","chars":4}""",
-            """{"t":1,"e":"word","typed":"joh","why":null,"n":1}""",
         ).forEach { ender ->
             val mask = LogMask()
             mask.maskLine(keyLine("@"))
@@ -284,7 +283,9 @@ class LogMaskTest {
         assertEquals("the offsets stay", 0.5, e.getDouble("dx"), 0.0)
         assertEquals("top", e.getString("row"))
         assertEquals("*", key("x").getString("k"))
-        assertEquals(".", key(".").getString("k"))
+        val dot = key(".")
+        assertEquals("a mark of the domain is hidden too", "*", dot.getString("k"))
+        assertEquals("symbol", dot.getString("kc"))
         val digit = key("9")
         assertEquals("*", digit.getString("k"))
         assertEquals("digit", digit.getString("kc"))
@@ -341,7 +342,7 @@ class LogMaskTest {
         // onWindowHidden logs the field's text while the field stays open.
         mask.maskLine("""{"t":2,"e":"text","why":"hidden","app":"org.example.chat","text":"anna@"}""")
         val written = "example.com".map { JSONObject(mask.maskLine(keyLine(it.toString()))).getString("k") }
-        assertEquals(listOf("*", "*", "*", "*", "*", "*", "*", ".", "*", "*", "*"), written)
+        assertEquals(List(11) { "*" }, written)
         val suggest = JSONObject(mask.maskLine("""{"t":3,"e":"suggest","word":"example","shown":["example"],"lang":"en"}"""))
         assertEquals(stars(7), suggest.getString("word"))
     }
@@ -416,5 +417,137 @@ class LogMaskTest {
     @Test
     fun `a line that is not JSON is passed on as it is`() {
         assertEquals("{broken @", LogMask().maskLine("{broken @"))
+    }
+
+    // ------------------------------------------------------------------ the token rule and the field's flag (round 7)
+
+    @Test
+    fun `a token with an at sign is an address whatever its characters are`() {
+        val tokens = listOf(
+            "an_na@ex_ample.com", "anna@example。com", "anna@example．com", "anna@example｡com", // underscores and the ideographic dots
+            "anna@exa\u0301mple.com", "anna\u0301@example.com", "an\u200Cna@example.com", // combining marks, a zero-width non-joiner
+            "\"anna k\"@example.com".replace(" ", "\u2060"), "'anna'@example.com", // quotes
+            "अन्ना@उदाहरण.भारत", "แอนนา@ตัวอย่าง.ไทย", // Devanagari, Thai
+            "anna@", "a@b", "anna＠example.com", "anna﹫example.com", "(anna@example.com),",
+        )
+        for (token in tokens) {
+            assertEquals("all of $token is stars", stars(token.length), LogMask.maskText(token))
+            assertEquals("also between words: $token", "see ${stars(token.length)} ok", LogMask.maskText("see $token ok"))
+        }
+    }
+
+    @Test
+    fun `a mention, a lone at sign and the text around an address stay readable`() {
+        assertEquals("hi @bob and @alice, see you", LogMask.maskText("hi @bob and @alice, see you"))
+        assertEquals("meet @ the cafe", LogMask.maskText("meet @ the cafe"))
+        assertEquals("a domain typed first stays: @example.com", LogMask.maskText("a domain typed first stays: @example.com"))
+        assertEquals("write to ${stars(16)} soon, @bob", LogMask.maskText("write to anna@example.com soon, @bob"))
+        assertEquals("two in a row: ${stars(10)} ${stars(10)}", LogMask.maskText("two in a row: a@site.org b@site.net"))
+    }
+
+    @Test
+    fun `an event that carries the field's flag is masked from itself, with no state`() {
+        val mask = LogMask() // a list that begins in the middle of an address: no @ key was seen
+        val key = JSONObject(mask.maskLine("""{"t":1,"e":"key","k":"q","mode":"ALPHA","dx":0.5,"ad":true}"""))
+        assertEquals("*", key.getString("k"))
+        assertEquals("letter", key.getString("kc"))
+        assertEquals(0.5, key.getDouble("dx"), 0.0)
+        val dot = JSONObject(mask.maskLine("""{"t":1,"e":"key","k":".","mode":"ALPHA","ad":true}"""))
+        assertEquals("*", dot.getString("k"))
+        assertEquals("symbol", dot.getString("kc"))
+        val slow = JSONObject(mask.maskLine("""{"t":1,"e":"slow_key","k":"r","ms":80,"ad":true}"""))
+        assertEquals("*", slow.getString("k"))
+        val word = JSONObject(mask.maskLine("""{"t":1,"e":"word","typed":"qrnt","committed":"qrnt","why":null,"context":"zorbex","ad":true}"""))
+        assertEquals(stars(4), word.getString("typed"))
+        assertEquals(stars(4), word.getString("committed"))
+        val suggest = JSONObject(mask.maskLine("""{"t":1,"e":"suggest","word":"qr","shown":["qrs","qrt"],"ad":true}"""))
+        assertEquals(stars(2), suggest.getString("word"))
+        assertEquals(stars(3), suggest.getJSONArray("shown").getString(0))
+        val cursor = JSONObject(mask.maskLine("""{"t":1,"e":"cursor_word","word":"zorbex","shown":["zorbex"],"ad":true}"""))
+        assertEquals(stars(6), cursor.getString("word"))
+        val noFlag = JSONObject(LogMask().maskLine("""{"t":1,"e":"key","k":"q","mode":"ALPHA"}"""))
+        assertEquals("the same key without the flag", "q", noFlag.getString("k"))
+    }
+
+    @Test
+    fun `a Delete right after the space that ended an address goes back into it`() {
+        val mask = LogMask()
+        "anna@zorbex.qr".forEach { mask.maskLine(keyLine(it.toString())) }
+        mask.maskLine(keyLine("SPACE"))
+        assertEquals("outside the address now", "h", JSONObject(mask.maskLine(keyLine("h"))).getString("k"))
+        // A new token begins: a Space and a Delete there go back to that one, not into the address.
+        mask.maskLine(keyLine("SPACE"))
+        mask.maskLine(keyLine("DELETE"))
+        assertEquals("h", JSONObject(mask.maskLine(keyLine("h"))).getString("k"))
+        val again = LogMask()
+        "anna@zorbex.qr".forEach { again.maskLine(keyLine(it.toString())) }
+        again.maskLine(keyLine("SPACE"))
+        again.maskLine(keyLine("DELETE"))
+        assertEquals("n", "*", JSONObject(again.maskLine(keyLine("n"))).getString("k"))
+        assertEquals("t", "*", JSONObject(again.maskLine(keyLine("t"))).getString("k"))
+        again.maskLine(keyLine("SPACE"))
+        assertEquals("the space ends it again", "h", JSONObject(again.maskLine(keyLine("h"))).getString("k"))
+    }
+
+    @Test
+    fun `only white space, Enter, a pick or a paste and leaving the field end an address, a mark does not`() {
+        for (end in listOf("SPACE", "ENTER")) {
+            val mask = LogMask()
+            mask.maskLine(keyLine("@"))
+            listOf(")", ",", "!", "?", ";").forEach { mark ->
+                assertEquals("$mark stays in the address", "*", JSONObject(mask.maskLine(keyLine(mark))).getString("k"))
+            }
+            assertEquals("a letter after the marks is still hidden", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+            mask.maskLine(keyLine(end))
+            assertEquals("after $end", "x", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+        }
+    }
+
+    @Test
+    fun `the first word after an address has no readable context or next`() {
+        val mask = LogMask()
+        "anna@zorbex.qrnt".forEach { mask.maskLine(keyLine(it.toString())) }
+        mask.maskLine(keyLine("SPACE"))
+        mask.maskLine("""{"t":1,"e":"word","typed":"qrnt","why":"address","context":"zorbex"}""")
+        "hello".forEach { mask.maskLine(keyLine(it.toString())) }
+        mask.maskLine(keyLine("SPACE"))
+        val hello = JSONObject(mask.maskLine("""{"t":2,"e":"word","typed":"hello","committed":"hello","why":null,"context":"qrnt","next":"qrnt"}"""))
+        assertEquals("hello", hello.getString("typed"))
+        assertEquals(stars(4), hello.getString("context"))
+        assertEquals(stars(4), hello.getString("next"))
+        mask.maskLine(keyLine("SPACE"))
+        val world = JSONObject(mask.maskLine("""{"t":3,"e":"word","typed":"world","why":null,"context":"hello"}"""))
+        assertEquals("the word after that is as it was", "hello", world.getString("context"))
+    }
+
+    @Test
+    fun `a chat with mentions stays readable outside the token`() {
+        val mask = LogMask()
+        val lines = "hi @bob how".map { c -> mask.maskLine(keyLine(if (c == ' ') "SPACE" else c.toString())) }
+        assertEquals(listOf("h", "i", "SPACE", "@", "b", "o", "b", "SPACE", "h", "o", "w"), lines.map { JSONObject(it).getString("k") })
+        val text = JSONObject(mask.maskLine("""{"t":1,"e":"text","why":"hidden","app":"org.example.chat","text":"hi @bob how are you"}"""))
+        assertEquals("hi @bob how are you", text.getString("text"))
+    }
+
+    @Test
+    fun `a field left ends an address and what follows it, so the next field starts clean`() {
+        val mask = LogMask()
+        "anna@x".forEach { mask.maskLine(keyLine(it.toString())) }
+        mask.maskLine(keyLine("SPACE"))
+        mask.maskLine("""{"t":2,"e":"text","why":"finish","text":"ok"}""")
+        val word = JSONObject(mask.maskLine("""{"t":3,"e":"word","typed":"hi","why":null,"context":"x"}"""))
+        assertEquals("x", word.getString("context"))
+    }
+    @Test
+    fun `an address with combining marks is stars, and so is a key that is a letter with a mark`() {
+        assertEquals(stars("jose\u0301@example.com".length), LogMask.maskText("jose\u0301@example.com"))
+        assertEquals("write ${stars(18)} ok", LogMask.maskText("write jose\u0301@exa\u0301mple.com ok"))
+        val mask = LogMask()
+        mask.maskLine(keyLine("@"))
+        // A long-press alternative of one letter and its mark, two code points in one key.
+        val key = JSONObject(mask.maskLine("""{"t":1,"e":"key","k":"\u0430\u0301","mode":"ALPHA","dx":0.5}"""))
+        assertEquals("*", key.getString("k"))
+        assertEquals("letter", key.getString("kc"))
+        assertEquals("the address goes on", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
     }
 }
