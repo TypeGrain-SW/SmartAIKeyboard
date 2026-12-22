@@ -265,6 +265,31 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a short word three slips away is offered when a completion scores close (#648)`() {
+        // Seen on the phone: "приип" after "на" went in as "приёме" (three slips) on a lead of
+        // 0.71 over "примерно", a word still being typed, and was undone. A completion longer than
+        // one lost letter never replaces the word, so it was no rival for the lead the third slip
+        // needs (#543): the lead was counted over the typed word alone. The same shape from the
+        // several-slips typos: "לץין" (for "למתים") at a sentence start, two keys pressed on their
+        // edges, went in as "לעתים", three slips away, with a longer word close behind.
+        val typed = "לץין"
+        val touches = listOf(null, Touch(-0.5f, 0f), null, Touch(0.5f, 0f))
+        val wide = TestData.corrector("he", Corrector.Config(maxResults = 20))
+        val r = wide.correct(typed, BigramModel.START, touches)
+        val top = r.suggestions.filter { it.kind == Corrector.Kind.CORRECTION }.maxByOrNull { it.score }!!
+        assertEquals(r.suggestions.toString(), "לעתים", top.text)
+        assertEquals(3, Corrector.slipCount(typed, top.text))
+        assertTrue(r.suggestions.toString(), r.suggestions.any {
+            it.kind == Corrector.Kind.COMPLETION && it.text.length > typed.length + 1 && !it.text.startsWith(top.text) &&
+                top.score - it.score < Corrector.Config().farSlipLead
+        })
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FAR_SLIPS, r.kept)
+        // A word one slip away needs no lead over a completion.
+        assertEquals("привет", ru.correct("привкт").autoCorrection)
+    }
+
+    @Test
     fun `long words a slip or two away are still corrected (#543)`() {
         assertEquals("пожалуйста", ru.correct("пожлуйста").autoCorrection)
         assertEquals("достопримечательность", ru.correct("достопримечательость").autoCorrection)
@@ -1353,6 +1378,28 @@ class CorrectorTest {
         assertNull(c.correct("Ана", BigramModel.START).autoCorrection)
         c.strength = AutocorrectStrength.STRONG.boldness
         assertEquals("Ага", c.correct("Ана", BigramModel.START).autoCorrection)
+    }
+
+    @Test
+    fun `an undone fix of another word does not keep a rare word the user's words point away from (#647)`() {
+        // Seen on the phone: "таи" with no word before it (the start of a message) stayed, while
+        // after a word it went in as "там". A fix of another word undone that day had made the
+        // user's boldness negative, and that alone kept every rare word one key from a common one.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru").apply { repeat(5) { learnWord(null, "там") } }
+        c.personal = model
+        assertEquals("там", c.correct("таи").autoCorrection)
+        model.learnRejectedCorrection()
+        assertEquals("там", c.correct("таи").autoCorrection)
+        assertEquals("там", c.correct("таи", BigramModel.START).autoCorrection)
+        repeat(4) { model.learnRejectedCorrection() }
+        assertEquals("там", c.correct("таи").autoCorrection)
+        // The gentle setting still keeps it (#244), and so does the user having written it (#108).
+        c.strength = AutocorrectStrength.GENTLE.boldness
+        assertNull(c.correct("таи").autoCorrection)
+        c.strength = AutocorrectStrength.NORMAL.boldness
+        model.learnWord(null, "таи")
+        assertNull(c.correct("таи").autoCorrection)
     }
 
     @Test

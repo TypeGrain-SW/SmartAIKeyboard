@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Страница «ИИ на устройстве» (#604) -->
+    <string name="ai_checking_phone">Проверяю этот телефон…</string>
+    <string name="ai_intro">Стили работают на телефоне с помощью языковой модели, на NPU, если он есть. Панель перевода использует её для языков, которых нет в пакетах Google, или когда вы выбираете ИИ. Всё, что вы пишете, остаётся на телефоне.</string>
+    <string name="ai_this_phone">Этот телефон: %1$s</string>
+    <string name="ai_cannot_run">Этот телефон не может запускать модель на устройстве: нужен Android 14 или новее и 64-битный процессор ARM.</string>
+    <string name="ai_change_model">Сменить модель</string>
+    <string name="ai_change_model_desc">Выберите другую модель, скачайте модель по умолчанию или добавьте свою</string>
+    <string name="ai_try_it">Попробовать</string>
+    <string name="ai_try_sample">Вчера я ходил на вечеринку, было очень весело, но потом мне стало стыдно за то, что я натворил.</string>
+    <string name="ai_style">Стиль</string>
+    <string name="ai_language">Язык</string>
+    <string name="ai_run_on">Запускать на</string>
+    <string name="ai_lang_same">Тот же язык</string>
+    <string name="ai_lang_english">Английский</string>
+    <string name="ai_lang_russian">Русский</string>
+    <string name="ai_lang_hebrew">Иврит</string>
+    <string name="ai_device_auto">Авто</string>
+    <string name="ai_run">Запустить</string>
+    <string name="ai_stop">Остановить</string>
+    <string name="ai_starting">Запускаю %1$s…</string>
+    <string name="ai_loading">Загружаю %1$s…</string>
+    <string name="ai_loaded_in">загружена за %1$.1f с</string>
+    <string name="ai_answer_in">ответ за %1$.1f с, %2$.0f токенов/с</string>
+    <string name="ai_try_failure">%1$s не запустилась на %2$s; возможно, запустится на «Авто». %3$s</string>
+    <string name="ai_try_info">%1$s · %2$s%3$s</string>
+    <string name="ai_try_done">Готово</string>
+
+    <!-- Страница «ИИ на устройстве»: используемая модель (#604) -->
+    <string name="ai_model_used_by">Используется в панели «Стиль» и инструментах в одно касание, а также в переводе, когда выбран ИИ</string>
+    <string name="ai_last_ran">%1$s · последний запуск на %2$s</string>
+    <string name="ai_ready">Готово</string>
+    <string name="ai_file_missing">Файл отсутствует</string>
+    <string name="ai_not_downloaded">Не скачана: скачайте её на странице «Модели»</string>
+    <string name="ai_downloading">Скачивается: %1$s из %2$s</string>
+    <string name="ai_checking_download">Проверяю загрузку…</string>
+
+    <!-- Страница «Модели» и карточки моделей (#604) -->
+    <string name="models_intro">Панель «Стиль», инструменты в одно касание и перевод с ИИ используют выбранную здесь модель. %1$s — модель по умолчанию: стили клавиатуры настраивались на ней. Только текстовые модели. Каждая модель работает на этом телефоне; ничего из написанного вами не покидает его.</string>
+    <string name="models_mark_default">По умолчанию</string>
+    <string name="models_mark_your_own">Ваша</string>
+    <string name="models_mark_in_use">Используется</string>
+    <string name="models_on_phone">На этом телефоне</string>
+    <string name="models_your_models">Ваши модели</string>
+    <string name="models_more">Другие модели</string>
+    <string name="models_none_yet">Пока нет: скачайте модель из списка ниже или добавьте свою.</string>
+    <string name="models_add_own">Добавить свою: файл или ссылка</string>
+    <string name="models_reset">Вернуть по умолчанию</string>
+    <string name="models_refresh_desc">Обновить список</string>
+    <string name="models_search_hint">Поиск моделей</string>
+    <string name="models_sort">Сортировка: %1$s ▾</string>
+    <string name="models_sort_by">Сортировать по</string>
+    <string name="models_filters">Фильтры</string>
+    <string name="models_filters_on">Фильтры, включены</string>
+    <string name="models_copying">Копирую %1$s: %2$s</string>
+    <string name="models_copying_of">Копирую %1$s: %2$s из %3$s</string>
+    <string name="models_footer">NPU запускает файлы Q4_0 и Q8_0; другие квантования работают на GPU или CPU, медленнее. Модель должна помещаться в память телефона и оставлять свободным 1 ГБ хранилища. Размеры в списке приблизительные; на странице модели указан точный размер каждого файла.</string>
+    <string name="models_damaged_default">Загрузка повреждена и удалена. Скачайте её снова.</string>
+    <string name="models_use">Использовать</string>
+    <string name="models_delete">Удалить</string>
+    <string name="models_download">Скачать</string>
+    <string name="models_download_size">Скачать %1$s</string>
+    <string name="models_trained_for">контекст при обучении: %1$,d токенов</string>
+    <string name="models_name_in_file">Имя в файле: %1$s</string>
+    <string name="models_default_downloading">Скачивается сейчас. Ход загрузки и кнопка «Отмена» — на странице «Загрузки».</string>
+    <string name="models_default_checking">Скачано. Проверяю файл перед использованием…</string>
+    <string name="models_from">Источник: %1$s</string>
+    <string name="models_from_license">Источник: %1$s, %2$s</string>
+    <string name="models_added">Добавлена %1$s</string>
+    <string name="models_not_downloaded_yet">%1$s. Ещё не скачана.</string>
+    <string name="models_file_missing">%1$s. Файл отсутствует.</string>
+    <string name="models_delete_title">Удалить %1$s?</string>
+    <string name="models_delete_message">Файл модели (%1$s) будет удалён с этого телефона. %2$s</string>
+    <string name="models_delete_back_default">Вы сможете скачать её здесь снова.</string>
+    <string name="models_delete_back_own">Если её использует панель, вернётся %1$s.</string>
+
+    <!-- Добавление своей модели (#604) -->
+    <string name="models_add_title">Добавить свою модель</string>
+    <string name="models_add_file">Файл .gguf на этом телефоне</string>
+    <string name="models_add_link">Ссылка для скачивания</string>
+    <string name="models_link_title">Скачать по ссылке</string>
+    <string name="models_link_message">Ссылка на instruct- или чат-модель в формате GGUF, по https. Её размер показывается до скачивания.</string>
+    <string name="models_next">Далее</string>
+    <string name="models_link_no_answer">Ссылка не отвечает. Проверьте её и подключение, затем попробуйте снова.</string>
+    <string name="models_size_unknown">размер неизвестен</string>
+    <string name="models_download_title">Скачать %1$s?</string>
+    <string name="models_download_message">%1$s, с %2$s. Когда файл скачан целиком, его проверяют, как выбранный вами файл, и добавляют в список.</string>
+    <string name="models_https_only">Можно использовать только ссылки https.</string>
+
+    <!-- Каталог на странице «Модели» (#604) -->
+    <string name="catalog_age_now">только что</string>
+    <plurals name="catalog_age_minutes">
+        <item quantity="one">%d минуту назад</item>
+        <item quantity="few">%d минуты назад</item>
+        <item quantity="many">%d минут назад</item>
+        <item quantity="other">%d минуты назад</item>
+    </plurals>
+    <plurals name="catalog_age_hours">
+        <item quantity="one">%d час назад</item>
+        <item quantity="few">%d часа назад</item>
+        <item quantity="many">%d часов назад</item>
+        <item quantity="other">%d часа назад</item>
+    </plurals>
+    <plurals name="catalog_age_days">
+        <item quantity="one">%d день назад</item>
+        <item quantity="few">%d дня назад</item>
+        <item quantity="many">%d дней назад</item>
+        <item quantity="other">%d дня назад</item>
+    </plurals>
+    <string name="catalog_loading">Загружаю список с Hugging Face…</string>
+    <string name="catalog_offline_empty">Нет сети. Подключитесь к интернету, чтобы увидеть модели на Hugging Face.</string>
+    <string name="catalog_offline_saved">Нет сети: это список, сохранённый %1$s.</string>
+    <string name="catalog_unreachable_empty">Hugging Face не отвечает. Нажмите ⟳, чтобы повторить.</string>
+    <string name="catalog_unreachable_saved">Hugging Face не отвечает: это список, сохранённый %1$s. Нажмите ⟳, чтобы повторить.</string>
+    <string name="catalog_updating">Обновляю список с Hugging Face…</string>
+    <string name="catalog_updated">Публичные текстовые модели GGUF с Hugging Face, обновлено %1$s.</string>
+    <string name="catalog_for_phone">Для этого телефона</string>
+    <string name="catalog_picks_note_memory">Подобрано для этого телефона: %1$s памяти и %2$s свободно, из моделей ниже.</string>
+    <string name="catalog_picks_note">Подобрано для этого телефона: %1$s свободно, из моделей ниже.</string>
+    <string name="catalog_no_list">Списка пока нет.</string>
+    <string name="catalog_no_fit">Ни одна из этих моделей не подходит этому телефону. Попробуйте другие фильтры.</string>
+    <string name="catalog_pick_facts">около %1$s · %2$s · %3$s</string>
+    <string name="catalog_no_match">Нет подходящих моделей. Измените поиск или фильтры.</string>
+    <string name="catalog_show_more">Показать ещё (осталось %1$d)</string>
+    <string name="catalog_parameters">%1$s параметров</string>
+    <string name="catalog_context">контекст %1$s</string>
+    <string name="catalog_about_size">около %1$s</string>
+    <string name="catalog_downloads">скачиваний: %1$s</string>
+    <string name="catalog_likes">лайков: %1$s</string>
+    <string name="catalog_needs_token">нужен токен Hugging Face</string>
+    <string name="catalog_badge_running">%1$s, выполняется: %2$d</string>
+    <string name="catalog_not_fit">Не поместится</string>
+    <string name="catalog_getting_files">Получаю файлы модели %1$s…</string>
+    <string name="catalog_hf_no_answer_open">Hugging Face не отвечает. Откройте модель, чтобы повторить.</string>
+    <string name="catalog_downloading_see">Скачиваю %1$s: смотрите «Загрузки».</string>
+
+    <!-- Строка фильтров (#604) -->
+    <string name="filters_desc">Фильтр: %1$s</string>
+    <string name="filters_desc_on">Фильтр: %1$s, включён</string>
+    <string name="filters_clear_all">Сбросить все</string>
+    <string name="filters_all">Все</string>
+    <string name="filters_all_types">Все типы</string>
+    <string name="filters_all_sizes">Все размеры</string>
+
+    <!-- Страница модели (#604) -->
+    <string name="model_open_hf">Открыть на Hugging Face</string>
+    <string name="model_files">Файлы</string>
+    <string name="model_files_note">Каждый файл — та же модель с другим квантованием: файлы поменьше работают быстрее, файлы побольше пишут лучше.</string>
+    <string name="model_getting_files">Получаю файлы с Hugging Face…</string>
+    <string name="model_offline_files">Нет сети. Подключитесь к интернету, чтобы увидеть файлы.</string>
+    <string name="model_hf_no_answer">Hugging Face не отвечает.</string>
+    <string name="model_downloads_likes">скачиваний: %1$s · лайков: %2$s</string>
+    <string name="model_license">Лицензия: %1$s</string>
+    <string name="model_license_unknown">не указана; прочитайте страницу модели, прежде чем её использовать</string>
+    <string name="model_token_saved">Ваш токен сохранён.</string>
+    <string name="model_token_add">Добавьте токен на странице «Загрузки».</string>
+    <string name="model_gated">Её автор просит принять условия на Hugging Face, прежде чем вы её скачаете. %1$s</string>
+    <string name="model_no_file">У этой модели нет файла, который может запустить клавиатура.</string>
+    <string name="model_dl_percent">Скачивание %1$d %%</string>
+    <string name="model_dl_running">Скачивание</string>
+    <string name="model_dl_failed">Ошибка: смотрите «Загрузки»</string>
+    <string name="model_dl_checking">Проверка</string>
+    <string name="model_dl_waiting">Ожидает скачивания</string>
+
+    <!-- Страница «Загрузки» (#604) -->
+    <string name="downloads_intro">Загрузки идут и при выключенном экране; уведомление показывает, как далеко они продвинулись.</string>
+    <string name="downloads_section_running">Скачивается</string>
+    <string name="downloads_section_finished">Завершено</string>
+    <string name="downloads_section_settings">Настройки загрузки</string>
+    <string name="downloads_nothing">Ничего не скачивается. Выберите модель на странице «Модели».</string>
+    <string name="downloads_clear_finished">Очистить завершённые</string>
+    <string name="downloads_none_yet">Пока нет.</string>
+    <string name="downloads_queued">В очереди</string>
+    <string name="downloads_paused">Приостановлено</string>
+    <string name="downloads_waiting_wifi">Жду Wi-Fi. Разрешите мобильные данные ниже, чтобы скачать сейчас.</string>
+    <string name="downloads_waiting_network">Жду подключения.</string>
+    <string name="downloads_checking_file">Проверяю файл перед добавлением в список…</string>
+    <string name="downloads_added_as">Добавлено как %1$s</string>
+    <string name="downloads_pause">Пауза</string>
+    <string name="downloads_resume">Продолжить</string>
+    <string name="downloads_retry">Повторить</string>
+    <string name="downloads_done_note">Готово. Модель на этом телефоне; выберите её на странице «Модели».</string>
+    <string name="downloads_figures">%1$s из %2$s · %3$d %%</string>
+    <string name="downloads_figures_checking">%1$s · 100 %%</string>
+
+    <!-- Настройки загрузки (#604) -->
+    <string name="downloads_mobile_data">Использовать мобильные данные</string>
+    <string name="downloads_mobile_data_note">Выкл.: модели скачиваются только по Wi-Fi, ведь они занимают гигабайты. Вкл.: и по мобильным данным, что может стоить денег.</string>
+    <string name="downloads_mobile_data_running">%1$s скачивается с тем выбором, с которым началась загрузка; Android не может изменить его сейчас. Чтобы изменить, отмените загрузку на этой странице и скачайте заново (она начнётся с начала).</string>
+    <string name="downloads_mobile_data_idle">%1$s, модель по умолчанию, учитывает этот выбор в момент начала загрузки.</string>
+    <string name="downloads_token_title">Токен Hugging Face</string>
+    <string name="downloads_token_note">Только для моделей, авторы которых просят сначала принять их условия. Создайте токен для чтения на huggingface.co (Settings, Access Tokens). Он хранится на этом телефоне в зашифрованном виде и отправляется только на huggingface.co.</string>
+    <string name="downloads_token_saved">Токен сохранён.</string>
+    <string name="downloads_token_delete">Удалить токен</string>
+    <string name="downloads_token_save">Сохранить токен</string>
+    <string name="downloads_token_not_stored">Не удалось сохранить токен на этом телефоне.</string>
+
+    <!-- Языковые пакеты перевода (#149, #199; переведено в #604) -->
+    <string name="packs_title">Языковые пакеты для перевода</string>
+    <string name="packs_about">Панель перевода использует Google ML Kit для языков, которые он поддерживает. Каждому языку нужен пакет примерно в %1$d МБ, который скачивается с Google только когда вы нажимаете «Скачать» здесь или в панели. Английский встроен. Сам перевод выполняется на телефоне. ML Kit впервые запускается, когда вы открываете панель перевода или нажимаете «Скачать» здесь. После этого открытие этой страницы тоже запускает его, чтобы показать пакеты на телефоне (также если настройки пришли из резервной копии телефона, где он работал). После запуска он отправляет Google данные об использовании и диагностике (не ваш текст). См. раздел Privacy в README.</string>
+    <string name="packs_wifi_only">Скачивать только по Wi-Fi</string>
+    <string name="packs_search_hint">Поиск языков</string>
+    <string name="packs_reading">Читаю список…</string>
+    <string name="packs_unreadable">Сейчас не удаётся прочитать список скачанных пакетов.</string>
+    <string name="packs_no_match">Нет языка, подходящего к «%1$s».</string>
+    <string name="packs_download">Скачать</string>
+    <string name="packs_download_desc">Скачать: %1$s, около %2$d МБ</string>
+    <string name="packs_delete">Удалить</string>
+    <string name="packs_delete_desc">Удалить: %1$s</string>
+    <string name="packs_on_phone">На телефоне</string>
+    <string name="packs_size">Около %1$d МБ</string>
+    <string name="packs_size_waits">Около %1$d МБ · сейчас нет Wi-Fi, поэтому загрузка ждёт Wi-Fi</string>
+    <string name="packs_downloading">Скачивается…</string>
+    <string name="packs_waiting_wifi">Жду Wi-Fi…</string>
+    <string name="packs_download_failed">Не удалось скачать: %1$s</string>
+    <string name="packs_delete_failed">Не удалось удалить: %1$s</string>
+</resources>

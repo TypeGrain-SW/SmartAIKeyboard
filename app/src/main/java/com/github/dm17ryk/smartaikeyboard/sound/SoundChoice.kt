@@ -73,6 +73,11 @@ object SoundChoice {
         "ivory_emerald" to SoundProfile.MAHJONG,
         "pearl_rose" to SoundProfile.STONE,
         "watch_dial" to SoundProfile.STEEL,
+        // Gems (#611): a crystal knock in each metal, a clear diamond.
+        "crystal_rose" to SoundProfile.STONE,
+        "crystal_gold" to SoundProfile.GOLD,
+        "crystal_silver" to SoundProfile.STEEL,
+        "diamond_platinum" to SoundProfile.LINEAR,
         // Stone and metal (#516): brick and stone knock; forged steel rings bright, the warm metals ring gold.
         "red_brick" to SoundProfile.STONE,
         "jerusalem_stone" to SoundProfile.STONE,

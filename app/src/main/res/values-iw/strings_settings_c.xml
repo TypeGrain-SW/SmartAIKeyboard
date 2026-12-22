@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- דף ״AI במכשיר״ (#604) -->
+    <string name="ai_checking_phone">בודק את הטלפון הזה…</string>
+    <string name="ai_intro">סגנונות רצים בטלפון באמצעות מודל שפה, על ה-NPU כשיש לטלפון כזה. לוח התרגום משתמש בו לשפות שחבילות Google לא מכסות, או כשבוחרים AI. שום דבר ממה שכותבים לא עוזב את הטלפון.</string>
+    <string name="ai_this_phone">הטלפון הזה: %1$s</string>
+    <string name="ai_cannot_run">הטלפון הזה לא יכול להריץ את המודל במכשיר: נדרש Android 14 ומעלה ומעבד ARM של 64 ביט.</string>
+    <string name="ai_change_model">החלפת מודל</string>
+    <string name="ai_change_model_desc">להשתמש במודל אחר, להוריד את מודל ברירת המחדל או להוסיף מודל משלכם</string>
+    <string name="ai_try_it">נסו את זה</string>
+    <string name="ai_try_sample">אתמול הלכתי למסיבה, היה מאוד כיף, אבל אחר כך התביישתי במה שעשיתי.</string>
+    <string name="ai_style">סגנון</string>
+    <string name="ai_language">שפה</string>
+    <string name="ai_run_on">להריץ על</string>
+    <string name="ai_lang_same">אותה שפה</string>
+    <string name="ai_lang_english">אנגלית</string>
+    <string name="ai_lang_russian">רוסית</string>
+    <string name="ai_lang_hebrew">עברית</string>
+    <string name="ai_device_auto">אוטומטי</string>
+    <string name="ai_run">הרצה</string>
+    <string name="ai_stop">עצירה</string>
+    <string name="ai_starting">מפעיל את %1$s…</string>
+    <string name="ai_loading">טוען את %1$s…</string>
+    <string name="ai_loaded_in">נטען תוך %1$.1f שנ׳</string>
+    <string name="ai_answer_in">תשובה תוך %1$.1f שנ׳, %2$.0f אסימונים לשנייה</string>
+    <string name="ai_try_failure">&#x200F;%1$s לא רץ על ה-%2$s; ייתכן שירוץ על אוטומטי. %3$s</string>
+    <string name="ai_try_info">%1$s · %2$s%3$s</string>
+    <string name="ai_try_done">הושלם</string>
+
+    <!-- דף ״AI במכשיר״: המודל בשימוש (#604) -->
+    <string name="ai_model_used_by">משמש בלוח הסגנון ובכלים בהקשה אחת, וגם בתרגום כשנבחר AI</string>
+    <string name="ai_last_ran">&#x200F;%1$s · הורץ לאחרונה על ה-%2$s</string>
+    <string name="ai_ready">מוכן</string>
+    <string name="ai_file_missing">הקובץ חסר</string>
+    <string name="ai_not_downloaded">לא הורד: הורידו אותו במסך המודלים</string>
+    <string name="ai_downloading">בהורדה: %1$s מתוך %2$s</string>
+    <string name="ai_checking_download">בודק את ההורדה…</string>
+
+    <!-- דף המודלים וכרטיסי המודלים (#604) -->
+    <string name="models_intro">לוח הסגנון, הכלים בהקשה אחת ותרגום ה-AI משתמשים במודל שנבחר כאן. &#x200F;%1$s הוא מודל ברירת המחדל: הסגנונות של המקלדת כוונו עליו. מודלי טקסט בלבד. כל מודל רץ בטלפון הזה; שום דבר ממה שכותבים לא עוזב אותו.</string>
+    <string name="models_mark_default">ברירת מחדל</string>
+    <string name="models_mark_your_own">משלכם</string>
+    <string name="models_mark_in_use">בשימוש</string>
+    <string name="models_on_phone">בטלפון הזה</string>
+    <string name="models_your_models">המודלים שלכם</string>
+    <string name="models_more">עוד מודלים</string>
+    <string name="models_none_yet">עדיין אין: הורידו מודל מהרשימה למטה או הוסיפו משלכם.</string>
+    <string name="models_add_own">הוספת מודל משלכם: קובץ או קישור</string>
+    <string name="models_reset">איפוס לברירת מחדל</string>
+    <string name="models_refresh_desc">רענון הרשימה</string>
+    <string name="models_search_hint">חיפוש מודלים</string>
+    <string name="models_sort">מיון: %1$s ▾</string>
+    <string name="models_sort_by">מיון לפי</string>
+    <string name="models_filters">מסננים</string>
+    <string name="models_filters_on">מסננים, פעילים</string>
+    <string name="models_copying">מעתיק את %1$s: %2$s</string>
+    <string name="models_copying_of">מעתיק את %1$s: %2$s מתוך %3$s</string>
+    <string name="models_footer">ה-NPU מריץ קובצי Q4_0 ו-Q8_0; קוונטיזציות אחרות רצות על ה-GPU או ה-CPU, לאט יותר. מודל חייב להיכנס לזיכרון הטלפון ולהשאיר 1 GB של אחסון פנוי. הגדלים ברשימה הם הערכות; בדף המודל מופיע הגודל המדויק של כל קובץ.</string>
+    <string name="models_damaged_default">ההורדה נפגמה ונמחקה. הורידו אותה שוב.</string>
+    <string name="models_use">שימוש</string>
+    <string name="models_delete">מחיקה</string>
+    <string name="models_download">הורדה</string>
+    <string name="models_download_size">הורדה (%1$s)</string>
+    <string name="models_trained_for">אומן ל-%1$,d אסימונים</string>
+    <string name="models_name_in_file">השם בקובץ: %1$s</string>
+    <string name="models_default_downloading">בהורדה עכשיו. ההתקדמות והביטול נמצאים בדף ההורדות.</string>
+    <string name="models_default_checking">ההורדה הסתיימה. בודק את הקובץ לפני השימוש…</string>
+    <string name="models_from">מקור: %1$s</string>
+    <string name="models_from_license">מקור: %1$s, %2$s</string>
+    <string name="models_added">נוסף ב-%1$s</string>
+    <string name="models_not_downloaded_yet">%1$s. עדיין לא הורד.</string>
+    <string name="models_file_missing">%1$s. הקובץ חסר.</string>
+    <string name="models_delete_title">למחוק את %1$s?</string>
+    <string name="models_delete_message">הקובץ שלו (%1$s) יימחק מהטלפון הזה. %2$s</string>
+    <string name="models_delete_back_default">אפשר להוריד אותו שוב כאן.</string>
+    <string name="models_delete_back_own">אם הלוח משתמש בו, &#x200F;%1$s חוזר.</string>
+
+    <!-- הוספת מודל משלכם (#604) -->
+    <string name="models_add_title">הוספת מודל משלכם</string>
+    <string name="models_add_file">קובץ &#x200E;.gguf בטלפון הזה</string>
+    <string name="models_add_link">קישור להורדה</string>
+    <string name="models_link_title">הורדה מקישור</string>
+    <string name="models_link_message">קישור למודל instruct או צ׳אט בפורמט GGUF, דרך https. הגודל שלו מוצג לפני ההורדה.</string>
+    <string name="models_next">הבא</string>
+    <string name="models_link_no_answer">הקישור לא הגיב. בדקו אותו ואת החיבור ונסו שוב.</string>
+    <string name="models_size_unknown">הגודל לא ידוע</string>
+    <string name="models_download_title">להוריד את %1$s?</string>
+    <string name="models_download_message">&#x200F;%1$s, מ-%2$s. כשהקובץ שלם, הוא נבדק כמו קובץ שבחרתם, ואז מתווסף לרשימה.</string>
+    <string name="models_https_only">אפשר להשתמש רק בקישורי https.</string>
+
+    <!-- הקטלוג בדף המודלים (#604) -->
+    <string name="catalog_age_now">הרגע</string>
+    <plurals name="catalog_age_minutes">
+        <item quantity="one">לפני דקה</item>
+        <item quantity="two">לפני שתי דקות</item>
+        <item quantity="many">לפני %d דקות</item>
+        <item quantity="other">לפני %d דקות</item>
+    </plurals>
+    <plurals name="catalog_age_hours">
+        <item quantity="one">לפני שעה</item>
+        <item quantity="two">לפני שעתיים</item>
+        <item quantity="many">לפני %d שעות</item>
+        <item quantity="other">לפני %d שעות</item>
+    </plurals>
+    <plurals name="catalog_age_days">
+        <item quantity="one">לפני יום</item>
+        <item quantity="two">לפני יומיים</item>
+        <item quantity="many">לפני %d ימים</item>
+        <item quantity="other">לפני %d ימים</item>
+    </plurals>
+    <string name="catalog_loading">טוען את הרשימה מ-Hugging Face…</string>
+    <string name="catalog_offline_empty">אין חיבור. התחברו לאינטרנט כדי לראות את המודלים ב-Hugging Face.</string>
+    <string name="catalog_offline_saved">אין חיבור: זו הרשימה שנשמרה %1$s.</string>
+    <string name="catalog_unreachable_empty">&#x200F;Hugging Face לא הגיב. הקישו על ⟳ כדי לנסות שוב.</string>
+    <string name="catalog_unreachable_saved">&#x200F;Hugging Face לא הגיב: זו הרשימה שנשמרה %1$s. הקישו על ⟳ כדי לנסות שוב.</string>
+    <string name="catalog_updating">מעדכן את הרשימה מ-Hugging Face…</string>
+    <string name="catalog_updated">מודלי טקסט ציבוריים בפורמט GGUF מ-Hugging Face, עודכן %1$s.</string>
+    <string name="catalog_for_phone">לטלפון הזה</string>
+    <string name="catalog_picks_note_memory">נבחרו לפי %1$s הזיכרון ו-%2$s האחסון הפנוי בטלפון הזה, מבין המודלים למטה.</string>
+    <string name="catalog_picks_note">נבחרו לפי %1$s האחסון הפנוי בטלפון הזה, מבין המודלים למטה.</string>
+    <string name="catalog_no_list">הרשימה עדיין לא כאן.</string>
+    <string name="catalog_no_fit">אף אחד מהמודלים האלה לא מתאים לטלפון הזה. נסו מסננים אחרים.</string>
+    <string name="catalog_pick_facts">בערך %1$s · %2$s · %3$s</string>
+    <string name="catalog_no_match">אין מודל תואם. שנו את החיפוש או את המסננים.</string>
+    <string name="catalog_show_more">הצגת עוד (נותרו %1$d)</string>
+    <string name="catalog_parameters">%1$s פרמטרים</string>
+    <string name="catalog_context">הקשר %1$s</string>
+    <string name="catalog_about_size">בערך %1$s</string>
+    <string name="catalog_downloads">%1$s הורדות</string>
+    <string name="catalog_likes">%1$s לייקים</string>
+    <string name="catalog_needs_token">נדרש אסימון Hugging Face</string>
+    <string name="catalog_badge_running">%1$s, %2$d פעילות</string>
+    <string name="catalog_not_fit">זה לא ייכנס</string>
+    <string name="catalog_getting_files">מקבל את הקבצים של %1$s…</string>
+    <string name="catalog_hf_no_answer_open">&#x200F;Hugging Face לא הגיב. פתחו את המודל כדי לנסות שוב.</string>
+    <string name="catalog_downloading_see">מוריד את %1$s: ראו הורדות.</string>
+
+    <!-- שורת המסננים (#604) -->
+    <string name="filters_desc">מסנן %1$s</string>
+    <string name="filters_desc_on">מסנן %1$s, פעיל</string>
+    <string name="filters_clear_all">ניקוי הכול</string>
+    <string name="filters_all">הכול</string>
+    <string name="filters_all_types">כל הסוגים</string>
+    <string name="filters_all_sizes">כל הגדלים</string>
+
+    <!-- דף המודל (#604) -->
+    <string name="model_open_hf">פתיחה ב-Hugging Face</string>
+    <string name="model_files">קבצים</string>
+    <string name="model_files_note">כל קובץ הוא אותו מודל בקוונטיזציה אחרת: קבצים קטנים רצים מהר יותר, גדולים כותבים טוב יותר.</string>
+    <string name="model_getting_files">מקבל את הקבצים מ-Hugging Face…</string>
+    <string name="model_offline_files">אין חיבור. התחברו לאינטרנט כדי לראות את הקבצים.</string>
+    <string name="model_hf_no_answer">&#x200F;Hugging Face לא הגיב.</string>
+    <string name="model_downloads_likes">%1$s הורדות · %2$s לייקים</string>
+    <string name="model_license">רישיון: %1$s</string>
+    <string name="model_license_unknown">לא צוין; קראו את דף המודל לפני השימוש בו</string>
+    <string name="model_token_saved">האסימון שלכם נשמר.</string>
+    <string name="model_token_add">הוסיפו אסימון בדף ההורדות.</string>
+    <string name="model_gated">היוצר שלו מבקש שתאשרו את התנאים שלו ב-Hugging Face לפני ההורדה. %1$s</string>
+    <string name="model_no_file">אין למודל הזה קובץ שהמקלדת יכולה להריץ.</string>
+    <string name="model_dl_percent">מוריד %1$d%%</string>
+    <string name="model_dl_running">מוריד</string>
+    <string name="model_dl_failed">נכשל: ראו הורדות</string>
+    <string name="model_dl_checking">בודק</string>
+    <string name="model_dl_waiting">ממתין להורדה</string>
+
+    <!-- דף ההורדות (#604) -->
+    <string name="downloads_intro">ההורדות נמשכות גם כשהמסך כבוי; ההתראה מראה עד כמה הן התקדמו.</string>
+    <string name="downloads_section_running">בהורדה</string>
+    <string name="downloads_section_finished">הסתיימו</string>
+    <string name="downloads_section_settings">הגדרות הורדה</string>
+    <string name="downloads_nothing">שום דבר לא בהורדה. בחרו מודל בדף המודלים.</string>
+    <string name="downloads_clear_finished">ניקוי ההורדות שהסתיימו</string>
+    <string name="downloads_none_yet">עדיין אין.</string>
+    <string name="downloads_queued">בתור</string>
+    <string name="downloads_paused">מושהה</string>
+    <string name="downloads_waiting_wifi">ממתין ל-Wi-Fi. אפשרו נתונים סלולריים למטה כדי להוריד עכשיו.</string>
+    <string name="downloads_waiting_network">ממתין לחיבור.</string>
+    <string name="downloads_checking_file">בודק את הקובץ לפני שהוא נוסף לרשימה…</string>
+    <string name="downloads_added_as">נוסף בשם %1$s</string>
+    <string name="downloads_pause">השהיה</string>
+    <string name="downloads_resume">המשך</string>
+    <string name="downloads_retry">ניסיון חוזר</string>
+    <string name="downloads_done_note">הושלם. המודל בטלפון הזה; בחרו אותו בדף המודלים.</string>
+    <string name="downloads_figures">%1$s מתוך %2$s · %3$d%%</string>
+    <string name="downloads_figures_checking">%1$s · 100 %%</string>
+
+    <!-- הגדרות הורדה (#604) -->
+    <string name="downloads_mobile_data">שימוש בנתונים סלולריים</string>
+    <string name="downloads_mobile_data_note">כבוי: מודלים מורידים רק ב-Wi-Fi, כי הם בגודל של ג׳יגה-בייטים. פעיל: גם בנתונים סלולריים, מה שעלול לעלות כסף.</string>
+    <string name="downloads_mobile_data_running">&#x200F;%1$s בהורדה עם הבחירה שהייתה בתחילתה; Android לא יכול לשנות אותה עכשיו. כדי לשנות, בטלו אותה בדף הזה והורידו שוב (ההורדה תתחיל מההתחלה).</string>
+    <string name="downloads_mobile_data_idle">&#x200F;%1$s, מודל ברירת המחדל, לוקח את הבחירה הזו כשההורדה שלו מתחילה.</string>
+    <string name="downloads_token_title">אסימון Hugging Face</string>
+    <string name="downloads_token_note">רק למודלים שהיוצרים שלהם מבקשים לאשר תחילה את התנאים שלהם. צרו אסימון קריאה באתר huggingface.co (Settings, Access Tokens). הוא נשמר מוצפן בטלפון הזה ונשלח רק אל huggingface.co.</string>
+    <string name="downloads_token_saved">אסימון נשמר.</string>
+    <string name="downloads_token_delete">מחיקת האסימון</string>
+    <string name="downloads_token_save">שמירת האסימון</string>
+    <string name="downloads_token_not_stored">לא ניתן היה לשמור את האסימון בטלפון הזה.</string>
+
+    <!-- חבילות שפה לתרגום (#149, #199; תורגם ב-#604) -->
+    <string name="packs_title">חבילות שפה לתרגום</string>
+    <string name="packs_about">לוח התרגום משתמש ב-Google ML Kit בשפות שהוא מכסה. כל שפה צריכה חבילה של בערך %1$d MB, שמורדת מ-Google רק כשמקישים על ״הורדה״, כאן או בלוח. אנגלית מובנית. התרגום עצמו רץ בטלפון. ML Kit מופעל בפעם הראשונה כשפותחים את לוח התרגום או מקישים כאן על ״הורדה״. אחרי זה גם פתיחת הדף הזה מפעילה אותו, כדי להציג את החבילות שבטלפון (גם כשההגדרות הגיעו מגיבוי של טלפון שבו הוא רץ). אחרי שהופעל, הוא שולח ל-Google נתוני שימוש ואבחון (לא את הטקסט שלכם). ראו Privacy ב-README.</string>
+    <string name="packs_wifi_only">הורדה רק ב-Wi-Fi</string>
+    <string name="packs_search_hint">חיפוש שפות</string>
+    <string name="packs_reading">קורא את הרשימה…</string>
+    <string name="packs_unreadable">כרגע אי אפשר לקרוא את רשימת החבילות שהורדו.</string>
+    <string name="packs_no_match">אין שפה שתואמת ל-“%1$s”.</string>
+    <string name="packs_download">הורדה</string>
+    <string name="packs_download_desc">הורדת %1$s, בערך %2$d MB</string>
+    <string name="packs_delete">מחיקה</string>
+    <string name="packs_delete_desc">מחיקת %1$s</string>
+    <string name="packs_on_phone">בטלפון</string>
+    <string name="packs_size">בערך %1$d MB</string>
+    <string name="packs_size_waits">בערך %1$d MB · אין Wi-Fi כרגע, ולכן ההורדה ממתינה ל-Wi-Fi</string>
+    <string name="packs_downloading">מוריד…</string>
+    <string name="packs_waiting_wifi">ממתין ל-Wi-Fi…</string>
+    <string name="packs_download_failed">ההורדה נכשלה: %1$s</string>
+    <string name="packs_delete_failed">לא ניתן היה למחוק: %1$s</string>
+</resources>
