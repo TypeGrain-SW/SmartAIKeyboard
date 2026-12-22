@@ -423,8 +423,15 @@ internal class MappedLexiconStore(
     override fun logProb(id: Int): Double = logProbs.get(id)
     override fun isGenerated(id: Int): Boolean = (generated.get(id ushr 6) ushr (id and 63)) and 1L != 0L
     override fun nodeChar(node: Int): Char = nodeChars.get(node)
-    override fun firstChild(node: Int): Int = firstChildren.get(node)
-    override fun nextSibling(node: Int): Int = nextSiblings.get(node)
+    override fun firstChild(node: Int): Int = later(node, firstChildren.get(node))
+    override fun nextSibling(node: Int): Int = later(node, nextSiblings.get(node))
+
+    /**
+     * [next] when it comes after [node] in the file, else -1 (none). The trie is written so that a
+     * child and the next sibling always come after their node (Lexicon's TrieBuilder), so every walk
+     * moves forward: a damaged link ends the walk instead of looping or reading past the nodes.
+     */
+    private fun later(node: Int, next: Int): Int = if (next > node && next < nodeCount) next else -1
     override fun wordAt(node: Int): Int = wordsAt.get(node)
     override fun top(node: Int, k: Int): Int = tops.get(node * Lexicon.TOP_PER_NODE + k)
 }

@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -190,6 +191,25 @@ class MappedLexiconTest {
         assertEquals(-1L, LexiconFile.fileSize(good.copyOf(8)))
         // Checked already: open reads the counts and bounds only, not every byte of the body.
         assertEquals(3, LexiconFile.open(ByteBuffer.wrap(flipped), EXCLUDE, checkBody = false).size)
+    }
+
+    /** #644 review: a damaged link back to a node seen already ends the walk; it never loops. */
+    @Test(timeout = 10_000)
+    fun `a trie link that does not move forward ends the walk`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
+        val c = read.firstChild(Lexicon.ROOT) // "cat", "cats" and "the": 'c' first
+        assertEquals('c', read.nodeChar(c))
+        assertNotNull(read.nodeFor("the"))
+        b.putInt(section(LexiconFile.Section.NEXT_SIBLING) + 4 * c, c) // 'c' its own next sibling
+        b.putInt(section(LexiconFile.Section.FIRST_CHILD) + 4 * c, Lexicon.ROOT) // and the root its child
+        val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertNull(damaged.nodeFor("the"))
+        assertNull(damaged.nodeFor("cat"))
+        assertEquals(-1, damaged.nextSibling(c))
+        assertEquals(-1, damaged.firstChild(c))
     }
 
     @Test

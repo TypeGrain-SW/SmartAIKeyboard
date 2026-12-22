@@ -349,14 +349,29 @@ val collectChangeNotes by tasks.registering(CollectChangeNotes::class) {
 // The word lists compiled for mapping (#644 stage 1, buildSrc/src/main/kotlin/BuildLexicons.kt): each
 // assets/dict/<lang>.txt, without its misspellings, becomes dict/<lang>.lex among the generated assets.
 // Build outputs only: the text stays the source, in git and in the APK.
-// A screenshot run that builds no app leaves them out: its tests read no word list (a keyboard that
-// loads one there reads the text, as the app does without the file).
-val lexiconsWanted = !screenshotRun ||
-    gradle.startParameter.taskNames.any { name -> listOf("assemble", "bundle", "install", "buildLexicons").any { it in name } }
+// Only a run of nothing but Roborazzi tasks leaves them out: its tests read no word list (a keyboard
+// that loads one there reads the text, as the app does without the file). Any other task named (an
+// abbreviation too) builds them.
+val lexiconsWanted = !screenshotRun || gradle.startParameter.taskNames.any { !it.startsWith("-") && "Roborazzi" !in it }
 val buildLexicons = tasks.register<BuildLexicons>("buildLexicons") {
     description = "Compiles the bundled word lists into the files the app maps into memory."
     wordLists.from(fileTree("src/main/assets/dict") { include("*.txt"); exclude("*.bigrams.txt") })
     misspellings.set(layout.projectDirectory.dir("src/main/assets/misspell"))
+}
+// And no app or bundle is ever packaged without them: a run that left them out fails here, before it
+// builds anything, if it would package one after all.
+// The tasks that make an APK or a bundle of a build type (packageDebug, bundlePlay, installRelease, ...),
+// not the class jars of the tests (bundleDebugClassesToCompileJar).
+val packagesApp by lazy {
+    val variant = android.buildTypes.names.joinToString("|") { it.replaceFirstChar(Char::uppercaseChar) }
+    Regex("assemble|bundle|(assemble|bundle|install|package)($variant)|(package|sign)($variant)Bundle")
+}
+gradle.taskGraph.whenReady {
+    if (lexiconsWanted) return@whenReady
+    val packaging = allTasks.filter { it.project == project && packagesApp.matches(it.name) }
+    if (packaging.isNotEmpty()) {
+        throw GradleException("${packaging.first().path} would package the app without the compiled word lists (#644)")
+    }
 }
 
 // Screenshot tests (#261, docs/screenshot-tests.md): the golden images live in src/test/screenshots,

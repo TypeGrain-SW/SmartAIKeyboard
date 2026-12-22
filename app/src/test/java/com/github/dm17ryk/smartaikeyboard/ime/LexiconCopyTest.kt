@@ -17,7 +17,8 @@ import org.junit.rules.TemporaryFolder
 /**
  * The copies of the compiled word lists that the app maps (#644, [LexiconCopies]): made once, checked
  * through a stream when made and after each update, made again when the APK brings another file or the
- * copy is cut off or damaged, and not made again at every load when a fresh copy does not work.
+ * copy is cut off or damaged, and not made again at every load when a fresh copy does not work: until
+ * the app changes when the file itself fails, until the keyboard starts again when the storage did.
  */
 class LexiconCopyTest {
 
@@ -128,6 +129,51 @@ class LexiconCopyTest {
         assertTrue(failure { copies().map("dict/ru.lex") { ByteArrayInputStream(first) } }.contains("before"))
         copies("2").map("dict/ru.lex") { ByteArrayInputStream(first) }
         assertTrue(File(dir, "ru.lex").isFile)
+    }
+
+    @Test
+    fun `a copy the storage could not make is tried again at the next keyboard start, not at every load`() {
+        var diskFull = true
+        var opened = 0
+        val asset = {
+            opened++
+            if (diskFull && opened > 1) throw IOException("No space left on device") // the header reads, the copy not
+            ByteArrayInputStream(first)
+        }
+        val keyboard = copies()
+        assertTrue(failure { keyboard.map("dict/en.lex", asset) }.contains("No space"))
+        assertEquals(emptySet<String>(), keyboard.readingText()) // no mark: nothing sticks
+        assertFalse(File(dir, "en.lex.failed").exists())
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // and no temporary file
+        val before = opened
+        // The next load of the same keyboard does not try again...
+        assertTrue(failure { keyboard.map("dict/en.lex", asset) }.contains("since the keyboard started"))
+        assertEquals(before, opened)
+        // ...the next keyboard does, and the copy is made.
+        diskFull = false
+        open(copies().map("dict/en.lex", asset))
+        assertArrayEquals(first, File(dir, "en.lex").readBytes())
+    }
+
+    @Test
+    fun `no copy is started when the disk cannot take it with room to spare`() {
+        var opened = 0
+        val full = LexiconCopies(dir, "1", usableSpace = { first.size.toLong() * 2 })
+        assertTrue(failure { full.map("dict/en.lex") { opened++; ByteArrayInputStream(first) } }.contains("no room"))
+        assertEquals(1, opened) // the header only
+        assertFalse(File(dir, "en.lex.failed").exists())
+        // A disk with room: the next keyboard copies it.
+        open(LexiconCopies(dir, "1", usableSpace = { Long.MAX_VALUE }).map("dict/en.lex") { ByteArrayInputStream(first) })
+    }
+
+    @Test
+    fun `the languages marked failed in this install read their text`() {
+        place("ru.lex", first)
+        copies().failed("ru")
+        copies().failed("he")
+        assertEquals(setOf("ru", "he"), copies().readingText())
+        // An update gives them another try.
+        assertEquals(emptySet<String>(), copies("2").readingText())
     }
 
     @Test
