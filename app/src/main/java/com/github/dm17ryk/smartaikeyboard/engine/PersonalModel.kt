@@ -23,7 +23,8 @@ data class Touch(val dx: Float, val dy: Float, val picked: Boolean = false)
  * - the short phrases they type often, offered whole in the suggestion strip (#140).
  *
  * Written by the typing session (main thread), read by [Corrector] on the suggestion thread, saved
- * as plain text lines. Counts are halved when a table grows too big, so old habits fade.
+ * as plain text lines. A table that grows past its cap has its counts halved, so old habits fade, and
+ * its lowest counts dropped down to 90% of the cap ([prune]).
  */
 class PersonalModel(val lang: String) {
     private val words = ConcurrentHashMap<String, Double>()
@@ -192,8 +193,8 @@ class PersonalModel(val lang: String) {
             boldness *= 1 - BOLDNESS_DRIFT
             words.merge(word, 1.0, Double::plus)
             if (previous != null && previous !in blocked) pairs.merge(pairKey(previous, word), 1.0, Double::plus)
-            if (words.size > MAX_WORDS) halve(words)
-            if (pairs.size > MAX_PAIRS) halve(pairs)
+            if (words.size > MAX_WORDS) prune(words, MAX_WORDS, word)
+            if (pairs.size > MAX_PAIRS) prune(pairs, MAX_PAIRS, previous?.let { pairKey(it, word) })
         }
     }
 
@@ -207,7 +208,7 @@ class PersonalModel(val lang: String) {
         if (blocked.hits(phrase)) return
         changing {
             phrases.merge(phrase, 1.0, Double::plus)
-            if (phrases.size > MAX_PHRASES) halve(phrases)
+            if (phrases.size > MAX_PHRASES) prune(phrases, MAX_PHRASES, phrase)
             phraseChanges.incrementAndGet()
         }
     }
@@ -227,7 +228,7 @@ class PersonalModel(val lang: String) {
             // The user fixes the word after all: keeping it over corrections was not meant.
             keptOverCorrection.remove(typed)
             adjustConfusions(typed, intended, 1.0)
-            if (fixes.size > MAX_FIXES) halveFixes()
+            if (fixes.size > MAX_FIXES) pruneFixes(pairKey(typed, intended))
         }
     }
 
@@ -249,12 +250,9 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    private fun halveFixes() {
-        fixes.forEach { (key, count) ->
-            val remaining = (count / 2).takeIf { it >= MIN_KEPT_COUNT }
-            if (remaining == null) fixes.remove(key) else fixes[key] = remaining
-            adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), (remaining ?: 0.0) - count)
-        }
+    /** [prune] for the fixes: the confusions they counted change with them, and [fixTargets] follows. */
+    private fun pruneFixes(learned: String) {
+        prune(fixes, MAX_FIXES, learned) { key, delta -> adjustConfusions(key.substringBefore('\t'), key.substringAfter('\t'), delta) }
         rebuildTargets()
     }
 
@@ -292,7 +290,7 @@ class PersonalModel(val lang: String) {
         if (typed in blocked) return keptOverCorrectionCount(typed)
         changing {
             keptOverCorrection.merge(typed, 1.0, Double::plus)
-            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) halve(keptOverCorrection)
+            if (keptOverCorrection.size > MAX_KEPT_OVER_CORRECTION) prune(keptOverCorrection, MAX_KEPT_OVER_CORRECTION, typed)
         }
         return keptOverCorrectionCount(typed)
     }
@@ -347,9 +345,30 @@ class PersonalModel(val lang: String) {
         }
     }
 
-    private fun halve(map: ConcurrentHashMap<String, Double>) {
-        map.replaceAll { _, c -> c / 2 }
-        map.values.removeIf { it < MIN_KEPT_COUNT }
+    /**
+     * Brings [map], just grown past its [cap], back to [KEPT_SHARE] of it (#733). Every count is halved
+     * once, so old habits still fade; then the lowest counts go until that many are left. Between equal
+     * counts the key first in string order goes first, so what is left never depends on the map's order.
+     * [learned], the key just learned, always stays. [changed] hears each change of a key's count: minus
+     * its whole count when it goes. Halving alone, as before, dropped nothing when every count was 1 or
+     * more, and then the next new key halved the table again, down to nothing.
+     */
+    private fun prune(
+        map: ConcurrentHashMap<String, Double>,
+        cap: Int,
+        learned: String?,
+        changed: ((key: String, delta: Double) -> Unit)? = null,
+    ) {
+        for ((key, count) in map) {
+            map[key] = count / 2
+            changed?.invoke(key, -count / 2)
+        }
+        val excess = map.size - (cap * KEPT_SHARE).toInt()
+        if (excess <= 0) return
+        for (key in lowest(map, excess, learned)) {
+            val count = map.remove(key) ?: continue
+            changed?.invoke(key, -count)
+        }
     }
 
     companion object {
@@ -386,7 +405,8 @@ class PersonalModel(val lang: String) {
         private const val MAX_FIXES = 5_000
         private const val MAX_KEPT_OVER_CORRECTION = 5_000
         private const val MAX_PHRASES = 2_000
-        private const val MIN_KEPT_COUNT = 0.5
+        /** The share of its cap a table is brought back to once it grew past it ([prune]). */
+        private const val KEPT_SHARE = 0.9
 
         /** A phrase typed as a whole in this many messages is offered (#140), as a word typed this often is learned. */
         const val PHRASE_LEARN_COUNT = 3.0
@@ -408,6 +428,28 @@ class PersonalModel(val lang: String) {
         }
 
         private fun pairKey(a: String, b: String) = "$a\t$b"
+
+        /**
+         * The [n] keys of [map] with the lowest counts, [kept] never among them; between equal counts
+         * the first in string order. Only the keys at the last count taken are sorted, so a table of
+         * mostly different counts costs little more than sorting its counts.
+         */
+        internal fun lowest(map: Map<String, Double>, n: Int, kept: String?): List<String> {
+            val counts = DoubleArray(map.size)
+            var size = 0
+            for ((key, count) in map) if (key != kept) counts[size++] = count
+            if (n >= size) return map.keys.filter { it != kept }
+            val sorted = counts.copyOf(size).apply { sort() }
+            val limit = sorted[n - 1]
+            val below = ArrayList<String>(n)
+            val ties = ArrayList<String>()
+            for ((key, count) in map) {
+                if (key == kept) continue
+                if (count < limit) below += key else if (count == limit) ties += key
+            }
+            ties.sort()
+            return below + ties.take(n - below.size)
+        }
 
         /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
         private fun isLetterSwap(typed: String, intended: String) = typed.length == 1 && intended.length == 1
