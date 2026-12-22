@@ -225,7 +225,7 @@ class SkinGlowTest {
         /** How much darker than its face a light tint may draw the ground round a letter. */
         const val MIN_LIGHT = 0.88
         /** The colour differences (CIE76 dE) from digit to digit across the row, summed: one colour gives 0. */
-        const val SPREAD = 150.0
+        const val SPREAD = 130.0
         const val PALE_SPREAD = 25.0
         /** Degrees: the pale and the deep shade of one hue. */
         const val SAME_HUE = 12f

@@ -173,7 +173,7 @@ object SkinKeyOptions {
     private const val DARKEST = 8
     private const val SPECTRUM_SATURATION = 0.95f
     /** Over 4.5:1, for the gloss, film and light a skin lays on a face; the first while the letter keeps its hue. */
-    private const val ROOMY_CONTRAST = 6.2
+    private const val ROOMY_CONTRAST = 6.4
     private const val SPECTRUM_CONTRAST = 5.2
     private const val PALEST_HUE = 88
     private const val DEEPEST_HUE = 14
@@ -184,8 +184,8 @@ object SkinKeyOptions {
     private const val SPECTRUM_GLOW_ALPHA = 0xE6
     private const val BRIGHT_GLOW = 60
     private const val DEEP_GLOW = 30
-    /** The share of a glow's strength that lies right beside a letter's strokes, a little over what the keys draw (0.3). */
-    private const val GLOW_COVER = 0.4f
+    /** The share of a glow's strength that lies right beside a letter's strokes, over what the keys draw (0.3, more round a typewriter's outline). */
+    private const val GLOW_COVER = 0.46f
 
     /** How far (CIE76 dE) a [tint] stands out from its face, and how much darker than it it may be. */
     private const val TINT_DE = 40.0
