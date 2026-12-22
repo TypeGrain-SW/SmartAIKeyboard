@@ -75,9 +75,12 @@ people and places, so most first names, surnames, places and brands never reach 
   LEXICON_MIN_LENGTH letters long, or one letter shorter and written with a capital in Tatoeba at least
   MIN_CAPITAL_SHORT times ("рон", "рик"); a word with a hyphen never is one (the keyboard splits words
   there). LEXICON_DENY lists those checked by hand that are ordinary words all the same ("эмм", "hun").
-  For Russian, never an adjective ("чикагский" is written in lower case), and never a place,
+  For Russian, never an adjective ("чикагский" is written in lower case), never a place,
   organisation or trade mark whose other forms Tatoeba writes in lower case more often than that
-  (OpenCorpora tags a few ordinary nouns as places: "минивэн").
+  (OpenCorpora tags a few ordinary nouns as places: "минивэн"), and never a surname alone that
+  Tatoeba never writes with a capital in any form (OpenCorpora reads "вагине" as the surname Вагин).
+  A word the Hunspell ru_RU dictionary has in lower case ("калиф", "кассандра") is only offered:
+  ru_RU is a filter only, none of its words are added.
   NAMES_OVER_RARE_WORDS lists frequent first names whose only other reading is a rare word: OpenCorpora
   also reads "юля", "катя" as gerunds of "юлить", "катить".
   - AMBIGUOUS_NAMES lists, by hand, first names that are also ordinary words ("роза", a rose; "bill"):
@@ -97,9 +100,9 @@ people and places, so most first names, surnames, places and brands never reach 
     роман", "подарил", "просил") are not cues.
 
 Usage with the second source: python tools/make_proper_nouns.py <lang> <sentences> <dict> <out> [<hunspell>]
-  where <hunspell> is the path of en_US without its extension (en_US.dic and en_US.aff, from
-  https://github.com/LibreOffice/dictionaries/tree/master/en); Russian needs pymorphy3 and
-  pymorphy3-dicts-ru installed (tools/dict_paradigms/requirements.txt). English needs spylls.
+  where <hunspell> is the path of en_US or ru_RU without its extension (en_US.dic and en_US.aff,
+  ru_RU.dic and ru_RU.aff, from https://github.com/LibreOffice/dictionaries); Russian needs pymorphy3
+  and pymorphy3-dicts-ru installed (tools/dict_paradigms/requirements.txt); both need spylls.
 """
 import bz2
 import os
@@ -451,12 +454,13 @@ def offer_only(lang, key, rank, capital, lower):
     return any(rule.get(lang) is not None and rule[lang].search(key) for rule in (ADJECTIVE_STEMS, ADJECTIVE_ENDING))
 
 
-def lexicon_names(lang, rank, hunspell, family=None, places=None):
+def lexicon_names(lang, rank, hunspell, family=None, places=None, surnames=None):
     """
     {word (lower case): written form} of the words the second source has only as names (see the
     docstring). For Russian, [family] (a dict, when given) gets each word's forms that are names alone,
-    and [places] (a set) the words none of whose readings is a person's name: OpenCorpora tags a few
-    ordinary nouns as places ("минивэн"), which the sentences never write with a capital.
+    [places] (a set) the words none of whose readings is a person's name (OpenCorpora tags a few
+    ordinary nouns as places: "минивэн"), and [surnames] those whose every reading is a surname (many
+    surnames share forms with ordinary nouns OpenCorpora lacks: "Вагине").
     """
     if lang == 'ru':
         import pymorphy3
@@ -472,6 +476,8 @@ def lexicon_names(lang, rank, hunspell, family=None, places=None):
                     family[w] = {f.word for p in readings for f in p.lexeme}
                 if places is not None and not any(PERSON_TAGS & set(p.tag.grammemes) for p in readings):
                     places.add(w)
+                if surnames is not None and all('Surn' in p.tag.grammemes for p in readings):
+                    surnames.add(w)
         if family is not None:
             # Only the forms that are names alone: "петь" (of "Петя") and "сани" (of "Саня") are other words.
             only_names = {}
@@ -566,8 +572,13 @@ def main(lang, sentences, dictionary, out, hunspell=None):
     entries.update({o.lower(): (o, '?') for o in offers})
     counted = len(entries)
     deny = LEXICON_DENY.get(lang, set()) | DENY.get(lang, set())
-    family, places = {}, set()
-    for key, form in sorted(lexicon_names(lang, rank, hunspell, family, places).items()):
+    family, places, surnames = {}, set(), set()
+    # Russian: a spelling dictionary that has the word in lower case knows an ordinary word ("калиф").
+    spelling = None
+    if lang == 'ru' and hunspell:
+        from spylls.hunspell import Dictionary
+        spelling = Dictionary.from_files(hunspell)
+    for key, form in sorted(lexicon_names(lang, rank, hunspell, family, places, surnames).items()):
         caps, low = capital[key], lower[key]
         short = len(key) == LEXICON_MIN_LENGTH - 1 and caps >= MIN_CAPITAL_SHORT
         if key in entries or key in deny or '-' in key or (len(key) < LEXICON_MIN_LENGTH and not short):
@@ -580,10 +591,17 @@ def main(lang, sentences, dictionary, out, hunspell=None):
         family_caps, family_low = sum(capital[f] for f in forms_of), sum(lower[f] for f in forms_of)
         if key in places and family_low > LEXICON_LOWER_SHARE * (family_caps + family_low):
             continue
-        entries[key] = (forms[key].most_common(1)[0][0] if caps else form, '')
+        # A surname alone needs a capital in the sentences, in some form: "вагине" is a form of the
+        # surname Вагин for OpenCorpora, which lacks the ordinary noun.
+        if key in surnames and not family_caps:
+            continue
+        mark = '?' if spelling is not None and spelling.lookup(key) else ''
+        if mark and rank[key] < OFFER_MIN_RANK:
+            continue  # never offered for one of the most frequent words
+        entries[key] = (forms[key].most_common(1)[0][0] if caps else form, mark)
     for name in sorted(NAMES_OVER_RARE_WORDS.get(lang, ())):
         if name.lower() in rank:
-            entries.setdefault(name.lower(), (name, ''))
+            entries[name.lower()] = (name, '')  # checked by hand: a name, whatever the dictionaries say
     from_lexicon = len(entries) - counted
     for form, mark in sorted(ambiguous_names(lang).items()):
         key = form.lower()

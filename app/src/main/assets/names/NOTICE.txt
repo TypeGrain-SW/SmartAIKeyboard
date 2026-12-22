@@ -47,7 +47,9 @@ More names (#643): words that a dictionary marks as names only, when the Tatoeba
 readings OpenCorpora (https://opencorpora.org/, CC BY-SA 3.0, read with pymorphy3) tags as a first
 name, surname, patronymic, place, organisation or trade mark; for en.txt, words the Hunspell en_US
 dictionary (SCOWL, http://wordlist.aspell.net/, Copyright 2000-2018 by Kevin Atkinson, SCOWL license)
-has only with a capital letter. Added by hand: well-known brands with their written form, first
+has only with a capital letter. For ru.txt, a word the Hunspell ru_RU dictionary (Copyright (c)
+1997-2008, Alexander I. Lebedev) has in lower case is only offered: that dictionary is used as a check,
+and none of its words are in the list. Added by hand: well-known brands with their written form, first
 names that are also ordinary words (" ?f", " ?m", " ?d", " ?o", " ?p"; " !" for very frequent words), and
 "@name-after" lines, the words after which such a name is the person. ru.txt, with OpenCorpora's
 data, is shared under CC BY-SA 4.0 (a later version of OpenCorpora's license).
