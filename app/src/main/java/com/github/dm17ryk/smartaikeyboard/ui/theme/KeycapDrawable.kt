@@ -119,6 +119,10 @@ class KeycapDrawable(
      * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
      * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
      */
+    /** The label's box last reported ([setLegendInk]), a copy; null when the face does not follow the label. */
+    @VisibleForTesting
+    internal fun legendInk(): RectF? = skinCap?.legendInk?.let { RectF(it) }
+
     fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
         val ink = skinCap?.legendInk ?: return
         if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return

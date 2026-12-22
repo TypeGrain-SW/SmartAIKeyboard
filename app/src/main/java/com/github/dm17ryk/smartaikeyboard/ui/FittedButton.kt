@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.InsetDrawable
 import android.util.TypedValue
 import android.widget.Button
 import androidx.annotation.VisibleForTesting
@@ -75,15 +76,32 @@ internal open class FittedButton(context: Context) : Button(context) {
      * the legend ([KeycapDrawable.followsLegend]) reaches a large keyboard's wider label too.
      */
     private fun reportInk() {
-        val cap = background as? KeycapDrawable ?: return
         val line = layout
-        if (!cap.followsLegend || line == null || width == 0 || height == 0) return
+        if (line == null || width == 0 || height == 0) return
+        val capBox = Rect()
+        val cap = capUnderLabel(capBox) ?: return
+        if (!cap.followsLegend) return
         val shown = text.toString()
         if (shown.isEmpty()) { cap.setLegendInk(0f, 0f, 0f, 0f); return }
         val r = Rect().also { paint.getTextBounds(shown, 0, shown.length, it) }
-        val x = compoundPaddingLeft + line.getLineLeft(0) - width / 2f
-        val y = baseline + onFace - height / 2f - cap.restingFaceOffset(width, height)
+        val x = compoundPaddingLeft + line.getLineLeft(0) - capBox.exactCenterX()
+        val y = baseline + onFace - capBox.exactCenterY() - cap.restingFaceOffset(capBox.width(), capBox.height())
         cap.setLegendInk(x + r.left, y + r.top, x + r.right, y + r.bottom)
+    }
+
+    /**
+     * The keycap behind the label and, in [box], where it is in this view: the background itself, or the keycap
+     * inside an [InsetDrawable] (the panels' ABC key, [AbcButton]), inside its insets. Null without a keycap.
+     */
+    private fun capUnderLabel(box: Rect): KeycapDrawable? {
+        box.set(0, 0, width, height)
+        val back = background
+        if (back is KeycapDrawable) return back
+        val cap = (back as? InsetDrawable)?.drawable as? KeycapDrawable ?: return null
+        // The view gives its background these bounds when it draws it; the keycap inside takes them less the insets.
+        back.setBounds(box)
+        box.set(cap.bounds)
+        return cap
     }
 
     /** The label, on the face's middle ([onFace]) and sunk with it ([labelTravel]); the keycap behind it is drawn before. */
