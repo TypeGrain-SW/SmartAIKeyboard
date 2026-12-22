@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.sound.AudioDecoder
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
 import com.github.dm17ryk.smartaikeyboard.sound.MediaDecoder
+import com.github.dm17ryk.smartaikeyboard.sound.NoSoundTrackException
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
 import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
@@ -124,17 +125,23 @@ internal object MySounds {
         tell()
     }
 
-    /** Reads the sound file at [uri] with [decoder], then cleans and cuts it. */
+    /** Reads the sound of the sound or video file at [uri] with [decoder], then cleans and cuts it. */
     fun importFile(ctx: Context, uri: Uri, decoder: AudioDecoder = MediaDecoder) {
         if (recording || working) return
         val app = ctx.applicationContext
         start()
         worker.execute {
-            val pcm = decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            var failed = R.string.my_sounds_file_failed
+            val pcm = try {
+                decoder.decode(app, uri, RecordingCleanup.MAX_SECONDS)
+            } catch (e: NoSoundTrackException) {
+                failed = R.string.my_sounds_no_track
+                null
+            }
             if (pcm == null) {
                 main.post {
                     working = false
-                    say(R.string.my_sounds_file_failed)
+                    say(failed)
                     tell()
                 }
             } else {
