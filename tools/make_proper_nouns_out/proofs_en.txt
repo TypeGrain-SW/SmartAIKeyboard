@@ -1,0 +1,199 @@
+# Names put in by themselves that are words of dict/en.txt and spellings of the Wikidata
+# snapshot, and their proof (#678). Written by tools/make_proper_nouns.py; read by ProperNounsTest.
+Abbott	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Adidas	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Aeroflot	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Airbnb	hand list BRANDS
+Alcoa	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Amgen	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Asahi	counts: 10 with a capital, 0 in lower case
+Audi	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Avon	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Bacardi	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Baikal	counts: 5 with a capital, 0 in lower case
+Barclays	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Bayer	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Bechtel	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Bentley	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Blackstone	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Boeing	counts: 12 with a capital, 0 in lower case
+Bosch	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Bose	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Budweiser	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Bugatti	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Buick	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Burberry	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Cadillac	counts: 7 with a capital, 0 in lower case
+Casio	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Cessna	counts: 5 with a capital, 0 in lower case
+Chanel	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Cheetos	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Chevrolet	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Chiquita	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Cisco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Citibank	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Citigroup	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Colgate	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Compaq	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Costco	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Daimler	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Dec	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Dexter	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Dior	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Dolby	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Doubleday	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Douglas	counts: 11 with a capital, 0 in lower case
+Dropbox	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Dupont	counts: 7 with a capital, 0 in lower case
+Duracell	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Durex	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Dyson	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+eBay	counts: 22 with a capital, 0 in lower case
+Eliza	counts: 8 with a capital, 0 in lower case
+Emirates	counts: 28 with a capital, 0 in lower case
+Enron	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Epson	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+European	counts: 642 with a capital, 0 in lower case
+Evian	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Facebook	counts: 685 with a capital, 0 in lower case
+FaceTime	hand list BRANDS
+FedEx	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Ferrari	counts: 20 with a capital, 0 in lower case
+Firebase	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Firefox	counts: 13 with a capital, 0 in lower case
+Fitch	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Forbes	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Freon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Fujitsu	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Gallup	counts: 6 with a capital, 0 in lower case
+Gatorade	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Germania	counts: 6 with a capital, 0 in lower case
+Gibson	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Gillette	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Goodyear	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Grumman	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Gucci	counts: 6 with a capital, 0 in lower case
+Guinness	counts: 15 with a capital, 0 in lower case
+Halliburton	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hasbro	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Heineken	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hennessy	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Hershey	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hitachi	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Holden	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Honda	counts: 12 with a capital, 0 in lower case
+Honeywell	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Hormel	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Iberia	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Ikea	counts: 6 with a capital, 0 in lower case
+iPhone	counts: 96 with a capital, 0 in lower case
+Isuzu	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+iTunes	hand list BRANDS
+Jackson	counts: 953 with a capital, 0 in lower case
+Kahlua	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Kawasaki	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Kellogg	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Kroger	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Lamborghini	counts: 6 with a capital, 0 in lower case
+Learjet	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Lego	counts: 15 with a capital, 0 in lower case
+Leonardo	counts: 20 with a capital, 0 in lower case
+Lexus	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Libra	counts: 12 with a capital, 0 in lower case
+Lincoln	counts: 66 with a capital, 0 in lower case
+LinkedIn	hand list BRANDS
+Linux	counts: 39 with a capital, 1 in lower case
+Lufthansa	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Macintosh	counts: 5 with a capital, 0 in lower case
+Mars	counts: 595 with a capital, 1 in lower case
+Maserati	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+MasterCard	counts: 5 with a capital, 0 in lower case
+Matlab	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Mazda	counts: 7 with a capital, 0 in lower case
+Merrill	counts: 5 with a capital, 0 in lower case
+Michelin	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Microsoft	counts: 36 with a capital, 0 in lower case
+Midori	counts: 7 with a capital, 0 in lower case
+Milo	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Mitsubishi	counts: 5 with a capital, 0 in lower case
+Monsanto	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Motorola	en_US: only with a capital, counts: 3 with a capital, 0 in lower case
+Myspace	counts: 10 with a capital, 0 in lower case
+Nabisco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Napster	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Nescafe	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Netflix	counts: 47 with a capital, 0 in lower case
+Netscape	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Nike	counts: 8 with a capital, 0 in lower case
+Nikon	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Nintendo	counts: 19 with a capital, 0 in lower case
+Nissan	counts: 6 with a capital, 0 in lower case
+Nivea	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Nokia	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Northrop	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Norwegian	counts: 118 with a capital, 1 in lower case
+Nutella	counts: 6 with a capital, 0 in lower case
+Oldsmobile	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Olivetti	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Olympus	counts: 7 with a capital, 0 in lower case
+Opel	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Otis	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Packard	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Panasonic	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Pandora	counts: 9 with a capital, 0 in lower case
+PayPal	counts: 9 with a capital, 0 in lower case
+Pentium	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Pfizer	counts: 8 with a capital, 0 in lower case
+Philips	counts: 5 with a capital, 0 in lower case
+Piaget	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Plymouth	counts: 7 with a capital, 0 in lower case
+Polaris	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Porsche	counts: 33 with a capital, 0 in lower case
+Prada	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Pyrex	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Qantas	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Rafael	counts: 11 with a capital, 0 in lower case
+Reddit	hand list BRANDS
+Reebok	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Renault	counts: 5 with a capital, 0 in lower case
+Reuters	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Revlon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Rickenbacker	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Rolex	counts: 9 with a capital, 0 in lower case
+Russ	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Saturn	counts: 92 with a capital, 0 in lower case
+Schwarzkopf	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Schweppes	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Seiko	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Sheraton	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Smirnoff	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Snapchat	counts: 95 with a capital, 0 in lower case
+Sony	counts: 7 with a capital, 0 in lower case
+SpaceX	counts: 11 with a capital, 0 in lower case
+Spotify	counts: 9 with a capital, 0 in lower case
+Steadicam	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Steinway	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Studebaker	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Subaru	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Svetlana	counts: 6 with a capital, 0 in lower case
+Swiss	counts: 125 with a capital, 1 in lower case
+Swissair	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Talbot	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Ted	counts: 13 with a capital, 0 in lower case
+Texaco	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Toshiba	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Toyota	counts: 36 with a capital, 0 in lower case
+Trevor	counts: 5 with a capital, 0 in lower case
+Tupperware	en_US: only with a capital, counts: 2 with a capital, 0 in lower case
+Ubuntu	en_US: only with a capital, counts: 4 with a capital, 0 in lower case
+Valentino	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Verizon	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Viacom	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+Vinci	counts: 23 with a capital, 0 in lower case
+Vivaldi	counts: 7 with a capital, 0 in lower case
+Volkswagen	counts: 9 with a capital, 0 in lower case
+Volvo	counts: 21 with a capital, 0 in lower case
+Walgreens	en_US: only with a capital, counts: 0 with a capital, 0 in lower case
+WeChat	hand list BRANDS
+Wiley	en_US: only with a capital, counts: 1 with a capital, 0 in lower case
+Yamaha	counts: 6 with a capital, 0 in lower case
