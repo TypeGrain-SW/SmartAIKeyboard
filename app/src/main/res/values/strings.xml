@@ -703,6 +703,8 @@
     <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
     <string name="clip_picture_copy">Copy picture</string>
     <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
+    <!-- #698: a language's dictionary could not be read (its file in the app is damaged); typing goes on without corrections. %1$s: the language's name -->
+    <string name="corrections_unavailable">%1$s: no corrections or suggestions. The dictionary could not be read. Updating or reinstalling Typegrain fixes it.</string>
 
     <!-- Key sounds (#20) on Sound & vibration: Follow the skin or any pack (#529). values-ru and values-iw have them too -->
     <string name="sound_heading">Sound</string>
@@ -799,7 +801,7 @@
     <string name="my_sounds_delete_confirm">Delete \"%1$s\"? Its sounds are removed from this phone.</string>
     <string name="my_sounds_name">Name</string>
     <string name="my_sounds_make">Make new sounds</string>
-    <string name="my_sounds_how">Record 4 to 10 short sounds with a pause between them for the letters, then one sound each for Space, Enter and Delete. The recording is cleaned, cut at the pauses and handed out in that order. Or pick a sound file (m4a, mp3, ogg, wav).</string>
+    <string name="my_sounds_how">Record 4 to 10 short sounds with a pause between them for the letters, then one sound each for Space, Enter and Delete. The recording is cleaned, cut at the pauses and handed out in that order. Or pick a sound file (m4a, mp3, ogg, wav) or a video (mp4, webm): its sound is used.</string>
     <string name="my_sounds_length">Length of each sound</string>
     <string name="my_sounds_length_short">0.3 s</string>
     <string name="my_sounds_length_medium">0.6 s</string>
@@ -807,13 +809,14 @@
     <string name="my_sounds_length_whole">Whole</string>
     <string name="my_sounds_record">Record</string>
     <string name="my_sounds_stop">Stop</string>
-    <string name="my_sounds_pick_file">Pick a sound file</string>
+    <string name="my_sounds_pick_file">Pick sound or video</string>
     <string name="my_sounds_recording">Recording: %1$d s of %2$d. Tap Stop when you are done.</string>
     <string name="my_sounds_working">Cleaning and cutting the sounds…</string>
-    <string name="my_sounds_privacy">The microphone is used only here, while you record, and never by the keyboard. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups.</string>
-    <string name="my_sounds_no_mic">The microphone is not allowed, so nothing was recorded. You can pick a sound file instead.</string>
+    <string name="my_sounds_privacy">The microphone is used only here, while you record, and never by the keyboard. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups. From a video only the sound is read, never the picture.</string>
+    <string name="my_sounds_no_mic">The microphone is not allowed, so nothing was recorded. You can pick a sound or video file instead.</string>
     <string name="my_sounds_mic_failed">The microphone could not be started.</string>
-    <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file.</string>
+    <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file, or an mp4 or webm video.</string>
+    <string name="my_sounds_no_track">There is no sound in this file. Pick another one.</string>
     <string name="my_sounds_new">New sounds</string>
     <plurals name="my_sounds_found">
         <item quantity="one">%d sound found. Choose the keys it plays on.</item>

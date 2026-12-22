@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.random.Random
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -157,6 +158,41 @@ class CorrectorFootprintTest {
             if (sink == 42.0) text.append(" ")
         }
         File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("pairs.txt").writeText(text.toString())
+        println(text)
+    }
+
+    /**
+     * The whole corrector when its compiled file is mapped, and when it is read into the heap instead
+     * (#698: no copy can be mapped, and the APK has no text): CorrectorRepository's CORRECTOR_MB and
+     * CORRECTOR_IN_HEAP_MB. Run with `FOOTPRINT=inheap`; written to app/build/footprint/inheap.txt.
+     */
+    @Test
+    fun `heap of the corrector with its file mapped and read into the heap (opt in)`() {
+        assumeTrue("set FOOTPRINT=inheap to measure", System.getenv("FOOTPRINT") == "inheap")
+        val text = StringBuilder("# The whole corrector, its compiled file mapped or read into the heap (JVM unit-test run)\n")
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val file = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf<Pair<String, () -> Lexicon>>(
+                "mapped" to { LexiconFile.open(LexiconFile.map(file), misspellings.words) },
+                "read into the heap" to { LexiconFile.open(file.inputStream().buffered(1 shl 16).use { LexiconFile.read(it) }, misspellings.words) },
+            )
+            text.append("\n## $lang (file ${mb(file.length())} MB)\n")
+            for ((how, load) in kinds) {
+                val heaps = (1..HEAP_ROUNDS).map {
+                    val g0 = usedAfterGc()
+                    val lexicon = load()
+                    val corrector = corrector(lang, lexicon, BigramModel.compiled(lexicon)!!)
+                    val g1 = usedAfterGc()
+                    check(corrector.inDictionary(lexicon.word(0)))
+                    g1 - g0
+                }.sorted()
+                val loads = (1..LOAD_ROUNDS).map { nanos { load() } }.drop(1).sorted()
+                text.append("- $how: whole corrector ${mb(heaps[heaps.size / 2])} MB (median of $HEAP_ROUNDS); " +
+                    "word list load %.2f ms (median of ${LOAD_ROUNDS - 1} warm)\n".format(loads[loads.size / 2] / 1e6))
+            }
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("inheap.txt").writeText(text.toString())
         println(text)
     }
 
@@ -346,19 +382,29 @@ class CorrectorFootprintTest {
         const val AB_CORRECT_CASES = 300
         private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
 
-        /** Used heap after a few full collections, in bytes (the #644 spike's method). */
+        /**
+         * Used heap once the garbage is collected, in bytes: full collections until two readings in a row
+         * agree within [SETTLED_BYTES], at most [GC_MAX_ROUNDS] (#722). Garbage that other test classes in
+         * this JVM left behind can take more than one collection to go (objects to finalize, a thread
+         * still letting go of its work); read before it went, it made a heap grown by a corrector look
+         * smaller than before.
+         */
         fun usedAfterGc(): Long {
             val rt = Runtime.getRuntime()
-            var last = Long.MAX_VALUE
-            repeat(6) {
+            var last = -1L
+            repeat(GC_MAX_ROUNDS) {
                 System.gc()
-                Thread.sleep(60)
+                Thread.sleep(GC_PAUSE_MS)
                 val used = rt.totalMemory() - rt.freeMemory()
-                if (used >= last && it >= 2) return used
-                last = minOf(last, used)
+                if (last >= 0 && abs(used - last) <= SETTLED_BYTES) return used
+                last = used
             }
             return last
         }
+
+        private const val GC_MAX_ROUNDS = 12
+        private const val GC_PAUSE_MS = 100L
+        private const val SETTLED_BYTES = 256L * 1024
 
         /** [n] typos (no space typos) of the held-out sentences' words that the dictionary has. */
         fun evalCases(lang: String, n: Int, seed: Int): List<Case> {

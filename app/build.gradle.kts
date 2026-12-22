@@ -348,7 +348,8 @@ val collectChangeNotes by tasks.registering(CollectChangeNotes::class) {
 
 // The word lists compiled for mapping (#644 stage 1, buildSrc/src/main/kotlin/BuildLexicons.kt): each
 // assets/dict/<lang>.txt, without its misspellings, becomes dict/<lang>.lex among the generated assets.
-// Build outputs only: the text stays the source, in git and in the APK.
+// Build outputs only: the text stays the source, in git. The APK carries the compiled files only
+// (#698, DropWordListText below); the app never reads a bundled language's text.
 // Only a run of nothing but Roborazzi tasks leaves them out: its tests read no word list (a keyboard
 // that loads one there reads the text, as the app does without the file). Any other task named (an
 // abbreviation too) builds them.
@@ -438,7 +439,15 @@ androidComponents {
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(collectChangeNotes, CollectChangeNotes::output)
-        if (lexiconsWanted) variant.sources.assets?.addGeneratedSourceDirectory(buildLexicons, BuildLexicons::output)
+        if (lexiconsWanted) {
+            variant.sources.assets?.addGeneratedSourceDirectory(buildLexicons, BuildLexicons::output)
+            // The word lists' text stays out of what is packaged (#698): the compiled files replace it.
+            // Only with the compiled files: a run without them keeps the text it would read.
+            val dropText = tasks.register<DropWordListText>("drop${variant.name.replaceFirstChar(Char::uppercaseChar)}WordListText")
+            variant.artifacts.use(dropText)
+                .wiredWithDirectories(DropWordListText::input, DropWordListText::output)
+                .toTransform(com.android.build.api.artifact.SingleArtifact.ASSETS)
+        }
     }
 }
 

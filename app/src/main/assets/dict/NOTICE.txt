@@ -1,15 +1,15 @@
 Credits (the app's Open source page shows these blocks; every file here must be in one):
 
 Name: Word lists
-Files: en.txt ru.txt he.txt
+Files: en.lex ru.lex he.lex
 By: Hermit Dave (FrequencyWords), from the OpenSubtitles 2018 corpus
 License: CC BY-SA 4.0
 License link: https://creativecommons.org/licenses/by-sa/4.0/
 Link: https://github.com/hermitdave/FrequencyWords
-Note: Filtered and cleaned for the keyboard. The changed lists are shared under the same license. The app reads them compiled, with the word pairs, into en.lex, ru.lex and he.lex.
+Note: Filtered and cleaned for the keyboard. The changed lists (en.txt, ru.txt, he.txt in the source) are shared under the same license, and so are the files the app ships, en.lex, ru.lex and he.lex, into which they are compiled with the word pairs.
 
 Name: Russian word forms
-Files: ru.txt
+Files: ru.lex
 By: OpenCorpora contributors, read with pymorphy3
 License: CC BY-SA 3.0
 License link: https://creativecommons.org/licenses/by-sa/3.0/
@@ -17,12 +17,12 @@ Link: https://opencorpora.org/
 Note: Forms of the list's words that the list lacked, generated from the OpenCorpora dictionary (tools/dict_paradigms). They are shared with the list under CC BY-SA 4.0 (a later version of the license).
 
 Name: Word pairs
-Files: en.bigrams.txt ru.bigrams.txt he.bigrams.txt
+Files: en.lex ru.lex he.lex
 By: Tatoeba contributors
 License: CC BY 2.0 FR
 License link: https://creativecommons.org/licenses/by/2.0/fr/
 Link: https://tatoeba.org/
-Note: Counted from the Tatoeba sentences. The app reads them compiled, with the word lists, into en.lex, ru.lex and he.lex.
+Note: Counted from the Tatoeba sentences (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt in the source), and compiled with the word lists into en.lex, ru.lex and he.lex.
 
 Name: Brand names
 Files: en.txt ru.txt
@@ -79,9 +79,10 @@ sentence start. Only pairs whose words are both in the dictionary above and that
 at least twice are kept. Every 50th sentence (by id) was held out for evaluation and
 not counted. Format: one "previous next<TAB>count" line per pair (the two words separated by a space).
 
-Compiled files (en.lex, ru.lex, he.lex; #644, #687)
+Compiled files (en.lex, ru.lex, he.lex; #644, #687, #698)
 
 The build compiles each word list, without its common misspellings, and its word pair counts
-into one file per language, <lang>.lex, which the app reads instead of the text. The compiled
+into one file per language, <lang>.lex, which the app reads instead of the text. The app ships
+only the compiled files; the text lists above are kept with its source code. The compiled
 files hold the same words, counts and pairs as the lists above, under the same licenses:
 CC BY-SA 4.0 for the words and CC BY 2.0 FR for the word pairs.
