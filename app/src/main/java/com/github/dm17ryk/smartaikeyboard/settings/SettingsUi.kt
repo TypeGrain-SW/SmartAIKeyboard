@@ -96,15 +96,28 @@ internal fun Context.switch(label: String, checked: Boolean, onChange: (Boolean)
 }
 
 /** A captioned slider over [range]; [step] must divide the range, and [value] be on a step. */
-internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, step: Int = 1, onChange: (Int) -> Unit): View {
+internal fun Context.slider(label: String, range: IntRange, value: Int, unit: String, step: Int = 1, onChange: (Int) -> Unit): View =
+    slider(label, range, value, { "$it$unit" }, step, onChange)
+
+/** A [label]led slider whose value is written by [shown], as a time kept in ms and shown in seconds (#682). */
+internal fun Context.slider(
+    label: String,
+    range: IntRange,
+    value: Int,
+    shown: (Int) -> String,
+    step: Int = 1,
+    onChange: (Int) -> Unit,
+): View {
     val caption = TextView(this)
-    fun show(v: Int) { caption.text = "$label: $v$unit" }
+    fun show(v: Int) { caption.text = "$label: ${shown(v)}" }
     show(value)
     val slider = Slider(this).apply {
         valueFrom = range.first.toFloat()
         valueTo = range.last.toFloat()
         stepSize = step.toFloat()
         this.value = value.toFloat()
+        // The bubble while dragging, and what TalkBack reads: as the caption has it.
+        setLabelFormatter { shown(it.toInt()) }
         addOnChangeListener { _, v, fromUser -> show(v.toInt()); if (fromUser) onChange(v.toInt()) }
     }
     return column {

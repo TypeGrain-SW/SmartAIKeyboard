@@ -63,6 +63,15 @@ class LongPressTimeTest {
     }
 
     @Test
+    fun `the lens's hold time does not change it (#682)`() {
+        for (ms in listOf(KeyboardStyle.LENS_HOLD_RANGE.first, KeyboardStyle.LENS_HOLD_RANGE.last)) {
+            keyboard.style = keyboard.style.copy(lensHoldMs = ms)
+            assertEquals("a", hold("a", 299))
+            assertEquals("@", hold("a", 300))
+        }
+    }
+
+    @Test
     fun `a longer time keeps a slow press a tap until it is reached`() {
         keyboard.style = keyboard.style.copy(longPressMs = 600)
         assertEquals("a", hold("a", 300))
