@@ -1,13 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.sound
 
 import android.content.Context
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.net.Uri
 import java.io.IOException
-import java.nio.ByteOrder
 
 /**
  * Turns a sound or video file the user picked (#542, #701) into mono samples. Behind an interface so the rest of the
@@ -30,98 +25,19 @@ class NoSoundTrackException : IOException("no sound track")
  * never selected, so never read or decoded (#701). Every channel is mixed down to one.
  */
 object MediaDecoder : AudioDecoder {
-    private const val TIMEOUT_US = 10_000L
-
     override fun decode(ctx: Context, uri: Uri, maxSeconds: Int): Pcm? {
-        val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
-        return try {
-            extractor.setDataSource(ctx, uri, null)
-            // A damaged file (a video cut off before its index) may open without an error, with nothing in it.
-            if (extractor.trackCount == 0) return null
-            val track = soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
-                ?: throw NoSoundTrackException()
-            extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
-            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-            codec = c
-            c.configure(format, null, null, 0)
-            c.start()
-            run(extractor, c, format, maxSeconds)
-        } catch (e: NoSoundTrackException) {
-            throw e
-        } catch (e: IOException) {
-            null
-        } catch (e: IllegalStateException) { // a codec that gave up on a damaged file
-            null
-        } catch (e: IllegalArgumentException) { // a file the phone has no decoder for
-            null
-        } catch (e: SecurityException) { // the file's app took back the access the picker gave
-            null
-        } finally {
-            try {
-                codec?.stop()
-            } catch (e: IllegalStateException) {
-                // never started
-            }
-            codec?.release()
-            extractor.release()
+        val reader = TrackReader(ctx, uri)
+        val sink = MonoSink(maxSeconds)
+        sink.inputRate(reader.rate() ?: return null)
+        val read = reader.read(0) { x, n ->
+            for (i in 0 until n) sink.add(x[i])
+            !sink.full
         }
+        return if (read) sink.pcm() else null
     }
 
     /** The first sound track of a file whose tracks have [mimes], or null: a video's picture often comes first. */
     internal fun soundTrack(mimes: List<String?>): Int? = mimes.indexOfFirst { it?.startsWith("audio/") == true }.takeIf { it >= 0 }
-
-    private fun run(extractor: MediaExtractor, codec: MediaCodec, input: MediaFormat, maxSeconds: Int): Pcm? {
-        var channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        var float = false
-        val sink = MonoSink(maxSeconds).apply { inputRate(input.getInteger(MediaFormat.KEY_SAMPLE_RATE)) }
-        val info = MediaCodec.BufferInfo()
-        var inputDone = false
-        while (true) {
-            if (!inputDone) {
-                val i = codec.dequeueInputBuffer(TIMEOUT_US)
-                if (i >= 0) {
-                    val buffer = codec.getInputBuffer(i)!!
-                    val n = extractor.readSampleData(buffer, 0)
-                    if (n < 0) {
-                        codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
-                    } else {
-                        codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
-                        extractor.advance()
-                    }
-                }
-            }
-            val o = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-            when {
-                o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val f = codec.outputFormat
-                    sink.inputRate(f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
-                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                        f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                }
-                o >= 0 -> {
-                    val buffer = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
-                    buffer.position(info.offset)
-                    buffer.limit(info.offset + info.size)
-                    val chs = channels.coerceAtLeast(1)
-                    val frames = info.size / ((if (float) 4 else 2) * chs)
-                    for (f in 0 until frames) {
-                        if (sink.full) break
-                        var sum = 0f
-                        for (ch in 0 until chs) sum += if (float) buffer.getFloat() else buffer.getShort() / 32768f
-                        sink.add(sum / chs)
-                    }
-                    codec.releaseOutputBuffer(o, false)
-                    val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                    if (end || sink.full) break
-                }
-            }
-        }
-        return sink.pcm()
-    }
 }
 
 /**
@@ -146,7 +62,7 @@ internal class MonoSink(private val maxSeconds: Int) {
     /** The decoder's sample rate, at the start or when it reports a new one. */
     fun inputRate(inRate: Int) {
         if (inRate <= 0) return
-        val f = (inRate + MAX_RATE - 1) / MAX_RATE
+        val f = factor(inRate)
         if (f == factor && inRate / f == rate) return
         factor = f
         rate = inRate / f
@@ -172,5 +88,8 @@ internal class MonoSink(private val maxSeconds: Int) {
     companion object {
         /** The highest rate a sound is kept at: what a key sound plays at, and more than any ear needs from one. */
         const val MAX_RATE = 48_000
+
+        /** The whole factor [inRate] is taken down by to stay within [MAX_RATE]. */
+        fun factor(inRate: Int): Int = (inRate + MAX_RATE - 1) / MAX_RATE
     }
 }
