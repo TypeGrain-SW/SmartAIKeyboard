@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.random.Random
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -346,19 +347,29 @@ class CorrectorFootprintTest {
         const val AB_CORRECT_CASES = 300
         private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
 
-        /** Used heap after a few full collections, in bytes (the #644 spike's method). */
+        /**
+         * Used heap once the garbage is collected, in bytes: full collections until two readings in a row
+         * agree within [SETTLED_BYTES], at most [GC_MAX_ROUNDS] (#722). Garbage that other test classes in
+         * this JVM left behind can take more than one collection to go (objects to finalize, a thread
+         * still letting go of its work); read before it went, it made a heap grown by a corrector look
+         * smaller than before.
+         */
         fun usedAfterGc(): Long {
             val rt = Runtime.getRuntime()
-            var last = Long.MAX_VALUE
-            repeat(6) {
+            var last = -1L
+            repeat(GC_MAX_ROUNDS) {
                 System.gc()
-                Thread.sleep(60)
+                Thread.sleep(GC_PAUSE_MS)
                 val used = rt.totalMemory() - rt.freeMemory()
-                if (used >= last && it >= 2) return used
-                last = minOf(last, used)
+                if (last >= 0 && abs(used - last) <= SETTLED_BYTES) return used
+                last = used
             }
             return last
         }
+
+        private const val GC_MAX_ROUNDS = 12
+        private const val GC_PAUSE_MS = 100L
+        private const val SETTLED_BYTES = 256L * 1024
 
         /** [n] typos (no space typos) of the held-out sentences' words that the dictionary has. */
         fun evalCases(lang: String, n: Int, seed: Int): List<Case> {
