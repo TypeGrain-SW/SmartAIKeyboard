@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.feedback
 
+import com.github.dm17ryk.smartaikeyboard.llm.ModelKeeper
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 
 /**
@@ -131,6 +132,9 @@ object DumpScrubber {
         ),
         "llm_end" to mapOf("tool" to ID, "outcome" to ID, "thermal" to ID, "tokens" to N, "ms" to N),
         "llm_unload" to mapOf("thermal" to ID),
+        // A model load (#645): why (ModelKeeper.Why: first, ctx, idle, retry...), how long, how, whether it
+        // failed, and the free memory above the low-memory threshold (MB in steps of 256, ModelKeeper.headroomMb).
+        "llm_load" to mapOf("why" to ID, "ms" to N, "ctx" to N, "threads" to N, "failed" to B, "headroom" to N),
         // The own instruction of #328: its length only, never its words.
         "style_own" to mapOf("chars" to N, "recent" to B, "translate" to B),
         "quick_fix" to mapOf("tool" to ID, "outcome" to ID, LANG),
@@ -182,8 +186,9 @@ object DumpScrubber {
         "word_lost" to mapOf("len" to N),
         // That word's correction taken back: it was part of an address or a link ("nmae.x@", #411).
         "address_kept" to mapOf("n" to N, LANG),
-        // How long the keyboard typed without the language's corrector, and whether one came (#285).
-        "corrector_ready" to mapOf("ms" to N, "found" to B, LANG),
+        // How long the keyboard typed without the language's corrector, and whether one came (#285);
+        // whether another language stays loaded for a switch back, and the heap's limit in MB (#625).
+        "corrector_ready" to mapOf("ms" to N, "found" to B, "spare" to B, "heapMb" to N, LANG),
         "contraction" to mapOf("len" to N, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "merge" to mapOf("lens" to Kind.LENGTHS, "slip" to ID, "slipAt" to N, "n" to N, LANG),
         "dash_join" to mapOf("n" to N, LANG),
@@ -550,6 +555,7 @@ object DumpScrubber {
         val error = Placeholder.ERROR_CLASS.pattern
         val thermal = Placeholder.THERMAL.pattern
         val step = Placeholder.CIPHER_STEP.pattern
+        val why = Placeholder.MODEL_WHY.pattern
         listOf(
             Regex.escape(REMOVED),
             // ChangeLog, DebugLog, DebugSync, RelayLogs
@@ -590,7 +596,9 @@ object DumpScrubber {
             "cannot read the emoji list of $lang",
             // TypegrainLlm
             "Stopping request $n: thermal status $thermal",
-            "Released the model",
+            "Loaded the model \\($why\\) with $n threads, context $n, in $n ms",
+            "Released the model \\($why\\)",
+            "The native library cannot set the threads; the model loads again instead",
             "Could not read /proc/cpuinfo",
             "The on-device model libraries are not available",
             // LogSharing, KeySounds
@@ -614,6 +622,8 @@ object DumpScrubber {
         THERMAL("(?:none|light|moderate|severe|critical|emergency|shutdown|unknown\\(-?\\d{1,19}\\))", "severe"),
         /** What the token store was doing. */
         CIPHER_STEP("(?:encrypt|decrypt)", "encrypt"),
+        /** Why the on-device model loaded or was released (#645), as `ModelKeeper.Why.logName` gives it. */
+        MODEL_WHY(ModelKeeper.Why.entries.joinToString("|", "(?:", ")") { it.logName }, "idle"),
     }
 }
 

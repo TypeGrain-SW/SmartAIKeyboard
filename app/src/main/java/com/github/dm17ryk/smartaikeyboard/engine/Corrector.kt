@@ -1032,6 +1032,9 @@ class Corrector(
         // personal suggestions off, as #244 never is there: the words the user has written, which
         // keep such a word, are not read then.
         val veryRare = usePersonal && common != null && context != null && veryRareSlip(lower, common, ::lp)
+        // The typed word's own score, which [common] must lead when undone fixes made the user's
+        // boldness negative (#647).
+        val typedWordScore = common?.let { lexicon.rank(lower)?.let { id -> lp(id) + personalBonus(lower) } } ?: typedScore
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1113,10 +1116,11 @@ class Corrector(
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: Pick(null, Kept.KNOWN)
-                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare))
+                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
+                    typedWordScore))
             }
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
-                farKeyDiscount, veryRare))
+                farKeyDiscount, veryRare, typedWordScore))
         }
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
@@ -1714,8 +1718,10 @@ class Corrector(
      * lowers the bar the typed word sets, to [common]'s own score: [common] must still win over
      * every other reading in [pool] as any correction does ([pickAutoCorrection]).
      * Another word as likely ("анна" for "ана" after "и") makes a close call the user settles.
-     * The user's [boldness] moves that bar by half, as it does for every other real word, so a
-     * gentle setting keeps the typed word.
+     * A bold [boldness] lowers that bar by half. The gentle setting ([strength]) keeps the typed
+     * word. Caution learned from undone fixes of other words does not end the rule: [common] must
+     * then lead the typed word's own score [typedWordScore] by half of it, as a real word's fix in
+     * context does ("таи" with no word before it is "там" for a user who types "там", #647).
      */
     private fun commonPick(
         typed: String,
@@ -1727,13 +1733,16 @@ class Corrector(
         afterOtherScript: Boolean,
         farKeyDiscount: (Suggestion) -> Double,
         veryRare: Boolean,
+        typedWordScore: Double,
     ): Pick {
         val me = habits
         if (usual.text != null || common == null) return usual
         if (me != null && me.wordCount(typed) > 0.0) return usual
         val userTypesCommon = me != null && me.wordCount(common.text) >= 1.0
         if (!userTypesCommon && !veryRare) return usual
-        val bar = common.score - config.oovMargin - boldness / 2
+        val learnedCaution = boldness < 0 && strength >= 0
+        if (learnedCaution && common.score - typedWordScore < -boldness / 2) return Pick(null, Kept.TYPED)
+        val bar = common.score - config.oovMargin - (if (learnedCaution) 0.0 else boldness) / 2
         val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
     }
@@ -2071,8 +2080,11 @@ class Corrector(
     ): Pick {
         val eligible = ranked.filter { it.kind == Kind.SPLIT || readsTyped(it, typed, truncated) }
         if (eligible.isEmpty()) return Pick(null, Kept.NO_CANDIDATE)
+        // Completions that never replace the word still read its keys another way: a word several
+        // slips away must lead them too (#648).
+        val farRivals = ranked.filter { it.kind == Kind.COMPLETION && !readsTyped(it, typed, truncated) }
         val pool = byKeyDistance(typed, eligible, maxCost, typedScore, farKeyDiscount)
-        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
+        val pick = pickFrom(typed, pool, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         if (pool === eligible) return pick
         val chosen = eligible.firstOrNull { it.text == pick.text } ?: return pick
         if (chosen.kind == Kind.SPLIT || isOneEdit(typed, chosen.text)) return pick
@@ -2084,11 +2096,14 @@ class Corrector(
         val oneEditFar = byKeyDistance(typed, eligible, maxCost, typedScore) {
             if (isOneEdit(typed, it.text)) 0.0 else farKeyDiscount(it)
         }
-        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes)
+        val better = pickFrom(typed, oneEditFar, maxCost, typedScore, afterOtherScript, typedFloor, noRival, completionPrefixes, farRivals)
         return better.takeIf { it.text == null || isOneEdit(typed, it.text) } ?: pick
     }
 
-    /** [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final. */
+    /**
+     * [pickAutoCorrection] from [pool] (best first) as it is, its words' costs and scores final.
+     * [farRivals]: completions outside [pool] that a word several slips away must still lead (#648).
+     */
     private fun pickFrom(
         typed: String,
         pool: List<Suggestion>,
@@ -2098,6 +2113,7 @@ class Corrector(
         typedFloor: Double,
         noRival: Set<String>,
         completionPrefixes: Set<String>,
+        farRivals: List<Suggestion> = emptyList(),
     ): Pick {
         val best = pool.firstOrNull() ?: return Pick(null, Kept.COST)
         // A word read with its last letter lost ("норме" for "нлрм") explains the same keys as the
@@ -2136,12 +2152,17 @@ class Corrector(
         // not dispute them), and not a reading above it that the rules above already set aside for
         // it ([withoutLostLetter], [fewerSlipsReading]): "кдпвиаьур" after "обычных" is
         // "клавиатур", whatever "клавиатуры" and "клавиатуре" score.
+        // A longer word still being typed counts as well ([farRivals], #648), unless it is the
+        // pick with more letters: "приип" after "на" is no "приёме" (three slips) when
+        // "примерно" scores 0.71 below it.
         if (!habit && top.kind != Kind.SPLIT) {
             val below = pool.firstOrNull {
                 it !== top && it.score <= top.score && !isSameWord(it, top, pool) &&
                     !isOneLetterLonger(it.text, top.text) && !isOneLetterLonger(top.text, it.text)
             }
-            val farLead = top.score - maxOf(below?.score ?: Double.NEGATIVE_INFINITY, typedScore)
+            val completion = farRivals.filter { !it.text.startsWith(top.text, ignoreCase = true) }.maxByOrNull { it.score }
+            val rival = maxOf(below?.score ?: Double.NEGATIVE_INFINITY, completion?.score ?: Double.NEGATIVE_INFINITY)
+            val farLead = top.score - maxOf(rival, typedScore)
             if (farLead < farSlipsLead(typed, top)) return Pick(null, Kept.FAR_SLIPS)
         }
         if (top.kind == Kind.SPLIT && !habit) return splitPick(typed, top.text, top.score - typedFloor)
@@ -3083,6 +3104,9 @@ class Corrector(
 
     @Volatile private var keys = Keys(geometry, sameKey)
     private val geometry: KeyGeometry get() = keys.geometry
+    /** Where the letters are now ([useGeometry]): a corrector kept for a switch back follows the keys too (#625). */
+    @androidx.annotation.VisibleForTesting
+    internal val keyGeometry: KeyGeometry get() = keys.geometry
     internal val lettersNearSpace: List<Char> get() = keys.lettersNearSpace
     private val nearSpace: Set<Char> get() = keys.nearSpace
 

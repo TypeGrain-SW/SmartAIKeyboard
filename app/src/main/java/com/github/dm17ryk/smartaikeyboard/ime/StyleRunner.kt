@@ -44,7 +44,10 @@ interface StyleEngine {
     /** What the model process reports (the device the model loaded on); needs a run first. */
     fun status(callback: (LlmClient.Status) -> Unit)
 
-    /** The keyboard hid: on a warm or hot phone the model is unloaded now, so it holds no memory or power. */
+    /**
+     * The keyboard hid: on a hot phone (severe or worse) the model is unloaded now, so it holds no memory
+     * or power. A warm one keeps it for the next request; its shorter idle time releases it (#645).
+     */
     fun keyboardHidden()
 
     fun destroy()
@@ -189,7 +192,7 @@ class StyleRunner(private val context: Context) : StyleEngine {
         val status = thermal.status()
         if (!ThermalPolicy.unloadWhenHidden(status)) return
         DebugLog.event("llm_unload", "thermal" to ThermalPolicy.name(status))
-        c.unload()
+        c.unload(hiddenHot = true)
     }
 
     override fun destroy() {
