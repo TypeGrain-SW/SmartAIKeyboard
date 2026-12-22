@@ -687,7 +687,7 @@
     <string name="my_sounds_delete_confirm">Удалить «%1$s»? Его звуки будут удалены с телефона.</string>
     <string name="my_sounds_name">Название</string>
     <string name="my_sounds_make">Новые звуки</string>
-    <string name="my_sounds_how">Запишите для букв от 4 до 10 коротких звуков с паузами между ними, затем по одному звуку для пробела, ввода и удаления. Запись очищается, режется по паузам, и звуки раздаются в этом порядке. Или выберите звуковой файл (m4a, mp3, ogg, wav).</string>
+    <string name="my_sounds_how">Запишите для букв от 4 до 10 коротких звуков с паузами между ними, затем по одному звуку для пробела, ввода и удаления. Запись очищается, режется по паузам, и звуки раздаются в этом порядке. Или выберите звуковой файл (m4a, mp3, ogg, wav) либо видео (mp4, webm): из него возьмётся звук.</string>
     <string name="my_sounds_length">Длина каждого звука</string>
     <string name="my_sounds_length_short">0,3 с</string>
     <string name="my_sounds_length_medium">0,6 с</string>
@@ -695,13 +695,14 @@
     <string name="my_sounds_length_whole">Целиком</string>
     <string name="my_sounds_record">Записать</string>
     <string name="my_sounds_stop">Стоп</string>
-    <string name="my_sounds_pick_file">Выбрать файл</string>
+    <string name="my_sounds_pick_file">Выбрать звук или видео</string>
     <string name="my_sounds_recording">Идёт запись: %1$d с из %2$d. Нажмите «Стоп», когда закончите.</string>
     <string name="my_sounds_working">Звуки очищаются и нарезаются…</string>
-    <string name="my_sounds_privacy">Микрофон работает только здесь, пока вы записываете, и никогда — в клавиатуре. Сохраняются только нарезанные звуки: сама запись не сохраняется, а ваши звуки не попадают в резервные копии.</string>
-    <string name="my_sounds_no_mic">Доступ к микрофону не разрешён, поэтому ничего не записано. Можно выбрать звуковой файл.</string>
+    <string name="my_sounds_privacy">Микрофон работает только здесь, пока вы записываете, и никогда — в клавиатуре. Сохраняются только нарезанные звуки: сама запись не сохраняется, а ваши звуки не попадают в резервные копии. Из видео читается только звук, изображение — никогда.</string>
+    <string name="my_sounds_no_mic">Доступ к микрофону не разрешён, поэтому ничего не записано. Можно выбрать звуковой файл или видео.</string>
     <string name="my_sounds_mic_failed">Не удалось включить микрофон.</string>
-    <string name="my_sounds_file_failed">Этот файл не удалось прочитать. Попробуйте файл m4a, mp3, ogg или wav.</string>
+    <string name="my_sounds_file_failed">Этот файл не удалось прочитать. Попробуйте файл m4a, mp3, ogg или wav либо видео mp4 или webm.</string>
+    <string name="my_sounds_no_track">В этом файле нет звука. Выберите другой.</string>
     <string name="my_sounds_new">Новые звуки</string>
     <plurals name="my_sounds_found">
         <item quantity="one">Найден %d звук. Выберите, на каких клавишах он звучит.</item>

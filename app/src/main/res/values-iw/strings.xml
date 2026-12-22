@@ -688,7 +688,7 @@
     <string name="my_sounds_delete_confirm">למחוק את \"%1$s\"? הצלילים שלו יימחקו מהטלפון.</string>
     <string name="my_sounds_name">שם</string>
     <string name="my_sounds_make">צלילים חדשים</string>
-    <string name="my_sounds_how">הקליטו 4 עד 10 צלילים קצרים עם הפסקה ביניהם בשביל האותיות, ואז צליל אחד לכל אחד מהמקשים רווח, Enter ומחיקה. ההקלטה מנוקה, נחתכת בהפסקות והצלילים מחולקים בסדר הזה. או בחרו קובץ צליל (m4a,‏ mp3,‏ ogg,‏ wav).</string>
+    <string name="my_sounds_how">הקליטו 4 עד 10 צלילים קצרים עם הפסקה ביניהם בשביל האותיות, ואז צליל אחד לכל אחד מהמקשים רווח, Enter ומחיקה. ההקלטה מנוקה, נחתכת בהפסקות והצלילים מחולקים בסדר הזה. או בחרו קובץ צליל (m4a,‏ mp3,‏ ogg,‏ wav) או סרטון (mp4,‏ webm): הצליל יילקח ממנו.</string>
     <string name="my_sounds_length">אורך כל צליל</string>
     <string name="my_sounds_length_short">0.3 שנ׳</string>
     <string name="my_sounds_length_medium">0.6 שנ׳</string>
@@ -696,13 +696,14 @@
     <string name="my_sounds_length_whole">כולו</string>
     <string name="my_sounds_record">הקלטה</string>
     <string name="my_sounds_stop">עצירה</string>
-    <string name="my_sounds_pick_file">בחירת קובץ צליל</string>
+    <string name="my_sounds_pick_file">בחירת צליל או סרטון</string>
     <string name="my_sounds_recording">מקליט: %1$d שנ׳ מתוך %2$d. הקישו על עצירה כשתסיימו.</string>
     <string name="my_sounds_working">מנקה וחותך את הצלילים…</string>
-    <string name="my_sounds_privacy">המיקרופון פועל רק כאן, בזמן ההקלטה, ואף פעם לא במקלדת. נשמרים רק הצלילים החתוכים: ההקלטה עצמה לא נשמרת, והצלילים שלכם לא נכנסים לגיבויים.</string>
-    <string name="my_sounds_no_mic">אין הרשאה למיקרופון, ולכן שום דבר לא הוקלט. אפשר לבחור קובץ צליל במקום.</string>
+    <string name="my_sounds_privacy">המיקרופון פועל רק כאן, בזמן ההקלטה, ואף פעם לא במקלדת. נשמרים רק הצלילים החתוכים: ההקלטה עצמה לא נשמרת, והצלילים שלכם לא נכנסים לגיבויים. מסרטון נקרא רק הצליל, אף פעם לא התמונה.</string>
+    <string name="my_sounds_no_mic">אין הרשאה למיקרופון, ולכן שום דבר לא הוקלט. אפשר לבחור קובץ צליל או סרטון במקום.</string>
     <string name="my_sounds_mic_failed">לא ניתן היה להפעיל את המיקרופון.</string>
-    <string name="my_sounds_file_failed">לא ניתן היה לקרוא את הקובץ הזה. נסו קובץ m4a,‏ mp3,‏ ogg או wav.</string>
+    <string name="my_sounds_file_failed">לא ניתן היה לקרוא את הקובץ הזה. נסו קובץ m4a,‏ mp3,‏ ogg או wav, או סרטון mp4 או webm.</string>
+    <string name="my_sounds_no_track">אין צליל בקובץ הזה. בחרו קובץ אחר.</string>
     <string name="my_sounds_new">צלילים חדשים</string>
     <plurals name="my_sounds_found">
         <item quantity="one">נמצא צליל אחד. בחרו באילו מקשים הוא יישמע.</item>
