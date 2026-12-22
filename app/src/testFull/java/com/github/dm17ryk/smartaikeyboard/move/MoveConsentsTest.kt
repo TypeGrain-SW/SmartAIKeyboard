@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
@@ -55,6 +56,7 @@ class MoveConsentsTest {
     fun setUp() {
         AppMove.resetStartForTests()
         FirstRunHelp.step(app).markShown() // the first-run step is not what these tests are about
+        AgeGate.answer(app, oldEnough = true) // nor the age question (#451), answered before the move
     }
 
     @After

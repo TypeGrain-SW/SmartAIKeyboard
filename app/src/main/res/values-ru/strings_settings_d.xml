@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Тексты настроек, вынесенные из кода (#604), группа D: «О приложении», «Что нового» и руководство по проверке -->
+    <string name="about_tagline">Клавиатура, которая исправляет и учится прямо на телефоне. Сначала английский, русский и иврит; другие языки на подходе.</string>
+    <string name="about_licenses_section">Лицензии</string>
+    <string name="about_licenses_text">Исходный код Typegrain открыт по лицензии PolyForm Noncommercial License 1.0.0: он бесплатен для некоммерческого использования, например для личного изучения, исследований и хобби-проектов, а также для благотворительных организаций, школ и государственных учреждений. Для коммерческого использования нужна отдельная лицензия от автора. Прежние версии, выпущенные под лицензией Apache License 2.0, остаются под ней. Название и логотип не входят в лицензию на код. Данные и библиотеки, на которых он построен, сохраняют свои лицензии: см. «Открытый код» ниже.\n\nПеревод и определение языка: Google ML Kit, на условиях ML Kit Terms of Service (developers.google.com/ml-kit/terms). THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\nИсходный код, полные уведомления и как запросить коммерческую лицензию: github.com/TypeGrain-SW/SmartAIKeyboard\n\nТекст лицензии: polyformproject.org/licenses/noncommercial/1.0.0\nRequired Notice: Copyright dm17ryk (https://github.com/dm17ryk)</string>
+
+    <!-- Сведения о сборке на странице «О приложении» (#604) -->
+    <string name="about_version">Версия %1$s (сборка %2$d)</string>
+    <string name="about_built_ci">Собрано %1$s, на CI</string>
+    <string name="about_built_local">Собрано %1$s, локально на ПК</string>
+    <string name="about_commit">Коммит %1$s в ветке %2$s</string>
+    <string name="about_commit_dirty">Коммит %1$s в ветке %2$s, с незафиксированными изменениями</string>
+    <string name="about_installed">Установлено %1$s</string>
+    <string name="about_installed_updated">Установлено %1$s, обновлено %2$s</string>
+    <string name="about_installed_from">Установлено из: %1$s</string>
+    <string name="about_install_unknown">неизвестно</string>
+    <string name="about_whats_new_desc">Изменений: %1$d, новых с этим обновлением: %2$d</string>
+    <string name="about_test_guide_all_tried">Всё здесь уже опробовано</string>
+    <string name="about_test_guide_count">Проверить: %1$d, сначала неопробованное</string>
+    <string name="about_to_test_prefix">🧪 Проверить: %1$d · %2$s</string>
+
+    <!-- Что нового (#604) -->
+    <string name="about_whats_new_intro">Все изменения этой сборки, сначала самые новые. «Новое» — пришло с обновлением, установленным %1$s.</string>
+    <string name="about_whats_new_empty">В этой сборке нет заметок об изменениях.</string>
+    <string name="about_new_mark">🆕 Новое в этом обновлении</string>
+
+    <!-- Руководство по проверке (#604) -->
+    <string name="about_guide_intro">Изменение считается опробованным, когда клавиатура видит, что его функцией воспользовались после того, как сборка с ним попала на этот телефон. Считаются только названия функций, никогда не то, что вы печатаете, и ничего в полях паролей и в закрытых полях. Изменения, которые нечем считать: включите «Готово», когда проверите их.</string>
+    <string name="about_guide_to_test">Нужно проверить (%1$d)</string>
+    <string name="about_guide_tried_section">Опробовано (%1$d)</string>
+    <string name="about_guide_all_tried">Всё в этой сборке опробовано.</string>
+    <string name="about_guide_merged">влито %1$s</string>
+    <string name="about_guide_test">Проверить</string>
+    <string name="about_guide_watch">Обратите внимание</string>
+    <string name="about_guide_nothing_to_count">Считать нечего: включите «Готово», когда проверите.</string>
+    <string name="about_guide_counts_on">Считается опробованным при: %1$s</string>
+    <string name="about_status_tried">✅ Опробовано %1$d×</string>
+    <string name="about_status_tried_last">✅ Опробовано %1$d× · последний раз %2$s</string>
+    <string name="about_status_done_after_tries">отмечено «Готово»</string>
+    <string name="about_status_done">✅ Отмечено «Готово»</string>
+    <string name="about_status_tested_on">✅ Проверено %1$s, ещё до этого руководства</string>
+    <string name="about_status_overdue">⏰ Ещё не опробовано: пришло %1$s</string>
+    <string name="about_status_untried">Ещё не опробовано</string>
+    <string name="about_ago_today">сегодня</string>
+    <string name="about_ago_yesterday">вчера</string>
+    <plurals name="about_ago_days">
+        <item quantity="one">%d день назад</item>
+        <item quantity="few">%d дня назад</item>
+        <item quantity="many">%d дней назад</item>
+        <item quantity="other">%d дня назад</item>
+    </plurals>
+
+    <!-- Карточка сбоя и настройка отчётов о сбоях (#604) -->
+    <string name="crash_card_title">%1$s неожиданно остановился</string>
+    <string name="crash_card_summary_newest">%1$s: %2$s, %3$s (последний из %4$d)</string>
+    <string name="crash_card_holds">В отчёте — сборка, модель телефона и строки кода, где произошёл сбой, и ничего из того, что вы печатали.</string>
+    <string name="crash_card_dump_note">С ним сохраняется небольшой дамп: память, температура, сколько работало приложение, язык клавиатуры, последний использованный инструмент и были ли включены режим отладки и инкогнито. В режиме отладки в нём также последние события отладки и собственные строки лога приложения, из которых убраны все слова. «Копировать» показывает его, так что вы можете прочитать его перед тем, как поделиться.</string>
+    <string name="crash_card_exit_dump_note">С ним сохраняется небольшой дамп: сколько памяти использовал процесс к моменту остановки, по записи Android. «Копировать» показывает его.</string>
+    <string name="crash_card_github_note">«Сообщить на GitHub» открывает GitHub в браузере с уже заполненным отчётом, без дампа. GitHub получает его, когда страница открывается; публичным он становится, только если вы его опубликуете. «Копировать» делится им вместе с дампом, не открывая GitHub. Отчёт остаётся здесь, пока вы его не скроете.</string>
+    <string name="crash_card_report_github">Сообщить на GitHub</string>
+    <string name="crash_card_dismiss">Скрыть</string>
+    <string name="crash_card_report_copied">Отчёт также скопирован на случай, если форма откроется пустой.</string>
+    <string name="crash_settings_note">Когда %1$s неожиданно останавливается, при следующем открытии настройки предлагают сообщить об этом на GitHub. В отчёте — сборка, модель телефона и строки кода, где произошёл сбой, и никогда то, что вы печатали. Также на телефоне хранится небольшой дамп: память, температура, сколько работало приложение, язык клавиатуры, последний использованный инструмент и были ли включены режим отладки и инкогнито. В режиме отладки в него добавляются последние события отладки и собственные строки лога приложения, из которых убраны все слова. Дамп никогда не попадает в ссылку GitHub; «Копировать» показывает его. Ничего не отправляется само: отчёт уходит, только когда вы нажмёте «Сообщить».</string>
+    <string name="crash_settings_note_relay">Единственное исключение — «Отправлять отчёты о сбоях автоматически» ниже, если вы его включите; оно работает и при выключенном этом переключателе.</string>
+    <string name="crash_settings_offer">Предлагать сообщать о сбоях</string>
+
+    <!-- Отчёты через сервис отчётов о сбоях, для тех, у кого нет аккаунта GitHub (#248, перевод в #604) -->
+    <string name="crash_relay_consent_title">Отправить этот отчёт о сбое разработчику?</string>
+    <string name="crash_relay_auto_consent_title">Отправлять отчёты о сбоях автоматически?</string>
+    <string name="crash_relay_consent_text">«Сообщить» отправляет этот сбой на сервис отчётов о сбоях разработчика — небольшой сервис, который заводит по нему обращение на GitHub. Отправляется:\n• телефон: производитель, модель и версия Android\n• версия приложения, когда произошёл сбой и какой процесс остановился\n• стек: имена классов и методов и номера строк, но никогда не тексты ошибок\n• дамп сбоя: память, температура, сколько работало приложение, язык клавиатуры, последний использованный инструмент и были ли включены режим отладки и инкогнито\n• если при сбое был включён режим отладки, в дампе также последние события отладки и собственные строки лога приложения, из которых убраны все слова: названия событий, время, числа и вид нажатой клавиши (буква, цифра, пробел…), но никогда сама клавиша\n• если режим отладки включён сейчас, его идентификатор установки, чтобы отчёт можно было сопоставить с вашими логами отладки\n\nТо, что вы печатаете, не отправляется никогда, ни в каком режиме.\n\nОбращение на GitHub публичное: в нём стек, версия приложения и телефон, но никогда не дамп. Дамп остаётся закрытым в собственном хранилище сервиса и никогда не попадает в репозиторий: он обрабатывается автоматически и затем удаляется, самое позднее через 30 дней после поступления. Сервис не хранит IP-адреса и удаляет записи об отчётах через 90 дней.\n\nВас спрашивают один раз. «Открыть на GitHub» остаётся как другой вариант.</string>
+    <string name="crash_relay_consent_send">Отправить</string>
+    <string name="crash_relay_consent_turn_on">Включить</string>
+    <string name="crash_relay_consent_cancel">Отмена</string>
+    <string name="crash_relay_report">Сообщить</string>
+    <string name="crash_relay_open_github">Открыть на GitHub</string>
+    <string name="crash_relay_sending">Отправка…</string>
+    <string name="crash_relay_card_note">«Сообщить» отправляет отчёт разработчику через сервис отчётов о сбоях: он заводит публичное обращение на GitHub без дампа; дамп остаётся закрытым в сервисе и удаляется после обработки, самое позднее через 30 дней. «Открыть на GitHub» вместо этого открывает форму, без дампа. «Копировать» делится отчётом вместе с дампом. Отчёт остаётся здесь, пока вы его не скроете.</string>
+    <string name="crash_relay_anr_note">Сервис отчётов принимает только сбои, а не зависания, поэтому об этом сообщается через GitHub.</string>
+    <string name="crash_relay_reported_as">Отправлено как #%1$d</string>
+    <string name="crash_relay_reported_as_desc">Открыть обращение %1$d на GitHub</string>
+    <string name="crash_relay_sent">Отправлено. Отчёт у разработчика; его обращение на GitHub пока неизвестно.</string>
+    <string name="crash_relay_rejected">Сервис отчётов не смог принять этот отчёт (%1$s). «Открыть на GitHub» всё ещё можно.</string>
+    <string name="crash_relay_rate_limited">Сейчас слишком много отчётов. Попробуйте через минуту или откройте GitHub.</string>
+    <string name="crash_relay_failed">Не удалось отправить отчёт: %1$s. Попробуйте позже или откройте GitHub.</string>
+    <string name="crash_relay_auto_switch">Отправлять отчёты о сбоях автоматически</string>
+    <string name="crash_relay_auto_note">Отправляет каждый новый сбой один раз через сервис отчётов разработчика, при следующем запуске приложения или клавиатуры, в любой сети. По умолчанию выключено. Отправляет то же, что и «Сообщить». Зависания («не отвечает») не отправляются: они остаются на карточке для GitHub. Работает и при выключенном «Предлагать сообщать о сбоях»: тогда сбои хранятся только до отправки.</string>
+
+    <!-- Помощь и обратная связь (#604) -->
+    <string name="help_feedback_section">Обратная связь</string>
+    <string name="help_feedback_note_github">Эти пункты открывают GitHub, где находятся задачи и обсуждения проекта. Вы публикуете от своего аккаунта GitHub. В отчёте об ошибке уже заполнены сборка, модель телефона и версия Android, больше ничего.</string>
+    <string name="help_help_section">Справка</string>
+    <string name="help_wiki_note">Вики открывается прямо здесь.</string>
+    <string name="help_all_pages">Все страницы</string>
+    <string name="help_all_pages_desc">Каждая страница вики</string>
+    <string name="help_attach_title">Приложить логи отладки?</string>
+    <string name="help_attach_text">Режим отладки включён, поэтому логи могут уйти вместе с вашим отчётом. Форма GitHub не принимает файл из ссылки, поэтому «Приложить логи» открывает меню «Поделиться»: выберите приложение (почта, чат) и напишите, что пошло не так. В архиве — логи отладки и отчёты о сбоях, сохранённые на телефоне; он уходит только в выбранное вами приложение. Откройте форму, чтобы опубликовать на GitHub без логов.</string>
+    <string name="help_attach_logs">Приложить логи</string>
+    <string name="help_open_form">Открыть форму</string>
+    <string name="help_legal_section">Правовая информация</string>
+    <string name="help_privacy_desc">Что приложение хранит, что отправляет и когда</string>
+    <string name="help_terms">Условия использования</string>
+    <string name="help_terms_desc">Условия использования Typegrain</string>
+
+    <!-- Главная страница (#604) -->
+    <string name="home_enable_keyboard">Включить клавиатуру</string>
+    <string name="home_switch_keyboard">Сменить клавиатуру</string>
+    <string name="home_try_hint">Попробуйте напечатать здесь</string>
+    <string name="home_settings_section">Настройки</string>
+    <string name="home_start_over_section">Начать заново</string>
+    <string name="home_restore_button">Восстановить настройки по умолчанию</string>
+    <string name="home_restore_note">Все настройки вернутся к исходным. Ваши языки и ваши слова останутся.</string>
+    <string name="home_restore_title">Восстановить настройки по умолчанию?</string>
+    <string name="home_restore_message">Возвращается к значению по умолчанию: тема, фон, клавиши, подсветка, звук и вибрация, настройки набора и автоисправления, режим одной руки, инструменты панели инструментов, стиль ИИ, вид картинок, движок перевода и настройка Wi-Fi.\n\nОстаётся как есть: ваши языки (язык, на котором открывается клавиатура, в каждом приложении и в переводе), сохранённые и изученные слова, история буфера обмена, недавние эмодзи, ваше фото для фона, загруженные модели и языковые пакеты, а также ваш выбор по конфиденциальности (обучение на наборе, инкогнито, переключатель истории буфера обмена и срок хранения, отчёты о сбоях, режим отладки).</string>
+    <string name="home_restored">Настройки по умолчанию восстановлены.</string>
+
+    <!-- Открытие ссылок и копирование (#604) -->
+    <string name="links_no_browser_title">Нет браузера</string>
+    <string name="links_no_browser_text">На этом телефоне нет браузера, чтобы открыть ссылку. Скопируйте её и откройте на другом устройстве.</string>
+    <string name="links_copy_link">Копировать ссылку</string>
+    <string name="links_close">Закрыть</string>
+    <string name="links_copy_failed">Не удалось скопировать</string>
+    <string name="links_copied">Скопировано</string>
+
+    <!-- Отправка логов (#604) -->
+    <string name="logs_share_zip_error">Не удалось создать архив: %1$s</string>
+    <string name="logs_share_debug_off">Режим отладки был выключен, поэтому ничего не передано</string>
+    <string name="logs_share_nothing">Делиться пока нечем</string>
+    <string name="logs_share_chooser">Поделиться логами</string>
+    <string name="logs_share_no_app">На этом телефоне нет приложения, которое может передать файл</string>
+
+    <!-- Открытый код (#604) -->
+    <string name="oss_intro">Собственный код Typegrain распространяется по лицензии PolyForm Noncommercial License 1.0.0. Он построен на данных и библиотеках ниже, и у каждой из них своя лицензия. Нажмите на любую, чтобы открыть её страницу.</string>
+    <string name="oss_unreadable">Не удалось прочитать список авторов. Полные уведомления — на GitHub.</string>
+    <string name="oss_data_section">Данные</string>
+    <string name="oss_libraries_section">Библиотеки</string>
+    <string name="oss_fonts_section">Шрифты клавиш</string>
+    <string name="oss_notices_section">Полные уведомления</string>
+    <string name="oss_notices_desc">Все авторы и тексты лицензий — в исходном коде на GitHub</string>
+    <string name="oss_by">Автор: %1$s</string>
+    <string name="oss_license">Лицензия: %1$s</string>
+    <string name="oss_in_app">В приложении: %1$s</string>
+    <string name="oss_license_text">Текст лицензии ›</string>
+    <string name="oss_license_text_desc">Текст лицензии: %1$s</string>
+    <string name="oss_card_desc">%1$s, автор: %2$s. Лицензия: %3$s</string>
+
+    <!-- Экран настроек (#604) -->
+    <string name="activity_model_busy">Файл модели уже копируется. Подождите, пока он закончится.</string>
+    <string name="activity_back">Назад</string>
+    <string name="activity_photo_failed">Не удалось открыть эту картинку. Попробуйте другую.</string>
+</resources>

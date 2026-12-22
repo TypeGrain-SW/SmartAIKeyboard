@@ -19,7 +19,7 @@ fun dictionaryPage(host: SettingsHost): PageContent {
     fun render() {
         words.removeAllViews()
         words.addView(
-            ctx.navRow(SettingsPage.LEARNED_WORDS.glyph, SettingsPage.LEARNED_WORDS.title, learnedSummary(ctx)) {
+            ctx.navRow(SettingsPage.LEARNED_WORDS.glyph, ctx.getString(SettingsPage.LEARNED_WORDS.titleRes), learnedSummary(ctx)) {
                 host.open(SettingsPage.LEARNED_WORDS)
             },
             navRowParams(ctx),
@@ -34,16 +34,12 @@ fun dictionaryPage(host: SettingsHost): PageContent {
     }
     render()
     val root = ctx.column {
-        addView(ctx.section("Learning"))
-        addView(ctx.switch("Learn from my typing", prefs.learnFromTyping) { prefs.learnFromTyping = it })
-        addView(ctx.note(
-            "The keyboard learns your words and phrases, the typos you make and where your finger lands on " +
-                "the keys, so it corrects and suggests better over time. It stays on this phone and is never " +
-                "learned in password or private fields."
-        ))
+        addView(ctx.section(R.string.dict_learning_section))
+        addView(ctx.switch(R.string.dict_learn_switch, prefs.learnFromTyping) { prefs.learnFromTyping = it })
+        addView(ctx.note(R.string.dict_learn_note))
 
-        addView(ctx.section("Saved words"))
-        addView(ctx.note("Words the keyboard learned from you. See where each came from, edit or delete it, or add your own."))
+        addView(ctx.section(R.string.dict_saved_section))
+        addView(ctx.note(R.string.dict_saved_note))
         addView(words, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // Next to the saved words (#45): the words the keyboard must never offer.
@@ -51,9 +47,9 @@ fun dictionaryPage(host: SettingsHost): PageContent {
         addView(ctx.note(ctx.getString(R.string.never_suggest_section_note)))
         addView(never, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        addView(ctx.section("Start over"))
-        addView(ctx.button("Forget everything learned") { confirmForget(ctx) { render() } })
-        addView(ctx.note("Deletes your saved words and everything learned from your typing, in every language, also which long-press options you pick most."))
+        addView(ctx.section(R.string.dict_start_over))
+        addView(ctx.button(R.string.dict_forget_button) { confirmForget(ctx) { render() } })
+        addView(ctx.note(R.string.dict_forget_note))
     }
     // Back from the learned words, or from typing: the counts may have changed.
     return PageContent(root, onStart = { render() })
@@ -62,7 +58,7 @@ fun dictionaryPage(host: SettingsHost): PageContent {
 /** "English 12 · Russian 40": the learned words per language, for the link to their page. */
 private fun learnedSummary(ctx: Context): String {
     val counts = UserWords.languages(ctx.filesDir).map { lang -> lang to UserWords.load(ctx.filesDir, lang) { null }.size }
-    if (counts.all { it.second == 0 }) return "No learned words yet. Add your own."
+    if (counts.all { it.second == 0 }) return ctx.getString(R.string.dict_learned_none)
     return counts.filter { it.second > 0 }.joinToString(" · ") { (lang, n) -> "${languageName(lang)} $n" }
 }
 
@@ -75,10 +71,10 @@ private fun neverSuggestSummary(ctx: Context): String {
 
 private fun confirmForget(ctx: Context, onDone: () -> Unit) {
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Forget everything learned?")
-        .setMessage("Your saved words and everything learned from your typing will be deleted from this phone. This cannot be undone.")
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Forget") { _, _ ->
+        .setTitle(R.string.dict_forget_title)
+        .setMessage(R.string.dict_forget_message)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.dict_forget_yes) { _, _ ->
             forgetEverythingLearned(ctx)
             onDone()
         }

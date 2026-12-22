@@ -167,7 +167,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "farSlips", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form"),
+        assertEquals(listOf("none", "cost", "farSlips", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form", "offered"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -262,6 +262,31 @@ class CorrectorTest {
             assertEquals("without farSlipLead", "печатание", bold.correct(typed, previous, touches).autoCorrection)
             assertEquals("печатание", ru.correct(typed, previous).autoCorrection)
         }
+    }
+
+    @Test
+    fun `a short word three slips away is offered when a completion scores close (#648)`() {
+        // Seen on the phone: "приип" after "на" went in as "приёме" (three slips) on a lead of
+        // 0.71 over "примерно", a word still being typed, and was undone. A completion longer than
+        // one lost letter never replaces the word, so it was no rival for the lead the third slip
+        // needs (#543): the lead was counted over the typed word alone. The same shape from the
+        // several-slips typos: "לץין" (for "למתים") at a sentence start, two keys pressed on their
+        // edges, went in as "לעתים", three slips away, with a longer word close behind.
+        val typed = "לץין"
+        val touches = listOf(null, Touch(-0.5f, 0f), null, Touch(0.5f, 0f))
+        val wide = TestData.corrector("he", Corrector.Config(maxResults = 20))
+        val r = wide.correct(typed, BigramModel.START, touches)
+        val top = r.suggestions.filter { it.kind == Corrector.Kind.CORRECTION }.maxByOrNull { it.score }!!
+        assertEquals(r.suggestions.toString(), "לעתים", top.text)
+        assertEquals(3, Corrector.slipCount(typed, top.text))
+        assertTrue(r.suggestions.toString(), r.suggestions.any {
+            it.kind == Corrector.Kind.COMPLETION && it.text.length > typed.length + 1 && !it.text.startsWith(top.text) &&
+                top.score - it.score < Corrector.Config().farSlipLead
+        })
+        assertNull(r.suggestions.toString(), r.autoCorrection)
+        assertEquals(Corrector.Kept.FAR_SLIPS, r.kept)
+        // A word one slip away needs no lead over a completion.
+        assertEquals("привет", ru.correct("привкт").autoCorrection)
     }
 
     @Test
@@ -1044,16 +1069,26 @@ class CorrectorTest {
     @Test
     fun `a held-back pick does not keep out an abbreviation of three letters or more (#615)`() {
         // "i gpt": the corrector picks "got" (one slip), and a fix of "gpt" to "got" holds it back...
+        // ("gpt" is rarer than 2 in a million: the user has written it too, or the fix would not hold
+        // the pick back, #512.)
         val plain = TestData.corrector("en")
-        plain.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        plain.personal = PersonalModel("en").apply { learnFix("gpt", "got"); learnWord("i", "gpt") }
         assertEquals("got", TestData.corrector("en").correct("gpt", "i").autoCorrection)
+        // Having written "gpt" alone still lets "got" in: the fix is what holds it back below.
+        val wrote = TestData.corrector("en")
+        wrote.personal = PersonalModel("en").apply { learnWord("i", "gpt") }
+        assertEquals("got", wrote.correct("gpt", "i").autoCorrection)
         val held = plain.correct("gpt", "i")
         assertNull("${held.suggestions}", held.autoCorrection)
         assertEquals(Corrector.Kept.KNOWN, held.kept)
         // ...but one that long is typed on purpose (#508): "GPT" goes in as before.
         val c = TestData.corrector("en", withAbbreviations = true)
-        c.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        c.personal = PersonalModel("en").apply { learnFix("gpt", "got"); learnWord("i", "gpt") }
         assertEquals("GPT", c.correct("gpt", "i").autoCorrection)
+        // So it does after the fix alone, "gpt" never written (the pick is no longer held back, #512).
+        val fixOnly = TestData.corrector("en", withAbbreviations = true)
+        fixOnly.personal = PersonalModel("en").apply { learnFix("gpt", "got") }
+        assertEquals("GPT", fixOnly.correct("gpt", "i").autoCorrection)
     }
 
     @Test
@@ -1346,6 +1381,51 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a two-letter slip after a word in another language is fixed when the user types the common word (#657)`() {
+        // Seen on the phone: "ге" after the English "keys" (no context: the pair data has no "keys")
+        // was kept; the user then typed "не" by hand. The user types "не": fixed, also after undos (#647).
+        val types = TestData.corrector("ru")
+        val model = PersonalModel("ru").apply { repeat(20) { learnWord(null, "не") } }
+        types.personal = model
+        assertEquals("не", types.correct("ге", "keys").autoCorrection)
+        assertEquals("не", types.correct("ге", null).autoCorrection)
+        model.learnRejectedCorrection()
+        assertEquals("не", types.correct("ге", "keys").autoCorrection)
+        // One fix of it by hand is enough: learning a fix also counts the word it put in (FinalEditLearner).
+        val fixed = TestData.corrector("ru")
+        fixed.personal = PersonalModel("ru").apply { learnFix("ге", "не"); learnWord(null, "не") }
+        assertEquals("не", fixed.correct("ге", "keys").autoCorrection)
+        // Without the user's words, a two-letter word stays with no context (#244, #512).
+        assertNull(ru.correct("ге", "keys").autoCorrection)
+        // Two-letter words typed on purpose stay: one the user has written, and any other rare one.
+        model.learnWord("keys", "ге")
+        assertNull(types.correct("ге", "keys").autoCorrection)
+        assertNull(types.correct("фа", "keys").autoCorrection)
+    }
+
+    @Test
+    fun `an undone fix of another word does not keep a rare word the user's words point away from (#647)`() {
+        // Seen on the phone: "таи" with no word before it (the start of a message) stayed, while
+        // after a word it went in as "там". A fix of another word undone that day had made the
+        // user's boldness negative, and that alone kept every rare word one key from a common one.
+        val c = TestData.corrector("ru")
+        val model = PersonalModel("ru").apply { repeat(5) { learnWord(null, "там") } }
+        c.personal = model
+        assertEquals("там", c.correct("таи").autoCorrection)
+        model.learnRejectedCorrection()
+        assertEquals("там", c.correct("таи").autoCorrection)
+        assertEquals("там", c.correct("таи", BigramModel.START).autoCorrection)
+        repeat(4) { model.learnRejectedCorrection() }
+        assertEquals("там", c.correct("таи").autoCorrection)
+        // The gentle setting still keeps it (#244), and so does the user having written it (#108).
+        c.strength = AutocorrectStrength.GENTLE.boldness
+        assertNull(c.correct("таи").autoCorrection)
+        c.strength = AutocorrectStrength.NORMAL.boldness
+        model.learnWord(null, "таи")
+        assertNull(c.correct("таи").autoCorrection)
+    }
+
+    @Test
     fun `a rare dictionary word stays unless the user's own words point to the common one (#244, #108)`() {
         // With no word of the user's to go by, the common word only leads the strip: in the evals,
         // bigram context alone changed about as many correct words as it fixed typos.
@@ -1383,6 +1463,78 @@ class CorrectorTest {
         val e = TestData.corrector("en")
         e.personal = PersonalModel("en").apply { repeat(3) { learnWord("we", "are") } }
         assertNull(e.correct("ate", "i").autoCorrection)
+    }
+
+    @Test
+    fun `a very rare dictionary word gives way to a far more common one a slip away in context (#512)`() {
+        // "кхал" (32 in the corpus, 0.21 in a million) for "ехал" (2079): к and е are neighbours, and
+        // "ехал" is far likelier after "Сейчас". No word of the user's is needed for a word this rare.
+        val khal = ru.correct("кхал", "Сейчас")
+        assertEquals(khal.suggestions.toString(), "ехал", khal.autoCorrection)
+        // The same in English: "ber" after "in" is "her".
+        assertEquals("her", en.correct("ber", "in").autoCorrection)
+        // The start of a message or sentence is read as a word before: "Кхал" there is "Ехал".
+        assertEquals("Ехал", ru.correct("Кхал", BigramModel.START).autoCorrection)
+        // With no word before to read it after (a comma before it, or a word the dictionary lacks),
+        // it is only offered first.
+        val alone = ru.correct("кхал")
+        assertNull(alone.autoCorrection)
+        assertEquals(alone.suggestions.toString(), "ехал", alone.suggestions.first().text)
+        // Where the word pair data has the rare word after the word before, the common word must be
+        // 20 times as likely there: "я пожарил" (fried) stays, though "подарил" is 6 times as likely.
+        assertNull(ru.correct("пожарил", "я").autoCorrection)
+        assertNull(en.correct("retch", "to").autoCorrection)
+        // Two letters are one slip from many words: "ое" (0.17 in a million) after "мы" is no "он".
+        assertNull(ru.correct("ое", "мы").autoCorrection)
+        assertNull(en.correct("ws", "so").autoCorrection)
+        // Personal suggestions off: never, as #244 (the user's words that keep a word are not read).
+        val off = TestData.corrector("ru")
+        off.usePersonal = false
+        assertNull(off.correct("кхал", "Сейчас").autoCorrection)
+        // A word the user has written before, or kept as typed, stays; so does a likely name.
+        val wrote = TestData.corrector("ru")
+        wrote.personal = PersonalModel("ru").apply { learnWord("сейчас", "кхал") }
+        assertNull(wrote.correct("кхал", "Сейчас").autoCorrection)
+        val kept = TestData.corrector("ru")
+        kept.addUserWord("кхал")
+        assertNull(kept.correct("кхал", "Сейчас").autoCorrection)
+        assertNull(ru.correct("Кхал", "сейчас").autoCorrection)
+        // Gentle autocorrect keeps it.
+        val gentle = TestData.corrector("ru")
+        gentle.strength = AutocorrectStrength.GENTLE.boldness
+        assertNull(gentle.correct("кхал", "Сейчас").autoCorrection)
+        // Rare words that are not that rare stay without the user's words (#244): "ана" (5.5 in a
+        // million) for "ага", and in English and Hebrew.
+        assertNull(ru.correct("ана", "и").autoCorrection)
+        assertNull(ru.correct("Ана", BigramModel.START).autoCorrection)
+        assertNull(en.correct("ate", "i").autoCorrection)
+        assertNull(he.correct("מושא", "את").autoCorrection)
+    }
+
+    @Test
+    fun `a fix by hand of a rare word to the word one key away is not held back (#512, #498)`() {
+        // "ге" (rare: under 2 in a million) for "не" (г and н are neighbours) after "я": the corrector
+        // picks "не", but one fix of "ге" to "не" by hand held it back as for any dictionary word
+        // (#498), and "ге" stayed.
+        val c = TestData.corrector("ru")
+        c.personal = PersonalModel("ru").apply { learnFix("ге", "не") }
+        val ge = c.correct("ге", "я")
+        assertEquals(ge.suggestions.toString(), "не", ge.autoCorrection)
+        // The same for "кхал" fixed to "ехал" by hand.
+        val khal = TestData.corrector("ru")
+        khal.personal = PersonalModel("ru").apply { learnFix("кхал", "ехал") }
+        assertEquals("ехал", khal.correct("кхал", "Сейчас").autoCorrection)
+        // A word the user has also written stays held back, and so do words less rare: "тв" (16 in a
+        // million) after a fix to "ты" (#615), and a fix of another word ("это" to "эту").
+        val wrote = TestData.corrector("ru")
+        wrote.personal = PersonalModel("ru").apply { learnFix("ге", "не"); learnWord("я", "ге") }
+        assertNull(wrote.correct("ге", "я").autoCorrection)
+        val tv = TestData.corrector("ru")
+        tv.personal = PersonalModel("ru").apply { learnFix("тв", "ты") }
+        assertNull(tv.correct("тв", "что").autoCorrection)
+        val eto = TestData.corrector("ru")
+        eto.personal = PersonalModel("ru").apply { learnFix("это", "эту") }
+        assertNull(eto.correct("это", "на").autoCorrection)
     }
 
     // ------------------------------------------------------------ correctly typed words are kept (#108)

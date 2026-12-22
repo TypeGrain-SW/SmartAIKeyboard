@@ -3,7 +3,7 @@
 > **Draft, to be reviewed by a lawyer before release.**
 > Text in `[square brackets]` is a decision still open for the developer. Each statement here is backed by the code; see the [data inventory](data-inventory.md).
 
-**Version 0.7 (draft) · 13 December 2026**
+**Version 0.8 (draft) · 19 December 2026**
 
 ## Typegrain in one paragraph
 
@@ -40,6 +40,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **The language you last used in each app** (the app's name and a language code) | So the keyboard opens in the right language | Uninstall the app or clear its storage. |
 | **Clipboard history**: texts you copy, with the time | So you can paste them again from the Clipboard tool | Unpinned copies are deleted automatically after 1 hour (you can choose 15 minutes or 6 hours). Pinned copies stay until you remove them. Delete or Clear in the Clipboard panel. Turning **Keep a clipboard history** off erases everything. Copies marked as sensitive (for example by a password manager), copies made while a password field is open, and very long copies are never kept. |
 | **Your background photo**, if you choose one | Your keyboard background | **Remove photo** in the backgrounds gallery. The app keeps a smaller copy without the photo's details, such as where it was taken. It never sees your other photos. |
+| **Your own key sounds**, if you make some: short sounds cut from a recording you make, or from a sound file you pick | So your keys play them | **Delete** on the pack in Settings > Sound & vibration > My sounds. The recording itself is never saved: only the cut sounds are kept, on your phone. |
 | **Crash reports**: what went wrong in the app's code, the app version, and your phone's maker, model and Android version. Never what you typed. Each one also keeps a small dump: free memory, the phone's temperature level, how long the app ran, the keyboard language, the last tool used, and whether Debug mode and incognito were on. Only in Debug mode does the dump also hold the last debug events and the app's own log lines (see [Test builds with Debug mode](#test-builds-with-debug-mode)). | So you can report a crash if you want to | Dismiss it on the crash card. Only the last 3 are kept. (In a test build with Debug mode on, see [Test builds with Debug mode](#test-builds-with-debug-mode).) |
 | **Feedback messages waiting to be sent**: a message from the feedback form that could not go yet (no connection, or the daily limit reached), exactly as its preview showed it; at most 10 | So it goes later by itself instead of being lost | It is deleted once it is sent, or 30 days after you first tapped **Send** if it could not go by then; the form then says that a message was deleted, without showing it. The form lists the waiting messages, each with **Delete**. |
 | **The feedback form's random id**: a random number made the first time you preview a message | The relay's limit on messages per phone per day | Uninstall the app or clear its storage. |
@@ -47,7 +48,7 @@ All of this is kept in the app's private storage on your phone. Other apps canno
 | **Your Hugging Face token**, only if you save one | To download models whose maker asks you to accept their terms | Downloads > **Delete the token**. It is kept encrypted and never backed up. |
 | **Settings** and recent emoji | Your choices | Change them in Settings. |
 
-<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings and recent emoji** there. Your learned words, per-app languages, clipboard history, photo, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
+<a id="backups"></a>**Backups.** If you turned on Android backup to your Google account, Android may back up your Typegrain **settings and recent emoji** there. Your learned words, per-app languages, clipboard history, photo, own key sounds, crash reports, waiting feedback messages, the feedback form's id and downloads are **never** included. Google stores that backup for you, and we cannot see it.
 
 **A backup file of your own.** Settings > Backup and restore saves your settings, recent emoji, saved words and what the keyboard learned from your typing to one file, only when you tap **Save to a file**. You choose where it goes with Android's file picker: your phone, a memory card or a cloud folder. Typegrain uploads nothing and cannot see the file; if you save it to a cloud folder, that service keeps it under its own terms. You can protect the file with a password (it is then encrypted with AES-256); without a password, anyone who opens the file can read your words, and the app says so before saving. The file **never** holds your clipboard history, background photo, per-app languages, downloaded models, tokens, Debug mode or its logs, crash reports, feedback messages, or anything that identifies your phone. Restoring a file replaces your current settings and words after you confirm, and changes nothing if any part of the file is wrong. Delete the file where you saved it; uninstalling the app does not delete it.
 
@@ -106,7 +107,7 @@ The report holds what went wrong in the app's code, the app version, and your ph
 
 So that you can report a crash without a GitHub account, the app can send it to our **crash relay**, a small service we run on Cloudflare. The relay files the crash as an issue on the project's GitHub page for you.
 
-- **When:** only after you agree. The first time you tap **Report** on the crash card, the app shows what a report holds and what it never holds, and sends nothing until you tap **Send**. After that, **Report** sends at once. **Send crash reports automatically** in Settings > Help & feedback is **off** by default; turning it on asks the same question first. With it on, each new crash is sent once, the next time the app or the keyboard starts, on any network. It works even with **Offer to report crashes** off: crashes are then kept on the phone only until they are sent. The app never sends from a process that is crashing. Freezes ("not responding") are never sent to the relay: they stay on the card for GitHub's form.
+- **When:** only after you agree. The first time you tap **Report** on the crash card, the app shows what a report holds and what it never holds, and sends nothing until you tap **Send**. After that, **Report** sends at once. **Send crash reports automatically** in Settings > Help & feedback is **off** by default; it can be turned on only after the [age check](#age-check), and turning it on asks the same question first. With it on, each new crash is sent once, the next time the app or the keyboard starts, on any network. It works even with **Offer to report crashes** off: crashes are then kept on the phone only until they are sent. The app never sends from a process that is crashing. Freezes ("not responding") are never sent to the relay: they stay on the card for GitHub's form.
 - **What is sent:** the kind of crash (in the app's code or in the on-device AI engine), when it happened, the app version, your phone's maker, model and Android version, which part of the app stopped, and the stack: class and method names and line numbers, never error messages. With it goes the dump described in the table above (memory, temperature, how long the app ran, the keyboard language, the last tool used, whether Debug mode and incognito were on). Only if Debug mode was on in a test build does the dump also hold the last debug events and the app's own log lines, and only with every word taken out first: an event keeps its name, its time, numbers, yes/no values and short names chosen by the app (such as the keyboard language), and a pressed key is kept only as its kind (letter, digit, space, delete, Shift, Enter or symbol), never as the key itself. Log lines are kept only when the app's own code wrote them, and of an error only its class and code lines, never its message. While Debug mode is on, the report also carries its random install id. Outside Debug mode, no identifier goes with the report.
 - **What is never sent:** what you type, in any mode: no words, no letters you pressed, no text of a field. Nor your contacts, accounts or files.
 - **What happens to it:**
@@ -169,6 +170,18 @@ At no level is anything logged from password, e-mail, web address or private (in
 
 **Your controls.** Turning a level off stops it and deletes the logs not sent yet; turning the stats off also turns the corrected words off. When the explanation of what corrected words sends changes, the app asks you again, once, on Help & feedback: until you tap **Keep it on**, no words are sent; **Turn it off** turns it off and deletes its logs not sent yet. Logs already sent are deleted by the relay 30 days after they arrived. To have them deleted sooner, ask the developer through the contact channel below, quoting the install id.
 
+## Age check
+
+`[DECISION: lawyer review of the age (16 everywhere), the wording, and whether automatic crash reports with no identifier need consent at all (issue #451).]`
+
+The switches that send data by themselves (**Send crash reports automatically**, **Anonymous typing stats**, **Also send corrected words**, and Debug mode in test builds) can be turned on only by people **16 or older**. 16 is the highest age at which the EU lets a person consent alone; we use it everywhere, with no rules per country. Typing, and everything else in the app, works the same at any age.
+
+- **When it asks:** once, before the first of these switches is turned on: a short question, "I am 16 or older" or "I am younger". No birth date is asked. Until you answer, the switches are disabled, with a note above them in Settings > Help & feedback and a button to answer. The first-run step for typing logs asks it too, when you tap **Turn on**.
+- **"I am younger":** the switches stay disabled, and any that were on are turned off, as their own switch would: logs not sent yet are deleted. You can change your answer any time in the same place.
+- **Switches already on before this check:** they stay as they were until you answer; Settings > Help & feedback asks the question the next time it opens. "I am younger" then turns them off.
+- **Google Play:** where Google Play tells apps that a user is under 16 (some laws require it), the switches are turned off and stay off, whatever was answered. `[RELEASE CONDITION: the app does not read Google Play's age signals yet (issue #451); keep this item only once it does, in the Play build.]`
+- **Your answer** is kept on your phone only, with the switches' consents: it is **never sent** and never written to a log. Like those consents, it is not in Android backup or in a backup file; moving to the new app on the same phone carries it along with the switches.
+
 ## What we do not do
 
 - We do not collect what you type, and we do not send it anywhere, unless you turn on **Also send corrected words** or Debug mode (see [Typing logs](#typing-logs)).
@@ -176,7 +189,7 @@ At no level is anything logged from password, e-mail, web address or private (in
 - We do not show ads, and we do not use advertising or analytics services of our own.
 - We do not sell, rent or trade any data.
 - We do not use your data to train AI models. The model learns nothing from you. Only the keyboard's own small model of your words learns, and it stays on your phone.
-- We do not ask for access to your contacts, location, microphone, camera or files.
+- We do not ask for access to your contacts, location, camera or files. We ask for the microphone only if you tap **Record** in Settings > Sound & vibration > My sounds, to record your own key sounds; it is used only there, while you record, and never by the keyboard.
 
 ## Permissions
 
@@ -190,6 +203,7 @@ The Google Play version asks Android for these permissions:
 | Foreground service (data sync) | A model download goes on with the screen off. The service runs only while something downloads, and shows a notification while it runs. |
 | Notifications (Android 13 and newer) | The progress notification of a model download. Android asks you the first time you start a download. If you refuse, downloads still run. |
 | Keep the phone awake | Keeps the processor running while a model downloads with the screen off. It is released when the downloads end, and after 6 hours at the latest. |
+| Microphone | Recording your own key sounds on Settings > Sound & vibration > My sounds, only while you record there (at most a minute). Android asks you the first time you tap **Record**. If you refuse, you can still pick a sound file. The keyboard never uses the microphone, and the recording is not saved: only the short sounds cut from it, on your phone. |
 
 AndroidX, a library from Google inside the app, also adds a permission of the app's own (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Only apps signed with the app's own key can hold it. It keeps the app's internal messages from other apps and gives no access to anything on the phone.
 
@@ -197,7 +211,7 @@ Builds from outside Google Play (test builds and the APKs on GitHub Releases) al
 
 `[Checked on 2026-12-13 against the merged manifests of the play build and of the debug build (the GitHub release build uses the same manifest as the debug build). Check again before each release: libraries can add permissions. The two install permissions must not be in the Play build (issue #180); the Play build removes them and CI fails if either is in its APK.]`
 
-The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission.
+The background photo comes through Android's photo picker, which gives the app only the one photo you pick, without a storage permission. A sound file for your own key sounds comes the same way, through Android's file picker.
 
 ## Security
 
@@ -208,7 +222,7 @@ The background photo comes through Android's photo picker, which gives the app o
 
 ## Children
 
-Typegrain is a general keyboard. It is not made for children, and we do not knowingly collect any data from anyone, children included. The keyboard sends nothing about what is typed, so this does not change when a child uses it. The ML Kit technical data in section 2 is the same for every user.
+Typegrain is a general keyboard. It is not made for children, and we do not knowingly collect any data from anyone, children included. The keyboard sends nothing about what is typed, so this does not change when a child uses it. The switches that send crash reports and typing logs by themselves can be turned on only by someone who says they are 16 or older ([Age check](#age-check)). The ML Kit technical data in section 2 is the same for every user.
 
 ## Your choices and rights
 

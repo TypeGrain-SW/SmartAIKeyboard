@@ -30,11 +30,16 @@ fun themesPage(host: SettingsHost): PageContent {
     val collections = DynamicTheme.build(ctx)?.let { listOf("Material You" to listOf(it)) + Themes.COLLECTIONS } ?: Themes.COLLECTIONS
     val root = ctx.column {
         // Light, dark or the phone's own (#46, #311): the rule is in ThemeModes.
-        addView(ctx.subheading("Mode"))
-        addView(ctx.choiceRow(ThemeMode.entries.map { it.title }, host.style.themeMode.ordinal) {
+        addView(ctx.subheading(R.string.look_mode_heading))
+        addView(ctx.choiceRow(ThemeMode.entries.map { it.label(ctx) }, host.style.themeMode.ordinal) {
             host.update(host.style.copy(themeMode = ThemeMode.entries[it]))
         })
-        addView(ctx.note(MODE_NOTE))
+        addView(ctx.note(R.string.look_mode_note))
+        // The launcher icon takes the Enter color of the theme (#183): off by default, as some launchers blink.
+        addView(ctx.switch(R.string.icon_follows_enter_switch, host.style.iconFollowsEnter) {
+            host.update(host.style.copy(iconFollowsEnter = it))
+        })
+        addView(ctx.note(R.string.icon_follows_enter_note))
         collections.forEach { (collection, themes) ->
             addView(ctx.subheading(collection))
             addView(ctx.gallery(themes, host, swatches))
@@ -51,11 +56,6 @@ fun themesPage(host: SettingsHost): PageContent {
         }
     }
 }
-
-/** What the Mode choice does, under it on the Themes page. */
-private const val MODE_NOTE =
-    "System follows the phone's dark mode. Every theme has a light and a dark side, and the mode picks one. " +
-        "AMOLED makes the dark side's background pure black and its keys darker."
 
 /** The side of [theme] the keyboard shows with [style]'s mode now: what its card previews. */
 private fun Context.sideShown(theme: KeyboardTheme, style: KeyboardStyle): KeyboardTheme =
@@ -90,24 +90,24 @@ fun keysPage(host: SettingsHost): PageContent {
     val shapeGrid = ctx.column()
     // Typewriter and Antique caps take every control the other shapes do (#434). A fully round cap has
     // no free corner, though: there the corner symbols switch is greyed out with a note.
-    val mechanicalSwitch = ctx.switch("Realistic mechanical keycaps", style.mechanical) { host.update(host.style.copy(mechanical = it)) }
-    val hintsSwitch = ctx.switch("Symbols in the corner of keys", style.showHints) { host.update(host.style.copy(showHints = it)) }
+    val mechanicalSwitch = ctx.switch(R.string.look_keycaps, style.mechanical) { host.update(host.style.copy(mechanical = it)) }
+    val hintsSwitch = ctx.switch(R.string.look_corner_hints, style.showHints) { host.update(host.style.copy(showHints = it)) }
     val hintsNote = ctx.note(ctx.getString(R.string.round_keys_hints_note))
     // Fine-tuning of the chosen shape (#138, round keys too since #434); a new shape starts from its own values again.
-    val cornerSlider = ctx.slider("Corner rounding", KeyboardStyle.CORNER_RANGE, style.cornerSliderPct, "%") {
+    val cornerSlider = ctx.slider(R.string.look_corner_rounding, KeyboardStyle.CORNER_RANGE, style.cornerSliderPct, "%") {
         host.update(host.style.copy(cornerPct = it))
     }
-    val depthSlider = ctx.slider("3D height", KeyboardStyle.DEPTH_RANGE, style.depthSliderPct, "%") {
+    val depthSlider = ctx.slider(R.string.look_depth, KeyboardStyle.DEPTH_RANGE, style.depthSliderPct, "%") {
         host.update(host.style.copy(depthPct = it))
     }
-    val resetShape = ctx.button("Reset to the shape's own") {
+    val resetShape = ctx.button(R.string.look_reset_shape) {
         host.update(host.style.copy(cornerPct = KeyboardStyle.OWN, depthPct = KeyboardStyle.OWN))
     }
     // The metal of round keys (#435): shown only while such a shape is chosen.
     val rims = RimPickers(host)
-    val fonts = FontGallery(host)
-    val letters = LetterStylePicker(host)
     val skins = SkinGallery(host)
+    val fonts = FontGallery(host, onFontArrived = { skins.fontsArrived() })
+    val letters = LetterStylePicker(host)
     // The toolbar's grabber sets the same height (#25); its description points here.
     val heightSlider = ctx.slider(ctx.getString(R.string.resize_height_slider), KeyboardStyle.HEIGHT_RANGE, style.heightPct, "%") {
         host.update(host.style.copy(heightPct = it))
@@ -132,7 +132,7 @@ fun keysPage(host: SettingsHost): PageContent {
     val numberRowSwitch = ctx.switch(ctx.getString(R.string.number_row_switch), style.numberRowSetting) {
         host.update(host.style.withNumberRow(it))
     }
-    val legendSlider = ctx.slider("Letter size", KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
+    val legendSlider = ctx.slider(R.string.look_letter_size, KeyboardStyle.LEGEND_RANGE, style.legendPct, "%") {
         host.update(host.style.copy(legendPct = it))
     }
     /** The size settings as [s] has them: Large keys for low vision (#386) moves them all at once. */
@@ -153,10 +153,10 @@ fun keysPage(host: SettingsHost): PageContent {
     }
     // A skin sets capitals and clears the case (#494): these controls follow it without saving again.
     var syncing = false
-    val caseRow = ctx.choiceRow(KeyboardCase.entries.map { it.title }, style.case.ordinal) {
+    val caseRow = ctx.choiceRow(KeyboardCase.entries.map { it.label(ctx) }, style.case.ordinal) {
         if (!syncing) host.update(host.style.withCase(KeyboardCase.entries[it]))
     }
-    val capitalsSwitch = ctx.switch("Capital letters on keys", style.uppercaseLegends) {
+    val capitalsSwitch = ctx.switch(R.string.look_capital_letters, style.uppercaseLegends) {
         if (!syncing) host.update(host.style.copy(uppercaseLegends = it))
     }
     fun showCaseAndCapitals(s: KeyboardStyle) {
@@ -174,26 +174,26 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.section(ctx.getString(R.string.skins_heading)))
         addView(skins.view)
 
-        addView(ctx.section("Key shape"))
+        addView(ctx.section(R.string.look_section_key_shape))
         addView(shapeGrid)
         addView(cornerSlider)
         addView(depthSlider)
         addView(resetShape)
         addView(rims.view)
 
-        addView(ctx.section("Realism"))
+        addView(ctx.section(R.string.look_section_realism))
         addView(mechanicalSwitch)
-        addView(ctx.switch("Entrance animation", style.entrance) { host.update(host.style.copy(entrance = it)) })
-        addView(ctx.note("When the keyboard opens, the keycaps snap onto their switches, with the key sound. A touch ends it at once."))
-        addView(ctx.subheading("Keyboard case"))
+        addView(ctx.switch(R.string.look_entrance, style.entrance) { host.update(host.style.copy(entrance = it)) })
+        addView(ctx.note(R.string.look_entrance_note))
+        addView(ctx.subheading(R.string.look_case_heading))
         addView(caseRow)
-        if (style.backdrop != Backdrop.NONE) addView(ctx.note("A case takes the place of the background behind the keys."))
+        if (style.backdrop != Backdrop.NONE) addView(ctx.note(R.string.look_case_note))
 
-        addView(ctx.section("Accents"))
-        addView(ctx.switch("Shift and Delete in the accent color", style.accentKeys) { host.update(host.style.copy(accentKeys = it)) })
-        addView(ctx.switch("Glowing spectrum letters", style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
+        addView(ctx.section(R.string.look_section_accents))
+        addView(ctx.switch(R.string.look_accent_keys, style.accentKeys) { host.update(host.style.copy(accentKeys = it)) })
+        addView(ctx.switch(R.string.look_glow_letters, style.glowLegends) { host.update(host.style.copy(glowLegends = it)) })
 
-        addView(ctx.section("Size"))
+        addView(ctx.section(R.string.look_section_size))
         // One switch to big keys with big letters, for poor eyesight (#386, #387): it also moves the sliders below.
         addView(lowVisionSwitch)
         addView(ctx.note(ctx.getString(R.string.low_vision_switch_note)))
@@ -202,10 +202,10 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(heightSlider)
         addView(responsiveSwitch)
         addView(ctx.note(ctx.getString(R.string.responsive_keys_note)))
-        addView(ctx.slider("Key width", KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
+        addView(ctx.slider(R.string.look_key_width, KeyboardStyle.WIDTH_RANGE, style.widthPct, "%") { host.update(host.style.copy(widthPct = it)) })
         addView(legendSlider)
-        addView(ctx.slider("Space between keys", KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
-        addView(ctx.slider("Key spring", KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
+        addView(ctx.slider(R.string.look_key_gap, KeyboardStyle.GAP_RANGE, style.gapDp, " dp") { host.update(host.style.copy(gapDp = it)) })
+        addView(ctx.slider(R.string.look_key_spring, KeyboardStyle.SPRING_RANGE, style.springPct, "%") { host.update(host.style.copy(springPct = it)) })
         // Lens mode for low vision (#401): turned on and off with the Lens tool; set here.
         addView(ctx.subheading(ctx.getString(R.string.lens_heading)))
         addView(ctx.note(ctx.getString(R.string.lens_note)))
@@ -214,8 +214,8 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(lensSpeechSwitch)
         addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
 
-        addView(ctx.section("Legends"))
-        addView(ctx.subheading("Font"))
+        addView(ctx.section(R.string.look_section_legends))
+        addView(ctx.subheading(R.string.look_font_heading))
         addView(fonts.view)
         addView(hintsSwitch)
         addView(hintsNote)
@@ -276,11 +276,11 @@ private fun Context.shapeCard(shape: KeyShape, style: KeyboardStyle, host: Setti
         background = outline(if (chosen) t.accent.top else OUTLINE, if (chosen) 2 else 1)
         addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(TextView(context).apply {
-            text = shape.title
+            text = shape.label(context)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPaddingRelative(dp(4), dp(6), 0, dp(2))
         })
-        contentDescription = shape.title
+        contentDescription = shape.label(context)
         setOnClickListener { host.update(host.style.withShape(shape)) }
     }
 }

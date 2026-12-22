@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.AppLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
@@ -63,19 +64,19 @@ internal class BackdropGallery(private val host: SettingsHost) {
     private val moods = ctx.column()
     private val photoCard = ctx.column()
     private val photoControls = ctx.column()
-    private val matchButton = ctx.button("Use keys that match the background") {
+    private val matchButton = ctx.button(R.string.backdrop_match_button) {
         host.update(host.style.withBackdrop(host.style.backdrop))
     }
 
     val view: View = ctx.column {
-        addView(ctx.note("Keys turn to tinted glass in the colors of the background, and letters stay easy to read."))
+        addView(ctx.note(R.string.backdrop_match_note))
         addView(matchButton)
         addView(plain)
-        addView(ctx.section("Materials"))
+        addView(ctx.section(R.string.common_materials))
         addView(materials)
-        addView(ctx.section("Moods"))
+        addView(ctx.section(R.string.backdrop_section_moods))
         addView(moods)
-        addView(ctx.section("Your photo"))
+        addView(ctx.section(R.string.backdrop_section_photo))
         addView(photoCard)
         addView(photoControls)
     }
@@ -91,7 +92,7 @@ internal class BackdropGallery(private val host: SettingsHost) {
 
     fun onStyle(s: KeyboardStyle) {
         val d = drawn
-        val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical ||
+        val keysChanged = d == null || s.shape != d.shape || s.mechanical != d.mechanical || s.skin != d.skin ||
             s.cornerRatio != d.cornerRatio || s.depthDp != d.depthDp || s.backdrop != d.backdrop || s.theme != d.theme ||
             s.rimColor != d.rimColor || s.rimFinish != d.rimFinish
         val photoChanged = d == null || s.photoZoomPct != d.photoZoomPct || s.photoXPct != d.photoXPct ||
@@ -154,18 +155,22 @@ internal class BackdropGallery(private val host: SettingsHost) {
             background = ctx.outline(if (chosen) s.theme.accent.top or (0xFF shl 24) else OUTLINE, if (chosen) 2 else 1)
             addView(face, LinearLayout.LayoutParams(MATCH_PARENT, ctx.dp(CARD_HEIGHT_DP)))
             addView(TextView(ctx).apply {
-                text = b.title
+                text = b.label(ctx)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
             })
-            contentDescription = b.title
+            contentDescription = b.label(ctx)
             setOnClickListener { host.update(host.style.withBackdrop(b)) }
         }
     }
 
-    /** A letter, Shift and Enter in [t]'s colors and the style's key shape. */
-    private fun addKeys(face: LinearLayout, t: KeyboardTheme, s: KeyboardStyle) {
+    /**
+     * A letter, Shift and Enter in [t]'s colors and the style's key shape, drawn as the keys would be in [t]:
+     * a skin still worn draws its own keys (#623).
+     */
+    private fun addKeys(face: LinearLayout, t: KeyboardTheme, style: KeyboardStyle) {
         val density = ctx.resources.displayMetrics.density
+        val s = style.copy(theme = t).keysDrawn()
         fun key(p: KeyPalette, label: String, weight: Float) {
             face.addView(TextView(ctx).apply {
                 text = label
@@ -200,12 +205,12 @@ internal class BackdropGallery(private val host: SettingsHost) {
         frame = null
         sliders.clear()
         if (!BackdropPhoto.exists(ctx)) {
-            photoControls.addView(ctx.note("Pick a picture from your phone. The keyboard keeps its own copy, which never leaves the phone."))
-            photoControls.addView(ctx.button("Choose a photo") { host.pickPhoto() })
+            photoControls.addView(ctx.note(R.string.backdrop_photo_pick_note))
+            photoControls.addView(ctx.button(R.string.backdrop_choose_photo) { host.pickPhoto() })
             return
         }
         val frameHolder = ctx.column()
-        photoControls.addView(ctx.note("Drag the frame to choose the part behind the keys; pinch to zoom."))
+        photoControls.addView(ctx.note(R.string.backdrop_frame_note))
         photoControls.addView(frameHolder, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val app = ctx.applicationContext
         BackdropRenderer.work({ BackdropPhoto.load(app, FRAME_PHOTO_SIDE) }) { photo ->
@@ -217,19 +222,19 @@ internal class BackdropGallery(private val host: SettingsHost) {
             frame = v
             frameHolder.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
         }
-        sliders[ZOOM] = releaseSlider("Zoom", KeyboardStyle.PHOTO_ZOOM_RANGE, s.photoZoomPct, "%") {
+        sliders[ZOOM] = releaseSlider(ctx.getString(R.string.backdrop_zoom), KeyboardStyle.PHOTO_ZOOM_RANGE, s.photoZoomPct, "%") {
             host.update(host.style.copy(photoZoomPct = it))
         }
-        sliders[DIM] = releaseSlider("Dim", KeyboardStyle.PHOTO_DIM_RANGE, s.photoDimPct, "%") {
+        sliders[DIM] = releaseSlider(ctx.getString(R.string.backdrop_dim), KeyboardStyle.PHOTO_DIM_RANGE, s.photoDimPct, "%") {
             host.update(host.style.withPhotoDim(it))
         }
-        sliders[BLUR] = releaseSlider("Blur", KeyboardStyle.PHOTO_BLUR_RANGE, s.photoBlurPct, "%") {
+        sliders[BLUR] = releaseSlider(ctx.getString(R.string.backdrop_blur), KeyboardStyle.PHOTO_BLUR_RANGE, s.photoBlurPct, "%") {
             host.update(host.style.copy(photoBlurPct = it))
         }
         sliders.values.forEach { photoControls.addView(it) }
         photoControls.addView(ctx.row(
-            ctx.button("Choose another") { host.pickPhoto() },
-            ctx.button("Remove photo") { removePhoto() },
+            ctx.button(R.string.backdrop_choose_another) { host.pickPhoto() },
+            ctx.button(R.string.backdrop_remove_photo) { removePhoto() },
         ))
     }
 

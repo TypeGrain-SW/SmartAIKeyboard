@@ -374,6 +374,33 @@ class KeyEditorReadsTest {
         }
     }
 
+    @Test
+    fun `caps mode read from text with emoji is the same or cannot tell with the start cut off`() {
+        fun s(vararg cps: Int) = buildString { cps.forEach { appendCodePoint(it) } }
+        val grin = s(0x1F600)
+        val texts = mapOf(
+            "abc. $grin " to true,
+            "abc!$grin$grin " to true,
+            "Привет. " + s(0x1F44D, 0x1F3FD) + " " to true,
+            "abc. " + s(0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467) + " " to true,
+            "abc. " + s(0x2764, 0xFE0F) + " " to true,
+            "abc. " + s('1'.code, 0xFE0F, 0x20E3) + " " to true,
+            "(Ура! $grin) " to true,
+            "abc.\n$grin " to true,
+            "abc $grin " to false,
+            "abc. 5 $grin " to false,
+            "e.g. $grin " to false,
+        )
+        for ((text, starts) in texts) {
+            val whole = capsModeBefore(text, whole = true, reqModes = TextUtils.CAP_MODE_SENTENCES)!!
+            assertEquals("\"$text\"", starts, whole != 0)
+            for (cut in 1..text.length) {
+                val partial = capsModeBefore(text.substring(cut), whole = false, reqModes = TextUtils.CAP_MODE_SENTENCES)
+                if (partial != null) assertEquals("\"$text\" from $cut", whole, partial)
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** Types [text] key by key (a space is the space bar); returns each key with its editor reads. */

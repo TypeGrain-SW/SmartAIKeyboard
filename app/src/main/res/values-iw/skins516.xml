@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skin_red_brick">לבנים אדומות</string>
+    <string name="skin_red_brick_description">לבני חרס מנוקדות בחול, טיט אפור ומקש Enter שחור מפיח.</string>
+    <string name="skin_jerusalem_stone">אבן ירושלמית</string>
+    <string name="skin_jerusalem_stone_description">אבן גיר בהירה עם סימני סיתות ומקש Enter ורדרד.</string>
+    <string name="skin_megalith">מגלית</string>
+    <string name="skin_megalith_description">שיבוץ בהיר בגושי אנדזיט כהים וצמודים.</string>
+    <string name="skin_forged_steel">פלדה מחושלת</string>
+    <string name="skin_forged_steel_description">פלדה כחלחלה עם סימני פטיש ומסמרות בפינות.</string>
+    <string name="skin_forged_copper">נחושת מחושלת</string>
+    <string name="skin_forged_copper_description">סימני פטיש מלוטשים ואותיות כהות חרוטות לעומק.</string>
+    <string name="skin_verdigris">פטינה ירוקה</string>
+    <string name="skin_verdigris_description">נחושת שחוקה עם פטינה ירוקה בשקעים ועל מקש Enter.</string>
+    <string name="skin_bronze">ארד</string>
+    <string name="skin_bronze_description">ארד יצוק כהה עם שוליים מלוטשים ואותיות זהובות.</string>
+    <string name="skin_brass">פליז</string>
+    <string name="skin_brass_description">פליז צהוב מוברש עם ברגים בעלי חריץ ישר במקשים הרחבים.</string>
+</resources>

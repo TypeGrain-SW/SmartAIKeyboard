@@ -214,6 +214,10 @@ a dismissable tip card, **Search settings** box.
 
 ## 3. SmartAIKeyboard (ours) - current state (from code)
 
+Keys & look → Skins includes eight stone and metal finishes (#516). Red brick, Jerusalem stone,
+megalith, forged steel, forged copper, verdigris, bronze and brass use procedural textures.
+The skin changes key appearance while keeping the layout, touch targets and letter size.
+
 Settings (`settings/`): a home page with Enable / Switch keyboard buttons and a test field, then pages
 (Themes, Keys & look, Lights, Vibration, Typing, Autocorrect & suggestions, Dictionary & learning, Debug, About),
 the look and feel pages with the live keyboard pinned below; Theme catalog (swatches, incl. DynamicTheme / Material-like);
@@ -228,7 +232,8 @@ long-press accent grid (fixed 300 ms), toolbar (emoji / settings / hide), emoji 
 tones, vibration strength + release tick, autocorrect levels Off/Gentle/Normal/Strong, saved-words manager with
 forget-all, learning from final edits and touch points, no learning in password or no-personalized-learning
 fields, password/email/URL fields typed verbatim, opt-in Debug mode (logs + dev-build updates).
-- Key sounds (#20, #529): Sound & vibration > Sound is "Follow the skin" (each skin brings its sound pack) or any pack, grouped as Mechanical, Materials, Fun and Voices: 17 made in code (Clicky, Tactile, Linear, Thock, Typewriter, Steam typewriter, Soft tap, Wooden block, Stone, Gold, Steel, Playing cards, Mahjong tiles, Bubble pop, Pixel, Little toots, Polite boops), 7 recorded by the owner (Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter in English and Russian, Rude jokes marked 18+ and never a skin's), the phone's click, or None; volume and mute when the phone is silent. A pack is a manifest plus short WAV files (docs/skins.md).
+- Key sounds (#20, #529): Sound & vibration > Sound is "Follow the skin" (each skin brings its sound pack) or any pack, grouped as Mechanical, Materials, Fun and Voices: 17 made in code (Clicky, Tactile, Linear, Thock, Typewriter, Steam typewriter, Soft tap, Wooden block, Stone, Gold, Steel, Playing cards, Mahjong tiles, Bubble pop, Pixel, Little toots, Polite boops), 7 recorded by the owner (Real keyboard, Real toots, Piggy, Cough, Alien voice, Say the letter in English and Russian, Rude jokes marked 18+ and never a skin's), the user's own packs (My sounds, below), the phone's click, or None; volume and mute when the phone is silent. A pack is a manifest plus short WAV files (docs/skins.md).
+- My sounds (#542): the user's own key sounds, recorded in one take on Sound & vibration > My sounds (microphone asked for only at Record) or picked from a sound file; cleaned (high-pass, spectral noise gate), cut at the pauses (or evenly when there is none), faded and levelled; each sound played and put on Letters, Space, Enter or Delete, then saved as a pack that letters play in turn and function keys play lower. Rename, edit, delete; only the cut sounds are kept, out of backup.
 - ASCII-art banners (#217, part 1): the Translate panel's To menu has six exact encoders, ASCII art: Standard, Small, Big, Slant, Block and Shadow. They draw the typed text in big FIGlet letters with our own FIGfont reader (kerning and smushing), offline. A banner is at most 30 columns wide, so long text wraps at spaces into several banners. Russian is drawn in Latin letters. A word the font cannot draw (Hebrew, emoji) stays as plain text on its own line. The fonts come unchanged from FIGlet 2.2.5 (BSD-3-Clause) and are credited on the About page. banner.flf is left out because its license is unclear.
 - Clipboard (#22, #513) keeps text and pictures for 15 minutes, 1 hour or 6 hours. Pinned items stay until removed. Tap a preview to paste or hold to open Clipboard. If an editor declines a picture, copy it back for the app's Paste command. Pictures stay out of backups.
 - Lens mode for low vision (#401): the Lens tool (a switch, pinnable) turns it on and off (`TypingPrefs.lensMode`). A touch on the keys puts the key under the finger in focus, following it one to one, shown twice its size in a lens above the finger (beside it on the top rows); lifting types it as a tap. A hold opens the key's extra characters, picked the same way; lifting away from them or off the keys cancels. No gestures meanwhile; the emoji key stays. Keys & look > Size sets the lens's offset above the finger and "Speak the key in focus" (text to speech in the keyboard's language, never in password fields, `ime/LensSpeech`). Under TalkBack's explore by touch the keys work as usual. Code in `ui/lens/` (geometry, session rules, drawables, controller); the touches reach it through `GapFrame.interceptTouch`.
@@ -309,7 +314,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 61 | Reflections / color the pressed key | yes | no | have (#48) | - | L |
 | 62 | Key spring (release speed) | yes | no | have | - | L |
 | 63 | Entrance animation | yes | no | missing | M | L |
-| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | have (#20: 9 profiles; #529: sound packs, Follow the skin) | M | M |
+| 64 | Key sounds (profiles, volume, mute in silent) | 16 profiles | profiles + volume | have (#20: 9 profiles; #529: sound packs, Follow the skin; #542: own recorded sounds) | M | M |
 | 65 | Vibration strength / style / space bar / cursor ticks | yes | ms slider / system default | partial (strength + release tick) | S | M |
 | 66 | Adaptive touch area (neighbour-key correction) | yes | implicit | partial (KeyGeometry in corrector) | M | M |
 | 67 | Translation in keyboard | offline packs | online | missing | L | M |

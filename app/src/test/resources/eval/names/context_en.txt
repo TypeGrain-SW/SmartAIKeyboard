@@ -1,0 +1,57 @@
+# Context test sentences (#643), written by hand for the eval, no user text: words that are both a
+# name and an ordinary word ("Rose", a name; "rose", a flower), each written as it should come out.
+# The eval types every word of names_en.txt marked " ?" in lower case after the word before it and
+# checks the case that comes out.
+Yesterday my aunt Rose came over for dinner.
+He gave her a red rose on Valentine's Day.
+The sun rose over the hills.
+Hi Rose, are you coming tonight?
+I asked Rose about the meeting.
+Can you pay the bill before we leave?
+Uncle Bill fixed the old car.
+Thanks Bill, that was really helpful.
+The bill passed in the Senate.
+Please mark the box with a cross.
+Hi Mark, see you at noon.
+I talked to Mark about the trip.
+There is a dark mark on the wall.
+I will call you tomorrow.
+Hey Will, where are you?
+She said she will be late.
+My brother Jack loves football.
+Use the jack to lift the car.
+Hello Frank, long time no see.
+To be frank, I did not like it.
+She danced with grace and ease.
+Aunt Grace sent us a card.
+We hope you can come.
+Hi Hope, thanks for the gift.
+The lily in the pond was white.
+Hi Lily, happy birthday!
+She picked a daisy from the field.
+Dear Daisy, thank you for the letter.
+The ruby ring was very old.
+Hi Ruby, how are you?
+The iris of the eye controls light.
+We met Iris at the station.
+We put holly on the door for Christmas.
+Hi Holly, nice to meet you.
+We woke up at dawn.
+I called Dawn last night.
+A ray of light came through the window.
+Uncle Ray told us a story.
+A robin sat on the fence.
+Hi Robin, how was school?
+They sang a carol by the fire.
+Aunt Carol baked cookies.
+I found a penny on the floor.
+Hi Penny, are you ready?
+The amber light turned red.
+Hi Amber, see you soon.
+He climbed the steep cliff.
+Hi Cliff, welcome back.
+The dean of the faculty spoke first.
+I told Dean about the plan.
+She drew a picture and Drew signed it.
+On the eve of the battle they rested.
+Hi Eve, nice dress.

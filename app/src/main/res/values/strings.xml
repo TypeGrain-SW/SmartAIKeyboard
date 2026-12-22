@@ -342,6 +342,8 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Number row</string>
     <string name="number_row_note">Off: no row of digits; hold a top key for its digit, shown in its corner. The usual layout and Large keys for low vision each keep their own setting.</string>
+    <string name="icon_follows_enter_switch">Icon follows the Enter color</string>
+    <string name="icon_follows_enter_note">The app icon takes the color of the theme\'s Enter key: Sky, Mint, Ember, Cobalt, Sage or Brick, whichever is nearest. Off keeps the Sky icon. Material You keeps the themed icon. Some launchers hide the icon for a moment or move it on the home screen when it changes.</string>
     <!-- Lens mode for low vision (#401): its settings under Keys & look > Size, and what its speech says when
          a hold opens the extra characters; values-ru and values-iw have them too -->
     <string name="lens_heading">Lens for low vision</string>
@@ -426,6 +428,17 @@
     <string name="first_logs_turn_on_note">Turn on shows everything each log sends and asks you to agree first. Nothing is sent until you do.</string>
     <string name="first_logs_on">Typing logs are on. Thank you! You can turn them off any time in Help &amp; feedback, under Typing logs.</string>
     <string name="first_logs_later">Nothing was turned on. You can turn typing logs on any time in Help &amp; feedback, under Typing logs.</string>
+    <!-- The age check before the opt-in data switches (#451): asked once, before the first of them is turned on; %1$d is the age (16); values-ru and values-iw have them too -->
+    <string name="age_title">Your age</string>
+    <string name="age_question">Crash reports and typing logs go to the developer, so only people aged %1$d or older can turn them on. Are you %1$d or older?\n\nNo birth date is needed. Your answer stays on this phone: it is never sent, and you can change it any time in Help &amp; feedback.</string>
+    <string name="age_old_enough">I am %1$d or older</string>
+    <string name="age_younger">I am younger</string>
+    <string name="age_note_unanswered">Sending crash reports and typing logs can be turned on from the age of %1$d. Answer one question first. Typing works the same either way.</string>
+    <string name="age_note_old_enough">You said you are %1$d or older.</string>
+    <string name="age_note_younger">You said you are younger than %1$d, so crash reports and typing logs are not sent from this phone. Typing works the same.</string>
+    <string name="age_note_play">Google Play says this account is under %1$d, so crash reports and typing logs are not sent from this phone. Typing works the same.</string>
+    <string name="age_answer">Answer</string>
+    <string name="age_change">Change my answer</string>
     <string name="debug_consent_title">Turn on Debug mode?</string>
     <string name="debug_consent_text">While Debug mode is on, the keyboard keeps a full log on this phone of:\n• the keys you press, with where you touched them\n• the words and text you type, and the suggestions and corrections it shows\n• the name of the app you type in, and the kind of field\n• the text of fields where it may learn, when you close the keyboard\n\nIt never records password, e-mail or web address fields, fields that ask not to be learned from, incognito fields, or anything while learning from typing is off.\n\nTurning Debug mode on is your consent to send this full log, which includes the words and text you type, to the developer: once a day, on Wi-Fi or another unmetered network, through the developer\'s crash relay, under a random install id. Share logs also sends it to an app you pick.\n\nYou can turn Debug mode off at any time. Turning it off deletes the logs not sent yet.</string>
     <!-- Asked on the Debug page of an install that had Debug mode on before it sent logs through the relay (#336); then debug_consent_text and logs_access -->
@@ -621,6 +634,10 @@
     <string name="skin_ivory_emerald">Ivory on emerald</string>
     <string name="skin_pearl_rose">Mother-of-pearl</string>
     <string name="skin_watch_dial">Watch dial</string>
+    <string name="skin_crystal_rose">Black crystal, rose gold</string>
+    <string name="skin_crystal_gold">Black crystal, gold</string>
+    <string name="skin_crystal_silver">Black crystal, silver</string>
+    <string name="skin_diamond_platinum">Clear diamond, platinum</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>
@@ -753,4 +770,74 @@
     <string name="sound_quiet_volume" formatted="false">The volume is at 0%.</string>
     <string name="sound_quiet_silent">The phone is on silent or vibrate, so the keys are quiet.</string>
     <string name="sound_quiet_phone_click">The phone click is quiet on silent or vibrate.</string>
+    <!-- Your own key sounds (#542): Sound & vibration > My sounds. -->
+    <string name="my_sounds_title">My sounds</string>
+    <string name="my_sounds_desc">Record or pick your own key sounds, then rename, edit or delete them</string>
+    <string name="my_sounds_card_desc">Your own sounds.</string>
+    <string name="my_sounds_default_name">My sounds</string>
+    <string name="my_sounds_yours">Your sounds</string>
+    <plurals name="my_sounds_count">
+        <item quantity="one">%d sound</item>
+        <item quantity="other">%d sounds</item>
+    </plurals>
+    <string name="my_sounds_in_use">In use</string>
+    <string name="my_sounds_use">Use</string>
+    <string name="my_sounds_rename">Rename</string>
+    <string name="my_sounds_edit">Edit</string>
+    <string name="my_sounds_delete">Delete</string>
+    <string name="my_sounds_delete_confirm">Delete \"%1$s\"? Its sounds are removed from this phone.</string>
+    <string name="my_sounds_name">Name</string>
+    <string name="my_sounds_make">Make new sounds</string>
+    <string name="my_sounds_how">Record 4 to 10 short sounds with a pause between them for the letters, then one sound each for Space, Enter and Delete. The recording is cleaned, cut at the pauses and handed out in that order. Or pick a sound file (m4a, mp3, ogg, wav).</string>
+    <string name="my_sounds_length">Length of each sound</string>
+    <string name="my_sounds_length_short">0.3 s</string>
+    <string name="my_sounds_length_medium">0.6 s</string>
+    <string name="my_sounds_length_long">1 s</string>
+    <string name="my_sounds_length_whole">Whole</string>
+    <string name="my_sounds_record">Record</string>
+    <string name="my_sounds_stop">Stop</string>
+    <string name="my_sounds_pick_file">Pick a sound file</string>
+    <string name="my_sounds_recording">Recording: %1$d s of %2$d. Tap Stop when you are done.</string>
+    <string name="my_sounds_working">Cleaning and cutting the sounds…</string>
+    <string name="my_sounds_privacy">The microphone is used only here, while you record, and never by the keyboard. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups.</string>
+    <string name="my_sounds_no_mic">The microphone is not allowed, so nothing was recorded. You can pick a sound file instead.</string>
+    <string name="my_sounds_mic_failed">The microphone could not be started.</string>
+    <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file.</string>
+    <string name="my_sounds_new">New sounds</string>
+    <plurals name="my_sounds_found">
+        <item quantity="one">%d sound found. Choose the keys it plays on.</item>
+        <item quantity="other">%d sounds found. Choose the keys each one plays on.</item>
+    </plurals>
+    <string name="my_sounds_no_pause">No pause was found, so the sounds could not be told apart. Record again with a short silence between the sounds, or cut the recording evenly.</string>
+    <string name="my_sounds_even_cut">Cut evenly</string>
+    <string name="my_sounds_waveform">The recording, with the cut sounds marked</string>
+    <string name="my_sounds_piece">Sound %1$d · %2$s s</string>
+    <string name="my_sounds_play">Play</string>
+    <string name="my_sounds_remove">Remove</string>
+    <string name="my_sounds_group_letters">Letters</string>
+    <string name="my_sounds_group_space">Space</string>
+    <string name="my_sounds_group_enter">Enter</string>
+    <string name="my_sounds_group_delete">Delete</string>
+    <string name="my_sounds_turns">Letters play their sounds in turn, each a little higher or lower. Shift, 123 and the other function keys play the letter sounds a little lower. Space, Enter and Delete without a sound of their own play a letter\'s.</string>
+    <string name="my_sounds_save">Save</string>
+    <string name="my_sounds_discard">Discard</string>
+    <string name="my_sounds_need_letter">Put at least one sound in Letters.</string>
+    <string name="my_sounds_saved">Saved: \"%1$s\" now plays on the keys.</string>
+    <string name="my_sounds_save_failed">The sounds could not be saved.</string>
+
+    <!-- The settings home's tip and announcement cards (#181). values-ru and values-iw have them too -->
+    <string name="home_tip_heading">Did you know?</string>
+    <string name="home_tip_show_me">Show me</string>
+    <string name="home_news_heading">New</string>
+    <string name="home_card_close">Close</string>
+    <string name="tip_one_handed">One-handed mode moves the keys to the left or right edge, closer to your thumb.</string>
+    <string name="tip_clipboard">The Clipboard tool keeps what you copied, so you can paste it again later. Pin a copy to keep it.</string>
+    <string name="tip_translate">The Translate tool turns what you type into another language, right on the phone.</string>
+    <string name="tip_letter_size">Letters too small? Make the letters on the keys bigger, or turn on large keys.</string>
+    <string name="tip_skins">Skins change the whole keyboard at once: keys, letters, background and sound.</string>
+    <string name="tip_incognito">With Incognito on, the keyboard learns nothing you type and keeps no new copies in the clipboard history.</string>
+    <string name="tip_backup">Save your settings and words to a file, and bring them back on a new phone.</string>
+    <string name="news_sounds_title">16 new key sounds</string>
+    <string name="news_sounds_text">Stone, gold and steel, playing cards, mahjong tiles, 8-bit blips, a recorded mechanical keyboard and a voice that says each letter.</string>
+    <string name="news_sounds_action">Listen</string>
 </resources>

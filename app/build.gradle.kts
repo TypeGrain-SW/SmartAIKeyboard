@@ -195,7 +195,9 @@ android {
 // The on-device model's native libraries (native/llm, #131): built by native/llm/build.sh in Qualcomm's
 // toolchain image and published as a release asset, so no binaries live in git. The build downloads
 // the pinned zip and checks its SHA-256; -PllmNativeZip=<path> uses a local build instead (same check
-// unless it is a new build: then pass -PllmNativeSha256=<its hash>).
+// unless it is a new build: then pass -PllmNativeSha256=<its hash>). A local build must be version 5
+// (#645): NativeLlm.nativeGenerate's arguments changed in it, and an older library would most likely
+// crash the :llm process on the first run.
 val llmVersion = rootProject.file("native/llm/VERSION").readText().trim()
 val llmZipName = "typegrain-llm-$llmVersion.zip"
 val llmZipUrl = "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/native-llm-$llmVersion/$llmZipName"
@@ -344,6 +346,34 @@ val collectChangeNotes by tasks.registering(CollectChangeNotes::class) {
     commit.set(gitSha + if (gitDirty) "-dirty" else "")
 }
 
+// The word lists compiled for mapping (#644 stage 1, buildSrc/src/main/kotlin/BuildLexicons.kt): each
+// assets/dict/<lang>.txt, without its misspellings, becomes dict/<lang>.lex among the generated assets.
+// Build outputs only: the text stays the source, in git and in the APK.
+// Only a run of nothing but Roborazzi tasks leaves them out: its tests read no word list (a keyboard
+// that loads one there reads the text, as the app does without the file). Any other task named (an
+// abbreviation too) builds them.
+val lexiconsWanted = !screenshotRun || gradle.startParameter.taskNames.any { !it.startsWith("-") && "Roborazzi" !in it }
+val buildLexicons = tasks.register<BuildLexicons>("buildLexicons") {
+    description = "Compiles the bundled word lists into the files the app maps into memory."
+    wordLists.from(fileTree("src/main/assets/dict") { include("*.txt"); exclude("*.bigrams.txt") })
+    misspellings.set(layout.projectDirectory.dir("src/main/assets/misspell"))
+}
+// And no app or bundle is ever packaged without them: a run that left them out fails here, before it
+// builds anything, if it would package one after all.
+// The tasks that make an APK or a bundle of a build type (packageDebug, bundlePlay, installRelease, ...),
+// not the class jars of the tests (bundleDebugClassesToCompileJar).
+val packagesApp by lazy {
+    val variant = android.buildTypes.names.joinToString("|") { it.replaceFirstChar(Char::uppercaseChar) }
+    Regex("assemble|bundle|(assemble|bundle|install|package)($variant)|(package|sign)($variant)Bundle")
+}
+gradle.taskGraph.whenReady {
+    if (lexiconsWanted) return@whenReady
+    val packaging = allTasks.filter { it.project == project && packagesApp.matches(it.name) }
+    if (packaging.isNotEmpty()) {
+        throw GradleException("${packaging.first().path} would package the app without the compiled word lists (#644)")
+    }
+}
+
 // Screenshot tests (#261, docs/screenshot-tests.md): the golden images live in src/test/screenshots,
 // the differences of a failed verify go to build/outputs/screenshots_comparison.
 roborazzi {
@@ -356,6 +386,15 @@ roborazzi {
 // ChangeNotesTest checks every note: a changed note must run the unit tests again.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("changes")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // The engine tests map the compiled word lists as the app does (TestData, #644); the screenshot
+    // tests never do, so a screenshot run does not build them.
+    if (lexiconsWanted) {
+        val lexicons = buildLexicons.flatMap { it.output }
+        inputs.dir(lexicons).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("lexicons")
+        jvmArgumentProviders.add(CommandLineArgumentProvider {
+            listOf("-Dtypegrain.lexicons=${lexicons.get().asFile.resolve("dict").absolutePath}")
+        })
+    }
     inputs.property("screenshotRun", screenshotRun)
     if (screenshotRun) {
         filter.includeTestsMatching(screenshotTests)
@@ -398,6 +437,7 @@ androidComponents {
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(collectChangeNotes, CollectChangeNotes::output)
+        if (lexiconsWanted) variant.sources.assets?.addGeneratedSourceDirectory(buildLexicons, BuildLexicons::output)
     }
 }
 

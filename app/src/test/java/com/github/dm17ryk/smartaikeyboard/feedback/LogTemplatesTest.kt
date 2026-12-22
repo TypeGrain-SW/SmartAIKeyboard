@@ -23,7 +23,6 @@ class LogTemplatesTest {
         "ChangeLog.kt" to "note {}: {}", // a note id and its parse errors
         "DebugSync.kt" to "{}", // the status sentence shown in the settings
         "RelayLogs.kt" to "{}", // the same, for the logs sent through the crash relay
-        "LlmService.kt" to "Loaded {} on {} with {} threads in {} ms", // the model file's path
         "OpenSourcePage.kt" to "Cannot read {}/{}", // an asset path
         "OpenSourcePage.kt" to "Cannot parse {}/{}",
         "KeySoundPlayer.kt" to "key sounds of {} not written", // a sound profile object
@@ -79,7 +78,7 @@ class LogTemplatesTest {
     fun `values in a message are tried as each kind of placeholder`() {
         assertEquals(listOf("corrector ", null, ": ", null, " words"), LogCalls.parts("\"corrector \$lang: \${n.size} words\""))
         assertTrue(kept(listOf("corrector ", null, ": ", null, " words, ", null, " learned, ", null, " removed, context ",
-            null, ", in ", null, " ms")))
+            null, ", mapped ", null, ", in ", null, " ms")))
         assertTrue(kept(listOf("Token ", null, " failed: ", null)))
         assertFalse(kept(listOf("cannot load corrector for ", null, " now")))
     }

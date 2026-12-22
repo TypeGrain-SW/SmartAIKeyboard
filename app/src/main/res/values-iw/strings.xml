@@ -2,8 +2,9 @@
 <!-- Hebrew (values-iw: the folder name every Android version resolves for Hebrew). Only the first-run
      step (#260), the feedback links it shares with Help & feedback, the feedback form (#278), the
      emoticons (#288), the one-tap fixes (#289), the typing logs (#336), the updates (#335),
-     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated so far; every
-     other string falls back to values/strings.xml. -->
+     Backup and restore (#58), resizing (#25) and Never suggest (#45) are translated here, and every
+     Settings page's own texts (#604) in strings_settings_*.xml; any other string falls back to
+     values/strings.xml. -->
 <resources>
     <string name="help_us_title">עזרו לשפר את Typegrain</string>
     <string name="help_us_row_desc">דוחות קריסה ומשוב: מה הם עושים ואיך שולחים אותם</string>
@@ -247,6 +248,8 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">שורת ספרות</string>
     <string name="number_row_note">כבוי: אין שורת ספרות; הספרה מופיעה בפינת המקש העליון, בלחיצה ארוכה. לפריסה הרגילה ולמקשים הגדולים לראייה ירודה יש הגדרה נפרדת.</string>
+    <string name="icon_follows_enter_switch">הסמל עוקב אחרי צבע Enter</string>
+    <string name="icon_follows_enter_note">סמל האפליקציה לובש את צבע מקש ה-Enter של ערכת הנושא: Sky, Mint, Ember, Cobalt, Sage או Brick, הקרוב ביותר. כבוי: נשאר סמל Sky. בערכת Material You נשאר הסמל הנושאי. משגרים מסוימים מסתירים את הסמל לרגע או מזיזים אותו במסך הבית כשהוא משתנה.</string>
     <!-- Lens mode for low vision (#401) -->
     <string name="lens_heading">זכוכית מגדלת לראייה ירודה</string>
     <string name="lens_note">מפעילים ומכבים את מצב הזכוכית המגדלת בכלי ״זכוכית מגדלת״ (כפתור הרשת בסרגל; אפשר להצמיד אותו). במצב הזכוכית המגדלת, געו במקשים והזיזו את האצבע: זכוכית מגדלת מעל האצבע מראה את המקשים פי שניים, והמקש שמתחת לאצבע מסומן. הרימו את האצבע כדי להקליד אותו. החזיקו מקש כדי לפתוח את התווים הנוספים שלו, החליקו אל אחד מהם והרימו; הרימו הרחק מהם כדי לבטל. החלקות ומחוות אחרות כבויות במצב הזכוכית המגדלת.</string>
@@ -266,7 +269,7 @@
     <string name="lens_tool_on">מצב הזכוכית המגדלת פועל: געו במקשים, החליקו והרימו כדי להקליד.</string>
     <string name="lens_tool_off">מצב הזכוכית המגדלת כבוי.</string>
     <string name="tool_switch_off">%1$s, כבוי</string>
-    <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד Keys &amp; look בהגדרות.</string>
+    <string name="resize_grabber_desc">שינוי גודל המקלדת: גררו למעלה או למטה. אפשר לשנות אותו גם ב״%1$s״ בעמוד „מקשים ומראה” בהגדרות.</string>
     <string name="emoticons_switch_note">הקלידו סמיילי כמו :) או &lt;3 וההצעות יציעו את האימוג׳י שלו. הכניסו אימוג׳י מלוח האימוג׳י, מההצעות או מהדבקה, וההצעות יציעו את צורת הטקסט הישנה שלו, כמו ¯\\_(ツ)_/¯. שום דבר לא משתנה עד שתקישו על אחת מהן. הטבלה המלאה נמצאת בעזרה ומשוב.</string>
     <string name="emoticons_intro">הקלידו אחד מאלה בתחילת מילה וההצעות יציעו את האימוג׳י שלו. הכניסו אחד מהאימוג׳י וההצעות יציעו את צורת הטקסט שלו. הקישו כדי להחליף, ולחצו מיד על מחיקה כדי להחזיר. המתג נמצא בתיקון אוטומטי והצעות.</string>
     <string name="emoticons_to_emoji">מוקלד ← אימוג׳י</string>
@@ -323,6 +326,17 @@
     <string name="first_logs_turn_on_note">כפתור ההפעלה מראה את כל מה שכל יומן שולח ומבקש קודם את הסכמתכם. שום דבר לא נשלח עד שתסכימו.</string>
     <string name="first_logs_on">יומני ההקלדה מופעלים. תודה! אפשר לכבות אותם בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
     <string name="first_logs_later">שום דבר לא הופעל. אפשר להפעיל את יומני ההקלדה בכל עת בעזרה ומשוב, תחת יומני הקלדה.</string>
+    <!-- בדיקת הגיל לפני מתגי שליחת הנתונים (#451); %1$d הוא הגיל (16) -->
+    <string name="age_title">הגיל שלך</string>
+    <string name="age_question">דיווחי קריסות ויומני הקלדה נשלחים למפתח, ולכן רק מגיל %1$d ומעלה אפשר להפעיל אותם. האם הגיל שלך %1$d ומעלה?\n\nאין צורך בתאריך לידה. התשובה נשארת בטלפון הזה: היא לעולם לא נשלחת, ואפשר לשנות אותה בכל עת בעזרה ומשוב.</string>
+    <string name="age_old_enough">הגיל שלי %1$d ומעלה</string>
+    <string name="age_younger">הגיל שלי פחות מזה</string>
+    <string name="age_note_unanswered">אפשר להפעיל שליחה של דיווחי קריסות ויומני הקלדה מגיל %1$d. קודם יש לענות על שאלה אחת. ההקלדה עובדת אותו דבר בכל מקרה.</string>
+    <string name="age_note_old_enough">ענית שהגיל שלך %1$d ומעלה.</string>
+    <string name="age_note_younger">ענית שהגיל שלך פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_note_play">לפי Google Play, הגיל של בעל החשבון פחות מ-%1$d, ולכן דיווחי קריסות ויומני הקלדה לא נשלחים מהטלפון הזה. ההקלדה עובדת כרגיל.</string>
+    <string name="age_answer">לענות</string>
+    <string name="age_change">לשנות את התשובה</string>
     <string name="debug_consent_title">להפעיל מצב ניפוי באגים?</string>
     <string name="debug_consent_text">כל עוד מצב ניפוי באגים פועל, המקלדת שומרת בטלפון יומן מלא של:\n• המקשים שאתם לוחצים, עם מקום הנגיעה\n• המילים והטקסט שאתם מקלידים, וההצעות והתיקונים שהיא מציגה\n• שם האפליקציה שבה אתם מקלידים, וסוג השדה\n• הטקסט של שדות שהיא רשאית ללמוד מהם, כשאתם סוגרים את המקלדת\n\nהיא לעולם לא רושמת שדות סיסמה, כתובות דוא״ל או אתרים, שדות שמבקשים לא ללמוד מהם, שדות גלישה בסתר, או משהו בכלל כשהלמידה מהקלדה כבויה.\n\nהפעלת מצב ניפוי באגים היא הסכמתכם לשלוח את היומן המלא הזה, שכולל את המילים והטקסט שאתם מקלידים, למפתח: פעם ביום, ב-Wi-Fi או ברשת אחרת ללא הגבלת נתונים, דרך שירות דיווחי הקריסות של המפתח, תחת מזהה התקנה אקראי. Share logs שולח אותו גם לאפליקציה שתבחרו.\n\nאפשר לכבות את מצב ניפוי באגים בכל עת. כיבוי מוחק את היומנים שעוד לא נשלחו.</string>
     <string name="debug_relay_consent_title">לשלוח את היומנים של מצב ניפוי באגים?</string>
@@ -522,6 +536,10 @@
     <string name="skin_ivory_emerald">שנהב על אזמרגד</string>
     <string name="skin_pearl_rose">אם הפנינה</string>
     <string name="skin_watch_dial">לוח שעון</string>
+    <string name="skin_crystal_rose">קריסטל שחור, זהב ורוד</string>
+    <string name="skin_crystal_gold">קריסטל שחור, זהב</string>
+    <string name="skin_crystal_silver">קריסטל שחור, כסף</string>
+    <string name="skin_diamond_platinum">יהלום, פלטינה</string>
     <string name="skin_calligraphy">קליגרפיה</string>
     <string name="skin_parchment">קלף</string>
     <string name="skin_carved_stone">אבן מגולפת</string>
@@ -647,8 +665,81 @@
     <string name="sound_try_enter">Enter</string>
     <string name="sound_try_keyboard">או הקלידו במקלדת שלמטה.</string>
     <string name="sound_quiet_choose">בחרו צליל למעלה.</string>
-    <string name="sound_quiet_no_skin">אין סקין פעיל: בחרו סקין בעמוד „Keys &amp; look”, או צליל למעלה.</string>
+    <string name="sound_quiet_no_skin">אין סקין פעיל: בחרו סקין בעמוד „מקשים ומראה”, או צליל למעלה.</string>
     <string name="sound_quiet_volume" formatted="false">העוצמה על 0%.</string>
     <string name="sound_quiet_silent">הטלפון במצב שקט או רטט, ולכן המקשים שקטים.</string>
     <string name="sound_quiet_phone_click">הקליק של הטלפון לא נשמע במצב שקט או רטט.</string>
+    <string name="my_sounds_title">הצלילים שלי</string>
+    <string name="my_sounds_desc">הקליטו או בחרו צלילי מקשים משלכם, ואז שנו להם שם, ערכו או מחקו אותם</string>
+    <string name="my_sounds_card_desc">הצלילים שלכם.</string>
+    <string name="my_sounds_default_name">הצלילים שלי</string>
+    <string name="my_sounds_yours">הצלילים שלכם</string>
+    <plurals name="my_sounds_count">
+        <item quantity="one">צליל אחד</item>
+        <item quantity="two">שני צלילים</item>
+        <item quantity="many">%d צלילים</item>
+        <item quantity="other">%d צלילים</item>
+    </plurals>
+    <string name="my_sounds_in_use">בשימוש</string>
+    <string name="my_sounds_use">בחירה</string>
+    <string name="my_sounds_rename">שינוי שם</string>
+    <string name="my_sounds_edit">עריכה</string>
+    <string name="my_sounds_delete">מחיקה</string>
+    <string name="my_sounds_delete_confirm">למחוק את \"%1$s\"? הצלילים שלו יימחקו מהטלפון.</string>
+    <string name="my_sounds_name">שם</string>
+    <string name="my_sounds_make">צלילים חדשים</string>
+    <string name="my_sounds_how">הקליטו 4 עד 10 צלילים קצרים עם הפסקה ביניהם בשביל האותיות, ואז צליל אחד לכל אחד מהמקשים רווח, Enter ומחיקה. ההקלטה מנוקה, נחתכת בהפסקות והצלילים מחולקים בסדר הזה. או בחרו קובץ צליל (m4a,‏ mp3,‏ ogg,‏ wav).</string>
+    <string name="my_sounds_length">אורך כל צליל</string>
+    <string name="my_sounds_length_short">0.3 שנ׳</string>
+    <string name="my_sounds_length_medium">0.6 שנ׳</string>
+    <string name="my_sounds_length_long">1 שנ׳</string>
+    <string name="my_sounds_length_whole">כולו</string>
+    <string name="my_sounds_record">הקלטה</string>
+    <string name="my_sounds_stop">עצירה</string>
+    <string name="my_sounds_pick_file">בחירת קובץ צליל</string>
+    <string name="my_sounds_recording">מקליט: %1$d שנ׳ מתוך %2$d. הקישו על עצירה כשתסיימו.</string>
+    <string name="my_sounds_working">מנקה וחותך את הצלילים…</string>
+    <string name="my_sounds_privacy">המיקרופון פועל רק כאן, בזמן ההקלטה, ואף פעם לא במקלדת. נשמרים רק הצלילים החתוכים: ההקלטה עצמה לא נשמרת, והצלילים שלכם לא נכנסים לגיבויים.</string>
+    <string name="my_sounds_no_mic">אין הרשאה למיקרופון, ולכן שום דבר לא הוקלט. אפשר לבחור קובץ צליל במקום.</string>
+    <string name="my_sounds_mic_failed">לא ניתן היה להפעיל את המיקרופון.</string>
+    <string name="my_sounds_file_failed">לא ניתן היה לקרוא את הקובץ הזה. נסו קובץ m4a,‏ mp3,‏ ogg או wav.</string>
+    <string name="my_sounds_new">צלילים חדשים</string>
+    <plurals name="my_sounds_found">
+        <item quantity="one">נמצא צליל אחד. בחרו באילו מקשים הוא יישמע.</item>
+        <item quantity="two">נמצאו שני צלילים. בחרו את המקשים של כל אחד.</item>
+        <item quantity="many">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
+        <item quantity="other">נמצאו %d צלילים. בחרו את המקשים של כל אחד.</item>
+    </plurals>
+    <string name="my_sounds_no_pause">לא נמצאה הפסקה, ולכן לא ניתן היה להפריד בין הצלילים. הקליטו שוב עם שקט קצר בין הצלילים, או חתכו את ההקלטה לחלקים שווים.</string>
+    <string name="my_sounds_even_cut">חיתוך לחלקים שווים</string>
+    <string name="my_sounds_waveform">ההקלטה, עם הצלילים החתוכים מסומנים</string>
+    <string name="my_sounds_piece">צליל %1$d · %2$s שנ׳</string>
+    <string name="my_sounds_play">השמעה</string>
+    <string name="my_sounds_remove">הסרה</string>
+    <string name="my_sounds_group_letters">אותיות</string>
+    <string name="my_sounds_group_space">רווח</string>
+    <string name="my_sounds_group_enter">Enter</string>
+    <string name="my_sounds_group_delete">מחיקה</string>
+    <string name="my_sounds_turns">האותיות משמיעות את הצלילים שלהן לפי התור, כל פעם קצת גבוה או נמוך יותר. Shift,‏ 123 ושאר מקשי הפעולה משמיעים את צלילי האותיות קצת נמוך יותר. רווח, Enter ומחיקה בלי צליל משלהם משמיעים צליל של אות.</string>
+    <string name="my_sounds_save">שמירה</string>
+    <string name="my_sounds_discard">ביטול</string>
+    <string name="my_sounds_need_letter">שימו לפחות צליל אחד באותיות.</string>
+    <string name="my_sounds_saved">נשמר: \"%1$s\" נשמע עכשיו במקשים.</string>
+    <string name="my_sounds_save_failed">לא ניתן היה לשמור את הצלילים.</string>
+
+    <!-- כרטיסי הטיפ וההודעה בדף הבית של ההגדרות (#181) -->
+    <string name="home_tip_heading">הידעת?</string>
+    <string name="home_tip_show_me">הראו לי</string>
+    <string name="home_news_heading">חדש</string>
+    <string name="home_card_close">סגירה</string>
+    <string name="tip_one_handed">מצב יד אחת מזיז את המקשים לקצה השמאלי או הימני, קרוב יותר לאגודל.</string>
+    <string name="tip_clipboard">כלי הלוח שומר את מה שהעתקתם, כדי שתוכלו להדביק אותו שוב מאוחר יותר. הצמידו העתקה כדי לשמור אותה.</string>
+    <string name="tip_translate">כלי התרגום מתרגם את מה שאתם מקלידים לשפה אחרת, ישירות בטלפון.</string>
+    <string name="tip_letter_size">האותיות קטנות מדי? הגדילו את האותיות על המקשים, או הפעילו מקשים גדולים.</string>
+    <string name="tip_skins">סקינים משנים את כל המקלדת בבת אחת: מקשים, אותיות, רקע וצליל.</string>
+    <string name="tip_incognito">כשגלישה בסתר פועלת, המקלדת לא לומדת שום דבר ממה שאתם מקלידים ולא שומרת העתקות חדשות בהיסטוריית הלוח.</string>
+    <string name="tip_backup">שמרו את ההגדרות והמילים שלכם בקובץ, והחזירו אותן בטלפון חדש.</string>
+    <string name="news_sounds_title">16 צלילי מקשים חדשים</string>
+    <string name="news_sounds_text">אבן, זהב ופלדה, קלפים, אבני מהג׳ונג, צלילי 8 ביט, מקלדת מכנית מוקלטת וקול שאומר כל אות.</string>
+    <string name="news_sounds_action">להאזנה</string>
 </resources>

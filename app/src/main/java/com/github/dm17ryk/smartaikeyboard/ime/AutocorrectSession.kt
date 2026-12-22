@@ -236,10 +236,12 @@ class AutocorrectSession(
 
     /**
      * What a word finished without a corrector is checked with once one is there (#285). [identifier]:
-     * it was part of an identifier, so it is never written as a name ([inIdentifier], #370).
+     * it was part of an identifier, so it is never written as a name ([inIdentifier], #370). [cue]:
+     * the word a name was read after ([WordBefore.cue], #643).
      */
     private class Late(
         val context: String?,
+        val cue: String?,
         val touches: List<Touch?>,
         val id: Int,
         val identifier: Boolean,
@@ -432,12 +434,25 @@ class AutocorrectSession(
      * The word before the one being typed, read from the editor: [BigramModel.START] after a sentence
      * end or at the start of the field, null when it cannot be told (digits, symbols, long words cut off).
      */
-    fun contextWord(): String? {
+    fun contextWord(): String? = wordBefore().word
+
+    /**
+     * The word before the one being typed ([contextWord]) and the word a person's name is read after
+     * ([cueWordOf], #643), from one read of the editor.
+     */
+    fun wordBefore(): WordBefore {
         val typed = currentWord
-        val before = target.textBefore(CONTEXT_CHARS + typed.length)?.toString() ?: return null
-        if (!before.endsWith(typed)) return null
+        val before = target.textBefore(CONTEXT_CHARS + typed.length)?.toString() ?: return WordBefore.NONE
+        if (!before.endsWith(typed)) return WordBefore.NONE
         val atFieldStart = before.length < CONTEXT_CHARS + typed.length
-        return previousWordOf(before.substring(0, before.length - typed.length), atFieldStart)
+        val text = before.substring(0, before.length - typed.length)
+        val word = previousWordOf(text, atFieldStart)
+        return WordBefore(word, word ?: cueWordOf(text, atFieldStart))
+    }
+
+    /** The word before the one being typed ([word], see [contextWord]) and the word a name cue is read from ([cue]). */
+    data class WordBefore(val word: String?, val cue: String?) {
+        companion object { val NONE = WordBefore(null, null) }
     }
 
     /** [autoCapital]: auto caps, not the user's Shift, capitalised [text] (see [autoCapital]). */
@@ -957,7 +972,8 @@ class AutocorrectSession(
         val correctable = correctionEnabled && !attached && asTyped.none(::isMark) && emojiCodeAt() == null && !emoticon
         // Still journaled as typed, like any word kept, but never checked or changed (#411).
         val address = correctable && inLink
-        val context = if (correctable) contextWord() else null
+        val around = if (correctable) wordBefore() else WordBefore.NONE
+        val context = around.word
         // "shооt" typed across a language switch is checked, and committed, as "shoot" (#245).
         val typed = if (correctable) unmixed(asTyped) else asTyped
         val fixedFragment = if (correctionEnabled && attached) unmixFragment(asTyped) else null
@@ -975,7 +991,7 @@ class AutocorrectSession(
         if (c != null && autoCorrectEnabled && !address && mergeAccidentalSpaces(c, typed, asTyped, trailing, next)) return
         if (c != null && autoCorrectEnabled && !address && joinWrongDash(c, typed, asTyped, trailing, dashed)) return
 
-        val result = if (address) null else c?.correct(typed, context, touched, capital)
+        val result = if (address) null else c?.correct(typed, context, touched, capital, around.cue)
         val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
         val named = result?.capitalized == true && !identifier
         val suggested = result?.let { autoCorrection(it, typed, identifier) }?.takeIf { autoCorrectEnabled }
@@ -996,6 +1012,8 @@ class AutocorrectSession(
             "corrected" to (auto != null),
             // Put in as a proper noun, with its capitals ("paris" -> "Paris", #370): a flag, never the word.
             "capitalized" to (auto != null && named),
+            // Of those, a person's name that is also a word, put in after a cue ("пришла Роза", #643): a flag.
+            "nameCue" to (auto != null && named && result?.nameCue == true),
             // The rule that kept the typed word ("margin", "cost", ...), or why it was not checked
             // ("loading", "fragment", ...): a name, never text (#206, #245).
             "why" to (result?.kept?.tag ?: if (result == null) whyUnchecked(asTyped, emoticon, address) else null),
@@ -1015,7 +1033,7 @@ class AutocorrectSession(
             (next == " " || next in SPLIT_ENDS)) splitBefore(c, typed, out, trailing) else null
         // Finished while the corrector loads: checked, and reported for learning, once it is there (#285).
         // A word of an address is never checked, then or later (#411).
-        val late = if (correctable && c == null && !address) Late(context, touched, id, identifier, capital) else null
+        val late = if (correctable && c == null && !address) Late(context, around.cue, touched, id, identifier, capital) else null
         val entry = CommittedWord(typed, out, corrected = auto != null, touches = touched, replaces = replaces, id = id,
             heldBack = heldBack(c, result))
         // The word before, read again now that this one follows it (#495): changed, or the change offered.
@@ -1269,8 +1287,9 @@ class AutocorrectSession(
             }
             // The word before it as it is now, corrected or not.
             val context = if (i == 0) late.context else checked[i - 1].committed
+            val cue = if (i == 0) late.cue else context
             val started = System.nanoTime()
-            val result = c.correct(p.typed, context, late.touches, late.autoCapital)
+            val result = c.correct(p.typed, context, late.touches, late.autoCapital, cue)
             val correctMs = (System.nanoTime() - started) / NANOS_PER_MS
             val out = autoCorrection(result, p.typed, late.identifier)?.takeIf { autoCorrectEnabled && it != p.committed }
                 ?: p.committed
@@ -1284,6 +1303,7 @@ class AutocorrectSession(
                 "corrected" to corrected,
                 // Written as a name, as when checked on the spot (#370): a flag, never the word.
                 "capitalized" to (corrected && result.capitalized && !late.identifier),
+                "nameCue" to (corrected && result.nameCue && !late.identifier),
                 "why" to result.kept?.tag,
                 "checked" to true,
                 "known" to result.typedIsKnown,
@@ -1583,6 +1603,17 @@ class AutocorrectSession(
         private val SMILEY_START = setOf(":", ";")
         private const val SENTENCE_END =".!?\n"
 
+        /**
+         * The word before an address comma at the end of [text] ("привет, " of "привет, роза"), which a
+         * person's name that is also a word is read after (#643); null when [text] ends otherwise.
+         * [previousWordOf] gives none there, so the context model never reads across the comma.
+         */
+        internal fun cueWordOf(text: String, atFieldStart: Boolean): String? {
+            val trimmed = text.trimEnd(' ')
+            if (!trimmed.endsWith(',')) return null
+            return previousWordOf(trimmed.dropLast(1), atFieldStart)?.takeIf { it != BigramModel.START }
+        }
+
         /** Last word of [text] (the text before the current word); see [contextWord]. */
         internal fun previousWordOf(text: String, atFieldStart: Boolean): String? {
             val trimmed = text.trimEnd(' ')
@@ -1596,6 +1627,9 @@ class AutocorrectSession(
             // period after a word with a period in it). Read at a sentence start, such a word is still
             // corrected as one ("yhe" -> "the"); the capital rule of #605 waits for auto caps anyway.
             if (last in SENTENCE_END) return BigramModel.START
+            // The same with emoji after the mark ("Wait... 😀 ", "e.g. 😀 "), as the rule above reads it (#642).
+            val beforeEmoji = trimmed.substring(0, skipEmojiBack(trimmed, trimmed.length, atFieldStart)).trimEnd(' ', '\t')
+            if (beforeEmoji.isNotEmpty() && beforeEmoji.last() in SENTENCE_END) return BigramModel.START
             if (!last.isLetter()) return null
             var start = trimmed.length
             while (start > 0 && trimmed[start - 1].isLetter()) start--

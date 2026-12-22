@@ -86,6 +86,12 @@ internal object FrozenEval {
 
     private val WORD = Regex("\\p{L}+")
 
+    /** The name evals' inputs (#643), `eval/names/<name>_<lang>.txt`: the name lists and the sentences. */
+    val NAME_EVAL_FILES = listOf("names", "context")
+
+    /** The languages the name evals have inputs for. */
+    val NAME_EVAL_LANGUAGES = listOf("en", "ru")
+
     /** Every word, lower case, of [text]. */
     fun wordsOf(text: String): List<String> = WORD.findAll(text.lowercase()).map { it.value }.toList()
 
@@ -99,6 +105,10 @@ internal object FrozenEval {
         File(TestData.resourceDir, "eval/sentences_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
         File(TestData.resourceDir, "eval/heldout_$lang.txt").forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
         RegressionSet.file(lang).takeIf { it.isFile }?.forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        for (name in NAME_EVAL_FILES) {
+            File(TestData.resourceDir, "eval/names/${name}_$lang.txt").takeIf { it.isFile }
+                ?.forEachLine(Charsets.UTF_8) { out += wordsOf(it) }
+        }
         out += DictionaryEvalInputs.words(lang)
         return out
     }

@@ -6,7 +6,9 @@ import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.blockReachPx
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.capsReachDp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -62,7 +64,8 @@ object KeyboardSize {
      * its face's light line, a skin's rim, glow or the halo under it. The rows above draw it into the gap
      * below them; the last row had no gap, so the keyboard's bottom edge cut it off (a gold rim's lowest line).
      * It is half a row gap, the room every other row has below it (3 dp with the default gap), or more for a
-     * skin whose keys draw further ([capsReachDp]). A key's side and shadow are inside its cell: they need no
+     * skin whose keys draw further ([capsReachDp]), from where its stones end that reach into the gaps between
+     * them ([blockReachPx], #516). A key's side and shadow are inside its cell: they need no
      * room. A skin's spot light is left out on purpose (#637: it should stay on the face). The keys keep their
      * size and place: the keyboard grows by this much, and [windowFit] counts it.
      *
@@ -70,16 +73,20 @@ object KeyboardSize {
      */
     fun bottomMarginPx(style: KeyboardStyle, density: Float): Int {
         val drawn = style.keysDrawn()
-        val reach = ceil((EDGE_REACH_DP + capsReachDp(capsDrawn(drawn))) * density - FLOAT_SLACK).toInt()
-        return maxOf(reach, rowGapPx(drawn, density) / 2)
+        val caps = capsDrawn(drawn)
+        val reach = ceil((EDGE_REACH_DP + capsReachDp(caps)) * density - FLOAT_SLACK).toInt()
+        val halfGap = rowGapPx(drawn, density) / 2
+        val block = if (caps.any { it is CapEffect.Material }) blockReachPx(halfGap, drawn.outline == KeyOutline.FITTED, density) else 0
+        return maxOf(block + reach, halfGap)
     }
 
     /**
      * The skin's cap effects the keys of [drawn] draw, as [KeyboardStyle.keycap] gives them: all of them on a
-     * plain cap, a typewriter key's halo and glints, none on morphing or mechanical keys.
+     * plain cap and on a mechanical one, whose top takes the skin's whole face (#623), a typewriter key's halo and
+     * glints, none on morphing keys.
      */
     private fun capsDrawn(drawn: KeyboardStyle): List<CapEffect> = when {
-        drawn.theme.morph || drawn.mechanical && !drawn.shape.rimmed -> emptyList()
+        drawn.theme.morph -> emptyList()
         drawn.shape.rimmed -> drawn.effects.caps.filter { it is CapEffect.Halo || it is CapEffect.Glint }
         else -> drawn.effects.caps
     }

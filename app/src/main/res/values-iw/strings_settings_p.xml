@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages' titles and their descriptions on the home list (#604) -->
+<resources>
+    <string name="page_themes">ערכות נושא</string>
+    <string name="page_themes_desc">מצב בהיר, כהה או AMOLED, וערכות צבעים באוספים</string>
+    <string name="page_background">רקע</string>
+    <string name="page_background_desc">עץ, מתכת, אווירות או התמונה שלכם מאחורי המקשים</string>
+    <string name="page_keys">מקשים ומראה</string>
+    <string name="page_keys_desc">צורת המקשים, מכסי מקשים מכניים, מארז המקלדת, גודל ואותיות</string>
+    <string name="page_lights">תאורה</string>
+    <string name="page_lights_desc">תאורה אחורית, אפקטי תאורה, השתקפויות והמקש שנלחץ</string>
+    <string name="page_vibration">צליל ורטט</string>
+    <string name="page_vibration_desc">צלילי מקשים, ועוצמת הרטט שלהם</string>
+    <string name="page_typing">הקלדה</string>
+    <string name="page_typing_desc">אותיות גדולות, נקודה אחרי רווח כפול, שליטה בסמן, תצוגה מקדימה של מקשים</string>
+    <string name="page_autocorrect">תיקון אוטומטי והצעות</string>
+    <string name="page_autocorrect_desc">באיזו נחישות מתוקנות שגיאות הקלדה, הצעות אישיות</string>
+    <string name="page_dictionary">מילון ולמידה</string>
+    <string name="page_dictionary_desc">המילים ששמרתם, למידה מההקלדה שלכם</string>
+    <string name="page_ai">בינה מלאכותית במכשיר</string>
+    <string name="page_ai_desc">מודל שפה בטלפון: הורידו אותו, נסו סגנונות ותרגום</string>
+    <string name="page_help">עזרה ומשוב</string>
+    <string name="page_help_desc">דיווח על באג, בקשת תכונה, שיתוף רעיון, קריאת העזרה</string>
+    <string name="page_debug">ניפוי באגים</string>
+    <string name="page_debug_desc">מצב ניפוי באגים, יומנים ועדכוני פיתוח</string>
+    <string name="page_open_source">קוד פתוח</string>
+    <string name="page_open_source_desc">הנתונים, הספריות והגופנים באפליקציה, עם הרישיונות שלהם</string>
+    <string name="page_about">אודות</string>
+    <string name="page_about_desc">גרסה, רישיונות, מדיניות פרטיות</string>
+    <string name="page_whats_new">מה חדש</string>
+    <string name="page_whats_new_desc">כל שינוי, לפי יום, החדשים תחילה</string>
+    <string name="page_test_guide">מה לבדוק</string>
+    <string name="page_test_guide_desc">מה לנסות בגרסה הזו, מה שטרם נוסה קודם</string>
+    <string name="page_learned_words">מילים שנלמדו</string>
+    <string name="page_learned_words_desc">צפייה, עריכה ומחיקה של המילים שהמקלדת למדה</string>
+    <string name="page_models">מודלים</string>
+    <string name="page_models_desc">מודל ברירת המחדל, המודלים שלכם, והמודל שבו הלוח משתמש</string>
+    <string name="page_model">מודל</string>
+    <string name="page_model_desc">קובצי המודל, הרישיון והדף שלו ב-Hugging Face</string>
+    <string name="page_downloads">הורדות</string>
+    <string name="page_downloads_desc">מודלים בהורדה, ואלה שכבר בטלפון הזה</string>
+    <string name="page_token_guide">קבלת אסימון GitHub</string>
+    <string name="page_token_guide_desc">צעד אחר צעד, עם תמונות של דפי GitHub</string>
+    <string name="page_help_us_desc">דוחות קריסה ומשוב</string>
+    <string name="page_logs_step_desc">סטטיסטיקות הקלדה אנונימיות ומילים מתוקנות, מוצעות פעם אחת</string>
+    <string name="page_feedback_desc">באג, תכונה, רעיון או שאלה, נשלחים באופן פרטי</string>
+</resources>

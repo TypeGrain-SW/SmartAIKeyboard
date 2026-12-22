@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
 import com.github.dm17ryk.smartaikeyboard.ime.TranslatePanelController
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.HomeCardPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.SoundPrefs
@@ -145,6 +146,7 @@ object BackupContents {
         CrashPrefs.FILE to Leave("this phone's crash reports and whether they are offered"),
         RelayPrefs.FILE to Leave("consents to send crash reports and typing logs: each phone asks for its own"),
         FirstRunPrefs.FILE to Leave("whether this phone showed the first-run help"),
+        HomeCardPrefs.FILE to Leave("the tips and announcements closed on this phone's settings home (#181)"),
         FeedbackPrefs.FILE to Leave("the feedback form's random id"),
         // UpdatePrefs.FILE, named in main: the updater is not in the Play build (#180).
         SettingsReset.RELEASE_UPDATES_FILE to Leave("this phone's update checks and which builds it takes"),
@@ -172,6 +174,10 @@ object BackupContents {
                 RelayPrefs.KEY_AUTO_SEND_SINCE to PrefType.LONG,
                 RelayPrefs.KEY_LOGS_AUTO_SEND to BOOLEAN,
                 RelayPrefs.KEY_LOGS_WORDS to BOOLEAN,
+                // The age question's answer (#451) goes with the switches it guards: the same person
+                // answered it, on the same phone. A backup file and Android backup never carry it.
+                RelayPrefs.KEY_AGE_ANSWER to STRING,
+                RelayPrefs.KEY_AGE_ASKED to PrefType.INT,
                 // Not the consents to send words (KEY_LOGS_WORDS_CONSENT) or Debug mode's full log
                 // (KEY_LOGS_FULL_CONSENT): the new app asks for them again before it sends any word.
             ),

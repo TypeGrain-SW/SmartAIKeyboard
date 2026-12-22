@@ -1,0 +1,174 @@
+# Names and brands test list (#643): common Russian first names (with some of their case forms) and
+# well-known brands and apps, written as they should come out. Made by hand for the eval; no user text.
+# "<kind> <form>": kind is "name" or "brand". A trailing " ?" marks a form that is also an ordinary
+# word ("роза", a rose): without a context that tells, it must not be capitalised by itself.
+name Александр
+name Саша
+name Алексей
+name Лёша
+name Андрей
+name Антон
+name Артём
+name Борис
+name Вадим
+name Василий
+name Вася
+name Виктор
+name Виталий
+name Владимир
+name Вова
+name Володя
+name Дмитрий
+name Дима
+name Евгений
+name Женя
+name Егор
+name Иван
+name Ваня
+name Игорь
+name Илья
+name Кирилл
+name Константин
+name Костя
+name Максим
+name Михаил
+name Миша
+name Никита
+name Николай
+name Коля
+name Олег
+name Павел
+name Паша
+name Пётр
+name Петя
+name Сергей
+name Серёжа
+name Степан
+name Тимур
+name Фёдор
+name Федя
+name Юрий
+name Юра
+name Ярослав
+name Алёна
+name Алина
+name Алиса
+name Анастасия
+name Настя
+name Анна
+name Аня
+name Валентина
+name Варвара
+name Вика
+name Виктория
+name Галина
+name Галя
+name Дарья
+name Даша
+name Екатерина
+name Катя
+name Елена
+name Лена
+name Елизавета
+name Лиза
+name Ирина
+name Ира
+name Ксения
+name Ксюша
+name Мария
+name Маша
+name Марина
+name Наталья
+name Наташа
+name Нина
+name Ольга
+name Оля
+name Полина
+name Светлана
+name Софья
+name Соня
+name Татьяна
+name Таня
+name Ульяна
+name Алина
+name Юля
+name Оле
+name Олю
+name Олей
+name Ксюше
+name Насте
+name Настей
+name Юле
+name Диме
+name Димой
+name Саше
+name Сашей
+name Андрею
+name Андреем
+name Сергею
+name Серёже
+name Мише
+name Ване
+name Кате
+name Лене
+name Тане
+name Наташе
+name Роза ?
+name Розу ?
+name Розе ?
+name Вера ?
+name Веру ?
+name Надежда ?
+name Надежду ?
+name Любовь ?
+name Лев ?
+name Роман ?
+name Слава ?
+name Лилия ?
+name Мила ?
+name Лада ?
+name Света ?
+name Том ?
+name Тому ?
+name Тома ?
+name Верой ?
+name Розы ?
+name Веры ?
+name Вере ?
+name Надеждой ?
+name Надежде ?
+name Любви ?
+name Льва ?
+name Романа ?
+name Славе ?
+name Ладу ?
+brand Яндекс
+brand ВКонтакте
+brand Телеграм
+brand Ютуб
+brand Сбербанк
+brand Сбер
+brand Тинькофф
+brand Авито
+brand Вайлдберриз
+brand Гугл
+brand Инстаграм
+brand Фейсбук
+brand Майкрософт
+brand Самсунг
+brand Сяоми
+brand Хуавей
+brand Билайн
+brand Аэрофлот
+brand Газпром
+brand Лукойл
+brand Макдональдс
+brand Икея
+brand Ватсап
+brand Тикток
+brand Нетфликс
+brand Озон ?
+brand Мегафон ?
+brand Магнит ?
+brand Лента ?
+brand Пятёрочка ?

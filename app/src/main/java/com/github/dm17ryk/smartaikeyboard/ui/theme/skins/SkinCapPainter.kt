@@ -50,9 +50,15 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     private val base = Array(SLOTS) { Path() }
     private val baseW = FloatArray(SLOTS) { -1f }
     private val baseH = FloatArray(SLOTS)
-    private val now = Array(SLOTS) { Path() }
-    private val last = Array(SLOTS) { RectF() }
-    private val lastValid = BooleanArray(SLOTS)
+    /**
+     * Each part's outline laid on the last two rectangles asked for ([KEPT] per part): a skinned mechanical key
+     * draws its face's outline on its top and on the flat face scaled onto it (#623) on every draw.
+     */
+    private val now = Array(SLOTS * KEPT) { Path() }
+    private val last = Array(SLOTS * KEPT) { RectF() }
+    private val lastValid = BooleanArray(SLOTS * KEPT)
+    /** Which of a part's two kept outlines was laid last. */
+    private val newest = IntArray(SLOTS)
     private val matrix = Matrix()
 
     /** How many outlines were built (a test counts them: never per frame). */
@@ -71,16 +77,26 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
             OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
             baseW[slot] = r.width().coerceAtLeast(1f)
             baseH[slot] = r.height().coerceAtLeast(1f)
-            lastValid[slot] = false
+            for (k in 0 until KEPT) lastValid[slot * KEPT + k] = false
             builds++
         }
-        if (lastValid[slot] && last[slot] == r) return now[slot]
+        for (k in 0 until KEPT) {
+            val i = slot * KEPT + k
+            if (lastValid[i] && last[i] == r) {
+                newest[slot] = k
+                return now[i]
+            }
+        }
+        // The older of the two makes way.
+        val k = (newest[slot] + 1) % KEPT
+        val i = slot * KEPT + k
         matrix.setScale(r.width() / baseW[slot], r.height() / baseH[slot])
         matrix.postTranslate(r.left, r.top)
-        base[slot].transform(matrix, now[slot])
-        last[slot].set(r)
-        lastValid[slot] = true
-        return now[slot]
+        base[slot].transform(matrix, now[i])
+        last[i].set(r)
+        lastValid[i] = true
+        newest[slot] = k
+        return now[i]
     }
 
     companion object {
@@ -88,6 +104,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
         const val SIDE = 1
         const val FACE = 2
         private const val SLOTS = 3
+        private const val KEPT = 2
     }
 }
 
@@ -97,7 +114,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
  * line inside the edge, a soap film and a shaded face. Its shaders and paths are made once per face size
  * and placed by a matrix or a translation, so drawing allocates nothing.
  */
-internal class SkinCapPainter(look: CapLook, private val density: Float) {
+internal class SkinCapPainter(look: CapLook, private val density: Float, faceColor: Int? = null) {
     val outline = CapOutline(look.outline, look.seed)
     private val glow = look.cap<CapEffect.GlowOutline>()
     private val clear = look.cap<CapEffect.Translucent>()
@@ -124,6 +141,8 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
                 floatArrayOf(0f, ((s.widthDp / 2f - s.softDp) / r).coerceIn(0f, 0.99f), 1f), Shader.TileMode.CLAMP)
         }
     }
+    private val material = look.cap<CapEffect.Material>()?.takeIf { it.face == faceColor }
+        ?.let { MaterialPainter(it, look.seed, density) }
     private val texture = look.cap<CapEffect.Texture>()
     private val texturePaint: Paint? = texture?.let { t -> Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = FaceTextures.shader(t, density) } }
     /** Where this key's part of the texture starts: its own, from its seed. */
@@ -158,6 +177,13 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
         shaderW = -1f
         extras?.reset()
     }
+
+    /** Whether [hintAt] matters on this cap: only a gem skin's does (#611). */
+    val takesHint: Boolean get() = extras?.takesHint == true
+
+    /** Where the key's corner hint lies, from the resting face's top left (#611); whether that changes what is drawn. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean =
+        extras?.hintAt(left, top, right, bottom) == true
 
     /** How much of the face and side is drawn (a clear cap shows the deck through it). */
     val alpha: Float get() = clear?.alpha?.coerceIn(0.15f, 1f) ?: 1f
@@ -216,11 +242,12 @@ internal class SkinCapPainter(look: CapLook, private val density: Float) {
     }
 
     /**
-     * On the face, after its shading and before the decorations: the dome, glass block, ridges and shimmer
-     * of #613 (a press darkening them toward [side]), the texture, the facets and a pressed key's hatching
-     * ([press] 0..1), the shaded face and the soap film.
+     * On the face, after its shading and before the decorations: the stone and metal material of #516, the
+     * dome, glass block, ridges and shimmer of #613 (a press darkening them toward [side]), the texture, the
+     * facets and a pressed key's hatching ([press] 0..1), the shaded face and the soap film.
      */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float = 0f, side: Int = 0) {
+        material?.draw(canvas, face, box, press)
         beauty?.drawFace(canvas, face, box, press, side)
         texturePaint?.let { p ->
             local.setTranslate(box.left - textureAt.first * FaceTextures.TILE, box.top - textureAt.second * FaceTextures.TILE)

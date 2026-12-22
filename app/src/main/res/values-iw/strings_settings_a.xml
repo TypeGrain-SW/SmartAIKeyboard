@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Keys & look > Themes (#604) -->
+    <string name="look_mode_heading">מצב</string>
+    <string name="look_mode_note">„מערכת” עוקב אחר המצב הכהה של הטלפון. לכל ערכת נושא יש צד בהיר וצד כהה, והמצב בוחר אחד מהם. „AMOLED” הופך את הרקע של הצד הכהה לשחור מוחלט ואת המקשים שלו לכהים יותר.</string>
+
+    <!-- Settings > Keys & look (#604) -->
+    <string name="look_section_key_shape">צורת המקשים</string>
+    <string name="look_corner_rounding">עיגול פינות</string>
+    <string name="look_depth">גובה תלת-ממדי</string>
+    <string name="look_reset_shape">איפוס לערכי הצורה</string>
+    <string name="look_section_realism">ריאליזם</string>
+    <string name="look_keycaps">כיסויי מקשים מכניים ריאליסטיים</string>
+    <string name="look_entrance">אנימציית כניסה</string>
+    <string name="look_entrance_note">כשהמקלדת נפתחת, כיסויי המקשים נצמדים למתגים שלהם, עם צליל המקשים. נגיעה מסיימת אותה מיד.</string>
+    <string name="look_case_heading">מארז המקלדת</string>
+    <string name="look_case_note">מארז תופס את מקום הרקע שמאחורי המקשים.</string>
+    <string name="look_section_accents">הדגשות</string>
+    <string name="look_accent_keys">Shift ו-Delete בצבע ההדגשה</string>
+    <string name="look_glow_letters">אותיות זוהרות בצבעי הספקטרום</string>
+    <string name="look_section_size">גודל</string>
+    <string name="look_key_width">רוחב המקשים</string>
+    <string name="look_key_gap">רווח בין המקשים</string>
+    <string name="look_key_spring">קפיציות המקשים</string>
+    <string name="look_section_legends">כיתובים</string>
+    <string name="look_font_heading">גופן</string>
+    <string name="look_corner_hints">סמלים בפינת המקשים</string>
+    <string name="look_letter_size">גודל האותיות</string>
+    <string name="look_capital_letters">אותיות גדולות על המקשים</string>
+
+    <!-- Settings > Lights (#604) -->
+    <string name="lights_section_backlight">תאורה אחורית</string>
+    <string name="lights_backlight_brightness">בהירות התאורה האחורית</string>
+    <string name="lights_backlight_note">למעלה: האותיות נעשות לבנות יותר וזוהרות. למטה: הן מתעמעמות עד שהתאורה נראית כבויה.</string>
+    <string name="lights_function_legends">כיתובי מקשי הפונקציות</string>
+    <string name="lights_function_note">Shift, Delete, Enter ומקשי העמוד. ערך נמוך מטמיע את הסמלים שלהם במקש.</string>
+    <string name="lights_section_rgb">אפקטי RGB</string>
+    <string name="lights_light_brightness">בהירות האור</string>
+    <string name="lights_section_reflections">השתקפויות והמקש הלחוץ</string>
+    <string name="lights_reflections">השתקפויות</string>
+    <string name="lights_reflection_strength">עוצמת ההשתקפויות</string>
+    <string name="lights_color_pressed">צביעת המקש הלחוץ</string>
+    <string name="lights_pressed_color_heading">צבע המקש הלחוץ</string>
+    <string name="lights_pressed_colors">צבעי המקש הלחוץ</string>
+    <string name="lights_use_accent">שימוש בצבע ההדגשה של ערכת הנושא</string>
+    <string name="lights_use_app_color">שימוש בצבע האפליקציה שבה מקלידים</string>
+    <string name="lights_keep_shift">להשאיר את Shift מואר כשהוא פעיל</string>
+    <string name="lights_reflections_note">האור בא ממקשים צבעוניים. בלי צבע למקש הלחוץ ובלי אפקט, רק Enter מפיץ אותו.</string>
+
+    <!-- Settings > Background (#604) -->
+    <string name="backdrop_match_button">מקשים שמתאימים לרקע</string>
+    <string name="backdrop_match_note">המקשים הופכים לזכוכית צבועה בצבעי הרקע, והאותיות נשארות קריאות בקלות.</string>
+    <string name="backdrop_section_moods">מצבי רוח</string>
+    <string name="backdrop_section_photo">התמונה שלכם</string>
+    <string name="backdrop_photo_pick_note">בחרו תמונה מהטלפון. המקלדת שומרת עותק משלה, שלעולם לא עוזב את הטלפון.</string>
+    <string name="backdrop_choose_photo">בחירת תמונה</string>
+    <string name="backdrop_frame_note">גררו את המסגרת כדי לבחור את החלק שמאחורי המקשים; צבטו כדי להגדיל או להקטין.</string>
+    <string name="backdrop_zoom">הגדלה</string>
+    <string name="backdrop_dim">עמעום</string>
+    <string name="backdrop_blur">טשטוש</string>
+    <string name="backdrop_choose_another">בחירת תמונה אחרת</string>
+    <string name="backdrop_remove_photo">הסרת התמונה</string>
+    <string name="backdrop_frame_description">החלק בתמונה שמאחורי המקשים. גררו כדי להזיז, צבטו כדי להגדיל או להקטין</string>
+    <string name="backdrop_frame_left">הזזת המסגרת שמאלה</string>
+    <string name="backdrop_frame_right">הזזת המסגרת ימינה</string>
+    <string name="backdrop_frame_up">הזזת המסגרת למעלה</string>
+    <string name="backdrop_frame_down">הזזת המסגרת למטה</string>
+    <string name="backdrop_frame_state">מרכז המסגרת: %1$d%% לרוחב, %2$d%% לגובה</string>
+
+    <!-- Settings > Fonts (#604) -->
+    <string name="fonts_cloud_note">גופנים עם ענן יורדים כשמקישים עליהם. אותיות שאין בגופן מצוירות בגופן מערכת תואם.</string>
+    <string name="fonts_weight_heading">עובי</string>
+    <string name="fonts_weight_missing">ל-%1$s אין עובי %2$s.</string>
+    <string name="fonts_weight_or">" או "</string>
+    <string name="fonts_state_downloading">יורד</string>
+    <string name="fonts_state_download_needed">נדרשת הורדה</string>
+    <string name="fonts_card_description">%1$s, %2$s</string>
+    <string name="fonts_weight_not_on_phone">עובי זה של %1$s לא נמצא בטלפון, והורדת גופנים דורשת שירותי Google Play.</string>
+    <string name="fonts_download_failed">ההורדה של %1$s נכשלה. בדקו את החיבור ונסו שוב.</string>
+</resources>

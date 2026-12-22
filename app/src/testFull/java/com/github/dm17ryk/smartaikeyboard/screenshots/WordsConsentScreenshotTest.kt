@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.PendingLogs
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.RelayPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.FirstRunHelp
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
@@ -50,6 +51,8 @@ class WordsConsentScreenshotTest(private val look: Look) {
     private fun help(words: Boolean, consent: Int, check: (SettingsActivity) -> Unit) {
         applyScreen(Device.PHONE, look)
         FirstRunHelp.step(app).markShown()
+        // The age question (#451) answered, so the words' own question is the one asked.
+        AgeGate.answer(app, oldEnough = true)
         RelayPrefs(app).apply {
             logsAutoSend = true
             logsWords = words

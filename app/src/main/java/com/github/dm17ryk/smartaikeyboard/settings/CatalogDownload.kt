@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.Gguf
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
@@ -61,7 +62,7 @@ internal fun downloadFile(host: SettingsHost, model: CatalogModel?, details: Mod
         return
     }
     fileProblem(host, file)?.let { problem ->
-        MaterialAlertDialogBuilder(host.activity).setTitle("It would not fit").setMessage(problem).setPositiveButton("OK", null).show()
+        MaterialAlertDialogBuilder(host.activity).setTitle(R.string.catalog_not_fit).setMessage(problem).setPositiveButton(android.R.string.ok, null).show()
         return
     }
     startDownload(host, catalogRequest(model, details, file))
@@ -81,7 +82,7 @@ private fun catalogRequest(model: CatalogModel?, details: ModelDetails, file: Mo
 internal fun downloadQuant(host: SettingsHost, model: CatalogModel, quant: String) {
     val ctx = host.activity
     val main = Handler(Looper.getMainLooper())
-    Toast.makeText(ctx, "Getting ${model.name}'s files…", Toast.LENGTH_SHORT).show()
+    Toast.makeText(ctx, ctx.getString(R.string.catalog_getting_files, model.name), Toast.LENGTH_SHORT).show()
     pickWorker.execute {
         val details = try {
             HfApi.details(CatalogStore.client(ctx), model.repo)
@@ -103,12 +104,12 @@ internal fun quantPicked(host: SettingsHost, model: CatalogModel, quant: String,
     val file = details?.files?.filter { it.quant == quant }?.minByOrNull { it.sizeBytes }
     when {
         details == null || file == null ->
-            Toast.makeText(app, "Hugging Face did not answer. Open the model to try again.", Toast.LENGTH_LONG).show()
+            Toast.makeText(app, ctx.getString(R.string.catalog_hf_no_answer_open), Toast.LENGTH_LONG).show()
         !ctx.isDestroyed -> downloadFile(host, model, details, file)
         else -> {
             val problem = if (ModelDownloads.installed(app, file.sha256)) ModelImport.ALREADY else fileProblem(app, file)
             if (problem == null) ModelDownloads.add(app, catalogRequest(model, details, file))
-            Toast.makeText(app, problem ?: "Downloading ${model.name}: see Downloads.", Toast.LENGTH_LONG).show()
+            Toast.makeText(app, problem ?: ctx.getString(R.string.catalog_downloading_see, model.name), Toast.LENGTH_LONG).show()
         }
     }
 }

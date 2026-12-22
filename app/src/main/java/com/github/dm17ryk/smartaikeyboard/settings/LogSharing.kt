@@ -35,7 +35,7 @@ internal fun Activity.shareLogs(subject: String, text: String, done: (String?) -
             LogShare.build(app)
         } catch (e: IOException) {
             Log.w(TAG, "log zip not made", e)
-            runOnUiThread { done("Could not make the zip: ${e.message}") }
+            runOnUiThread { done(getString(R.string.logs_share_zip_error, e.message)) }
             return@execute
         }
         runOnUiThread {
@@ -44,9 +44,9 @@ internal fun Activity.shareLogs(subject: String, text: String, done: (String?) -
                 // Turned off while the zip was made: it is deleted, never offered.
                 !DebugPrefs(app).enabled -> {
                     LogShare.clear(app)
-                    done("Debug mode was turned off, so nothing was shared")
+                    done(getString(R.string.logs_share_debug_off))
                 }
-                result == null || !result.isFile -> done("Nothing to share yet")
+                result == null || !result.isFile -> done(getString(R.string.logs_share_nothing))
                 else -> done(openShareSheet(result, subject, text))
             }
         }
@@ -86,9 +86,9 @@ private fun Activity.openShareSheet(zip: File, subject: String, text: String): S
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return try {
-        startActivity(Intent.createChooser(send, "Share logs"))
+        startActivity(Intent.createChooser(send, getString(R.string.logs_share_chooser)))
         null
     } catch (e: ActivityNotFoundException) {
-        "No app on this phone can share a file"
+        getString(R.string.logs_share_no_app)
     }
 }
