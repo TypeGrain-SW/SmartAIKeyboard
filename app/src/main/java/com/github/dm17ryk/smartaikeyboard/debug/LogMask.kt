@@ -6,16 +6,22 @@ import org.json.JSONObject
 
 /**
  * What Debug mode's own log leaves out of an event before it is written (#662): e-mail addresses,
- * phone numbers and long digit runs such as card numbers. Each becomes stars, one per character, so
- * only its length is kept. Some apps use an ordinary text field for an address, so the field's
- * privacy does not catch it, and an address tells nothing about typing mistakes.
+ * phone numbers and every run of four or more digits that is not a year or a part of a date or a
+ * time (PINs, codes, card numbers). Each becomes stars, one per character, so only its length is
+ * kept. Some apps use an ordinary text field for an address, so the field's privacy does not catch
+ * it, and neither an address nor a number tells anything about typing mistakes.
  *
  * [maskText] is pure. [maskLine] works on a whole JSON line of [DebugLog] and keeps state about the key
  * events (see there), so one instance belongs to one thread: the log's writer.
  */
 class LogMask {
-    /** True from an `@` key to the end of the address typed after it ([event]). */
+    /** True from an `@` key to the end of the address typed after it ([keyAfterAt]). */
     private var inAddress = false
+
+    /** A new field starts, or the log was paused or resumed: no address goes on from the last one. Writer thread. */
+    fun reset() {
+        inAddress = false
+    }
 
     /**
      * [line] with every text in it masked by [maskText], keys of maps included; numbers, flags and the
@@ -24,8 +30,8 @@ class LogMask {
      */
     fun maskLine(line: String): String {
         if (line.contains(TEXT_EVENT)) inAddress = false // a field closed: no address goes on in the next one
-        // A key is looked at only while an address is going on or when it is the `@`: most key presses cost a scan.
-        val typesKey = line.contains(KEY_EVENT) && (inAddress || line.contains(AT_KEY) || isDigitKey(line))
+        // A key is looked at only while an address is going on, when it is the `@` or a digit: most key presses cost a scan.
+        val typesKey = line.contains(KEY_EVENT) && keyOf(line).let { k -> inAddress || (k != null && (k in AT_SIGNS || isOneDigit(k))) }
         if (!typesKey && !mayHold(line)) return line
         val json = try {
             JSONObject(line)
@@ -61,7 +67,7 @@ class LogMask {
      */
     private fun keyAfterAt(event: JSONObject): Boolean {
         val k = event.optString(KEY, "")
-        if (k == "@") {
+        if (k in AT_SIGNS) {
             inAddress = true
             return false
         }
@@ -85,7 +91,13 @@ class LogMask {
             v.keys().forEach { k ->
                 val value = v.get(k)
                 val masked = maskValue(value)
-                val key = maskText(k)
+                var key = maskText(k)
+                // Two keys that mask to the same stars must not overwrite each other.
+                if (out.has(key)) {
+                    var n = 2
+                    while (out.has("$key#$n")) n++
+                    key = "$key#$n"
+                }
                 if (masked !== value || key != k) changed = true
                 out.put(key, masked)
             }
@@ -110,49 +122,119 @@ class LogMask {
         private const val EVENT = "e"
         private const val TEXT_EVENT = "\"e\":\"text\""
         private const val KEY_EVENT = "\"e\":\"key\""
-        private const val AT_KEY = "\"k\":\"@\""
         private const val KEY_FIELD = "\"k\":\""
         private const val KEY = "k"
         private const val HIDDEN_KEY = "*"
         private const val MASK = '*'
 
-        /** Digits that make a run a phone number or a card number rather than a count or a price. */
-        private const val MIN_DIGITS = 7
+        /** The at sign, its fullwidth form and its small form: all start the domain of an address. */
+        private val AT_SIGNS = setOf("@", "＠", "﹫")
+
+        /** A run of digits this long is masked unless it is a year or a part of a date or time. */
+        private const val MIN_RUN = 4
+
+        /** Digits in all that make a phone number or a card number even when spaces and dashes cut them in groups. */
+        private const val MIN_GROUPED = 7
+
+        /** What may stand between the groups of one number: a space, a no-break or thin space, a dot, a hyphen, a slash. */
+        private const val GAP = " \\u00A0\\u202F\\u2009.\\-/"
 
         /**
          * An address, also while it is being typed: a part right before the `@` and, after it, what an
          * address has so far (nothing yet, `exa`, `example.co`). A lone `@` or one after a space is not.
          */
-        private val ADDRESS = Regex("[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]*(?:\\.[\\p{L}\\p{N}-]+)*")
+        private val ADDRESS = Regex("[\\p{L}\\p{N}._%+'’-]+[@＠﹫][\\p{L}\\p{N}-]*(?:\\.[\\p{L}\\p{N}-]+)*")
 
-        /** A run of digits that may have spaces, hyphens, brackets or a leading plus inside, to be counted. */
-        private val NUMBER = Regex("(?<![\\p{L}\\p{N}])\\+?[\\d(][\\d ()\\-]*\\d")
+        /**
+         * One number: digits (of any script) in groups with one gap between two groups, a bracket round
+         * a group, or a leading plus. It may touch letters (`tel89005553535`).
+         */
+        private val NUMBER = Regex("(?<!\\p{Nd})[+(]?\\p{Nd}+(?:(?:\\)[$GAP]?|[$GAP]\\(?|\\()\\p{Nd}+)*")
 
-        private val ISO_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+        private val GROUP = Regex("\\p{Nd}+")
 
-        /** Whether the key event [line] is a press of one digit key: `"k":"5"`, checked without parsing the line. */
-        private fun isDigitKey(line: String): Boolean {
+        /** The key in a key event [line], read without parsing it; null when there is none. */
+        private fun keyOf(line: String): String? {
             val at = line.indexOf(KEY_FIELD)
-            if (at < 0) return false
+            if (at < 0) return null
             val from = at + KEY_FIELD.length
             val end = line.indexOf('"', from)
-            return end > from && end - from <= 2 && line.substring(from, end).let { it.codePointCount(0, it.length) == 1 && Character.isDigit(it.codePointAt(0)) }
+            return if (end in from..from + 8) line.substring(from, end) else null
         }
+
+        private fun isOneDigit(k: String): Boolean = k.isNotEmpty() && k.codePointCount(0, k.length) == 1 && Character.isDigit(k.codePointAt(0))
 
         /** [text] with every address, phone number and long digit run as stars of the same length. */
         fun maskText(text: String): String {
             if (!mayHold(text)) return text
             val noAddress = ADDRESS.replace(text) { stars(it.value) }
-            return NUMBER.replace(noAddress) { m ->
-                if (m.value.count(Char::isDigit) < MIN_DIGITS || ISO_DATE.matches(m.value)) m.value else stars(m.value)
+            val out = StringBuilder(noAddress.length)
+            var last = 0
+            for (m in NUMBER.findAll(noAddress)) {
+                val next = noAddress.getOrNull(m.range.last + 1)
+                val colon = next == ':' && noAddress.getOrNull(m.range.last + 2)?.let { Character.isDigit(it) } == true
+                val end = maskedLength(m.value, colon)
+                if (end == 0) continue
+                out.append(noAddress, last, m.range.first).append(stars(m.value.substring(0, end)))
+                last = m.range.first + end
+            }
+            return if (last == 0) noAddress else out.append(noAddress, last, noAddress.length).toString()
+        }
+
+        /**
+         * How much of [run] (a [NUMBER]) is to be stars, from its start: all, some, or 0. A year, a date, a
+         * time, a version, an IP address, a decimal, a number in thousands (`1 500 000`) and a count of
+         * single digits stay; so does anything shorter than [MIN_RUN] digits. [beforeTime]: the run is
+         * followed by `:` and a digit, so its last group is the hours of a time, not a part of it.
+         */
+        private fun maskedLength(run: String, beforeTime: Boolean): Int {
+            var groups = GROUP.findAll(run).toList()
+            if (beforeTime && groups.size > 1 && gap(run, groups[groups.size - 2], groups.last()).all { it == ' ' }) groups = groups.dropLast(1)
+            val digits = groups.map { it.value }
+            val end = groups.last().range.last + 1
+            val lead = run.substring(0, groups.first().range.first)
+            val gaps = groups.zipWithNext { a, b -> gap(run, a, b) }
+            val total = digits.sumOf { it.length }
+            val keep = when {
+                total < MIN_RUN -> true
+                digits.size == 1 -> isYear(digits[0])
+                isDate(digits, gaps) -> true
+                digits.all { it.length == 1 } -> true
+                lead.isEmpty() && digits.size == 2 && gaps[0] == "." -> true // a decimal
+                lead.isEmpty() && digits.size >= 3 && gaps.all { it == "." } && digits.all { it.length <= 3 } -> true // a version, an IP address
+                lead.isEmpty() && inThousands(digits, gaps) -> true
+                else -> total < MIN_GROUPED && digits.none { it.length >= MIN_RUN && !isYear(it) }
+            }
+            return if (keep) 0 else end
+        }
+
+        private fun gap(run: String, a: MatchResult, b: MatchResult): String = run.substring(a.range.last + 1, b.range.first)
+
+        /** A plain year, 1900 to 2099. */
+        private fun isYear(group: String): Boolean = group.length == 4 && group.toIntOrNull()?.let { it in 1900..2099 } == true
+
+        /** Three groups round the same `.`, `-` or `/`: year-month-day, day-month-year or month-day-year. */
+        private fun isDate(g: List<String>, gaps: List<String>): Boolean {
+            if (g.size != 3 || gaps[0] != gaps[1] || gaps[0] !in listOf(".", "-", "/")) return false
+            val (a, b, c) = g.map { it.toIntOrNull() ?: return false }
+            val first = g[0].length
+            return when {
+                first == 4 -> g[1].length <= 2 && g[2].length <= 2 && b in 1..12 && c in 1..31
+                first <= 2 && g[1].length <= 2 && g[2].length in listOf(2, 4) -> a in 1..31 && b in 1..31 && (a <= 12 || b <= 12)
+                else -> false
             }
         }
+
+        /** `1 500 000`: one to three digits, then groups of three, round the same space or dot. */
+        private fun inThousands(g: List<String>, gaps: List<String>): Boolean =
+            g.size >= 2 && g[0].length in 1..3 && g.drop(1).all { it.length == 3 } &&
+                gaps.distinct().size == 1 && gaps[0].length == 1 && gaps[0][0] in "    "
 
         private fun stars(s: String): String = String(CharArray(s.length) { MASK })
 
         /**
-         * A cheap look before any regex: an `@`, or enough digits and separators in a row. The leading
-         * `"t":` stamp of a line is a long number too, so [maskLine] checks only what follows it.
+         * A cheap look before any regex: an `@`, or enough digits in a row (gaps between them allowed). The
+         * leading `"t":` stamp of a line is a long number too, so [maskLine] checks only what follows it.
          */
         internal fun mayHold(text: String): Boolean {
             var from = 0
@@ -160,10 +242,10 @@ class LogMask {
             var digits = 0
             for (i in from until text.length) {
                 val c = text[i]
-                if (c == '@') return true
-                if (c in '0'..'9') {
-                    if (++digits >= MIN_DIGITS) return true
-                } else if (c != ' ' && c != '-' && c != '(' && c != ')' && c != '+') {
+                if (c == '@' || c == '＠' || c == '﹫') return true
+                if (Character.isDigit(c)) {
+                    if (++digits >= MIN_RUN) return true
+                } else if (c != ' ' && c != ' ' && c != ' ' && c != ' ' && c != '.' && c != '-' && c != '/' && c != '(' && c != ')' && c != '+') {
                     digits = 0
                 }
             }

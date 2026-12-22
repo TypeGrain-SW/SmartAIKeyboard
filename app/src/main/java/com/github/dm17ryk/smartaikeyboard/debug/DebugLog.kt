@@ -122,6 +122,16 @@ object DebugLog {
     @Volatile var commonWords: DumpScrubber.CommonWords = DumpScrubber.CommonWords.NONE
     /** True in fields whose text must never be recorded. */
     @Volatile var paused: Boolean = false
+        set(value) {
+            // An address typed while the log was paused or resumed must not go on in the next field ([LogMask.reset]).
+            if (field != value) writer.execute { mask.reset() }
+            field = value
+        }
+
+    /** A new field starts: what was going on in the last one ends in the log's masking, on the writer thread. */
+    fun fieldStarted() {
+        writer.execute { mask.reset() }
+    }
     /**
      * The user's Never suggest words (#45), set by the keyboard: never written to a log. Every text in
      * an event has them as stars ([BlockedWords.mask]), at every level, also in the events kept for a

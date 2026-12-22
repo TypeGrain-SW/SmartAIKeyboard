@@ -166,6 +166,8 @@ android {
             kotlin.directories += "src/full/java"
             // The 18+ sound pack stays out of the Play build (#695): its recordings are only here.
             assets.directories += "src/full/assets"
+            // ...and so is its name and description (src/full/res); src/play/res has an empty stand-in.
+            res.directories += "src/full/res"
             manifest.srcFile("src/full/AndroidManifest.xml")
         }
         sourceSets.getByName("test${type.replaceFirstChar(Char::uppercase)}").kotlin.directories += "src/testFull/java"

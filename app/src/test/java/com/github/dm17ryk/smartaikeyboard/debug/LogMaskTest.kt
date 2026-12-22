@@ -50,8 +50,80 @@ class LogMaskTest {
     fun `ordinary text with an at sign or numbers stays readable`() {
         listOf(
             "meet @ 5pm", "@john said hi", "tag @", "email me", "3.5 and 1,000", "2026-12-22", "at 10:30",
-            "call 555-01", "version 1.2.3", "100%", "room 12, floor 3", "a @ b", "price: 4999", "x=12345",
+            "call 555-01", "version 1.2.3", "100%", "room 12, floor 3", "a @ b", "in 2026 we", "pay 999 now",
         ).forEach { assertEquals(it, LogMask.maskText(it)) }
+    }
+
+    @Test
+    fun `dates, times, versions, addresses of a network, decimals and counts stay readable`() {
+        listOf(
+            "22-12-2026", "2026-12-22", "2026-12-22 10:30", "22-12-2026 10:30:15", "22.12.2026", "12/22/2026", "2026/12/22",
+            "1 500 000", "1 500 000", "1.500.000", "1 2 3 4 5 6 7", "192.168.1.1", "10.0.19.1", "1.2.3.4",
+            "3.14159265", "at 10:30 on 22 Dec 2026", "year 1999 and 2099", "ISO 2026-12-22T10:30",
+        ).forEach { assertEquals(it, LogMask.maskText(it)) }
+    }
+
+    @Test
+    fun `digits of other scripts and fullwidth digits are masked like ASCII ones`() {
+        assertEquals(stars(11), LogMask.maskText("٠٩١٢٣٤٥٦٧٨٩")) // Arabic-Indic
+        assertEquals(stars(11), LogMask.maskText("۰۹۱۲۳۴۵۶۷۸۹")) // Persian
+        assertEquals(stars(10), LogMask.maskText("०९१२३४५६७८")) // Devanagari
+        assertEquals(stars(11), LogMask.maskText("０９１２３４５６７８９")) // fullwidth
+        assertEquals("call ${stars(16)}", LogMask.maskText("call +٩٨ ٩١٢ ٣٤٥ ٦٧٨٩"))
+    }
+
+    @Test
+    fun `a number with dots, slashes or no-break gaps is masked`() {
+        assertEquals(stars(12), LogMask.maskText("415.555.0132"))
+        assertEquals(stars(14), LogMask.maskText("+49.30.1234567"))
+        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
+        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
+        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
+        assertEquals(stars(12), LogMask.maskText("415/555/0132"))
+        assertEquals(stars(14), LogMask.maskText("06 12 34 56 78"))
+        assertEquals(stars(9), LogMask.maskText("555-12-34"))
+    }
+
+    @Test
+    fun `a PIN or a code of four or more digits is masked, a year and a short number are not`() {
+        assertEquals("code ${stars(4)} sent", LogMask.maskText("code 4827 sent"))
+        assertEquals("pin ${stars(6)}", LogMask.maskText("pin 123456"))
+        assertEquals("x=${stars(5)}", LogMask.maskText("x=12345"))
+        assertEquals("price: ${stars(4)}", LogMask.maskText("price: 4999"))
+        assertEquals("tel${stars(11)}", LogMask.maskText("tel89005553535"))
+        assertEquals("in 2026 we paid 120", LogMask.maskText("in 2026 we paid 120"))
+        assertEquals("a${stars(4)}b", LogMask.maskText("a4827b"))
+    }
+
+    @Test
+    fun `an apostrophe in an address and a fullwidth at sign are part of it`() {
+        assertEquals(stars(13), LogMask.maskText("o'brien@x.com"))
+        assertEquals(stars(13), LogMask.maskText("o’brien@x.com"))
+        assertEquals(stars(10), LogMask.maskText("anna＠x.com"))
+        assertEquals(stars(10), LogMask.maskText("anna﹫x.com"))
+    }
+
+    @Test
+    fun `two map keys that mask to the same stars both stay`() {
+        val out = JSONObject(LogMask().maskLine("""{"t":1,"e":"suggest","counts":{"bob@x.org":2,"eve@y.org":3}}"""))
+        val counts = out.getJSONObject("counts")
+        assertEquals(2, counts.length())
+        assertEquals(5, counts.getInt(stars(9)) + counts.getInt(stars(9) + "#2"))
+    }
+
+    @Test
+    fun `a fullwidth at sign key starts an address too`() {
+        val mask = LogMask()
+        assertEquals("＠", JSONObject(mask.maskLine(keyLine("＠"))).getString("k"))
+        assertEquals("*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+    }
+
+    @Test
+    fun `an address going on does not go on in the next field after a reset`() {
+        val mask = LogMask()
+        mask.maskLine(keyLine("@"))
+        mask.reset()
+        assertEquals("h", JSONObject(mask.maskLine(keyLine("h"))).getString("k"))
     }
 
     @Test

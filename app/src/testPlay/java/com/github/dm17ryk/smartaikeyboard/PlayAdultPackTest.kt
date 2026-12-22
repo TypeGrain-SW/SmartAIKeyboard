@@ -76,8 +76,10 @@ class PlayAdultPackTest {
             idle()
             val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
             assertTrue("the sound page did not open: $texts", app.getString(R.string.sound_follow_skin) in texts)
-            assertFalse(app.getString(R.string.sound_humor) in texts)
-            assertFalse(app.getString(R.string.sound_humor_desc) in texts)
+            // The texts are not in the Play APK at all (src/full/res); only empty stand-ins let the code compile.
+            assertEquals("", app.getString(R.string.sound_humor))
+            assertEquals("", app.getString(R.string.sound_humor_desc))
+            listOf("Rude jokes", "Грубые шутки", "בדיחות גסות").forEach { name -> assertFalse(name, texts.any { name in it }) }
             assertFalse(texts.any { it.endsWith("(18+)") })
             // The pack of a stored choice that is gone shows no empty entry: Follow the skin is the one chosen.
             assertEquals(SoundChoice.FOLLOW_SKIN, SoundPrefs(app).choice)
