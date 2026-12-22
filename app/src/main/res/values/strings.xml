@@ -884,7 +884,7 @@
     <!-- The sounds cut from a recording or a file, corrected by hand (#702) -->
     <string name="part_by_hand">Cut by hand</string>
     <string name="cut_desc">Hear, move, split and join the sounds, and choose their keys</string>
-    <string name="cut_none_yet">Set the edges around a sound and tap Add as a sound. Each sound becomes a band.</string>
+    <string name="cut_none_yet">Set the edges around a sound and tap \"Add a sound\". Each sound becomes a band.</string>
     <string name="cut_new">New sound · %1$s s</string>
     <string name="cut_full">No room for another sound here</string>
     <string name="cut_split">Split here</string>

@@ -170,12 +170,15 @@ internal abstract class TrackView(context: Context, protected val track: TrackWi
         canvas.drawPath(path, fill)
     }
 
+    /** Whether [y] is where the flags hang, not in the wave. */
+    private fun onFlags(y: Float) = y > bottom - 6 * dp
+
     /** The edge under a finger at ([x], [y]): its flag, or its line in the wave; the nearer one of two. */
     private fun edgeAt(x: Float, y: Float): Grip? {
         val e = edges() ?: return null
         val a = xOf(e.start)
         val b = xOf(e.end)
-        val low = y > bottom - 6 * dp
+        val low = onFlags(y)
         val reach = (if (low) 26 else 14) * dp
         val toStart = abs(x - if (low) a - flagW / 2 else a)
         val toEnd = abs(x - if (low) b + flagW / 2 else b)
@@ -212,7 +215,8 @@ internal abstract class TrackView(context: Context, protected val track: TrackWi
             MotionEvent.ACTION_MOVE -> drag(event.x)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val edge = grip == Grip.START || grip == Grip.END
-                val tapped = event.actionMasked == MotionEvent.ACTION_UP && !moved
+                // A flag only lies over the sound: a tap on it means no place in it.
+                val tapped = event.actionMasked == MotionEvent.ACTION_UP && !moved && !(edge && onFlags(event.y))
                 grip = null
                 parent?.requestDisallowInterceptTouchEvent(false)
                 if (edge) onEdgeEnd()

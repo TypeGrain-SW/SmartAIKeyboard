@@ -155,6 +155,47 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `a tap on an edge's flag changes nothing`() = open { activity ->
+        tapAt(activity, draft.cuts[5].end + rate / 2) // a free place: what would be added has the edges
+        val before = checkNotNull(cuts.range)
+        val v = wave(activity)
+        for (x in listOf(xOf(v, before.start) - 14f, xOf(v, before.end) + 14f)) {
+            touch(v, MotionEvent.ACTION_DOWN, x, v.height - 10f)
+            touch(v, MotionEvent.ACTION_UP, x, v.height - 10f)
+            assertEquals(before, cuts.range)
+        }
+        assertEquals(-1, cuts.picked)
+    }
+
+    @Test
+    fun `turned on its side in the middle, the page keeps the sounds, the one picked and each step`() {
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.MY_SOUNDS.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            var activity: Activity = controller.setup().get()
+            idle()
+            MySounds.importFile(activity, Uri.parse("content://test/taps.mp3")) { _, _ -> MemorySource(recording(), rate) }
+            idle()
+            tap(activity, R.string.part_auto)
+            tapAt(activity, mid(2))
+            tap(activity, R.string.cut_delete)
+            val left = draft.cuts
+            val picked = cuts.picked
+            RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-mdpi")
+            controller.configurationChange()
+            controller.recreate()
+            idle()
+            activity = controller.get()
+            assertTrue("wider now", wave(activity).width > 600)
+            assertEquals(left, draft.cuts)
+            assertEquals(picked, cuts.picked)
+            icon(activity, activity.getString(R.string.part_undo))
+            assertEquals(6, draft.pieces.size)
+            icon(activity, activity.getString(R.string.part_redo))
+            assertEquals(left, draft.cuts)
+        }
+    }
+
+    @Test
     fun `the buttons move an edge by a hundredth of a second`() = open { activity ->
         val before = draft.cuts[0]
         icon(activity, activity.getString(R.string.cut_later, activity.getString(R.string.part_end)))
