@@ -365,6 +365,10 @@
     <string name="lens_note">Turn lens mode on and off with the Lens tool (the grid button on the toolbar; you can pin it). In lens mode, touch the keys and move your finger: a lens above it shows the keys twice as large, with the key under your finger outlined. Lift your finger to type that key. Hold a key to open its extra characters, then slide to one and lift; lift away from them to cancel. Swipes and other gestures are off in lens mode.</string>
     <string name="lens_offset_slider">Lens above the finger</string>
     <string name="lens_offset_note">How far above your finger the lens is. Raise it if your finger covers the lens. Near the top of the keyboard the lens moves to the side.</string>
+    <!-- Lens mode's own hold time (#682), shown in seconds: %1$s is the number, as 1.0 -->
+    <string name="lens_hold_slider">Hold time in lens mode</string>
+    <string name="lens_hold_value">%1$s s</string>
+    <string name="lens_hold_note">How long your finger rests on a key before its extra characters open. Moving to another key starts the count again. The usual long-press time does not change the lens.</string>
     <string name="lens_speech_switch">Speak the key in focus</string>
     <string name="lens_speech_note">In lens mode, says the key under your finger aloud in the keyboard\'s language, says when the extra characters open, and names each one you reach. Nothing is said in password fields.</string>
     <string name="lens_extras_open">Extra characters open</string>

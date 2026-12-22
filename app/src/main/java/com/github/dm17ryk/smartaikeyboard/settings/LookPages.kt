@@ -21,6 +21,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import java.util.Locale
 
 // Pages about how the keyboard looks: themes and keys (the Lights page is in LightsPage.kt).
 
@@ -120,11 +121,17 @@ fun keysPage(host: SettingsHost): PageContent {
     val lowVisionSwitch = ctx.switch(ctx.getString(R.string.low_vision_switch), style.largeKeysLayout) {
         host.update(if (it) host.style.withLargeKeys() else host.style.withoutLargeKeys())
     }
-    // Lens mode (#401), switched by the Lens tool: how far above the finger its lens is, and its speech.
+    // Lens mode (#401), switched by the Lens tool: how far above the finger its lens is,
+    // how long a key is held there for its extra characters (#682), and its speech.
     val lensOffsetSlider = ctx.slider(
         ctx.getString(R.string.lens_offset_slider), KeyboardStyle.LENS_OFFSET_RANGE, style.lensOffsetDp, " dp",
         step = KeyboardStyle.LENS_OFFSET_STEP,
     ) { host.update(host.style.copy(lensOffsetDp = it)) }
+    val lensHoldSlider = ctx.slider(
+        ctx.getString(R.string.lens_hold_slider), KeyboardStyle.LENS_HOLD_RANGE, style.lensHoldMs,
+        shown = { ctx.getString(R.string.lens_hold_value, String.format(Locale.getDefault(), "%.1f", it / 1000f)) },
+        step = KeyboardStyle.LENS_HOLD_STEP,
+    ) { host.update(host.style.copy(lensHoldMs = it)) }
     val lensSpeechSwitch = ctx.switch(ctx.getString(R.string.lens_speech_switch), style.lensSpeech) {
         if (it != host.style.lensSpeech) host.update(host.style.copy(lensSpeech = it))
     }
@@ -211,6 +218,8 @@ fun keysPage(host: SettingsHost): PageContent {
         addView(ctx.note(ctx.getString(R.string.lens_note)))
         addView(lensOffsetSlider)
         addView(ctx.note(ctx.getString(R.string.lens_offset_note)))
+        addView(lensHoldSlider)
+        addView(ctx.note(ctx.getString(R.string.lens_hold_note)))
         addView(lensSpeechSwitch)
         addView(ctx.note(ctx.getString(R.string.lens_speech_note)))
 

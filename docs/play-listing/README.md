@@ -25,16 +25,14 @@
 
 - **2026-12-15 (#454):** the application id `com.typegrain.keyboard` and our own signing key.
 - **2026-12-22 (#675):** developer name TypeGrain; contact and developer e-mail typegrainsw@gmail.com; target age 13+; a personal developer account, so a closed test with 12 testers for 14 days, which starts with English, Russian and Hebrew. The public release waits for all languages (#476).
-- **2026-12-22, later that day:** the app names in the three listing pages; category Tools; feedback messages are kept for one year; the law of Israel and the competent courts in Israel for the [terms](../legal/terms-of-use.md#13-which-law-applies), still to be reviewed by the lawyer; no tablet screenshots in the closed test; the microphone mark on the comma key is hidden until voice input exists (#53).
-- **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle. A way to report a bad AI result inside the app (#676).
+- **2026-12-22, later that day:** the app names in the three listing pages; category Tools; feedback messages are kept for one year; the law of Israel and the competent courts in Israel for the [terms](../legal/terms-of-use.md#13-which-law-applies), still to be reviewed by the lawyer; no tablet screenshots in the closed test; the microphone mark on the comma key is hidden until voice input exists (#692, #53).
+- **2026-12-22, last:** the feature graphic is the owner's own picture, [feature-graphic.png](feature-graphic.png). The 18+ sounds "Rude jokes" are left out of the Play build only (#695), so upload only a bundle that contains #695. The steampunk skins (#556) must be in the build before the listing goes public, as the picture shows one. Feedback older than a year is to be deleted by a scheduled job (#694). A bad AI result can be reported from inside the app (#676). **#676, #692 and #695 must be in the bundle before the first upload.**
+- **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle.
 
 ## Open questions
 
 1. **Lawyer's review** of `docs/legal/`, the law and courts of the terms included.
 2. **Key backup:** where the two copies are kept.
-3. **Rude jokes:** leave the 18+ sound pack out of the Play build, or declare its swear words? The [content rating answers](console-checklist.md#content-rating-the-answers) are ready for both.
-4. **Feature graphic:** which variant.
-5. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first.
-6. **Deleting feedback after one year:** by hand or automated? Nothing does it today.
-7. **Translations:** a native read of the Russian and Hebrew texts.
-8. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
+3. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first.
+4. **Translations:** a native read of the Russian and Hebrew texts.
+5. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?

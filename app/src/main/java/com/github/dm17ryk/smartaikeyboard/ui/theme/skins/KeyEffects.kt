@@ -31,8 +31,12 @@ data class KeyEffects(
     }
 }
 
-/** A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark). */
-data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f)
+/**
+ * A soft [color] light round a key's legend, [radiusDp] wide, moved [dyDp] down (a drop shadow when dark).
+ * With [overRim], it is a crisp outline [radiusDp] wide round a typewriter key's letters instead, which keeps them
+ * readable where they reach onto the metal rim: they are fitted larger, their edges up to the rim's inner edge (#598).
+ */
+data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float = 0f, val overRim: Boolean = false)
 
 /**
  * A change to how the whole keycap is drawn. Only the plain keycap takes them, and a worn skin's mechanical
@@ -76,13 +80,19 @@ sealed interface CapEffect {
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
-    /** A ring round the face, [widthDp] wide, shaded [light] at the top through [mid] to [dark] at the bottom: metal or pearl. */
+    /**
+     * A ring round the face, [widthDp] wide, shaded [light] at the top through [mid] to [dark] at the bottom: metal or
+     * pearl. With [underTail] (not 0), a key whose letter reaches the ring at the bottom (a Ц's, Щ's or Д's tail,
+     * #598) has the ring in that color along a short arc under the letter, fading into the ring at its ends, and no
+     * [InnerLine] there: the tail keeps 4.5:1 with what is round it. Other keys keep the ring as it is.
+     */
     data class Rim(
         val light: Int,
         val mid: Int,
         val dark: Int,
         val widthDp: Float = 2f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val underTail: Int = 0,
     ) : CapEffect
 
     /**
@@ -177,6 +187,16 @@ sealed interface CapEffect {
     /**
      * A soft oval of light in [color] on the face, [widthDp] x [heightDp] with an edge [softDp] wide, its middle
      * [liftDp] above the face's bottom: a lamp under a clear cap shining through it (#479).
+     *
+     * With [middle] it is a shade instead, on the face's middle under the legend and kept to the face, drawn
+     * over the film and the gloss: a dark [color] dims them where the legend lies, so it reads (#598).
+     * Under a label of a width the key reports (the space bar's language name), a shade with [labelReach] reaches
+     * that many times half the label's width either side of the middle, when that is wider: a long name lies on it
+     * end to end. 0 keeps it [widthDp] wide.
+     * Under a key's label as the key reports it drawn (its letters' box, from the face's middle: a large key's is
+     * larger and lower, a capital lower still), a shade with [legendReach] reaches that many times the box's half
+     * width and height, a pixel round it, either way of the box's middle, when the shade as sized does not: the
+     * letters lie on its dark core end to end. 0 keeps it as sized.
      */
     data class Spot(
         val color: Int,
@@ -185,6 +205,9 @@ sealed interface CapEffect {
         val softDp: Float = 2f,
         val liftDp: Float = 4f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val middle: Boolean = false,
+        val labelReach: Float = 0f,
+        val legendReach: Float = 0f,
     ) : CapEffect
 
     /**

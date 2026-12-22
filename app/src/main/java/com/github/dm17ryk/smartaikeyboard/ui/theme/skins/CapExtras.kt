@@ -60,7 +60,7 @@ data class PressHatch(
  * Draws the cap effects of #478 and #483 ([SparkEdge], [Facets], [FaceScanlines], [PressHatch]) for
  * [SkinCapPainter]. Their paths are made once per face size, so drawing allocates nothing.
  */
-internal class CapExtras(look: CapLook, private val density: Float) {
+internal class CapExtras(look: CapLook, private val density: Float, legendInk: RectF? = null) {
     private val sparks = look.cap<SparkEdge>()
     private val facets = look.cap<Facets>()
     private val scan = look.cap<FaceScanlines>()
@@ -68,7 +68,10 @@ internal class CapExtras(look: CapLook, private val density: Float) {
     private val outline = look.outline
     private val seed = look.seed
     /** The stitching, quilting, dials, knurling, stones and balance wheel of #612. */
-    private val atelier = AtelierCaps(look, density).takeUnless { it.isEmpty }
+    private val atelier = AtelierCaps(look, density, legendInk).takeUnless { it.isEmpty }
+
+    /** Whether a dial here leaves out an hour mark under the key's label, so the key reports where it is drawn (#598). */
+    val followsLegend: Boolean get() = atelier?.followsLegend == true
     /** The step-cut stones in their settings of #611. */
     private val gems = GemCaps(look, density).takeUnless { it.isEmpty }
 
