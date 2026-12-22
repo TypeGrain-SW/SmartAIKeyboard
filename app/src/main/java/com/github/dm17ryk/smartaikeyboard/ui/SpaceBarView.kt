@@ -107,8 +107,61 @@ class SpaceBarView @JvmOverloads constructor(
         right.setTextColor(arrows)
         left.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
         right.setTextSize(TypedValue.COMPLEX_UNIT_PX, arrowPx)
-        keycap.onFaceMoved = { dy -> center.translationY = dy; left.translationY = dy; right.translationY = dy }
+        keycap.onFaceMoved = { dy ->
+            faceDy = dy
+            center.translationY = dy - nameLift; left.translationY = dy; right.translationY = dy
+        }
+        reportNameWidth()
     }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        reportNameWidth()
+        liftNameOverBar()
+    }
+
+    /** Where the face is now, from the key's middle, as the keycap last reported it. */
+    private var faceDy = 0f
+
+    /** How far the name is drawn above the face's middle, to keep clear of a skin's light bar (#598). */
+    private var nameLift = 0f
+
+    /**
+     * Moves the language name up just far enough that its letters, and their glow, keep clear of a skin's light
+     * bar under it (#598): a large keyboard's larger name reached down onto the bar. Never above the face.
+     */
+    private fun liftNameOverBar() {
+        val cap = background as? com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+        val room = cap?.legendRoom(width, height)
+        val shown = center.text.toString()
+        val lift = if (room == null || shown.isEmpty() || center.height == 0) 0f else {
+            val (below, above) = room
+            val ink = android.graphics.Rect().also { center.paint.getTextBounds(shown, 0, shown.length, it) }
+            // From the middle of the key (the face's, as the name moves with it): the name's view is centred on it.
+            val baseline = center.top + center.baseline - height / 2f
+            val clear = center.shadowRadius + dm.density * NAME_GAP_DP
+            val need = baseline + ink.bottom + clear - below
+            val most = above + baseline + ink.top - clear
+            need.coerceAtMost(most).coerceAtLeast(0f)
+        }
+        if (lift == nameLift) return
+        nameLift = lift
+        center.translationY = faceDy - lift
+    }
+
+    /**
+     * Tells the keycap how wide the language name is drawn (#598): a skin's marks round it and its shade under it
+     * follow a long name ("Русский") as they do a short one. As laid out, "…" and all; measured before the first layout.
+     */
+    private fun reportNameWidth() {
+        val cap = background as? com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable ?: return
+        val shown = center.text
+        val width = center.layout?.takeIf { it.lineCount > 0 }?.getLineWidth(0) ?: center.paint.measureText(shown, 0, shown.length)
+        cap.legendHalfWidth = if (shown.isEmpty()) 0f else width / 2f
+    }
+
+    /** Gives the language name a skin's glow or shadow round its letters (#478), as the keys' legends have (#598). */
+    fun setLegendGlow(radiusPx: Float, dyPx: Float, color: Int) = center.setShadowLayer(radiusPx, 0f, dyPx, color)
 
     /** The language name's color, as the key light changes it (#48). */
     fun setLegendColor(color: Int) = center.setTextColor(color)
@@ -116,6 +169,7 @@ class SpaceBarView @JvmOverloads constructor(
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
         center.text = name
+        reportNameWidth()
     }
 
     /** Смещение метки языка (px), безопасно — только translationX */
@@ -151,6 +205,9 @@ class SpaceBarView @JvmOverloads constructor(
     companion object {
         /** The arrows are this many times as large as the language name. */
         const val ARROW_SCALE = 1.6f
+
+        /** The room left between the name's glow and a skin's light bar under it, dp (#598). */
+        private const val NAME_GAP_DP = 1.5f
 
         /** Thin chevrons read as "slide here", lighter than filled triangles. */
         val CHEVRON_FONT: android.graphics.Typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)

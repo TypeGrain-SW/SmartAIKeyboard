@@ -77,14 +77,14 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 - **Phone 3** is the spelling and punctuation check (#126), which only suggests.
 - **Phone 4** shows the other two scripts one under the other; phone 1 and 8 have the listing's own language.
 - **Phone 5** is the tools grid: Fix & style, Translate, Fix errors, Punctuation, Clipboard, Edit text, One-handed, Lens, Picture to art and Draw me.
-- **Phone 6** is My sounds (#542) after a recording is cut.
+- **Phone 6** is My sounds (#542) after a recording is cut. #696 changes how it cuts and what the page shows before saving: if it is in the build, record the golden again and use the new one.
 - **Phone 7** shows the look: key shapes, cases and fonts.
 - **Phone 8** is Large keys for low vision (#387).
 - **Tablets: not in the closed test** (decided 2026-12-22). They are optional, and the plan is kept for later. Four shots each, the fewest Play takes for a tablet set: the keyboard upright in light, Hebrew and dark; the four skins; the turned keyboard in all three languages with the emoji panel; and the Settings home.
 
 **To settle before uploading:**
 
-- **Make the phone set again after the microphone mark is gone.** The small microphone in the comma key's corner marks a voice input that is not built yet (#53). Decided (2026-12-22): a code pull request hides it until voice input exists. That change records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
+- **Make the phone set again after the microphone mark is gone.** The small microphone in the comma key's corner marks a voice input that is not built yet (#53). Decided (2026-12-22): #692 hides it until voice input exists. That change records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
 - **My sounds in Russian (phone 6).** The Hebrew golden exists (`my_sounds_draft/phone_rtl_he.png`) and is used. The Russian one is missing, so the Russian set shows the English page. `SettingsScreenshotTest` (`app/src/testFull`) needs one entry in `SettingsScreen`:
 
   ```kotlin
@@ -113,5 +113,10 @@ Good alternates: `settings/themes/phone_light.png` and `keyboard/case_nav_bar/ph
 | Asset | Rule | Status |
 |---|---|---|
 | App icon | 512 x 512, 32-bit PNG | Ready: `docs/brand/logos/google-play-icon-512.png` (Sky). |
-| Feature graphic | 1024 x 500, JPEG or 24-bit PNG without alpha; required. Key elements near the centre, none in the cut-off edges; no pure white, black or dark gray; few fine details | **To choose:** variants with the current logo and keyboards were made on 2026-12-22 for the owner. The chosen one gets committed. `docs/brand/social/typegrain-social-preview.png` does not fit: it is 2:1 and shows the earlier mark. |
+| Feature graphic | 1024 x 500, JPEG or 24-bit PNG without alpha; required. Key elements near the centre, none in the cut-off edges; no pure white, black or dark gray; few fine details | **Ready:** [`feature-graphic.png`](feature-graphic.png), the owner's own picture (chosen 2026-12-22; 1024 x 500, RGB, no alpha). See below. |
 | Promo video | Optional, a YouTube link | None. |
+
+**The feature graphic.** The Typegrain logo and name with "AI SMART" under them, and three keyboards that spell "AI SMART" on their keys: steampunk brass on the left, cut diamond in the middle, quilted black leather on the right, each with a green "I" key. **The text in it is English in all three listings**: the same file goes into the English, Russian and Hebrew listing. Its alt text for Play (at most 140 characters): "The Typegrain logo above three keyboards, steampunk brass, diamond and black leather, with AI SMART on their keys".
+
+- The keyboards are drawn pictures, not screenshots. Diamond (`diamond_platinum`) and quilted leather (`quilted_red`) are skins on `master`.
+- **Steampunk is not on `master` yet (2026-12-22).** The steampunk typewriter skins are in the open pull request #556. They must be in the build before the listing goes public, or the picture promises something that the app does not have.
