@@ -14,6 +14,9 @@ import org.junit.Test
 /** tools/make_proper_nouns.py COMMON_RANK: the dictionary's most frequent words, the ones people type. */
 private const val COMMON_RANK = 20000
 
+/** tools/make_proper_nouns.py WIKIDATA_MARKER: the brand names after it (#678). */
+private const val BRAND_MARKER = "#generated brand names"
+
 /**
  * Proper nouns typed in lower case get their capitals (#370): countries, cities, companies, people's
  * names, and in English weekdays, months, languages and nationalities. Words that are also ordinary
@@ -100,17 +103,82 @@ class ProperNounsTest {
      * kept the typo. Only the spelling to trust goes in (tools/make_proper_nouns.py trusted_spellings).
      */
     @Test
-    fun `a misspelt alias of a brand is no word, and is put right to the brand`() {
-        for (word in listOf("фольцваген", "уайлдберрид", "микрософт", "люфтганза", "интэл")) {
+    fun `a misspelt alias of a brand is no word, and the brand is its fix or first on the strip`() {
+        val typos = listOf("фольцваген", "уайлдберрид", "микрософт", "люфтганза", "интэл", "тоёта", "хундай", "нвидиа", "ексонмобил")
+        for (word in typos) {
             assertFalse(word, ru.isKnown(word))
         }
-        for (word in listOf("фольксваген", "вайлдберриз", "майкрософт", "люфтханза", "интел")) {
+        for (word in listOf("фольксваген", "вайлдберриз", "майкрософт", "люфтханза", "интел", "тойота", "хендай")) {
             assertTrue(word, ru.isKnown(word))
         }
-        // Put right, or first on the strip; "Фольксваген" is only offered as a name (" ?"), so its case may stay.
+        // "Фольксваген" is only offered as a name (" ?"), so its case may stay.
         val result = ru.correct("фольцваген", "мой")
         val fixed = result.autoCorrection ?: result.suggestions.first().text
         assertEquals(result.suggestions.toString(), "фольксваген", fixed.lowercase())
+    }
+
+    /**
+     * A brand one slip from a frequent word is no word (#678 review): "claas" stays a typo of "class",
+     * "chery" of "cherry", "academi" of "academic", "hattrick" of "hat trick".
+     */
+    @Test
+    fun `a brand one slip from a frequent word is not added to the dictionary`() {
+        for (word in listOf("claas", "chery", "academi", "hattrick")) {
+            assertFalse(word, en.isKnown(word))
+        }
+    }
+
+    /**
+     * The four lists tools/make_proper_nouns.py writes with the Wikidata snapshot (#678): names/en.txt,
+     * names/ru.txt and the brand blocks of dict/en.txt and dict/ru.txt. Wikidata alone never makes a
+     * word of the dictionary a name put in by itself ("оранж", "трансформеры"): the dictionary is in lower
+     * case, so it cannot tell. Every such name has a proof the tool wrote (tools/make_proper_nouns_out):
+     * the Tatoeba counts, a name dictionary, or a sure name of the hand list.
+     */
+    @Test
+    fun `a brand of the snapshot that is a word of the dictionary is a name only with a proof`() {
+        val root = TestData.moduleDir.canonicalFile.parentFile
+        val spellings = File(root, "tools/wikidata_names/brands.tsv").readLines(Charsets.UTF_8)
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .flatMap { line ->
+                val cells = line.split('\t')
+                listOf(cells.getOrElse(2) { "" }, cells.getOrElse(3) { "" }) + cells.getOrElse(4) { "" }.split('|')
+            }
+            .filter { it.isNotEmpty() }.map { it.lowercase() }.toHashSet()
+        val proofKinds = listOf("counts:", "OpenCorpora:", "en_US:", "hand list ")
+        for (lang in listOf("en", "ru")) {
+            val words = HashSet<String>()
+            val block = HashSet<String>()
+            var inBlock = false
+            File(TestData.moduleDir, "src/main/assets/dict/$lang.txt").forEachLine(Charsets.UTF_8) { line ->
+                when {
+                    line.startsWith(BRAND_MARKER) -> inBlock = true
+                    line.startsWith("#") || line.isBlank() -> Unit
+                    inBlock -> block += line.substringBefore('\t')
+                    else -> words += line.substringBefore('\t')
+                }
+            }
+            val entries = File(TestData.moduleDir, "src/main/assets/names/$lang.txt").readLines(Charsets.UTF_8)
+                .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() && !it.startsWith("@") }
+                .map { it.split(Regex("\\s+")) }
+                .associate { it[0].lowercase() to (it[0] to it.getOrElse(1) { "" }) }
+            val proofs = File(root, "tools/make_proper_nouns_out/proofs_$lang.txt").readLines(Charsets.UTF_8)
+                .filter { it.isNotBlank() && !it.startsWith("#") }
+                .associate { it.substringBefore('\t') to it.substringAfter('\t', "") }
+            val unproved = entries.values.filter { (form, mark) ->
+                mark.isEmpty() && form.lowercase() in words && form.lowercase() in spellings && form !in proofs
+            }.map { it.first }
+            assertTrue("$lang: names with no proof: $unproved", unproved.isEmpty())
+            for ((form, why) in proofs) {
+                assertEquals("$lang: $form is proved, so it is a name", form to "", entries[form.lowercase()])
+                assertTrue("$lang: $form: $why", proofKinds.any { why.startsWith(it) })
+            }
+            assertTrue(lang, block.isNotEmpty())
+            for (word in block) {
+                assertFalse("$lang: $word of the brand block is a word of the list", word in words)
+                assertTrue("$lang: $word of the brand block is listed", word in entries)
+            }
+        }
     }
 
     @Test

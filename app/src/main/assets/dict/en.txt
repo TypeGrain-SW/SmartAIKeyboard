@@ -142146,7 +142146,6 @@ papillae	20
 mmmhm	20
 jarryd	20
 #generated brand names (Wikidata, CC0, and the hand list), added by tools/make_proper_nouns.py (#678), not counted in the corpus
-academi	1
 accenture	1
 agoda	1
 agustawestland	1
@@ -142157,7 +142156,6 @@ aircalin	1
 ajet	1
 ajinomoto	1
 akzonobel	1
-alcon	1
 aliexpress	1
 alipay	1
 allmusic	1
@@ -142209,11 +142207,9 @@ bilibili	1
 biontech	1
 bioware	1
 bitbucket	1
-bitchute	1
 bitdefender	1
 blackrock	1
 blaupunkt	1
-bluesky	1
 bluestacks	1
 bomis	1
 bookcrossing	1
@@ -142233,10 +142229,8 @@ celeron	1
 centrino	1
 chatgpt	1
 chatroulette	1
-chery	1
 cipla	1
 cityjet	1
-claas	1
 cloudflare	1
 codecademy	1
 codemasters	1
@@ -142256,7 +142250,6 @@ cyrix	1
 daihatsu	1
 dailymotion	1
 dallara	1
-deepl	1
 deepseek	1
 deezer	1
 delahaye	1
@@ -142335,7 +142328,6 @@ hachette	1
 haier	1
 handelsbanken	1
 hanomag	1
-hattrick	1
 hesburger	1
 hilti	1
 hisense	1
@@ -142393,7 +142385,6 @@ knol	1
 koei	1
 kofola	1
 kolibrios	1
-kone	1
 konqueror	1
 korg	1
 krafton	1
@@ -142409,7 +142400,6 @@ lexmark	1
 lichess	1
 ligier	1
 livejournal	1
-liveleak	1
 logitech	1
 longines	1
 lukoil	1
@@ -142485,7 +142475,6 @@ nvidia	1
 odnoklassniki	1
 omegle	1
 oneplus	1
-oneworld	1
 openai	1
 openmoko	1
 openmp	1
@@ -142506,7 +142495,6 @@ pemex	1
 pentax	1
 pepsico	1
 perodua	1
-pesa	1
 petronas	1
 pininfarina	1
 pinkfong	1
@@ -142671,11 +142659,9 @@ wikispecies	1
 wikitravel	1
 wikitribune	1
 wikiwand	1
-wildberries	1
 winrar	1
 winzip	1
 wipro	1
-wolt	1
 wordfast	1
 worldcat	1
 worldwideweb	1

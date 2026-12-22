@@ -66,9 +66,11 @@ Brands and family names (#678): from Wikidata (https://www.wikidata.org/, CC0 1.
 small pinned snapshot kept with its queries, date and hashes in tools/wikidata_names. Only the names
 are used, as words: the English and Russian labels (and Russian aliases that sound like the English
 name) of well-known brands, products, companies, services and websites, written as one word of
-letters, mixed case, 4 letters or more; items for people and adult content are left out. A name
-that is also an ordinary word (a dictionary or the Tatoeba sentences have it in lower case) is only
-offered (" ?"), and one ranked among the everyday words is left out. A brand the word list lacks is
-added to ../dict/<lang>.txt as well (see there), so the keyboard can write it. For ru.txt, a surname
+letters, mixed case, 4 letters or more; items for people and adult content are left out. One brand
+gets one spelling: its other spellings of the same word are left out, as misspellings. A name
+that is also a word of the word list is only offered (" ?") unless the Tatoeba counts, a name
+dictionary or the tool's hand list show it is a name, and one ranked among the everyday words is
+left out. A brand the word list lacks is added to ../dict/<lang>.txt as well (see there), so the
+keyboard can write it, unless it is one slip of a key from an everyday word. For ru.txt, a surname
 that OpenCorpora tags only as a surname but that the Tatoeba sentences never capitalise is kept, only
 offered, when Wikidata has its base form as a family name.

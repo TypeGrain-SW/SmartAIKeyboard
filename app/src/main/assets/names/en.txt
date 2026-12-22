@@ -6,7 +6,7 @@
 Aachen
 Aaliyah
 Aaron
-Abarth
+Abarth ?
 Abbas
 Abbott
 Abby
@@ -30,12 +30,11 @@ Abu
 Abuja
 Abyssinia
 Abyssinian
-Academi
 Academy ?
 Acadia
 Acapulco
 Accenture
-Accor
+Accor ?
 Accra
 Acevedo
 Achebe
@@ -45,7 +44,7 @@ Acosta
 Acropolis
 Actaeon
 Acton
-Acura
+Acura ?
 Ada
 Adam
 Adams
@@ -81,7 +80,7 @@ Adrienne
 Adventist
 Advil
 Aegean
-Aegon
+Aegon ?
 Aelfric
 AEneas
 Aeneid
@@ -142,7 +141,7 @@ Aisha
 Ajax
 AJet
 Ajinomoto
-Akai
+Akai ?
 Akhmatova
 Akiko
 Akira
@@ -172,17 +171,16 @@ Alberta
 Alberto
 Albion
 Albuquerque
-Alcantara
+Alcantara ?
 Alcatraz
 Alcibiades
 Alcoa
-Alcon
 Alcott
 Alcyone
 Aldan
 Aldebaran
 Alden
-Aldi
+Aldi ?
 Aldo
 Aldrin
 Alec
@@ -225,7 +223,7 @@ Alisha
 Alison
 Alissa
 Alistair
-Alitalia
+Alitalia ?
 Allah
 Allahabad
 Allan
@@ -499,7 +497,7 @@ Arno
 Arnold
 Arnulfo
 Aron
-Arriva
+Arriva ?
 Arron
 Art !p
 Artemis
@@ -513,7 +511,7 @@ Aryan
 Asahi
 Asama
 Ascanius
-Asda
+Asda ?
 Asgard
 Ashanti
 Ashcroft
@@ -631,11 +629,11 @@ Avila
 Avira
 Avis
 Aviv
-Aviva
+Aviva ?
 Avon
 Avondale
 Avonlea
-Avro
+Avro ?
 AvtoVAZ
 Axum
 Ayako
@@ -665,7 +663,7 @@ Bacardi
 Bacchus
 Bach
 Backus
-Bada
+Bada ?
 Baden
 Badoo
 Baez
@@ -704,7 +702,7 @@ Balzac
 Bamako
 Bambi
 Bancroft
-Bandai
+Bandai ?
 Bangalore
 Bangkok
 Bangla
@@ -808,7 +806,7 @@ Beaumarchais
 Beaumont
 Beauregard
 Beauvoir
-Bebo
+Bebo ?
 Becherovka
 Bechtel
 Becker
@@ -831,11 +829,11 @@ Behring
 Beiersdorf
 Beijing
 Beirut
-Beko
+Beko ?
 Bela
 Belarus
 Belarusian
-Belavia
+Belavia ?
 BelAZ
 Belem
 Belfast
@@ -925,7 +923,7 @@ Berta
 Bertha
 Bertie
 Bertillon
-Bertone
+Bertone ?
 Bertram
 Bertrand
 Berwick
@@ -967,18 +965,18 @@ Bigfoot ?
 Biggles
 Bilbao
 Bilbo
-Bild
+Bild ?
 Biles
 Bilibili
 Bill !p
-Billa
+Billa ?
 Billie
 Bimini
 Binghamton
 BioNTech
 Bioware
 Birdseye
-Birkin
+Birkin ?
 Birmingham
 Biscay
 Biscayne
@@ -986,7 +984,6 @@ Bismarck
 Bismark
 Bisquick
 Bitbucket
-BitChute
 Bitdefender
 Biwa
 Bizet
@@ -1022,7 +1019,6 @@ Bloomsbury
 Blu
 Blucher
 Bluebeard
-Bluesky
 BlueStacks
 Bluetooth
 Blythe
@@ -1080,7 +1076,7 @@ Borgia
 Borglum
 Borgward
 Boris
-Borland
+Borland ?
 Borneo
 Borobudur
 Borodin
@@ -1136,7 +1132,7 @@ Braque
 Brasil
 Brasilia
 Bratislava
-Braun
+Braun ?
 Brazil
 Brazilian
 Brazilians
@@ -1144,7 +1140,7 @@ Brazos
 Brazzaville
 Brecht
 Breckenridge
-Breitling
+Breitling ?
 Brembo
 Bremen
 Brenda
@@ -1166,7 +1162,7 @@ Brianna
 Brice
 Bridgeport
 Bridger
-Bridgestone
+Bridgestone ?
 Bridget
 Bridgetown
 Bridgett
@@ -1284,7 +1280,7 @@ Bushido
 Bushnell
 Buttfuck
 Buxtehude
-BuzzFeed
+BuzzFeed ?
 Byblos
 Byers
 Byrd
@@ -1344,9 +1340,9 @@ Cameron
 Cameroon
 Camilla
 Camille
-Camino
+Camino ?
 Campanella
-Campari
+Campari ?
 Campbell
 Campinas
 Campos
@@ -1373,7 +1369,7 @@ Cantrell
 Cantu
 Canute
 Capablanca
-Capcom
+Capcom ?
 Cape ?
 Capek
 Capet
@@ -1397,7 +1393,7 @@ Cardiff
 Cardin
 Cardozo
 Carey
-Cargill
+Cargill ?
 Cargolux
 Caribbean
 Carina
@@ -1434,7 +1430,7 @@ Carpathians
 CarPlay
 Carr
 Carranza
-Carrefour
+Carrefour ?
 Carrillo
 Carroll
 Carson
@@ -1490,7 +1486,7 @@ Cavour
 Caxton
 Cayman
 Cayuga
-CBeebies
+CBeebies ?
 CDs
 Ceausescu
 Cebu
@@ -1592,7 +1588,6 @@ Cheri
 Cherie
 Chernobyl
 Cherokee
-Chery
 Cheryl
 Chesapeake
 Cheshire
@@ -1669,7 +1664,6 @@ Citibank
 Citigroup
 Citroen
 CityJet
-Claas
 Claiborne
 Clair
 Claire
@@ -1736,7 +1730,7 @@ Cody
 Coffey
 Cohan
 Cohen
-Cohiba
+Cohiba ?
 Coimbatore
 Coinbase
 Cointreau
@@ -1864,7 +1858,7 @@ Costa
 Costco
 Costello
 Costner
-Cosworth
+Cosworth ?
 Cotopaxi
 Cotswold
 CouchSurfing
@@ -1929,7 +1923,7 @@ Culbertson
 Cullen
 Cumberland
 Cummings
-Cummins
+Cummins ?
 Cunard
 Cunningham
 Cupid ?
@@ -1963,11 +1957,11 @@ Czechoslovakian
 Czechs
 Czerny
 Dachau
-Dacia
+Dacia ?
 Dacron
 Daedalus
 Daesh
-Daewoo
+Daewoo ?
 Dagestan
 Daguerre
 Dagwood
@@ -2073,7 +2067,6 @@ Decca
 Deccan
 December
 Deena
-DeepL
 DeepSeek
 Deere
 Deezer
@@ -2123,7 +2116,7 @@ Dennis
 Denny
 Denso
 Denton
-Dentsu
+Dentsu ?
 Denver
 Deon
 Depp
@@ -2168,13 +2161,13 @@ Dickinson
 Dickson
 Dictaphone
 Diderot
-DiDi
+DiDi ?
 Dido
 Didrikson
 Diefenbaker
 Diego
 Dietrich
-Digg
+Digg ?
 Dijon
 Dilbert
 Dillard
@@ -2194,7 +2187,7 @@ Dionysian
 Dionysus
 Dior
 Dirac
-DirecTV
+DirecTV ?
 DirectX
 Disney
 Disneyland
@@ -2286,7 +2279,7 @@ Dubcek
 Dublin
 Dubrovnik
 Dubuque
-Ducati
+Ducati ?
 Duchamp
 DuckDuckGo
 Dudley
@@ -2347,7 +2340,7 @@ East ?
 Easter
 Eastman
 Eastwood
-easyJet
+easyJet ?
 Eaton
 eBay
 Eben
@@ -2529,7 +2522,7 @@ Erich
 Erick
 Ericka
 Erickson
-Ericsson
+Ericsson ?
 Erie
 Erik
 Erika
@@ -2563,7 +2556,7 @@ Essen
 Essex
 Essie
 EssilorLuxottica
-Esso
+Esso ?
 Esteban
 Estela
 Estella
@@ -2636,7 +2629,7 @@ Excellency
 Exocet
 Exor
 Exxon
-ExxonMobil
+ExxonMobil ?
 Eyck
 Eyre
 Ezekiel
@@ -2697,7 +2690,7 @@ Felicia
 Felipe
 Felix
 Fellini
-Fendi
+Fendi ?
 Fendt
 Fenian
 Ferber
@@ -2737,7 +2730,7 @@ Finland
 Finlay
 Finley
 Finn
-Finnair
+Finnair ?
 Finnegan
 Finnish
 Finns
@@ -2746,7 +2739,7 @@ Firebase
 Firefox
 Fischer
 Fisk
-Fitbit
+Fitbit ?
 Fitch
 Fitchburg
 Fitzgerald
@@ -2762,7 +2755,7 @@ Fleischer
 Fleming
 Flemish
 Fletcher
-Flickr
+Flickr ?
 Flintstones
 Flipkart
 Florence
@@ -2793,7 +2786,7 @@ Forrest
 Forster
 Fortaleza
 Fortinet
-Fortis
+Fortis ?
 Fortum
 Forvo
 Fosse
@@ -2844,7 +2837,7 @@ FreeDOS
 Freeman
 Freetown
 Freida
-Fremantle
+Fremantle ?
 Fremont
 French
 Frenchman
@@ -2890,7 +2883,7 @@ Fulani
 Fulbright
 Fullerton
 Fulton
-Funai
+Funai ?
 Funimation
 Furman
 Furtwangler
@@ -2958,12 +2951,12 @@ Gareth
 Garfunkel
 Gargantua
 Garibaldi
-Garnier
+Garnier ?
 Garrett
 Garrick
 Garry
 Garth
-Gartner
+Gartner ?
 Garvey
 Gary
 Garza
@@ -2984,7 +2977,7 @@ Gavin
 Gawain
 Gayle
 Gaza
-Gazprom
+Gazprom ?
 Gazprombank
 Gboard
 Gdansk
@@ -3148,7 +3141,7 @@ Goodwin
 Goodyear
 Google ?
 Gopher ?
-GoPro
+GoPro ?
 Gorbachev
 Gordian
 Gordon
@@ -3215,7 +3208,7 @@ Grolsch
 Gromyko
 Groningen
 Grosz
-Groupon
+Groupon ?
 Grover
 Grozny
 Grumman
@@ -3307,7 +3300,7 @@ Halliburton
 Hallie
 Halloween
 Halsey
-Hamachi
+Hamachi ?
 Haman
 Hamas
 Hamburg
@@ -3352,7 +3345,7 @@ Harbin
 Hardin
 Harding
 Hargreaves
-Haribo
+Haribo ?
 Harlan
 Harlem
 Harley
@@ -3380,14 +3373,13 @@ Hashimoto
 Hasidim
 Haskell
 Hassan
-Hasselblad
+Hasselblad ?
 Hastings
 Hatfield
 Hathaway
 Hatteras
 Hattie
 Hattiesburg
-Hattrick
 Hauptmann
 Hausa
 Havana
@@ -3429,7 +3421,7 @@ Heilongjiang
 Heimlich
 Heine
 Heineken
-Heinkel
+Heinkel ?
 Heinlein
 Heinrich
 Heinz
@@ -3473,7 +3465,7 @@ Hera
 Heracles
 Heraclitus
 Herakles
-Herbalife
+Herbalife ?
 Herbert
 Herculaneum
 Hercules
@@ -3693,7 +3685,7 @@ Hyundai
 I
 Iago
 Ian
-Ibanez
+Ibanez ?
 Iberdrola
 Iberia
 Iberian
@@ -3727,8 +3719,8 @@ iLife
 Illinois
 Illuminati
 Ilyushin
-iMac
-IMDb
+iMac ?
+IMDb ?
 Imelda
 Imgur
 Imhotep
@@ -3893,7 +3885,7 @@ Jain
 Jaipur
 Jakarta
 Jake
-Jako
+Jako ?
 Jamaal
 Jamaica
 Jamaican
@@ -3936,7 +3928,7 @@ Jasper
 Javanese
 JavaScript
 Javier
-Jawa
+Jawa ?
 Jay ?p
 Jaycee
 Jayne
@@ -4042,10 +4034,10 @@ Johnston
 Johnstown
 JoJo
 Jolene
-Jolla
+Jolla ?
 Jollibee
 Jolson
-Joma
+Joma ?
 Jon
 Jonah
 Jonas
@@ -4347,7 +4339,7 @@ Knickerbocker
 Knievel
 Knol
 Knopf
-Knorr
+Knorr ?
 Knossos
 Knowles
 Knox
@@ -4360,7 +4352,7 @@ Kodachrome
 Kodak
 Kodiak
 Koei
-Koenigsegg
+Koenigsegg ?
 Koestler
 Kofola
 Kohinoor
@@ -4371,8 +4363,7 @@ Kokomo
 KolibriOS
 Kolyma
 Komsomol
-Konami
-Kone
+Konami ?
 Kong
 Kongo
 Konqueror
@@ -4420,7 +4411,7 @@ Krystal
 Kshatriya
 Kuala
 Kublai
-Kubota
+Kubota ?
 Kubrick
 Kuhn
 Kuiper
@@ -4475,7 +4466,7 @@ Lamarck
 Lamaze
 Lambert
 Lamborghini
-Lambretta
+Lambretta ?
 Lambrusco
 Lamech
 Lamont
@@ -4484,7 +4475,7 @@ Lancashire
 Lancaster
 Lance ?p
 Lancelot
-Lancia
+Lancia ?
 Landon
 Landry
 Landsat
@@ -4571,7 +4562,7 @@ Leeuwenhoek
 Legendre
 Leger
 Lego
-Legrand
+Legrand ?
 Legree
 Lehman
 Leibniz
@@ -4660,7 +4651,7 @@ Libyan
 Lichess
 Lichtenstein
 Lidia
-Lidl
+Lidl ?
 Lieberman
 Liechtenstein
 Lieut
@@ -4712,7 +4703,6 @@ Lithuania
 Lithuanian ?
 Litton
 LiveJournal
-LiveLeak
 Livermore
 Liverpool
 Livia
@@ -4744,7 +4734,7 @@ Lois
 Loki
 Lola
 Lolita
-Lollapalooza
+Lollapalooza ?
 Lollobrigida
 Lombard
 Lombardi
@@ -4918,7 +4908,7 @@ Magdalena
 Magdalene
 Magellan
 Magellanic
-Maggi
+Maggi ?
 Maggie
 Maghreb
 Maginot
@@ -4945,7 +4935,7 @@ Maitreya
 Majesty ?
 Majid
 Majorca
-Makita
+Makita ?
 Malabar
 Malacca
 Malachi
@@ -5020,7 +5010,7 @@ Marat
 Maratha
 Marathi
 Marc
-Marca
+Marca ?
 Marceau
 Marcel
 Marcelino
@@ -5149,7 +5139,7 @@ Mathis
 Matilda
 Matisse
 Matlab
-Matra
+Matra ?
 Matsuyama
 Matt
 Mattel
@@ -5187,7 +5177,7 @@ Mayak
 Mayan
 Mayans
 Mayas
-Maybelline
+Maybelline ?
 Mayer
 Mayfair
 Mayflower
@@ -5338,13 +5328,13 @@ Mesopotamia
 Mesopotamian
 Mesozoic
 Messerschmidt
-Messerschmitt
+Messerschmitt ?
 Messi
 Messiah ?
 Metallica
 Metamucil
 Metasploit
-Metaxa
+Metaxa ?
 Methodist
 Methuselah
 MetLife
@@ -5404,7 +5394,7 @@ Milanese
 Mildred
 Miles !p
 Milford
-Milka
+Milka ?
 Milken
 Milky ?
 Millard
@@ -5446,7 +5436,7 @@ Mintaka
 Mir
 Mira
 Mirabeau
-Miramax
+Miramax ?
 Miranda
 Miriam
 Mirinda
@@ -5765,8 +5755,8 @@ Neptune
 Nero
 Neruda
 Nescafe
-Nespresso
-Nesquik
+Nespresso ?
+Nesquik ?
 Nessie
 Nestea
 Nestor
@@ -5831,7 +5821,7 @@ Nigerian
 Niigata
 Nijinsky
 Nike
-Niki
+Niki ?
 Nikita
 Nikkei
 Nikki
@@ -5871,7 +5861,7 @@ Norberto
 Nordea
 Nordic
 Nordica
-Nordstrom
+Nordstrom ?
 NordVPN
 Noreen
 Norfolk
@@ -5906,7 +5896,7 @@ Nouvelair
 Nova ?
 Novartis
 Novavax
-Novell
+Novell ?
 November
 Novgorod
 Novo ?
@@ -6009,7 +5999,6 @@ Onassis
 Onegin
 Oneida
 OnePlus
-Oneworld
 Ono
 Onondaga
 Ontario
@@ -6076,7 +6065,7 @@ Ottoman ?
 Ottomans ?
 Ouagadougou
 Ouija
-Ovaltine
+Ovaltine ?
 Ovid
 Owen
 Owens
@@ -6135,7 +6124,7 @@ Panhard
 Pankhurst
 Panmunjom
 Panoramio
-Pantene
+Pantene ?
 Pantheon ?
 Pantone
 Panza
@@ -6263,19 +6252,18 @@ Persians
 Perth
 Peru
 Peruvian
-Pesa
 Peshawar
 Petain
 Petaluma
 Pete
 Peter
-Peterbilt
+Peterbilt ?
 Petersburg
 Petersen
 Peterson
 Petra
 Petrarch
-Petrobras
+Petrobras ?
 Petronas
 Peugeot
 Pfizer
@@ -6341,7 +6329,7 @@ Pinterest
 Piotr
 Piraeus
 Pirandello
-Pirelli
+Pirelli ?
 Pisa
 Pisces
 Pitcairn
@@ -6353,7 +6341,7 @@ Pittsburgh
 Pittsfield
 Pius
 Pivdenmash
-Pixar
+Pixar ?
 Pizarro
 Planck
 Plantagenet
@@ -6374,7 +6362,7 @@ Plymouth
 Pobeda
 Pocatello
 Pochi
-Pocky
+Pocky ?
 Pocono
 Poconos
 Podunk
@@ -6408,7 +6396,7 @@ Poole
 Poona
 Pope ?
 Popeye
-Popeyes
+Popeyes ?
 PopMatters
 Popocatepetl
 Poppins
@@ -6429,7 +6417,7 @@ Potts
 Poughkeepsie
 Poussin
 Powell
-PowerBook
+PowerBook ?
 PowerPoint
 Powhatan
 Poznan
@@ -6453,10 +6441,10 @@ Pretoria
 Priam
 PricewaterhouseCoopers
 Priestley
-Primark
+Primark ?
 Princeton
 Principe
-Pringles
+Pringles ?
 Priscilla
 Prius
 PrivatBank
@@ -6566,9 +6554,9 @@ Racine
 Radcliff
 Radcliffe
 Radeon
-Rado
+Rado ?
 Rafael
-Raffaello
+Raffaello ?
 Ragnar
 Ragnarok
 Rahman
@@ -6617,7 +6605,7 @@ Ray ?p
 Rayburn
 Raymond
 Raymundo
-Raytheon
+Raytheon ?
 Reagan
 Reaganomics
 Realme
@@ -6912,14 +6900,14 @@ Rwanda
 RwandAir
 Rwandan
 Ryan
-Ryanair
+Ryanair ?
 Ryder
 Ryukyu
 Saab
 Saar
 Saarinen
 Saatchi
-Sabena
+Sabena ?
 Sabin
 Sabina
 Sabine
@@ -6939,7 +6927,7 @@ Sadiq
 Sadr
 Safari ?
 Safeway
-Safran
+Safran ?
 Sagan
 Saginaw
 Sagittarius
@@ -7019,7 +7007,7 @@ Santayana
 Santeria
 Santiago
 Santos
-Sanyo
+Sanyo ?
 Sao
 Sappho
 Sapporo
@@ -7145,11 +7133,11 @@ Seinfeld
 Sejong
 Selassie
 Selena
-Selfridges
+Selfridges ?
 Selim
 Seljuk
 Selkirk
-Sellafield
+Sellafield ?
 Selma
 Selznick
 Seminole
@@ -7222,7 +7210,7 @@ Shaw
 Shawn
 Shawna
 Shawnee
-Shazam
+Shazam ?
 Shea
 Sheba
 Sheboygan
@@ -7260,11 +7248,11 @@ Shibuya
 Shiite
 Shikoku
 Shiloh
-Shimano
+Shimano ?
 Shinano
 Shinji
 Shinjuku
-Shinkansen
+Shinkansen ?
 Shinto
 Shiraz
 Shirley
@@ -7313,7 +7301,7 @@ Silurian
 Silva
 Silvestre
 Silvia
-Simca
+Simca ?
 Simenon
 Simeon
 Similarweb
@@ -7348,7 +7336,7 @@ Skinner
 Skippy
 Skittles ?
 Skopje
-Skrill
+Skrill ?
 Skye
 Skylab
 Skype ?
@@ -7593,9 +7581,9 @@ SunExpress
 Sunkist
 Sunni ?
 Sunnyvale
-Suntory
+Suntory ?
 Superbowl
-Supercell
+Supercell ?
 Superfund
 Superman ?
 Surabaya
@@ -7628,7 +7616,7 @@ Swahili
 Swanee
 Swansea
 Swanson
-Swarovski
+Swarovski ?
 Swatch ?
 Swaziland
 Swedbank
@@ -7675,7 +7663,7 @@ Taichung
 Tainan
 Taipei
 Taiping
-Taito
+Taito ?
 Taiwan
 Taiwanese
 Taiyuan
@@ -7694,7 +7682,7 @@ Tallink
 Tallinn
 Talmud
 Talmudic
-Tamagotchi
+Tamagotchi ?
 Tamara
 Tameka
 Tamera
@@ -7752,7 +7740,7 @@ Tatars
 Tate
 Tatneft
 Tatoeba
-Tatra
+Tatra ?
 Tatum
 Taurus
 Tavares
@@ -7780,7 +7768,7 @@ Temecula
 Tempe
 Templar
 TempleOS
-Temu
+Temu ?
 Tencent
 Tennessee
 Tennyson
@@ -7798,7 +7786,7 @@ Terrence
 Terri
 Terrie
 Terry
-Tesco
+Tesco ?
 Tesla ?
 Tess
 Tessa
@@ -7892,7 +7880,7 @@ Tipperary
 Tirana
 Tiresias
 Tisha
-Tissot
+Tissot ?
 Titan ?
 Titania
 Titanic ?
@@ -7903,13 +7891,13 @@ Tizen
 Tlingit
 Tobago
 Tobias
-Toblerone
+Toblerone ?
 Toby
 Tocqueville
 Todd
 Togg
 Togo
-Toho
+Toho ?
 Tohoku
 Tojo
 Tok
@@ -7932,7 +7920,7 @@ Tommy
 Tompkins
 Toms
 Tomsk
-TomTom
+TomTom ?
 Tonga
 Tongan
 Toni
@@ -8073,7 +8061,7 @@ Tweedledee
 Tweedledum
 Twila
 Twitter ?
-Twix
+Twix ?
 Twizzlers
 Tycho
 Tylenol
@@ -8184,7 +8172,7 @@ Vattenfall
 Vauban
 Vaughan
 Vaughn
-Vauxhall
+Vauxhall ?
 Vazquez
 Veda
 Vedanta
@@ -8222,11 +8210,11 @@ Vernon
 Verona
 Veronese
 Veronica
-Versace
+Versace ?
 Versailles
 Vertu
 Vesalius
-Vespa
+Vespa ?
 Vespasian
 Vespucci
 Vesta
@@ -8296,7 +8284,7 @@ Vladivostok
 Vlaminck
 Vlasic
 VMware
-Vodafone
+Vodafone ?
 VoIP
 Volaris
 Volcker
@@ -8315,7 +8303,7 @@ Voronezh
 Vueling
 Vuitton
 Vulcan
-Vulkan
+Vulkan ?
 Wabash
 Waco
 Wacom
@@ -8379,7 +8367,7 @@ Wattpad
 Watusi
 Waugh
 Wayne
-Waze
+Waze ?
 Webb
 WebCite
 WebGL
@@ -8392,7 +8380,7 @@ Wednesday
 Wednesdays
 Wehrmacht
 Wei
-Weibo
+Weibo ?
 Weinberg
 Weiss
 Weissmuller
@@ -8428,7 +8416,7 @@ Wheaties
 Wheatstone
 Whig
 Whipple
-Whiskas
+Whiskas ?
 Whitaker
 Whitefield
 Whitehall
@@ -8443,7 +8431,7 @@ Whopper ?
 Wi ?
 Wicca
 Wichita
-Wienerschnitzel
+Wienerschnitzel ?
 Wiesel
 Wiesenthal
 WiFi ?
@@ -8462,7 +8450,6 @@ Wilbert
 Wilbur
 Wilburn
 Wilcox
-Wildberries
 Wilde
 Wiley
 Wilford
@@ -8520,7 +8507,6 @@ Wollongong
 Wollstonecraft
 Wolof
 Wolsey
-Wolt
 Wolverhampton
 Wonderbra
 Wong
@@ -8708,7 +8694,7 @@ Zionism
 Zionist
 Zionists
 Ziploc
-Zippo
+Zippo ?
 Zira
 Zola
 Zoloft
@@ -8722,7 +8708,7 @@ Zuckerberg
 Zukor
 Zulu
 Zumba ?
-Zune
+Zune ?
 Zuni
 Zurich
 Zwingli

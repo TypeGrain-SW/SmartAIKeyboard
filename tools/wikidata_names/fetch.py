@@ -10,8 +10,14 @@ Usage (Python 3, standard library only), from the repository root:
       "<item>\t<sitelinks>\t<en label>\t<ru label>\t<ru aliases, |-separated>", the items with a label or
       alias that is one word (letters only), by item number.
   python tools/wikidata_names/fetch.py surnames
-      Runs surnames_ru.rq for the words of surname_candidates_ru.txt (written by make_proper_nouns.py) and
-      writes surnames_ru.tsv: the candidates Wikidata has as a family name (Q101352), one per line.
+      Copies tools/make_proper_nouns_out/surname_candidates_ru.txt (written by make_proper_nouns.py) into
+      this folder, runs surnames_ru.rq for its words and writes surnames_ru.tsv: the candidates Wikidata
+      has as a family name (Q101352), one per line.
+
+A failed or cut-off fetch never replaces the snapshot: the run stops, writing nothing, when a class of
+brands returns no item or when the new file would keep less than KEEP of the rows the old one had (for
+surnames, of the old rows that are still candidates). Each file is written whole to a temporary file
+and then renamed over the old one.
 
 The answers are read as data only: every value is checked to be plain text of the expected shape, and
 nothing in them is run. The User-Agent names the tool and the public repository, as Wikimedia asks
@@ -28,6 +34,10 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Where make_proper_nouns.py writes the surname candidates, outside the pinned folder.
+CANDIDATES = os.path.join(HERE, os.pardir, 'make_proper_nouns_out', 'surname_candidates_ru.txt')
+# The least share of the old file's rows a new fetch must keep: less means a failed or cut-off answer.
+KEEP = 0.9
 ENDPOINT = 'https://query.wikidata.org/sparql'
 USER_AGENT = 'TypegrainNamesTool/1.0 (https://github.com/TypeGrain-SW/SmartAIKeyboard)'
 TIMEOUT = 300
@@ -79,9 +89,27 @@ def sha256(name):
 
 
 def write(name, lines):
-    with open(os.path.join(HERE, name), 'w', encoding='utf-8', newline='\n') as f:
+    """Writes [lines] to [name] whole: to a temporary file first, then renamed over the old one."""
+    path = os.path.join(HERE, name)
+    with open(path + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
         for line in lines:
             f.write(line + '\n')
+    os.replace(path + '.tmp', path)
+
+
+def old_rows(name):
+    """The data rows of the pinned [name], or [] when there is none."""
+    path = os.path.join(HERE, name)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8') as f:
+        return [l.rstrip('\r\n') for l in f if l.strip() and not l.startswith('#')]
+
+
+def check_kept(name, new, old):
+    """Stops the run when [new] keeps less than KEEP of [old] rows: the answer failed or was cut off."""
+    if old and new < KEEP * old:
+        sys.exit('%s: %d rows where it had %d; stopping, the snapshot is unchanged' % (name, new, old))
 
 
 def record(kind, files):
@@ -108,7 +136,10 @@ def brands():
             if not re.match(r'^Q\d+$', cls):
                 sys.exit('unexpected class: %r' % cls)
             print('querying %s for %s' % (name, cls), file=sys.stderr)  # progress: one class takes up to a minute
-            for b in query(template.replace('%CLASS%', cls)):
+            bindings = query(template.replace('%CLASS%', cls))
+            if not bindings:
+                sys.exit('%s returned no item for %s; stopping, the snapshot is unchanged' % (name, cls))
+            for b in bindings:
                 m = ITEM.match(b['item']['value'])
                 if not m:
                     sys.exit('unexpected item: %r' % b['item']['value'][:80])
@@ -127,13 +158,18 @@ def brands():
         it = items[q]
         if any(ONE_WORD.match(w) for w in [it['en'], it['ru']] + sorted(it['aliases'])):
             rows.append('\t'.join([q, it['links'], it['en'], it['ru'], '|'.join(sorted(it['aliases']))]))
+    check_kept('brands.tsv', len(rows), len(old_rows('brands.tsv')))
     write('brands.tsv', rows)
     record('brands', list(BRAND_QUERIES) + ['brands.tsv'])
     print('brands.tsv: %d items of %d' % (len(rows), len(items)))
 
 
 def surnames():
-    candidates = [w for w in read('surname_candidates_ru.txt').split('\n') if w and not w.startswith('#')]
+    if not os.path.isfile(CANDIDATES):
+        sys.exit('%s is missing: run tools/make_proper_nouns.py ru first' % os.path.normpath(CANDIDATES))
+    with open(CANDIDATES, encoding='utf-8') as f:
+        text = f.read().replace('\r\n', '\n')
+    candidates = [w for w in text.split('\n') if w and not w.startswith('#')]
     template = read('surnames_ru.rq')
     found = set()
     for i in range(0, len(candidates), BATCH):
@@ -143,6 +179,9 @@ def surnames():
             if ONE_WORD.match(label):
                 found.add(label)
         time.sleep(2)
+    still = set(candidates)
+    check_kept('surnames_ru.tsv', len(found), len([w for w in old_rows('surnames_ru.tsv') if w in still]))
+    write('surname_candidates_ru.txt', text.rstrip('\n').split('\n'))
     write('surnames_ru.tsv', sorted(found))
     record('surnames', ['surnames_ru.rq', 'surname_candidates_ru.txt', 'surnames_ru.tsv'])
     print('surnames_ru.tsv: %d of %d candidates' % (len(found), len(candidates)))
