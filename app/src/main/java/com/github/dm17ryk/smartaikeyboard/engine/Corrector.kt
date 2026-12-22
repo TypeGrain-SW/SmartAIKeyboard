@@ -885,10 +885,14 @@ class Corrector(
             if (me == null) 0.0 else me.wordBonus(w) + me.pairBonus(prevLower, w) +
                 (if (w in trusted) me.fixBonus(lower, w) else 0.0)
 
-        val typing = Typing(lower, touches?.takeIf { it.size == lower.length })
+        // A word the dictionary lacks is searched with the spelling slips the keys take too (#705):
+        // "сьезд" is "съезд", "ь" typed for "ъ", which sits behind a long press. A dictionary word
+        // typed is meant as typed, so its search stays by the keys alone ("сел" never nears "съел").
+        val keySlips = if (known) null else spellingSlips.forKeys.takeUnless { it.isEmpty }
+        val typing = Typing(lower, touches?.takeIf { it.size == lower.length }, slips = keySlips)
         // The same keys costed by distance alone: what a candidate would cost more there is what
         // the cap on a far key ([Config.farSubCost]) took off its cost (#321).
-        val byDistance by lazy { Typing(lower, touches?.takeIf { it.size == lower.length }, farCap = MAX_SUB_COST) }
+        val byDistance by lazy { Typing(lower, touches?.takeIf { it.size == lower.length }, farCap = MAX_SUB_COST, slips = keySlips) }
         val farKeyDiscounts = HashMap<String, Double>()
         val farKeyDiscount = { s: Suggestion ->
             if (s.kind == Kind.SPLIT) 0.0
@@ -3163,7 +3167,8 @@ class Corrector(
      * place of another may cost ([Config.farSubCost]; [MAX_SUB_COST] for the cost by distance alone).
      * [slips]: the spelling channel as well (#497): a letter the language's writers put for another
      * by its sound costs no more than its [SpellingSlips.cost], wherever its key is and however
-     * cleanly it was hit. Null: the keys alone, as the search costs every word.
+     * cleanly it was hit, and a letter they leave out no more than its [SpellingSlips.leftOutCost]
+     * ([miss], #705). Null: the keys alone, as the search costs every word.
      *
      * [t] may hold spaces: the parts of a merge typed apart ([slipJoin], #499). A space is an extra
      * press ([Config.mergeCost]) or a press meant for a letter near the space bar ([spaceSubCost]),
@@ -3230,6 +3235,13 @@ class Corrector(
             return (0.5 + 0.5 * (toIntended - toTyped)).coerceIn(MIN_TOUCH_SUB_COST, farCap)
         }
 
+        /** Cost of [intended] never typed: [missCost], or less when leaving it out is one of the [slips] (#705). */
+        fun miss(intended: Char, previousIntended: Char?): Double {
+            val usual = missCost(intended, previousIntended)
+            val bySound = slips?.leftOutCost(intended) ?: return usual
+            return minOf(usual, bySound)
+        }
+
         /** Cost of a space typed when [intended] was meant: only a letter near the space bar may be. */
         private fun spaceSlips(intended: Char): Double = when {
             intended !in nearSpace -> Double.POSITIVE_INFINITY
@@ -3290,7 +3302,7 @@ class Corrector(
     ) {
         val t = typing.t
         val subs = typing.subRow(c)
-        val miss = missCost(c, parent)
+        val miss = typing.miss(c, parent)
         row[0] = prev[0] + miss
         for (j in 1..t.length) {
             var v = prev[j - 1] + subs[j]

@@ -51,6 +51,33 @@ class SpellingSlipTest {
     }
 
     @Test
+    fun `a slip marked keys is one the keys take too, and a dash is a letter left out`() {
+        val slips = SpellingSlips.load(
+            """
+            ь	ъ	0.3	keys
+            -	ъ	0.6	keys
+            ъ	ь	0.8
+            -	ь	0.7
+            е	и	1.0	nope
+            -	-	1.0	keys
+            """.trimIndent().reader().buffered(),
+        )
+        assertEquals(2, slips.size)
+        assertEquals(0.3, slips.cost(meant = 'ъ', typed = 'ь')!!, 1e-9)
+        assertEquals(0.6, slips.leftOutCost('ъ')!!, 1e-9)
+        assertEquals(0.7, slips.leftOutCost('ь')!!, 1e-9)
+        assertNull("a fourth field other than keys", slips.cost(meant = 'и', typed = 'е'))
+        assertTrue("a dash is never a typed letter", slips.meantFor('-').isEmpty())
+        val keys = slips.forKeys
+        assertEquals(0.3, keys.cost(meant = 'ъ', typed = 'ь')!!, 1e-9)
+        assertEquals(0.6, keys.leftOutCost('ъ')!!, 1e-9)
+        assertNull(keys.cost(meant = 'ь', typed = 'ъ'))
+        assertNull(keys.leftOutCost('ь'))
+        assertTrue(SpellingSlips.EMPTY.forKeys.isEmpty)
+        assertTrue(TestData.spellingSlips("en").forKeys.isEmpty)
+    }
+
+    @Test
     fun `the bundled slips load, are letters of their language, and hebrew has none`() {
         for (lang in listOf("en", "ru")) {
             val slips = TestData.spellingSlips(lang)
@@ -112,6 +139,48 @@ class SpellingSlipTest {
             assertTrue("$typed is a known word", !en.isKnown(typed))
             assertEquals(typed, meant, en.correct(typed).autoCorrection)
             assertEquals(typed, meant, en.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+        }
+    }
+
+    /**
+     * "ъ" sits behind a long press of "ь", and many writers never type it (#705): "сье-" for "съе-"
+     * cost a far slip, so a word with "т", the key next to "ь", won. The keys' search takes "ь" for
+     * "ъ" and "ъ" left out as cheap slips, so they hold with one more slip of the finger too.
+     */
+    @Test
+    fun `ь typed for ъ is put right, alone and with one more near slip (#705)`() {
+        val cases = listOf(
+            "сьел" to "съел", "обьявление" to "объявление", "подьезд" to "подъезд", "сьезд" to "съезд",
+            // One more slip of the finger: н for е, д for л, щ for з, л for д.
+            "сьнл" to "съел", "обьявдение" to "объявление", "подьещд" to "подъезд", "сьезл" to "съезд",
+            "сьездила" to "съездила", "сьедобный" to "съедобный", "изьян" to "изъян", "разьяснить" to "разъяснить",
+        )
+        for ((typed, meant) in cases) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
+            assertEquals(typed, meant, ru.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+        }
+        // By the keys alone the first four were kept or lost to a word a key away.
+        for (typed in listOf("подьезд", "сьезд", "сьездила", "изьян")) {
+            assertTrue(typed, ruKeysOnly.correct(typed).autoCorrection != ru.correct(typed).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `ъ left out is put right (#705)`() {
+        for ((typed, meant) in listOf("обявление" to "объявление", "обяснить" to "объяснить", "сезд" to "съезд", "отезд" to "отъезд")) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
+            assertEquals(typed, meant, ru.correct(typed, BigramModel.START).autoCorrection?.lowercase())
+        }
+    }
+
+    /** A dictionary word is searched by the keys alone: "сел" never nears "съел", "пьеса" stays. */
+    @Test
+    fun `a dictionary word with ь, or one ъ away from another, stays as before (#705)`() {
+        for (w in listOf("сел", "сели", "сесть", "пьеса", "семья", "статья", "вьюга", "бьет", "пьет", "друзья", "подъезд", "съел")) {
+            assertTrue(w, ru.isKnown(w))
+            for (previous in listOf(null, BigramModel.START, "я")) {
+                assertEquals("$w after $previous", ruKeysOnly.correct(w, previous).autoCorrection, ru.correct(w, previous).autoCorrection)
+            }
         }
     }
 

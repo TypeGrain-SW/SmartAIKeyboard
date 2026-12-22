@@ -18,8 +18,18 @@ import java.io.BufferedReader
  * Read from assets/spelling/<lang>.txt ([LanguageEntry.SPELLING]), one "typed<TAB>meant<TAB>cost"
  * line per slip, letters in lower case. "#" starts a comment. Lines that do not parse are skipped,
  * and so is a cost outside ([MIN_COST], [MAX_COST]].
+ *
+ * A fourth field [KEYS] makes a slip one the keys' own search takes too, for a typed word the
+ * dictionary lacks ([forKeys], #705): Russian "ь" for "ъ", a letter behind a long press that many
+ * writers never type. A typed [LEFT_OUT] ("-") stands for the letter left out ([leftOutCost]).
  */
-class SpellingSlips(costs: Map<Pair<Char, Char>, Double>) {
+class SpellingSlips(
+    costs: Map<Pair<Char, Char>, Double>,
+    /** The cost of each letter left out ([LEFT_OUT]), by the letter meant. */
+    leftOut: Map<Char, Double> = emptyMap(),
+    /** The slips ([costs] keys, and [LEFT_OUT] to a letter) the keys' search takes too ([KEYS]). */
+    private val keys: Set<Pair<Char, Char>> = emptySet(),
+) {
 
     /** For each typed letter, the letters it may stand for and the cost of each. */
     private val byTyped: Map<Char, List<Pair<Char, Double>>> = costs.entries
@@ -27,15 +37,26 @@ class SpellingSlips(costs: Map<Pair<Char, Char>, Double>) {
 
     private val costs: Map<Pair<Char, Char>, Double> = costs.toMap()
 
-    val isEmpty: Boolean get() = costs.isEmpty()
+    private val leftOut: Map<Char, Double> = leftOut.toMap()
 
+    val isEmpty: Boolean get() = costs.isEmpty() && leftOut.isEmpty()
+
+    /** The letters written for others; the letters left out ([leftOutCost]) are not counted. */
     val size: Int get() = costs.size
 
     /** The cost of [typed] written where [meant] was meant, or null when that is no spelling slip here. */
     fun cost(meant: Char, typed: Char): Double? = costs[typed to meant]
 
+    /** The cost of [meant] left out, or null when leaving it out is no spelling slip here. */
+    fun leftOutCost(meant: Char): Double? = leftOut[meant]
+
     /** The letters [typed] may have been written for, each with its cost; empty for none. */
     fun meantFor(typed: Char): List<Pair<Char, Double>> = byTyped[typed].orEmpty()
+
+    /** Only the slips marked [KEYS]: those the keys' search takes for a word the dictionary lacks. */
+    val forKeys: SpellingSlips by lazy {
+        SpellingSlips(costs.filterKeys { it in keys }, leftOut.filterKeys { (LEFT_OUT to it) in keys }, keys)
+    }
 
     companion object {
         val EMPTY = SpellingSlips(emptyMap())
@@ -46,21 +67,32 @@ class SpellingSlips(costs: Map<Pair<Char, Char>, Double>) {
         /** A slip dearer than a far key ([Corrector.Config.farSubCost]) would explain nothing. */
         const val MAX_COST = 2.5
 
-        fun load(reader: BufferedReader): SpellingSlips = SpellingSlips(
-            reader.lineSequence()
-                .map { it.substringBefore('#').trim() }
-                .mapNotNull(::parse)
-                .toMap(),
-        )
+        /** Typed in place of a letter: the letter was left out. */
+        const val LEFT_OUT = '-'
 
-        private fun parse(line: String): Pair<Pair<Char, Char>, Double>? {
+        /** The fourth field of a slip the keys' search takes too. */
+        const val KEYS = "keys"
+
+        private class Slip(val typed: Char, val meant: Char, val cost: Double, val keys: Boolean)
+
+        fun load(reader: BufferedReader): SpellingSlips {
+            val slips = reader.lineSequence().map { it.substringBefore('#').trim() }.mapNotNull(::parse).toList()
+            val (out, written) = slips.partition { it.typed == LEFT_OUT }
+            return SpellingSlips(
+                written.associate { (it.typed to it.meant) to it.cost },
+                out.associate { it.meant to it.cost },
+                slips.filter { it.keys }.mapTo(HashSet()) { it.typed to it.meant },
+            )
+        }
+
+        private fun parse(line: String): Slip? {
             val parts = line.split('\t').map(String::trim)
-            if (parts.size != 3) return null
+            if (parts.size != 3 && !(parts.size == 4 && parts[3] == KEYS)) return null
             val typed = parts[0].singleOrNull()?.lowercaseChar() ?: return null
             val meant = parts[1].singleOrNull()?.lowercaseChar() ?: return null
             val cost = parts[2].toDoubleOrNull() ?: return null
-            if (typed == meant || !typed.isLetter() || !meant.isLetter() || cost <= MIN_COST || cost > MAX_COST) return null
-            return (typed to meant) to cost
+            if (typed == meant || !(typed.isLetter() || typed == LEFT_OUT) || !meant.isLetter() || cost <= MIN_COST || cost > MAX_COST) return null
+            return Slip(typed, meant, cost, keys = parts.size == 4)
         }
     }
 }
