@@ -56,7 +56,7 @@ private fun Context.tableRow(from: String, to: String, textFirst: Boolean): View
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
     }, LinearLayout.LayoutParams(dp(36), WRAP_CONTENT))
     addView(cell(to, text = !textFirst), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-    contentDescription = "$from, $to"
+    contentDescription = from + ", " + to
 }
 
 /** A cell: emoticons left to right in a fixed-width font, or emoji a little larger. */

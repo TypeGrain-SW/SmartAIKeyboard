@@ -18,7 +18,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The home page: a kept crash to report, turn the keyboard on, try it (in Debug mode with Done and
- * Send logs under the field, #85), the list of settings categories,
+ * Send logs under the field, #85), an announcement and a tip (#181), the list of settings categories,
  * and Restore defaults (#61) at the bottom.
  */
 fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
@@ -26,31 +26,34 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
     val card = crashCard(host)
     // The bridge's "Move now" (#456), first: the old application id's last version has nothing more to offer.
     val move = Distribution.moveCard(host)
+    // An announcement and a "Did you know?" tip (#181), above the settings list.
+    val cards = homeCards(host)
     val root = ctx.column {
         move?.let { addView(it.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.row(
-            ctx.button("Enable keyboard") { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
-            ctx.button("Switch keyboard") { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
+            ctx.button(R.string.home_enable_keyboard) { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            ctx.button(R.string.home_switch_keyboard) { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
         ))
-        val tryField = EditText(ctx).typedText().apply { hint = "Try typing here" }
+        val tryField = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.home_try_hint) }
         addView(tryField, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         if (DebugPrefs(ctx).enabled) addView(tryButtons(ctx, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        addView(ctx.section("Settings"))
+        addView(cards.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(ctx.section(R.string.home_settings_section))
         SettingsPage.home.forEach { page ->
             // About carries the test guide's reminder: how many changes are still to test (#223).
-            val described = if (page.descriptionRes != 0) ctx.getString(page.descriptionRes) else page.description
+            val described = ctx.getString(page.descriptionRes)
             val description = if (page == SettingsPage.ABOUT) withToTest(ctx, described) else described
-            val title = if (page.titleRes != 0) ctx.getString(page.titleRes) else page.title
-            addView(ctx.navRow(page.glyph, title, description) { open(page) }, navRowParams(ctx))
+            addView(ctx.navRow(page.glyph, ctx.getString(page.titleRes), description) { open(page) }, navRowParams(ctx))
         }
-        addView(ctx.section("Start over"))
-        addView(ctx.button("Restore default settings") { confirmRestore(host) })
-        addView(ctx.note("Every setting goes back to how it came. Your languages and your words stay."))
+        addView(ctx.section(R.string.home_start_over_section))
+        addView(ctx.button(R.string.home_restore_button) { confirmRestore(host) })
+        addView(ctx.note(R.string.home_restore_note))
     }
     return PageContent(root, onStart = {
         card.refreshCrashCard()
         move?.onStart?.invoke()
+        cards.onStart()
     })
 }
 
@@ -87,22 +90,13 @@ private fun tryButtons(ctx: Activity, field: EditText): View {
 private fun confirmRestore(host: SettingsHost) {
     val ctx = host.activity
     MaterialAlertDialogBuilder(ctx)
-        .setTitle("Restore default settings?")
-        .setMessage(RESTORE_MESSAGE)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Restore") { _, _ ->
+        .setTitle(R.string.home_restore_title)
+        .setMessage(R.string.home_restore_message)
+        .setNegativeButton(R.string.common_cancel, null)
+        .setPositiveButton(R.string.backup_confirm_yes) { _, _ ->
             SettingsReset.restore(ctx)
             host.reload()
-            Toast.makeText(ctx, "Default settings restored.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, R.string.home_restored, Toast.LENGTH_SHORT).show()
         }
         .show()
 }
-
-private const val RESTORE_MESSAGE =
-    "Goes back to its default: the theme, background, keys, lights, sound and vibration, typing and " +
-        "autocorrect settings, one-handed mode, the toolbar's tools, the AI style, the picture art look, " +
-        "and the translate engine and Wi-Fi setting.\n\n" +
-        "Stays as it is: your languages (the language the keyboard opens in, in each app and in Translate), " +
-        "your saved and learned words, the clipboard history, recent emoji, your background photo, " +
-        "downloaded models and language packs, and your privacy choices (learning from your typing, incognito, the " +
-        "clipboard history switch and keep time, crash reports, debug mode)."

@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
@@ -80,24 +81,24 @@ internal fun countLabel(n: Long): String = when {
 }
 
 /** "Qwen · 1.5B parameters · qwen2 · 32K context": a catalogue model in a line. */
-internal fun catalogDescription(model: CatalogModel): String = buildList {
+internal fun catalogDescription(ctx: Context, model: CatalogModel): String = buildList {
     add(model.makerLabel)
-    parametersLabel(model.parameters).takeIf { it.isNotEmpty() }?.let { add("$it parameters") }
+    parametersLabel(model.parameters).takeIf { it.isNotEmpty() }?.let { add(ctx.getString(R.string.catalog_parameters, it)) }
     if (model.architecture.isNotEmpty()) add(model.architecture)
-    if (model.contextLength > 0) add("${countLabel(model.contextLength)} context")
+    if (model.contextLength > 0) add(ctx.getString(R.string.catalog_context, countLabel(model.contextLength)))
 }.joinToString(" · ")
 
 /** "about 1.1 GB · Q4_K_M · 1.2M downloads · 340 likes". */
-internal fun catalogFacts(model: CatalogModel, quant: String?): String = buildList {
-    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add("about ${ModelStore.size(it)}") }
+internal fun catalogFacts(ctx: Context, model: CatalogModel, quant: String?): String = buildList {
+    ModelFit.estimate(model, quant).takeIf { it > 0 }?.let { add(ctx.getString(R.string.catalog_about_size, ModelStore.size(it))) }
     quant?.let { add(it) }
-    add("${countLabel(model.downloads)} downloads")
-    add("${countLabel(model.likes)} likes")
+    add(ctx.getString(R.string.catalog_downloads, countLabel(model.downloads)))
+    add(ctx.getString(R.string.catalog_likes, countLabel(model.likes)))
 }.joinToString(" · ")
 
 /** "LM Studio · vision · tools", with "Gated" for a model behind its maker's terms. */
-internal fun catalogMarks(model: CatalogModel): String =
-    (listOf(model.source.label) + model.tags + listOfNotNull("needs a Hugging Face token".takeIf { model.gated })).joinToString(" · ")
+internal fun catalogMarks(ctx: Context, model: CatalogModel): String =
+    (listOf(model.source.label) + model.tags + listOfNotNull(ctx.getString(R.string.catalog_needs_token).takeIf { model.gated })).joinToString(" · ")
 
 /**
  * A line of data (sizes, quantisations, file and repository names) in its own order also on a
@@ -192,7 +193,7 @@ internal fun View.setBadge(count: Int, description: String) {
     val badge = findViewWithTag<TextView>(BADGE_TAG) ?: return
     badge.text = count.toString()
     badge.visibility = if (count > 0) View.VISIBLE else View.GONE
-    contentDescription = if (count > 0) "$description, $count running" else description
+    contentDescription = if (count > 0) context.getString(R.string.catalog_badge_running, description, count) else description
 }
 
 private const val BADGE_TAG = "badge"

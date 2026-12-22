@@ -48,6 +48,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
@@ -926,6 +927,12 @@ class DynamicKeyboardView(
      * margins become the frames' padding, so the keys keep their size, place and look.
      */
     private fun fillGaps(container: LinearLayout) {
+        val fitted = style.outline == KeyOutline.FITTED
+        val material = style.effects.caps.filterIsInstance<CapEffect.Material>().firstOrNull()
+        if (material != null || fitted) {
+            DebugLog.event("skin_geometry", "finish" to material?.finish?.name, "fitted" to fitted,
+                "gapDp" to style.gapDp, "rows" to container.childCount)
+        }
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }
         val gapAbove = rows.map { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0 }
         rows.forEachIndexed { j, row ->
@@ -938,7 +945,7 @@ class DynamicKeyboardView(
             }
             val keys = (0 until row.childCount).map { row.getChildAt(it) }
             row.removeAllViews()
-            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom)) }
+            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom, fitted || material != null)) }
         }
     }
 
@@ -955,10 +962,19 @@ class DynamicKeyboardView(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, below))
     }
 
-    private fun wrapInGap(key: View, top: Int, bottom: Int): View {
+    private fun wrapInGap(key: View, top: Int, bottom: Int, extendCap: Boolean): View {
         val lp = key.layoutParams as LinearLayout.LayoutParams
         val left = lp.leftMargin
         val right = lp.rightMargin
+        // #516. Draw into the existing gap, without moving the key, legend or touch target.
+        if (extendCap) {
+            val cell = key as? ViewGroup
+            val cap = (key.background as? KeycapDrawable) ?: (cell?.getChildAt(0)?.background as? KeycapDrawable)
+            if (cap != null) {
+                cell?.clipChildren = false
+                cap.fitBlock(left, top, right, bottom)
+            }
+        }
         val frame = GapFrame(context, key, left, top, right, bottom) { dx, dy ->
             DebugLog.event("gap", "dx" to (dx / density).toInt(), "dy" to (dy / density).toInt())
         }

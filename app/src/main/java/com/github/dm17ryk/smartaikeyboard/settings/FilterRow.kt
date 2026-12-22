@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFilters
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogModel
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogQuery
@@ -30,12 +31,12 @@ internal fun filterPanel(ctx: Context, models: List<CatalogModel>, onChange: () 
             addView(ctx.filterChip("${d.label} ${if (open) "▴" else "▾"}", filters.isSet(d)) {
                 CatalogUi.expanded = if (open) null else d
                 onChange()
-            }.apply { contentDescription = "${d.label} filter" + if (filters.isSet(d)) ", on" else "" })
+            }.apply { contentDescription = ctx.getString(if (filters.isSet(d)) R.string.filters_desc_on else R.string.filters_desc, d.label) })
         }
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     CatalogUi.expanded?.let { d ->
         addView(chipRows(ctx).apply {
-            choices(d, filters, models).forEach { c ->
+            choices(ctx, d, filters, models).forEach { c ->
                 addView(ctx.filterChip(c.label, c.chosen) {
                     CatalogUi.filters = c.apply(CatalogUi.filters)
                     CatalogUi.shown = CatalogUi.PAGE
@@ -45,7 +46,7 @@ internal fun filterPanel(ctx: Context, models: List<CatalogModel>, onChange: () 
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(4) })
     }
     if (filters.active) {
-        addView(ctx.button("Clear all") {
+        addView(ctx.button(R.string.filters_clear_all) {
             CatalogUi.filters = CatalogFilters()
             CatalogUi.shown = CatalogUi.PAGE
             onChange()
@@ -57,20 +58,20 @@ internal fun filterPanel(ctx: Context, models: List<CatalogModel>, onChange: () 
 private fun chipRows(ctx: Context) = ChipGroup(ctx).apply { chipSpacingVertical = 0 }
 
 /** The chips of [dimension]: "All" first, then the catalogue's own choices. */
-internal fun choices(dimension: FilterDimension, f: CatalogFilters, models: List<CatalogModel>): List<FilterChoice> = when (dimension) {
+internal fun choices(ctx: Context, dimension: FilterDimension, f: CatalogFilters, models: List<CatalogModel>): List<FilterChoice> = when (dimension) {
     FilterDimension.ORG ->
-        listOf(FilterChoice("All", f.orgs.isEmpty()) { it.copy(orgs = emptySet()) }) +
+        listOf(FilterChoice(ctx.getString(R.string.filters_all), f.orgs.isEmpty()) { it.copy(orgs = emptySet()) }) +
             CatalogQuery.orgOptions(models).map { o -> FilterChoice(o.label, f.orgs.any { it.equals(o.maker, true) }) { it.toggleOrg(o.maker) } }
     FilterDimension.TYPE ->
-        listOf(FilterChoice("All types", f.type == null) { it.copy(type = null) }) +
+        listOf(FilterChoice(ctx.getString(R.string.filters_all_types), f.type == null) { it.copy(type = null) }) +
             ModelKind.entries.map { k -> FilterChoice(k.label, f.type == k) { it.copy(type = k) } }
     FilterDimension.SOURCE ->
-        listOf(FilterChoice("All", f.source == null) { it.copy(source = null) }) +
+        listOf(FilterChoice(ctx.getString(R.string.filters_all), f.source == null) { it.copy(source = null) }) +
             Source.entries.map { s -> FilterChoice(s.label, f.source == s) { it.copy(source = s) } }
     FilterDimension.SIZE ->
-        listOf(FilterChoice("All sizes", f.size == null) { it.copy(size = null) }) +
+        listOf(FilterChoice(ctx.getString(R.string.filters_all_sizes), f.size == null) { it.copy(size = null) }) +
             SizeBand.entries.map { b -> FilterChoice(b.label, f.size == b) { it.copy(size = b) } }
     FilterDimension.QUANT ->
-        listOf(FilterChoice("All", f.quant == null) { it.copy(quant = null) }) +
+        listOf(FilterChoice(ctx.getString(R.string.filters_all), f.quant == null) { it.copy(quant = null) }) +
             CatalogQuery.quantOptions(models).map { q -> FilterChoice(q, f.quant == q) { it.copy(quant = q) } }
 }

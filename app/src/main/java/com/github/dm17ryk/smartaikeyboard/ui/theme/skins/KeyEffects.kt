@@ -43,6 +43,14 @@ data class LegendGlow(val color: Int, val radiusDp: Float = 3f, val dyDp: Float 
  * keys), except that round (typewriter) keys take a [Halo] and a [Glint] round their own cap.
  */
 sealed interface CapEffect {
+    /** A stone or metal surface (#516), with its own wear pattern and edge treatment. */
+    data class Material(
+        val finish: Finish,
+        val face: Int,
+        val enter: Boolean = false,
+        override val roles: Set<KeyRole> = KeyRole.ALL,
+    ) : CapEffect
+
     /** The keys it applies to. */
     val roles: Set<KeyRole>
 

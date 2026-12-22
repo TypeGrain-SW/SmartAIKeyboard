@@ -12,13 +12,13 @@ import java.security.MessageDigest
 
 /**
  * The richer Odessa speech and Феня prompts (#208), the English thieves' cant and Polari (#214), the
- * poets, the cartoon and hip-hop (#282), and street talk (#325).
+ * poets, the cartoon and hip-hop (#282), street talk (#325), and Yoda's word order (#658).
  */
 class SlangGuidesTest {
     private val russianGuided = listOf(Style.ODESSA, Style.FENYA, Style.PUSHKIN, Style.MAYAKOVSKY, Style.YESENIN, Style.POOH)
     private val englishGuided = listOf(Style.THIEVES_CANT, Style.POLARI, Style.ELIZABETHAN, Style.HIP_HOP, Style.STREET_TALK,
         Style.WANNABE_STREET, Style.NAIVE_REPORTER, Style.BIRMINGHAM_GANG)
-    private val guided = russianGuided + englishGuided
+    private val guided = russianGuided + englishGuided + Style.YODA
     private val verse =
         listOf(Style.SHAKESPEARE, Style.PUSHKIN, Style.MAYAKOVSKY, Style.YESENIN, Style.ELIZABETHAN, Style.HIP_HOP)
 
@@ -115,6 +115,33 @@ class SlangGuidesTest {
         assertEquals("en", Style.POLARI.base)
         assertTrue(Style.THIEVES_CANT.task(null).startsWith("Rewrite this text in old English thieves' cant"))
         assertTrue(Style.POLARI.task("English").startsWith("Translate this text into English, writing it in Polari"))
+    }
+
+    // ------------------------------------------------------------------ Yoda's word order (#658)
+
+    @Test
+    fun `Yoda ends on the helping verb, not on the subject, in any language`() {
+        assertEquals(SlangGuides.YODA, Style.YODA.guide)
+        assertNull("any language", Style.YODA.base)
+        val guide = SlangGuides.YODA
+        assertFalse(Style.YODA.task(null).contains("subject last"))
+        assertTrue(Style.YODA.task(null).contains("the helping verb at the very end"))
+        for (rule in listOf("The subject is not the last word", "one sentence in three in its usual order",
+            "Add no wisdom", "keep the same meaning", "translate first", "in the language the task asks for")) {
+            assertTrue(rule, guide.contains(rule))
+        }
+        // Its examples are in three languages: the answer's language is said again right before the text.
+        assertTrue(StylePrompt.user(Style.YODA, "Russian", "Hi.").endsWith("\n\nWrite the answer in Russian.\nText: Hi."))
+        assertTrue(StylePrompt.user(Style.YODA, null, "Hi.")
+            .endsWith("\n\nWrite the answer in the same language as the text below.\nText: Hi."))
+        assertFalse(user(Style.ODESSA).contains("Write the answer in"))
+        // The examples do what the rules say: every sentence ends on the helping verb.
+        val answers = Regex("(?m)^Answer: (.*)$").findAll(guide).map { it.groupValues[1] }.toList()
+        val helping = setOf("have", "cannot", "должен", "могу", "יכול", "צריך")
+        assertEquals(3, answers.size)
+        for (sentence in answers.flatMap { it.split('.') }.map { it.trim() }.filter { it.isNotEmpty() }) {
+            assertTrue(sentence, sentence.substringAfterLast(' ') in helping)
+        }
     }
 
     // ------------------------------------------------------------------ poets, cartoon, hip-hop (#282)

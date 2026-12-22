@@ -28,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
+import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -102,19 +103,19 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun open(page: SettingsPage) = show(page)
 
     /**
-     * Opens [target]'s page, then, once it is laid out, scrolls to its setting, rings it and gives it
-     * the accessibility focus ([spotlight]). The setting is found by its label; a build without it
-     * (no crash relay) just shows the page.
+     * Opens [page], then, once it is laid out, scrolls to the setting labelled [label], rings it and gives
+     * it the accessibility focus ([spotlight]). The setting is found by its label ([findSetting]); a build
+     * without it (no crash relay) just shows the page.
      */
-    override fun openAt(target: Highlight) {
-        show(target.page)
+    override fun openAt(page: SettingsPage, label: String?) {
+        show(page)
+        if (label == null) return
         val root = content?.root ?: return
-        val label = getString(target.label)
         // After show()'s own scroll to the top, which is posted before this.
         root.doOnLayout {
             scroll.post {
                 if (content?.root !== root) return@post // another page opened meanwhile
-                root.findLabelled(label)?.let { spotlight(scroll, it) }
+                root.findSetting(label)?.let { spotlight(scroll, it) }
             }
         }
     }
@@ -139,6 +140,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     override fun reload() {
         style = StylePrefs.load(this)
+        // A restored backup or a settings reset may have changed the icon setting or the theme (#183).
+        LauncherIcon.sync(this, style)
         renderPreview()
         show(page)
     }
@@ -158,7 +161,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
      */
     private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !ModelImporter.start(this, uri)) {
-            Toast.makeText(this, "A model file is being copied already. Wait for it to finish.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.activity_model_busy, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -290,8 +293,12 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     override fun update(newStyle: KeyboardStyle) {
         if (newStyle == style) return
         val turnedOn = newStyle.entrance && !style.entrance
+        // The launcher icon changes only when the variant wanted changes, not at every slider move (#183).
+        val night = StylePrefs.systemNight(this)
+        val iconChanged = LauncherIcon.wanted(newStyle, night) != LauncherIcon.wanted(style, night)
         style = newStyle
         StylePrefs.save(this, style)
+        if (iconChanged) LauncherIcon.sync(this, style)
         renderPreview()
         // Turning the entrance animation on shows it on the keyboard below the page.
         if (turnedOn && preview.visibility == View.VISIBLE) previewKeyboard.playEntrance()
@@ -305,7 +312,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             text = if (isRtl) "→" else "←"
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            contentDescription = "Back"
+            contentDescription = getString(R.string.activity_back)
             val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
             setBackgroundResource(ripple.resourceId)
             setOnClickListener { goBack() }
@@ -381,11 +388,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         scroll.post { scroll.scrollTo(0, if (target == null) homeScrollY else 0) }
 
         back.visibility = if (target == null) View.GONE else View.VISIBLE
-        heading.text = when {
-            target == null -> getString(R.string.app_name)
-            target.titleRes != 0 -> getString(target.titleRes)
-            else -> target.title
-        }
+        heading.text = getString(if (target == null) R.string.app_name else target.titleRes)
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (target == null) 26f else 22f)
         // Home: the icon takes the title's place at the start, the title follows after a small gap.
         heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
@@ -480,14 +483,16 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
          * A photo import ended: the new photo goes behind the keys in the saved style, which the
          * keyboard and any recreated screen read; the screen on show, if any, follows at once.
          */
-        private fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
+        internal fun photoImported(app: Context, saved: BackdropPhoto.Saved?) {
             val screen = shown?.get()?.takeUnless { it.isDestroyed }
             if (saved == null) {
-                Toast.makeText(app, "Could not open that picture. Try another one.", Toast.LENGTH_LONG).show()
+                Toast.makeText(app, R.string.activity_photo_failed, Toast.LENGTH_LONG).show()
                 return
             }
             val style = (screen?.style ?: StylePrefs.load(app)).withNewPhoto(saved.tint, saved.rev)
             StylePrefs.save(app, style)
+            // The photo's keys have their own Enter color: the launcher icon follows it too (#183).
+            LauncherIcon.sync(app, style)
             screen?.showSaved(style)
         }
     }

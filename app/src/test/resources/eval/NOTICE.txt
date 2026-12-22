@@ -16,3 +16,7 @@ FROZEN_REGEN=1 FROZEN_SEED=<a new seed> ./gradlew :app:testDebugUnitTest --tests
 and commit them. The seed must differ from the "# seed N;" line of the files (the test refuses the old one),
 or the same dictionary would give the spent cases again.
 A new eval input file in this folder must be added to FrozenEval.consumedWords.
+
+names/names_{en,ru}.txt and names/context_{en,ru}.txt (#643, read by NameCoverageEvalTest): lists of
+names and brands, and sentences with names that are also ordinary words, written by hand for this
+project.
