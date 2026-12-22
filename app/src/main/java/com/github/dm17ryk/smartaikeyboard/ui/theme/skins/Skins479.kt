@@ -126,6 +126,8 @@ internal object Skins479 {
                     )),
                 KeyDecor.Marks(setOf(KeyRole.ENTER), listOf(MarkKind.SPARKLE), ink = 0xEBFFFFFF.toInt(), sizeDp = 6f, place = MarkPlace.TOP_END),
             ),
+            // A thin deep teal shadow round the white legends keeps a tall letter's top clear of the gloss (#598).
+            legendGlow = LegendGlow(0xFF0A3A40.toInt(), radiusDp = 1.6f),
         ),
         // Deep teal with a soft light at the top left and faint circuit traces; the switches show through the caps.
         deck = DeckLook(0xFF10464E.toInt(), 0xFF061628.toInt(), DeckTexture.CIRCUIT, ink = 0x326EDCD7, scaleDp = 11f, amount = 0.8f, seed = 5,
