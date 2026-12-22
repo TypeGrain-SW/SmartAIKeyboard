@@ -108,7 +108,7 @@ data class BalanceWheel(
  * for [CapExtras]: the sunburst and the quilting on the face, the rest over it. Paths and shaders are made once
  * per face size (the sunburst's once), so drawing allocates nothing.
  */
-internal class AtelierCaps(look: CapLook, private val density: Float) {
+internal class AtelierCaps(look: CapLook, private val density: Float, private val legendInk: RectF? = null) {
     private val stitch = look.cap<Stitch>()
     private val quilt = look.cap<Quilt>()
     private val sun = look.cap<Sunburst>()
@@ -116,6 +116,12 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
     private val knurl = look.cap<Knurl>()
     private val pave = look.cap<Pave>()
     private val wheel = look.cap<BalanceWheel>()
+
+    /**
+     * Whether the key reports its label as drawn ([legendInk], #598): a dial leaves out its 6 o'clock mark
+     * where a letter's tail (Ц, Щ, Д) reaches it, so the tail never lies on the light mark.
+     */
+    val followsLegend: Boolean get() = hours != null && legendInk != null
 
     /** Whether it has nothing to draw. */
     val isEmpty: Boolean get() =
@@ -146,6 +152,8 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
     private val glints = Path()
     private var builtW = -1f
     private var builtH = -1f
+    /** Whether the 6 o'clock mark was left out when the paths were built: the label's tail reached it. */
+    private var builtNoSix = false
     /** Where the balance wheel goes on the face: its middle's x and its radius; 0 for no room. */
     private var wheelX = 0f
     private var wheelR = 0f
@@ -242,14 +250,16 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
     private fun build(face: Path, box: RectF) {
         val w = box.width()
         val h = box.height()
-        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f) return
+        val noSix = hours?.let { tailOnSix(it, w, h) } == true
+        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f && noSix == builtNoSix) return
         builtW = w
         builtH = h
+        builtNoSix = noSix
         moved.set(face)
         moved.offset(-box.left, -box.top)
         stitch?.let { inset(moved, it.insetDp * density, w, h, seam) }
         quilt?.let { buildQuilt(it, w, h) }
-        hours?.let { buildHours(it, w, h) }
+        hours?.let { buildHours(it, w, h, noSix) }
         knurl?.let { buildKnurl(it, w, h) }
         pave?.let { buildPave(it, w, h) }
         wheel?.let { placeWheel(it, w, h) }
@@ -295,13 +305,15 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         }
     }
 
-    private fun buildHours(m: HourMarks, w: Float, h: Float) {
+    /** The hour marks on a face [w] x [h], all twelve, or without the one at 6 o'clock ([noSix]). */
+    private fun buildHours(m: HourMarks, w: Float, h: Float, noSix: Boolean) {
         majorTicks.reset()
         minorTicks.reset()
         if (w > h * OutlineGeometry.CIRCLE_MAX_ASPECT) return
         val r = min(w, h) / 2f - m.insetDp * density
         if (r <= 0f) return
         for (i in 0 until HOURS) {
+            if (noSix && i == SIX) continue
             val a = i * TAU / HOURS
             val major = i % 3 == 0
             val r0 = r * if (major) MAJOR_FROM else MINOR_FROM
@@ -309,6 +321,19 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
             into.moveTo(w / 2f + cos(a) * r0, h / 2f + sin(a) * r0)
             into.lineTo(w / 2f + cos(a) * r * TICK_TO, h / 2f + sin(a) * r * TICK_TO)
         }
+    }
+
+    /**
+     * Whether the key's label as drawn ([legendInk], from the face's middle) reaches the 6 o'clock mark on a
+     * face [w] x [h], with [TAIL_CLEAR_DP] of the dial between them (#598): a Ц's, Щ's or Д's tail on a light
+     * mark is not read. The marks stay where the label keeps clear of them.
+     */
+    private fun tailOnSix(m: HourMarks, w: Float, h: Float): Boolean {
+        val ink = legendInk ?: return false
+        if (ink.isEmpty || w > h * OutlineGeometry.CIRCLE_MAX_ASPECT) return false
+        val r = min(w, h) / 2f - m.insetDp * density
+        val clear = TAIL_CLEAR_DP * density + m.widthDp * density / 2f
+        return ink.bottom + clear > r * MAJOR_FROM && ink.left - clear < 0f && ink.right + clear > 0f
     }
 
     private fun buildKnurl(k: Knurl, w: Float, h: Float) {
@@ -433,6 +458,10 @@ internal class AtelierCaps(look: CapLook, private val density: Float) {
         const val QUILT_GAP = 0.8f
         const val QUILT_STITCH = 0.37f
         const val HOURS = 12
+        /** The 6 o'clock mark's place among the [HOURS] (3 o'clock is the first, the angle going down). */
+        const val SIX = 3
+        /** How much of the dial a letter keeps between it and the 6 o'clock mark, in dp, or the mark is left out. */
+        const val TAIL_CLEAR_DP = 1.5f
         const val MAJOR_FROM = 0.8f
         const val MINOR_FROM = 0.84f
         const val TICK_TO = 0.93f
