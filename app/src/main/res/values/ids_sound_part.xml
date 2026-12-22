@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TalkBack's actions that put a place cut out back (#702). -->
+<resources>
+    <item name="part_cut_1" type="id" />
+    <item name="part_cut_2" type="id" />
+    <item name="part_cut_3" type="id" />
+    <item name="part_cut_4" type="id" />
+    <item name="part_cut_5" type="id" />
+    <item name="part_cut_6" type="id" />
+    <item name="part_cut_7" type="id" />
+    <item name="part_cut_8" type="id" />
+</resources>

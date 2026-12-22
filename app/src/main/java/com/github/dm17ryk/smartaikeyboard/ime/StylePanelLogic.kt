@@ -65,6 +65,13 @@ object StylePanelLogic {
     /** The mark of a playful style or slang on its button: a small model may get it wrong. */
     const val FUN_MARK = "✨"
 
+    /**
+     * What a report of a bad result calls the tool (#676), in English for the developer: "Fix & style (Pirate,
+     * in German)". [style] null: the user's own instruction, whose words are never named.
+     */
+    fun reportName(style: Style?, into: String?): String =
+        "${Tool.STYLE.label} (${style?.label ?: "Your own"}${into?.let { ", in $it" }.orEmpty()})"
+
     fun chipLabel(style: Style) = if (style.forFun) "${style.label} $FUN_MARK" else style.label
 
     /**

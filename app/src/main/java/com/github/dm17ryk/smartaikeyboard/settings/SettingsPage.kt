@@ -74,7 +74,12 @@ enum class SettingsPage(
      * The user's own key sounds (#542), opened from Sound & vibration: make them from a recording or a
      * sound file, and rename, edit or delete them. The live keyboard below plays them.
      */
-    MY_SOUNDS("🎙️", R.string.my_sounds_title, R.string.my_sounds_desc, true, parent = VIBRATION);
+    MY_SOUNDS("🎙️", R.string.my_sounds_title, R.string.my_sounds_desc, true, parent = VIBRATION),
+    /**
+     * Which part of a file or a recording the user's own key sounds are cut from (#702), opened from My sounds
+     * with a sound at hand; never from a link ([linkable]). Without the live keyboard: the waveform has its room.
+     */
+    SOUND_PART("✂️", R.string.part_title, R.string.part_desc, false, parent = MY_SOUNDS);
 
     /**
      * Whether this build has the page: Debug and its token guide are only in builds with Debug mode,
@@ -84,9 +89,9 @@ enum class SettingsPage(
 
     /**
      * Whether a link (the intent's page name) may open this page. The typing logs' step (#455) opens
-     * only by itself, during first run; restoring the screen it was on still brings it back.
+     * only by itself, during first run, and a sound's part (#702) only with a sound; restoring the screen one was on still brings it back.
      */
-    val linkable: Boolean get() = this != LOGS_STEP
+    val linkable: Boolean get() = this != LOGS_STEP && this != SOUND_PART
 
     companion object {
         fun byName(name: String?): SettingsPage? = entries.firstOrNull { it.name == name && it.available }
@@ -130,7 +135,7 @@ interface SettingsHost {
     /** Asks once for the notification permission (Android 13+), so a download shows its progress (#327). */
     fun askForNotifications() {}
     /**
-     * Opens the system file picker for a sound file (#542, ACTION_OPEN_DOCUMENT, any audio type, no
+     * Opens the system file picker for a sound or video file (#542, #701, ACTION_OPEN_DOCUMENT, no
      * storage permission); the file picked goes to [MySounds.importFile].
      */
     fun pickSoundFile() {}
@@ -195,4 +200,5 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.EMOTICONS -> emoticonsPage(host)
     SettingsPage.FEEDBACK -> feedbackPage(host)
     SettingsPage.MY_SOUNDS -> mySoundsPage(host)
+    SettingsPage.SOUND_PART -> soundPartPage(host)
 }

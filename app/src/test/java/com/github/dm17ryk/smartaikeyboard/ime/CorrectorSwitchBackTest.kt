@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.CorrectorFootprintTest
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import java.io.File
 import org.junit.After
@@ -119,21 +120,30 @@ class CorrectorSwitchBackTest {
     /**
      * Prints how much heap one corrector of each language takes, the measure behind the spare's need
      * (CorrectorRepository.need). A JVM measurement, not an ART one, and other test classes share this
-     * JVM, so it only prints the sizes (`HEAP <lang> corrector: <n> MB`) and checks nothing more.
+     * JVM: since #697 a corrector keeps only about 12 MB on the heap, less than the garbage another
+     * class may leave (#722). So each reading waits for the heap to settle, a corrector that seems to
+     * take nothing is measured again, up to [HEAP_TRIES] times, and that it was loaded at all is
+     * checked directly: it knows the common words of its language.
      */
     @Test
-    fun `each language's corrector heap size is printed`() {
-        for (lang in listOf("ru", "en", "he")) {
-            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
-            try {
-                val before = usedHeap()
-                val corrector = load(lang, own)
-                val size = usedHeap() - before
-                println("HEAP $lang corrector: ${size / MB} MB (${corrector.hashCode()})")
-                assertTrue("$lang takes some heap", size > 0)
-            } finally {
-                own.shutdown()
+    fun `each language's corrector is loaded and its heap size is printed`() {
+        for ((lang, common) in COMMON_WORDS) {
+            val sizes = ArrayList<Long>()
+            for (attempt in 1..HEAP_TRIES) {
+                val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+                try {
+                    val before = usedHeap()
+                    val corrector = load(lang, own)
+                    sizes += usedHeap() - before
+                    // After the reading, so the corrector is still in use while the heap is read.
+                    for (w in common) assertTrue("$lang knows \"$w\"", corrector.inDictionary(w))
+                    println("HEAP $lang corrector: ${sizes.last() / MB} MB (try $attempt)")
+                } finally {
+                    own.shutdown()
+                }
+                if (sizes.last() > 0) break
             }
+            assertTrue("$lang takes some heap in one of ${sizes.size} tries: $sizes", sizes.last() > 0)
         }
     }
 
@@ -185,13 +195,13 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
-    fun `a language that reads its text asks for the text's room`() {
+    fun `a language that reads its file into the heap asks for that room`() {
         for (lang in listOf("ru", "en", "he")) {
-            assertTrue(lang, CorrectorRepository.need(lang, text = true) > CorrectorRepository.need(lang))
-            assertTrue(lang, CorrectorRepository.size(lang, text = true) > CorrectorRepository.size(lang))
+            assertTrue(lang, CorrectorRepository.need(lang, inHeap = true) > CorrectorRepository.need(lang))
+            assertTrue(lang, CorrectorRepository.size(lang, inHeap = true) > CorrectorRepository.size(lang))
         }
-        // Hebrew's copy did not open in this install (#644): it reads its text, so the room for its
-        // mapped list is not enough to keep English while it is built.
+        // Hebrew's copy did not open in this install (#644): it reads the APK's file into the heap
+        // (#698), so the room for its mapped list is not enough to keep English while it is built.
         val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "he.lex.failed").writeText(stamp)
@@ -200,7 +210,7 @@ class CorrectorSwitchBackTest {
         try {
             load("en", room)
             room.request("he", keys("he"))
-            assertEquals("English is let go before Hebrew is built from its text", emptyList<String>(), room.kept())
+            assertEquals("English is let go before Hebrew is read into the heap", emptyList<String>(), room.kept())
             load("he", room)
             // English, mapped, needs only its mapped room: with that, Hebrew stays while it is built.
             free = CorrectorRepository.need("en")
@@ -215,12 +225,12 @@ class CorrectorSwitchBackTest {
 
     /**
      * The spare let go counts only the heap its corrector takes (#687): Hebrew mapped is about 11 MB,
-     * not the 26 MB it took before its pairs were mapped. So Russian, built from its text, may keep
-     * English only with 102 MB free; at 101 MB English goes before Russian is built.
+     * not the 26 MB it took before its pairs were mapped. So Russian, its file read into the heap
+     * (#698), may keep English only with 74 MB free; at 73 MB English goes before Russian is built.
      */
     @Test
-    fun `a mapped spare let go counts only what it takes when the next language reads its text`() {
-        assertEquals(102 * MB, CorrectorRepository.need("ru", text = true) - CorrectorRepository.size("he"))
+    fun `a mapped spare let go counts only what it takes when the next language is read into the heap`() {
+        assertEquals(74 * MB, CorrectorRepository.need("ru", inHeap = true) - CorrectorRepository.size("he"))
         val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "ru.lex.failed").writeText(stamp)
@@ -230,9 +240,9 @@ class CorrectorSwitchBackTest {
             load("he", own)
             load("en", own)
             assertEquals("en in use, he kept", listOf("en", "he"), own.kept())
-            free = 101 * MB
+            free = 73 * MB
             own.request("ru", keys("ru"))
-            assertEquals("Hebrew goes, and English too: Russian from its text needs more", emptyList<String>(), own.kept())
+            assertEquals("Hebrew goes, and English too: Russian in the heap needs more", emptyList<String>(), own.kept())
             own.awaitWorker()
         } finally {
             own.shutdown()
@@ -287,7 +297,7 @@ class CorrectorSwitchBackTest {
     }
 
     @Test
-    fun `a build out of memory with no spare is not tried again`() {
+    fun `a build out of memory with no spare is not tried again at once`() {
         val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
         try {
             var builds = 0
@@ -304,8 +314,112 @@ class CorrectorSwitchBackTest {
             assertEquals("nothing to free: one build only", 1, builds)
             assertNull(own.get("en"))
             assertEquals("reported as not found", listOf<Corrector?>(null), reported)
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+            // The next field, at once: not built again yet.
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            assertEquals(1, builds)
         } finally {
             own.shutdown()
+        }
+    }
+
+    @Test
+    fun `a build out of memory is built again at a later request, and then loads`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            val real = own.builder
+            var builds = 0
+            own.builder = { lang, wanted, gen ->
+                builds++
+                if (builds == 1) throw OutOfMemoryError("a test's build") else real(lang, wanted, gen)
+            }
+            var now = 0L
+            own.clockMs = { now }
+            own.request("en", keys("en"))
+            own.awaitWorker()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(own.get("en"))
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+
+            now += CorrectorRepository.OUT_OF_MEMORY_RETRIES_MS[0]
+            val english = load("en", own) // a later field asks for the same language
+            assertEquals("built again", 2, builds)
+            assertSame(english, own.get("en"))
+            assertNull("no failure once loaded", own.failure("en"))
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    /** Asks [repo] for [lang] and waits until its load, if one starts, has been reported. */
+    private fun ask(repo: CorrectorRepository, lang: String) {
+        repo.request(lang, keys(lang))
+        repo.awaitWorker()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `a build out of memory is built again after 30 s, 2 and 10 min, then only at a switch`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            var now = 0L
+            own.clockMs = { now }
+            val builds = HashMap<String, Int>()
+            own.builder = { lang, _, _ ->
+                builds.merge(lang, 1, Int::plus)
+                throw OutOfMemoryError("a test's build")
+            }
+            ask(own, "en")
+            assertEquals(1, builds["en"])
+            for ((wait, after) in listOf(30_000L to 2, 120_000L to 3, 600_000L to 4)) {
+                now += wait - 1
+                ask(own, "en")
+                assertEquals("not yet, ${wait - 1} ms on", after - 1, builds["en"])
+                now += 1
+                ask(own, "en")
+                assertEquals("$wait ms on: built again", after, builds["en"])
+            }
+            now += DAY_MS
+            ask(own, "en")
+            assertEquals("after the third wait, no field builds it, not even a day on", 4, builds["en"])
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+            assertFalse(own.isLoading("en"))
+            ask(own, "he")
+            ask(own, "en")
+            assertEquals("a switch to it builds it", 5, builds["en"])
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `an unreadable word list is not built again at a field, another failure once more 30 s on`() {
+        for ((thrown, failure) in listOf(null to CorrectorRepository.Failure.UNREADABLE, IllegalStateException("a test's build") to CorrectorRepository.Failure.ERROR)) {
+            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+            try {
+                var now = 0L
+                own.clockMs = { now }
+                var builds = 0
+                own.builder = { _, _, _ ->
+                    builds++
+                    thrown?.let { throw it }
+                    null // no word list could be read
+                }
+                repeat(2) { ask(own, "en") }
+                assertEquals("$failure: one build at once", 1, builds)
+                now += CorrectorRepository.ERROR_RETRIES_MS[0]
+                ask(own, "en")
+                val retried = if (failure == CorrectorRepository.Failure.ERROR) 1 else 0
+                assertEquals("$failure: 30 s on", 1 + retried, builds)
+                now += DAY_MS
+                ask(own, "en")
+                assertEquals("$failure: no more", 1 + retried, builds)
+                assertEquals(failure, own.failure("en"))
+                assertFalse(own.isLoading("en"))
+            } finally {
+                own.shutdown()
+            }
         }
     }
 
@@ -322,15 +436,8 @@ class CorrectorSwitchBackTest {
         }
     }
 
-    /** The heap in use once the garbage is collected, as far as the JVM lets a test ask for that. */
-    private fun usedHeap(): Long {
-        val runtime = Runtime.getRuntime()
-        repeat(GC_ROUNDS) {
-            System.gc()
-            Thread.sleep(GC_PAUSE_MS)
-        }
-        return runtime.totalMemory() - runtime.freeMemory()
-    }
+    /** The heap in use once the garbage is collected and the reading settled, as far as the JVM lets a test ask for that. */
+    private fun usedHeap(): Long = CorrectorFootprintTest.usedAfterGc()
 
     @Test
     fun `only the language used last is kept besides the one in use`() {
@@ -360,8 +467,15 @@ class CorrectorSwitchBackTest {
     private companion object {
         const val LOAD_TIMEOUT_MS = 120_000L
         const val POLL_MS = 50L
-        const val GC_ROUNDS = 3
-        const val GC_PAUSE_MS = 200L
         const val MB = 1024L * 1024L
+        const val HEAP_TRIES = 3
+        const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /** Words every corrector of its language knows: one that does not was not loaded. */
+        val COMMON_WORDS = mapOf(
+            "ru" to listOf("что", "это", "привет"),
+            "en" to listOf("the", "and", "hello"),
+            "he" to listOf("של", "את", "שלום"),
+        )
     }
 }
