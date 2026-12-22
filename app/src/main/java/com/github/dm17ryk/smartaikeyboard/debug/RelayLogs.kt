@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.HttpsRelayTransport
@@ -150,6 +151,8 @@ object RelayLogs {
     fun onKeyboardHidden(context: Context) {
         if (!available) return
         val app = context.applicationContext
+        // Google Play saying the user is too young turns the logs off, whatever was declared (#451).
+        AgeGate.enforce(app)
         if (!uploads(app)) return
         val prefs = RelayPrefs(app)
         val now = System.currentTimeMillis()

@@ -143,7 +143,7 @@ private fun Context.packRow(row: PackList.Row, noteKind: Note, error: String?, o
     }
     val label = column {
         addView(TextView(context).apply {
-            text = "${TranslateLogic.flag(code)}  $name"
+            text = TranslateLogic.flag(code) + "  " + name
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         })
         addView(TextView(context).apply {

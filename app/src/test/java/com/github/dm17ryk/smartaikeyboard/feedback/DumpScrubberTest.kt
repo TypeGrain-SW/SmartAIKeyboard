@@ -401,6 +401,12 @@ class DumpScrubberTest {
     }
 
     @Test
+    fun `whether a language is kept for a switch back and the heap's limit are kept (#625)`() {
+        val line = """{"t":1,"e":"corrector_ready","ms":0,"found":true,"spare":true,"heapMb":256,"lang":"ru"}"""
+        assertEquals(listOf(line), DumpScrubber.events(listOf(line)))
+    }
+
+    @Test
     fun `a merge keeps its parts' lengths only when every one is a length, and a contraction its word's length`() {
         assertEquals(
             listOf(

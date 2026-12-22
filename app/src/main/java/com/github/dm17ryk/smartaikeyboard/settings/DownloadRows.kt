@@ -9,6 +9,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import androidx.annotation.StringRes
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.LlmModel
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
@@ -26,22 +28,30 @@ import java.util.Date
 // the default model's own download, and the download settings.
 
 /** What [item]'s row says under its progress: where it stands, or why it stopped. */
-internal fun downloadStateText(item: DownloadItem): String = when (item.state) {
-    State.QUEUED -> "Queued"
+internal fun downloadStateText(ctx: Context, item: DownloadItem): String = when (item.state) {
+    State.QUEUED -> ctx.getString(R.string.downloads_queued)
     State.RUNNING -> ""
-    State.PAUSED -> "Paused"
-    State.WAITING_WIFI -> "Waiting for Wi-Fi. Allow mobile data below to download now."
-    State.WAITING_NETWORK -> "Waiting for a connection."
-    State.CHECKING -> "Checking the file before it is listed…"
+    State.PAUSED -> ctx.getString(R.string.downloads_paused)
+    State.WAITING_WIFI -> ctx.getString(R.string.downloads_waiting_wifi)
+    State.WAITING_NETWORK -> ctx.getString(R.string.downloads_waiting_network)
+    State.CHECKING -> ctx.getString(R.string.downloads_checking_file)
     State.FAILED -> item.message.ifEmpty { item.failure?.message.orEmpty() }
-    State.DONE -> "Added as ${item.message}"
+    State.DONE -> ctx.getString(R.string.downloads_added_as, item.message)
+}
+
+/** A button of a download's row (#604: its label comes from the app's strings, so the row acts on this, not on the label). */
+internal enum class DownloadAction(@StringRes val label: Int) {
+    PAUSE(R.string.downloads_pause),
+    RESUME(R.string.downloads_resume),
+    RETRY(R.string.downloads_retry),
+    CANCEL(R.string.common_cancel),
 }
 
 /** The buttons [item] has: Pause and Cancel while it goes, Resume or Retry when it stopped. */
-internal fun downloadActions(item: DownloadItem): List<String> = when (item.state) {
-    State.QUEUED, State.RUNNING, State.WAITING_WIFI, State.WAITING_NETWORK -> listOf(PAUSE, CANCEL)
-    State.PAUSED -> listOf(RESUME, CANCEL)
-    State.FAILED -> listOf(RETRY, CANCEL)
+internal fun downloadActions(item: DownloadItem): List<DownloadAction> = when (item.state) {
+    State.QUEUED, State.RUNNING, State.WAITING_WIFI, State.WAITING_NETWORK -> listOf(DownloadAction.PAUSE, DownloadAction.CANCEL)
+    State.PAUSED -> listOf(DownloadAction.RESUME, DownloadAction.CANCEL)
+    State.FAILED -> listOf(DownloadAction.RETRY, DownloadAction.CANCEL)
     State.CHECKING, State.DONE -> emptyList()
 }
 
@@ -51,22 +61,22 @@ internal fun downloadRow(ctx: Context, item: DownloadItem): View = ctx.card {
     addView(ctx.dataLine(listOf(item.fileName, item.quant).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
     if (item.state != State.FAILED) addView(progressBar(ctx, item.percent, item.state == State.RUNNING || item.state == State.CHECKING))
     if (item.doneBytes > 0 || item.totalBytes > 0) addView(ctx.dataLine(DownloadNotice.progressText(item)))
-    downloadStateText(item).takeIf { it.isNotEmpty() }?.let { addView(ctx.note(it)) }
+    downloadStateText(ctx, item).takeIf { it.isNotEmpty() }?.let { addView(ctx.note(it)) }
     val queue = ModelDownloads.queue(ctx)
     val buttons = downloadActions(item).map { action ->
-        ctx.button(action) {
+        ctx.button(action.label) {
             when (action) {
-                PAUSE -> queue.pause(item.id)
-                RESUME, RETRY -> if (!ModelDownloads.resume(ctx, item.id)) {
+                DownloadAction.PAUSE -> queue.pause(item.id)
+                DownloadAction.RESUME, DownloadAction.RETRY -> if (!ModelDownloads.resume(ctx, item.id)) {
                     // Its file came meanwhile another way: Cancel takes it off the list.
                     Toast.makeText(ctx, ModelImport.ALREADY, Toast.LENGTH_LONG).show()
                 }
-                CANCEL -> queue.cancel(item.id)
+                DownloadAction.CANCEL -> queue.cancel(item.id)
             }
         }
     }
     if (buttons.isNotEmpty()) addView(ctx.row(*buttons.toTypedArray()))
-    contentDescription = listOf(item.name, DownloadNotice.progressText(item), downloadStateText(item)).filter { it.isNotEmpty() }.joinToString(". ")
+    contentDescription = listOf(item.name, DownloadNotice.progressText(item), downloadStateText(ctx, item)).filter { it.isNotEmpty() }.joinToString(". ")
 }
 
 /** A finished download: the model it became, and when. */
@@ -76,7 +86,7 @@ internal fun finishedRow(ctx: Context, item: DownloadItem): View = ctx.card {
     // The date on its own line, in the phone's language and direction: inside an English sentence, or a
     // left-to-right data line, a Hebrew date breaks its order.
     addView(ctx.note(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.finishedAt))))
-    addView(ctx.note("Done. It is on this phone; choose it on the Models page."))
+    addView(ctx.note(R.string.downloads_done_note))
 }
 
 /**
@@ -88,15 +98,16 @@ internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: (
     val (figures, text) = when (state) {
         is ModelStore.State.Downloading -> {
             val percent = if (state.total > 0) (state.done * PERCENT / state.total).toInt() else 0
-            "${ModelStore.size(state.done)} of ${ModelStore.size(state.total)} · $percent %" to ""
+            ctx.getString(R.string.downloads_figures, ModelStore.size(state.done), ModelStore.size(state.total), percent) to ""
         }
-        ModelStore.State.Checking -> "${ModelStore.size(total)} · 100 %" to "Checking the file before it is listed…"
+        ModelStore.State.Checking ->
+            ctx.getString(R.string.downloads_figures_checking, ModelStore.size(total)) to ctx.getString(R.string.downloads_checking_file)
         is ModelStore.State.Failed -> "" to state.reason
         else -> return null
     }
     return ctx.card {
         addView(ctx.cardTitle(ModelEntry.DEFAULT.name))
-        addView(ctx.cardMarks("Default"))
+        addView(ctx.cardMarks(ctx.getString(R.string.models_mark_default)))
         if (state is ModelStore.State.Downloading) {
             val percent = if (state.total > 0) (state.done * PERCENT / state.total).toInt() else -1
             addView(progressBar(ctx, percent, running = true))
@@ -104,8 +115,8 @@ internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: (
         if (figures.isNotEmpty()) addView(ctx.dataLine(figures))
         if (text.isNotEmpty()) addView(ctx.note(text))
         when (state) {
-            is ModelStore.State.Downloading -> addView(ctx.row(ctx.button(CANCEL) { cancel() }))
-            is ModelStore.State.Failed -> addView(ctx.row(ctx.button(RETRY) { retry() }))
+            is ModelStore.State.Downloading -> addView(ctx.row(ctx.button(DownloadAction.CANCEL.label) { cancel() }))
+            is ModelStore.State.Failed -> addView(ctx.row(ctx.button(DownloadAction.RETRY.label) { retry() }))
             else -> Unit
         }
     }
@@ -113,18 +124,15 @@ internal fun defaultDownloadRow(ctx: Context, state: ModelStore.State, cancel: (
 
 /** The download settings: mobile data, and the optional Hugging Face token. */
 internal fun downloadSettings(ctx: Context): View = ctx.column {
-    addView(ctx.switch("Use mobile data", DownloadPrefs.allowMobileData(ctx)) { allowed ->
+    addView(ctx.switch(R.string.downloads_mobile_data, DownloadPrefs.allowMobileData(ctx)) { allowed ->
         DownloadPrefs.setAllowMobileData(ctx, allowed)
         ModelDownloads.queue(ctx).kick()
         ModelDownloads.keepRunning(ctx)
     })
-    addView(ctx.note("Off: models download only over Wi-Fi, as they are gigabytes. On: also over mobile data, which may cost money."))
-    addView(ctx.note(mobileDataNote(ModelStore(ctx).state(LlmModel.GEMMA4_E4B) is ModelStore.State.Downloading)))
-    addView(ctx.subheading("Hugging Face token"))
-    addView(ctx.note(
-        "Only for models whose maker asks you to accept their terms first. Make a read token on huggingface.co " +
-            "(Settings, Access Tokens). It is kept encrypted on this phone and sent only to huggingface.co."
-    ))
+    addView(ctx.note(R.string.downloads_mobile_data_note))
+    addView(ctx.note(mobileDataNote(ctx, ModelStore(ctx).state(LlmModel.GEMMA4_E4B) is ModelStore.State.Downloading)))
+    addView(ctx.subheading(R.string.downloads_token_title))
+    addView(ctx.note(R.string.downloads_token_note))
     val tokenBox = ctx.column()
     addView(tokenBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     showToken(ctx, tokenBox)
@@ -135,41 +143,37 @@ internal fun downloadSettings(ctx: Context): View = ctx.column {
  * manager, which takes the choice once, when the download starts, and cannot resume a new request from
  * the bytes already there. [defaultDownloading]: that download runs now.
  */
-internal fun mobileDataNote(defaultDownloading: Boolean): String {
-    val name = ModelEntry.DEFAULT.name
-    return if (defaultDownloading) {
-        "$name is downloading with the choice it started with; Android cannot change it now. To change it, " +
-            "cancel it on this page and download it again (it starts from the beginning)."
-    } else {
-        "$name, the default, takes this choice when its download starts."
-    }
-}
+internal fun mobileDataNote(ctx: Context, defaultDownloading: Boolean): String =
+    ctx.getString(
+        if (defaultDownloading) R.string.downloads_mobile_data_running else R.string.downloads_mobile_data_idle,
+        ModelEntry.DEFAULT.name,
+    )
 
 /** The token's part: Delete when one is saved, else a hidden field and Save. The token is never shown. */
 private fun showToken(ctx: Context, box: LinearLayout) {
     box.removeAllViews()
     val token = HfToken(ctx)
     if (token.isSaved()) {
-        box.addView(ctx.note("A token is saved."))
-        box.addView(ctx.button("Delete the token") {
+        box.addView(ctx.note(R.string.downloads_token_saved))
+        box.addView(ctx.button(R.string.downloads_token_delete) {
             token.write("")
             showToken(ctx, box)
         })
         return
     }
     val field = EditText(ctx).apply {
-        hint = "hf_…"
+        hint = ctx.getString(R.string.downloads_token_hint)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         textDirection = View.TEXT_DIRECTION_LTR
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
     box.addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-    box.addView(ctx.button("Save the token") {
+    box.addView(ctx.button(R.string.downloads_token_save) {
         val typed = field.text.toString().trim()
         if (typed.isEmpty()) return@button
         val saved = token.write(typed)
         field.setText("")
-        if (!saved) Toast.makeText(ctx, "The token could not be stored on this phone.", Toast.LENGTH_LONG).show()
+        if (!saved) Toast.makeText(ctx, ctx.getString(R.string.downloads_token_not_stored), Toast.LENGTH_LONG).show()
         showToken(ctx, box)
     })
 }
@@ -183,8 +187,4 @@ private fun progressBar(ctx: Context, percent: Int, running: Boolean) =
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-internal const val PAUSE = "Pause"
-internal const val RESUME = "Resume"
-internal const val RETRY = "Retry"
-internal const val CANCEL = "Cancel"
 private const val PERCENT = 100

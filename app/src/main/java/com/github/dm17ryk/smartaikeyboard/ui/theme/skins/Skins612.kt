@@ -27,16 +27,32 @@ internal object Skins612 {
     private const val GREEN_EDGE = 0xEB005434.toInt()
     private val GREEN_KEY = KeyPalette(0xFF7ED2A4.toInt(), 0xFF1A965E.toInt(), GREEN_INK)
 
-    /** The glass Enter's own effects, in its metal [bezel], with a green [edge] inside it. */
-    private fun greenGlass(bezel: CapEffect.Rim, edge: CapEffect.InnerLine): List<CapEffect> = listOf(
+    /** The glass Enter's own effects, in its metal [bezel], with a green [edge] inside it, glowing [glow] onto the deck. */
+    private fun greenGlass(
+        bezel: CapEffect.Rim,
+        edge: CapEffect.InnerLine,
+        glow: Int = 0x8C3CE68C.toInt(),
+        spreadDp: Float = 4f,
+    ): List<CapEffect> = listOf(
         Dome(0xFFD6FFE4.toInt(), 0xFF1A965E.toInt(), x = 0.5f, y = 0.42f, radius = 0.64f, power = 1.3f, roles = ENTER),
         CapEffect.Gloss(alpha = 0.55f, share = 0.5f, insetDp = 2f, roles = ENTER),
         edge,
         bezel.copy(roles = ENTER),
-        CapEffect.Halo(0x8C3CE68C.toInt(), spreadDp = 4f, roles = ENTER, under = true),
+        CapEffect.Halo(glow, spreadDp = spreadDp, roles = ENTER, under = true),
     )
 
     private fun greenEdge(insetDp: Float) = CapEffect.InnerLine(GREEN_EDGE, insetDp = insetDp, widthDp = 0.75f, roles = ENTER)
+
+    /**
+     * The mockups' framed Enter: a wider metal frame and the green line well inside it, in the glass, so the
+     * frame reads as a frame and not as a green rim.
+     */
+    private const val FRAME_DP = 2.2f
+    private const val FRAME_LINE_DP = 4f
+
+    /** The strong, wide green light of the mockups' round and pill Enters, past their bezels. */
+    private const val STRONG_GLOW = 0xDC3CF096.toInt()
+    private const val STRONG_GLOW_DP = 8f
 
     // The metals: a light top, a middle and a dark lower band, as the mockups' rims.
     private val CHROME = CapEffect.Rim(0xFFFCFDFF.toInt(), 0xFFA8AEB8.toInt(), 0xFF565C66.toInt(), widthDp = 1.5f)
@@ -64,7 +80,7 @@ internal object Skins612 {
         shape = KeyShape.FLAT,
         corner = 0.167f,
         effects = KeyEffects(
-            caps = greenGlass(CHROME, greenEdge(1.4f)) + listOf(
+            caps = greenGlass(CHROME.copy(widthDp = FRAME_DP), greenEdge(FRAME_LINE_DP)) + listOf(
                 // Black leather pillows: a fine grain, a dark edge and a lit top, stitched round; the space bar and
                 // 123 are quilted in diamonds.
                 CapEffect.Texture(0xFF3C3C44.toInt(), scaleDp = 1.1f, amount = 0.4f, roles = NOT_ENTER),
@@ -104,7 +120,7 @@ internal object Skins612 {
         shape = KeyShape.FLAT,
         corner = 0.135f,
         effects = KeyEffects(
-            caps = greenGlass(GOLD.copy(widthDp = 1.4f), greenEdge(1.4f)) + listOf(
+            caps = greenGlass(GOLD.copy(widthDp = FRAME_DP), greenEdge(FRAME_LINE_DP)) + listOf(
                 // Navy lacquer, light at the top and deep at the bottom, a soft gloss, a thin gold rim.
                 CapEffect.FaceShade(0x14FFFFFF, 0xA0050A28.toInt(), roles = NOT_ENTER),
                 CapEffect.Gloss(alpha = 0.13f, share = 0.45f, insetDp = 1.5f, roles = NOT_ENTER),
@@ -142,7 +158,7 @@ internal object Skins612 {
         shape = KeyShape.FLAT,
         corner = 0.135f,
         effects = KeyEffects(
-            caps = greenGlass(GOLD.copy(widthDp = 1.4f), greenEdge(1.4f)) + listOf(
+            caps = greenGlass(GOLD.copy(widthDp = FRAME_DP), greenEdge(FRAME_LINE_DP)) + listOf(
                 // Warm ivory with a faint grain, deeper toward the bottom, glossy, a fine line inside a thin gold rim.
                 CapEffect.Texture(0xFF5A4A28.toInt(), scaleDp = 1f, amount = 0.1f, roles = NOT_ENTER),
                 CapEffect.FaceShade(0x00FFFFFF, 0x8CE6DABE.toInt(), roles = NOT_ENTER),
@@ -185,7 +201,7 @@ internal object Skins612 {
             caps = listOf(
                 // The Enter's halo of small stones, set in its wide rose-gold bezel.
                 Pave(0xFFE6EAF2.toInt(), setting = 0xC86E3C32.toInt(), light = 0xE6FFFFFF.toInt(), insetDp = 2f, stepDp = 2.5f, radiusDp = 0.95f, roles = ENTER),
-            ) + greenGlass(ROSE_GOLD, CapEffect.InnerLine(0xFFE0A08C.toInt(), insetDp = 2f, widthDp = 3f, roles = ENTER)) + listOf(
+            ) + greenGlass(ROSE_GOLD, CapEffect.InnerLine(0xFFE0A08C.toInt(), insetDp = 2f, widthDp = 3f, roles = ENTER), STRONG_GLOW, STRONG_GLOW_DP) + listOf(
                 // Mother-of-pearl: bright, lit from the top left, pastel blotches and a soft play of colors,
                 // a highlight on its top, in a rose-gold ring.
                 Dome(0xFFFFFFFF.toInt(), 0xFFE4D6DA.toInt(), x = 0.42f, y = 0.36f, radius = 0.75f, roles = NOT_ENTER),
@@ -227,7 +243,8 @@ internal object Skins612 {
         shape = KeyShape.FLAT,
         outline = KeyOutline.CIRCLE,
         effects = KeyEffects(
-            caps = greenGlass(CHROME.copy(widthDp = 1.7f), CapEffect.InnerLine(0xC8003C1E.toInt(), insetDp = 0.85f, widthDp = 0.4f, roles = ENTER)) +
+            caps = greenGlass(CHROME.copy(widthDp = 1.7f), CapEffect.InnerLine(0xC8003C1E.toInt(), insetDp = 0.85f, widthDp = 0.4f, roles = ENTER),
+                STRONG_GLOW, STRONG_GLOW_DP) +
                 listOf(
                     BalanceWheel(radius = 0.15f, roles = ENTER),
                     // Navy sunburst dials with hour marks, a dark line inside a knurled steel bezel.

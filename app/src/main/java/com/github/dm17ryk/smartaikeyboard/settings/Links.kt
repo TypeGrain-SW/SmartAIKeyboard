@@ -12,6 +12,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
+import com.github.dm17ryk.smartaikeyboard.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // Opening GitHub pages from Settings, and copying text, with the no-browser case handled.
@@ -97,10 +98,10 @@ internal fun Activity.openInTab(url: String): Boolean = try {
 /** There is no app to open [url]: say so, and offer to copy it. */
 internal fun Activity.noBrowser(url: String) {
     MaterialAlertDialogBuilder(this)
-        .setTitle("No browser")
-        .setMessage("There is no browser on this phone to open the link. Copy it and open it on another device.")
-        .setPositiveButton("Copy link") { _, _ -> copyText("Link", url) }
-        .setNegativeButton("Close", null)
+        .setTitle(R.string.links_no_browser_title)
+        .setMessage(R.string.links_no_browser_text)
+        .setPositiveButton(R.string.links_copy_link) { _, _ -> copyText("Link", url) }
+        .setNegativeButton(R.string.links_close, null)
         .show()
 }
 
@@ -112,12 +113,12 @@ internal fun Activity.noBrowser(url: String) {
 internal fun Context.copyText(label: String, text: String, note: String? = null) {
     val clipboard = getSystemService(ClipboardManager::class.java)
     if (clipboard == null) {
-        Toast.makeText(this, "Could not copy", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.links_copy_failed, Toast.LENGTH_SHORT).show()
         return
     }
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     when {
         note != null -> Toast.makeText(this, note, Toast.LENGTH_LONG).show()
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> Toast.makeText(this, R.string.links_copied, Toast.LENGTH_SHORT).show()
     }
 }

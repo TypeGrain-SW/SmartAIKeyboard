@@ -1,0 +1,328 @@
+package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
+
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * A step-cut stone in a metal setting (#611), for a key with the [KeyOutline.NOTCHED] outline: the face is the
+ * setting, shaded down through [metal] (four colors, top to bottom); the stone lies [rimDp] inside it, its
+ * outline in [outline]. Two rings of eight facets ([ringOuter] and [ringInner] of the stone's shorter side in)
+ * run from [light] where they face the light (the top left) to [dark], bent by [gamma]; now and then one
+ * flashes ([flash], the chance), and a stone with [fire] colors tints that share ([fireShare]) of its facets.
+ * The flat table in the middle runs from [tableTop] to [tableBottom], with a [gloss] (alpha 0..255) on its top
+ * left and a faint line of [inner] (ARGB, 0 for none) inside it. [edge] draws the lines between the facets and
+ * [glint] lights the inner edge of a facet facing the light. Four claws of [clawLight] to [clawDark],
+ * [clawDp] in radius, hold the stone at its cut corners; every fourth key ([sparkle] not 0) sparkles, in the
+ * top corner away from the key's corner hint. Each key's own seed varies its facets, as no two stones are cut
+ * alike. The facets run from near [dark] to [light], which no one hint color reads on, so a key's corner hint
+ * lies on a small plate of [plate] (opaque; 0 for none) set in the stone, outlined in [outline].
+ */
+data class GemCut(
+    val metal: List<Int>,
+    val dark: Int,
+    val light: Int,
+    val tableTop: Int,
+    val tableBottom: Int,
+    val edge: Int,
+    val outline: Int,
+    val clawLight: Int,
+    val clawDark: Int,
+    val gamma: Float = 1f,
+    val flash: Float = 0f,
+    val fire: List<Int> = emptyList(),
+    val fireShare: Float = 0f,
+    val gloss: Int = 0,
+    val inner: Int = 0,
+    val glint: Int = 0xFFFFFFFF.toInt(),
+    val sparkle: Int = 0,
+    val plate: Int = 0,
+    val rimDp: Float = 2f,
+    val clawDp: Float = 1.6f,
+    val ringOuter: Float = 0.08f,
+    val ringInner: Float = 0.16f,
+    override val roles: Set<KeyRole> = KeyRole.ALL,
+) : CapEffect
+
+/**
+ * Draws [GemCut] for [CapExtras]: the setting, facets and table on the face, the claws and the sparkle over
+ * it. Its paths and shaders are made once per face size, so drawing allocates nothing.
+ */
+internal class GemCaps(look: CapLook, private val density: Float) {
+    private val gem = look.cap<GemCut>()
+    private val outline = look.outline
+    private val seed = look.seed
+
+    /** Whether it has nothing to draw. */
+    val isEmpty: Boolean get() = gem == null
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
+    private val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tablePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val setting = Path()
+    private val table = Path()
+    private val stone = Path()
+    private val edges = Path()
+    private val innerLine = Path()
+    private val claws = Array(CORNERS.size) { Path() }
+    private val clawPaints = Array(CORNERS.size) { Paint(Paint.ANTI_ALIAS_FLAG) }
+    private val star = Path()
+    private val facets = Array(FACETS) { Path() }
+    private val facetPaints = Array(FACETS) { Paint(Paint.ANTI_ALIAS_FLAG) }
+    private val glints = Array(FACETS) { Path() }
+    private val glintAlpha = IntArray(FACETS)
+    private var sparkles = false
+    private var builtW = -1f
+    private var builtH = -1f
+    /** Where the key's corner hint lies, from the face's top left; empty when the key has none (yet). */
+    private val hint = RectF()
+    private val plate = Path()
+
+    /** Takes where the key's corner hint lies, from the face's top left; whether that changes the drawing. */
+    fun hintAt(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+        if (gem == null || (hint.left == left && hint.top == top && hint.right == right && hint.bottom == bottom)) return false
+        hint.set(left, top, right, bottom)
+        builtW = -1f // the plate and the sparkle move with it
+        return true
+    }
+
+    /** On the face (clipped to it): the setting, the stone's facets and table, darkened as the key is pressed. */
+    fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
+        val g = gem ?: return
+        build(g, box)
+        canvas.save()
+        canvas.clipPath(face)
+        canvas.translate(box.left, box.top)
+        canvas.drawPath(setting, metalPaint)
+        line.strokeWidth = SETTING_LINE * density
+        line.color = SETTING_SHADOW
+        canvas.drawPath(setting, line)
+        for (i in 0 until FACETS) canvas.drawPath(facets[i], facetPaints[i])
+        canvas.drawPath(table, tablePaint)
+        if (g.gloss > 0) canvas.drawPath(table, glossPaint)
+        line.strokeWidth = EDGE_DP * density
+        if (g.inner ushr 24 != 0) { line.color = g.inner; canvas.drawPath(innerLine, line) }
+        line.color = g.edge
+        canvas.drawPath(edges, line)
+        line.strokeWidth = GLINT_DP * density
+        for (i in 0 until FACETS) {
+            if (glintAlpha[i] == 0) continue
+            line.color = ColorUtils.setAlphaComponent(g.glint, glintAlpha[i])
+            canvas.drawPath(glints[i], line)
+        }
+        line.strokeWidth = OUTLINE_DP * density
+        line.color = g.outline
+        canvas.drawPath(stone, line)
+        if (!plate.isEmpty) {
+            fill.color = g.plate
+            canvas.drawPath(plate, fill)
+            line.strokeWidth = EDGE_DP * density
+            canvas.drawPath(plate, line)
+        }
+        val p = press.coerceIn(0f, 1f)
+        if (p > 0f) {
+            fill.color = ColorUtils.setAlphaComponent(BLACK, (OPAQUE * KeyLights.PRESS_DARKEN * p).toInt())
+            canvas.drawPath(setting, fill)
+        }
+        canvas.restore()
+    }
+
+    /** Over the face: the claws at the stone's cut corners and, on some keys, a sparkle. */
+    fun drawOver(canvas: Canvas, face: Path, box: RectF) {
+        val g = gem ?: return
+        build(g, box)
+        canvas.save()
+        canvas.translate(box.left, box.top)
+        for (i in claws.indices) canvas.drawPath(claws[i], clawPaints[i])
+        if (sparkles) {
+            canvas.drawPath(star, glowPaint)
+            fill.color = g.sparkle
+            canvas.drawPath(star, fill)
+        }
+        canvas.restore()
+    }
+
+    /** The paths and shaders for a face of [box]'s size; nothing when the size is the same. */
+    private fun build(g: GemCut, box: RectF) {
+        val w = box.width()
+        val h = box.height()
+        if (abs(w - builtW) < 0.5f && abs(h - builtH) < 0.5f) return
+        builtW = w
+        builtH = h
+        // The setting is the key's own outline; the stone lies a rim inside it, its corners cut parallel.
+        val shape = OutlineGeometry.shape(outline, 0f, 0f, w, h, 0f, seed)
+        val c0 = if (shape is OutlineShape.Polygon && shape.points.size == SIDES * 2) shape.points[0] else min(w, h) * CUT
+        poly(setting, octagon(0f, 0f, w, h, c0))
+        metalPaint.shader = LinearGradient(0f, 0f, 0f, h, g.metal.toIntArray(), METAL_STOPS, Shader.TileMode.CLAMP)
+        val rim = g.rimDp * density
+        val sl = rim; val st = rim; val sr = w - rim; val sb = h - rim
+        val cs = max(MIN_CUT * density, c0 - rim * PARALLEL)
+        val m = min(sr - sl, sb - st)
+        val rings = arrayOf(
+            octagon(sl, st, sr, sb, cs),
+            ring(sl, st, sr, sb, cs, m * g.ringOuter),
+            ring(sl, st, sr, sb, cs, m * g.ringInner),
+        )
+        poly(stone, rings[0])
+        poly(table, rings[2])
+        val rng = SeededRandom(seed * 29 + SALT)
+        for (k in 0 until FACETS) {
+            val ri = k / SIDES
+            val j = k % SIDES
+            val o = rings[ri]
+            val n = rings[ri + 1]
+            val j2 = (j + 1) % SIDES
+            facets[k].apply {
+                reset()
+                moveTo(o[2 * j], o[2 * j + 1]); lineTo(o[2 * j2], o[2 * j2 + 1])
+                lineTo(n[2 * j2], n[2 * j2 + 1]); lineTo(n[2 * j], n[2 * j + 1]); close()
+            }
+            var t = NORMAL_X[j] * LIGHT_X + NORMAL_Y[j] * LIGHT_Y
+            if (ri == 1) t = -INNER_THROW * t + INNER_LIFT // the inner step throws the light back
+            t = (t + (rng.next() * 2f - 1f) * JITTER).coerceIn(-1f, 1f)
+            val v = ((t + 1f) / 2f).pow(g.gamma)
+            var col = ColorUtils.blendARGB(g.dark, g.light, v)
+            if (rng.next() < g.flash) col = ColorUtils.blendARGB(col, g.light, FLASH)
+            if (g.fire.isNotEmpty() && rng.next() < g.fireShare) {
+                col = ColorUtils.blendARGB(col, g.fire[(rng.next() * g.fire.size).toInt().coerceAtMost(g.fire.size - 1)], FIRE)
+            }
+            // Light at its outer edge, deeper toward the table.
+            val ox = (o[2 * j] + o[2 * j2]) / 2f; val oy = (o[2 * j + 1] + o[2 * j2 + 1]) / 2f
+            val ix = (n[2 * j] + n[2 * j2]) / 2f; val iy = (n[2 * j + 1] + n[2 * j2 + 1]) / 2f
+            facetPaints[k].shader = LinearGradient(ox, oy, ix, iy,
+                ColorUtils.blendARGB(col, g.light, OUTER_LIFT), ColorUtils.blendARGB(col, g.dark, INNER_DROP), Shader.TileMode.CLAMP)
+            glints[k].apply { reset(); moveTo(n[2 * j], n[2 * j + 1]); lineTo(n[2 * j2], n[2 * j2 + 1]) }
+            glintAlpha[k] = if (t > GLINT_FROM) (GLINT_MIN + GLINT_SPAN * (t - GLINT_FROM) / (1f - GLINT_FROM)).toInt() else 0
+        }
+        val tb = rings[2]
+        val tTop = tb[1]; val tBottom = tb[9]; val tLeft = tb[12]; val tRight = tb[4]
+        tablePaint.shader = LinearGradient(0f, tTop, 0f, tBottom, g.tableTop, g.tableBottom, Shader.TileMode.CLAMP)
+        glossPaint.shader = LinearGradient(tLeft, tTop, tLeft + (tBottom - tTop) * GLOSS_RUN, tBottom,
+            ColorUtils.setAlphaComponent(WHITE, g.gloss), 0, Shader.TileMode.CLAMP)
+        val tm = min(tRight - tLeft, tBottom - tTop) * INNER_SHARE
+        val tc = max(density, (tb[0] - tLeft) - tm * PARALLEL)
+        poly(innerLine, octagon(tLeft + tm, tTop + tm, tRight - tm, tBottom - tm, tc))
+        edges.reset()
+        for (r in 1..2) addPoly(edges, rings[r])
+        for (j in 0 until SIDES) {
+            edges.moveTo(rings[0][2 * j], rings[0][2 * j + 1])
+            edges.lineTo(rings[1][2 * j], rings[1][2 * j + 1])
+            edges.lineTo(rings[2][2 * j], rings[2][2 * j + 1])
+        }
+        // Four claws on the cut corners, each a small ball lit from the top left.
+        val cr = g.clawDp * density
+        for ((i, corner) in CORNERS.withIndex()) {
+            val (a, b) = corner
+            val x = (rings[0][2 * a] + rings[0][2 * b]) / 2f
+            val y = (rings[0][2 * a + 1] + rings[0][2 * b + 1]) / 2f
+            claws[i].apply { reset(); addCircle(x, y, cr, Path.Direction.CW) }
+            clawPaints[i].shader = RadialGradient(x - cr * CLAW_LIGHT_X, y - cr * CLAW_LIGHT_Y, cr * CLAW_SPREAD,
+                g.clawLight, g.clawDark, Shader.TileMode.CLAMP)
+        }
+        // The hint's plate, a little wider than the hint, its corners rounded.
+        plate.reset()
+        if (g.plate ushr 24 != 0 && !hint.isEmpty) {
+            val pad = PLATE_PAD_DP * density
+            val r = PLATE_RADIUS_DP * density
+            plate.addRoundRect(hint.left - pad, hint.top - pad, hint.right + pad, hint.bottom + pad, r, r, Path.Direction.CW)
+        }
+        sparkles = g.sparkle ushr 24 != 0 && Math.floorMod(seed, SPARKLE_EVERY) == 0
+        if (sparkles) {
+            // At the top left cut corner, away from the hint, which keeps to the top right as the keys are laid
+            // out left to right in every locale; should a hint ever lie on the left, the sparkle takes the right.
+            val right = !hint.isEmpty && hint.centerX() < w / 2f
+            val a = if (right) TOP_RIGHT else TOP_LEFT
+            val sx = (rings[0][2 * a.first] + rings[0][2 * a.second]) / 2f + (if (right) -SPARKLE_OFFSET else SPARKLE_OFFSET) * density
+            val sy = (rings[0][2 * a.first + 1] + rings[0][2 * a.second + 1]) / 2f + SPARKLE_OFFSET * density
+            val s = SPARKLE_DP * density
+            val wst = s * SPARKLE_WAIST
+            star.reset()
+            star.moveTo(sx, sy - s); star.lineTo(sx + wst, sy - wst); star.lineTo(sx + s, sy); star.lineTo(sx + wst, sy + wst)
+            star.lineTo(sx, sy + s); star.lineTo(sx - wst, sy + wst); star.lineTo(sx - s, sy); star.lineTo(sx - wst, sy - wst); star.close()
+            glowPaint.shader = RadialGradient(sx, sy, s, ColorUtils.setAlphaComponent(g.sparkle, GLOW_ALPHA), 0, Shader.TileMode.CLAMP)
+        }
+    }
+
+    private fun poly(path: Path, pts: FloatArray) { path.reset(); addPoly(path, pts) }
+
+    private fun addPoly(path: Path, pts: FloatArray) {
+        path.moveTo(pts[0], pts[1])
+        for (i in 1 until pts.size / 2) path.lineTo(pts[2 * i], pts[2 * i + 1])
+        path.close()
+    }
+
+    /** A ring [d] in from the stone's outline: the box shrunk by [d], its corners cut parallel to the stone's. */
+    private fun ring(l: Float, t: Float, r: Float, b: Float, c: Float, d: Float): FloatArray =
+        octagon(l + d, t + d, r - d, b - d, max(MIN_CUT * density, c - d * PARALLEL))
+
+    private companion object {
+        const val SIDES = 8
+        const val FACETS = 16
+        /** How deep the corners are cut when the outline is not an octagon, as the notched outline does. */
+        const val CUT = 0.22f
+        const val MIN_CUT = 1f
+        /** Insetting a 45-degree cut by d shortens its legs by this times d, so the rings stay parallel. */
+        const val PARALLEL = 0.586f
+        val METAL_STOPS = floatArrayOf(0f, 0.3f, 0.62f, 1f)
+        /** Outward normals of the octagon's sides, from the top side clockwise. */
+        val NORMAL_X = floatArrayOf(0f, 0.7071f, 1f, 0.7071f, 0f, -0.7071f, -1f, -0.7071f)
+        val NORMAL_Y = floatArrayOf(-1f, -0.7071f, 0f, 0.7071f, 1f, 0.7071f, 0f, -0.7071f)
+        /** The light from the top left. */
+        const val LIGHT_X = -0.5f
+        const val LIGHT_Y = -0.86f
+        const val INNER_THROW = 0.75f
+        const val INNER_LIFT = 0.1f
+        const val JITTER = 0.2f
+        const val FLASH = 0.7f
+        const val FIRE = 0.45f
+        const val OUTER_LIFT = 0.12f
+        const val INNER_DROP = 0.3f
+        const val GLINT_FROM = 0.35f
+        const val GLINT_MIN = 60
+        const val GLINT_SPAN = 150
+        const val GLOSS_RUN = 0.84f
+        const val INNER_SHARE = 0.15f
+        const val SALT = 611
+        const val SETTING_LINE = 0.6f
+        const val SETTING_SHADOW = 0x96000000.toInt()
+        const val EDGE_DP = 0.5f
+        const val GLINT_DP = 0.65f
+        const val OUTLINE_DP = 0.7f
+        const val CLAW_LIGHT_X = 0.3f
+        const val CLAW_LIGHT_Y = 0.4f
+        const val CLAW_SPREAD = 1.6f
+        /** The claws on the cut corners: the corners' point pairs on the octagon. */
+        val CORNERS = listOf(1 to 2, 3 to 4, 5 to 6, 7 to 0)
+        /** The top cut corners' point pairs on the octagon: the sparkle's places. */
+        val TOP_LEFT = 7 to 0
+        val TOP_RIGHT = 1 to 2
+        const val PLATE_PAD_DP = 1.5f
+        const val PLATE_RADIUS_DP = 2f
+        const val SPARKLE_EVERY = 4
+        const val SPARKLE_OFFSET = 1.8f
+        const val SPARKLE_DP = 5f
+        const val SPARKLE_WAIST = 0.12f
+        const val GLOW_ALPHA = 0x70
+        const val OPAQUE = 255f
+        const val BLACK = 0xFF000000.toInt()
+        const val WHITE = 0xFFFFFFFF.toInt()
+
+        /** An octagon: the box with its corners cut [c] deep, from the top side's left end clockwise. */
+        fun octagon(l: Float, t: Float, r: Float, b: Float, c: Float): FloatArray =
+            floatArrayOf(l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+    }
+}
