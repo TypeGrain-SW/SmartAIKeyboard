@@ -1579,12 +1579,20 @@ class DynamicKeyboardView(
      */
     private fun capitalDrop(tv: TextView): Int = KeyLegend.capitalDrop(tv.paint)
 
+    /**
+     * Whether [shown] is a capital drawn lower than its small letter ([capitalDrop]). Not on a page of capitals
+     * at rest whose round faces carry no corner hint (a typewriter cap, #522): its letters never change with
+     * Shift and have no hint to clear, so they stay in the middle of the face, and a tail (Ц, Щ, Д) keeps off the rim.
+     */
+    private fun dropsCapital(shown: String): Boolean =
+        shown != toLower(shown) && !(style.uppercaseLegends && !style.cornerHints)
+
     /** Puts a capital on [tv] lower, at its current size; twice the drop: the label is centred, so top padding moves it down by half of it. */
     private fun dropCapital(tv: TextView) {
         val shown = tv.text.toString()
         // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
         val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
-        val drop = (if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0) - tailLift(tv, shown)
+        val drop = (if (dropsCapital(shown) && !ringOnFace) capitalDrop(tv) else 0) - tailLift(tv, shown)
         reportLegendInk(tv, drop)
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
         // A lifted letter (a negative drop) takes bottom padding instead: centred, it moves up by half of it.
@@ -1669,7 +1677,7 @@ class DynamicKeyboardView(
         fit.measure(
             w, h, faceDy, gap = density * LEGEND_GAP_DP + iconGap, face = face, faceGap = gapPx, skinFace = skinFace,
             restForm = displayMain(label, shift = false), shiftForm = displayMain(label, shift = true),
-        ) { it != toLower(it) }
+        ) { dropsCapital(it) }
     }
 
     /**
