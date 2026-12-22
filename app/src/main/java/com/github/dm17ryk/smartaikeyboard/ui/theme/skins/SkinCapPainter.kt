@@ -405,3 +405,22 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
         val FILM_HUES: IntArray = IntArray(7) { i -> Color.HSVToColor(floatArrayOf(i * 60f % 360f, 0.55f, 1f)) }
     }
 }
+
+/**
+ * How far past a key's outline, in dp, [caps] draw as [SkinCapPainter] draws them (#624): a glowing line's
+ * glow ([SkinCapPainter.drawUnder]: its widest stroke is the line and the glow on each side, half of it
+ * outside), a rim's outer half, and a halo the deck draws under the keys ([SkinCapPainter.drawHaloUnder]),
+ * whose blur has faded out by its spread. A halo of the key's own is drawn inside its cell (see
+ * [SkinCapPainter.haloPx]): it needs no room. Glints and the extras and beauty effects of #478, #483 and #613
+ * count as 0: they stay on the face, which BottomRowRoomTest checks for every skin in [Skins.ALL]. A spot light
+ * ([CapEffect.Spot]) is left out on purpose: it should stay on the face, and Pearl and caramel's reaching
+ * 19 dp below the key is a bug of its own (#637).
+ */
+internal fun capsReachDp(caps: List<CapEffect>): Float = caps.maxOfOrNull { c ->
+    when (c) {
+        is CapEffect.GlowOutline -> c.widthDp / 2f + c.glowDp
+        is CapEffect.Rim -> c.widthDp / 2f
+        is CapEffect.Halo -> if (c.under) c.spreadDp else 0f
+        else -> 0f
+    }
+} ?: 0f
