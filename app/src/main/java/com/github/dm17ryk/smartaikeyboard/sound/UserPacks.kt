@@ -30,13 +30,55 @@ object UserPacks {
 
     fun dir(root: File, id: String): File = File(root, id)
 
-    fun exists(root: File, id: String): Boolean = isId(id) && File(dir(root, id), SoundPack.MANIFEST).isFile
+    fun exists(root: File, id: String): Boolean {
+        recoverOnce(root)
+        return isId(id) && File(dir(root, id), SoundPack.MANIFEST).isFile
+    }
 
     fun exists(ctx: Context, id: String): Boolean = exists(root(ctx), id)
 
     /** The own packs in [root] that can be played, oldest first. */
-    fun list(root: File): List<SoundPack> =
-        root.listFiles().orEmpty().filter { isId(it.name) }.mapNotNull { SoundPack.read(it) }.sortedBy { number(it.id) }
+    fun list(root: File): List<SoundPack> {
+        recoverOnce(root)
+        return root.listFiles().orEmpty().filter { isId(it.name) }.mapNotNull { SoundPack.read(it) }.sortedBy { number(it.id) }
+    }
+
+    /** The folders already [recover]ed in this process. */
+    private val recovered = HashSet<String>()
+
+    /**
+     * [recover]s [root] the first time this process reads or writes its packs, before any save of this process
+     * can be under way: one cut off half-way is from an earlier process.
+     */
+    private fun recoverOnce(root: File) {
+        synchronized(recovered) {
+            if (recovered.add(root.absolutePath)) recover(root)
+        }
+    }
+
+    /**
+     * Finishes a save the system cut off (#577 review): [write] moves the saved pack aside as <id>.old, puts the
+     * new one in its place, then deletes the old one. A pack left only as <id>.old goes back in its place; an
+     * <id>.old beside a whole pack, and any half-written <id>.part, are deleted.
+     */
+    internal fun recover(root: File) {
+        for (f in root.listFiles().orEmpty()) {
+            val old = f.name.removeSuffix(".old")
+            val part = f.name.removeSuffix(".part")
+            when {
+                old != f.name && isId(old) -> {
+                    val target = dir(root, old)
+                    if (File(target, SoundPack.MANIFEST).isFile) {
+                        f.deleteRecursively()
+                    } else {
+                        target.deleteRecursively()
+                        f.renameTo(target)
+                    }
+                }
+                part != f.name && isId(part) -> f.deleteRecursively()
+            }
+        }
+    }
 
     /** The id for a new pack in [root]: one more than the highest there. */
     fun newId(root: File): String {
@@ -66,6 +108,7 @@ object UserPacks {
     fun write(root: File, id: String, name: String?, rate: Int, pieces: List<Pair<FloatArray, PieceGroup>>): SoundPack? {
         require(isId(id)) { "not an own pack id: $id" }
         val pack = manifest(id, name, pieces.map { it.second }) ?: return null
+        recoverOnce(root)
         val part = File(root, "$id.part")
         val old = File(root, "$id.old")
         return try {
@@ -117,6 +160,7 @@ object UserPacks {
      * and its group, and their rate; null when the pack cannot be read.
      */
     fun pieces(root: File, id: String): Pair<Int, List<Pair<FloatArray, PieceGroup>>>? {
+        recoverOnce(root)
         val dir = dir(root, id)
         val pack = SoundPack.read(dir) ?: return null
         var rate = 0

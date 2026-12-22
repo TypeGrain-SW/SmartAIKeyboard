@@ -48,6 +48,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckSpillDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
@@ -417,12 +418,13 @@ class DynamicKeyboardView(
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
         // A typewriter skin's outline for the rim (#598) is no glow: it is drawn crisp round the letters, [radiusDp]
-        // out, and a glow (#623) goes round it.
+        // out, and a glow (#623) goes round it. A letter style's view draws no outline: it keeps it as a thin shadow.
         val rim = style.effects.legendGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
+        val round = own?.takeUnless { it.overRim && tv is OutlinedLegendView }
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
-            own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
+            round != null -> tv.setShadowLayer(round.radiusDp * density, 0f, round.dyDp * density, round.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
     }
@@ -435,9 +437,10 @@ class DynamicKeyboardView(
         val face = SkinKeyOptions.faceAsDrawn(own, style.theme, style.effects, role, style.shape)
         val filmed = SkinKeyOptions.filmed(face, style.effects, role, style.shape)
         val lightest = SkinKeyOptions.lightestFace(filmed, style.effects, role, style.shape)
-        val legend = SkinKeyOptions.spectrumLegend(hue, own.legend, listOf(face, own.top, filmed))
-        val glow = SkinKeyOptions.spectrumGlow(style.effects.legendGlow?.takeUnless { it.overRim }, hue, legend, face, lightest)
-        val hint = SkinKeyOptions.spectrumHint(legend, style.theme.hintFor(own), face)
+        val worn = SkinKeyOptions.worn(face, own.legend, style.effects, role, style.shape)
+        val legend = SkinKeyOptions.spectrumLegend(hue, own.legend, listOf(face, own.top, filmed, worn))
+        val glow = SkinKeyOptions.spectrumGlow(style.effects.legendGlow?.takeUnless { it.overRim }, hue, legend, face, if (worn != face) worn else lightest)
+        val hint = SkinKeyOptions.spectrumHint(hue, legend, style.theme.hintFor(own), worn)
         return SpectrumLetter(own.copy(legend = legend), hint, glow?.dimmed(style.lighting.backlightPct))
     }
 
@@ -977,6 +980,12 @@ class DynamicKeyboardView(
      * are drawn whole; a tap there goes to the key above it, as a tap in a gap does.
      */
     private fun fillGaps(container: LinearLayout) {
+        val fitted = style.outline == KeyOutline.FITTED
+        val material = style.effects.caps.filterIsInstance<CapEffect.Material>().firstOrNull()
+        if (material != null || fitted) {
+            DebugLog.event("skin_geometry", "finish" to material?.finish?.name, "fitted" to fitted,
+                "gapDp" to style.gapDp, "rows" to container.childCount)
+        }
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }
         val gapAbove = rows.map { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0 }
         val below = KeyboardSize.bottomMarginPx(style, density)
@@ -990,7 +999,7 @@ class DynamicKeyboardView(
             }
             val keys = (0 until row.childCount).map { row.getChildAt(it) }
             row.removeAllViews()
-            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom)) }
+            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom, fitted || material != null)) }
         }
     }
 
@@ -1007,10 +1016,19 @@ class DynamicKeyboardView(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, below))
     }
 
-    private fun wrapInGap(key: View, top: Int, bottom: Int): View {
+    private fun wrapInGap(key: View, top: Int, bottom: Int, extendCap: Boolean): View {
         val lp = key.layoutParams as LinearLayout.LayoutParams
         val left = lp.leftMargin
         val right = lp.rightMargin
+        // #516. Draw into the existing gap, without moving the key, legend or touch target.
+        if (extendCap) {
+            val cell = key as? ViewGroup
+            val cap = (key.background as? KeycapDrawable) ?: (cell?.getChildAt(0)?.background as? KeycapDrawable)
+            if (cap != null) {
+                cell?.clipChildren = false
+                cap.fitBlock(left, top, right, bottom)
+            }
+        }
         val frame = GapFrame(context, key, left, top, right, bottom) { dx, dy ->
             DebugLog.event("gap", "dx" to (dx / density).toInt(), "dy" to (dy / density).toInt())
         }
@@ -1077,7 +1095,7 @@ class DynamicKeyboardView(
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend, if (spectrum != null) spectrum.glow else style.effects.legendGlow?.takeUnless { it.overRim })
+            glow(this, palette, legend, if (spectrum != null) spectrum.glow else style.effects.legendGlow)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.
@@ -1581,12 +1599,23 @@ class DynamicKeyboardView(
         val shown = tv.text.toString()
         // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
         val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
-        val drop = if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0
+        val drop = (if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0) - tailLift(tv, shown)
         reportLegendInk(tv, drop)
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
-        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
+        // A lifted letter (a negative drop) takes bottom padding instead: centred, it moves up by half of it.
+        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * maxOf(drop, 0), 0, 2 * maxOf(-drop, 0)); return }
         tv.translationY += drop - shift
         capitalShift[tv] = drop
+    }
+
+    /**
+     * How much higher [shown] sits on [tv]'s key, in px: [TAIL_LIFT_DP] when it has a tail below its baseline (Ц, Щ, Д)
+     * and the face keeps clear under tails ([KeycapDrawable.liftsTails], #598), so the tail stays off the face's edge.
+     */
+    private fun tailLift(tv: TextView, shown: String): Int {
+        if (shown.isEmpty() || legendShades[tv]?.first?.liftsTails != true) return 0
+        val r = Rect().also { tv.paint.getTextBounds(shown, 0, shown.length, it) }
+        return if (r.bottom >= density * TAIL_BELOW_DP) (density * TAIL_LIFT_DP).roundToInt() else 0
     }
 
     /**
@@ -1864,6 +1893,10 @@ class DynamicKeyboardView(
         const val SPACE_LEGEND_SP = 14f
         /** The least room between a key's label and its corner hint. */
         const val LEGEND_GAP_DP = 1f
+        /** How far below its baseline a letter's ink reaches for it to count as having a tail (Ц, Щ, Д, #598). */
+        const val TAIL_BELOW_DP = 1f
+        /** How much higher a letter with a tail sits on a face that keeps clear under tails (#598). */
+        const val TAIL_LIFT_DP = 1f
         /** The large keys layout (#387): its capitals' height as a share of the key's, at Letter size 100%. */
         const val LARGE_LETTER_CAP_SHARE = 0.6f
         /** The share of a large key's width its label keeps clear at each side. */

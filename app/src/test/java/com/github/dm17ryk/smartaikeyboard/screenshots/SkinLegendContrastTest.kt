@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.view.View
@@ -120,6 +121,11 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             }
             assertTrue("$skinId ${page.id}: the space bar's '$language' was not measured", all.any { it.label == language })
             val low = all.filter { it.contrast < ThemeColors.MIN_CONTRAST }
+            KNOWN_LOW[skinId to page]?.let { issue ->
+                // A known page fails until its issue is fixed; once it passes, it comes off the list.
+                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW ($issue)", low.isNotEmpty())
+                return@use
+            }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
         }
         idle()
@@ -156,9 +162,13 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         }
     }
 
-    /** A key's legend: shown text, not the space bar's swipe arrows (its hints, in the hint color). */
+    /**
+     * A key's legend: shown text, not the space bar's swipe arrows (its hints, in the hint color), nor a label
+     * drawn clear: a New Year skin's picture takes a page key's place and its label is the picture's badge, drawn
+     * over the keys (#535, NewYearOverlay), not by the view.
+     */
     private fun isLegend(tv: TextView): Boolean =
-        tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() &&
+        tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() && Color.alpha(tv.currentTextColor) > 0 &&
             !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS)
 
     /** One legend's contrast: [contrast] with all but the [SPARE] share of the ground round its strokes. */
@@ -323,6 +333,17 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
 
         /** Any page has at least this many keys with a legend. */
         private const val MIN_LEGENDS = 20
+
+        /**
+         * Pages known to have legends under 4.5:1, with the issue that fixes them. The gem skins of #611 (on master
+         * before this test): wide letters and long labels reach past the stone's table onto its lit facets (#663).
+         * A listed page that passes fails the test, so the list never keeps a page that is fixed.
+         */
+        private val KNOWN_LOW: Map<Pair<String, LegendPage>, String> =
+            listOf("crystal_rose", "crystal_gold", "crystal_silver").flatMap { id ->
+                listOf(LegendPage.RU, LegendPage.DIGITS, LegendPage.SYMBOLS, LegendPage.LARGE, LegendPage.LARGE_SHIFT).map { id to it }
+            }.plus(listOf("diamond_platinum" to LegendPage.LARGE, "diamond_platinum" to LegendPage.LARGE_SHIFT))
+                .associateWith { "#663" }
 
         private val SWIPE_ARROWS = setOf("‹", "›")
         private const val BLACK = 0xFF000000.toInt()

@@ -31,18 +31,58 @@ object TestData {
     /** The app's assets folder. */
     val assetsDir: File = File(moduleDir, "src/main/assets")
 
-    /** The bundled language [lang] read the way the app reads it (#476): an [AssetSource] over [assetsDir]. */
-    fun source(lang: String): LanguageSource =
-        AssetSource(lang, list = { folder -> File(assetsDir, folder).list() }, openAsset = { path -> File(assetsDir, path).inputStream() })
+    /**
+     * The word lists compiled at build time (assets dict/<lang>.lex, #644): the Gradle test task runs
+     * buildLexicons and passes its folder. A test run from the IDE without it takes the folder an
+     * earlier build left ([BUILT_LEXICONS]); null when there is none.
+     */
+    val lexiconDir: File? = System.getProperty("typegrain.lexicons")?.let(::File)
+        ?: File(moduleDir, BUILT_LEXICONS).takeIf { File(it, "en.${LexiconFile.EXTENSION}").isFile }
+
+    /** Where buildLexicons puts the files (AGP's generated assets of the task). */
+    private const val BUILT_LEXICONS = "build/generated/assets/buildLexicons/dict"
+
+    /** [lexiconDir], or a failure that says how to make the files. */
+    private fun builtLexicons(): File = checkNotNull(lexiconDir) {
+        "no compiled word lists (#644): run `./gradlew :app:buildLexicons` once, or run the tests through Gradle"
+    }
+
+    /**
+     * The bundled language [lang] read the way the app reads it (#476): an [AssetSource] over
+     * [assetsDir], whose dict/ also holds the compiled word lists of [lexiconDir], mapped as the app
+     * maps them.
+     */
+    fun source(lang: String): LanguageSource = AssetSource(
+        lang,
+        list = { folder ->
+            val compiled = if (folder == DICT) lexiconDir?.list().orEmpty() else emptyArray()
+            File(assetsDir, folder).list()?.plus(compiled)
+        },
+        openAsset = { path -> File(assetsDir, path).inputStream() },
+        // Checked whole at every open: the tests read the build's files, not a checked copy.
+        mapAsset = { path -> LexiconFile.Mapped(LexiconFile.map(File(builtLexicons(), path.removePrefix("$DICT/"))), bodyChecked = false) },
+    )
+
+    private const val DICT = "dict"
 
     /** A file of [lang] the tests need; fails when the language has none. */
     private fun required(lang: String, entry: LanguageEntry) =
         source(lang).open(entry) ?: error("the bundled language '$lang' has no $entry")
 
-    /** The app's dictionary of [lang], without its known misspellings (as the app loads it). */
+    /**
+     * The app's dictionary of [lang], without its known misspellings, as the app loads it: the
+     * compiled file, mapped ([Languages.lexicon], #644). Fails when that file cannot be used, rather
+     * than test the text instead.
+     */
     fun lexicon(lang: String): Lexicon = lexicons.getOrPut(lang) {
-        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words) }
+        builtLexicons()
+        Languages.lexicon(source(lang), misspellings(lang)) { reason, error -> throw AssertionError(reason, error) }
+            ?: error("the bundled language '$lang' has no words")
     }
+
+    /** The app's dictionary of [lang] built from its text on the heap, as before #644: what [lexicon] must equal. */
+    fun textLexicon(lang: String): Lexicon =
+        required(lang, LanguageEntry.WORDS).use { Lexicon.load(it, misspellings(lang).words) }
 
     /** The app's misspellings table of [lang] (assets/misspell); empty for a language without one. */
     fun misspellings(lang: String): Misspellings =

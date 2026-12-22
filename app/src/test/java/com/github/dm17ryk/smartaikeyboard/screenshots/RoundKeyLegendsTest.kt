@@ -109,6 +109,57 @@ class RoundKeyLegendsTest {
         }
     }
 
+    /**
+     * Every letter style shows in the frame drawn right after the layout that refits the labels, which no
+     * screenshot draws (#598). A screenshot (Roborazzi's capture, and [settle] here) lays the page out twice before
+     * it draws: the second pass gives every label its text layout back, so the letters looked right in every golden.
+     * On a phone the keys are drawn right after the pass that fits their labels, and a label resized in it had no
+     * text layout and so no baseline: a styled letter was drawn above its key, and only a few letters showed.
+     * This test lays out once, as a phone does, and checks the letters there and again with Shift.
+     */
+    @Test
+    fun styledLettersShowInTheFrameRightAfterARefitThatScreenshotsNeverDraw() {
+        applyScreen(Device.PHONE, Look.DARK)
+        for (letters in LetterStyle.entries - LetterStyle.NORMAL) {
+            val look = KeyboardStyle(entrance = false, showHints = false, letterStyle = letters).withShape(KeyShape.TYPEWRITER)
+            keyboard(look, R.xml.layout_en_qwerty) { keyboard, keys ->
+                // A narrower keyboard (one-handed mode, a turned phone): the keys change size, so their labels are fitted again.
+                keys.layoutParams = keys.layoutParams.apply { width = keys.width * NARROWER_PCT / 100 }
+                layOutOnce(keys)
+                val resized = shownLetters(keys).count { it.layout == null }
+                assertTrue("$letters: no label was resized in the layout, the case is not reached", resized > 0)
+                assertLettersOnKeys("$letters", keys)
+                keyboard.setAutoShift(true)
+                layOutOnce(keys)
+                assertLettersOnKeys("$letters with Shift", keys)
+            }
+        }
+    }
+
+    private fun shownLetters(keys: View) =
+        descendants(keys).filterIsInstance<StyledLegendView>().filter { it.isShown && it.text.isNotBlank() }.toList()
+
+    /** One measure and layout of [keys]' window and nothing else, as before a frame is drawn. */
+    private fun layOutOnce(keys: View) {
+        val root = keys.rootView
+        root.measure(MeasureSpec.makeMeasureSpec(root.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(root.height, MeasureSpec.EXACTLY))
+        root.layout(root.left, root.top, root.right, root.bottom)
+    }
+
+    /** Fails with [what] unless each shown letter of [keys], drawn now, has its ink inside its key and off its edges. */
+    private fun assertLettersOnKeys(what: String, keys: View) {
+        val letters = shownLetters(keys)
+        assertTrue("$what: ${letters.size} letter keys", letters.size >= EN_LETTERS)
+        val off = letters.mapNotNull { v ->
+            val bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bitmap))
+            val rows = (0 until v.height).filter { y -> (0 until v.width).any { x -> bitmap.getPixel(x, y) ushr 24 > INK_ALPHA } }
+            val inside = rows.isNotEmpty() && rows.first() > 0 && rows.last() < v.height - 1
+            if (inside) null else "'${v.text}' rows ${rows.firstOrNull()}..${rows.lastOrNull()} of ${v.height}"
+        }
+        assertTrue("$what: letters not drawn on their keys: $off", off.isEmpty())
+    }
+
     @Test
     fun iconsSitInTheMiddleOfTheirFaces() {
         applyScreen(Device.PHONE, Look.DARK)
@@ -234,6 +285,12 @@ class RoundKeyLegendsTest {
         /** A narrow one-handed row's width: about 12 dp per Russian key. */
         const val NARROW_DP = 170
         const val MIN_LETTERS = 30
+        /** The English page's letter keys. */
+        const val EN_LETTERS = 26
+        /** The keyboard's width after it narrows, in percent. */
+        const val NARROWER_PCT = 90
+        /** A pixel this opaque counts as a letter's ink. */
+        const val INK_ALPHA = 128
         const val MIN_RINGS = 20
         /** Smaller than any label on a keyboard: none is drawn at no size. */
         const val MIN_TEXT_PX = 1f

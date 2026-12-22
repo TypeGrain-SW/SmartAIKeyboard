@@ -169,11 +169,14 @@ internal object MySounds {
 
     /** The draft changed on the page (a group picked, a sound removed, another length). */
     fun update(d: SoundDraft) {
+        // While the sounds are saved they stay as sent (#577 review): what is saved and chosen is what was shown.
+        if (working) return
         draft = d
     }
 
-    /** Drops the sounds being made; nothing is kept. */
+    /** Drops the sounds being made; nothing is kept. Not while they are saved: the saved pack would be chosen anyway. */
     fun discard() {
+        if (working) return
         PiecePlayer.stop()
         draft = null
         name = ""

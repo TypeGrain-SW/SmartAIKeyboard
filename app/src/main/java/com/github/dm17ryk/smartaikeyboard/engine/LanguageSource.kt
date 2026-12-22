@@ -43,6 +43,14 @@ interface LanguageSource {
      * reads; null when the language has none. The caller closes it.
      */
     fun openNeuralModel(): InputStream? = null
+
+    /**
+     * The word list compiled at build time ([LexiconFile], #644), mapped into memory; null when this
+     * language has none, and the words are read from [LanguageEntry.WORDS] instead.
+     *
+     * @throws java.io.IOException when the file is there but cannot be mapped.
+     */
+    fun mapLexicon(): LexiconFile.Mapped? = null
 }
 
 /**
@@ -50,12 +58,15 @@ interface LanguageSource {
  * assets/dict/<id>.bigrams.txt, and assets/<folder>/<id>.txt for the other files.
  * [list] gives the names in an assets folder (null or empty when there is none), [openAsset] opens
  * a file by its path in the assets; both come from the app's AssetManager, or from a folder in tests.
+ * [mapAsset] maps the compiled word list, assets/dict/<id>.lex (#644; the app maps a copy of it,
+ * BuiltInLanguages); null where nothing is mapped and the words are read from their text.
  */
 class AssetSource(
     override val id: String,
     private val list: (folder: String) -> Array<String>?,
     private val openAsset: (path: String) -> InputStream,
     override val rules: LanguageRules = LanguageRules.builtIn(id),
+    private val mapAsset: ((path: String) -> LexiconFile.Mapped)? = null,
 ) : LanguageSource {
 
     override fun open(entry: LanguageEntry): BufferedReader? {
@@ -68,6 +79,13 @@ class AssetSource(
         val name = "$id.nlm"
         if (name !in list(NEURAL_DIR).orEmpty()) return null
         return openAsset("$NEURAL_DIR/$name")
+    }
+
+    override fun mapLexicon(): LexiconFile.Mapped? {
+        val map = mapAsset ?: return null
+        val name = "$id.${LexiconFile.EXTENSION}"
+        if (name !in list(DICT_DIR).orEmpty()) return null
+        return map("$DICT_DIR/$name")
     }
 
     /** The assets folder and file name of [entry] for this language. */

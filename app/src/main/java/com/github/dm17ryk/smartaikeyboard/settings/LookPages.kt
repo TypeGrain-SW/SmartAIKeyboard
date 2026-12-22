@@ -36,10 +36,10 @@ fun themesPage(host: SettingsHost): PageContent {
         })
         addView(ctx.note(R.string.look_mode_note))
         // The launcher icon takes the Enter color of the theme (#183): off by default, as some launchers blink.
-        addView(ctx.switch(ctx.getString(R.string.icon_follows_enter_switch), host.style.iconFollowsEnter) {
+        addView(ctx.switch(R.string.icon_follows_enter_switch, host.style.iconFollowsEnter) {
             host.update(host.style.copy(iconFollowsEnter = it))
         })
-        addView(ctx.note(ctx.getString(R.string.icon_follows_enter_note)))
+        addView(ctx.note(R.string.icon_follows_enter_note))
         collections.forEach { (collection, themes) ->
             addView(ctx.subheading(collection))
             addView(ctx.gallery(themes, host, swatches))

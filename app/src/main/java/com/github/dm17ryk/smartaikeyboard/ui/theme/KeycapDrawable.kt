@@ -90,7 +90,7 @@ class KeycapDrawable(
      * mechanical one, whose body then follows the skin's outline (#623).
      */
     private val skinCap: SkinCapPainter? =
-        look?.takeIf { it.pathCap && !morph && !shape.rimmed }?.let { SkinCapPainter(it, density) }
+        look?.takeIf { it.pathCap && !morph && !shape.rimmed }?.let { SkinCapPainter(it, density, palette.top) }
 
     /** Whether this key draws a skin's cap: its outline and cap effects (#494, #623). For tests. */
     @VisibleForTesting
@@ -102,6 +102,39 @@ class KeycapDrawable(
     /** A skin's decorations on the face (#494), kept inside its outline. */
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
+
+    /**
+     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
+     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
+     * its shade under the label is as wide as it.
+     */
+    var legendHalfWidth: Float = 0f
+        set(value) {
+            if (value == field) return
+            field = value
+            decor?.labelHalf = value
+            skinCap?.labelHalf = value
+            invalidateSelf()
+        }
+
+    /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
+    val followsLegend: Boolean get() = skinCap?.followsLegend == true
+
+    /** Whether a letter with a tail sits a little higher on this face, its tail off the edge (#598). */
+    val liftsTails: Boolean get() = skinCap?.liftsTails == true
+
+    /**
+     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
+     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
+     */
+    fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
+        val skin = skinCap ?: return
+        val ink = skin.reportedInk
+        if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
+        ink.set(left, top, right, bottom)
+        skin.scaleLabel() // a mechanical key scales it when it draws ([drawScaledSkinFace])
+        invalidateSelf()
+    }
 
     /** A New Year skin's snow and picture on this key (#535): on the plain keycap and a mechanical one's face (#623). */
     private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed }
@@ -142,34 +175,6 @@ class KeycapDrawable(
 
     /** Which key this is for a New Year skin's snow (#535), from where it is: every key's drift its own. */
     var newYearSeed: (() -> Int)? = null
-
-    /**
-     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
-     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
-     * its shade under the label is as wide as it.
-     */
-    var legendHalfWidth: Float = 0f
-        set(value) {
-            if (value == field) return
-            field = value
-            decor?.labelHalf = value
-            skinCap?.labelHalf = value
-            invalidateSelf()
-        }
-
-    /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
-    val followsLegend: Boolean get() = skinCap?.followsLegend == true
-
-    /**
-     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
-     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
-     */
-    fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
-        val ink = skinCap?.legendInk ?: return
-        if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
-        ink.set(left, top, right, bottom)
-        invalidateSelf()
-    }
 
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
@@ -214,16 +219,29 @@ class KeycapDrawable(
     /**
      * Where the key's corner hint lies on this key at rest, [w] x [h] px, as the key's view lays it out (#611):
      * a gem skin sets a plate under it and its sparkle clear of it. The plate is placed on the face, so it
-     * sinks with the face as the hint does. Nothing to do on the other keys.
+     * sinks with the face as the hint does. On a mechanical key the hint lies on the smaller top, but the stone is
+     * laid out on the flat key's face and scaled onto it (#623, [drawScaledSkinFace]): the hint's place is told
+     * where that scaling comes from. Nothing to do on the other keys.
      */
     fun hintAt(w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float) {
         val painter = skinCap?.takeIf { it.takesHint } ?: return // no gems: nothing to place, so no face to find
         restingFaceIn(w, h, hintFace)
         val f = hintFace
-        if (painter.hintAt(left - f.left, top - f.top, right - f.left, bottom - f.top)) invalidateSelf()
+        var sx = 1f
+        var sy = 1f
+        if (mechanical && !f.isEmpty) {
+            val saved = android.graphics.Rect(bounds)
+            bounds.set(0, 0, w, h)
+            flatFaceAtRest(hintFlatFace)
+            bounds.set(saved)
+            sx = hintFlatFace.width() / f.width()
+            sy = hintFlatFace.height() / f.height()
+        }
+        if (painter.hintAt((left - f.left) * sx, (top - f.top) * sy, (right - f.left) * sx, (bottom - f.top) * sy)) invalidateSelf()
     }
 
     private val hintFace = RectF()
+    private val hintFlatFace = RectF()
 
     var onFaceMoved: ((dy: Float) -> Unit)? = null
 
@@ -323,6 +341,18 @@ class KeycapDrawable(
     private val topInset get() = sculpt?.let { it.top * capBox().height() } ?: (inset * 0.5f)
 
     private val capRect = android.graphics.Rect()
+    private var blockReach: android.graphics.Rect? = null
+
+    /** Narrow the seams without changing the cell. Only fitted stones meet at a hairline joint. */
+    internal fun fitBlock(left: Int, top: Int, right: Int, bottom: Int) {
+        if (skinCap == null) return
+        val fitted = outline == KeyOutline.FITTED
+        val limit = (2f * density).roundToInt()
+        val joint = if (fitted) 1 else (density * 1.4f).roundToInt()
+        fun reach(gap: Int) = (min(gap, limit) - joint).coerceAtLeast(0)
+        fun vertical(gap: Int) = if (fitted) (gap - 1).coerceIn(0, limit + 2) else min(gap, density.roundToInt())
+        blockReach = android.graphics.Rect(reach(left), vertical(top), reach(right), vertical(bottom))
+    }
 
     /**
      * A honeycomb's interlock for this key (#482, see [Honeycomb]): its cap draws staggered and reaching past
@@ -349,6 +379,7 @@ class KeycapDrawable(
         capRect.set(bounds)
         val halo = skinCap?.haloPx ?: 0
         if (halo > 0) capRect.inset(halo, halo)
+        blockReach?.let { capRect.set(bounds.left - it.left, bounds.top - it.top, bounds.right + it.right, bounds.bottom + it.bottom) }
         val lock = interlock
         if (lock != null && skinCap != null && !capRect.isEmpty) {
             Honeycomb.reach(lock, capRect.width().toFloat(), capRect.height().toFloat(), reachPx)
@@ -770,6 +801,10 @@ class KeycapDrawable(
         topFace.set(face)
         toTop.setRectToRect(skinFace, topFace, Matrix.ScaleToFit.FILL)
         face.set(skinFace)
+        // The key's view reports its label on the top it is drawn on: here it is told on the face laid out for it (#598).
+        val sx = skinFace.width() / topFace.width()
+        skinCap?.scaleLabel(sx, skinFace.height() / topFace.height())
+        decor?.labelHalf = legendHalfWidth * sx
         canvas.save()
         canvas.concat(toTop)
         drawCapPicture(canvas, p, plainLip, legendsOn = topFace)
@@ -1102,7 +1137,9 @@ class KeycapDrawable(
         try {
             val out = RectF()
             restingFace(out, keepToCurve = false)
-            val top = d.barTop(out.height()) ?: return null
+            // A mechanical key's bar is laid out on the flat key's face and scaled onto the top with it (#623).
+            val laid = if (mechanical && skinCap != null) RectF().also(::flatFaceAtRest).height() else out.height()
+            val top = (d.barTop(laid) ?: return null) * out.height() / laid
             return (out.top + top - out.centerY()) to out.height() / 2f
         } finally {
             b.set(saved)

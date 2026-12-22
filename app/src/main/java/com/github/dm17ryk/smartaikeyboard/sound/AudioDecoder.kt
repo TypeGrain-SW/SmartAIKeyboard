@@ -46,6 +46,8 @@ object MediaDecoder : AudioDecoder {
             null
         } catch (e: IllegalArgumentException) { // a file the phone has no decoder for
             null
+        } catch (e: SecurityException) { // the file's app took back the access the picker gave
+            null
         } finally {
             try {
                 codec?.stop()
@@ -58,11 +60,9 @@ object MediaDecoder : AudioDecoder {
     }
 
     private fun run(extractor: MediaExtractor, codec: MediaCodec, input: MediaFormat, maxSeconds: Int): Pcm? {
-        var rate = input.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         var float = false
-        var out = FloatArray(rate * 4)
-        var size = 0
+        val sink = MonoSink(maxSeconds).apply { inputRate(input.getInteger(MediaFormat.KEY_SAMPLE_RATE)) }
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         while (true) {
@@ -84,7 +84,7 @@ object MediaDecoder : AudioDecoder {
             when {
                 o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val f = codec.outputFormat
-                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    sink.inputRate(f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
                     channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     float = f.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                         f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
@@ -93,22 +93,71 @@ object MediaDecoder : AudioDecoder {
                     val buffer = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
                     buffer.position(info.offset)
                     buffer.limit(info.offset + info.size)
-                    val max = rate * maxSeconds
                     val chs = channels.coerceAtLeast(1)
                     val frames = info.size / ((if (float) 4 else 2) * chs)
-                    val take = minOf(frames, max - size).coerceAtLeast(0)
-                    if (out.size < size + take) out = out.copyOf(maxOf(out.size * 2, size + take))
-                    for (f in 0 until take) {
+                    for (f in 0 until frames) {
+                        if (sink.full) break
                         var sum = 0f
                         for (ch in 0 until chs) sum += if (float) buffer.getFloat() else buffer.getShort() / 32768f
-                        out[size++] = sum / chs
+                        sink.add(sum / chs)
                     }
                     codec.releaseOutputBuffer(o, false)
                     val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                    if (end || size >= max) break
+                    if (end || sink.full) break
                 }
             }
         }
-        return if (size == 0 || rate <= 0) null else Pcm(out.copyOf(size), rate)
+        return sink.pcm()
+    }
+}
+
+/**
+ * Gathers a decoded sound's mono samples (#542) at no more than [MAX_RATE]: a file at a higher rate is taken down
+ * by a whole factor (192 kHz to 48 kHz, 88.2 kHz to 44.1 kHz), each sample the mean of the ones it stands for. So
+ * the first [maxSeconds] take at most [MAX_RATE] x [maxSeconds] samples, whatever the file's rate, and the arrays
+ * the cleaning makes from them are as bounded: a long file at a high rate no longer runs a small heap out.
+ */
+internal class MonoSink(private val maxSeconds: Int) {
+    /** The rate of the gathered samples; 0 before any input rate. */
+    var rate = 0
+        private set
+    private var factor = 1
+    private var out = FloatArray(0)
+    private var size = 0
+    private var acc = 0f
+    private var count = 0
+
+    /** Whether [maxSeconds] are gathered: later samples are left out. */
+    val full: Boolean get() = rate > 0 && size >= rate * maxSeconds
+
+    /** The decoder's sample rate, at the start or when it reports a new one. */
+    fun inputRate(inRate: Int) {
+        if (inRate <= 0) return
+        val f = (inRate + MAX_RATE - 1) / MAX_RATE
+        if (f == factor && inRate / f == rate) return
+        factor = f
+        rate = inRate / f
+        acc = 0f
+        count = 0
+    }
+
+    /** One mono sample at the input rate. */
+    fun add(sample: Float) {
+        if (rate <= 0 || full) return
+        acc += sample
+        if (++count < factor) return
+        val max = rate * maxSeconds
+        if (out.size <= size) out = out.copyOf(minOf(max, maxOf(out.size * 2, rate)))
+        out[size++] = acc / factor
+        acc = 0f
+        count = 0
+    }
+
+    /** The samples gathered, or null when there are none. */
+    fun pcm(): Pcm? = if (size == 0 || rate <= 0) null else Pcm(out.copyOf(size), rate)
+
+    companion object {
+        /** The highest rate a sound is kept at: what a key sound plays at, and more than any ear needs from one. */
+        const val MAX_RATE = 48_000
     }
 }

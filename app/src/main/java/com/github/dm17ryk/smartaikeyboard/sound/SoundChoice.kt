@@ -107,6 +107,15 @@ object SoundChoice {
         "blue_carbon" to SoundProfile.STEEL,
         "red_supercar" to SoundProfile.CLICKY,
         "grand_tourer" to SoundProfile.THOCK,
+        // Stone and metal (#516): brick and stone knock; forged steel rings bright, the warm metals ring gold.
+        "red_brick" to SoundProfile.STONE,
+        "jerusalem_stone" to SoundProfile.STONE,
+        "megalith" to SoundProfile.STONE,
+        "forged_steel" to SoundProfile.STEEL,
+        "forged_copper" to SoundProfile.GOLD,
+        "verdigris" to SoundProfile.GOLD,
+        "bronze" to SoundProfile.GOLD,
+        "brass" to SoundProfile.GOLD,
     )
 
     /** The skins of [SKIN_PACKS] that are still to come (#528): listed so they bring their pack the day they ship. */

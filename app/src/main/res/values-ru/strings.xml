@@ -247,6 +247,8 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Ряд цифр</string>
     <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
+    <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
+    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
     <!-- Lens mode for low vision (#401) -->
     <string name="lens_heading">Лупа для слабого зрения</string>
     <string name="lens_note">Режим лупы включается и выключается инструментом «Лупа» (кнопка-сетка на панели; его можно закрепить). В режиме лупы коснитесь клавиш и ведите пальцем: лупа над пальцем покажет клавиши вдвое крупнее, клавиша под пальцем обведена. Отпустите палец, чтобы напечатать её. Удерживайте клавишу, чтобы открыть её дополнительные символы, затем проведите к нужному и отпустите; отпустите в стороне от них, чтобы отменить. Свайпы и другие жесты в режиме лупы выключены.</string>
@@ -666,6 +668,63 @@
     <string name="sound_quiet_volume" formatted="false">Громкость на 0%.</string>
     <string name="sound_quiet_silent">Телефон в беззвучном режиме или в режиме вибрации, поэтому клавиши молчат.</string>
     <string name="sound_quiet_phone_click">Щелчок телефона не слышен в беззвучном режиме и в режиме вибрации.</string>
+    <string name="my_sounds_title">Мои звуки</string>
+    <string name="my_sounds_desc">Запишите или выберите свои звуки клавиш, затем переименуйте, измените или удалите их</string>
+    <string name="my_sounds_card_desc">Ваши собственные звуки.</string>
+    <string name="my_sounds_default_name">Мои звуки</string>
+    <string name="my_sounds_yours">Ваши звуки</string>
+    <plurals name="my_sounds_count">
+        <item quantity="one">%d звук</item>
+        <item quantity="few">%d звука</item>
+        <item quantity="many">%d звуков</item>
+        <item quantity="other">%d звука</item>
+    </plurals>
+    <string name="my_sounds_in_use">Выбраны</string>
+    <string name="my_sounds_use">Выбрать</string>
+    <string name="my_sounds_rename">Название</string>
+    <string name="my_sounds_edit">Изменить</string>
+    <string name="my_sounds_delete">Удалить</string>
+    <string name="my_sounds_delete_confirm">Удалить «%1$s»? Его звуки будут удалены с телефона.</string>
+    <string name="my_sounds_name">Название</string>
+    <string name="my_sounds_make">Новые звуки</string>
+    <string name="my_sounds_how">Запишите для букв от 4 до 10 коротких звуков с паузами между ними, затем по одному звуку для пробела, ввода и удаления. Запись очищается, режется по паузам, и звуки раздаются в этом порядке. Или выберите звуковой файл (m4a, mp3, ogg, wav).</string>
+    <string name="my_sounds_length">Длина каждого звука</string>
+    <string name="my_sounds_length_short">0,3 с</string>
+    <string name="my_sounds_length_medium">0,6 с</string>
+    <string name="my_sounds_length_long">1 с</string>
+    <string name="my_sounds_length_whole">Целиком</string>
+    <string name="my_sounds_record">Записать</string>
+    <string name="my_sounds_stop">Стоп</string>
+    <string name="my_sounds_pick_file">Выбрать файл</string>
+    <string name="my_sounds_recording">Идёт запись: %1$d с из %2$d. Нажмите «Стоп», когда закончите.</string>
+    <string name="my_sounds_working">Звуки очищаются и нарезаются…</string>
+    <string name="my_sounds_privacy">Микрофон работает только здесь, пока вы записываете, и никогда — в клавиатуре. Сохраняются только нарезанные звуки: сама запись не сохраняется, а ваши звуки не попадают в резервные копии.</string>
+    <string name="my_sounds_no_mic">Доступ к микрофону не разрешён, поэтому ничего не записано. Можно выбрать звуковой файл.</string>
+    <string name="my_sounds_mic_failed">Не удалось включить микрофон.</string>
+    <string name="my_sounds_file_failed">Этот файл не удалось прочитать. Попробуйте файл m4a, mp3, ogg или wav.</string>
+    <string name="my_sounds_new">Новые звуки</string>
+    <plurals name="my_sounds_found">
+        <item quantity="one">Найден %d звук. Выберите, на каких клавишах он звучит.</item>
+        <item quantity="few">Найдено %d звука. Выберите клавиши для каждого.</item>
+        <item quantity="many">Найдено %d звуков. Выберите клавиши для каждого.</item>
+        <item quantity="other">Найдено %d звука. Выберите клавиши для каждого.</item>
+    </plurals>
+    <string name="my_sounds_no_pause">Пауз не найдено, поэтому звуки не удалось разделить. Запишите снова с короткой тишиной между звуками или нарежьте запись поровну.</string>
+    <string name="my_sounds_even_cut">Нарезать поровну</string>
+    <string name="my_sounds_waveform">Запись с отмеченными звуками</string>
+    <string name="my_sounds_piece">Звук %1$d · %2$s с</string>
+    <string name="my_sounds_play">Слушать</string>
+    <string name="my_sounds_remove">Убрать</string>
+    <string name="my_sounds_group_letters">Буквы</string>
+    <string name="my_sounds_group_space">Пробел</string>
+    <string name="my_sounds_group_enter">Ввод</string>
+    <string name="my_sounds_group_delete">Удаление</string>
+    <string name="my_sounds_turns">Буквы играют свои звуки по очереди, каждый чуть выше или ниже. Shift, 123 и другие служебные клавиши играют звуки букв чуть ниже. Пробел, ввод и удаление без своего звука играют звук буквы.</string>
+    <string name="my_sounds_save">Сохранить</string>
+    <string name="my_sounds_discard">Отменить</string>
+    <string name="my_sounds_need_letter">Отнесите хотя бы один звук к буквам.</string>
+    <string name="my_sounds_saved">Сохранено: теперь клавиши звучат как «%1$s».</string>
+    <string name="my_sounds_save_failed">Не удалось сохранить звуки.</string>
 
     <!-- Карточки совета и новости на главной странице настроек (#181) -->
     <string name="home_tip_heading">А вы знали?</string>
@@ -683,8 +742,6 @@
     <string name="news_sounds_text">Камень, золото и сталь, игральные карты, маджонг, 8-битные звуки, записанная механическая клавиатура и голос, который называет каждую букву.</string>
     <string name="news_sounds_action">Послушать</string>
     <!-- Only in the phone build -->
-    <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
-    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
     <string name="neural_predictions">Нейросетевые подсказки (бета)</string>
     <string name="neural_predictions_note">Небольшая языковая модель на телефоне подсказывает следующее слово после пробела и упорядочивает подсказки по всему набранному предложению. В конце предложения она может предложить исправить одно из прежних слов: нажмите на предложение, чтобы принять его. Она учится на ваших словах, только когда обучение включено, и ничего не покидает телефон.</string>
     <string name="skin_glow_red">Сияние, красный</string>
@@ -743,61 +800,4 @@
     <string name="sticker_save_failed">Не удалось сохранить стикер.</string>
     <string name="sticker_nothing_kept">Ничего не осталось. Отмените или начните сначала.</string>
     <string name="sticker_unreadable">Не удалось прочитать эту картинку.</string>
-    <string name="my_sounds_title">Мои звуки</string>
-    <string name="my_sounds_desc">Запишите или выберите свои звуки клавиш, затем переименуйте, измените или удалите их</string>
-    <string name="my_sounds_card_desc">Ваши собственные звуки.</string>
-    <string name="my_sounds_default_name">Мои звуки</string>
-    <string name="my_sounds_yours">Ваши звуки</string>
-    <plurals name="my_sounds_count">
-        <item quantity="one">%d звук</item>
-        <item quantity="few">%d звука</item>
-        <item quantity="many">%d звуков</item>
-        <item quantity="other">%d звука</item>
-    </plurals>
-    <string name="my_sounds_in_use">Выбраны</string>
-    <string name="my_sounds_use">Выбрать</string>
-    <string name="my_sounds_rename">Название</string>
-    <string name="my_sounds_edit">Изменить</string>
-    <string name="my_sounds_delete">Удалить</string>
-    <string name="my_sounds_delete_confirm">Удалить «%1$s»? Его звуки будут удалены с телефона.</string>
-    <string name="my_sounds_name">Название</string>
-    <string name="my_sounds_make">Новые звуки</string>
-    <string name="my_sounds_how">Запишите для букв от 4 до 10 коротких звуков с паузами между ними, затем по одному звуку для пробела, ввода и удаления. Запись очищается, режется по паузам, и звуки раздаются в этом порядке. Или выберите звуковой файл (m4a, mp3, ogg, wav).</string>
-    <string name="my_sounds_length">Длина каждого звука</string>
-    <string name="my_sounds_length_short">0,3 с</string>
-    <string name="my_sounds_length_medium">0,6 с</string>
-    <string name="my_sounds_length_long">1 с</string>
-    <string name="my_sounds_length_whole">Целиком</string>
-    <string name="my_sounds_record">Записать</string>
-    <string name="my_sounds_stop">Стоп</string>
-    <string name="my_sounds_pick_file">Выбрать файл</string>
-    <string name="my_sounds_recording">Идёт запись: %1$d с из %2$d. Нажмите «Стоп», когда закончите.</string>
-    <string name="my_sounds_working">Звуки очищаются и нарезаются…</string>
-    <string name="my_sounds_privacy">Микрофон работает только здесь, пока вы записываете, и никогда — в клавиатуре. Сохраняются только нарезанные звуки: сама запись не сохраняется, а ваши звуки не попадают в резервные копии.</string>
-    <string name="my_sounds_no_mic">Доступ к микрофону не разрешён, поэтому ничего не записано. Можно выбрать звуковой файл.</string>
-    <string name="my_sounds_mic_failed">Не удалось включить микрофон.</string>
-    <string name="my_sounds_file_failed">Этот файл не удалось прочитать. Попробуйте файл m4a, mp3, ogg или wav.</string>
-    <string name="my_sounds_new">Новые звуки</string>
-    <plurals name="my_sounds_found">
-        <item quantity="one">Найден %d звук. Выберите, на каких клавишах он звучит.</item>
-        <item quantity="few">Найдено %d звука. Выберите клавиши для каждого.</item>
-        <item quantity="many">Найдено %d звуков. Выберите клавиши для каждого.</item>
-        <item quantity="other">Найдено %d звука. Выберите клавиши для каждого.</item>
-    </plurals>
-    <string name="my_sounds_no_pause">Пауз не найдено, поэтому звуки не удалось разделить. Запишите снова с короткой тишиной между звуками или нарежьте запись поровну.</string>
-    <string name="my_sounds_even_cut">Нарезать поровну</string>
-    <string name="my_sounds_waveform">Запись с отмеченными звуками</string>
-    <string name="my_sounds_piece">Звук %1$d · %2$s с</string>
-    <string name="my_sounds_play">Слушать</string>
-    <string name="my_sounds_remove">Убрать</string>
-    <string name="my_sounds_group_letters">Буквы</string>
-    <string name="my_sounds_group_space">Пробел</string>
-    <string name="my_sounds_group_enter">Ввод</string>
-    <string name="my_sounds_group_delete">Удаление</string>
-    <string name="my_sounds_turns">Буквы играют свои звуки по очереди, каждый чуть выше или ниже. Shift, 123 и другие служебные клавиши играют звуки букв чуть ниже. Пробел, ввод и удаление без своего звука играют звук буквы.</string>
-    <string name="my_sounds_save">Сохранить</string>
-    <string name="my_sounds_discard">Отменить</string>
-    <string name="my_sounds_need_letter">Отнесите хотя бы один звук к буквам.</string>
-    <string name="my_sounds_saved">Сохранено: теперь клавиши звучат как «%1$s».</string>
-    <string name="my_sounds_save_failed">Не удалось сохранить звуки.</string>
 </resources>
