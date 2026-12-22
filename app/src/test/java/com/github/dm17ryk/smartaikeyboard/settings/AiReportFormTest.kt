@@ -1,9 +1,11 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.IntentFilter
 import android.view.View
 import android.widget.CompoundButton
 import android.widget.EditText
@@ -172,6 +174,24 @@ class AiReportFormTest {
         assertFalse("scurvy" in url || "Pirate" in url)
         assertNull(FeedbackDraft.report)
         assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `without the relay the form opens in the browser, not in the GitHub app, which would drop it`() {
+        CrashRelay.urlForTests = ""
+        val packages = shadowOf(app.packageManager)
+        listOf("com.example.browser" to null, "com.github.android" to "github.com").forEach { (name, host) ->
+            val activity = ComponentName(name, "$name.Main")
+            packages.addActivityIfNotPresent(activity)
+            packages.addIntentFilterForActivity(activity, IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addDataScheme("https")
+                host?.let { addDataAuthority(it, null) }
+            })
+        }
+        AiReportOpener.open(app, result)
+        assertEquals("com.example.browser", shadowOf(app as Application).nextStartedActivity.`package`)
     }
 
     // ---- helpers

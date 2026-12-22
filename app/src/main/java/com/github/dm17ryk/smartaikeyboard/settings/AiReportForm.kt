@@ -1,9 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.text.InputType
 import android.util.TypedValue
 import android.view.View
@@ -30,7 +28,11 @@ internal object AiReportOpener {
      * bug does, with the build and the phone only: nothing of [result] is in the link.
      */
     fun open(context: Context, result: AiResult) {
-        if (!FeedbackRelay.available && openGithub(context)) return
+        if (!FeedbackRelay.available) {
+            val form = GithubLinks.forKind(FeedbackKind.BUG, CrashCatcher.version(context), CrashCatcher.device())
+            // With no browser the feedback page says so, and offers the link to copy.
+            if (context.openFormInNewTask(form)) return
+        }
         FeedbackDraft.startReport(result)
         context.startActivity(
             Intent(context, SettingsActivity::class.java)
@@ -38,17 +40,6 @@ internal object AiReportOpener {
                 .putExtra(SettingsActivity.EXTRA_BACK_TO_APP, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
-    }
-
-    /** False when no app opens links: the feedback page then says so, and offers the link to copy. */
-    private fun openGithub(context: Context): Boolean = try {
-        val url = GithubLinks.forKind(FeedbackKind.BUG, CrashCatcher.version(context), CrashCatcher.device())
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        true
-    } catch (e: ActivityNotFoundException) {
-        false
     }
 }
 

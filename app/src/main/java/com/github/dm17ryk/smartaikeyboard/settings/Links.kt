@@ -76,7 +76,7 @@ private fun Context.customTabsPackage(): String? = try {
 }
 
 /** Starts [intent]; false when no app takes it. */
-private fun Activity.startOrFalse(intent: Intent): Boolean = try {
+private fun Context.startOrFalse(intent: Intent): Boolean = try {
     startActivity(intent)
     true
 } catch (e: ActivityNotFoundException) {
@@ -121,4 +121,14 @@ internal fun Context.copyText(label: String, text: String, note: String? = null)
         note != null -> Toast.makeText(this, note, Toast.LENGTH_LONG).show()
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> Toast.makeText(this, R.string.links_copied, Toast.LENGTH_SHORT).show()
     }
+}
+
+/**
+ * [openForm] from the keyboard, which is no Activity (#676): the default browser by its package, else a
+ * browser with Custom Tabs, and only then any app that opens links, so that the GitHub app does not take the
+ * link and drop the form. False when nothing opens it.
+ */
+internal fun Context.openFormInNewTask(url: String): Boolean {
+    val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return listOfNotNull(browserPackage(), customTabsPackage()).any { startOrFalse(Intent(view).setPackage(it)) } || startOrFalse(view)
 }
