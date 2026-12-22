@@ -94,6 +94,10 @@ enum class FrameStyle {
      * each trough: a calligrapher's border (#484).
      */
     BEADED,
+    /** A straight line along the top edge only: a metal rail between the suggestions and the keys (#522). */
+    TOP_RAIL,
+    /** A straight line round the deck with square corners: a metal frame (#522). */
+    SQUARE,
 }
 
 /**
