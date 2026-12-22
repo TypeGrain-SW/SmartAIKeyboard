@@ -66,11 +66,11 @@ class ToolbarButtonsPageTest {
                 val row = shown.getValue(tool)
                 assertEquals(tool.title(activity), row.contentDescription)
                 assertEquals("On the bar, ${i + 1} of ${onBar.size}", ViewCompat.getStateDescription(row))
-                assertTrue("${tool.name} reads as a switch that is on", node(row).isChecked)
+                assertTrue("${tool.name} reads as a switch that is on", node(row).checked == AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE)
             }
             Tools.unpinned(onBar).forEach { tool ->
                 assertEquals("Not on the bar", ViewCompat.getStateDescription(shown.getValue(tool)))
-                assertFalse(node(shown.getValue(tool)).isChecked)
+                assertEquals(AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE, node(shown.getValue(tool)).checked)
             }
             assertTrue(texts(activity).contains("ON THE BAR: 5 OF ${Tools.MAX_PINNED}"))
         }
