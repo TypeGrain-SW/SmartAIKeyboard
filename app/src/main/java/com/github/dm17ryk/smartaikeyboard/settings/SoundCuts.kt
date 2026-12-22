@@ -15,7 +15,7 @@ import kotlin.math.abs
  * [MySounds], so turning the phone keeps it. Either a sound is picked ([picked]), or a stretch without one ([range]),
  * which can be added as a sound, or neither, when no sound more fits.
  */
-internal class SoundCuts(first: SoundDraft) {
+internal class SoundCuts(private val first: SoundDraft) {
     /** Equal when its sounds are: what is only looked at is no step. */
     private class Step(val draft: SoundDraft, val picked: Int, val range: Cut?) {
         override fun equals(other: Any?): Boolean = other is Step && draft.sameAs(other.draft)
@@ -45,8 +45,8 @@ internal class SoundCuts(first: SoundDraft) {
 
     val canUndo: Boolean get() = history.canUndo
     val canRedo: Boolean get() = history.canRedo
-    /** Something was changed by hand: cutting again would lose it. */
-    val edited: Boolean get() = history.canUndo
+    /** Something was changed by hand: cutting again would lose it. Not whether it can be undone: only so many steps are kept. */
+    val edited: Boolean get() = !draft.sameAs(first)
 
     init {
         marker = first.cuts.firstOrNull()?.start ?: 0
