@@ -719,6 +719,8 @@
     <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
     <string name="clip_picture_copy">Copy picture</string>
     <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
+    <!-- #698: a language's dictionary could not be read (its file in the app is damaged); typing goes on without corrections. %1$s: the language's name -->
+    <string name="corrections_unavailable">%1$s: no corrections or suggestions. The dictionary could not be read. Updating or reinstalling Typegrain fixes it.</string>
 
     <!-- Key sounds (#20) on Sound & vibration: Follow the skin or any pack (#529). values-ru and values-iw have them too -->
     <string name="sound_heading">Sound</string>
@@ -869,4 +871,35 @@
     <string name="news_sounds_title">16 new key sounds</string>
     <string name="news_sounds_text">Stone, gold and steel, playing cards, mahjong tiles, 8-bit blips, a recorded mechanical keyboard and a voice that says each letter.</string>
     <string name="news_sounds_action">Listen</string>
+    <!-- Choosing the part of a file or recording the user's own key sounds are cut from (#702) -->
+    <string name="part_title">Choose the part</string>
+    <string name="part_desc">Which part of a file or a recording your sounds are cut from</string>
+    <string name="part_choose">Choose the part</string>
+    <string name="part_here">Move the part here</string>
+    <string name="part_start">Start</string>
+    <string name="part_end">End</string>
+    <string name="part_keep">Keep this part</string>
+    <string name="part_cut_out">Cut this part out</string>
+    <string name="part_keep_note">Keep: only what is between the edges is used. Cut out: it is removed, and the rest is used. Tap a removed place to put it back.</string>
+    <string name="part_cut_label">removed</string>
+    <string name="part_taken">Used: %1$s s of %2$d s at most</string>
+    <string name="part_too_long">Used: %1$s s. Shorten it to %2$d s to cut it.</string>
+    <string name="part_auto">Cut automatically</string>
+    <string name="part_reading">still being read</string>
+    <string name="part_broken">readable only up to %1$s</string>
+    <string name="part_unreadable">can no longer be read</string>
+    <string name="part_busy">can\'t play now: the phone\'s sound is in use</string>
+    <string name="part_nothing">Everything between the edges is removed: nothing is left to use.</string>
+    <string name="part_play">Play</string>
+    <string name="part_pause">Pause</string>
+    <string name="part_to_start">To the start of the part</string>
+    <string name="part_to_end">To the end of the part</string>
+    <string name="part_zoom_in">Zoom in</string>
+    <string name="part_zoom_out">Zoom out</string>
+    <string name="part_undo">Undo</string>
+    <string name="part_redo">Redo</string>
+    <string name="part_earlier">%1$s: a tenth of a second earlier</string>
+    <string name="part_later">%1$s: a tenth of a second later</string>
+    <string name="part_wave_desc">The sound. The part is from %1$s to %2$s. Places removed: %3$d</string>
+    <string name="part_put_back">Put back %1$s to %2$s</string>
 </resources>

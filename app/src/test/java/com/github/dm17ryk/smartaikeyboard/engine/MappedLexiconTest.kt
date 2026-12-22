@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import org.junit.Assert.assertArrayEquals
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -304,6 +306,159 @@ class MappedLexiconTest {
             assertTrue("$reason: $reasons", reasons.single().contains(reason))
             val expected = if (why.isEmpty()) listOf("the", "alot", "cat") else listOf("the", "cat")
             assertEquals(reason, expected, read.words())
+        }
+    }
+
+    /**
+     * The APK carries no text of its word lists (#698): a file that cannot be mapped is read into the
+     * heap from the APK's stream, the same words; an APK file that is damaged too leaves the language
+     * without words (its corrector is not built and the keyboard says so).
+     */
+    @Test
+    fun `without a copy to map the APK's file is read into the heap, and a damaged one gives no words`() {
+        val misspellings = Misspellings(mapOf("alot" to "a lot"))
+        val text = "the\t100\nalot\t50\ncat\t10\n"
+        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
+        val dir = Files.createTempDirectory("apk").toFile()
+        try {
+            File(dir, "dict").mkdirs()
+            val lex = File(dir, "dict/xx.lex")
+            // As in the APK: the compiled file only, no dict/xx.txt; its copy cannot be made (a full disk).
+            val source = AssetSource(
+                "xx", list = { folder -> File(dir, folder).list() }, openAsset = { path -> File(dir, path).inputStream() },
+                rules = LanguageRules.builtIn("en"), mapAsset = { throw IOException("no room for a copy") },
+            )
+            val unmapped = ArrayList<String>()
+            val unread = ArrayList<String>()
+            fun load() = Languages.lexicon(source, misspellings, fallBack = { r, _ -> unmapped += r }, readFailed = { r, _ -> unread += r })
+
+            lex.writeBytes(compiled)
+            val read = load()!!
+            assertTrue(read.isMapped)
+            assertTrue("read into the heap", read.inHeap)
+            assertEquals(listOf("the", "cat"), read.words())
+            assertTrue(unmapped.single(), unmapped.single().contains("no room for a copy"))
+            assertEquals(listOf<String>(), unread)
+            // A mapped file, a direct buffer, is not in the heap (a direct buffer stands in for it here:
+            // Windows does not let a test write a file again while it is mapped).
+            val direct = ByteBuffer.allocateDirect(compiled.size).order(ByteOrder.LITTLE_ENDIAN).put(compiled).also { it.flip() }
+            assertFalse(LexiconFile.open(direct, misspellings.words).inHeap)
+
+            for ((what, bytes) in listOf(
+                "damaged" to compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
+                "cut off" to compiled.copyOf(compiled.size - 8),
+                "grown" to compiled + byteArrayOf(0),
+                "no header" to compiled.copyOf(10),
+            )) {
+                lex.writeBytes(bytes)
+                unread.clear()
+                assertNull(what, load())
+                assertTrue("$what: $unread", unread.single().contains("into memory"))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a file read into the heap takes an array of its own size and opens as the mapped one`() {
+        val bytes = smallFile()
+        val buffer = LexiconFile.read(bytes.inputStream().buffered(7)) // a stream that gives a few bytes at a time
+        assertFalse(buffer.isDirect)
+        assertEquals(bytes.size, buffer.capacity())
+        assertEquals(LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE).words(), LexiconFile.open(buffer, EXCLUDE).words())
+        val huge = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, -1) } // 4 GB
+        assertTrue(failure("4 GB") { LexiconFile.read(huge.inputStream()) }.contains("a file of"))
+        // The asset's own length, where it is known, caps the size the header gives: a length that
+        // is off by more refuses no good file (the end of the stream and the CRC check the rest).
+        assertEquals(bytes.size, LexiconFile.read(bytes.inputStream(), bytes.size.toLong()).capacity())
+        assertEquals(bytes.size, LexiconFile.read(bytes.inputStream(), bytes.size + 1000L).capacity())
+        val less = failure("a shorter asset") { LexiconFile.read(bytes.inputStream(), bytes.size - 1L) }
+        assertTrue(less, less.contains("gives a file of ${bytes.size} bytes in a file of ${bytes.size - 1} bytes"))
+    }
+
+    /**
+     * A damaged header asks for no array (#698 review): it is checked before anything is allocated,
+     * and the length it gives must be the asset's. A header of 900 MB would otherwise take 900 MB of
+     * heap before the read found the file too short.
+     */
+    @Test
+    fun `a damaged header is refused before an array of its size is made`() {
+        val bytes = smallFile()
+        fun spoiled(at: Int, value: Int) = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(at, value) }
+        val big = 900 shl 20
+        for ((what, file) in listOf(
+            "magic" to spoiled(0, 0x12345678),
+            "version" to spoiled(4, 99),
+            "header size" to spoiled(8, 7),
+        )) {
+            // The same header with the size of a big file: refused for what it is, not for the size.
+            val bad = file.also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, big) }
+            val message = failure(what) { LexiconFile.read(bad.inputStream()) }
+            assertFalse("$what: $message", message.contains("a file of"))
+        }
+        // A whole header that gives 900 MB, under the cap: the asset's own length refuses it at once.
+        val tooBig = spoiled(12, big)
+        val message = failure("900 MB") { LexiconFile.read(tooBig.inputStream(), bytes.size.toLong()) }
+        assertTrue(message, message.contains("gives a file of $big bytes in a file of ${bytes.size} bytes"))
+        assertTrue(failure("no header") { LexiconFile.read(bytes.copyOf(10).inputStream()) }.contains("too short for its header"))
+    }
+
+    /**
+     * A damaged file in the APK is read once for the life of the process (#698 review): the app keeps
+     * the set, and the next load of the language does not open it again. Only a format error is
+     * damage: running out of memory, another IOException or a RuntimeException goes to the caller
+     * and leaves nothing remembered, so a later load reads the file again.
+     */
+    @Test
+    fun `a damaged APK file is not read again, and other errors are not taken for damage`() {
+        val misspellings = Misspellings(mapOf("alot" to "a lot"))
+        val compiled = LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\n".reader().buffered(), misspellings.words), misspellings.words)
+        val damaged = compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        var bytes = damaged
+        val opened = ArrayList<String>()
+        val source = AssetSource(
+            "xx", list = { folder -> if (folder == "dict") arrayOf("xx.lex") else null },
+            openAsset = { path -> opened += path; bytes.inputStream() },
+            rules = LanguageRules.builtIn("en"), assetLength = { it.available().toLong() },
+        )
+        val remembered = HashSet<String>()
+        val unread = ArrayList<Pair<String, Exception?>>()
+        fun load() = Languages.lexicon(source, misspellings, readFailed = { r, e -> unread += r to e }, damaged = remembered) { _, _ -> }
+
+        assertNull(load())
+        assertEquals(setOf("xx"), remembered)
+        assertTrue(unread.toString(), unread.single().first.contains("into memory") && unread.single().second != null)
+        unread.clear()
+        opened.clear()
+        bytes = compiled // the APK does not change while the app runs: the set is not cleared here
+        assertNull(load())
+        assertEquals("not opened again", listOf<String>(), opened)
+        assertTrue(unread.toString(), unread.single().first.contains("found damaged before") && unread.single().second == null)
+
+        // Errors that are no damage of the file: thrown on to the caller (which tries again later),
+        // never remembered. With a text to read instead, that text gives the words.
+        for (thrown in listOf(OutOfMemoryError("test"), IOException("a stream error"), IllegalStateException("a reader that broke"))) {
+            for (withText in listOf(false, true)) {
+                val failing = object : LanguageSource {
+                    override val id = "yy"
+                    override val rules = LanguageRules.builtIn("en")
+                    override fun open(entry: LanguageEntry): BufferedReader? =
+                        if (withText && entry == LanguageEntry.WORDS) "the\t100\ncat\t10\n".reader().buffered() else null
+                    override fun readLexicon(): ByteBuffer = throw thrown
+                }
+                val what = "$thrown, text $withText"
+                try {
+                    val read = Languages.lexicon(failing, misspellings, damaged = remembered) { _, _ -> }
+                    assertTrue(what, withText && thrown !is Error)
+                    assertEquals(what, listOf("the", "cat"), read!!.words())
+                } catch (e: Throwable) {
+                    if (e is AssertionError) throw e
+                    assertTrue("$what: $e", !withText || thrown is Error)
+                    assertSame(what, thrown, e)
+                }
+                assertEquals(what, setOf("xx"), remembered)
+            }
         }
     }
 

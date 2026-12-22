@@ -614,6 +614,7 @@
     <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
     <string name="clip_picture_copy">Скопировать изображение</string>
     <string name="clip_picture_copy_failed">Не удалось скопировать изображение</string>
+    <string name="corrections_unavailable">%1$s: без исправлений и подсказок. Не удалось прочитать словарь. Обновите или переустановите Typegrain.</string>
 
     <!-- Звуки клавиш (#20) на странице Sound & vibration: как у скина или любой набор (#529) -->
     <string name="sound_heading">Звук</string>
@@ -767,4 +768,35 @@
     <string name="news_sounds_title">16 новых звуков клавиш</string>
     <string name="news_sounds_text">Камень, золото и сталь, игральные карты, маджонг, 8-битные звуки, записанная механическая клавиатура и голос, который называет каждую букву.</string>
     <string name="news_sounds_action">Послушать</string>
+    <!-- Choosing the part of a file or recording the user's own key sounds are cut from (#702) -->
+    <string name="part_title">Выбор части</string>
+    <string name="part_desc">Из какой части файла или записи нарезаются ваши звуки</string>
+    <string name="part_choose">Выбрать часть</string>
+    <string name="part_here">Перенести часть сюда</string>
+    <string name="part_start">Начало</string>
+    <string name="part_end">Конец</string>
+    <string name="part_keep">Оставить часть</string>
+    <string name="part_cut_out">Вырезать часть</string>
+    <string name="part_keep_note">Оставить: взять только то, что между краями. Вырезать: убрать это, а остальное взять. Коснитесь вырезанного места, чтобы вернуть его.</string>
+    <string name="part_cut_label">вырезано</string>
+    <string name="part_taken">Возьмём %1$s с, самое большее %2$d с</string>
+    <string name="part_too_long">Выбрано %1$s с. Чтобы нарезать, сократите до %2$d с.</string>
+    <string name="part_auto">Нарезать автоматически</string>
+    <string name="part_reading">ещё читается</string>
+    <string name="part_broken">читается только до %1$s</string>
+    <string name="part_unreadable">больше не читается</string>
+    <string name="part_busy">сейчас не проиграть: звук телефона занят</string>
+    <string name="part_nothing">Всё между краями вырезано: брать нечего.</string>
+    <string name="part_play">Слушать</string>
+    <string name="part_pause">Пауза</string>
+    <string name="part_to_start">К началу части</string>
+    <string name="part_to_end">К концу части</string>
+    <string name="part_zoom_in">Крупнее</string>
+    <string name="part_zoom_out">Мельче</string>
+    <string name="part_undo">Отменить шаг</string>
+    <string name="part_redo">Повторить шаг</string>
+    <string name="part_earlier">%1$s: на десятую секунды раньше</string>
+    <string name="part_later">%1$s: на десятую секунды позже</string>
+    <string name="part_wave_desc">Звук. Часть от %1$s до %2$s. Вырезано мест: %3$d</string>
+    <string name="part_put_back">Вернуть от %1$s до %2$s</string>
 </resources>
