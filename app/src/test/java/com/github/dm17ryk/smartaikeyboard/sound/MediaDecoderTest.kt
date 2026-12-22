@@ -36,4 +36,10 @@ class MediaDecoderTest {
         )
         assertThrows(NoSoundTrackException::class.java) { MediaDecoder.decode(app, silent, 60) }
     }
+
+    @Test
+    fun `a damaged video, opened but with no track at all, cannot be read`() {
+        // As Android opens an mp4 cut off before its index: no error, and no tracks.
+        assertNull(MediaDecoder.decode(app, Uri.parse("content://test/cut_off.mp4"), 60))
+    }
 }

@@ -698,7 +698,7 @@
     <string name="my_sounds_length_whole">Целиком</string>
     <string name="my_sounds_record">Записать</string>
     <string name="my_sounds_stop">Стоп</string>
-    <string name="my_sounds_pick_file">Выбрать звук или видео</string>
+    <string name="my_sounds_pick_file">Звук или видео</string>
     <string name="my_sounds_recording">Идёт запись: %1$d с из %2$d. Нажмите «Стоп», когда закончите.</string>
     <string name="my_sounds_working">Звуки очищаются и нарезаются…</string>
     <string name="my_sounds_privacy">Микрофон работает только здесь, пока вы записываете, и никогда — в клавиатуре. Сохраняются только нарезанные звуки: сама запись не сохраняется, а ваши звуки не попадают в резервные копии. Из видео читается только звук, изображение — никогда.</string>

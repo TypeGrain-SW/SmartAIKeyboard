@@ -37,6 +37,8 @@ object MediaDecoder : AudioDecoder {
         var codec: MediaCodec? = null
         return try {
             extractor.setDataSource(ctx, uri, null)
+            // A damaged file (a video cut off before its index) may open without an error, with nothing in it.
+            if (extractor.trackCount == 0) return null
             val track = soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
                 ?: throw NoSoundTrackException()
             extractor.selectTrack(track)
