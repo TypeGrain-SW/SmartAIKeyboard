@@ -770,6 +770,60 @@
     <string name="sound_quiet_volume" formatted="false">The volume is at 0%.</string>
     <string name="sound_quiet_silent">The phone is on silent or vibrate, so the keys are quiet.</string>
     <string name="sound_quiet_phone_click">The phone click is quiet on silent or vibrate.</string>
+    <!-- Your own key sounds (#542): Sound & vibration > My sounds. -->
+    <string name="my_sounds_title">My sounds</string>
+    <string name="my_sounds_desc">Record or pick your own key sounds, then rename, edit or delete them</string>
+    <string name="my_sounds_card_desc">Your own sounds.</string>
+    <string name="my_sounds_default_name">My sounds</string>
+    <string name="my_sounds_yours">Your sounds</string>
+    <plurals name="my_sounds_count">
+        <item quantity="one">%d sound</item>
+        <item quantity="other">%d sounds</item>
+    </plurals>
+    <string name="my_sounds_in_use">In use</string>
+    <string name="my_sounds_use">Use</string>
+    <string name="my_sounds_rename">Rename</string>
+    <string name="my_sounds_edit">Edit</string>
+    <string name="my_sounds_delete">Delete</string>
+    <string name="my_sounds_delete_confirm">Delete \"%1$s\"? Its sounds are removed from this phone.</string>
+    <string name="my_sounds_name">Name</string>
+    <string name="my_sounds_make">Make new sounds</string>
+    <string name="my_sounds_how">Record 4 to 10 short sounds with a pause between them for the letters, then one sound each for Space, Enter and Delete. The recording is cleaned, cut at the pauses and handed out in that order. Or pick a sound file (m4a, mp3, ogg, wav).</string>
+    <string name="my_sounds_length">Length of each sound</string>
+    <string name="my_sounds_length_short">0.3 s</string>
+    <string name="my_sounds_length_medium">0.6 s</string>
+    <string name="my_sounds_length_long">1 s</string>
+    <string name="my_sounds_length_whole">Whole</string>
+    <string name="my_sounds_record">Record</string>
+    <string name="my_sounds_stop">Stop</string>
+    <string name="my_sounds_pick_file">Pick a sound file</string>
+    <string name="my_sounds_recording">Recording: %1$d s of %2$d. Tap Stop when you are done.</string>
+    <string name="my_sounds_working">Cleaning and cutting the sounds…</string>
+    <string name="my_sounds_privacy">The microphone is used only here, while you record, and never by the keyboard. Only the cut sounds are kept: the recording itself is not saved, and your sounds stay out of backups.</string>
+    <string name="my_sounds_no_mic">The microphone is not allowed, so nothing was recorded. You can pick a sound file instead.</string>
+    <string name="my_sounds_mic_failed">The microphone could not be started.</string>
+    <string name="my_sounds_file_failed">This file could not be read. Try an m4a, mp3, ogg or wav file.</string>
+    <string name="my_sounds_new">New sounds</string>
+    <plurals name="my_sounds_found">
+        <item quantity="one">%d sound found. Choose the keys it plays on.</item>
+        <item quantity="other">%d sounds found. Choose the keys each one plays on.</item>
+    </plurals>
+    <string name="my_sounds_no_pause">No pause was found, so the sounds could not be told apart. Record again with a short silence between the sounds, or cut the recording evenly.</string>
+    <string name="my_sounds_even_cut">Cut evenly</string>
+    <string name="my_sounds_waveform">The recording, with the cut sounds marked</string>
+    <string name="my_sounds_piece">Sound %1$d · %2$s s</string>
+    <string name="my_sounds_play">Play</string>
+    <string name="my_sounds_remove">Remove</string>
+    <string name="my_sounds_group_letters">Letters</string>
+    <string name="my_sounds_group_space">Space</string>
+    <string name="my_sounds_group_enter">Enter</string>
+    <string name="my_sounds_group_delete">Delete</string>
+    <string name="my_sounds_turns">Letters play their sounds in turn, each a little higher or lower. Shift, 123 and the other function keys play the letter sounds a little lower. Space, Enter and Delete without a sound of their own play a letter\'s.</string>
+    <string name="my_sounds_save">Save</string>
+    <string name="my_sounds_discard">Discard</string>
+    <string name="my_sounds_need_letter">Put at least one sound in Letters.</string>
+    <string name="my_sounds_saved">Saved: \"%1$s\" now plays on the keys.</string>
+    <string name="my_sounds_save_failed">The sounds could not be saved.</string>
 
     <!-- The settings home's tip and announcement cards (#181). values-ru and values-iw have them too -->
     <string name="home_tip_heading">Did you know?</string>
