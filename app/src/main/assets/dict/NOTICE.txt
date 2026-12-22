@@ -24,6 +24,14 @@ License link: https://creativecommons.org/licenses/by/2.0/fr/
 Link: https://tatoeba.org/
 Note: Counted from the Tatoeba sentences.
 
+Name: Brand names
+Files: en.txt ru.txt
+By: Wikidata contributors
+License: CC0 1.0
+License link: https://creativecommons.org/publicdomain/zero/1.0/
+Link: https://www.wikidata.org/
+Note: Brand, product and company names the list lacked, added after its "#generated brand names" line by tools/make_proper_nouns.py (#678), with a few from the tool's own hand list. Names only.
+
 Word frequency dictionaries (en.txt, ru.txt, he.txt)
 
 Source: FrequencyWords by Hermit Dave - https://github.com/hermitdave/FrequencyWords
@@ -51,6 +59,15 @@ tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#g
 with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
 The corpus lines are unchanged. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
+
+Brand names (#678): en.txt and ru.txt end with the brand, product and company names the lists lacked
+("Netflix", "Яндекс"), after a "#generated brand names" line, each with count 1, so every one
+ranks as the rarest word. They come from Wikidata (https://www.wikidata.org/, CC0 1.0, public
+domain), from a pinned snapshot in tools/wikidata_names, and from the tool's own hand list of
+brands ("Авито", "Venmo"), and are written by
+tools/make_proper_nouns.py with ../names/<lang>.txt (see ../names/NOTICE.txt). Only the names are
+used. Run it again after tools/dict_paradigms, which rewrites everything after the first
+"#generated" line.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)
 
