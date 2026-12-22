@@ -15,7 +15,7 @@ class Skins516Test {
     fun `all finishes have descriptions and repeatable relief on narrow and wide keys`() {
         assertEquals(8, Skins516.ALL.size)
         for (skin in Skins516.ALL) {
-            assertTrue(skin.id, skin.description != null)
+            assertTrue(skin.id, skin.descriptionRes != null)
             for (role in listOf(KeyRole.LETTER, KeyRole.ENTER, KeyRole.SPACE)) {
                 val m = skin.effects.capsFor(role).filterIsInstance<CapEffect.Material>().single()
                 assertEquals(role == KeyRole.ENTER, m.enter)

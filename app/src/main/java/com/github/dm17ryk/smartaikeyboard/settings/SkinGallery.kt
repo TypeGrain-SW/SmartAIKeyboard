@@ -168,7 +168,7 @@ internal class SkinGallery(private val host: SettingsHost) {
                 setPaddingRelative(ctx.dp(4), ctx.dp(6), 0, ctx.dp(2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            val description = skin.description?.let { ctx.getString(it) }
+            val description = skin.descriptionRes?.let { ctx.getString(it) }
             if (description != null) {
                 addView(TextView(ctx).apply {
                     text = description

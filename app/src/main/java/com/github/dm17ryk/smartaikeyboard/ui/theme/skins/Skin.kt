@@ -46,7 +46,8 @@ data class Skin(
     val letterStyle: LetterStyle = LetterStyle.NORMAL,
     val corner: Float? = null,
     val sculpt: CapSculpt? = null,
-    @StringRes val description: Int? = null,
+    /** A line the gallery shows under the skin's name, and reads out after it (null for none). */
+    @StringRes val descriptionRes: Int? = null,
 )
 
 /** Every skin, as the Skins gallery lists them. */

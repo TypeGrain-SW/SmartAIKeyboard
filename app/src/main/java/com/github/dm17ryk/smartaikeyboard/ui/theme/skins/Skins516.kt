@@ -48,7 +48,7 @@ internal object Skins516 {
             }
         }
         return Skin(
-            id = id, name = name, description = description,
+            id = id, name = name, descriptionRes = description,
             theme = KeyboardTheme(
                 id = "${Skins.THEME_PREFIX}$id", name = title, dark = !masonry,
                 deck = deck, letter = key, function = key, accent = accent,
