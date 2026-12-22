@@ -31,6 +31,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+      - name: Install the Android SDK platform 37
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of setup-gradle's
@@ -113,6 +117,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
+      - name: Install the Android SDK platform 37
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 

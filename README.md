@@ -130,7 +130,7 @@ More detail: the wiki page [Privacy](https://github.com/TypeGrain-SW/SmartAIKeyb
 
 ## For developers
 
-**Build.** You need JDK 17 and the Android SDK (in `local.properties` or `ANDROID_HOME`):
+**Build.** You need JDK 17 and the Android SDK (in `local.properties` or `ANDROID_HOME`) with platform 37 installed (`sdkmanager "platforms;android-37.0"`): the app compiles against Android 37 and targets 36 (#693):
 
 ```sh
 ./gradlew :app:testDebugUnitTest   # unit tests, including the autocorrection quality gates
