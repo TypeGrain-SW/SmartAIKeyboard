@@ -44,9 +44,10 @@ import kotlin.math.max
 /**
  * Every page of keys a skin is seen on: the English, Russian and Hebrew letters, the digits and the symbols.
  * [letters] is the letters layout whose language the space bar names: the page's own, or on the digits and
- * symbols the one the keyboard was on before; Russian there, the longest name. The English letters are seen on
- * the Large keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift
- * ([capital]: one of the capitals then shown), its capitals, lower still.
+ * symbols the one the keyboard was on before; Russian there, the longest name. The letters are seen on the Large
+ * keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift ([capital]:
+ * one of the capitals then shown), its capitals, lower still: the English and Russian ones, and the Hebrew
+ * letters, which have no capitals and no Shift.
  */
 enum class LegendPage(
     val id: String,
@@ -63,6 +64,9 @@ enum class LegendPage(
     SYMBOLS("symbols", R.xml.symbols, letters = R.xml.layout_ru_jcuken),
     LARGE("large", R.xml.layout_en_qwerty, "en", large = true),
     LARGE_SHIFT("large_shift", R.xml.layout_en_qwerty, "en", large = true, capital = "Q"),
+    RU_LARGE("ru_large", R.xml.layout_ru_jcuken, "ru", large = true),
+    RU_LARGE_SHIFT("ru_large_shift", R.xml.layout_ru_jcuken, "ru", large = true, capital = "Й"),
+    HE_LARGE("he_large", R.xml.layout_he_hebrew, "he", large = true),
     ;
 
     /** Whether the page is shown with Shift on. */
@@ -366,18 +370,28 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             ("crystal_rose" to LegendPage.SYMBOLS) to Known(1.89, "123", "™"),
             ("crystal_rose" to LegendPage.LARGE) to Known(1.09, *ALL_EN),
             ("crystal_rose" to LegendPage.LARGE_SHIFT) to Known(1.09, *ALL_EN),
+            ("crystal_rose" to LegendPage.RU_LARGE) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_rose" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_rose" to LegendPage.HE_LARGE) to Known(1.95, "ק", "ן", "ע", "ך", "ץ", "123"),
             ("crystal_gold" to LegendPage.RU) to Known(1.62, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_gold" to LegendPage.DIGITS) to Known(3.57, "{&="),
             ("crystal_gold" to LegendPage.SYMBOLS) to Known(1.86, "123", "™"),
             ("crystal_gold" to LegendPage.LARGE) to Known(1.22, *ALL_EN),
             ("crystal_gold" to LegendPage.LARGE_SHIFT) to Known(1.22, *ALL_EN),
+            ("crystal_gold" to LegendPage.RU_LARGE) to Known(1.45, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_gold" to LegendPage.RU_LARGE_SHIFT) to Known(1.45, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_gold" to LegendPage.HE_LARGE) to Known(1.73, "ק", "ן", "ע", "ך", "ץ", "123"),
             ("crystal_silver" to LegendPage.RU) to Known(1.75, "Ш", "Щ", "Ж", "Ю"),
             ("crystal_silver" to LegendPage.DIGITS) to Known(3.80, "{&="),
             ("crystal_silver" to LegendPage.SYMBOLS) to Known(2.10, "123", "™"),
             ("crystal_silver" to LegendPage.LARGE) to Known(1.11, *ALL_EN),
             ("crystal_silver" to LegendPage.LARGE_SHIFT) to Known(1.11, *ALL_EN),
+            ("crystal_silver" to LegendPage.RU_LARGE) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_silver" to LegendPage.RU_LARGE_SHIFT) to Known(1.53, "Ц", "Н", "Ш", "Щ", "Ы", "В", "А", "Д", "Ж", "С", "М", "И", "Ю", "123"),
+            ("crystal_silver" to LegendPage.HE_LARGE) to Known(1.82, "ק", "ן", "ע", "ך", "ץ", "123"),
             ("diamond_platinum" to LegendPage.LARGE) to Known(2.17, "Q", "J"),
             ("diamond_platinum" to LegendPage.LARGE_SHIFT) to Known(2.17, "Q", "J"),
+            ("diamond_platinum" to LegendPage.HE_LARGE) to Known(2.17, "ק", "ן", "ך", "ץ"),
         )
 
         private val SWIPE_ARROWS = setOf("‹", "›")
