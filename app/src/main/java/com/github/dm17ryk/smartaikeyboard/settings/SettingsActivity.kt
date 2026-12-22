@@ -27,6 +27,7 @@ import androidx.core.view.doOnLayout
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.launcher.LauncherIcon
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
@@ -93,6 +94,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
         if (page == SettingsPage.HELP_US && stepFromHome && FirstRunHelp.shouldOpenLogs(this)) {
             show(SettingsPage.LOGS_STEP)
+            return
+        }
+        // A report opened from the keyboard (#676): Back, or Done after sending it, returns to the app typed in.
+        if (page == SettingsPage.FEEDBACK && feedbackFrom == null && intent.getBooleanExtra(EXTRA_BACK_TO_APP, false)) {
+            finish()
             return
         }
         val target = backFrom(page, stepFromHome, feedbackFrom)
@@ -250,8 +256,13 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         content?.onStyle?.invoke(style)
     }
 
+    /** The AI result whose report this screen shows (#676); its text is dropped when the screen closes for good. */
+    private var reported: AiResult? = null
+
     override fun onDestroy() {
         if (shown?.get() === this) shown = null
+        // Not on a rotation: the next screen shows the same report.
+        if (isFinishing) FeedbackDraft.leaveReport(reported)
         super.onDestroy()
     }
 
@@ -406,6 +417,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             feedbackFromStepHome = page == SettingsPage.HELP_US && stepFromHome
         }
         page = target
+        if (target == SettingsPage.FEEDBACK) FeedbackDraft.report?.let { reported = it.result }
         stepFromHome = false // set again by the caller that opens the step by itself
         // Which page opened, by name only: the test guide (#223) counts it as that feature tried, also
         // while the keyboard's last field (a password or private one) keeps DebugLog paused.
@@ -494,6 +506,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
          * it brings its own page and wins over [EXTRA_PAGE].
          */
         const val EXTRA_HIGHLIGHT = "highlight"
+        /** True when the keyboard opened the feedback form for an AI result (#676): Back closes Settings. */
+        const val EXTRA_BACK_TO_APP = "back_to_app"
         private const val KEY_PAGE = "settings_page"
         private const val KEY_STEP_FROM_HOME = "help_step_from_home"
         private const val KEY_FEEDBACK_FROM = "feedback_from"

@@ -49,6 +49,15 @@ object GithubLinks {
     /** The bug form with only the [build] and the phone ([device]) filled in: never typed text or settings. */
     fun bugReport(build: String, device: String): String = issueForm("bug.yml", listOf("build" to build, "device" to device))
 
+    /**
+     * The bug form for a bad AI result (#676): the tool and what is wrong, in its title and its first field.
+     * Never the result's text or the comment: the page is public, and its address goes to GitHub at once.
+     */
+    fun aiResult(tool: String, problem: AiProblem, build: String, device: String): String = issueForm(
+        "bug.yml",
+        listOf("title" to AiReport.title(tool, problem), "what" to AiReport.about(tool, problem), "build" to build, "device" to device),
+    )
+
     fun featureRequest(): String = issueForm("feature.yml")
 
     /**

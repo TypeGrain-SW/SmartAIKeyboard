@@ -8,6 +8,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.llm.LlmClient
 import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.Style
@@ -412,6 +413,7 @@ class StyleOwnPanelTest {
         override fun openAiSettings() = Unit
         override fun feedback(v: View) = Unit
         override fun close() = Unit
+        override fun report(result: AiResult) = Unit
         override fun startTyping() {
             typingStarts++
         }
