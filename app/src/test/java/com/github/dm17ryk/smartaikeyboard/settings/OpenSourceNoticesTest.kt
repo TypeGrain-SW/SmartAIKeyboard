@@ -19,9 +19,19 @@ class OpenSourceNoticesTest {
 
     private val assets: File by lazy { find("src/main/assets", "app/src/main/assets") }
 
-    /** Every shipped asset file, as a path under assets ("dict/en.txt"). */
-    private val assetFiles: List<String> by lazy {
+    /** Every asset file in the source, as a path under assets ("dict/en.txt"). */
+    private val sourceFiles: List<String> by lazy {
         assets.walk().filter { it.isFile }.map { it.relativeTo(assets).invariantSeparatorsPath }.sorted().toList()
+    }
+
+    /**
+     * Every asset file the APK ships ("dict/en.lex"): the source's, less the word lists' text and their
+     * word pairs (#698, buildSrc DropWordListText), plus the file each word list is compiled into
+     * (#644, buildSrc BuildLexicons).
+     */
+    private val assetFiles: List<String> by lazy {
+        val compiled = sourceFiles.mapNotNull { WORD_LIST.matchEntire(it)?.let { m -> "dict/${m.groupValues[1]}.lex" } }
+        (sourceFiles.filterNot(WORD_LIST_TEXT::matches) + compiled).sorted()
     }
 
     private fun isNotice(path: String) = path.substringAfterLast('/') in OpenSourceNotices.NOTICE_NAMES
@@ -119,13 +129,21 @@ class OpenSourceNoticesTest {
 
     @Test
     fun `a new dictionary without a credit is caught`() {
-        assertEquals(listOf("dict/de.txt"), uncredited(assetFiles + "dict/de.txt", credits))
+        assertEquals(listOf("dict/de.lex"), uncredited(assetFiles + "dict/de.lex", credits))
     }
 
     @Test
     fun `every credited file is shipped`() {
-        val stale = credits.flatMap { it.files }.filterNot { File(assets, it).isFile }
-        assertTrue("Credited but not in assets: $stale", stale.isEmpty())
+        val stale = credits.flatMap { it.files }.filterNot { it in assetFiles }
+        assertTrue("Credited but not in the APK's assets: $stale", stale.isEmpty())
+    }
+
+    @Test
+    fun `the APK ships the compiled word lists instead of their text`() {
+        assertTrue("dict/ru.lex" in assetFiles)
+        assertFalse("dict/ru.txt" in assetFiles)
+        assertFalse("dict/ru.bigrams.txt" in assetFiles)
+        assertTrue("dict/NOTICE.txt" in assetFiles)
     }
 
     @Test
@@ -184,5 +202,12 @@ class OpenSourceNoticesTest {
             val module = field(body, "module") ?: "${field(body, "group")}:${field(body, "name")}"
             m.groupValues[1].replace('-', '.').replace('_', '.') to module
         }
+    }
+
+    private companion object {
+        /** A word list's text (dict/en.txt), compiled by the build into dict/en.lex. */
+        val WORD_LIST = Regex("""dict/([a-z]{2,3})\.txt""")
+        /** What the APK leaves out (buildSrc DropWordListText): a word list's text or its word pairs. */
+        val WORD_LIST_TEXT = Regex("""dict/[a-z]{2,3}(\.bigrams)?\.txt""")
     }
 }

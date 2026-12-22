@@ -20,8 +20,8 @@ import org.gradle.api.tasks.TaskAction
  * Compiles the word list of every bundled language (#644 stage 1): assets/dict/<lang>.txt, with the
  * words of assets/misspell/<lang>.txt left out as the app leaves them out, and its word pairs,
  * assets/dict/<lang>.bigrams.txt when there are some (stage 2), into [output]/dict/<lang>.lex
- * ([LexiconFile]), which the app maps into memory. The text stays the source and is still bundled:
- * the app reads it when a compiled file cannot be used.
+ * ([LexiconFile]), which the app maps into memory, or reads into its heap when it cannot map a copy.
+ * The text stays the source, in the repository only: [DropWordListText] leaves it out of the APK (#698).
  */
 @CacheableTask
 abstract class BuildLexicons : DefaultTask() {
