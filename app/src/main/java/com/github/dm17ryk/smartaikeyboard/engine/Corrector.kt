@@ -1019,6 +1019,9 @@ class Corrector(
         // personal suggestions off, as #244 never is there: the words the user has written, which
         // keep such a word, are not read then.
         val veryRare = usePersonal && common != null && context != null && veryRareSlip(lower, common, ::lp)
+        // The typed word's own score, which [common] must lead when undone fixes made the user's
+        // boldness negative (#647).
+        val typedWordScore = common?.let { lexicon.rank(lower)?.let { id -> lp(id) + personalBonus(lower) } } ?: typedScore
         // Swapping a correct word for its ё spelling is not a correction.
         val otherWords = ranked.filter { spellingKey(it.text) != spellingKey(lower) }
         // A word drawn out on purpose ("nooo", "Даняяя") stays as typed, before any other reading (#346).
@@ -1100,10 +1103,11 @@ class Corrector(
                     else withLostLastLetter(lower, otherWords, typing).takeIf { it !== otherWords }
                         ?.let(::byContext)?.takeIf { it.text != null } ?: fix
                 } ?: Pick(null, Kept.KNOWN)
-                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare))
+                otherForm(lower, commonPick(lower, common, usual, otherWords, search.maxCost, boldness, afterOtherScript, farKeyDiscount, veryRare,
+                    typedWordScore))
             }
             else -> otherForm(lower, commonPick(lower, common, Pick(null, Kept.KNOWN), otherWords, search.maxCost, boldness, afterOtherScript,
-                farKeyDiscount, veryRare))
+                farKeyDiscount, veryRare, typedWordScore))
         }
         val decided = if (!lowerName || judged.text != null || judged.kept == Kept.STRETCHED || judged.kept == Kept.ABBREVIATION) judged
         else nameSlip(lower, otherWords, lp(lexicon.rank(lower)!!) + personalBonus(lower), search.maxCost, boldness, afterOtherScript, farKeyDiscount)
@@ -1701,8 +1705,10 @@ class Corrector(
      * lowers the bar the typed word sets, to [common]'s own score: [common] must still win over
      * every other reading in [pool] as any correction does ([pickAutoCorrection]).
      * Another word as likely ("анна" for "ана" after "и") makes a close call the user settles.
-     * The user's [boldness] moves that bar by half, as it does for every other real word, so a
-     * gentle setting keeps the typed word.
+     * A bold [boldness] lowers that bar by half. The gentle setting ([strength]) keeps the typed
+     * word. Caution learned from undone fixes of other words does not end the rule: [common] must
+     * then lead the typed word's own score [typedWordScore] by half of it, as a real word's fix in
+     * context does ("таи" with no word before it is "там" for a user who types "там", #647).
      */
     private fun commonPick(
         typed: String,
@@ -1714,13 +1720,16 @@ class Corrector(
         afterOtherScript: Boolean,
         farKeyDiscount: (Suggestion) -> Double,
         veryRare: Boolean,
+        typedWordScore: Double,
     ): Pick {
         val me = habits
         if (usual.text != null || common == null) return usual
         if (me != null && me.wordCount(typed) > 0.0) return usual
         val userTypesCommon = me != null && me.wordCount(common.text) >= 1.0
         if (!userTypesCommon && !veryRare) return usual
-        val bar = common.score - config.oovMargin - boldness / 2
+        val learnedCaution = boldness < 0 && strength >= 0
+        if (learnedCaution && common.score - typedWordScore < -boldness / 2) return Pick(null, Kept.TYPED)
+        val bar = common.score - config.oovMargin - (if (learnedCaution) 0.0 else boldness) / 2
         val pick = pickAutoCorrection(typed, pool, maxCost, bar, afterOtherScript = afterOtherScript, farKeyDiscount = farKeyDiscount)
         return pick.takeIf { it.text == common.text } ?: Pick(null, pick.kept ?: usual.kept)
     }
