@@ -299,6 +299,32 @@ class RecordingCleanupTest {
     }
 
     @Test
+    fun `near-silence with stretches of exact zeros has no sounds, whatever their share (#683)`() {
+        // As the emulator's microphone: a few steps of 16-bit audio (-77 dBFS), then exact zeros.
+        for (zeros in listOf(0.1, 0.2, 0.5, 0.9)) {
+            val x = nearSilence(15.0) { t -> t >= 1 - zeros }
+            assertEquals("zeros in the last ${zeros * 100} %", null, SoundDraft.ofRecording(Recording(Pcm(x, RATE))))
+        }
+        // The same in turns, 300 ms each.
+        val x = nearSilence(6.0) { t -> (t * 20).toInt() % 2 == 1 }
+        assertEquals(null, SoundDraft.ofRecording(Recording(Pcm(x, RATE))))
+        assertEquals(emptyList<Cut>(), RecordingCleanup.findCuts(x, RATE))
+    }
+
+    @Test
+    fun `quiet taps over near-silence with stretches of exact zeros are found, and only they are (#683)`() {
+        val x = nearSilence(6.0) { t -> (t * 20).toInt() % 2 == 1 }
+        for (i in 0 until 10) click(x, 400 + 400 * i, 0.01f, seed = 10L + i)
+        assertEquals(10, SoundDraft.ofRecording(Recording(Pcm(x, RATE)))!!.pieces.size)
+    }
+
+    /** [seconds] of noise a few steps of 16-bit audio high, as a microphone gives it, exact zeros where [zeroAt] (0 to 1 of its length). */
+    private fun nearSilence(seconds: Double, zeroAt: (Double) -> Boolean): FloatArray {
+        val x = noise(seconds, rms = 1.33e-4f)
+        return FloatArray(x.size) { i -> if (zeroAt(i.toDouble() / x.size)) 0f else Math.round(x[i] * 32768f) / 32768f }
+    }
+
+    @Test
     fun `the microphone's constant offset makes no click where the start is left out`() {
         val x = noise(2.0, rms = 0.002f)
         for (i in x.indices) x[i] += 0.1f
