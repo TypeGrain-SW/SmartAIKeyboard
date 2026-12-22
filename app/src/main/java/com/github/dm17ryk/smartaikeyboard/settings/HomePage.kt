@@ -18,7 +18,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The home page: a kept crash to report, turn the keyboard on, try it (in Debug mode with Done and
- * Send logs under the field, #85), the list of settings categories,
+ * Send logs under the field, #85), an announcement and a tip (#181), the list of settings categories,
  * and Restore defaults (#61) at the bottom.
  */
 fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
@@ -26,6 +26,8 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
     val card = crashCard(host)
     // The bridge's "Move now" (#456), first: the old application id's last version has nothing more to offer.
     val move = Distribution.moveCard(host)
+    // An announcement and a "Did you know?" tip (#181), above the settings list.
+    val cards = homeCards(host)
     val root = ctx.column {
         move?.let { addView(it.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -36,6 +38,7 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
         val tryField = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.home_try_hint) }
         addView(tryField, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         if (DebugPrefs(ctx).enabled) addView(tryButtons(ctx, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(cards.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.section(R.string.home_settings_section))
         SettingsPage.home.forEach { page ->
             // About carries the test guide's reminder: how many changes are still to test (#223).
@@ -50,6 +53,7 @@ fun homePage(host: SettingsHost, open: (SettingsPage) -> Unit): PageContent {
     return PageContent(root, onStart = {
         card.refreshCrashCard()
         move?.onStart?.invoke()
+        cards.onStart()
     })
 }
 

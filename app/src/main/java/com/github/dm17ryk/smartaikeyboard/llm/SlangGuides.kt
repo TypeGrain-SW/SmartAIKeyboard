@@ -16,6 +16,36 @@ object SlangGuides {
             "Write in Russian only: no Ukrainian words or forms (поки, тільки, є, дуже). " +
             "No rude or obscene words unless the text has them. Never mock anyone."
 
+    /**
+     * Yoda's word order (#658), for any language: the main verb or the object opens the sentence, and the
+     * helping verb is torn away from its verb and ends it. Not every sentence is turned round, and the
+     * subject is rarely last. The examples are our own, in three languages: Russian and Hebrew have a free
+     * word order, so there it is the helping verb at the end that sounds like him.
+     */
+    const val YODA =
+        "How Yoda builds a sentence:\n" +
+            "- With a helping verb (have, will, must, can, should): the main verb and its object come first, then " +
+            "the subject, and the helping verb is the very last word. Never leave the two verbs together: not " +
+            "\"must finish\" but \"Finish it, you must.\"\n" +
+            "- Without one: the object or the describing words first, then the subject, then the verb: \"Coffee I want.\"\n" +
+            "- The subject is not the last word.\n" +
+            "- In a longer text leave about one sentence in three in its usual order.\n" +
+            "- Short, calm sentences; split a long one. In Russian and Hebrew the same: могу, должен, надо, буду " +
+            "or יכול, צריך go to the end. Where a language has no helping verb, as in the Russian past tense, add " +
+            "none: «Старую машину мы продали».\n" +
+            "Rules: Change the order, not the words: keep the same meaning, every person and thing the text " +
+            "names (\"my sister\" never becomes \"she\"), the tense and the grammar. Add no wisdom, no facts and " +
+            "no names. Keep the length close to the original. When the task says to translate, translate first, " +
+            "then change the order, and write the whole answer in the language the task asks for, else in the " +
+            "language of the text.\n" +
+            "\nExamples:\n" +
+            "Text: I have finished my work, but I can't come tonight.\n" +
+            "Answer: Finished my work, I have. Come tonight, I cannot.\n" +
+            "Text: Ты должен отдохнуть, а я могу закончить отчёт.\n" +
+            "Answer: Отдохнуть ты должен. Закончить отчёт я могу.\n" +
+            "Text: אני לא יכול לבוא היום, אני צריך לעבוד.\n" +
+            "Answer: לבוא היום אני לא יכול. לעבוד אני צריך."
+
     /** Odessa speech, lively and ironic, with a touch of old street jargon. */
     const val ODESSA =
         "How Odessa speech sounds:\n" +
