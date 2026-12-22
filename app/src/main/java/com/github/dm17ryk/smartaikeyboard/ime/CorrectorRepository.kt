@@ -531,26 +531,34 @@ class CorrectorRepository(
          * list mapped" of CorrectorFootprintTest (`FOOTPRINT=1`), which CorrectorSwitchBackTest's print
          * agrees with (used heap after a collection, before and after one load). A JVM measurement, not
          * an ART one: the phone's numbers may differ, so they are only a guide. Measured 2026-12-22 with
-         * the word lists mapped off the heap (#644): ru 49.4, en 48.1, he 28.3 (from the text they were
-         * 100, 77 and 53, as a language read from its text after a failed open still takes). Measure
-         * again when a language's files grow.
+         * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3
+         * (from the text they are 88, 72 and 47 MB, as a language read from its text after a failed
+         * open still takes). Measure again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 50L, "en" to 49L, "he" to 29L)
+        private val CORRECTOR_MB = mapOf("ru" to 51L, "en" to 49L, "he" to 29L)
 
         /**
-         * How much more the heap needs to build a corrector than it holds once built: the build's own
-         * garbage (file readers, the lists it sorts) at its peak, and room for the rest of the keyboard
-         * meanwhile (key drawing, suggestions). An estimate, not a measurement: the build peak was not
-         * measured, so it is set with a margin over the corrector itself.
+         * How much more live heap building a corrector needs than the corrector keeps once built: the
+         * largest of CorrectorFootprintTest's "build" margins (the live heap sampled after a full
+         * collection every 10 ms while one corrector is built, less what it keeps), rounded up.
+         * Measured 2026-12-22: ru 0.2, en under 0, he 1.4 MB. The build's garbage is collected as it
+         * goes, so little of it is alive at once; the sampling can miss a short peak, so it is a lower
+         * bound.
          */
-        private const val BUILD_FACTOR = 1.6
+        private const val BUILD_MARGIN_MB = 2L
 
         /**
-         * The heap left over that a spare needs while [lang] is built (#625): [BUILD_FACTOR] times its
-         * corrector ([CORRECTOR_MB]): ru 80 MB, en about 78 MB, he about 46 MB. A language not measured
-         * counts as the largest one.
+         * Room for the rest of the keyboard while a corrector is built (key drawing, suggestions, the
+         * garbage not yet collected). An estimate, not a measurement.
          */
-        fun need(lang: String): Long = (size(lang) * BUILD_FACTOR).toLong()
+        private const val KEYBOARD_ROOM_MB = 16L
+
+        /**
+         * The heap left over that a spare needs while [lang] is built (#625): its corrector
+         * ([CORRECTOR_MB]) plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 69 MB, en 67 MB, he 47 MB.
+         * A language not measured counts as the largest one.
+         */
+        fun need(lang: String): Long = size(lang) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /** The heap one corrector of [lang] takes, in bytes ([CORRECTOR_MB]); one not measured counts as the largest. */
         fun size(lang: String): Long = (CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * MB

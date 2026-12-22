@@ -36,6 +36,8 @@ class CorrectorFootprintTest {
             val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
             text.append(measure(lang, "mapped") { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) })
         }
+        text.append("\n## Text and mapped word lists in alternating blocks\n")
+        for (lang in listOf("ru", "en", "he")) text.append(alternating(lang))
         File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("report.txt").writeText(text.toString())
         println(text)
     }
@@ -120,6 +122,43 @@ class CorrectorFootprintTest {
         return out.toString()
     }
 
+    /**
+     * The text and the mapped word list of [lang] timed against each other in one JVM, in short
+     * alternating blocks (#644 review): [AB_BLOCKS] blocks of each, the order swapped every block, so
+     * a busy machine slows both alike. Each block times exact lookups and one load of the word pairs.
+     * Reports the median and the minimum of the blocks, and the ratio mapped / text of each.
+     */
+    private fun alternating(lang: String): String {
+        val misspellings = TestData.misspellings(lang)
+        val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+        val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+        val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
+        val queries = evalCases(lang, CASES, seed = SEED).flatMap { listOf(it.typed, it.intended, it.previous) }
+        val lookups = Array(kinds.size) { DoubleArray(AB_BLOCKS) }
+        val pairLoads = Array(kinds.size) { DoubleArray(AB_BLOCKS) }
+        var sink = 0
+        for (block in 0 until AB_BLOCKS) {
+            val order = if (block % 2 == 0) kinds.indices else kinds.indices.reversed()
+            for (k in order) {
+                val lexicon = kinds[k]
+                lookups[k][block] = nanos {
+                    repeat(AB_LOOKUP_ROUNDS) { for (q in queries) sink += lexicon.rank(q) ?: -1 }
+                } / (AB_LOOKUP_ROUNDS * queries.size).toDouble()
+                pairLoads[k][block] = nanos { sink += BigramModel.load(StringReader(pairsText).buffered(), lexicon).hashCode() } / 1e6
+            }
+        }
+        fun line(name: String, unit: String, times: Array<DoubleArray>): String {
+            val median = times.map { it.sorted()[AB_BLOCKS / 2] }
+            val min = times.map { it.min() }
+            return "  - $name ($unit): median text %.1f, mapped %.1f (x%.2f); min text %.1f, mapped %.1f (x%.2f)\n".format(
+                median[0], median[1], median[1] / median[0], min[0], min[1], min[1] / min[0])
+        }
+        val out = "- $lang ($AB_BLOCKS blocks of each, order swapped every block):\n" +
+            line("exact lookup, ${AB_LOOKUP_ROUNDS * queries.size} per block", "ns", lookups) +
+            line("word pairs load", "ms", pairLoads)
+        return if (sink == 42) "$out " else out
+    }
+
     private fun corrector(lang: String, lexicon: Lexicon, pairs: BigramModel): Corrector {
         val misspellings = TestData.misspellings(lang)
         return Languages.buildCorrector(
@@ -184,6 +223,8 @@ class CorrectorFootprintTest {
         const val PEAK_SAMPLE_MS = 10L
         const val WARM_ROUNDS = 2
         const val WARM_LOOKUP_ROUNDS = 20
+        const val AB_BLOCKS = 30
+        const val AB_LOOKUP_ROUNDS = 5
         private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
 
         /** Used heap after a few full collections, in bytes (the #644 spike's method). */
