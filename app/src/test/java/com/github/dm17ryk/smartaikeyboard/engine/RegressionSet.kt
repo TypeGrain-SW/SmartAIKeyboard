@@ -20,7 +20,8 @@ import java.io.File
  *   source (a gap that starts to pass is reported, so it can be promoted).
  * - learned (optional, #615): `learned:` and the fixes the user made by hand before, each once, as
  *   `typed>intended` in lower case, comma-separated (`learned: тв>ты`). The case is run with a
- *   personal model that learned just these. A field without the prefix fails the load, so a `|` in
+ *   personal model that learned just these, each with the word it put in counted once, as the
+ *   keyboard learns a fix (FinalEditLearner, #657). A field without the prefix fails the load, so a `|` in
  *   a source is never read as a fix ([parseLearned]).
  *
  * The files hold words of any language: nothing here depends on one.
@@ -126,7 +127,12 @@ object RegressionSet {
     fun run(case: Case, corrector: Corrector, lang: String): Result {
         if (case.learned.isEmpty()) return judge(case, corrector)
         val before = corrector.personal
-        corrector.personal = PersonalModel(lang).apply { case.learned.forEach { (typed, intended) -> learnFix(typed, intended) } }
+        corrector.personal = PersonalModel(lang).apply {
+            case.learned.forEach { (typed, intended) ->
+                learnWord(null, intended)
+                learnFix(typed, intended)
+            }
+        }
         try {
             return judge(case, corrector)
         } finally {

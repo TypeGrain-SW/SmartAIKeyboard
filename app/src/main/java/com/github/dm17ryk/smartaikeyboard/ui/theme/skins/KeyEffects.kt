@@ -80,13 +80,19 @@ sealed interface CapEffect {
         override val roles: Set<KeyRole> = KeyRole.ALL,
     ) : CapEffect
 
-    /** A ring round the face, [widthDp] wide, shaded [light] at the top through [mid] to [dark] at the bottom: metal or pearl. */
+    /**
+     * A ring round the face, [widthDp] wide, shaded [light] at the top through [mid] to [dark] at the bottom: metal or
+     * pearl. With [underTail] (not 0), a key whose letter reaches the ring at the bottom (a Ц's, Щ's or Д's tail,
+     * #598) has the ring in that color along a short arc under the letter, fading into the ring at its ends, and no
+     * [InnerLine] there: the tail keeps 4.5:1 with what is round it. Other keys keep the ring as it is.
+     */
     data class Rim(
         val light: Int,
         val mid: Int,
         val dark: Int,
         val widthDp: Float = 2f,
         override val roles: Set<KeyRole> = KeyRole.ALL,
+        val underTail: Int = 0,
     ) : CapEffect
 
     /**

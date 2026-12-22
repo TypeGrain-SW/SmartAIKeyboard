@@ -103,6 +103,37 @@ class KeycapDrawable(
     private val decor: DecorPainter? = look?.takeIf { it.decor.isNotEmpty() }
         ?.let { DecorPainter(it, outline ?: KeyOutline.ROUNDED, density) }
 
+    /**
+     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
+     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
+     * its shade under the label is as wide as it.
+     */
+    var legendHalfWidth: Float = 0f
+        set(value) {
+            if (value == field) return
+            field = value
+            decor?.labelHalf = value
+            skinCap?.labelHalf = value
+            invalidateSelf()
+        }
+
+    /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
+    val followsLegend: Boolean get() = skinCap?.followsLegend == true
+
+    /** Whether a letter with a tail sits a little higher on this face, its tail off the edge (#598). */
+    val liftsTails: Boolean get() = skinCap?.liftsTails == true
+
+    /**
+     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
+     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
+     */
+    fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
+        val ink = skinCap?.legendInk ?: return
+        if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
+        ink.set(left, top, right, bottom)
+        invalidateSelf()
+    }
+
     /** A New Year skin's snow and picture on this key (#535): on the plain keycap and a mechanical one's face (#623). */
     private val newYear: NewYearKeyPainter? = look?.newYear?.takeIf { !morph && !shape.rimmed }
         ?.let { NewYearKeyPainter(it, look.role, outline ?: KeyOutline.ROUNDED, density) }
@@ -142,34 +173,6 @@ class KeycapDrawable(
 
     /** Which key this is for a New Year skin's snow (#535), from where it is: every key's drift its own. */
     var newYearSeed: (() -> Int)? = null
-
-    /**
-     * Half the width of the label drawn in the middle of the face, in px, as the key's view reports it (the space
-     * bar's language name, #598); 0 when not reported. A skin's marks round the label keep clear of its ends, and
-     * its shade under the label is as wide as it.
-     */
-    var legendHalfWidth: Float = 0f
-        set(value) {
-            if (value == field) return
-            field = value
-            decor?.labelHalf = value
-            skinCap?.labelHalf = value
-            invalidateSelf()
-        }
-
-    /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
-    val followsLegend: Boolean get() = skinCap?.followsLegend == true
-
-    /**
-     * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
-     * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
-     */
-    fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
-        val ink = skinCap?.legendInk ?: return
-        if (ink.left == left && ink.top == top && ink.right == right && ink.bottom == bottom) return
-        ink.set(left, top, right, bottom)
-        invalidateSelf()
-    }
 
     /** A skin's light on the plate round a rimmed key (its [CapEffect.Halo], #494); 0 for none. */
     private val roundLight: Int = look?.takeIf { shape.rimmed }?.cap<CapEffect.Halo>()?.color ?: 0
