@@ -67,8 +67,17 @@ internal object DecorMarks {
                 mark(kind, w - x, h / 2f, s, false, rng, fill, stroke)
             }
             MarkPlace.FLANKS -> {
-                mark(kind, w * 0.3f, h / 2f, s, true, rng, fill, stroke)
-                mark(kind, w * 0.7f, h / 2f, s, false, rng, fill, stroke)
+                // Either side of a label in the middle, clear of its ends (#598): a mark the label reaches keeps
+                // its outer end and is shortened (Ivory on emerald's gold rules round "Русский").
+                val usual = w * FLANK_AT
+                val clear = if (label > 0f) label + FLANK_GAP_DP * density else 0f
+                val outer = usual + s / 2f
+                val size = if (usual - s / 2f < clear) outer - clear else s
+                if (size > 0f) {
+                    val at = outer - size / 2f
+                    mark(kind, w / 2f - at, h / 2f, size, true, rng, fill, stroke)
+                    mark(kind, w / 2f + at, h / 2f, size, false, rng, fill, stroke)
+                }
             }
             MarkPlace.FLANK_PAIRS -> {
                 // Round a label in the middle: a larger mark either side of it and a smaller one further out.
@@ -209,6 +218,10 @@ internal object DecorMarks {
     private const val OUT_FAR = 3.56f
     /** The room between a label and the marks round it, in marks: clear of its letters and their glow. */
     private const val LABEL_GAP = 0.6f
+    /** Where [MarkPlace.FLANKS]'s marks are, from the middle, as a share of the face's width. */
+    private const val FLANK_AT = 0.2f
+    /** The room between a label and a flanking mark it reaches, in dp: a hair of the face between them. */
+    private const val FLANK_GAP_DP = 2f
     private const val CORNER_MIN = 2
     private const val CORNER_MAX = 6
     /** How far splashed marks are from the edges, and how far each may stray, in marks. */

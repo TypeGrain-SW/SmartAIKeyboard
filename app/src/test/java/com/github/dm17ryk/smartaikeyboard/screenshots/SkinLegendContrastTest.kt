@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.view.View
@@ -156,9 +157,13 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         }
     }
 
-    /** A key's legend: shown text, not the space bar's swipe arrows (its hints, in the hint color). */
+    /**
+     * A key's legend: shown text, not the space bar's swipe arrows (its hints, in the hint color), nor a label
+     * drawn clear: a New Year skin's picture takes a page key's place and its label is the picture's badge, drawn
+     * over the keys (#535, NewYearOverlay), not by the view.
+     */
     private fun isLegend(tv: TextView): Boolean =
-        tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() &&
+        tv.isShown && tv.width > 0 && tv.height > 0 && tv.text.isNotBlank() && Color.alpha(tv.currentTextColor) > 0 &&
             !(tv.parent is SpaceBarView && tv.text.toString() in SWIPE_ARROWS)
 
     /** One legend's contrast: [contrast] with all but the [SPARE] share of the ground round its strokes. */
