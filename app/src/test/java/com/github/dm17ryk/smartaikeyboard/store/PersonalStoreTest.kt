@@ -1,7 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.store
 
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
@@ -25,7 +25,12 @@ import java.io.File
 /**
  * The personal store (#719): what goes in comes back, a deleted word is gone from every table but the
  * Removed list and from the bytes on disk, a move-in killed at any step leaves the text file or the
- * whole store, and a damaged or newer database is set aside, never deleted.
+ * whole store, a damaged database is set aside and any other is left in place, never deleted.
+ *
+ * The deletion checks do not use the code under test ([com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord]):
+ * [holdsForm] splits a text into its words and folds case and "ё" itself, and the bytes on disk are
+ * searched for each spelling. They are read while the store is still open: a clean close checkpoints
+ * the log on its own, and would hide a missing checkpoint.
  */
 @RunWith(RobolectricTestRunner::class)
 class PersonalStoreTest {
@@ -35,18 +40,24 @@ class PersonalStoreTest {
     private val asideDir by lazy { File(tmp.root, "no_backup/${PersonalStore.ASIDE_DIR}") }
     private val opened = ArrayList<PersonalStore>()
 
+    /** Where a test's text files are: `userdict/<lang>.txt`, `personal/<lang>.txt`. */
+    private fun textFile(lang: String, what: String) =
+        File(tmp.root, "${if (what == PersonalStore.WORDS) "userdict" else "personal"}/$lang.txt")
+
     /** A store as one run of the app has it. */
-    private fun store(): PersonalStore = PersonalStore(dbFile, asideDir, clock = { 1_000L }).also { opened += it }
+    private fun store(file: File = dbFile, clock: () -> Long = { 1_000L }): PersonalStore =
+        PersonalStore(file, asideDir, clock, ::textFile).also { opened += it }
 
     @After
     fun closeAll() = opened.forEach(PersonalStore::close)
 
     private fun words(): LearnedWords = LearnedWords().apply {
         add("ёлка", WordSource.TYPED, 10L, count = 3)
+        add("Елка", WordSource.HAND, 15L) // the same word to the learner: "ё" as "е"
         add("мама", WordSource.HAND, 20L)
         setKept("мама", true)
         add("превед", WordSource.UNDO, 30L)
-        rename("превед", "привет", 40L)
+        rename("превед", "привет", 40L) // "превед" goes to the Removed list with the note "привет"
         add("кот", WordSource.PICKED, 50L)
         remove("кот", RemovedReason.CLEANUP, 60L)
     }
@@ -89,7 +100,36 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a deleted word is left in no table but the Removed list`() {
+    fun `a write puts only the rows that changed`() {
+        var now = 1_000L
+        val store = store(clock = { now })
+        val words = words()
+        val model = model()
+        store.replaceWords("ru", words)
+        store.replaceModel("ru", model)
+
+        now = 2_000L
+        val before = model.lines().toSet()
+        words.bump("мама", 2_000L)
+        words.add("новое", WordSource.TYPED, 2_000L)
+        model.learnWord(null, "мама")
+        val modelChanges = model.lines().filter { it !in before }
+        store.replaceWords("ru", words)
+        store.replaceModel("ru", model)
+        assertEquals(words.toText(), store.loadWords("ru")!!.toText())
+        assertEquals(model.lines(), store.loadModel("ru")!!.lines())
+        store.close()
+        val changed = rows().filter { it.table != "migration" && it.column == "changed_at" && it.text == "2000" }.map { it.table }
+        // мама (bumped) and новое, and the lines of the model that changed (мама's count, the boldness).
+        assertEquals(2, changed.count { it == "learned_word" })
+        assertEquals(0, changed.count { it == "removed_word" })
+        assertTrue(modelChanges.toString(), modelChanges.any { it.startsWith("w\tмама\t") })
+        assertEquals(modelChanges.toString(), modelChanges.size, changed.count { it != "learned_word" })
+        assertTrue("$changed of ${rows().count { it.column == "changed_at" }}", changed.size < 6)
+    }
+
+    @Test
+    fun `a deleted word is left in no table but the Removed list, in any of its forms`() {
         val words = words()
         val model = model()
         store().apply { replaceWords("ru", words); replaceModel("ru", model); close() }
@@ -102,51 +142,77 @@ class PersonalStoreTest {
         }
 
         val store = store()
-        words.remove("ёлка", RemovedReason.DELETED, 70L)
-        model.forgetWord("ёлка")
-        assertTrue(store.deleteWord("ru", "ёлка", words, model))
-        store.close()
+        assertEquals(listOf("ёлка", "елка"), words.forget("ЁЛКА", 70L))
+        model.forgetWord("ЁЛКА")
+        assertTrue(store.deleteWord("ru", "ЁЛКА", words, model))
 
-        val gone = ForgottenWord("ёлка")
-        val holding = rows().filter { (table, text) ->
-            table != "removed_word" && (text.split('\t', ' ').any(gone::isWord) || gone.inPhrase(text))
-        }
-        assertEquals(emptyList<Pair<String, String>>(), holding)
-        assertTrue(rows().any { it == "removed_word" to "ёлка" })
+        val holding = rows().filter { holdsForm(it.text, "елка") }
+        // Only the Removed list's own rows: the two forms, as words, with no note naming them.
+        assertEquals(listOf("removed_word word елка", "removed_word word ёлка"), holding.map { "${it.table} ${it.column} ${it.text}" }.sorted())
         // What does not hold the word as a whole word stays, and the store agrees with memory.
-        assertTrue(rows().any { it == "personal_count" to "моя ёлочка" })
-        assertTrue(rows().any { it == "learned_capital" to "Мама" })
+        assertTrue(rows().any { it.text == "моя ёлочка" })
+        assertTrue(rows().any { it.text == "Мама" })
+        store.close()
         val back = store()
         assertEquals(model.lines(), back.loadModel("ru")!!.lines())
         assertEquals(words.toText(), back.loadWords("ru")!!.toText())
     }
 
     @Test
-    fun `a deleted word is gone from the bytes on disk once off the Removed list`() {
-        val words = LearnedWords()
-        val model = PersonalModel("ru")
-        // The word goes in first, so the thousands of rows after it move it between pages.
-        words.add("ёлка", WordSource.TYPED, 1L)
-        model.learnWord("зелёная", "ёлка")
-        model.learnPhrase("наша ёлка")
-        model.learnFix("ёлак", "ёлка")
-        fill(words, model)
+    fun `a deleted word goes from the notes of the Removed list too, on disk and in memory`() {
+        val words = words()
         val store = store()
-        assertTrue(store.replaceWords("ru", words))
-        assertTrue(store.replaceModel("ru", model))
-        assertTrue(bytesOnDisk().holds("наша ёлка"))
+        store.replaceWords("ru", words)
+        assertEquals("привет", words.removedList().single { it.word == "превед" }.note)
 
-        words.remove("ёлка", RemovedReason.DELETED, 2L)
-        model.forgetWord("ёлка")
-        assertTrue(store.deleteWord("ru", "ёлка", words, model))
-        store.close()
-        val afterDelete = bytesOnDisk()
-        for (text in listOf("наша ёлка", "зелёная\tёлка", "ёлак\tёлка")) assertFalse(text, afterDelete.holds(text))
+        // Taken off a Removed list that only names it in a note: the note goes.
+        words.remove("привет", RemovedReason.DELETED, 70L)
+        store.replaceWords("ru", words)
+        assertTrue(store.dropRemoved("ru", "привет"))
+        assertTrue(words.dropRemoved("привет"))
+        assertNull(words.removedList().single { it.word == "превед" }.note)
+        assertEquals(listOf<String>(), rows().filter { holdsForm(it.text, "привет") }.map { it.text })
+        assertFalse(bytesOnDisk().holdsAny("привет"))
 
-        val next = store()
-        assertTrue(next.dropRemoved("ru", "ёлка"))
-        next.close()
-        assertFalse(bytesOnDisk().holds("ёлка"))
+        // Deleted while learned: its note in the store goes even when memory still has it.
+        val again = words()
+        store.replaceWords("ru", again)
+        again.remove("привет", RemovedReason.DELETED, 80L)
+        assertTrue(store.deleteWord("ru", "привет", again, PersonalModel("ru")))
+        assertEquals(
+            listOf("removed_word word привет"),
+            rows().filter { holdsForm(it.text, "привет") }.map { "${it.table} ${it.column} ${it.text}" },
+        )
+    }
+
+    @Test
+    fun `a deleted word is gone from the bytes on disk while the store is open`() {
+        for (secureDelete in listOf(true, false)) {
+            tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
+            val words = LearnedWords()
+            val model = PersonalModel("ru")
+            // The word goes in first, so the thousands of rows after it move it between pages.
+            words.add("ёлка", WordSource.TYPED, 1L)
+            model.learnWord("зелёная", "ёлка")
+            model.learnPhrase("наша ёлка")
+            model.learnFix("ёлак", "ёлка")
+            fill(words, model)
+            val store = store()
+            store.wantSecureDelete = secureDelete // off: a VACUUM takes its place
+            assertTrue(store.replaceWords("ru", words))
+            assertTrue(store.replaceModel("ru", model))
+            assertTrue(bytesOnDisk().holds("наша ёлка"))
+
+            words.forget("ёлка", 2L)
+            model.forgetWord("ёлка")
+            assertTrue(store.deleteWord("ru", "ёлка", words, model))
+            val afterDelete = bytesOnDisk()
+            for (text in listOf("наша ёлка", "зелёная\tёлка", "ёлак\tёлка")) assertFalse("$secureDelete $text", afterDelete.holds(text))
+
+            assertTrue(store.dropRemoved("ru", "ёлка"))
+            assertFalse("secure_delete $secureDelete", bytesOnDisk().holdsAny("ёлка"))
+            store.close()
+        }
     }
 
     @Test
@@ -155,11 +221,24 @@ class PersonalStoreTest {
         val store = store()
         store.replaceWords("ru", words)
         assertTrue(store.clearRemoved("ru"))
-        store.close()
         val disk = bytesOnDisk()
-        assertFalse(disk.holds("кот"))
-        assertFalse(disk.holds("превед"))
+        assertFalse(disk.holdsAny("кот"))
+        assertFalse(disk.holdsAny("превед"))
         assertTrue(disk.holds("мама"))
+    }
+
+    @Test
+    fun `a checkpoint a reader holds up is reported and finished at the next use`() {
+        val words = words()
+        val store = store()
+        store.replaceWords("ru", words)
+        store.busyCheckpoints = 3
+        words.remove("мама", RemovedReason.DELETED, 70L)
+        assertFalse("the word may still be in the log", store.deleteWord("ru", "мама", words, PersonalModel("ru")))
+        assertNotNull(store.loadWords("ru")) // the next use finishes the checkpoint
+        assertEquals(0L, File(dbFile.path + "-wal").length())
+        assertTrue(store.dropRemoved("ru", "мама"))
+        assertFalse(bytesOnDisk().holdsAny("мама"))
     }
 
     @Test
@@ -167,7 +246,7 @@ class PersonalStoreTest {
         for (step in PersonalStore.Step.entries) {
             for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
                 tmp.root.listFiles()!!.forEach { it.deleteRecursively() }
-                val text = File(tmp.root, "$what.txt").apply { writeText("the old file") }
+                val text = textFile("ru", what).apply { parentFile!!.mkdirs(); writeText("the old file") }
                 val words = words()
                 val model = model()
                 val store = store()
@@ -176,9 +255,12 @@ class PersonalStoreTest {
                 assertThrows(PersonalStore.InjectedFailure::class.java) {
                     if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text, words) else store.moveModelIn("ru", text, model)
                 }
-                store.close() // the process dies: an open transaction never commits
+                // The process dies here: no clean close, no checkpoint. The files as they are now.
+                val crashed = File(tmp.root, "crashed/${PersonalStore.NAME}").apply { parentFile!!.mkdirs() }
+                for (suffix in listOf("", "-wal")) File(dbFile.path + suffix).takeIf { it.exists() }?.copyTo(File(crashed.path + suffix))
+                store.close()
 
-                val next = store()
+                val next = store(crashed)
                 val moved = next.isMoved("ru", what)!!
                 val label = "$step $what"
                 if (moved) {
@@ -189,7 +271,7 @@ class PersonalStoreTest {
                     assertEquals(label, listOf("старое"), next.loadWords("ru")!!.entries().map { it.word })
                     assertEquals(label, listOf("b\t0.0"), next.loadModel("ru")!!.lines())
                 }
-                assertEquals(label, step >= PersonalStore.Step.CHECKPOINT, moved)
+                assertEquals(label, step >= PersonalStore.Step.AFTER_COMMIT, moved)
                 assertTrue(label, text.exists())
                 next.close()
             }
@@ -197,17 +279,29 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a move-in that runs through deletes the text file`() {
-        val text = File(tmp.root, "ru.txt").apply { writeText("the old file") }
+    fun `a move-in deletes the text file, and once moved only deletes a left-over one`() {
+        val text = textFile("ru", PersonalStore.WORDS).apply { parentFile!!.mkdirs(); writeText("the old file") }
         val store = store()
         assertTrue(store.moveWordsIn("ru", text, words()))
         assertFalse(text.exists())
         assertEquals(true, store.isMoved("ru", PersonalStore.WORDS))
         assertEquals(false, store.isMoved("ru", PersonalStore.MODEL))
+
+        // A copy left over (a kill before its delete, an old backup put back): not read in again.
+        text.writeText("a left-over copy")
+        assertTrue(store.moveWordsIn("ru", text, LearnedWords().apply { add("другое", WordSource.TYPED, 1L) }))
+        assertFalse(text.exists())
+        assertEquals(words().toText(), store.loadWords("ru")!!.toText())
+
+        // A delete of a word takes a left-over copy along: it holds the word as plain text.
+        text.writeText("ёлка")
+        val words = words().apply { forget("ёлка", 70L) }
+        assertTrue(store.deleteWord("ru", "ёлка", words, PersonalModel("ru")))
+        assertFalse(text.exists())
     }
 
     @Test
-    fun `a damaged database is set aside, not deleted, and the next run starts afresh`() {
+    fun `a damaged database is set aside as one set, not deleted, and the next run starts afresh`() {
         dbFile.parentFile!!.mkdirs()
         val garbage = ByteArray(8192) { (it * 31 + 7).toByte() }
         dbFile.writeBytes(garbage)
@@ -217,7 +311,8 @@ class PersonalStoreTest {
         assertTrue(store.broken)
         assertFalse(store.replaceWords("ru", words()))
         assertFalse(dbFile.exists())
-        assertArrayEquals(garbage, asideCopy().readBytes())
+        val set = asideSet()
+        assertArrayEquals(garbage, File(set, PersonalStore.NAME).readBytes())
 
         val next = store()
         assertTrue(next.replaceWords("ru", words()))
@@ -236,38 +331,94 @@ class PersonalStoreTest {
         assertTrue(store.broken)
         assertFalse(dbFile.exists())
         // Kept as it was: only the header's change counter may differ (SQLite opened it).
-        val aside = asideCopy().readBytes()
+        val aside = File(asideSet(), PersonalStore.NAME).readBytes()
         assertEquals(bytes.size, aside.size)
         assertArrayEquals(bytes.copyOfRange(PAGE, bytes.size), aside.copyOfRange(PAGE, aside.size))
     }
 
     @Test
-    fun `a database of a newer version is set aside, not read or changed`() {
+    fun `a database of a newer version is left where it is, untouched`() {
         store().apply { replaceWords("ru", words()); close() }
         SQLiteDatabase.openDatabase(dbFile.path, null, RAW).use { it.version = 99 }
+        val before = dbFile.readBytes()
 
         val store = store()
         assertNull(store.loadWords("ru"))
         assertTrue(store.broken)
-        assertFalse(dbFile.exists())
-        SQLiteDatabase.openDatabase(asideCopy().path, null, RAW).use {
-            assertEquals(99, it.version)
+        assertFalse(store.replaceWords("ru", words()))
+        store.close()
+        assertArrayEquals(before, dbFile.readBytes())
+        assertFalse(File(dbFile.path + "-wal").exists())
+        assertFalse(asideDir.exists())
+    }
+
+    @Test
+    fun `a database that will not open for another reason is left in place and tried at the next start`() {
+        store().apply { replaceWords("ru", words()); close() }
+        val moved = File(tmp.root, "kept.db")
+        assertTrue(dbFile.renameTo(moved))
+        dbFile.mkdirs() // a folder where the file should be: SQLite cannot open it, and it is no damage
+
+        val store = store()
+        assertNull(store.loadWords("ru"))
+        assertTrue(store.broken)
+        assertTrue(dbFile.isDirectory)
+        assertFalse(asideDir.exists())
+
+        assertTrue(dbFile.delete())
+        assertTrue(moved.renameTo(dbFile))
+        assertEquals(words().toText(), store().loadWords("ru")!!.toText())
+    }
+
+    @Test
+    fun `only the newest set aside is kept, for 7 days, and none once a word is deleted`() {
+        var now = 1_000L
+        fun damage() {
+            dbFile.parentFile!!.mkdirs()
+            dbFile.writeBytes(ByteArray(8192) { (it * 31 + 7).toByte() })
+            store(clock = { now }).loadWords("ru")
+        }
+        damage()
+        now = 2_000L
+        damage()
+        assertEquals(listOf("2000"), asideDir.list()!!.toList())
+
+        // A healthy run 7 days on: the set aside is too old.
+        val week = PersonalStore.ASIDE_DAYS * 24 * 60 * 60 * 1000
+        now = 2_000L + week
+        store(clock = { now }).apply { replaceWords("ru", words()); close() }
+        assertEquals(listOf("2000"), asideDir.list()!!.toList())
+        now += 1
+        store(clock = { now }).apply { loadWords("ru"); close() }
+        assertEquals(0, asideDir.list().orEmpty().size)
+
+        for (delete in listOf<PersonalStore.() -> Boolean>(
+            { deleteWord("ru", "мама", words().apply { forget("мама", 70L) }, PersonalModel("ru")) },
+            { dropRemoved("ru", "кот") },
+            { clearRemoved("ru") },
+            { deleteLanguage("en") },
+        )) {
+            File(asideDir, now.toString()).apply { mkdirs(); File(this, PersonalStore.NAME).writeText("мама") }
+            val store = store(clock = { now })
+            assertTrue(store.delete())
+            assertFalse(asideDir.exists())
+            store.close()
         }
     }
 
     @Test
     fun `deleting a language or everything leaves nothing behind`() {
         val store = store()
-        store.replaceWords("ru", words())
+        assertTrue(store.moveWordsIn("ru", File(tmp.root, "none.txt"), words()))
         store.replaceWords("en", LearnedWords().apply { add("hello", WordSource.TYPED, 1L) })
         assertTrue(store.deleteLanguage("ru"))
         assertEquals(0, store.loadWords("ru")!!.size)
         assertEquals(1, store.loadWords("en")!!.size)
-        store.close()
-        assertFalse(bytesOnDisk().holds("мама"))
+        assertEquals("not moved in again", true, store.isMoved("ru", PersonalStore.WORDS))
+        assertFalse(bytesOnDisk().holdsAny("мама"))
 
         asideDir.mkdirs()
-        File(asideDir, "${PersonalStore.NAME}.1").writeText("old")
+        File(asideDir, "1").writeText("old")
         assertTrue(store.deleteAll())
         assertTrue(PersonalStore.FILE_SUFFIXES.none { File(dbFile.path + it).exists() })
         assertFalse(asideDir.exists())
@@ -300,6 +451,51 @@ class PersonalStoreTest {
         assertTrue("${times.min()} ms", times.min() < 5_000)
     }
 
+    @Test
+    fun `a model at its caps is flushed and a word deleted in good time`() {
+        val entries = ArrayList<PersonalModel.Entry>()
+        fun add(tag: Char, key: String) { entries += PersonalModel.Entry(tag, key, doubleArrayOf(2.0)) }
+        repeat(20_000) { add(PersonalModel.WORD, name(it)) }
+        repeat(30_000) { add(PersonalModel.PAIR, "${name(it)}\t${name(it + 1)}") }
+        repeat(5_000) { add(PersonalModel.FIX, "ъ${name(it)}\t${name(it)}") }
+        repeat(5_000) { add(PersonalModel.KEPT, name(it)) }
+        repeat(2_000) { add(PersonalModel.PHRASE, "${name(it)} ${name(it + 7)}") }
+        val model = PersonalModel.fromEntries("ru", entries.asSequence())
+        val counts = model.entries().count { it.tag != PersonalModel.BOLDNESS }
+        val words = LearnedWords()
+        repeat(5_000) { words.add(name(it), WordSource.TYPED, it.toLong()) }
+        val store = store()
+
+        fun timed(block: () -> Boolean): Long {
+            val start = System.nanoTime()
+            assertTrue(block())
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        val first = timed { store.replaceModel("ru", model) }
+        store.replaceWords("ru", words)
+        model.learnWord(name(1), name(2))
+        val flush = (1..3).map { timed { store.replaceModel("ru", model) } }
+        val word = name(5)
+        words.forget(word, 9L)
+        model.forgetWord(word)
+        val delete = timed { store.deleteWord("ru", word, words, model) }
+        println("PersonalStore at the caps, $counts counts: first write $first ms, flush of one change ${flush.joinToString()} ms, deleteWord $delete ms")
+        assertTrue("$counts counts", counts >= 55_000)
+        assertEquals(model.lines(), store.loadModel("ru")!!.lines())
+    }
+
+    /** A word of letters only, different for each [i]. */
+    private fun name(i: Int): String {
+        val letters = "абвгдежзиклмнопрстуфхцчшщэюя"
+        val out = StringBuilder()
+        var n = i
+        do {
+            out.append(letters[n % letters.length])
+            n /= letters.length
+        } while (n > 0)
+        return "сл$out"
+    }
+
     /** Learned words up to 5,000, and 20,001 counts: 10,001 words and the pairs between them, with touches. */
     private fun fill(words: LearnedWords, model: PersonalModel) {
         repeat(5_000 - words.size) { words.add("слово$it", WordSource.TYPED, it.toLong(), count = it % 7 + 1) }
@@ -312,16 +508,18 @@ class PersonalStoreTest {
         "абвгдеёжзийклмнопрстуфхцчшщъыьэюя".forEach { model.learnTouch(it, Touch(0.1f, 0.1f)) }
     }
 
-    /** Every TEXT value of every table but the language, with its table. */
-    private fun rows(): List<Pair<String, String>> =
+    private class Cell(val table: String, val column: String, val text: String)
+
+    /** Every value of every table but the language, as text, with its table and column. */
+    private fun rows(): List<Cell> =
         SQLiteDatabase.openDatabase(dbFile.path, null, RAW).use { db ->
             StoreRows.TABLES.flatMap { table ->
                 db.rawQuery("SELECT * FROM $table", null).use { c ->
-                    val out = ArrayList<Pair<String, String>>()
+                    val out = ArrayList<Cell>()
                     while (c.moveToNext()) {
                         for (i in 0 until c.columnCount) {
-                            if (c.getColumnName(i) != "lang" && c.getType(i) == android.database.Cursor.FIELD_TYPE_STRING) {
-                                out += table to c.getString(i)
+                            if (c.getColumnName(i) != "lang" && c.getType(i) != Cursor.FIELD_TYPE_NULL) {
+                                out += Cell(table, c.getColumnName(i), c.getString(i))
                             }
                         }
                     }
@@ -330,12 +528,24 @@ class PersonalStoreTest {
             }
         }
 
+    /** Whether [text] holds [word] as a whole word, in any case, "ё" as "е": split and folded here. */
+    private fun holdsForm(text: String, word: String): Boolean {
+        fun fold(s: String) = s.lowercase().replace('ё', 'е')
+        return text.split(Regex("[^\\p{L}]+")).any { it.isNotEmpty() && fold(it) == fold(word) }
+    }
+
     private fun bytesOnDisk(): ByteArray =
         PersonalStore.FILE_SUFFIXES.map { File(dbFile.path + it) }.filter { it.exists() }
             .fold(ByteArray(0)) { all, f -> all + f.readBytes() }
 
     private fun ByteArray.holds(text: String): Boolean =
         listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE).any { indexOf(text.toByteArray(it)) >= 0 }
+
+    /** Whether any spelling of [word] is on disk: as written, "ё" as "е", capitalised, upper case. */
+    private fun ByteArray.holdsAny(word: String): Boolean {
+        val plain = word.replace('ё', 'е')
+        return listOf(word, plain).flatMap { listOf(it, it.replaceFirstChar(Char::uppercaseChar), it.uppercase()) }.any { holds(it) }
+    }
 
     private fun ByteArray.indexOf(part: ByteArray): Int {
         outer@ for (i in 0..size - part.size) {
@@ -345,10 +555,11 @@ class PersonalStoreTest {
         return -1
     }
 
-    private fun asideCopy(): File {
-        val copies = asideDir.listFiles().orEmpty().filter { it.name == "${PersonalStore.NAME}.1000" }
-        assertNotNull(asideDir.listFiles()?.joinToString(), copies.singleOrNull())
-        return copies.single()
+    /** The one set of files set aside. */
+    private fun asideSet(): File {
+        val sets = asideDir.listFiles().orEmpty().toList()
+        assertNotNull(sets.joinToString(), sets.singleOrNull())
+        return sets.single()
     }
 
     private companion object {

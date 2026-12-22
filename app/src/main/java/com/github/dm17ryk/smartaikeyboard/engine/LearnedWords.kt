@@ -130,8 +130,35 @@ class LearnedWords {
         return true
     }
 
-    /** Forgets a removed word for good (the keyboard may then learn it again). */
-    @Synchronized fun dropRemoved(word: String): Boolean = removed.remove(normalize(word)) != null
+    /**
+     * Forgets a removed word for good (the keyboard may then learn it again): no note of the removed
+     * list names it any more either (#719).
+     */
+    @Synchronized fun dropRemoved(word: String): Boolean {
+        if (removed.remove(normalize(word)) == null) return false
+        clearNotes(ForgottenWord(word))
+        return true
+    }
+
+    /**
+     * The user deleted [word] (#644 stage 4): every learned form of it ([ForgottenWord]: any case, "ё"
+     * as "е", so "ещё" takes "еще" along) goes to the removed list as [RemovedReason.DELETED], and no
+     * note of that list names it any more. Returns the forms that were learned.
+     */
+    @Synchronized fun forget(word: String, now: Long): List<String> {
+        val gone = ForgottenWord(word)
+        val forms = words.keys.filter(gone::isWord)
+        forms.forEach { remove(it, RemovedReason.DELETED, now) }
+        clearNotes(gone)
+        return forms
+    }
+
+    /** Takes the note off every removed word whose note is [gone] (the new spelling of an edit). */
+    private fun clearNotes(gone: ForgottenWord) {
+        for ((w, r) in removed.entries.toList()) {
+            if (r.note != null && gone.isWord(r.note)) removed[w] = r.copy(note = null) // keeps its place
+        }
+    }
 
     /**
      * Renames [old] to [new]: the word keeps its source, count, dates and kept mark. When [new] is
