@@ -235,10 +235,10 @@ enum class SettingsScreen(
     ),
     /**
      * Keys & look's Accents under a worn skin (#623), Space mission with both switches on: they are on offer, with
-     * no note against them, and the live keyboard's letters glow and its Shift and Delete take the skin's orange.
+     * no note against them, and the live keyboard's letters take the spectrum and its Shift and Delete the skin's orange.
      */
     KEYS_SKIN_ACCENTS(
-        "keys_skin_accents", SettingsPage.KEYS, at = "ACCENTS",
+        "keys_skin_accents", SettingsPage.KEYS, atRes = R.string.look_section_accents,
         style = KeyboardStyle(glowLegends = true, accentKeys = true).withSkin(Skins.byId("space_mission")!!),
     ),
     /**
