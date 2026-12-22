@@ -334,14 +334,16 @@ class CorrectorSwitchBackTest {
                 builds++
                 if (builds == 1) throw OutOfMemoryError("a test's build") else real(lang, wanted, gen)
             }
-            own.retryAfterMs = 0L
+            var now = 0L
+            own.clockMs = { now }
             own.request("en", keys("en"))
             own.awaitWorker()
             shadowOf(Looper.getMainLooper()).idle()
             assertNull(own.get("en"))
             assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
 
-            val english = load("en", own) // the next field asks for the same language
+            now += CorrectorRepository.OUT_OF_MEMORY_RETRIES_MS[0]
+            val english = load("en", own) // a later field asks for the same language
             assertEquals("built again", 2, builds)
             assertSame(english, own.get("en"))
             assertNull("no failure once loaded", own.failure("en"))
@@ -350,24 +352,69 @@ class CorrectorSwitchBackTest {
         }
     }
 
+    /** Asks [repo] for [lang] and waits until its load, if one starts, has been reported. */
+    private fun ask(repo: CorrectorRepository, lang: String) {
+        repo.request(lang, keys(lang))
+        repo.awaitWorker()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     @Test
-    fun `an unreadable word list or another failure is not built again at the next field`() {
+    fun `a build out of memory is built again after 30 s, 2 and 10 min, then only at a switch`() {
+        val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+        try {
+            var now = 0L
+            own.clockMs = { now }
+            val builds = HashMap<String, Int>()
+            own.builder = { lang, _, _ ->
+                builds.merge(lang, 1, Int::plus)
+                throw OutOfMemoryError("a test's build")
+            }
+            ask(own, "en")
+            assertEquals(1, builds["en"])
+            for ((wait, after) in listOf(30_000L to 2, 120_000L to 3, 600_000L to 4)) {
+                now += wait - 1
+                ask(own, "en")
+                assertEquals("not yet, ${wait - 1} ms on", after - 1, builds["en"])
+                now += 1
+                ask(own, "en")
+                assertEquals("$wait ms on: built again", after, builds["en"])
+            }
+            now += DAY_MS
+            ask(own, "en")
+            assertEquals("after the third wait, no field builds it, not even a day on", 4, builds["en"])
+            assertEquals(CorrectorRepository.Failure.OUT_OF_MEMORY, own.failure("en"))
+            assertFalse(own.isLoading("en"))
+            ask(own, "he")
+            ask(own, "en")
+            assertEquals("a switch to it builds it", 5, builds["en"])
+        } finally {
+            own.shutdown()
+        }
+    }
+
+    @Test
+    fun `an unreadable word list is not built again at a field, another failure once more 30 s on`() {
         for ((thrown, failure) in listOf(null to CorrectorRepository.Failure.UNREADABLE, IllegalStateException("a test's build") to CorrectorRepository.Failure.ERROR)) {
             val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
             try {
+                var now = 0L
+                own.clockMs = { now }
                 var builds = 0
                 own.builder = { _, _, _ ->
                     builds++
                     thrown?.let { throw it }
                     null // no word list could be read
                 }
-                own.retryAfterMs = 0L
-                repeat(2) {
-                    own.request("en", keys("en"))
-                    own.awaitWorker()
-                    shadowOf(Looper.getMainLooper()).idle()
-                }
-                assertEquals("$failure: one build", 1, builds)
+                repeat(2) { ask(own, "en") }
+                assertEquals("$failure: one build at once", 1, builds)
+                now += CorrectorRepository.ERROR_RETRIES_MS[0]
+                ask(own, "en")
+                val retried = if (failure == CorrectorRepository.Failure.ERROR) 1 else 0
+                assertEquals("$failure: 30 s on", 1 + retried, builds)
+                now += DAY_MS
+                ask(own, "en")
+                assertEquals("$failure: no more", 1 + retried, builds)
                 assertEquals(failure, own.failure("en"))
                 assertFalse(own.isLoading("en"))
             } finally {
@@ -422,6 +469,7 @@ class CorrectorSwitchBackTest {
         const val POLL_MS = 50L
         const val MB = 1024L * 1024L
         const val HEAP_TRIES = 3
+        const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** Words every corrector of its language knows: one that does not was not loaded. */
         val COMMON_WORDS = mapOf(

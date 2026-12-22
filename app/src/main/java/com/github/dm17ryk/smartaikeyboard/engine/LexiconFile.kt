@@ -445,21 +445,23 @@ object LexiconFile {
      * Reads the compiled file in [input] whole into a buffer on the heap, for [open] (#698): what the
      * app does when it cannot map a copy of the file. The array is the length the header gives, so a
      * file of N bytes takes N bytes of heap, with no larger buffer on the way. Nothing is allocated
-     * before the header is checked (its magic, version and size) and the length it gives is the
-     * file's own [length], where the caller knows it (the asset's length in the APK): a damaged
-     * header asks for no array of a size it made up. [open] then checks the rest, the CRC of the
-     * body too.
+     * before the header is checked (its magic, version and size), and the length it gives may not
+     * be more than the file's own [length], where the caller knows it (the asset's length in the
+     * APK): a damaged header asks for no array larger than the file. [open] then checks the rest,
+     * the CRC of the body too.
      *
-     * @param length the file's length, or -1 when it is not known.
+     * @param length the file's length, or -1 when it is not known; only a cap.
      * @throws LexiconFormatException when the header is not one of this version, gives no length
-     *   this app could hold or another than [length], or the file ends before it or goes on after it.
+     *   this app could hold or more than [length], or the file ends before it or goes on after it.
      */
     fun read(input: InputStream, length: Long = -1L): ByteBuffer {
         val header = ByteArray(HEADER_SIZE)
         val got = readFully(input, header, 0)
         checkHeader(header, got)
         val size = fileSize(header)
-        if (size < HEADER_SIZE || size > MAX_READ_SIZE || (length >= 0 && size != length)) {
+        // The asset's length only caps the array: a length that is off cannot refuse a good file, and
+        // the end of the stream and the CRC catch the rest.
+        if (size < HEADER_SIZE || size > MAX_READ_SIZE || (length >= 0 && size > length)) {
             val known = if (length >= 0) " in a file of $length bytes" else ""
             throw LexiconFormatException("compiled word list: a header that gives a file of $size bytes$known")
         }

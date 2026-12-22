@@ -17,7 +17,8 @@ object BuiltInLanguages {
             lang, list = { folder -> assets.list(folder) }, openAsset = { path -> assets.open(path) },
             mapAsset = copies?.let { c -> { path: String -> c.map(path) { assets.open(path) } } },
             // An asset's stream, before any read, gives its whole length (its size in the APK,
-            // inflated): AssetManager.AssetInputStream.available().
+            // inflated): AssetManager.AssetInputStream.available(). Only a cap on the array
+            // LexiconFile.read makes, so a length that is off cannot refuse a good file.
             assetLength = { stream -> stream.available().toLong() },
         )
 

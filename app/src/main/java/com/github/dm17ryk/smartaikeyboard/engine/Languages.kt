@@ -29,11 +29,13 @@ object Languages {
      * the language has one (a test's assets, a language pack; the APK has none). Null when the
      * language has no words that can be read: it then types without corrections.
      *
-     * [damaged] holds the languages whose file failed to read before: it is filled here, and such a
-     * file is not read again ([readFailed] is told so, with no error). A file in the APK does not
-     * change while the app runs, so the app keeps this for the life of its process, and a damaged
-     * file is not inflated whole again at every switch to its language. Running out of memory
-     * while it is read is no damage: that error goes to the caller, and the file is read again later.
+     * [damaged] holds the languages whose file was found damaged before (a [LexiconFormatException]:
+     * its format, its length or its CRC): it is filled here, and such a file is not read again
+     * ([readFailed] is told so, with no error). A file in the APK does not change while the app runs,
+     * so the app keeps this for the life of its process, and a damaged file is not inflated whole
+     * again at every switch to its language. Any other error is no damage: running out of memory
+     * goes to the caller as it is, and another IOException or RuntimeException of the read is thrown
+     * on when there is no text either, so the caller can read the file again later.
      */
     fun lexicon(
         source: LanguageSource,
@@ -53,6 +55,9 @@ object Languages {
             // A file the checks let through that still breaks the reader (an index out of its bounds).
             fallBack("cannot read the compiled word list of ${source.id}: $e", e)
         }
+        // An error reading the file that is no damage (an IOException of the stream, a reader that
+        // broke): thrown on when the language has no text either, so the caller tries again later.
+        var unread: Exception? = null
         if (damaged != null && source.id in damaged) {
             readFailed("the compiled word list of ${source.id} was found damaged before; not read again", null)
         } else {
@@ -60,15 +65,21 @@ object Languages {
                 // Its CRC is checked as it opens: a bad block of the APK shows here, as a format error.
                 val read = source.readLexicon()
                 if (read != null) return LexiconFile.open(read, misspellings.words, checkBody = true)
-            } catch (e: java.io.IOException) {
+            } catch (e: LexiconFormatException) {
+                // Damaged, cut off, grown, of another version: the file itself, which stays so.
                 damaged?.add(source.id)
                 readFailed("cannot read the compiled word list of ${source.id} into memory: ${e.message}", e)
+            } catch (e: java.io.IOException) {
+                unread = e
+                readFailed("cannot read the compiled word list of ${source.id} into memory: ${e.message}", e)
             } catch (e: RuntimeException) {
-                damaged?.add(source.id)
+                unread = e
                 readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
             }
         }
-        return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
+        val text = source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
+        if (text == null && unread != null) throw unread
+        return text
     }
 
     /**

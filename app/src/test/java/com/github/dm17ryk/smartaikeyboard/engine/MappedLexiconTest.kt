@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -368,10 +369,12 @@ class MappedLexiconTest {
         assertEquals(LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE).words(), LexiconFile.open(buffer, EXCLUDE).words())
         val huge = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, -1) } // 4 GB
         assertTrue(failure("4 GB") { LexiconFile.read(huge.inputStream()) }.contains("a file of"))
-        // The asset's own length, where it is known, is the one the header must give.
+        // The asset's own length, where it is known, caps the size the header gives: a length that
+        // is off by more refuses no good file (the end of the stream and the CRC check the rest).
         assertEquals(bytes.size, LexiconFile.read(bytes.inputStream(), bytes.size.toLong()).capacity())
-        val other = failure("another length") { LexiconFile.read(bytes.inputStream(), bytes.size + 1L) }
-        assertTrue(other, other.contains("a file of ${bytes.size + 1} bytes"))
+        assertEquals(bytes.size, LexiconFile.read(bytes.inputStream(), bytes.size + 1000L).capacity())
+        val less = failure("a shorter asset") { LexiconFile.read(bytes.inputStream(), bytes.size - 1L) }
+        assertTrue(less, less.contains("gives a file of ${bytes.size} bytes in a file of ${bytes.size - 1} bytes"))
     }
 
     /**
@@ -403,11 +406,12 @@ class MappedLexiconTest {
 
     /**
      * A damaged file in the APK is read once for the life of the process (#698 review): the app keeps
-     * the set, and the next load of the language does not open it again. Running out of memory is no
-     * damage: it goes to the caller and leaves nothing remembered, so a later load reads it again.
+     * the set, and the next load of the language does not open it again. Only a format error is
+     * damage: running out of memory, another IOException or a RuntimeException goes to the caller
+     * and leaves nothing remembered, so a later load reads the file again.
      */
     @Test
-    fun `a damaged APK file is not read again, and running out of memory is not taken for damage`() {
+    fun `a damaged APK file is not read again, and other errors are not taken for damage`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
         val compiled = LexiconFile.write(Lexicon.load("the\t100\nalot\t50\ncat\t10\n".reader().buffered(), misspellings.words), misspellings.words)
         val damaged = compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
@@ -432,19 +436,30 @@ class MappedLexiconTest {
         assertEquals("not opened again", listOf<String>(), opened)
         assertTrue(unread.toString(), unread.single().first.contains("found damaged before") && unread.single().second == null)
 
-        val failing = object : LanguageSource {
-            override val id = "yy"
-            override val rules = LanguageRules.builtIn("en")
-            override fun open(entry: LanguageEntry): BufferedReader? = null
-            override fun readLexicon(): ByteBuffer = throw OutOfMemoryError("test")
+        // Errors that are no damage of the file: thrown on to the caller (which tries again later),
+        // never remembered. With a text to read instead, that text gives the words.
+        for (thrown in listOf(OutOfMemoryError("test"), IOException("a stream error"), IllegalStateException("a reader that broke"))) {
+            for (withText in listOf(false, true)) {
+                val failing = object : LanguageSource {
+                    override val id = "yy"
+                    override val rules = LanguageRules.builtIn("en")
+                    override fun open(entry: LanguageEntry): BufferedReader? =
+                        if (withText && entry == LanguageEntry.WORDS) "the\t100\ncat\t10\n".reader().buffered() else null
+                    override fun readLexicon(): ByteBuffer = throw thrown
+                }
+                val what = "$thrown, text $withText"
+                try {
+                    val read = Languages.lexicon(failing, misspellings, damaged = remembered) { _, _ -> }
+                    assertTrue(what, withText && thrown !is Error)
+                    assertEquals(what, listOf("the", "cat"), read!!.words())
+                } catch (e: Throwable) {
+                    if (e is AssertionError) throw e
+                    assertTrue("$what: $e", !withText || thrown is Error)
+                    assertSame(what, thrown, e)
+                }
+                assertEquals(what, setOf("xx"), remembered)
+            }
         }
-        try {
-            Languages.lexicon(failing, misspellings, damaged = remembered) { _, _ -> }
-            fail("out of memory went unseen")
-        } catch (e: OutOfMemoryError) {
-            assertEquals("test", e.message)
-        }
-        assertEquals(setOf("xx"), remembered)
     }
 
     private fun smallFile(): ByteArray =

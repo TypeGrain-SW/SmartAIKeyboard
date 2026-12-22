@@ -208,36 +208,56 @@ class CorrectorRepository(
         /** Its word list could not be read: the APK's own file is damaged, which an update or a reinstall fixes. */
         UNREADABLE,
 
-        /** The heap ran out while it was built: built again at a later request ([retryAfterMs]). */
+        /**
+         * The heap ran out while it was built: built again at a later request, 30 s, 2 min and 10 min
+         * after each failure ([OUT_OF_MEMORY_RETRIES_MS]), then only at a switch to it.
+         */
         OUT_OF_MEMORY,
 
-        /** Something else failed while it was built (its learned words, say): built again at the next switch to it. */
-        ERROR,
+        /**
+         * Something else failed while it was built (its learned words, an error reading its file that
+         * is no damage): built once more at a request 30 s on ([ERROR_RETRIES_MS]), then only at a
+         * switch to it.
+         */
+        ERROR;
+
+        /** How long after the first, second, ... failure in a row a request of the same language builds it again. */
+        internal val retriesMs: List<Long>
+            get() = when (this) {
+                UNREADABLE -> emptyList()
+                OUT_OF_MEMORY -> OUT_OF_MEMORY_RETRIES_MS
+                ERROR -> ERROR_RETRIES_MS
+            }
     }
 
-    /** Each language's last failure, with when it came ([nowMs]); none once it loaded. */
-    private val failures = ConcurrentHashMap<String, Pair<Failure, Long>>()
+    /** A language's last failure, when it came ([clockMs]), and how many of that kind came in a row. */
+    private class Failed(val failure: Failure, val at: Long, val inRow: Int)
+
+    /** Each language's last failure; none once it loaded. Kept as long as the keyboard: a new start tries again. */
+    private val failures = ConcurrentHashMap<String, Failed>()
 
     /** Why the last load of [lang] gave no corrector; null when it gave one, or none finished. */
-    fun failure(lang: String): Failure? = failures[lang]?.first
+    fun failure(lang: String): Failure? = failures[lang]?.failure
 
-    /**
-     * How long after a build that ran out of memory the next request of the same language builds it
-     * again: the page is built for every field and more, and a build takes a second or more.
-     */
+    /** The time in ms that the retries count from; a test moves its own. */
     @androidx.annotation.VisibleForTesting
-    internal var retryAfterMs = OUT_OF_MEMORY_RETRY_MS
+    internal var clockMs: () -> Long = { System.nanoTime() / NANOS_PER_MS }
 
-    private fun nowMs(): Long = System.nanoTime() / NANOS_PER_MS
+    private fun failed(lang: String, failure: Failure) {
+        val inRow = failures[lang]?.takeIf { it.failure == failure }?.inRow ?: 0
+        failures[lang] = Failed(failure, clockMs(), inRow + 1)
+    }
 
     /**
-     * Whether a request of [lang], the language asked for already, builds it again: its last build ran
-     * out of memory at least [retryAfterMs] ago (#698). Under [cacheLock].
+     * Whether a request of [lang], the language asked for already, builds it again (#698): the page is
+     * built for every field and more, and a build takes a second or more, so only once the wait its
+     * last failure gives ([Failure.retriesMs]) is over. Under [cacheLock].
      */
     private fun retryDue(lang: String): Boolean {
         if (loadedLang != lang || corrector != null) return false
-        val (failure, at) = failures[lang] ?: return false
-        return failure == Failure.OUT_OF_MEMORY && nowMs() - at >= retryAfterMs
+        val last = failures[lang] ?: return false
+        val wait = last.failure.retriesMs.getOrNull(last.inRow - 1) ?: return false
+        return clockMs() - last.at >= wait
     }
 
     /**
@@ -324,7 +344,7 @@ class CorrectorRepository(
                 // Swapped in or built by another load meanwhile (#625): that one stays, reported once.
                 if (loadedLang == lang && corrector != null) return@executeOrDrop
                 keys?.let { (now, geometry) -> result?.let { useKeys(it, geometry, now.large) } }
-                if (failure == null) failures.remove(lang) else failures[lang] = failure to nowMs()
+                if (failure == null) failures.remove(lang) else failed(lang, failure)
                 corrector = result
                 // A concurrent block() reaches the published corrector here or in block() itself.
                 result?.let { if (it.blocked != blocked) it.blocked = blocked }
@@ -594,8 +614,15 @@ class CorrectorRepository(
         private const val TAG = "CorrectorRepository"
         private const val NANOS_PER_MS = 1_000_000L
 
-        /** [retryAfterMs] on a phone: half a minute, so a heap that stays full is not hammered by builds. */
-        const val OUT_OF_MEMORY_RETRY_MS = 30_000L
+        /**
+         * The waits after a build that ran out of memory, the first, second and third time in a row:
+         * half a minute, 2 and 10 minutes, so a heap that stays full is not hammered by builds. After
+         * the third, only a switch to the language or a new start of the keyboard builds it again.
+         */
+        val OUT_OF_MEMORY_RETRIES_MS = listOf(30_000L, 120_000L, 600_000L)
+
+        /** The wait after a build that failed otherwise: one more try, half a minute on. */
+        val ERROR_RETRIES_MS = listOf(30_000L)
         private const val MB = 1024L * 1024L
 
         /**
