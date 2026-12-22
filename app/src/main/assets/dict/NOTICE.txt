@@ -49,8 +49,7 @@ Missing word forms (#246): ru.txt also has forms of its own words that the subti
 dictionary (https://opencorpora.org/, CC BY-SA 3.0, revision 417150, read with pymorphy3) by
 tools/dict_paradigms/make_paradigms.py. They follow the corpus lines after a "#generated" line, each
 with a count below 20 worked out from its word's counts, so every one ranks below every corpus word.
-The corpus lines are unchanged, but for words that are no words, which the script drops (in ru.txt
-those with "ъ" not before "е", "ё", "ю" or "я", #705). CC BY-SA 3.0 lets an
+The corpus lines are unchanged. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)

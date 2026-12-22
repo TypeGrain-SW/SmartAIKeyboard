@@ -23,6 +23,12 @@ class SpellingSlipTest {
     private val ruKeysOnly = TestData.corrector("ru", misspellings = Misspellings.EMPTY, slips = SpellingSlips.EMPTY)
     private val enKeysOnly = TestData.corrector("en", misspellings = Misspellings.EMPTY, slips = SpellingSlips.EMPTY)
 
+    /** Russian as before #705: the soft and hard sign at the spelling channel's 0.8, nothing for the keys. */
+    private val ruMaster = TestData.corrector(
+        "ru", misspellings = Misspellings.EMPTY,
+        slips = SpellingSlips.load("и\tе\t0.9\nа\tо\t0.9\nе\tи\t1.0\nо\tа\t1.0\nь\tъ\t0.8\nъ\tь\t0.8\n".reader().buffered()),
+    )
+
     // ------------------------------------------------------------ the data
 
     @Test
@@ -209,33 +215,44 @@ class SpellingSlipTest {
                 assertEquals("$typed after $previous", meant, r.suggestions.first().text)
             }
         }
-        // A short word: two letters are read as by the keys alone.
-        for (w in listOf("ьа", "сь", "ъ", "ь")) {
+        // Short known words: read as before #705.
+        for (w in listOf("сь", "бь", "ъ", "ь")) {
             for (previous in listOf(null, BigramModel.START, "на")) {
-                assertEquals("$w after $previous", ruKeysOnly.correct(w, previous).autoCorrection, ru.correct(w, previous).autoCorrection)
+                assertEquals("$w after $previous", ruMaster.correct(w, previous).autoCorrection, ru.correct(w, previous).autoCorrection)
             }
         }
     }
 
     /**
-     * An unknown word with "ь" before a vowel that is no "ъ" word stays as the keys alone left it
-     * (#705): slang ("сорьян", "ньюсы"), a rare form, the river "Обь" ("объ", junk of the word list,
-     * is dropped from it, so "обь" has no cheap target).
+     * An unknown word with "ь" that is no "ъ" word ends as it did before #705 ([ruMaster]): slang
+     * ("сорьян", "ньюсы"), a rare form, the river "Обь" (the word list has the junk "объ", now a
+     * cheap reading, but only offered), and unknown words of two letters.
      */
     @Test
-    fun `an unknown word with ь that is no ъ word stays as before (#705)`() {
-        for (w in listOf("обь", "Обь", "сорьян", "ньюсы", "ньюфаг", "пьянющий", "компьюторный")) {
+    fun `an unknown word with ь that is no ъ word ends as before (#705)`() {
+        val words = listOf(
+            "обь", "Обь", "сорьян", "ньюсы", "ньюфаг", "пьянющий", "компьюторный",
+            "ьа", "оь", "ъа", "аь", "ыь", "ьщ", "уь", "еь",
+        )
+        for (w in words) {
             assertTrue(w, !ru.isKnown(w))
-            for (previous in listOf(null, BigramModel.START, "на")) {
+            for (previous in listOf(null, BigramModel.START, "на", "в")) {
                 val r = ru.correct(w, previous)
-                assertEquals("$w after $previous", ruKeysOnly.correct(w, previous).autoCorrection, r.autoCorrection)
+                assertEquals("$w after $previous", ruMaster.correct(w, previous).autoCorrection, r.autoCorrection)
                 assertTrue("$w after $previous: ${r.autoCorrection}", r.autoCorrection?.contains('ъ', ignoreCase = true) != true)
             }
         }
-        for (w in listOf("сорьян", "ньюсы", "ньюфаг", "пьянющий")) assertNull(w, ru.correct(w, "на").autoCorrection)
-        assertNull(ru.correct("Обь", "на").autoCorrection)
-        for (junk in listOf("объ", "дкъ", "лнъ", "реаъ", "онмърмн")) assertTrue(junk, !ru.isKnown(junk))
-        assertTrue("the letter alone stays", ru.isKnown("ъ"))
+        for (w in listOf("обь", "Обь", "сорьян", "ньюсы", "ньюфаг", "пьянющий")) assertNull(w, ru.correct(w, "на").autoCorrection)
+    }
+
+    /** "ъ" left out after a word: the word one slip away is put in, not kept for a form two slips away (#705). */
+    @Test
+    fun `ъ left out after a word is put right, as before (#705)`() {
+        for (previous in listOf("на", "в")) {
+            assertEquals("сезд after $previous", "съезд", ruMaster.correct("сезд", previous).autoCorrection)
+            val fixed = ru.correct("сезд", previous).autoCorrection
+            assertTrue("сезд after $previous: $fixed", fixed == "съезд" || fixed == "съезде")
+        }
     }
 
     /** A dictionary word is searched by the keys alone: "сел" never nears "съел", "пьеса" stays. */

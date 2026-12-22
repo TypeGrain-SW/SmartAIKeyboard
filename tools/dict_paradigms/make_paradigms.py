@@ -11,8 +11,7 @@ Usage (see README.md in this folder for the setup and the pinned versions):
 
   Without --write it only prints what it would add. Run it again on its own output and it gives the
   same file: the lines after the GENERATED_MARKER line are the generated ones and are dropped and made
-  again (the corpus lines all have CORPUS_MIN_COUNT or more, see assets/dict/NOTICE.txt). Corpus words
-  that are no words (JUNK) are dropped from the list. The keyboard
+  again (the corpus lines all have CORPUS_MIN_COUNT or more, see assets/dict/NOTICE.txt). The keyboard
   knows the generated words like any other, but its letter model learns from the corpus words only
   (Lexicon.countedWords).
 
@@ -64,10 +63,6 @@ CORPUS_MIN_COUNT = 20
 # keyboard knows those words, but its letter model learns from the corpus words only.
 GENERATED_MARKER = '#generated'
 MARKER_NOTE = 'word forms added by tools/dict_paradigms (#246), not counted in the corpus'
-# Corpus words that are no words, dropped from the list (#705): Russian with "ъ" not before "е",
-# "ё", "ю" or "я" ("объ", "дкъ", and text in the wrong code page: "онмърмн" for "понятно"). With "ь"
-# typed for "ъ" a cheap slip, they took words such as "Обь". The letter "ъ" alone stays.
-JUNK = {'ru': re.compile(r'^(?=.{2}).*ъ(?![еёюя])')}
 # Least count a form must be expected to have in the corpus to be added.
 MIN_EST = 10.0
 # Lowest count a generated form is given. The keyboard scores every generated form as the rarest
@@ -270,14 +265,10 @@ NOT_NOW = {
 }
 
 
-def read_dict(path, lang=None):
-    """
-    The corpus lines of the dictionary and the generated ones (after GENERATED_MARKER), without the
-    corpus words of [lang] that are no words (JUNK).
-    """
+def read_dict(path):
+    """The corpus lines of the dictionary and the generated ones (after GENERATED_MARKER)."""
     corpus, generated = {}, {}
     part = corpus
-    junk = JUNK.get(lang)
     with open(path, encoding='utf-8') as f:
         for line in f:
             if line.startswith(GENERATED_MARKER):
@@ -285,8 +276,6 @@ def read_dict(path, lang=None):
                 continue
             word, _, count = line.rstrip('\n').partition('\t')
             if not count:
-                continue
-            if part is corpus and junk is not None and junk.search(word):
                 continue
             if part is corpus and int(count) < CORPUS_MIN_COUNT:
                 sys.exit(f'{path}: "{word}" counts {count}, below the corpus cut, before {GENERATED_MARKER}')
@@ -339,7 +328,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST):
     if lang not in BACKENDS:
         sys.exit(f'{lang}: no morphology backend')
     m = BACKENDS[lang]()
-    corpus, _ = read_dict(dict_path, lang)
+    corpus, _ = read_dict(dict_path)
     known = {m.fold(w) for w in corpus}
     exact = set(corpus)
     # Compared by folded spelling: the keyboard treats "е" and "ё" as almost one letter, so the twin of a

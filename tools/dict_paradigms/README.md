@@ -45,13 +45,6 @@ like any other, but:
 After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSimulatorTest`) and
 `MisspellingsTest`, and compare with the dictionary before.
 
-## Words dropped
-
-Corpus words that are no words (`JUNK` in the script) are dropped from the list when it is written:
-in Russian, a word with "ъ" not before "е", "ё", "ю" or "я" ("объ", "дкъ", and text in the wrong code
-page such as "онмърмн" for "понятно"). With "ь" typed for "ъ" a cheap slip (#705), they took real
-words such as "Обь". The letter "ъ" alone stays.
-
 ## The forms added
 
 - A form is counted from its lexeme's own counts: the lexeme's size is worked out from the forms

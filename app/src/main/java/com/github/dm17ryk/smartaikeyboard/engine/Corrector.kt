@@ -1081,7 +1081,12 @@ class Corrector(
                 // slip away needs only to beat it, and [Config.oneSlipLead] over every other such word.
                 val byKeys = slip?.let {
                     val capped = maxOf(minOf(typedScore, unknownWordCap(lower, it) + unseenCap(lower, it.text, unseenAfter)), typedAsForm)
-                    pickAutoCorrection(lower, pickable, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
+                    // The word with one letter more at the end that needs a whole slip more is no rival of
+                    // the word one slip away: "на сезд" is "съезд", not kept for "съезде" (#705).
+                    val rivals = pickable.filterNot { r ->
+                        isOneLetterLonger(r.text, it.text) && slipsOf(r) - slipsOf(it) >= config.closeCallSlip
+                    }
+                    pickAutoCorrection(lower, rivals, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
                         farKeyDiscount, typedFloor = capped, noRival = slipSplitTexts, completionPrefixes = prefixes)
                         .takeIf { p -> p.text == it.text }
                 } ?: usual
