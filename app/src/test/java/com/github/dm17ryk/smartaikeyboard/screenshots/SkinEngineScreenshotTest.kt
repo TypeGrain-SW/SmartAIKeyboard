@@ -83,7 +83,7 @@ class SkinEngineScreenshotTest {
         // #484 on engine_craft.png, so this image stays as it was. The New Year ornaments' BAUBLE (#535) is a
         // CIRCLE on these keys: it is on the New Year skins' images.
         val elsewhere = setOf(KeyOutline.ORB, KeyOutline.CUT, KeyOutline.NOTCHES) +
-            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.BAUBLE)
+            setOf(KeyOutline.HEX_KEY, KeyOutline.HONEYCOMB, KeyOutline.ROUGH, KeyOutline.CHIPPED, KeyOutline.FITTED, KeyOutline.PLATE, KeyOutline.BAUBLE)
         for (o in KeyOutline.entries - elsewhere) row(sheet, o.name, base.copy(outline = o))
     }
 

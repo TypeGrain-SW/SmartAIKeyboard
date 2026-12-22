@@ -48,6 +48,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendTypefaces
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.DeckDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.CapEffect
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyOutline
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeySpot
@@ -411,12 +412,13 @@ class DynamicKeyboardView(
         val pct = style.lighting.backlightPct
         val color = Backlight.glow(palette.top, legend, pct)
         // A typewriter skin's outline for the rim (#598) is no glow: it is drawn crisp round the letters, [radiusDp]
-        // out, and a glow (#623) goes round it.
+        // out, and a glow (#623) goes round it. A letter style's view draws no outline: it keeps it as a thin shadow.
         val rim = style.effects.legendGlow?.takeIf { it.overRim && color == 0 && tv is OutlinedLegendView }
         (tv as? OutlinedLegendView)?.outline(rim?.color ?: 0, (rim?.radiusDp ?: 0f) * density)
+        val round = own?.takeUnless { it.overRim && tv is OutlinedLegendView }
         when {
             color != 0 -> tv.setShadowLayer(Backlight.glowRadiusDp(pct) * density, 0f, 0f, color)
-            own != null -> tv.setShadowLayer(own.radiusDp * density, 0f, own.dyDp * density, own.color)
+            round != null -> tv.setShadowLayer(round.radiusDp * density, 0f, round.dyDp * density, round.color)
             else -> tv.setShadowLayer(0f, 0f, 0f, 0)
         }
     }
@@ -429,9 +431,10 @@ class DynamicKeyboardView(
         val face = SkinKeyOptions.faceAsDrawn(own, style.theme, style.effects, role, style.shape)
         val filmed = SkinKeyOptions.filmed(face, style.effects, role, style.shape)
         val lightest = SkinKeyOptions.lightestFace(filmed, style.effects, role, style.shape)
-        val legend = SkinKeyOptions.spectrumLegend(hue, own.legend, listOf(face, own.top, filmed))
-        val glow = SkinKeyOptions.spectrumGlow(style.effects.legendGlow?.takeUnless { it.overRim }, hue, legend, face, lightest)
-        val hint = SkinKeyOptions.spectrumHint(legend, style.theme.hintFor(own), face)
+        val worn = SkinKeyOptions.worn(face, own.legend, style.effects, role, style.shape)
+        val legend = SkinKeyOptions.spectrumLegend(hue, own.legend, listOf(face, own.top, filmed, worn))
+        val glow = SkinKeyOptions.spectrumGlow(style.effects.legendGlow?.takeUnless { it.overRim }, hue, legend, face, if (worn != face) worn else lightest)
+        val hint = SkinKeyOptions.spectrumHint(hue, legend, style.theme.hintFor(own), worn)
         return SpectrumLetter(own.copy(legend = legend), hint, glow?.dimmed(style.lighting.backlightPct))
     }
 
@@ -963,6 +966,12 @@ class DynamicKeyboardView(
      * margins become the frames' padding, so the keys keep their size, place and look.
      */
     private fun fillGaps(container: LinearLayout) {
+        val fitted = style.outline == KeyOutline.FITTED
+        val material = style.effects.caps.filterIsInstance<CapEffect.Material>().firstOrNull()
+        if (material != null || fitted) {
+            DebugLog.event("skin_geometry", "finish" to material?.finish?.name, "fitted" to fitted,
+                "gapDp" to style.gapDp, "rows" to container.childCount)
+        }
         val rows = (0 until container.childCount).mapNotNull { container.getChildAt(it) as? LinearLayout }
         val gapAbove = rows.map { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0 }
         rows.forEachIndexed { j, row ->
@@ -975,7 +984,7 @@ class DynamicKeyboardView(
             }
             val keys = (0 until row.childCount).map { row.getChildAt(it) }
             row.removeAllViews()
-            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom)) }
+            keys.forEach { key -> row.addView(wrapInGap(key, top, bottom, fitted || material != null)) }
         }
     }
 
@@ -992,10 +1001,19 @@ class DynamicKeyboardView(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, below))
     }
 
-    private fun wrapInGap(key: View, top: Int, bottom: Int): View {
+    private fun wrapInGap(key: View, top: Int, bottom: Int, extendCap: Boolean): View {
         val lp = key.layoutParams as LinearLayout.LayoutParams
         val left = lp.leftMargin
         val right = lp.rightMargin
+        // #516. Draw into the existing gap, without moving the key, legend or touch target.
+        if (extendCap) {
+            val cell = key as? ViewGroup
+            val cap = (key.background as? KeycapDrawable) ?: (cell?.getChildAt(0)?.background as? KeycapDrawable)
+            if (cap != null) {
+                cell?.clipChildren = false
+                cap.fitBlock(left, top, right, bottom)
+            }
+        }
         val frame = GapFrame(context, key, left, top, right, bottom) { dx, dy ->
             DebugLog.event("gap", "dx" to (dx / density).toInt(), "dy" to (dy / density).toInt())
         }
@@ -1062,7 +1080,7 @@ class DynamicKeyboardView(
             setTextColor(legend); setTextSize(TypedValue.COMPLEX_UNIT_PX, fullPx)
             typeface = legendFontFor(k.label); text = k.label; gravity = Gravity.CENTER
             includeFontPadding = false
-            glow(this, palette, legend, if (spectrum != null) spectrum.glow else style.effects.legendGlow?.takeUnless { it.overRim })
+            glow(this, palette, legend, if (spectrum != null) spectrum.glow else style.effects.legendGlow)
         }
         // A fully round typewriter cap has no free corner: like the real ones, it carries the letter only.
         // Rounded less (#434), it has corners like the other shapes.

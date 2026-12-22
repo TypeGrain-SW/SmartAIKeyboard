@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
@@ -171,6 +172,20 @@ class SkinOwnKeysTest {
             }
             assertTrue("$id: an outline to compare", solid > MIN_OUTLINE_PX)
             assertTrue("$id: a glow outside it", lit > solid)
+        }
+    }
+
+    @Test
+    fun `a typewriter skin's letters in a letter style keep the thin shadow, or glow in the spectrum`() {
+        for (id in listOf("tw_mint_chrome", "tw_vintage", "tw_black_chrome")) {
+            val skin = Skins.byId(id)!!
+            val rim = skin.effects.legendGlow!!
+            val block = plain.withSkin(skin).copy(letterStyle = LetterStyle.BLOCK)
+            val off = letterLabel(block)
+            assertEquals("$id: the rim's outline as a shadow", rim.color, off.shadowColor)
+            assertEquals("$id: a thin one", rim.radiusDp * density, off.shadowRadius, 0.01f)
+            val on = letterLabel(block.copy(glowLegends = true))
+            assertEquals("$id: the glow the plain letters have", letterLabel(plain.withSkin(skin).copy(glowLegends = true)).shadowColor, on.shadowColor)
         }
     }
 

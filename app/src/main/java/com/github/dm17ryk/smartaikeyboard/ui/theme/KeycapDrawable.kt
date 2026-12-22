@@ -90,7 +90,7 @@ class KeycapDrawable(
      * mechanical one, whose body then follows the skin's outline (#623).
      */
     private val skinCap: SkinCapPainter? =
-        look?.takeIf { it.pathCap && !morph && !shape.rimmed }?.let { SkinCapPainter(it, density) }
+        look?.takeIf { it.pathCap && !morph && !shape.rimmed }?.let { SkinCapPainter(it, density, palette.top) }
 
     /** Whether this key draws a skin's cap: its outline and cap effects (#494, #623). For tests. */
     @VisibleForTesting
@@ -323,6 +323,18 @@ class KeycapDrawable(
     private val topInset get() = sculpt?.let { it.top * capBox().height() } ?: (inset * 0.5f)
 
     private val capRect = android.graphics.Rect()
+    private var blockReach: android.graphics.Rect? = null
+
+    /** Narrow the seams without changing the cell. Only fitted stones meet at a hairline joint. */
+    internal fun fitBlock(left: Int, top: Int, right: Int, bottom: Int) {
+        if (skinCap == null) return
+        val fitted = outline == KeyOutline.FITTED
+        val limit = (2f * density).roundToInt()
+        val joint = if (fitted) 1 else (density * 1.4f).roundToInt()
+        fun reach(gap: Int) = (min(gap, limit) - joint).coerceAtLeast(0)
+        fun vertical(gap: Int) = if (fitted) (gap - 1).coerceIn(0, limit + 2) else min(gap, density.roundToInt())
+        blockReach = android.graphics.Rect(reach(left), vertical(top), reach(right), vertical(bottom))
+    }
 
     /**
      * A honeycomb's interlock for this key (#482, see [Honeycomb]): its cap draws staggered and reaching past
@@ -349,6 +361,7 @@ class KeycapDrawable(
         capRect.set(bounds)
         val halo = skinCap?.haloPx ?: 0
         if (halo > 0) capRect.inset(halo, halo)
+        blockReach?.let { capRect.set(bounds.left - it.left, bounds.top - it.top, bounds.right + it.right, bounds.bottom + it.bottom) }
         val lock = interlock
         if (lock != null && skinCap != null && !capRect.isEmpty) {
             Honeycomb.reach(lock, capRect.width().toFloat(), capRect.height().toFloat(), reachPx)

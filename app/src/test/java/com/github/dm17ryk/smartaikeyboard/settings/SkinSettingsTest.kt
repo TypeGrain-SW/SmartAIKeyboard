@@ -162,7 +162,8 @@ class SkinSettingsTest {
 
     /** Each skin's card on the page. */
     private fun cards(root: View): Map<String, View> = Skins.ALL.associate { skin ->
-        val label = app.getString(skin.name)
+        // A card reads out its name, then its description when it has one.
+        val label = app.getString(skin.name).let { name -> skin.descriptionRes?.let { "$name. ${app.getString(it)}" } ?: name }
         skin.id to descendants(root).first { it.contentDescription == label && it.hasOnClickListeners() }
     }
 
