@@ -25,7 +25,7 @@ import java.io.OutputStream
  * A copy that could not be made (a full disk, an error of the storage) leaves no mark: it is not tried
  * again until the keyboard starts again ([LexiconCopies] lives as long as the keyboard), so not at
  * every load, and not never. A copy is not started when the disk could not take it and the
- * room it leaves free ([reserve]: 16 MB, or 2 % of the disk when that is more).
+ * room it leaves free ([reserve]: 2 % of the disk, at least 16 MB and at most 500 MB).
  *
  * Every copy is written to a temporary file of its own, checked, and then renamed into place, so a
  * load cut off leaves the old copy or none, never half a file under the name.
@@ -171,11 +171,15 @@ internal class LexiconCopies(
     }
 
     /**
-     * The room a copy leaves free on the disk under [dir], for the rest of the phone: [STORAGE_RESERVE],
-     * or 2 % of the disk ([RESERVE_PARTS]) when that is more (a 128 GB phone keeps about 2.5 GB free), so a
-     * copy of up to 49 MB never takes the last of a nearly full disk.
+     * The room a copy leaves free on the disk under [dir], for the rest of the phone: 2 % of the disk
+     * ([RESERVE_PARTS]), at least [STORAGE_RESERVE] and at most [RESERVE_CAP]. A 10 GB disk keeps about
+     * 200 MB free, a 100 GB or 1 TB one 500 MB, so a copy of up to 49 MB never takes the last of a nearly
+     * full disk. The cap is about where Android itself starts to warn of low storage (5 % of the disk, at
+     * most 500 MB, by default): a big phone with a gigabyte free still gets its copy, instead of reading
+     * the language into the heap for nothing.
      */
-    internal fun reserve(dir: File): Long = maxOf(STORAGE_RESERVE, totalSpace(dir) / RESERVE_PARTS)
+    internal fun reserve(dir: File): Long =
+        maxOf(STORAGE_RESERVE, minOf(totalSpace(dir) / RESERVE_PARTS, RESERVE_CAP))
 
     /** [input], writing every byte read from it to [out]: the copy is made by the check that reads it. */
     private class CopyingStream(private val input: InputStream, private val out: OutputStream) : InputStream() {
@@ -235,8 +239,10 @@ internal class LexiconCopies(
         const val COPY_BUFFER = 1 shl 16
         /** Left free on the disk after a copy, for the rest of the phone, at least: 16 MB. */
         const val STORAGE_RESERVE = 16L * 1024 * 1024
-        /** The share of the disk left free after a copy when that is more than [STORAGE_RESERVE]: 1/50, 2 %. */
+        /** The share of the disk left free after a copy, between [STORAGE_RESERVE] and [RESERVE_CAP]: 1/50, 2 %. */
         const val RESERVE_PARTS = 50L
+        /** Left free on the disk after a copy, at most: 500 MB, Android's own low-storage line at most. */
+        const val RESERVE_CAP = 500L * 1024 * 1024
         const val NANOS_PER_MS = 1_000_000L
     }
 }
