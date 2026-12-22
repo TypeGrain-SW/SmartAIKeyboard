@@ -621,6 +621,10 @@
     <string name="skin_ivory_emerald">Ivory on emerald</string>
     <string name="skin_pearl_rose">Mother-of-pearl</string>
     <string name="skin_watch_dial">Watch dial</string>
+    <string name="skin_crystal_rose">Black crystal, rose gold</string>
+    <string name="skin_crystal_gold">Black crystal, gold</string>
+    <string name="skin_crystal_silver">Black crystal, silver</string>
+    <string name="skin_diamond_platinum">Clear diamond, platinum</string>
     <string name="skin_calligraphy">Calligraphy</string>
     <string name="skin_parchment">Parchment</string>
     <string name="skin_carved_stone">Carved stone</string>

@@ -521,6 +521,10 @@
     <string name="skin_ivory_emerald">Слоновая кость на изумруде</string>
     <string name="skin_pearl_rose">Перламутр</string>
     <string name="skin_watch_dial">Циферблат</string>
+    <string name="skin_crystal_rose">Чёрный кристалл, розовое золото</string>
+    <string name="skin_crystal_gold">Чёрный кристалл, золото</string>
+    <string name="skin_crystal_silver">Чёрный кристалл, серебро</string>
+    <string name="skin_diamond_platinum">Бриллиант, платина</string>
     <string name="skin_calligraphy">Каллиграфия</string>
     <string name="skin_parchment">Пергамент</string>
     <string name="skin_carved_stone">Резной камень</string>
