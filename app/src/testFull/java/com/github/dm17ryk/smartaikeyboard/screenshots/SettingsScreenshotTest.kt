@@ -173,7 +173,7 @@ enum class SettingsScreen(
      * Models' Your models (#341): the catalogue model of the user's own, in use, titled by its repository
      * with the name in its file under it.
      */
-    MODELS_YOURS("models_yours", SettingsPage.MODELS, at = "Add your own: a file or a link", ownModel = true, catalog = CatalogShot.LIST),
+    MODELS_YOURS("models_yours", SettingsPage.MODELS, atRes = R.string.models_add_own, ownModel = true, catalog = CatalogShot.LIST),
     /**
      * On-device AI (#341) with that model in use: its Model section, where it last ran (a model process
      * that loaded it on the NPU), Change model and Try it.
@@ -183,7 +183,7 @@ enum class SettingsScreen(
      * Keys & look's font gallery (#324), as with Play services: each built-in font's card in its own
      * font, the cloud fonts' cards with the placeholder while their previews are on the way.
      */
-    KEYS_FONTS("keys_fonts", SettingsPage.KEYS, at = "Font"),
+    KEYS_FONTS("keys_fonts", SettingsPage.KEYS, atRes = R.string.look_font_heading),
     /** Typing, with the live keyboard: its switches, the long-press option picked most first among them (#120). */
     TYPING("typing", SettingsPage.TYPING),
     /** Typing's switches for the comma and period keys beside the space bar (#119), with the live keyboard. */
@@ -207,6 +207,16 @@ enum class SettingsScreen(
      */
     KEYS_LENS("keys_lens", SettingsPage.KEYS, atRes = R.string.lens_heading),
     KEYS_LENS_RU("keys_lens_ru", SettingsPage.KEYS, atRes = R.string.lens_heading, russian = true),
+    /** Settings in Russian (#604): the home list, Keys & look at Realism, and Typing, every label from the strings. */
+    HOME_RU("home_ru", null, russian = true),
+    KEYS_REALISM_RU("keys_realism_ru", SettingsPage.KEYS, atRes = R.string.look_keycaps, russian = true),
+    TYPING_RU("typing_ru", SettingsPage.TYPING, russian = true),
+    /** Typing's start language and one-handed rows, in Russian (#604): the translated enum labels and the note. */
+    TYPING_LANG_RU("typing_lang_ru", SettingsPage.TYPING, atRes = R.string.currency_key_section, russian = true),
+    /** The top of Keys & look, in Russian (#604): the theme and case rows with translated names. */
+    KEYS_RU("keys_ru", SettingsPage.KEYS, russian = true),
+    /** Keys & look's fonts, in Russian (#604): the font weights and categories with translated names. */
+    KEYS_FONTS_RU("keys_fonts_ru", SettingsPage.KEYS, atRes = R.string.look_font_heading, russian = true),
     /** Dictionary & learning: the saved words, and the way to Never suggest with its count (#45). */
     DICTIONARY("dictionary", SettingsPage.DICTIONARY, neverSuggestWords = true),
     /** Never suggest (#45): the list, a word in each language, each with its Remove button. */
@@ -216,7 +226,7 @@ enum class SettingsScreen(
      * Rim color and Rim finish under the shape's sliders, a copper worn rim picked (#435).
      */
     KEYS_ROUND(
-        "keys_round", SettingsPage.KEYS, at = "REALISM",
+        "keys_round", SettingsPage.KEYS, atRes = R.string.look_section_realism,
         style = KeyboardStyle(shape = KeyShape.ANTIQUE, cornerPct = 30, depthPct = 80, rimColor = RimColor.COPPER, rimFinish = RimFinish.WORN),
     ),
     /** Keys & look's Key letters (#487): the six letter styles as cards, Dial picked, with the live keyboard. */
@@ -265,6 +275,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
 
     @get:Rule
     val updates = UpdatesShown()
+
+    @get:Rule
+    val decks = DecksAtOnce()
 
     @Test
     fun settings() {
@@ -365,7 +378,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
 
         // The header (back arrow and page title) and the page; not the live keyboard, which is the
         // keyboard's own, left to right.
-        val back = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.contentDescription == "Back" }
+        val back = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.contentDescription == activity.getString(R.string.activity_back) }
         val header = back.parent as View
         if (back.isShown) {
             // It points to the side it sits at, the way Back goes (#274): right on a right-to-left screen.
@@ -531,6 +544,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Keys & look's lens mode settings (#401): the phone, light, Hebrew, and Russian.
             val lens = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LENS, Device.PHONE, it) } +
                 SettingsCase(SettingsScreen.KEYS_LENS_RU, Device.PHONE, Look.LIGHT)
+            // Settings in Russian (#604): the phone, light.
+            val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU)
+                .map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
             // Keys & look with a round shape (#434, #435): the phone, light, dark and Hebrew, whose rim names are translated.
             val round = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_ROUND, Device.PHONE, it) }
             // Keys & look's Key letters (#487): the phone, light, dark and Hebrew, whose style names are translated.
@@ -568,7 +584,8 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.MOVE_CARD,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END,
-                SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_CARDS,
+                SettingsScreen.KEYS_LENS, SettingsScreen.KEYS_LENS_RU, SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU,
+                SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU, SettingsScreen.HOME_CARDS,
             )
             // Toolbar buttons (#24), its top and its end: the phone, light, dark and Hebrew.
             val toolbarButtons = listOf(SettingsScreen.TOOLBAR_BUTTONS, SettingsScreen.TOOLBAR_BUTTONS_END)
@@ -581,7 +598,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + homeCards
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + homeCards
         }
     }
 }

@@ -49,7 +49,7 @@ data class Usage(
 
 /**
  * A "Did you know?" tip (#181): one short line about a feature, with Show me opening [page] at the setting
- * labelled [targetRes] or [target] (as the page shows it; neither: just the page). [tried] says from the
+ * labelled [targetRes] (the label's own string, so it is found in every language; 0: just the page). [tried] says from the
  * phone's [Usage] whether the feature was used or its setting changed; a tried feature's tip is never shown.
  * [id] is kept with a closed tip: never change it. The order here is the order tips are offered in.
  */
@@ -59,16 +59,15 @@ enum class Tip(
     @StringRes val text: Int,
     val page: SettingsPage,
     @StringRes val targetRes: Int = 0,
-    val target: String? = null,
     val tried: (Usage) -> Boolean,
 ) {
     ONE_HANDED(
-        "one_handed", "✋", R.string.tip_one_handed, SettingsPage.TYPING, target = "One-handed mode",
+        "one_handed", "✋", R.string.tip_one_handed, SettingsPage.TYPING, targetRes = R.string.typing_one_handed_section,
         // The side is stored the first time one-handed mode is turned on, from the tool or Settings.
         tried = { it.usedAny("tool_one_handed") || TypingPrefs.KEY_ONE_HANDED_SIDE in it.typingKeys },
     ),
     CLIPBOARD(
-        "clipboard", "📋", R.string.tip_clipboard, SettingsPage.TYPING, target = "Keep a clipboard history",
+        "clipboard", "📋", R.string.tip_clipboard, SettingsPage.TYPING, targetRes = R.string.typing_clipboard_history,
         tried = {
             it.usedAny("tool_clipboard", "clip_history_paste") ||
                 TypingPrefs.KEY_CLIPBOARD in it.typingKeys || TypingPrefs.KEY_CLIPBOARD_KEEP in it.typingKeys
@@ -79,7 +78,7 @@ enum class Tip(
         tried = { it.usedAny("tool_translate", "translate", "translate_download") },
     ),
     LETTER_SIZE(
-        "letter_size", "🔠", R.string.tip_letter_size, SettingsPage.KEYS, target = "Letter size",
+        "letter_size", "🔠", R.string.tip_letter_size, SettingsPage.KEYS, targetRes = R.string.look_letter_size,
         tried = { it.lettersResized },
     ),
     SKINS(
@@ -87,7 +86,7 @@ enum class Tip(
         tried = { it.skinPicked },
     ),
     INCOGNITO(
-        "incognito", "🕶️", R.string.tip_incognito, SettingsPage.TYPING, target = "Incognito",
+        "incognito", "🕶️", R.string.tip_incognito, SettingsPage.TYPING, targetRes = R.string.tool_incognito,
         tried = { it.usedAny("tool_incognito") || TypingPrefs.KEY_INCOGNITO in it.typingKeys },
     ),
     BACKUP(
@@ -96,7 +95,7 @@ enum class Tip(
     );
 
     /** The label of the setting Show me points out, as its page shows it; null: the page alone. */
-    fun targetLabel(context: Context): String? = if (targetRes != 0) context.getString(targetRes) else target
+    fun targetLabel(context: Context): String? = if (targetRes != 0) context.getString(targetRes) else null
 
     companion object {
         /**

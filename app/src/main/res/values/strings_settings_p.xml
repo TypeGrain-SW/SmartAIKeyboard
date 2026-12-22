@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages' titles and their descriptions on the home list (#604); values-ru and values-iw have them too -->
+<resources>
+    <string name="page_themes">Themes</string>
+    <string name="page_themes_desc">Light, dark or AMOLED mode, and color themes in collections</string>
+    <string name="page_background">Background</string>
+    <string name="page_background_desc">Wood, metal, moods or your own photo behind the keys</string>
+    <string name="page_keys">Keys &amp; look</string>
+    <string name="page_keys_desc">Key shape, mechanical keycaps, case, size and letters</string>
+    <string name="page_lights">Lights</string>
+    <string name="page_lights_desc">Backlight, lighting effects, reflections and the pressed key</string>
+    <string name="page_vibration">Sound &amp; vibration</string>
+    <string name="page_vibration_desc">Key sounds, and how strongly the keys vibrate</string>
+    <string name="page_typing">Typing</string>
+    <string name="page_typing_desc">Capitals, double-space period, cursor control, key preview</string>
+    <string name="page_autocorrect">Autocorrect &amp; suggestions</string>
+    <string name="page_autocorrect_desc">How boldly typos are fixed, personal suggestions</string>
+    <string name="page_dictionary">Dictionary &amp; learning</string>
+    <string name="page_dictionary_desc">Your saved words, learning from your typing</string>
+    <string name="page_ai">On-device AI</string>
+    <string name="page_ai_desc">Language model on the phone: download it, try styles and translation</string>
+    <string name="page_help">Help &amp; feedback</string>
+    <string name="page_help_desc">Report a bug, ask for a feature, share an idea, read the help</string>
+    <string name="page_debug">Debug</string>
+    <string name="page_debug_desc">Debug mode, logs and development updates</string>
+    <string name="page_open_source">Open source</string>
+    <string name="page_open_source_desc">The data, libraries and fonts in the app, with their licenses</string>
+    <string name="page_about">About</string>
+    <string name="page_about_desc">Version, licenses, privacy policy</string>
+    <string name="page_whats_new">What\'s new</string>
+    <string name="page_whats_new_desc">Every change, by day, newest first</string>
+    <string name="page_test_guide">Test guide</string>
+    <string name="page_test_guide_desc">What to try in this build, untried first</string>
+    <string name="page_learned_words">Learned words</string>
+    <string name="page_learned_words_desc">See, edit and delete the words the keyboard learned</string>
+    <string name="page_models">Models</string>
+    <string name="page_models_desc">The default model, your own, and which one the panel uses</string>
+    <string name="page_model">Model</string>
+    <string name="page_model_desc">A model\'s files, license and page on Hugging Face</string>
+    <string name="page_downloads">Downloads</string>
+    <string name="page_downloads_desc">Models downloading, and the ones on this phone</string>
+    <string name="page_token_guide">Get a GitHub token</string>
+    <string name="page_token_guide_desc">Step by step, with pictures of GitHub\'s pages</string>
+    <string name="page_help_us_desc">Crash reports and feedback</string>
+    <string name="page_logs_step_desc">Anonymous typing stats and corrected words, offered once</string>
+    <string name="page_feedback_desc">A bug, a feature, an idea or a question, sent privately</string>
+</resources>
