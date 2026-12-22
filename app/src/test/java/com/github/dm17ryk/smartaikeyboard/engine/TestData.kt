@@ -57,7 +57,11 @@ object TestData {
             val compiled = if (folder == DICT) lexiconDir?.list().orEmpty() else emptyArray()
             File(assetsDir, folder).list()?.plus(compiled)
         },
-        openAsset = { path -> File(assetsDir, path).inputStream() },
+        // The compiled files from the build's folder, as the app's assets have them (#698: read whole when not mapped).
+        openAsset = { path ->
+            if (path.endsWith(".${LexiconFile.EXTENSION}")) File(builtLexicons(), path.removePrefix("$DICT/")).inputStream()
+            else File(assetsDir, path).inputStream()
+        },
         // Checked whole at every open: the tests read the build's files, not a checked copy.
         mapAsset = { path -> LexiconFile.Mapped(LexiconFile.map(File(builtLexicons(), path.removePrefix("$DICT/"))), bodyChecked = false) },
     )
