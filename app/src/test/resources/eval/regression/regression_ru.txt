@@ -68,6 +68,8 @@ ru-hole-10 | - | мкинах | fix | скинах | pass | #595, "скинах"
 ru-hole-11 | - | аольются | suggest | вольются | pass | #595, "вольются" was missing, the typo became "сольются"; it is now on the strip (it ties with the corpus word "польются", so no auto-fix)
 ru-hole-12 | - | мкинам | fix | скинам | pass | #595, the dative plural of the same noun
 ru-hole-13 | - | мкинами | fix | скинами | pass | #595, the instrumental plural of the same noun
+ru-hole-14 | - | враяли | fix | впаяли | pass | #654, debug log 2026-12-21: "впаять" was missing (the list had "паяли"), the typo became "врачом"
+ru-hole-15 | - | тесьить | fix | тестить | pass | #654, debug log 2026-12-22: "тестить" was missing, its typo stayed as typed
 ru-keep-7 | - | плантаторов | keep | - | pass | #614, a valid word two edits from a generated form stays
 ru-keep-8 | - | сольются | keep | - | pass | #595, a real word one slip from "вольются" stays
 # --- a particle joined by a hyphen is a misspelling (#621): the space is put back
