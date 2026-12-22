@@ -80,7 +80,7 @@ fun certPins(name: String): String = ((findProperty(name) as String?) ?: "").spl
 
 android {
     namespace = "com.github.dm17ryk.smartaikeyboard"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // The installed id (#454): Play fixes it at the first upload. The namespace and the Kotlin
