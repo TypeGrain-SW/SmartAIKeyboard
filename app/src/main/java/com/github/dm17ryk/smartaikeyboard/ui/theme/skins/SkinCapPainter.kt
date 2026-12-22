@@ -118,6 +118,8 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
  */
 internal class SkinCapPainter(look: CapLook, private val density: Float, faceColor: Int? = null) {
     val outline = CapOutline(look.outline, look.seed)
+    /** Whether the face is a circle (the skin's own round outline, not a key shape chosen over it). */
+    private val round = look.outline == KeyOutline.CIRCLE
     private val glow = look.cap<CapEffect.GlowOutline>()
     private val clear = look.cap<CapEffect.Translucent>()
     private val rim = look.cap<CapEffect.Rim>()
@@ -340,16 +342,19 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
 
     /**
      * The band under the key's label where it reaches the rim at the bottom ([CapEffect.Rim.underTail], #598): its
-     * left and right, px from the face's middle, [TAIL_PAD_DP] past the letters; null when the label keeps clear of
-     * the rim, is not reported, or the rim keeps its color under every letter.
+     * left and right, px from the face's middle, [TAIL_PAD_DP] past the letters. Null when the label's lowest corner
+     * stays inside the rim's inner edge (a wide letter without a tail, as Ш, Ж or Ы, keeps the usual rim like its
+     * row), when the label is not reported, when the rim keeps its color under every letter, and on a face that is
+     * not round (a key shape chosen over the skin's): the arc follows a circle's rim only.
      */
     private fun tailBand(box: RectF): RectF? {
-        if (rim == null || rim.underTail == 0) return null
+        if (rim == null || rim.underTail == 0 || !round) return null
         val ink = legendInk
         if (ink.isEmpty || ink.bottom <= 0f) return null
-        val edge = min(box.width(), box.height()) / 2f
+        // The rim is stroked on the outline: half of it lies inside the face.
+        val inner = min(box.width(), box.height()) / 2f - rim.widthDp * density / 2f
         val far = hypot(maxOf(abs(ink.left), abs(ink.right)), ink.bottom)
-        if (far < edge - TAIL_REACH_DP * density) return null
+        if (far < inner) return null
         val pad = TAIL_PAD_DP * density
         tailRect.set(ink.left - pad, 0f, ink.right + pad, 0f)
         return tailRect
@@ -412,13 +417,13 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
      * ([CapEffect.Rim.underTail]) or a dial's hour mark under it.
      */
     val followsLegend: Boolean = spot?.let { it.middle && it.legendReach > 0f } == true ||
-        (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+        (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
 
     /**
      * Whether the face keeps clear under a letter's tail (the rim's [CapEffect.Rim.underTail] color, a dial's
      * missing hour mark): a letter with a tail sits a little higher on it, so the tail stays off the edge (#598).
      */
-    val liftsTails: Boolean = (rim?.underTail ?: 0) != 0 || extras?.followsLegend == true
+    val liftsTails: Boolean = (round && (rim?.underTail ?: 0) != 0) || extras?.followsLegend == true
 
     private var labelX = 1f
 
@@ -521,8 +526,6 @@ internal class SkinCapPainter(look: CapLook, private val density: Float, faceCol
     }
 
     private companion object {
-        /** How near the rim, in dp, a letter's lowest corner must come for the rim under it to change (#598). */
-        const val TAIL_REACH_DP = 2.5f
         /** How far past the letter, in dp, the rim's arc under a tail reaches before it fades. */
         const val TAIL_PAD_DP = 1f
         /** How long the arc's fade into the usual rim is, in dp. */

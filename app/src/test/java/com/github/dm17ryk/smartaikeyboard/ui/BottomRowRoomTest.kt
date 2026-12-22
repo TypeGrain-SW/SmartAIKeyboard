@@ -34,9 +34,8 @@ import java.time.Duration
  * The last row of keys is drawn whole (#624): the keyboard keeps room under it ([KeyboardSize.bottomMarginPx])
  * for all its keys draw below their cells. Each key of the last row is drawn on its own, at rest and held down,
  * and with the halo the deck draws under it, and the lowest pixel it draws is found: the room under the row
- * holds it, for every shape, flat and mechanical, and every skin.
- *
- * A skin on mechanical keys is not here yet: those keys draw the skin only with #623 (#629).
+ * holds it, for every shape and every skin, flat and mechanical (#623), the stones that reach into the gaps
+ * between them (#516) among them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
@@ -51,7 +50,8 @@ class BottomRowRoomTest {
     private val styles: List<Pair<String, KeyboardStyle>> by lazy {
         KeyShape.entries.map { "${it.name} keys" to plain.withShape(it) } +
             KeyShape.entries.map { "mechanical ${it.name} keys" to plain.withShape(it).copy(mechanical = true) } +
-            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it).withoutSpot() }
+            Skins.ALL.map { "${it.id} skin" to plain.withSkin(it).withoutSpot() } +
+            Skins.ALL.map { "mechanical ${it.id} skin" to plain.withSkin(it).withoutSpot().copy(mechanical = true) }
     }
 
     /**
@@ -77,6 +77,19 @@ class BottomRowRoomTest {
         assertTrue(cut.joinToString("\n"), cut.isEmpty())
         // The measure sees what it is for: some skin draws past the half gap every keyboard has under it.
         assertTrue("no key drew past half a row gap", most > KeyboardSize.rowGapPx(plain, density) / 2)
+    }
+
+    @Test
+    fun `fitted stones end under the last row as far down as under the others, at every gap`() {
+        val megalith = plain.withSkin(Skins.byId("megalith")!!).withoutSpot()
+        for (gap in listOf(0, 2, 4, 12)) for (mechanical in listOf(false, true)) {
+            val style = megalith.copy(gapDp = gap, mechanical = mechanical)
+            val margin = KeyboardSize.bottomMarginPx(style, density)
+            val reach = lastRowReach("megalith, gap $gap", style, margin)
+            assertTrue("gap $gap, mechanical $mechanical: ${reach}px drawn, ${margin}px room", reach <= margin)
+            val rowGap = KeyboardSize.rowGapPx(style, density) / 2
+            assertTrue("gap $gap: no further than into the gap above ($rowGap)", reach <= rowGap + density)
+        }
     }
 
     @Test

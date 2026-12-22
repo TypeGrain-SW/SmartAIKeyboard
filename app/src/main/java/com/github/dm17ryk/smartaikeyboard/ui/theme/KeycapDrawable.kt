@@ -127,6 +127,10 @@ class KeycapDrawable(
      * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
      * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).
      */
+    /** The label's box last reported ([setLegendInk]), a copy; null when the face does not follow the label. */
+    @VisibleForTesting
+    internal fun legendInk(): RectF? = skinCap?.legendInk?.let { RectF(it) }
+
     fun setLegendInk(left: Float, top: Float, right: Float, bottom: Float) {
         val skin = skinCap ?: return
         val ink = skin.reportedInk
@@ -350,8 +354,7 @@ class KeycapDrawable(
         val limit = (2f * density).roundToInt()
         val joint = if (fitted) 1 else (density * 1.4f).roundToInt()
         fun reach(gap: Int) = (min(gap, limit) - joint).coerceAtLeast(0)
-        fun vertical(gap: Int) = if (fitted) (gap - 1).coerceIn(0, limit + 2) else min(gap, density.roundToInt())
-        blockReach = android.graphics.Rect(reach(left), vertical(top), reach(right), vertical(bottom))
+        blockReach = android.graphics.Rect(reach(left), blockReachPx(top, fitted, density), reach(right), blockReachPx(bottom, fitted, density))
     }
 
     /**
@@ -1269,3 +1272,10 @@ class KeycapDrawable(
         const val WALL_SHARE = 0.9f
     }
 }
+
+/**
+ * How far a stone or metal block (#516) reaches above and below its cell into a [gap] px high: a [fitted] stone to a
+ * hairline joint, any other up to a dp. The room under the last row counts it too ([com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize.bottomMarginPx], #624).
+ */
+internal fun blockReachPx(gap: Int, fitted: Boolean, density: Float): Int =
+    if (fitted) (gap - 1).coerceIn(0, (2f * density).roundToInt() + 2) else min(gap, density.roundToInt())

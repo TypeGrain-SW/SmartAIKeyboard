@@ -39,8 +39,12 @@ internal class Hyphens(
 
     private val particles = rules ?: HyphenParticles.NONE
 
-    /** Letters of a preferred hyphenated word without its hyphens -> the word ("ктото" -> "кто-то"). */
-    private val byLetters = HashMap<String, String>()
+    /**
+     * Letters of a preferred hyphenated word without its hyphens -> the word's id ("ктото" -> the id
+     * of "кто-то"). An id, not the word: a mapped dictionary (#644) makes each word asked for a
+     * String of its own, which this would keep.
+     */
+    private val byLetters = HashMap<String, Int>()
 
     /**
      * Indefinite pronouns and adverbs: words the dictionary writes with two particles or more ("кто"
@@ -59,7 +63,7 @@ internal class Hyphens(
             val parts = partsOf(word) ?: continue
             val letters = parts.joinToString("")
             if (letters.length >= MIN_LETTERS && isPreferred(word) && letters !in byLetters && letters !in stray) {
-                if (isStrayLetter(word, parts, letters)) stray += letters else byLetters[letters] = word
+                if (isStrayLetter(word, parts, letters)) stray += letters else byLetters[letters] = id
             }
             if (parts.size != 2) continue
             val (first, second) = parts
@@ -85,7 +89,7 @@ internal class Hyphens(
      */
     fun ofJoined(typed: String): String? {
         if (typed.length < MIN_LETTERS || !typed.all(Char::isLetter)) return null
-        byLetters[typed]?.let { return it }
+        byLetters[typed]?.let { return lexicon.word(it) }
         for (suffix in particles.suffixes) {
             val base = typed.removeSuffix(suffix)
             if (base.length == typed.length || base !in bases) continue

@@ -6,9 +6,13 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# A new push cancels the older run of the same PR branch, never a run on master (#684): a master run
+# that finishes is the one that saves the caches every PR restores (Gradle's, which setup-gradle writes
+# only from master, and Robolectric's jars), and the one that shows a break on master. A master run
+# that is only waiting still gives way to the newer one, as GitHub keeps one waiting run per group.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read

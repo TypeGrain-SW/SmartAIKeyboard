@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
@@ -389,10 +390,7 @@ class CorrectorRepository(
             } else {
                 Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
             }
-            // The copy was checked when it was made, so one made again would fail as well: the text is
-            // read until the app changes, rather than 24 MB copied at every load. No copy to map
-            // (Unavailable: a full disk, or marked already) is the copies' own matter.
-            if (error != null && error !is LexiconCopies.Unavailable) lexiconCopies.failed(lang)
+            if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
         } ?: return null
         if (lexicon.isMapped) readsText -= lang else readsText += lang
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
@@ -542,17 +540,18 @@ class CorrectorRepository(
          * list mapped" of CorrectorFootprintTest (`FOOTPRINT=1`), which CorrectorSwitchBackTest's print
          * agrees with (used heap after a collection, before and after one load). A JVM measurement, not
          * an ART one: the phone's numbers may differ, so they are only a guide. Measured 2026-12-22 with
-         * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3.
-         * Measure again when a language's files grow.
+         * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3;
+         * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8. Measure
+         * again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 51L, "en" to 49L, "he" to 29L)
+        private val CORRECTOR_MB = mapOf("ru" to 49L, "en" to 48L, "he" to 26L)
 
         /**
          * The same with the words read from the text, as a language whose compiled list cannot be used
          * takes ([readsText]): CorrectorFootprintTest's "whole corrector, text", measured 2026-12-22:
-         * ru 88.2, en 71.5, he 46.7, rounded up.
+         * ru 88.2, en 71.5, he 46.7; after #667 ru 87.7, en 71.1, he 45.8, rounded up.
          */
-        private val CORRECTOR_TEXT_MB = mapOf("ru" to 89L, "en" to 72L, "he" to 47L)
+        private val CORRECTOR_TEXT_MB = mapOf("ru" to 88L, "en" to 72L, "he" to 46L)
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -573,8 +572,8 @@ class CorrectorRepository(
 
         /**
          * The heap left over that a spare needs while [lang] is built (#625): its corrector ([size])
-         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 77 MB, en 75 MB, he 55 MB with the word list
-         * mapped; ru 115, en 98, he 73 MB when it reads its [text]. A language not measured counts as
+         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 75 MB, en 74 MB, he 52 MB with the word list
+         * mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not measured counts as
          * the largest one.
          */
         fun need(lang: String, text: Boolean = false): Long = size(lang, text) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
@@ -587,6 +586,24 @@ class CorrectorRepository(
             val table = if (text) CORRECTOR_TEXT_MB else CORRECTOR_MB
             return (table[lang] ?: table.values.max()) * MB
         }
+
+        /**
+         * Whether the [error] of a compiled word list that could not be used sends its copy to
+         * [LexiconCopies.openFailed]: any error of the open. A copy that no longer passes its stream
+         * check is then copied again, whatever the error was: a damaged copy can break the reader with
+         * a RuntimeException as well. Not when there was no copy to map (Unavailable: a full disk, or
+         * marked already) or no error at all (no compiled word list).
+         */
+        internal fun checksCopy(error: Exception?): Boolean = error != null && error !is LexiconCopies.Unavailable
+
+        /**
+         * Whether the [error] marks the language failed until the app changes, when its copy still
+         * passes its check ([LexiconCopies.openFailed]): only a format error of the open
+         * (LexiconFormatException), as the file itself is then wrong for this app. Anything else (an
+         * error reading the assets' list, a reader that broke on a file) is no reason to read the text
+         * until the next update.
+         */
+        internal fun marksFailed(error: Exception?): Boolean = error is LexiconFormatException
     }
 }
 

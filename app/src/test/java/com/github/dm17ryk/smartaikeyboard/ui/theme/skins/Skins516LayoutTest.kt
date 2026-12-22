@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.GapFrame
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,12 +62,15 @@ class Skins516LayoutTest {
         val width = activity.resources.displayMetrics.widthPixels
         container.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         container.layout(0, 0, width, container.measuredHeight)
+        // The room under the last row (#624) is a skin's own: a stone's lowest line needs more. It is no part of the cells.
+        val last = (0 until container.childCount).last { container.getChildAt(it) is ViewGroup }
+        val room = KeyboardSize.bottomMarginPx(style, activity.resources.displayMetrics.density)
         return buildList {
             for (i in 0 until container.childCount) {
                 val row = container.getChildAt(i) as? ViewGroup ?: continue
                 for (j in 0 until row.childCount) {
                     val frame = row.getChildAt(j) as? GapFrame ?: continue
-                    add(Rect(frame.left, row.top + frame.top, frame.right, row.top + frame.bottom))
+                    add(Rect(frame.left, row.top + frame.top, frame.right, row.top + frame.bottom - if (i == last) room else 0))
                 }
             }
         }

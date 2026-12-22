@@ -46,7 +46,7 @@ import kotlin.math.max
  * [letters] is the letters layout whose language the space bar names: the page's own, or on the digits and
  * symbols the one the keyboard was on before; Russian there, the longest name. The English letters are seen on
  * the Large keys layout too ([large]: larger letters, lower on their keys), its small letters and, with Shift
- * ([shift]), its capitals, lower still.
+ * ([capital]: one of the capitals then shown), its capitals, lower still.
  */
 enum class LegendPage(
     val id: String,
@@ -54,7 +54,7 @@ enum class LegendPage(
     val language: String? = null,
     val letters: Int = xml,
     val large: Boolean = false,
-    val shift: Boolean = false,
+    val capital: String? = null,
 ) {
     EN("en", R.xml.layout_en_qwerty, "en"),
     RU("ru", R.xml.layout_ru_jcuken, "ru"),
@@ -62,11 +62,16 @@ enum class LegendPage(
     DIGITS("digits", R.xml.digits, letters = R.xml.layout_ru_jcuken),
     SYMBOLS("symbols", R.xml.symbols, letters = R.xml.layout_ru_jcuken),
     LARGE("large", R.xml.layout_en_qwerty, "en", large = true),
-    LARGE_SHIFT("large_shift", R.xml.layout_en_qwerty, "en", large = true, shift = true),
+    LARGE_SHIFT("large_shift", R.xml.layout_en_qwerty, "en", large = true, capital = "Q"),
+    ;
+
+    /** Whether the page is shown with Shift on. */
+    val shift: Boolean get() = capital != null
 }
 
 /**
- * Every key legend of every skin keeps 4.5:1 on every page (#598), measured on the keyboard as it is drawn:
+ * Every key legend of every skin keeps 4.5:1 on every page (#598; the pages of [KNOWN_LOW] wait for their issue),
+ * measured on the keyboard as it is drawn:
  * the gloss, facets, rainbow film, textures and marks under the legend, and its glow or shadow, all count.
  * The page is built as the skin screenshots build it ([SkinsScreenshotTest], [SkinPagesScreenshotTest]), its
  * space bar naming the language as the keyboard service does ("Русский", not "En"): a long name reaches further
@@ -113,7 +118,7 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             val legends = descendants(keys).filterIsInstance<TextView>().filter { isLegend(it) }.toList()
             assertTrue("$skinId ${page.id}: no legends found", legends.size >= MIN_LEGENDS)
             // With Shift the capitals are shown (a skin with capital legends shows them anyway).
-            if (page.shift) assertTrue("$skinId ${page.id}: no capital Q shown", legends.any { it.text.toString() == "Q" })
+            page.capital?.let { c -> assertTrue("$skinId ${page.id}: no capital $c shown", legends.any { it.text.toString() == c }) }
             val seen = Drawn(drawn(keys), withoutGlows(legends) { drawn(keys) })
             val all = legends.map { tv ->
                 measure(tv, keys, seen, density)
@@ -121,9 +126,12 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
             }
             assertTrue("$skinId ${page.id}: the space bar's '$language' was not measured", all.any { it.label == language })
             val low = all.filter { it.contrast < ThemeColors.MIN_CONTRAST }
-            KNOWN_LOW[skinId to page]?.let { issue ->
-                // A known page fails until its issue is fixed; once it passes, it comes off the list.
-                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW ($issue)", low.isNotEmpty())
+            KNOWN_LOW[skinId to page]?.let { known ->
+                // A known page keeps its known labels no lower than its floor, and no other label under 4.5:1, until
+                // its issue is fixed; once it passes, it comes off the list.
+                val worse = low.filter { m -> m.label !in known.labels || m.contrast < known.floor }
+                assertTrue("$skinId ${page.id}: legends lower than KNOWN_LOW allows ($KNOWN_LOW_ISSUE): ${worse.joinToString()}", worse.isEmpty())
+                assertTrue("$skinId ${page.id} reads at 4.5:1 now: take it off KNOWN_LOW ($KNOWN_LOW_ISSUE)", low.isNotEmpty())
                 return@use
             }
             assertTrue("$skinId ${page.id}: legends under 4.5:1: ${low.joinToString()}", low.isEmpty())
@@ -334,16 +342,43 @@ class SkinLegendContrastTest(private val skinId: String, private val page: Legen
         /** Any page has at least this many keys with a legend. */
         private const val MIN_LEGENDS = 20
 
+        /** The issue that fixes the pages of [KNOWN_LOW]. */
+        private const val KNOWN_LOW_ISSUE = "#663"
+
+        /** A known page's labels under 4.5:1, and the lowest contrast any of them may come to ([floor]). */
+        private class Known(val floor: Double, vararg labels: String) {
+            val labels: Set<String> = labels.toSet()
+        }
+
+        /** Every letter of the English page, and its 123 key: all low on a gem's Large keys. */
+        private val ALL_EN = (('A'..'Z').map { it.toString() } + "123").toTypedArray()
+
         /**
-         * Pages known to have legends under 4.5:1, with the issue that fixes them. The gem skins of #611 (on master
-         * before this test): wide letters and long labels reach past the stone's table onto its lit facets (#663).
-         * A listed page that passes fails the test, so the list never keeps a page that is fixed.
+         * Pages known to have legends under 4.5:1 ([KNOWN_LOW_ISSUE] fixes them), each with its low labels and the
+         * lowest contrast they may come to (a little under the lowest measured). The gem skins of #611 (on master
+         * before this test): wide letters and long labels reach past the stone's table onto its lit facets. A
+         * label not listed under 4.5:1, or a listed one under the floor, fails the test; so does a listed page that
+         * passes, so the list never keeps a page that is fixed.
          */
-        private val KNOWN_LOW: Map<Pair<String, LegendPage>, String> =
-            listOf("crystal_rose", "crystal_gold", "crystal_silver").flatMap { id ->
-                listOf(LegendPage.RU, LegendPage.DIGITS, LegendPage.SYMBOLS, LegendPage.LARGE, LegendPage.LARGE_SHIFT).map { id to it }
-            }.plus(listOf("diamond_platinum" to LegendPage.LARGE, "diamond_platinum" to LegendPage.LARGE_SHIFT))
-                .associateWith { "#663" }
+        private val KNOWN_LOW: Map<Pair<String, LegendPage>, Known> = mapOf(
+            ("crystal_rose" to LegendPage.RU) to Known(1.78, "Ш", "Щ", "Ж", "Ю"),
+            ("crystal_rose" to LegendPage.DIGITS) to Known(3.90, "{&="),
+            ("crystal_rose" to LegendPage.SYMBOLS) to Known(1.89, "123", "™"),
+            ("crystal_rose" to LegendPage.LARGE) to Known(1.09, *ALL_EN),
+            ("crystal_rose" to LegendPage.LARGE_SHIFT) to Known(1.09, *ALL_EN),
+            ("crystal_gold" to LegendPage.RU) to Known(1.62, "Ш", "Щ", "Ж", "Ю"),
+            ("crystal_gold" to LegendPage.DIGITS) to Known(3.57, "{&="),
+            ("crystal_gold" to LegendPage.SYMBOLS) to Known(1.86, "123", "™"),
+            ("crystal_gold" to LegendPage.LARGE) to Known(1.22, *ALL_EN),
+            ("crystal_gold" to LegendPage.LARGE_SHIFT) to Known(1.22, *ALL_EN),
+            ("crystal_silver" to LegendPage.RU) to Known(1.75, "Ш", "Щ", "Ж", "Ю"),
+            ("crystal_silver" to LegendPage.DIGITS) to Known(3.80, "{&="),
+            ("crystal_silver" to LegendPage.SYMBOLS) to Known(2.10, "123", "™"),
+            ("crystal_silver" to LegendPage.LARGE) to Known(1.11, *ALL_EN),
+            ("crystal_silver" to LegendPage.LARGE_SHIFT) to Known(1.11, *ALL_EN),
+            ("diamond_platinum" to LegendPage.LARGE) to Known(2.17, "Q", "J"),
+            ("diamond_platinum" to LegendPage.LARGE_SHIFT) to Known(2.17, "Q", "J"),
+        )
 
         private val SWIPE_ARROWS = setOf("‹", "›")
         private const val BLACK = 0xFF000000.toInt()

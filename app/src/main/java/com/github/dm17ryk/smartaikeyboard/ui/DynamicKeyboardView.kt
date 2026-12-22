@@ -517,7 +517,7 @@ class DynamicKeyboardView(
     private val lens = LensController(
         container = { root },
         targets = { lensTargets },
-        holdMs = { style.longPressMs.toLong() },
+        holdMs = { style.lensHoldMs.toLong() },
         offsetPx = { style.lensOffsetDp * density },
         deck = { style.theme.deck },
         extrasLook = {
@@ -1026,7 +1026,8 @@ class DynamicKeyboardView(
             val cap = (key.background as? KeycapDrawable) ?: (cell?.getChildAt(0)?.background as? KeycapDrawable)
             if (cap != null) {
                 cell?.clipChildren = false
-                cap.fitBlock(left, top, right, bottom)
+                // The last row's stones reach as far down as the others', whatever room is under them (#624).
+                cap.fitBlock(left, top, right, bottom.coerceAtMost(KeyboardSize.rowGapPx(style, density) / 2))
             }
         }
         val frame = GapFrame(context, key, left, top, right, bottom) { dx, dy ->
