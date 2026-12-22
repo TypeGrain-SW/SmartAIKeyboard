@@ -28,6 +28,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of setup-gradle's
+      # cache: one failed download failed a whole run (#668). Kept here, keyed on Robolectric's version
+      # and the SDK levels the tests ask for (robolectric.properties and @Config(sdk = [...])).
+      - name: Robolectric cache key
+        id: robolectric
+        run: |
+          version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+          restore-keys: ${{ steps.robolectric.outputs.prefix }}
+
       - name: Unit tests
         run: ./gradlew --console=plain :app:testDebugUnitTest
 
@@ -90,6 +107,21 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Robolectric's Android jars, as in the build job (#668).
+      - name: Robolectric cache key
+        id: robolectric
+        run: |
+          version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+          restore-keys: ${{ steps.robolectric.outputs.prefix }}
 
       - name: Unit tests (Play build)
         run: ./gradlew --console=plain :app:testPlayUnitTest
