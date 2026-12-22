@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.sound.Cut
 import com.github.dm17ryk.smartaikeyboard.sound.PartEdit
@@ -185,7 +186,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     private fun stop() {
         // The marker stays where the sound stops, not where it was drawn last.
-        part.marker = PartPlayer.position() ?: return
+        if (!PartPlayer.playing) return
+        PartPlayer.position()?.let { part.marker = it }
         PartPlayer.stop()
         main.removeCallbacks(follow)
     }

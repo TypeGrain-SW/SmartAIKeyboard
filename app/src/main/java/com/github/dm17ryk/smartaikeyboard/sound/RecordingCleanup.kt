@@ -315,14 +315,14 @@ object RecordingCleanup {
 
     /**
      * A quieter place no further than [reach] from [at] in [x], to cut at without a click (#702): half as loud as [at]
-     * at most, and there the sample nearest to nothing. [at] itself when it is as good as silent already; null when there
-     * is none.
+     * at most, and there the sample nearest to nothing. [at] itself when it is as good as silent already, or no
+     * louder than [hush]; null when there is none.
      */
-    fun quietSpot(x: FloatArray, rate: Int, at: Int, reach: Int): Int? {
+    fun quietSpot(x: FloatArray, rate: Int, at: Int, reach: Int, hush: Float = 0f): Int? {
         val half = max(1, ms(QUIET_WINDOW_MS, rate) / 2)
         fun loud(i: Int) = rms(x, max(0, i - half), min(x.size, i + half))
         val here = loud(at)
-        if (here <= FAINTEST_SOUND) return at
+        if (here <= max(FAINTEST_SOUND, hush)) return at
         var best = at
         var least = here
         val step = max(1, half / 2)

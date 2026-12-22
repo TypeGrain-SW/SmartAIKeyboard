@@ -30,6 +30,8 @@ object PartPlayer {
     private class Run(val parts: List<Cut>, val track: AudioTrack, val audio: AudioManager) {
         @Volatile var stopped = false
         @Volatile var written = 0
+        /** Played out or given up, and emptied: its position says nothing any more. */
+        @Volatile var ended = false
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -73,7 +75,7 @@ object PartPlayer {
 
     /** The sample heard now, or null when nothing plays. */
     fun position(): Int? {
-        val r = run ?: return null
+        val r = run?.takeIf { !it.ended } ?: return null
         var played = try {
             r.track.playbackHeadPosition
         } catch (e: IllegalStateException) {
@@ -123,6 +125,7 @@ object PartPlayer {
             Log.w(TAG, "playing stopped", e)
             end = End.BUSY
         } finally {
+            r.ended = true
             silence(r)
             main.post {
                 r.track.release()

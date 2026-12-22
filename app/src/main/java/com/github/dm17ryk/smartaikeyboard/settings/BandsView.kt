@@ -51,12 +51,12 @@ internal class BandsView(context: Context, private val cuts: SoundCuts, colors: 
             canvas.drawRect(xOf(it.start).coerceIn(l, r), top, xOf(it.end).coerceIn(l, r), bottom, fill)
         }
         d.pieces.forEachIndexed { i, p -> p.extent?.let { band(canvas, it, GroupLook.of(p.group).color(dark), i == cuts.picked, l, r) } }
-        // A bar has the color of what its middle is in: the first one of a sound may begin a little before it.
-        val halfBar = samplesIn(1.5f * dp)
+        // A bar that reaches into a sound has its color: the first one may begin a little before it.
+        val bar = samplesIn(3 * dp)
         // Below the badges.
         wave(canvas, cuts.outline, waveHeight / 2 - 30 * dp) { from ->
-            val at = from + halfBar
-            val i = d.indexAt(at)
+            val at = from + bar
+            val i = d.indexAt(at).takeIf { it >= 0 } ?: d.indexAt(from)
             val range = cuts.range
             when {
                 i >= 0 -> GroupLook.of(d.pieces[i].group).color(dark)

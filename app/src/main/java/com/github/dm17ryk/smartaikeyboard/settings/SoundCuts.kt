@@ -32,8 +32,9 @@ internal class SoundCuts(first: SoundDraft) {
     val source = MemorySource(audio, rate)
     /** Finer than a file's: a sound is looked at closely here. */
     val outline: Outline = OutlineMaker(rate, blocksPerSecond = 1000).apply { add(audio, audio.size) }.outline()
+    private val loudest = audio.maxOf { abs(it) }
     /** As loud as a sound cut from it plays, about: a faint recording is heard too. */
-    val gain: Float = (RecordingCleanup.MAX_PEAK / audio.maxOf { abs(it) }.coerceAtLeast(1e-6f)).coerceIn(1f, RecordingCleanup.MAX_BOOST)
+    val gain: Float = (RecordingCleanup.MAX_PEAK / loudest.coerceAtLeast(1e-6f)).coerceIn(1f, RecordingCleanup.MAX_BOOST)
     val track = TrackWindow(audio.size, rate / 5, rate * FIRST_WINDOW_S)
     /** Where playing starts, and where a sound is split. */
     var marker = 0
@@ -100,7 +101,7 @@ internal class SoundCuts(first: SoundDraft) {
     }
 
     /** A quiet spot near [at], no further than [reach], or null. */
-    fun quietSpot(at: Int, reach: Int): Int? = if (at !in audio.indices) null else RecordingCleanup.quietSpot(audio, rate, at, minOf(reach, RecordingCleanup.ms(SNAP_MS, rate)))
+    fun quietSpot(at: Int, reach: Int): Int? = if (at !in audio.indices) null else RecordingCleanup.quietSpot(audio, rate, at, minOf(reach, RecordingCleanup.ms(SNAP_MS, rate)), hush = loudest * HUSH)
 
     private companion object {
         /** A longer recording is first shown this far: its sounds are then wide enough to touch. */
@@ -108,5 +109,7 @@ internal class SoundCuts(first: SoundDraft) {
         const val NEW_MS = 300
         /** An edge is never drawn to a quiet spot further than this, however far the view is zoomed out. */
         const val SNAP_MS = 60
+        /** The hiss between sounds, against the loudest of them (-40 dB): as good as silence to cut at. */
+        const val HUSH = 0.01f
     }
 }

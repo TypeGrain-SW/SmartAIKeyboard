@@ -317,7 +317,8 @@ private class SoundCutScreen(
     private fun stop() {
         PiecePlayer.stop()
         // The marker stays where the sound stops: there a sound can be split.
-        cuts.marker = PartPlayer.position() ?: return
+        if (!PartPlayer.playing) return
+        PartPlayer.position()?.let { cuts.marker = it }
         PartPlayer.stop()
         main.removeCallbacks(follow)
     }
@@ -442,7 +443,7 @@ private class SoundCutScreen(
                 iconSize = ctx.dp(20)
                 iconPadding = ctx.dp(1)
                 minimumHeight = ctx.dp(KEYS_DP)
-                setPaddingRelative(paddingStart, ctx.dp(4), paddingEnd, ctx.dp(4))
+                setPaddingRelative(paddingStart, ctx.dp(9), paddingEnd, ctx.dp(5))
             }
         }
         return row
