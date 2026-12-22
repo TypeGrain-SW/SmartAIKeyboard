@@ -98,9 +98,9 @@ class LearnedWords {
         if (!isValid(w) || w in words) return false
         if (w in removed) {
             if (source != WordSource.HAND) return false
-            removed.remove(w)
+            unsetRemoved(w)
         }
-        words[w] = LearnedWord(w, source, max(1, count), now, now)
+        setWord(w, LearnedWord(w, source, max(1, count), now, now))
         return true
     }
 
@@ -108,7 +108,7 @@ class LearnedWords {
     @Synchronized fun bump(word: String, now: Long): Boolean {
         val w = normalize(word)
         val e = words[w] ?: return false
-        words[w] = e.copy(count = e.count + 1, lastUsed = now)
+        setWord(w, e.copy(count = e.count + 1, lastUsed = now))
         return true
     }
 
@@ -116,17 +116,18 @@ class LearnedWords {
     @Synchronized fun remove(word: String, reason: RemovedReason, now: Long, note: String? = null): Boolean {
         val w = normalize(word)
         val e = words.remove(w) ?: return false
-        removed.remove(w) // re-inserted last: the newest removal
-        removed[w] = RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid))
-        while (removed.size > MAX_REMOVED) removed.remove(removed.keys.first())
+        changedWords += w
+        unsetRemoved(w) // re-inserted last: the newest removal
+        setRemoved(w, RemovedWord(e, now, reason, note?.let(::normalize)?.takeIf(::isValid)))
+        while (removed.size > MAX_REMOVED) unsetRemoved(removed.keys.first())
         return true
     }
 
     /** Brings a removed word back as it was. Returns false when it is not in the removed list. */
     @Synchronized fun restore(word: String): Boolean {
         val w = normalize(word)
-        val r = removed.remove(w) ?: return false
-        if (w !in words) words[w] = r.entry
+        val r = unsetRemoved(w) ?: return false
+        if (w !in words) setWord(w, r.entry)
         return true
     }
 
@@ -135,8 +136,15 @@ class LearnedWords {
      * list names it any more either (#719).
      */
     @Synchronized fun dropRemoved(word: String): Boolean {
-        if (removed.remove(normalize(word)) == null) return false
+        if (unsetRemoved(normalize(word)) == null) return false
         clearNotes(ForgottenWord(word))
+        return true
+    }
+
+    /** Empties the Removed list. Returns false when it was empty. */
+    @Synchronized fun clearRemoved(): Boolean {
+        if (removed.isEmpty()) return false
+        removed.keys.toList().forEach(::unsetRemoved)
         return true
     }
 
@@ -156,7 +164,7 @@ class LearnedWords {
     /** Takes the note off every removed word whose note is [gone] (the new spelling of an edit). */
     private fun clearNotes(gone: ForgottenWord) {
         for ((w, r) in removed.entries.toList()) {
-            if (r.note != null && gone.isWord(r.note)) removed[w] = r.copy(note = null) // keeps its place
+            if (r.note != null && gone.isWord(r.note)) setRemoved(w, r.copy(note = null)) // keeps its place
         }
     }
 
@@ -179,8 +187,8 @@ class LearnedWords {
             )
         } ?: e.copy(word = to)
         remove(from, RemovedReason.EDITED, now, note = to)
-        removed.remove(to)
-        words[to] = merged
+        unsetRemoved(to)
+        setWord(to, merged)
         return true
     }
 
@@ -189,8 +197,87 @@ class LearnedWords {
         val w = normalize(word)
         val e = words[w] ?: return false
         if (e.kept == kept) return false
-        words[w] = e.copy(kept = kept)
+        setWord(w, e.copy(kept = kept))
         return true
+    }
+
+    // ---------------------------------------------------------------- what changed (#727)
+
+    /** The learned words changed or removed since the last [takeChanges]; [movedWords] went to the end of the order. */
+    private val changedWords = HashSet<String>()
+    private val movedWords = HashSet<String>()
+
+    /** The same for the Removed list. */
+    private val changedRemoved = HashSet<String>()
+    private val movedRemoved = HashSet<String>()
+
+    /** Puts [e] as the learned word [w], noted changed; a word not there yet goes to the end of the order. */
+    private fun setWord(w: String, e: LearnedWord) {
+        if (w !in words) movedWords += w
+        words[w] = e
+        changedWords += w
+    }
+
+    private fun setRemoved(w: String, r: RemovedWord) {
+        if (w !in removed) movedRemoved += w
+        removed[w] = r
+        changedRemoved += w
+    }
+
+    private fun unsetRemoved(w: String): RemovedWord? = removed.remove(w)?.also { changedRemoved += w }
+
+    /**
+     * What changed between two flushes: the learned [words] and the [removed] ones by word, changed or
+     * gone; the [movedWords] and [movedRemoved] among them went to the end of their list's order.
+     */
+    class Changes(val words: Set<String>, val movedWords: Set<String>, val removed: Set<String>, val movedRemoved: Set<String>) {
+        val isEmpty: Boolean get() = words.isEmpty() && removed.isEmpty()
+    }
+
+    /** A word of [Changes] still there: [moved] when it went to the end of its list's order. */
+    class Row<T>(val value: T, val moved: Boolean)
+
+    /**
+     * What [Changes] hold, as the lists are at the moment of the call: the [words] and [removed] ones
+     * still there, in their lists' order, and those [goneWords] and [goneRemoved].
+     */
+    class Rows(
+        val words: List<Row<LearnedWord>>,
+        val goneWords: List<String>,
+        val removed: List<Row<RemovedWord>>,
+        val goneRemoved: List<String>,
+    )
+
+    /** Whether anything changed since the last [takeChanges]. */
+    @get:Synchronized val hasChanges: Boolean get() = changedWords.isNotEmpty() || changedRemoved.isNotEmpty()
+
+    /** What changed since the last call, which starts noting anew. */
+    @Synchronized fun takeChanges(): Changes =
+        Changes(changedWords.toHashSet(), movedWords.toHashSet(), changedRemoved.toHashSet(), movedRemoved.toHashSet()).also {
+            changedWords.clear()
+            movedWords.clear()
+            changedRemoved.clear()
+            movedRemoved.clear()
+        }
+
+    /** [changes] were not written: they are noted again, for the next flush. */
+    @Synchronized fun giveBack(changes: Changes) {
+        changedWords += changes.words
+        movedWords += changes.movedWords
+        changedRemoved += changes.removed
+        movedRemoved += changes.movedRemoved
+    }
+
+    /** The rows of [changes] as the lists hold them now, not when they were taken: a word removed since is gone. */
+    @Synchronized fun rowsOf(changes: Changes): Rows {
+        val learned = if (changes.words.isEmpty()) emptyList() else words.values.filter { it.word in changes.words }
+        val gone = changes.words.filter { it !in words }
+        val stillRemoved = if (changes.removed.isEmpty()) emptyList() else removed.values.filter { it.word in changes.removed }
+        val goneRemoved = changes.removed.filter { it !in removed }
+        return Rows(
+            learned.map { Row(it, it.word in changes.movedWords) }, gone,
+            stillRemoved.map { Row(it, it.word in changes.movedRemoved) }, goneRemoved,
+        )
     }
 
     /** The learned words containing [query] (any case), in [sort] order. */

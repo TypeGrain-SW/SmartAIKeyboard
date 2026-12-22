@@ -5,6 +5,7 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
@@ -33,8 +34,11 @@ import java.nio.ByteBuffer
  * - `secure_delete` is on, so deleted rows are overwritten with zeros (where SQLite does not turn it
  *   on, a VACUUM after each delete rewrites the file), and the write-ahead log is checkpointed and
  *   truncated after every delete, so the deleted text stays neither in free pages nor in the `-wal`
- *   file. A checkpoint a reader kept from finishing is reported (false) and finished at the next use,
- *   and every open checkpoints too, for a run that died owing one.
+ *   file. A checkpoint a reader kept from finishing, or one an error stopped (a full disk), is owed
+ *   and finished at the next use; every open checkpoints too, for a run that died owing one.
+ * - Every deletion is first kept in a list outside the database ([PendingDeletions], #727) and taken
+ *   off once the store holds it: one the store cannot make waits there, and is made before any [save]
+ *   and at the next [load], on the data loaded, before the user types.
  * - A text file already moved in that is still there (a kill before its delete) is deleted with any
  *   delete of a word of its language: it is a plain copy of the words.
  * - [deleteAll] deletes the database files and the copy set aside; any delete of a word deletes that copy.
@@ -63,8 +67,12 @@ class PersonalStore(
     private val clock: () -> Long = System::currentTimeMillis,
     /** The text file of [what] ([WORDS], [MODEL]) of a language, which a move-in deletes; null when none is known. */
     private val textFile: (lang: String, what: String) -> File? = { _, _ -> null },
+    /** Where the deletions the store does not hold yet are kept ([PendingDeletions]); null keeps none. */
+    pendingFile: File? = null,
 ) : Closeable {
     private var db: SQLiteDatabase? = null
+
+    private val pending = pendingFile?.let(::PendingDeletions)
 
     /** SQLite reported the open database damaged ([DatabaseErrorHandler]). */
     @Volatile private var damaged = false
@@ -110,6 +118,22 @@ class PersonalStore(
     @VisibleForTesting
     internal var busyCheckpoints = 0
 
+    /** The next checkpoint throws this, as SQLite does when the disk fills while it copies pages. */
+    @VisibleForTesting
+    internal var checkpointError: SQLiteException? = null
+
+    /** The next this many saves fail in the database, as on a full disk. */
+    @VisibleForTesting
+    internal var failingSaves = 0
+
+    /** The next this many deletions fail in the database, as on a full disk. */
+    @VisibleForTesting
+    internal var failingDeletions = 0
+
+    /** The rows the last [save] wrote or deleted. */
+    @VisibleForTesting
+    internal var lastSavedRows = 0
+
     // ------------------------------------------------------------ reading
 
     /** The learned words of [lang]: empty when none are stored; null when the store cannot be used this run. */
@@ -124,20 +148,102 @@ class PersonalStore(
     @Synchronized
     fun isMoved(lang: String, what: String): Boolean? = using(null) { StoreRows.isMoved(it, lang, what) }
 
+    /** The learned words and the personal model of one language, as [load] gives them. */
+    class Loaded(val words: LearnedWords, val model: PersonalModel)
+
+    /**
+     * The learned words and the personal model of [lang], with every deletion still pending for it
+     * ([PendingDeletions], from a run the store failed in) made on them first, then in the store: the
+     * user never sees a word they deleted, whether the store holds the deletion yet or not. Null when the
+     * store cannot be used this run (the pending deletions wait for a run it can be).
+     */
+    @Synchronized
+    fun load(lang: String): Loaded? {
+        val words = loadWords(lang) ?: return null
+        val model = loadModel(lang) ?: return null
+        var loaded = Loaded(words, model)
+        for (d in pending?.of(lang).orEmpty()) loaded = forgetLoaded(d, loaded)
+        runPending(lang, loaded.words, loaded.model)
+        return loaded
+    }
+
+    /** [d] made on what was just loaded, as the user made it then. */
+    private fun forgetLoaded(d: PendingDeletions.Deletion, loaded: Loaded): Loaded {
+        when (d.action) {
+            PendingDeletions.Action.WORD -> {
+                loaded.words.forget(d.word, clock())
+                loaded.model.forgetWord(d.word)
+            }
+            PendingDeletions.Action.REMOVED -> loaded.words.dropRemoved(d.word)
+            PendingDeletions.Action.CLEAR_REMOVED -> loaded.words.clearRemoved()
+            PendingDeletions.Action.LANGUAGE -> return Loaded(LearnedWords(), PersonalModel(d.lang))
+        }
+        return loaded
+    }
+
     // ------------------------------------------------------------ writing
+
+    /**
+     * Writes what changed in [words] and [model] of [lang] since the last save ([LearnedWords.takeChanges],
+     * [PersonalModel.takeChanges]), in one transaction, reading no other row; nothing when nothing changed.
+     * The deletions still pending for [lang] are made first: a save never writes before them, so a word
+     * deleted and then added again is stored as added again. False when it was not written: the changes
+     * are kept for the next save.
+     */
+    @Synchronized
+    fun save(lang: String, words: LearnedWords, model: PersonalModel): Boolean {
+        if (!runPending(lang, words, model)) return false
+        val wordChanges = words.takeChanges()
+        val modelChanges = model.takeChanges()
+        if (wordChanges.isEmpty && modelChanges.isEmpty) {
+            lastSavedRows = 0
+            return true
+        }
+        var saved = false
+        try {
+            saved = using(false) { db ->
+                if (failingSaves > 0) {
+                    failingSaves--
+                    throw SQLiteFullException("injected")
+                }
+                val now = clock()
+                lastSavedRows = db.inTransaction {
+                    StoreRows.writeWordChanges(db, lang, words, wordChanges, now) +
+                        StoreRows.writeModelChanges(db, lang, model, modelChanges, now)
+                }
+                true
+            }
+        } finally {
+            if (!saved) {
+                words.giveBack(wordChanges)
+                model.giveBack(modelChanges)
+            }
+        }
+        return saved
+    }
 
     /** Stores [words] in place of the learned and removed words of [lang]. False when nothing was written. */
     @Synchronized
-    fun replaceWords(lang: String, words: LearnedWords): Boolean = using(false) { db ->
-        db.inTransaction { StoreRows.writeWords(db, lang, words, clock()) }
-        true
+    fun replaceWords(lang: String, words: LearnedWords): Boolean {
+        val changes = words.takeChanges() // all of them written now
+        val written = using(false) { db ->
+            db.inTransaction { StoreRows.writeWords(db, lang, words, clock()) }
+            true
+        }
+        if (!written) words.giveBack(changes)
+        return written
     }
 
     /** Stores [model] in place of the personal model of [lang]. False when nothing was written. */
     @Synchronized
-    fun replaceModel(lang: String, model: PersonalModel): Boolean = using(false) { db ->
-        db.inTransaction { StoreRows.writeModel(db, lang, model, clock()) }
-        true
+    fun replaceModel(lang: String, model: PersonalModel): Boolean {
+        val changes = model.takeChanges() // all of them written now
+        val written = using(false) { db ->
+            db.inTransaction { StoreRows.writeModel(db, lang, model, clock()) }
+            true
+        }
+        if (!written) model.giveBack(changes)
+        return written
     }
 
     /**
@@ -186,52 +292,80 @@ class PersonalStore(
      * list, [LearnedWords.forget]) and out of [model] ([PersonalModel.forgetWord]). Deletes every row
      * that holds it, as the store finds them, but its row in the Removed list, which is stored as
      * [words] has it, in one transaction, then scrubs the file. Deletes the copy set aside and a
-     * left-over text file of [lang] already moved in. False when the word may still be on disk
-     * (not written, or the checkpoint not finished yet).
+     * left-over text file of [lang] already moved in. See [deleting]: false only when the deletion is
+     * neither made nor kept to be made.
      */
     @Synchronized
-    fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Boolean {
-        val asideGone = deleteAside()
-        return using(false) { db ->
-            db.inTransaction { StoreRows.deleteWord(db, lang, word, words, model, clock()) }
-            val scrubbed = scrub(db)
-            deleteLeftOvers(db, lang) && scrubbed
-        } && asideGone
-    }
+    fun deleteWord(lang: String, word: String, words: LearnedWords, model: PersonalModel): Boolean =
+        deleting(PendingDeletions.Deletion(PendingDeletions.Action.WORD, lang, word), words, model)
 
     /** Takes [word] off the Removed list of [lang], and out of every note there, leaving no trace of it. */
     @Synchronized
-    fun dropRemoved(lang: String, word: String): Boolean {
-        val asideGone = deleteAside()
-        return using(false) { db ->
-            db.inTransaction { StoreRows.dropRemoved(db, lang, word) }
-            val scrubbed = scrub(db)
-            deleteLeftOvers(db, lang) && scrubbed
-        } && asideGone
-    }
+    fun dropRemoved(lang: String, word: String): Boolean =
+        deleting(PendingDeletions.Deletion(PendingDeletions.Action.REMOVED, lang, word))
 
     /** Empties the Removed list of [lang], leaving no trace of its words. */
     @Synchronized
-    fun clearRemoved(lang: String): Boolean {
-        val asideGone = deleteAside()
-        return using(false) { db ->
-            db.delete("removed_word", "lang = ?", arrayOf(lang))
-            val scrubbed = scrub(db)
-            deleteLeftOvers(db, lang) && scrubbed
-        } && asideGone
-    }
+    fun clearRemoved(lang: String): Boolean =
+        deleting(PendingDeletions.Deletion(PendingDeletions.Action.CLEAR_REMOVED, lang))
 
     /**
      * Deletes everything stored for [lang] but which of its text files were moved in: those are not
      * moved in again.
      */
     @Synchronized
-    fun deleteLanguage(lang: String): Boolean {
+    fun deleteLanguage(lang: String): Boolean =
+        deleting(PendingDeletions.Deletion(PendingDeletions.Action.LANGUAGE, lang))
+
+    /**
+     * Keeps [d] in the pending list ([PendingDeletions]), then makes it in the store ([deleteNow]) and
+     * takes it off the list once it is held. A deletion the store could not make waits on the list for
+     * the next [save] or [load], also across a restart. True when it is made, or kept to be made: a list
+     * that cannot be written (a full disk) does not stop the deletion itself.
+     */
+    private fun deleting(d: PendingDeletions.Deletion, words: LearnedWords? = null, model: PersonalModel? = null): Boolean {
+        val kept = pending?.add(d) ?: false
+        val made = deleteNow(d, words, model)
+        if (made) pending?.done(d)
+        return made || kept
+    }
+
+    /**
+     * Makes the deletions still pending for [lang] in the store, the oldest first; they are made in
+     * memory already. False when one of them is not, which stops there: nothing is saved over it.
+     */
+    private fun runPending(lang: String, words: LearnedWords, model: PersonalModel): Boolean {
+        for (d in pending?.of(lang).orEmpty()) {
+            if (!deleteNow(d, words, model)) return false
+            pending?.done(d)
+        }
+        return true
+    }
+
+    /**
+     * Makes [d] in the store: its rows deleted in one transaction, the file scrubbed, the copy set aside
+     * and the left-over text files of its language deleted. True once all of that is done; the
+     * checkpoint of the scrub may still be owed: it is made at the next use and at every open, so the
+     * deletion holds all the same. A [PendingDeletions.Action.WORD] without [words] and [model] is not made.
+     */
+    private fun deleteNow(d: PendingDeletions.Deletion, words: LearnedWords?, model: PersonalModel?): Boolean {
+        if (d.action == PendingDeletions.Action.WORD && (words == null || model == null)) return false
         val asideGone = deleteAside()
         return using(false) { db ->
-            db.inTransaction { StoreRows.DATA_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(lang)) } }
-            val scrubbed = scrub(db)
-            deleteLeftOvers(db, lang) && scrubbed
+            if (failingDeletions > 0) {
+                failingDeletions--
+                throw SQLiteFullException("injected")
+            }
+            db.inTransaction {
+                when (d.action) {
+                    PendingDeletions.Action.WORD -> StoreRows.deleteWord(db, d.lang, d.word, words!!, model!!, clock())
+                    PendingDeletions.Action.REMOVED -> StoreRows.dropRemoved(db, d.lang, d.word)
+                    PendingDeletions.Action.CLEAR_REMOVED -> db.delete("removed_word", "lang = ?", arrayOf(d.lang))
+                    PendingDeletions.Action.LANGUAGE -> StoreRows.DATA_TABLES.forEach { db.delete(it, "lang = ?", arrayOf(d.lang)) }
+                }
+            }
+            scrub(db)
+            deleteLeftOvers(db, d.lang)
         } && asideGone
     }
 
@@ -244,8 +378,10 @@ class PersonalStore(
         close()
         val deleted = SQLiteDatabase.deleteDatabase(file) || FILE_SUFFIXES.none { File(file.path + it).exists() }
         val asideGone = deleteAside()
+        // Nothing is left to delete: the pending list goes too (it holds the words).
+        val pendingGone = pending?.clear() ?: true
         broken = false
-        return deleted && asideGone
+        return deleted && asideGone && pendingGone
     }
 
     @Synchronized
@@ -271,7 +407,7 @@ class PersonalStore(
     private inline fun <T> using(fallback: T, block: (SQLiteDatabase) -> T): T {
         val db = database() ?: return fallback
         return try {
-            if (checkpointOwed) checkpoint(db)
+            if (checkpointOwed) checkpointOrOwe(db)
             block(db)
         } catch (e: SQLiteException) {
             if (damaged || e is SQLiteDatabaseCorruptException) setAside(e) else Log.w(TAG, "not written: ${e.javaClass.simpleName}")
@@ -349,7 +485,7 @@ class PersonalStore(
         db.execSQL("PRAGMA synchronous = NORMAL")
         // A checkpoint owed by a run that died (checkpointOwed lives in memory only): the log may
         // still hold the pages of a word deleted then. Finished here, or owed again.
-        checkpoint(db)
+        checkpointOrOwe(db)
         if (version == 0) {
             db.inTransaction {
                 StoreRows.SCHEMA.forEach(db::execSQL)
@@ -365,7 +501,7 @@ class PersonalStore(
      */
     private fun scrub(db: SQLiteDatabase): Boolean {
         if (!secureDeleteOn) db.execSQL("VACUUM")
-        return checkpoint(db)
+        return checkpointOrOwe(db)
     }
 
     /**
@@ -375,6 +511,11 @@ class PersonalStore(
      */
     private fun checkpoint(db: SQLiteDatabase): Boolean {
         repeat(CHECKPOINT_TRIES) { attempt ->
+            checkpointError?.let {
+                checkpointError = null
+                checkpointOwed = true
+                throw it
+            }
             // The test hook stands in for a reader: the checkpoint does not run, the log stays as it is.
             val busy = if (busyCheckpoints > 0) {
                 busyCheckpoints--
@@ -390,6 +531,20 @@ class PersonalStore(
         }
         checkpointOwed = true
         return false
+    }
+
+    /**
+     * A [checkpoint] that is not needed for the work at hand (at open, or one owed before it): an error
+     * that is not damage (a full disk while pages are copied) leaves it owed instead of failing the
+     * open or the work; damage is passed on, to set the database aside.
+     */
+    private fun checkpointOrOwe(db: SQLiteDatabase): Boolean = try {
+        checkpoint(db)
+    } catch (e: SQLiteException) {
+        if (damaged || e is SQLiteDatabaseCorruptException) throw e
+        checkpointOwed = true
+        Log.w(TAG, "checkpoint owed: ${e.javaClass.simpleName}")
+        false
     }
 
     /** The store is not used this run; the files are left as they are. One log line, without words. */
@@ -453,6 +608,9 @@ class PersonalStore(
         /** Where a damaged database is kept, in `no_backup/`: one folder per set, named by the time. */
         const val ASIDE_DIR = "personal-aside"
 
+        /** The deletions the store does not hold yet ([PendingDeletions]), in `no_backup/`. */
+        const val PENDING_NAME = "personal-pending.txt"
+
         /** How long the newest set aside is kept, at most. */
         const val ASIDE_DAYS = 7L
 
@@ -484,6 +642,7 @@ class PersonalStore(
                         val dir = if (what == WORDS) UserWords.DICT_DIR else UserWords.PERSONAL_DIR
                         File(File(app.filesDir, dir), "$lang.txt")
                     },
+                    pendingFile = File(app.noBackupFilesDir, PENDING_NAME),
                 ).also { instance = it }
             }
         }

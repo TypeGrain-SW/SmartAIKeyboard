@@ -1,0 +1,390 @@
+package com.github.dm17ryk.smartaikeyboard.store
+
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.WordSource
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
+import java.io.File
+
+/**
+ * The personal store's saves of what changed and its pending deletions (#727): a save writes only the
+ * rows that changed, reads each value when it writes, so a deletion wins over a change taken before
+ * it; a deletion the store cannot make waits in a list outside the database, is made before any save
+ * and at the next start, and a word added again after it keeps its new row only.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PersonalStoreSaveTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val dbFile by lazy { File(tmp.root, "databases/${PersonalStore.NAME}") }
+    private val asideDir by lazy { File(tmp.root, "no_backup/${PersonalStore.ASIDE_DIR}") }
+    private val pendingFile by lazy { File(tmp.root, "no_backup/${PersonalStore.PENDING_NAME}") }
+    private val opened = ArrayList<PersonalStore>()
+
+    private fun store(pending: File? = pendingFile): PersonalStore =
+        PersonalStore(dbFile, asideDir, { 1_000L }, pendingFile = pending).also { opened += it }
+
+    @After
+    fun closeAll() = opened.forEach(PersonalStore::close)
+
+    private fun words(): LearnedWords = LearnedWords().apply {
+        add("кот", WordSource.TYPED, 10L, count = 3)
+        add("мама", WordSource.HAND, 20L)
+        add("ёлка", WordSource.PICKED, 30L)
+        remove("ёлка", RemovedReason.CLEANUP, 40L)
+    }
+
+    private fun model(): PersonalModel = PersonalModel("ru").apply {
+        learnWord(null, "кот")
+        learnWord("мама", "кот")
+        learnFix("кто", "кот")
+        learnPhrase("мой кот")
+        learnTouch('к', Touch(0.1f, 0.2f))
+        learnMissedCorrection()
+    }
+
+    /** A store holding [words] and [model] as saved, with nothing left to save. */
+    private fun saved(words: LearnedWords, model: PersonalModel): PersonalStore = store().also {
+        assertTrue(it.replaceWords("ru", words))
+        assertTrue(it.replaceModel("ru", model))
+        assertFalse(words.hasChanges)
+        assertFalse(model.hasChanges)
+    }
+
+    private fun PersonalModel.lines(): List<String> =
+        StringBuilder().also(::save).lines().filter { it.isNotEmpty() && !it.startsWith("personal-model") }.sorted()
+
+    // ------------------------------------------------------------ saving what changed
+
+    @Test
+    fun `a save writes only the rows that changed, and they read back as memory has them`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+
+        model.learnWord("кот", "мама") // boldness, a word, a new pair
+        model.learnTouch('о', Touch(-0.1f, 0.0f))
+        words.bump("кот", 50L)
+        words.add("дом", WordSource.TYPED, 60L)
+        words.remove("мама", RemovedReason.DELETED, 70L)
+        assertTrue(store.save("ru", words, model))
+        // model: boldness, мама, кот/мама, о; words: кот, дом, мама gone; removed: мама
+        assertEquals(8, store.lastSavedRows)
+
+        val back = store.load("ru")!!
+        assertEquals(model.lines(), back.model.lines())
+        assertEquals(words.toText(), back.words.toText())
+    }
+
+    @Test
+    fun `nothing changed, nothing is written`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        val log = File(dbFile.path + "-wal").length()
+        assertTrue(store.save("ru", words, model))
+        assertEquals(0, store.lastSavedRows)
+        assertEquals(log, File(dbFile.path + "-wal").length())
+    }
+
+    @Test
+    fun `a halved table is written whole and the rest by key`() {
+        val words = LearnedWords()
+        val model = PersonalModel("ru")
+        val store = saved(words, model)
+        repeat(20_001) { model.learnWord(null, name(it)) } // one past the cap: the words are halved
+        model.learnTouch('а', Touch(0f, 0f))
+        val changes = model.takeChanges()
+        assertEquals(setOf(PersonalModel.WORD), changes.tables)
+        model.giveBack(changes)
+        assertTrue(store.save("ru", words, model))
+        assertEquals(model.lines(), store.loadModel("ru")!!.lines())
+    }
+
+    @Test
+    fun `words dropped off the Removed list at its cap are deleted by key`() {
+        val words = LearnedWords()
+        repeat(LearnedWords.MAX_REMOVED) {
+            words.add(name(it), WordSource.TYPED, it.toLong())
+            words.remove(name(it), RemovedReason.DELETED, it.toLong())
+        }
+        val model = PersonalModel("ru")
+        val store = saved(words, model)
+        words.add("кот", WordSource.TYPED, 9_000L)
+        words.remove("кот", RemovedReason.DELETED, 9_001L) // the oldest removal drops off
+        assertTrue(store.save("ru", words, model))
+        // кот joins the Removed list and the oldest removal is deleted; кот was never stored as learned
+        assertEquals(2, store.lastSavedRows)
+        assertEquals(words.toText(), store.loadWords("ru")!!.toText())
+    }
+
+    @Test
+    fun `a word added again goes after the others, as memory has it`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.remove("кот", RemovedReason.DELETED, 50L)
+        words.add("кот", WordSource.HAND, 60L) // back, now the newest
+        words.bump("мама", 70L)
+        assertTrue(store.save("ru", words, model))
+        assertEquals(words.toText(), store.loadWords("ru")!!.toText())
+    }
+
+    @Test
+    fun `a deletion wins over a change taken before it`() {
+        val words = words()
+        val model = model()
+        store().apply {
+            replaceWords("ru", words)
+            replaceModel("ru", model)
+            close()
+        }
+        model.learnWord("мама", "кот")
+        words.bump("кот", 50L)
+        val modelChanges = model.takeChanges()
+        val wordChanges = words.takeChanges()
+        // The user deletes the word after the flush took the changes, before it wrote them.
+        words.forget("кот", 60L)
+        model.forgetWord("кот")
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            StoreRows.writeModelChanges(db, "ru", model, modelChanges, 70L)
+            StoreRows.writeWordChanges(db, "ru", words, wordChanges, 70L)
+            assertEquals(0, count(db, "SELECT COUNT(*) FROM personal_count WHERE lang = 'ru' AND key IN ('кот', 'мама\tкот')"))
+            assertEquals(0, count(db, "SELECT COUNT(*) FROM learned_word WHERE lang = 'ru' AND word = 'кот'"))
+            // Its place in the Removed list is a change of its own, written by the next save.
+            StoreRows.writeWordChanges(db, "ru", words, words.takeChanges(), 71L)
+            assertEquals(1, count(db, "SELECT COUNT(*) FROM removed_word WHERE lang = 'ru' AND word = 'кот'"))
+        }
+    }
+
+    @Test
+    fun `a save that failed is given back and a deletion since still wins`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        model.learnWord(null, "дом")
+        words.add("дом", WordSource.TYPED, 50L)
+        store.failingSaves = 1
+        assertFalse(store.save("ru", words, model))
+        assertTrue(model.hasChanges)
+        assertTrue(words.hasChanges)
+        words.forget("дом", 60L)
+        model.forgetWord("дом")
+        assertTrue(store.save("ru", words, model))
+        val back = store.load("ru")!!
+        assertFalse("дом" in back.words)
+        assertTrue(back.words.isRemoved("дом"))
+        assertEquals(0.0, back.model.wordCount("дом"), 0.0)
+        assertEquals(model.lines(), back.model.lines())
+    }
+
+    @Test
+    fun `a flush holds the model's lock only to copy the values out`() {
+        val model = PersonalModel("ru")
+        repeat(19_000) { model.learnWord(if (it > 0) name(it - 1) else null, name(it)) }
+        model.takeChanges()
+        for (n in listOf(1, 20, 200)) {
+            repeat(n) { model.learnWord(null, name(it)) }
+            val changes = model.takeChanges()
+            val start = System.nanoTime()
+            model.rowsOf(changes)
+            val ms = (System.nanoTime() - start) / 1e6
+            println("PersonalModel.rowsOf of $n changed keys: ${"%.3f".format(ms)} ms")
+            assertTrue("$ms ms", ms < LOCK_BOUND_MS)
+        }
+    }
+
+    // ------------------------------------------------------------ pending deletions
+
+    @Test
+    fun `a deletion the store cannot make waits in the list and is made before the next save`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        assertTrue(pendingFile.readText().contains("кот"))
+        assertTrue("still stored", "кот" in store.loadWords("ru")!!)
+
+        assertTrue(store.save("ru", words, model))
+        assertFalse(pendingFile.exists())
+        val back = store.loadWords("ru")!!
+        assertFalse("кот" in back)
+        assertTrue(back.isRemoved("кот"))
+    }
+
+    @Test
+    fun `a word deleted while the store fails and added again keeps its new row only`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        words.add("кот", WordSource.HAND, 60L) // the user adds it by hand
+        assertTrue(store.save("ru", words, model)) // the store works again
+        assertFalse(pendingFile.exists())
+        val back = store.loadWords("ru")!!
+        assertEquals(1, back.get("кот")!!.count)
+        assertEquals(60L, back.get("кот")!!.added)
+        assertFalse(back.isRemoved("кот"))
+        assertEquals(0.0, store.loadModel("ru")!!.wordCount("кот"), 0.0)
+
+        // The same after a restart: nothing is left to replay over the new row.
+        store.close()
+        val again = store().load("ru")!!
+        assertEquals(60L, again.words.get("кот")!!.added)
+    }
+
+    @Test
+    fun `a deletion left pending by a run is made at the next start on the loaded data`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        store.failingDeletions = 1
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        store.close() // the run ends before the store works again
+
+        val next = store()
+        val loaded = next.load("ru")!!
+        assertFalse("кот" in loaded.words)
+        assertTrue(loaded.words.isRemoved("кот"))
+        assertEquals(0.0, loaded.model.wordCount("кот"), 0.0)
+        assertFalse(pendingFile.exists())
+        assertFalse("кот" in next.loadWords("ru")!!)
+        assertEquals(0.0, next.loadModel("ru")!!.wordCount("кот"), 0.0)
+    }
+
+    @Test
+    fun `a deletion beside a newer database waits in the list`() {
+        store().apply {
+            replaceWords("ru", words())
+            close()
+        }
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.version = 99 }
+        val store = store()
+        assertNull(store.load("ru"))
+        val words = LearnedWords()
+        val model = PersonalModel("ru")
+        assertTrue("kept to be made", store.deleteWord("ru", "кот", words, model))
+        assertTrue(store.dropRemoved("ru", "ёлка"))
+        assertEquals(pendingFile.readText(), 2, pendingFile.readLines().size)
+        assertFalse(store.save("ru", words, model))
+    }
+
+    @Test
+    fun `a list that cannot be written does not stop the deletion, and only both failing is false`() {
+        val words = words()
+        val model = model()
+        val blocked = File(tmp.root, "a-file").apply { writeText("") }
+        val store = PersonalStore(dbFile, asideDir, { 1_000L }, pendingFile = File(blocked, "pending.txt")).also { opened += it }
+        store.replaceWords("ru", words)
+        store.replaceModel("ru", model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertFalse("кот" in store.loadWords("ru")!!)
+
+        words.forget("мама", 60L)
+        model.forgetWord("мама")
+        store.failingDeletions = 1
+        assertFalse(store.deleteWord("ru", "мама", words, model))
+        // Kept in memory: the next save makes it first.
+        assertTrue(store.save("ru", words, model))
+        assertFalse("мама" in store.loadWords("ru")!!)
+    }
+
+    @Test
+    fun `an unreadable line is dropped, counted, and never logged`() {
+        pendingFile.parentFile!!.mkdirs()
+        pendingFile.writeText("1\tword\tru\tкот\n2\tword\tru\tпёс\n1\tjump\tru\tмышь\nгусь\n1\tword\tru\tдва слова\n")
+        ShadowLog.clear()
+        val list = PendingDeletions(pendingFile).all()
+        assertEquals(listOf(PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот")), list)
+        val logged = ShadowLog.getLogs().joinToString("\n") { it.msg }
+        assertTrue(logged, logged.contains("4 pending deletions unreadable"))
+        for (word in listOf("пёс", "мышь", "гусь", "два")) assertFalse(logged, logged.contains(word))
+    }
+
+    @Test
+    fun `the list is replaced whole at each change and reads back in order`() {
+        val first = PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот")
+        val second = PendingDeletions.Deletion(PendingDeletions.Action.REMOVED, "ru", "ёлка")
+        val third = PendingDeletions.Deletion(PendingDeletions.Action.LANGUAGE, "en")
+        val list = PendingDeletions(pendingFile)
+        assertTrue(list.add(first))
+        assertTrue(list.add(second))
+        assertTrue(list.add(third))
+        assertTrue(list.done(second))
+        assertEquals(listOf(first, third), PendingDeletions(pendingFile).all())
+        assertEquals(listOf(first), PendingDeletions(pendingFile).of("ru"))
+        assertFalse(File(pendingFile.path + ".new").exists())
+    }
+
+    @Test
+    fun `the list is deleted as soon as it is empty`() {
+        val words = words()
+        val model = model()
+        val store = saved(words, model)
+        words.forget("кот", 50L)
+        model.forgetWord("кот")
+        assertTrue(store.deleteWord("ru", "кот", words, model))
+        assertFalse(pendingFile.exists())
+        assertTrue(pendingFile.parentFile!!.listFiles().orEmpty().none { it.name.startsWith(PersonalStore.PENDING_NAME) })
+    }
+
+    @Test
+    fun `a full disk at the checkpoint of an open leaves it owed and the store usable`() {
+        store().apply {
+            replaceWords("ru", words())
+            close()
+        }
+        val store = store()
+        store.checkpointError = SQLiteFullException("injected")
+        assertNotNull(store.loadWords("ru"))
+        assertFalse(store.broken)
+        assertTrue(store.replaceModel("ru", model()))
+    }
+
+    private fun count(db: SQLiteDatabase, sql: String): Int = db.rawQuery(sql, null).use {
+        it.moveToFirst()
+        it.getInt(0)
+    }
+
+    /** A word of letters only, different for each [i]. */
+    private fun name(i: Int): String {
+        val letters = "абвгдежзиклмнопрстуфхцчшщэюя"
+        var n = i
+        val s = StringBuilder()
+        do {
+            s.append(letters[n % letters.length])
+            n /= letters.length
+        } while (n > 0)
+        return s.append("ка").toString()
+    }
+
+    private companion object {
+        /** A generous bound for a desktop: the emulator's numbers are in the PR. */
+        const val LOCK_BOUND_MS = 50.0
+    }
+}

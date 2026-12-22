@@ -17,9 +17,10 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordSource
  * its language first in the key; [CHANGED_AT] is when a row was last written. A word is kept as the
  * text holds it: [LearnedWords.normalize] for the learned and removed words, as typed for the model.
  *
- * A write puts only what changed: the rows of the language are read, and only the rows that are new
- * or differ are written and only the rows no longer there deleted (each one overwritten with zeros
- * on disk, `secure_delete`), so a flush of the model at its caps does not rewrite 62,000 rows.
+ * A save writes only the keys that changed ([writeWordChanges], [writeModelChanges], #727), reading no
+ * other row. A whole write ([writeWords], [writeModel]: a move-in, a table halved) puts only what
+ * differs: the rows of the language are read, and only the rows that are new or differ are written
+ * and only the rows no longer there deleted (each one overwritten with zeros on disk, `secure_delete`).
  */
 internal object StoreRows {
     const val SCHEMA_VERSION = 1
@@ -205,6 +206,135 @@ internal object StoreRows {
         return values.size + counts.size + touches.size
     }
 
+    // ------------------------------------------------------------ writing what changed (#727)
+
+    /**
+     * Writes the learned and removed words of [changes], as [words] holds them now ([LearnedWords.rowsOf],
+     * read here, so a word removed after the changes were taken is deleted, not written back): a word
+     * still there is updated in place, or put after the others ([LearnedWords.Row.moved], or not stored
+     * yet); a word gone is deleted. Reads no other row. Returns the number of rows written or deleted.
+     */
+    fun writeWordChanges(db: SQLiteDatabase, lang: String, words: LearnedWords, changes: LearnedWords.Changes, now: Long): Int {
+        val rows = words.rowsOf(changes)
+        var written = deleteKeys(db, Table.LEARNED, lang, rows.goneWords.map { listOf(it) })
+        written += putInOrder(db, Table.LEARNED, lang, rows.words.map { Triple(it.value.word, it.value.columns(), it.moved) }, now)
+        written += deleteKeys(db, Table.REMOVED, lang, rows.goneRemoved.map { listOf(it) })
+        val removed = rows.removed.map { r ->
+            Triple(r.value.word, r.value.entry.columns() + listOf(r.value.removedAt, r.value.reason.code, r.value.note), r.moved)
+        }
+        written += putInOrder(db, Table.REMOVED, lang, removed, now)
+        return written
+    }
+
+    /**
+     * Writes the entries of [changes], as [model] holds them now ([PersonalModel.rowsOf], read here): a
+     * table changed as a whole (halved) is put in place of the stored one; an entry still there is
+     * written, one gone (or NaN, which SQLite cannot keep) deleted. Returns the rows written or deleted.
+     */
+    fun writeModelChanges(db: SQLiteDatabase, lang: String, model: PersonalModel, changes: PersonalModel.Changes, now: Long): Int {
+        val rows = model.rowsOf(changes)
+        var written = 0
+        for ((tag, entries) in rows.tables) {
+            val (t, where, args) = tableOf(tag)
+            val wanted = LinkedHashMap<List<Any>, List<Any?>>()
+            for (e in entries) if (e.values.none { it.isNaN() }) rowOf(e).let { (_, key, values) -> wanted[key] = values }
+            written += sync(db, t, lang, wanted, now, where, args)
+        }
+        val gone = rows.gone.map { tableOf(it.tag).first to keyOf(it.tag, it.key) } +
+            rows.entries.filter { e -> e.values.any { it.isNaN() } }.map { tableOf(it.tag).first to keyOf(it.tag, it.key) }
+        for ((t, keys) in gone.groupBy({ it.first }, { it.second })) written += deleteKeys(db, t, lang, keys)
+        val put = rows.entries.filter { e -> e.values.none { it.isNaN() } }.map(::rowOf)
+        for ((t, list) in put.groupBy { it.first }) written += putRows(db, t, lang, list.map { it.second to it.third }, now)
+        return written
+    }
+
+    /** The table of an entry of [tag], and the condition that picks that tag's rows in it. */
+    private fun tableOf(tag: Char): Triple<Table, String, List<String>> = when (tag) {
+        PersonalModel.BOLDNESS -> Triple(Table.VALUE, " AND name = ?", listOf(BOLDNESS))
+        PersonalModel.TOUCH, PersonalModel.LARGE_TOUCH ->
+            Triple(Table.TOUCH, " AND large = ?", listOf(if (tag == PersonalModel.LARGE_TOUCH) "1" else "0"))
+        else -> Triple(Table.COUNT, " AND kind = ?", listOf(tag.toString()))
+    }
+
+    /** The key columns (after `lang`) of the row of entry [tag] [key]. */
+    private fun keyOf(tag: Char, key: String): List<Any> = when (tag) {
+        PersonalModel.BOLDNESS -> listOf(BOLDNESS)
+        PersonalModel.TOUCH, PersonalModel.LARGE_TOUCH -> listOf(if (tag == PersonalModel.LARGE_TOUCH) 1L else 0L, key)
+        else -> listOf(tag.toString(), key)
+    }
+
+    /** The table, key and value columns of the row of [e]. */
+    private fun rowOf(e: PersonalModel.Entry): Triple<Table, List<Any>, List<Any?>> {
+        val t = tableOf(e.tag).first
+        val values: List<Any?> = if (t == Table.COUNT || t == Table.VALUE) listOf(e.value) else e.values.toList()
+        return Triple(t, keyOf(e.tag, e.key), values)
+    }
+
+    /** Deletes the rows of [lang] in [t] with these [keys]. Returns how many were there. */
+    private fun deleteKeys(db: SQLiteDatabase, t: Table, lang: String, keys: List<List<Any>>): Int {
+        if (keys.isEmpty()) return 0
+        var deleted = 0
+        db.compileStatement("DELETE FROM ${t.table} WHERE lang = ? AND ${t.keys.joinToString(" AND ") { "$it = ?" }}").use { del ->
+            for (key in keys) {
+                del.bindAll(listOf(lang) + key)
+                deleted += del.executeUpdateDelete()
+            }
+        }
+        return deleted
+    }
+
+    /** Writes (INSERT OR REPLACE) the [rows] (key, values) of [lang] in [t]. Returns how many. */
+    private fun putRows(db: SQLiteDatabase, t: Table, lang: String, rows: List<Pair<List<Any>, List<Any?>>>, now: Long): Int {
+        if (rows.isEmpty()) return 0
+        val columns = (t.keys + t.values).joinToString(", ")
+        val marks = List(1 + t.keys.size + t.values.size + 1) { "?" }.joinToString(", ")
+        db.compileStatement("INSERT OR REPLACE INTO ${t.table}(lang, $columns, changed_at) VALUES ($marks)").use { put ->
+            for ((key, values) in rows) {
+                put.bindAll(listOf(lang) + key + values + now)
+                put.executeInsert()
+            }
+        }
+        return rows.size
+    }
+
+    /**
+     * Writes the [rows] (word, values after `seq`, moved) of [lang] in [t], a table kept in order by
+     * `seq`: a row not moved is updated in place, keeping its `seq`; a moved row, or one not stored, is
+     * put after every stored one, in the order of [rows]. Returns how many were written.
+     */
+    private fun putInOrder(db: SQLiteDatabase, t: Table, lang: String, rows: List<Triple<String, List<Any?>, Boolean>>, now: Long): Int {
+        if (rows.isEmpty()) return 0
+        val rest = t.values.drop(1) // after seq
+        var next: Long? = null
+        fun nextSeq(): Long {
+            val seq = next ?: db.rawQuery("SELECT COALESCE(MAX(seq), -1) + 1 FROM ${t.table} WHERE lang = ?", arrayOf(lang)).use {
+                it.moveToFirst()
+                it.getLong(0)
+            }
+            next = seq + 1
+            return seq
+        }
+        val update = db.compileStatement("UPDATE ${t.table} SET ${rest.joinToString(", ") { "$it = ?" }}, changed_at = ? WHERE lang = ? AND word = ?")
+        val insert = db.compileStatement(
+            "INSERT OR REPLACE INTO ${t.table}(lang, word, ${t.values.joinToString(", ")}, changed_at) " +
+                "VALUES (${List(2 + t.values.size + 1) { "?" }.joinToString(", ")})",
+        )
+        try {
+            for ((word, values, moved) in rows) {
+                if (!moved) {
+                    update.bindAll(values + now + lang + word)
+                    if (update.executeUpdateDelete() > 0) continue
+                }
+                insert.bindAll(listOf(lang, word, nextSeq()) + values + now)
+                insert.executeInsert()
+            }
+        } finally {
+            update.close()
+            insert.close()
+        }
+        return rows.size
+    }
+
     fun markMoved(db: SQLiteDatabase, lang: String, file: String, rows: Int, now: Long) {
         db.compileStatement("INSERT OR REPLACE INTO migration(lang, file, rows, done_at) VALUES (?, ?, ?, ?)").use {
             it.bindAll(listOf(lang, file, rows.toLong(), now))
@@ -229,7 +359,8 @@ internal object StoreRows {
     /**
      * Makes the rows of [lang] in [t] (those [where] picks, with [whereArgs]) the [wanted] ones, by key:
      * deletes the rows not wanted and writes those that are new or differ, with [now] as their
-     * [CHANGED_AT]. Integers are Long, reals Double, text String, as SQLite gives them back.
+     * [CHANGED_AT]. Integers are Long, reals Double, text String, as SQLite gives them back. Returns the
+     * number of rows written or deleted.
      */
     private fun sync(
         db: SQLiteDatabase,
@@ -239,7 +370,8 @@ internal object StoreRows {
         now: Long,
         where: String = "",
         whereArgs: List<String> = emptyList(),
-    ) {
+    ): Int {
+        var written = 0
         val stored = HashMap<List<Any>, List<Any?>>()
         val columns = (t.keys + t.values).joinToString(", ")
         db.rawQuery("SELECT $columns FROM ${t.table} WHERE lang = ?$where", (listOf(lang) + whereArgs).toTypedArray()).use { c ->
@@ -253,7 +385,7 @@ internal object StoreRows {
             for (key in stored.keys) {
                 if (key in wanted) continue
                 del.bindAll(listOf(lang) + key)
-                del.executeUpdateDelete()
+                written += del.executeUpdateDelete()
             }
         }
         val marks = List(1 + t.keys.size + t.values.size + 1) { "?" }.joinToString(", ")
@@ -262,8 +394,10 @@ internal object StoreRows {
                 if (stored[key] == values) continue
                 put.bindAll(listOf(lang) + key + values + now)
                 put.executeInsert()
+                written++
             }
         }
+        return written
     }
 
     private fun Cursor.value(i: Int): Any? = when (getType(i)) {
