@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
@@ -389,10 +390,7 @@ class CorrectorRepository(
             } else {
                 Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
             }
-            // The copy was checked when it was made, so one made again would fail as well: the text is
-            // read until the app changes, rather than 24 MB copied at every load. No copy to map
-            // (Unavailable: a full disk, or marked already) is the copies' own matter.
-            if (error != null && error !is LexiconCopies.Unavailable) lexiconCopies.failed(lang)
+            if (marksFailed(error)) lexiconCopies.failed(lang)
         } ?: return null
         if (lexicon.isMapped) readsText -= lang else readsText += lang
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
@@ -577,6 +575,16 @@ class CorrectorRepository(
          * mapped; ru 115, en 98, he 73 MB when it reads its [text]. A language not measured counts as
          * the largest one.
          */
+        /**
+         * Whether the [error] of a compiled word list that could not be used goes to
+         * [LexiconCopies.failed]: only a format error of the open (LexiconFormatException). The
+         * copy was checked when it was made, so it is the file that is wrong (or, when the copy no
+         * longer passes its check, the storage, and it is copied again). Anything else is no reason
+         * to read the text until the app changes: no copy to map (Unavailable: a full disk, or marked
+         * already), an error reading the assets' list, a reader that broke on a file.
+         */
+        internal fun marksFailed(error: Exception?): Boolean = error is LexiconFormatException
+
         fun need(lang: String, text: Boolean = false): Long = size(lang, text) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /**

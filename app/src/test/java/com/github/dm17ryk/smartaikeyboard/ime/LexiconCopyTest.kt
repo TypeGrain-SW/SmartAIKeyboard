@@ -2,8 +2,10 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -174,6 +176,42 @@ class LexiconCopyTest {
         assertEquals(setOf("ru", "he"), copies().readingText())
         // An update gives them another try.
         assertEquals(emptySet<String>(), copies("2").readingText())
+    }
+
+    @Test
+    fun `a checked copy the storage spoiled since is copied again, not marked failed`() {
+        place("ru.lex", first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        copies().failed("ru") // its open found a format error; the stream check finds the damage
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // copy and mark gone, no .failed
+        assertEquals(emptySet<String>(), copies().readingText())
+        open(copies().map("dict/ru.lex") { ByteArrayInputStream(first) })
+        assertEquals(listOf("ru.lex"), made)
+    }
+
+    @Test
+    fun `a copy written wrong by the storage is a storage failure, not a bad file`() {
+        var written = 0
+        val spoiling = { file: File ->
+            object : FilterOutputStream(file.outputStream()) {
+                override fun write(b: Int) = super.write(if (written++ == first.size - 1) b xor 1 else b)
+            }
+        }
+        val keyboard = LexiconCopies(dir, "1", writeTo = spoiling)
+        assertTrue(failure { keyboard.map("dict/en.lex") { ByteArrayInputStream(first) } }.contains("does not read back"))
+        assertFalse(File(dir, "en.lex.failed").exists())
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // and no temporary file
+        // The next keyboard, its storage fine, copies it.
+        open(copies().map("dict/en.lex") { ByteArrayInputStream(first) })
+        assertArrayEquals(first, File(dir, "en.lex").readBytes())
+    }
+
+    @Test
+    fun `only a format error of the open marks a language failed`() {
+        assertTrue(CorrectorRepository.marksFailed(LexiconFormatException("other misspellings")))
+        assertFalse(CorrectorRepository.marksFailed(null))
+        assertFalse(CorrectorRepository.marksFailed(IOException("cannot list the assets")))
+        assertFalse(CorrectorRepository.marksFailed(LexiconCopies.Unavailable("no room")))
+        assertFalse(CorrectorRepository.marksFailed(IndexOutOfBoundsException("word 9 of 3")))
     }
 
     @Test

@@ -213,6 +213,22 @@ class MappedLexiconTest {
     }
 
     @Test
+    fun `a word id out of the list reads as no word`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
+        val cat = read.nodeFor("cat")!!
+        assertEquals("cat", read.word(read.wordAt(cat)))
+        assertEquals(listOf("the", "cat", "cats"), read.topWords(Lexicon.ROOT).map(read::word))
+        b.putInt(section(LexiconFile.Section.WORD_AT) + 4 * cat, 1_000_000) // past the last word
+        b.putInt(section(LexiconFile.Section.TOP) + 4 * 1, -7) // the root's second word
+        val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertEquals(-1, damaged.wordAt(cat))
+        assertEquals(listOf("the"), damaged.topWords(Lexicon.ROOT).map(damaged::word)) // no throw: the list ends there
+    }
+
+    @Test
     fun `the app reads the text when the compiled file cannot be used`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
         val text = "the\t100\nalot\t50\ncat\t10\n"

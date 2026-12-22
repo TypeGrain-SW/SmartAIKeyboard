@@ -29,6 +29,26 @@ class BigramModel private constructor(
     fun contextId(previous: String): Int? =
         if (previous == START) startId else lexicon.rank(previous.lowercase())
 
+    /**
+     * [contextId] of [previous], already looked up in [dictionary] as [id] ([WordIndex.ABSENT]: not
+     * there): that id itself when these are the pairs of [dictionary] and [previous] has no capital
+     * to lower, so the word is not looked up twice (#644 stage 1b). Otherwise as [contextId].
+     */
+    internal fun contextId(previous: String, id: Int, dictionary: Lexicon): Int? =
+        if (dictionary === lexicon && id != WordIndex.ABSENT && previous != START && !hasCapital(previous)) id
+        else contextId(previous)
+
+    /** Whether [word] has a letter that lowercase() changes: a capital or a title-case letter, by code point. */
+    private fun hasCapital(word: String): Boolean {
+        var i = 0
+        while (i < word.length) {
+            val cp = word.codePointAt(i)
+            if (Character.isUpperCase(cp) || Character.isTitleCase(cp)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
     fun logProb(contextId: Int, id: Int): Double {
         val total = followerTotal[contextId]
         if (total == 0) return lexicon.logProb(id)

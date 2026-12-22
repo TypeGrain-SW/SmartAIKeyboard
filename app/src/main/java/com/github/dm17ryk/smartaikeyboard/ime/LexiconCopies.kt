@@ -5,6 +5,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * The copies of the compiled word lists that the app maps (#644): [dir]/<lang>.lex, in
@@ -38,6 +39,8 @@ internal class LexiconCopies(
     private val stamp: String,
     /** The bytes the disk under [dir] can still take; tests pass their own. */
     private val usableSpace: (File) -> Long = File::getUsableSpace,
+    /** Writes a new copy; a test passes one that spoils a byte, as a failing storage would. */
+    private val writeTo: (File) -> OutputStream = { it.outputStream() },
     /** Told of each copy made: its file name, its size and how long the copy and its check took. */
     private val onCopied: (name: String, bytes: Long, ms: Long) -> Unit = { _, _, _ -> },
 ) {
@@ -88,10 +91,21 @@ internal class LexiconCopies(
     }
 
     /**
-     * The copy of [lang] was checked but still did not open (another format version, other misspellings
-     * left out): a new copy of the same file would not either, so the text is read until the app changes.
+     * The copy of [lang] was checked but its open found a format error. When the copy still passes
+     * its stream check, the file itself is wrong for this app (other misspellings left out): a new
+     * copy would not open either, so the text is read until the app changes. When it no longer
+     * passes, the storage spoiled it since: the copy and its mark go, and the next load copies it again.
      */
-    fun failed(lang: String) = synchronized(LOCK) { markFailed("$lang.${LexiconFile.EXTENSION}") }
+    fun failed(lang: String) = synchronized(LOCK) {
+        val name = "$lang.${LexiconFile.EXTENSION}"
+        val copy = File(dir, name)
+        if (copy.isFile && !passes(copy)) {
+            File(dir, name + CHECKED).delete()
+            copy.delete()
+        } else {
+            markFailed(name)
+        }
+    }
 
     /** The languages that read their text in this install ([failed] marks of this stamp). */
     fun readingText(): Set<String> = synchronized(LOCK) {
@@ -126,8 +140,22 @@ internal class LexiconCopies(
         if (bytes >= 0 && room < bytes + STORAGE_RESERVE) throw IOException("no room for $bytes bytes: $room free")
         val tmp = File.createTempFile("${target.name}.", TMP, dir)
         try {
-            open().use { input -> tmp.outputStream().use { out -> input.copyTo(out, COPY_BUFFER) } }
-            tmp.inputStream().buffered(COPY_BUFFER).use { LexiconFile.check(it) }
+            // The APK's file is checked as it is copied: a format error here is the APK's own
+            // (LexiconFormatException, marked failed until the app changes).
+            open().use { input ->
+                writeTo(tmp).use { out ->
+                    val copying = CopyingStream(input.buffered(COPY_BUFFER), out)
+                    LexiconFile.check(copying)
+                    copying.drain()
+                }
+            }
+            // Then the copy as it was written: when only the copy is wrong, the storage is, and it is
+            // tried again at the next keyboard start.
+            try {
+                tmp.inputStream().buffered(COPY_BUFFER).use { LexiconFile.check(it) }
+            } catch (e: LexiconFormatException) {
+                throw IOException("the copy of $path does not read back as written: ${e.message}", e)
+            }
             // On Android a rename replaces the old copy in one step (a corrector still reading the old
             // one keeps its pages). Windows, where the JVM tests run, will not rename over a file.
             if (!tmp.renameTo(target) && !(target.delete() && tmp.renameTo(target))) {
@@ -135,6 +163,20 @@ internal class LexiconCopies(
             }
         } finally {
             tmp.delete() // gone already once renamed
+        }
+    }
+
+    /** [input], writing every byte read from it to [out]: the copy is made by the check that reads it. */
+    private class CopyingStream(private val input: InputStream, private val out: OutputStream) : InputStream() {
+        override fun read(): Int = input.read().also { if (it >= 0) out.write(it) }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            input.read(b, off, len).also { if (it > 0) out.write(b, off, it) }
+
+        /** Reads to the end, so the copy is whole whatever the check left unread. */
+        fun drain() {
+            val buffer = ByteArray(COPY_BUFFER)
+            while (read(buffer, 0, buffer.size) >= 0) Unit
         }
     }
 

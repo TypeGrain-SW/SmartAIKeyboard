@@ -432,6 +432,12 @@ internal class MappedLexiconStore(
      * moves forward: a damaged link ends the walk instead of looping or reading past the nodes.
      */
     private fun later(node: Int, next: Int): Int = if (next > node && next < nodeCount) next else -1
-    override fun wordAt(node: Int): Int = wordsAt.get(node)
-    override fun top(node: Int, k: Int): Int = tops.get(node * Lexicon.TOP_PER_NODE + k)
+    override fun wordAt(node: Int): Int = wordId(wordsAt.get(node))
+    override fun top(node: Int, k: Int): Int = wordId(tops.get(node * Lexicon.TOP_PER_NODE + k))
+
+    /**
+     * [id] when it is a word of this list, else -1 (none), as [later] does for the links: a damaged
+     * copy then loses a word instead of throwing while the user types.
+     */
+    private fun wordId(id: Int): Int = if (id in 0 until size) id else -1
 }
