@@ -80,11 +80,11 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 - **Phone 6** is My sounds (#542) after a recording is cut.
 - **Phone 7** shows the look: key shapes, cases and fonts.
 - **Phone 8** is Large keys for low vision (#387).
-- **Tablets** have four shots each, the fewest Play takes for a tablet set: the keyboard upright in light, Hebrew and dark; the four skins; the turned keyboard in all three languages with the emoji panel; and the Settings home.
+- **Tablets: not in the closed test** (decided 2026-12-22). They are optional, and the plan is kept for later. Four shots each, the fewest Play takes for a tablet set: the keyboard upright in light, Hebrew and dark; the four skins; the turned keyboard in all three languages with the emoji panel; and the Settings home.
 
 **To settle before uploading:**
 
-- **The microphone on the comma key.** Every shot with the bottom row shows a small microphone in the comma key's corner. It marks a voice input that is not built yet (#53): the key does nothing with the microphone. Next to a new microphone permission, and a policy that says the keyboard never uses the microphone, it promises a feature the app does not have. Hide the mark in the app and record the goldens again, or accept it knowingly.
+- **Make the phone set again after the microphone mark is gone.** The small microphone in the comma key's corner marks a voice input that is not built yet (#53). Decided (2026-12-22): a code pull request hides it until voice input exists. That change records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
 - **My sounds in Russian (phone 6).** The Hebrew golden exists (`my_sounds_draft/phone_rtl_he.png`) and is used. The Russian one is missing, so the Russian set shows the English page. `SettingsScreenshotTest` (`app/src/testFull`) needs one entry in `SettingsScreen`:
 
   ```kotlin
@@ -93,7 +93,7 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 
   and `SettingsScreen.MY_SOUNDS_DRAFT_RU` in two lists of `cases()`: `russian` (the phone, light) and `own`. Record it, then name `settings/my_sounds_draft_ru/phone_light.png` as the Russian path of shot 6.
 - **The tablets' Settings home in Russian (12 and 16)** is missing too: `HOME_RU` is recorded on the phone only. Add `SettingsCase(SettingsScreen.HOME_RU, Device.TABLET7, Look.LIGHT)` to `cases()`.
-- **Skins on a tablet (10 and 14)** are phone goldens. `SkinsScreenshotTest` draws every skin on `Device.PHONE` only, and a tablet's keys are wider for their height. The shot shows the looks, not a tablet's layout. For real ones the test needs a device parameter, for example these four skins on `Device.TABLET7` and `Device.TABLET10`, named by the device instead of `phone_`. Until then, leave the tablet sets out (they are optional) or accept it knowingly.
+- **Skins on a tablet (10 and 14)** are phone goldens. `SkinsScreenshotTest` draws every skin on `Device.PHONE` only, and a tablet's keys are wider for their height. The shot shows the looks, not a tablet's layout. For real ones the test needs a device parameter, for example these four skins on `Device.TABLET7` and `Device.TABLET10`, named by the device instead of `phone_`. Do that before the tablet sets are used.
 
 Left out on purpose:
 

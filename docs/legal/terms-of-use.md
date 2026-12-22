@@ -95,7 +95,7 @@ You can end this agreement at any time by uninstalling the app. If you break the
 
 ## 13. Which law applies
 
-`[DECISION for the developer: the law that governs these terms and the courts or place for disputes, for example "the laws of <country>, without regard to its conflict-of-law rules; courts of <city>". It must not take away the protection of the consumer law where the user lives.]`
+The laws of the State of Israel govern these terms, without regard to its conflict-of-law rules. The competent courts in Israel have jurisdiction over disputes about them. This does not take away the protection that the consumer law of the country where you live gives you. `[Lawyer: decided by the developer on 2026-12-22; review the law, the courts and the wording.]`
 
 ## 14. Contact
 

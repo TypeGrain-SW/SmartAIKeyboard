@@ -94,7 +94,7 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 | **Privacy policy** | Proposed URL: <https://github.com/TypeGrain-SW/SmartAIKeyboard/blob/master/docs/legal/privacy-policy.md> | The app already links to exactly this page (`GithubLinks.PRIVACY_POLICY`), so Play Console and the app show the same one. It meets [Play's rules](https://support.google.com/googleplay/android-developer/answer/10144311) (read 2026-12-22): public, active, not geofenced, not a PDF, not editable by visitors, titled as a privacy policy, naming the app, the developer (TypeGrain) and a contact (typegrainsw@gmail.com). **Not ready yet:** the page still has its draft heading, release conditions and `[Lawyer]` marks. If the file ever moves, change the link in the app and in Play Console together. |
 | **App access** | All functionality is available without special access | No login or account. The AI tools need a model download, which any user can do in Settings. |
 | **Ads** | No, the app contains no ads | |
-| **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | No violence, drugs, gambling or horror. No user-to-user interaction or sharing of content between users, and no location sharing. **Profanity and crude humor: yes, as the app is today.** The sound pack **Rude jokes** (#529, `SoundProfile.HUMOR`) plays Russian phrases with swear words. It is marked 18+ and plays only when the user picks it, but it is in the Play build and nothing asks for the user's age. **Little toots**, **Real toots** and similar packs are mild crude humor. Answering "no" would misrepresent the app, which Google can answer with removal or suspension ([content ratings](https://support.google.com/googleplay/android-developer/answer/9898843), read 2026-12-22). `[DECISION: leave Rude jokes out of the Play build (it fits badly with a 13+ target), or declare it and accept a higher rating.]` **Also to think through:** the app gives unrestricted internet access? No (it is not a browser; it opens fixed GitHub pages in the user's browser). The app generates content with AI? Yes: the optional on-device model rewrites text and Draw me makes character pictures; it is the user's own text, nothing is shared with others. Without Rude jokes, the expected rating is Everyone / PEGI 3 or close, to be seen. |
+| **Content rating** | IARC questionnaire, category *Utility, Productivity, Communication or Other* | No violence, drugs, gambling or horror. No user-to-user interaction or sharing of content between users, and no location sharing. **Profanity and crude humor: yes, as the app is today.** The sound pack **Rude jokes** (#529, `SoundProfile.HUMOR`) plays Russian phrases with swear words. It is marked 18+ and plays only when the user picks it, but it is in the Play build and nothing asks for the user's age. **Little toots**, **Real toots** and similar packs are mild crude humor. Answering "no" would misrepresent the app, which Google can answer with removal or suspension ([content ratings](https://support.google.com/googleplay/android-developer/answer/9898843), read 2026-12-22). `[DECISION: leave Rude jokes out of the Play build (it fits badly with a 13+ target), or declare it and accept a higher rating.]` The answers for both cases are in [Content rating: the answers](#content-rating-the-answers). **Also to think through:** the app gives unrestricted internet access? No (it is not a browser; it opens fixed GitHub pages in the user's browser). The app generates content with AI? Yes: the optional on-device model rewrites text and Draw me makes character pictures; it is the user's own text, nothing is shared with others. |
 | **Target audience and content** | Decided (2026-12-22): **13+** | The form has no "13+" box: tick **13-15**, **16-17** and **18 and over**, and none of the younger groups ([target audience](https://support.google.com/googleplay/android-developer/answer/9867159), read 2026-12-22). Not aimed at children; no Families badge. Any age group under 13 would bring the Families policy. Google notes that 13-15 and 16-17 may count as children in some countries `[lawyer]`. The switches that send data by themselves stay locked until the user says they are 16 or older (#451, done). Possible later work, not needed for the test: read Google Play's age signals in the Play build, so that an account Google reports as under 16 cannot turn them on; the app has a hook (`PlayAgeSignal`) but reads nothing today, and the policy does not mention it. Google also rejects a listing that seems to appeal to children under 13: keep cartoon-like skins and sounds out of the graphics. |
 | **News app** | No | |
 | **COVID-19 apps** | No | |
@@ -108,11 +108,34 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 | **AI-generated content** | `[DECISION]` | [Play's AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/13985936) (read 2026-12-22) asks apps that generate content with AI to let users report or flag offensive output without leaving the app. Its examples are chatbots and image generators; an on-device text fixer is not named, so whether it applies is unclear. Cheapest safe answer: a "Report a problem with this result" item in the Fix & style panel that opens the feedback form. |
 | **Restricted permissions** | None in the Play build | `REQUEST_INSTALL_PACKAGES` would need a declaration this app cannot justify; the Play build has neither install permission (#180) nor `REQUEST_DELETE_PACKAGES` (#456), and CI fails if one comes back. The debug and release builds keep all three. |
 
+## Content rating: the answers
+
+Google's help does not list the questions, so these are by topic; the wording in Play Console can differ. The rating is calculated from the answers, and shown before you submit them. The expected ratings are our reading of what [ESRB](https://www.esrb.org/ratings-guide/) and [PEGI](https://www.pegi.info/what-do-the-labels-mean) publish (read 2026-12-22), not a promise.
+
+| Topic | A: without Rude jokes | B: with Rude jokes |
+|---|---|---|
+| Category | Utility, Productivity, Communication or Other | The same |
+| Violence, blood, fear | No | No |
+| Sexual content, nudity | No | No. Listen to every phrase of the pack first: some swear words are sexual. |
+| **Profanity** | **No.** The app says none. What the user types is the user's own, and the slang writing styles are told to use no rude words unless the text has them (`SlangGuides.kt`). | **Yes, strong.** Spoken Russian swear words. That the pack is optional, marked 18+ and in one language does not make the answer "no". |
+| **Crude or toilet humor** | **Yes, mild:** Little toots, Real toots, Piggy grunts | **Yes:** the same, and the phrases |
+| Drugs, alcohol, tobacco | No | No. Check the phrases. |
+| Gambling, real or simulated | No. Playing cards and Mahjong tiles are only key sounds and looks. | The same |
+| Users interact or share content with each other | No | No |
+| Shares the user's location | No | No |
+| Purchases | No | No |
+| Unrestricted internet access | No: fixed pages open in the user's browser | The same |
+| AI-generated content, if asked | Yes: the optional on-device model rewrites the user's text and draws pictures of characters | The same |
+| **Expected** | ESRB Everyone or Everyone 10+, PEGI 3 or 7 | ESRB Teen at the least ("infrequent use of strong language"), more likely Mature 17+ ("strong language"); PEGI 16. The Russian rating may be the strictest. |
+| **Fits the 13+ target?** | Yes | Badly: 13 to 15-year-olds are in the target, and the rating says the app is not for them |
+
+If the pack is taken out of the Play build only, the GitHub builds can keep it: the rating is for the build on Play. If the answers change later, fill in the questionnaire again.
+
 ## Keyboard-specific notes (IME)
 
 - **No special form.** Play Console has no declaration for input methods as such, and the app uses no AccessibilityService, so the Accessibility API declaration does not apply. Re-check when submitting.
 - **Android's keyboard warning.** When the user enables Typegrain, Android warns that a keyboard "may be able to collect all the text you type, including personal data like passwords and credit card numbers". The listings mention it, and the privacy policy lists what the app keeps and sends. Reviewers read the Data safety form with that warning in mind, so the form, the policy and the listings must agree line by line.
-- **The microphone mark on the comma key** stands for a voice input that is not built yet (#53). A reviewer who sees it next to a microphone permission may think that the keyboard listens. Better hidden in the app until #53, also in the screenshots.
+- **The microphone mark on the comma key** stands for a voice input that is not built yet (#53). Decided (2026-12-22): it is hidden until voice input exists, in a code pull request of its own. Upload a build that has that change, so that nobody sees the mark next to the microphone permission and thinks that the keyboard listens.
 - **The first run** (Settings > enable the keyboard > choose it) must work for a reviewer without any download. It does: typing works without the AI model.
 - **Typed text is not collected in the Play build** (P1), with one opt-in exception: **Also send corrected words** sends common dictionary words of a correction, an undo, a learned word taken back or fixed, or a picked suggestion, after its own consent dialog. The listings name that exception in their privacy section; the form declares it. Anything wider would need a prominent disclosure under the User Data policy (see `docs/legal/data-safety.md` § Prominent disclosure).
 
@@ -120,21 +143,23 @@ An environment's secrets reach only a job that names it and runs on a ref its ru
 
 | Item | Status | Where |
 |---|---|---|
-| App name, short and full description, EN | Draft, updated 2026-12-22 | [listing-en.md](listing-en.md) |
+| App name | Decided (2026-12-22) | "Typegrain Keyboard" (EN), "Typegrain — клавиатура" (RU), "Typegrain – מקלדת" (HE). |
+| Short and full description, EN | Draft, updated 2026-12-22 | [listing-en.md](listing-en.md) |
 | Translations, RU and HE | Draft, updated 2026-12-22; needs a native read | [listing-ru.md](listing-ru.md), [listing-he.md](listing-he.md) |
 | App icon 512 x 512 | Ready | `docs/brand/logos/google-play-icon-512.png` |
 | Feature graphic 1024 x 500 | **Variants made, the owner chooses** `[DECISION]` | Required. See [screenshots.md](screenshots.md#other-graphics-play-asks-for). |
-| Phone screenshots (2-8) | Plan and script ready | [screenshots.md](screenshots.md), `tools/make_play_screenshots.py` |
-| 7" and 10" tablet screenshots | Plan ready, optional | Same |
-| App category | **Tools** proposed `[DECISION]` | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
+| Phone screenshots (2-8) | Plan and script ready; to be made again | After the microphone mark on the comma key is hidden: [screenshots.md](screenshots.md), `tools/make_play_screenshots.py` |
+| 7" and 10" tablet screenshots | Decided (2026-12-22): none in the closed test | Optional for Play. The plan stays in [screenshots.md](screenshots.md) for later. |
+| App category | Decided (2026-12-22): **Tools** | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
 | Tags | Pick in Console | Up to 5, from Play's list. Choose by what the app does (keyboard, typing, translation), not by other apps. |
 | Contact email | Decided (2026-12-22): typegrainsw@gmail.com | Required and shown publicly on the listing. It is also the developer e-mail and the privacy policy's contact. |
 | Website | Optional | The repository's README or a Pages site. |
 | Contact phone | Optional | Leave empty. |
 | Developer name | Decided (2026-12-22): **TypeGrain** | Shown on the listing; the privacy policy and the terms name the same. The app itself is written **Typegrain**. |
-| **What else Google shows about the developer** | Know it before publishing | For a personal account Google shows the developer's **legal name**, **country** and developer e-mail on Google Play, whatever the developer name is, and the full address if the app earns money there ([required account information](https://support.google.com/googleplay/android-developer/answer/13628312), read 2026-12-22; another help page names only the e-mail address). Check the account's public profile in Play Console. An organisation account shows the organisation instead. |
+| **What else Google shows about the developer** | Known to the owner (2026-12-22) | On a personal account Google shows the developer's legal name, country and developer e-mail on Google Play, whatever the developer name is. **Once the app earns money on Google Play, the full address becomes public too.** Both from [required account information](https://support.google.com/googleplay/android-developer/answer/13628312), read 2026-12-22; the page on [contact information](https://support.google.com/googleplay/android-developer/answer/10840893) names only the developer e-mail as shown. Think of it before adding purchases or subscriptions. |
 
 ## After publishing
 
 - The GitHub Releases APK and the Play app share the application id and the signing key (#454), so either one updates the other. Both updaters must not fight: a Play install never updates itself (#180), a GitHub install updates from the Releases (#335).
+- **Feedback messages: someone has to delete them after one year.** The privacy policy promises it (decided 2026-12-22), and nothing does it today: the relay deletes only its own records after 90 days, and no workflow deletes an issue in the private repository. Either an admin of that repository deletes the issues older than a year by hand, on a fixed day each month, or it gets automated. The first ones are due in December 2027.
 - Answer the Data safety form again whenever a change adds a network call or a data type. The inventory's "changes to watch" list is the trigger.

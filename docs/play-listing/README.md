@@ -9,7 +9,7 @@
 | [listing-en.md](listing-en.md) | App name, short and full description in English, with character counts, the lines that depend on the build, and the words avoided. |
 | [listing-ru.md](listing-ru.md) | The same in Russian, written for Russian readers. |
 | [listing-he.md](listing-he.md) | The same in Hebrew, right to left. |
-| [screenshots.md](screenshots.md) | Play's screenshot rules, the 8 phone and 8 tablet shots chosen from the Roborazzi goldens with captions in 3 languages, and the other graphics Play asks for. |
+| [screenshots.md](screenshots.md) | Play's screenshot rules, the 8 phone shots, and 8 tablet shots for later, chosen from the Roborazzi goldens with captions in 3 languages, and the other graphics Play asks for. |
 | [data-safety-form.md](data-safety-form.md) | The Data safety form answers, with both variants of #180, and the gaps found in `docs/legal/`. |
 | [console-checklist.md](console-checklist.md) | Everything else Play Console asks for: app content, content rating, target audience, privacy policy URL, IME notes, AAB and signing, category and contact. |
 | [closed-test-guide.md](closed-test-guide.md) | The guide for the closed test's testers, in English, Russian and Hebrew. |
@@ -25,19 +25,17 @@
 
 - **2026-12-15 (#454):** the application id `com.typegrain.keyboard` and our own signing key.
 - **2026-12-22 (#675):** developer name TypeGrain; contact and developer e-mail typegrainsw@gmail.com; target age 13+; a personal developer account, so a closed test with 12 testers for 14 days, which starts with English, Russian and Hebrew. The public release waits for all languages (#476).
+- **2026-12-22, later that day:** the app names in the three listing pages; category Tools; feedback messages are kept for one year; the law of Israel and the competent courts in Israel for the [terms](../legal/terms-of-use.md#13-which-law-applies), still to be reviewed by the lawyer; no tablet screenshots in the closed test; the microphone mark on the comma key is hidden until voice input exists (#53).
 - **Done:** the Play build without Debug mode and updaters (#180), with the crash relay, the feedback form and the opt-in typing logs. Upload only that bundle.
 
 ## Open questions
 
-1. **Law and disputes** for the [terms](../legal/terms-of-use.md#13-which-law-applies), and the **lawyer's review** of `docs/legal/`.
+1. **Lawyer's review** of `docs/legal/`, the law and courts of the terms included.
 2. **Key backup:** where the two copies are kept.
-3. **Rude jokes:** leave the 18+ sound pack out of the Play build, or declare its swear words in the content rating?
-4. **The microphone mark on the comma key:** hide it until voice input exists (#53)?
+3. **Rude jokes:** leave the 18+ sound pack out of the Play build, or declare its swear words? The [content rating answers](console-checklist.md#content-rating-the-answers) are ready for both.
+4. **Feature graphic:** which variant.
 5. **Privacy policy URL:** the GitHub file view is proposed. The page must lose its draft marks first.
-6. **Feedback messages:** how long they are kept in the private repository (the privacy policy must say it).
+6. **Deleting feedback after one year:** by hand or automated? Nothing does it today.
 7. **AI-generated content:** add an in-app way to report a bad AI result?
-8. **Feature graphic:** which variant.
-9. **Category:** Tools is proposed.
-10. **App name:** "Typegrain Keyboard" (EN), "Typegrain — клавиатура" (RU), "Typegrain – מקלדת" (HE), or one name for all.
-11. **Translations:** a native read of the Russian and Hebrew texts.
-12. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian pages that have no golden?
+8. **Translations:** a native read of the Russian and Hebrew texts.
+9. **Screenshots:** record the chosen screens at full size for sharper images, and the Russian page of My sounds?
