@@ -242,6 +242,50 @@ class PersonalStoreTest {
     }
 
     @Test
+    fun `a checkpoint owed by a run that died is finished at the next open`() {
+        val words = words()
+        val store = store()
+        store.replaceWords("ru", words)
+        store.busyCheckpoints = 3
+        assertFalse(store.dropRemoved("ru", "кот")) // the checkpoint is owed: "кот" is still in the log
+        val crashed = crashCopy()
+        store.close()
+        assertTrue("the log holds the word", bytesOnDisk(crashed).holdsAny("кот"))
+
+        val next = store(crashed)
+        assertNotNull(next.loadWords("ru")) // the open checkpoints
+        assertFalse(bytesOnDisk(crashed).holdsAny("кот"))
+        assertEquals(0L, File(crashed.path + "-wal").length())
+    }
+
+    @Test
+    fun `a newer version only in the log is found before the database is opened for writing`() {
+        store().apply { replaceWords("ru", words()); close() }
+        val writer = SQLiteDatabase.openDatabase(dbFile.path, null, RAW or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)
+        writer.version = 99
+        val crashed = crashCopy() // the newer app died: its version is in the log only
+        writer.close()
+        val main = crashed.readBytes()
+        val log = File(crashed.path + "-wal").readBytes()
+        assertTrue("the version is in the log", log.isNotEmpty())
+
+        val store = store(crashed)
+        assertNull(store.loadWords("ru"))
+        assertTrue(store.broken)
+        store.close()
+        assertArrayEquals(main, crashed.readBytes())
+        assertArrayEquals(log, File(crashed.path + "-wal").readBytes())
+        assertFalse(asideDir.exists())
+    }
+
+    /** The database and its log as they are now, copied as a kill leaves them: no close, no checkpoint. */
+    private fun crashCopy(): File {
+        val crashed = File(tmp.root, "crashed/${PersonalStore.NAME}").apply { parentFile!!.deleteRecursively(); parentFile!!.mkdirs() }
+        for (suffix in listOf("", "-wal")) File(dbFile.path + suffix).takeIf { it.exists() }?.copyTo(File(crashed.path + suffix))
+        return crashed
+    }
+
+    @Test
     fun `a move-in killed at any step leaves the text file or the whole store`() {
         for (step in PersonalStore.Step.entries) {
             for (what in listOf(PersonalStore.WORDS, PersonalStore.MODEL)) {
@@ -256,8 +300,7 @@ class PersonalStoreTest {
                     if (what == PersonalStore.WORDS) store.moveWordsIn("ru", text, words) else store.moveModelIn("ru", text, model)
                 }
                 // The process dies here: no clean close, no checkpoint. The files as they are now.
-                val crashed = File(tmp.root, "crashed/${PersonalStore.NAME}").apply { parentFile!!.mkdirs() }
-                for (suffix in listOf("", "-wal")) File(dbFile.path + suffix).takeIf { it.exists() }?.copyTo(File(crashed.path + suffix))
+                val crashed = crashCopy()
                 store.close()
 
                 val next = store(crashed)
@@ -452,7 +495,7 @@ class PersonalStoreTest {
     }
 
     @Test
-    fun `a model at its caps is flushed and a word deleted in good time`() {
+    fun `a model at its caps is flushed and a word deleted, each within 30 s, the times printed`() {
         val entries = ArrayList<PersonalModel.Entry>()
         fun add(tag: Char, key: String) { entries += PersonalModel.Entry(tag, key, doubleArrayOf(2.0)) }
         repeat(20_000) { add(PersonalModel.WORD, name(it)) }
@@ -481,6 +524,8 @@ class PersonalStoreTest {
         val delete = timed { store.deleteWord("ru", word, words, model) }
         println("PersonalStore at the caps, $counts counts: first write $first ms, flush of one change ${flush.joinToString()} ms, deleteWord $delete ms")
         assertTrue("$counts counts", counts >= 55_000)
+        // A generous bound for a desktop: the real measure is on a phone (PR 2 writes only changed keys).
+        for (ms in listOf(first, delete) + flush) assertTrue("$ms ms", ms < CAPS_BOUND_MS)
         assertEquals(model.lines(), store.loadModel("ru")!!.lines())
     }
 
@@ -534,8 +579,8 @@ class PersonalStoreTest {
         return text.split(Regex("[^\\p{L}]+")).any { it.isNotEmpty() && fold(it) == fold(word) }
     }
 
-    private fun bytesOnDisk(): ByteArray =
-        PersonalStore.FILE_SUFFIXES.map { File(dbFile.path + it) }.filter { it.exists() }
+    private fun bytesOnDisk(file: File = dbFile): ByteArray =
+        PersonalStore.FILE_SUFFIXES.map { File(file.path + it) }.filter { it.exists() }
             .fold(ByteArray(0)) { all, f -> all + f.readBytes() }
 
     private fun ByteArray.holds(text: String): Boolean =
@@ -564,6 +609,7 @@ class PersonalStoreTest {
 
     private companion object {
         const val PAGE = 4096
+        const val CAPS_BOUND_MS = 30_000L
         const val RAW = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
     }
 }

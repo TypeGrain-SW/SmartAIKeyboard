@@ -33,7 +33,8 @@ import java.nio.ByteBuffer
  * - `secure_delete` is on, so deleted rows are overwritten with zeros (where SQLite does not turn it
  *   on, a VACUUM after each delete rewrites the file), and the write-ahead log is checkpointed and
  *   truncated after every delete, so the deleted text stays neither in free pages nor in the `-wal`
- *   file. A checkpoint a reader kept from finishing is reported (false) and finished at the next use.
+ *   file. A checkpoint a reader kept from finishing is reported (false) and finished at the next use,
+ *   and every open checkpoints too, for a run that died owing one.
  * - A text file already moved in that is still there (a kill before its delete) is deleted with any
  *   delete of a word of its language: it is a plain copy of the words.
  * - [deleteAll] deletes the database files and the copy set aside; any delete of a word deletes that copy.
@@ -44,8 +45,9 @@ import java.nio.ByteBuffer
  *   `no_backup/` ([ASIDE_DIR]), with one log line that holds no words. Only the newest set is kept,
  *   for [ASIDE_DAYS] days, and none once a word is deleted (a copy would still hold it). The next run
  *   makes a new database.
- * - Made by a newer version: left where it is, untouched; its version is read from the file's header
- *   before SQLite opens it.
+ * - Made by a newer version: left where it is, untouched; its version is read before SQLite opens it
+ *   for writing, from the file's header, and through a read-only open when a log is beside it (the
+ *   version may be only there; that open may touch the `-shm` index, never the database or the log).
  * - Any other error at open (a full disk, an I/O error, a locked file): left where it is; the next
  *   start tries again.
  * In each case the store does nothing for the rest of the run ([broken]): the keyboard types without
@@ -104,7 +106,7 @@ class PersonalStore(
     @VisibleForTesting
     internal var wantSecureDelete = true
 
-    /** The next this many checkpoints report a reader in the way, as SQLite does then. */
+    /** The next this many checkpoints do not run and report a reader in the way, as SQLite does then. */
     @VisibleForTesting
     internal var busyCheckpoints = 0
 
@@ -305,21 +307,32 @@ class PersonalStore(
     }
 
     /**
-     * Whether the file is a database a newer version of the app made: its header's user version (big
-     * endian at [USER_VERSION_AT]) is read before SQLite opens it, as an open for writing may change
-     * the header. [prepare] checks again, for a version only the log held.
+     * Whether the file is a database a newer version of the app made, found before it is opened for
+     * writing (which may change its header): first the user version in the main file's header (big
+     * endian at [USER_VERSION_AT]), then, as a newer one may be only in the write-ahead log, through a
+     * read-only open, which reads the log but writes neither the database nor the log (SQLite may
+     * make or update the `-shm` index beside them). A file that does not open read-only is left to
+     * the writable open, and [prepare] checks the version again before anything is written.
      */
-    private fun newerOnDisk(): Boolean = try {
-        if (!file.isFile || file.length() < HEADER_BYTES) {
-            false
-        } else {
-            val header = ByteArray(HEADER_BYTES)
-            RandomAccessFile(file, "r").use { it.readFully(header) }
-            String(header, 0, SQLITE_MAGIC.length, Charsets.US_ASCII) == SQLITE_MAGIC &&
-                ByteBuffer.wrap(header, USER_VERSION_AT, Int.SIZE_BYTES).int > StoreRows.SCHEMA_VERSION
+    private fun newerOnDisk(): Boolean {
+        if (!file.isFile) return false
+        val header = try {
+            if (file.length() < HEADER_BYTES) return false
+            ByteArray(HEADER_BYTES).also { h -> RandomAccessFile(file, "r").use { it.readFully(h) } }
+        } catch (e: IOException) {
+            return false
         }
-    } catch (e: IOException) {
-        false
+        if (String(header, 0, SQLITE_MAGIC.length, Charsets.US_ASCII) != SQLITE_MAGIC) return false
+        if (ByteBuffer.wrap(header, USER_VERSION_AT, Int.SIZE_BYTES).int > StoreRows.SCHEMA_VERSION) return true
+        if (!File(file.path + "-wal").isFile) return false
+        return try {
+            val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            SQLiteDatabase.openDatabase(file.path, null, flags, DatabaseErrorHandler { }).use {
+                it.version > StoreRows.SCHEMA_VERSION
+            }
+        } catch (e: SQLiteException) {
+            false
+        }
     }
 
     /**
@@ -334,6 +347,9 @@ class PersonalStore(
         }
         query(db, "PRAGMA journal_mode = WAL")
         db.execSQL("PRAGMA synchronous = NORMAL")
+        // A checkpoint owed by a run that died (checkpointOwed lives in memory only): the log may
+        // still hold the pages of a word deleted then. Finished here, or owed again.
+        checkpoint(db)
         if (version == 0) {
             db.inTransaction {
                 StoreRows.SCHEMA.forEach(db::execSQL)
@@ -359,10 +375,14 @@ class PersonalStore(
      */
     private fun checkpoint(db: SQLiteDatabase): Boolean {
         repeat(CHECKPOINT_TRIES) { attempt ->
-            val busy = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() && it.getInt(0) != 0 }
-            val done = !busy && busyCheckpoints <= 0
-            if (busyCheckpoints > 0) busyCheckpoints--
-            if (done) {
+            // The test hook stands in for a reader: the checkpoint does not run, the log stays as it is.
+            val busy = if (busyCheckpoints > 0) {
+                busyCheckpoints--
+                true
+            } else {
+                db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() && it.getInt(0) != 0 }
+            }
+            if (!busy) {
                 checkpointOwed = false
                 return true
             }
