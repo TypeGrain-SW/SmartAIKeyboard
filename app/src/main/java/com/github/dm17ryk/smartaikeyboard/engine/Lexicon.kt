@@ -4,52 +4,64 @@ import java.io.BufferedReader
 import java.util.BitSet
 import kotlin.math.ln
 
+// Compiled into buildSrc as well (the dictionary compiler, #644): this file, WordIndex.kt,
+// LexiconFile.kt and Misspellings.kt use only the Kotlin and Java libraries, never Android or another
+// engine type.
+
 /**
  * Word list with frequencies, stored as a compact array-based trie.
  *
  * Input format: one `word<TAB>count` per line (lower-case words). Lines that do not parse are skipped.
  * The words after a [GENERATED_MARKER] line are generated: forms no corpus counted ([countedWords], #246).
  * Every node also keeps its [TOP_PER_NODE] most frequent words below it, for fast completions.
+ *
+ * The words, the trie and the word index live either in arrays on the heap ([load], [build]) or in a
+ * file compiled at build time and mapped into memory ([LexiconFile], #644 stage 1); both give the same
+ * words, ids, frequencies and trie.
  */
-class Lexicon private constructor(
-    private val words: Array<String>,
-    private val logProbs: DoubleArray,
-    internal val nodeChar: CharArray,
-    internal val firstChild: IntArray,
-    internal val nextSibling: IntArray,
-    internal val wordAt: IntArray,
-    private val top: IntArray,
+class Lexicon internal constructor(
+    /** The words and trie; [LexiconFile.write] reads a heap one. */
+    internal val store: LexiconStore,
+    /** Word -> id; null for the store's own index. Only a test gives another ([withIndex]). */
+    index: WordIndex? = null,
+) {
+    private val index: WordIndex = index ?: store.index
+
+    val size: Int get() = store.size
+
     /**
      * Words of the list left out when it was loaded ([load]'s exclude that the list really had): a
      * known misspelling the dictionary file has, not one only the table lists (#497).
      */
-    val leftOut: Set<String>,
-    /** Ids of the words the list has after its [GENERATED_MARKER] line. */
-    private val generated: BitSet,
-    /** Word -> id; null for the [CompactWordIndex] of [words]. Only a test gives another ([withIndex]). */
-    index: WordIndex? = null,
-) {
-    private val index: WordIndex = index ?: CompactWordIndex(words)
-
-    val size: Int get() = words.size
-
-    fun word(id: Int): String = words[id]
-    fun words(): List<String> = words.asList()
+    val leftOut: Set<String> get() = store.leftOut
 
     /**
-     * The words a corpus counted: all but the [generated] ones. Forms made from a morphology
+     * log P of the rarest word, the ceiling of every word the dictionary lacks (Corrector,
+     * Inflections, [AttachedPrefixes]); [Double.NaN] for an empty list. Ids are frequency ranks, so
+     * today it is the last word's; the compiled file keeps it as a field of its own (#644).
+     */
+    val floorLogProb: Double get() = store.floorLogProb
+
+    /** Whether the words are read from a mapped file ([LexiconFile]) rather than kept on the heap. */
+    val isMapped: Boolean get() = store is MappedLexiconStore
+
+    fun word(id: Int): String = store.word(id)
+    fun words(): List<String> = store.words()
+
+    /**
+     * The words a corpus counted: all but the generated ones. Forms made from a morphology
      * dictionary (tools/dict_paradigms, #246) are words to know and to correct to, but the letter
      * model learns from these only ([Languages.charModel]).
      */
     fun countedWords(): List<String> =
-        if (generated.isEmpty) words() else words.filterIndexed { id, _ -> !generated[id] }
+        if (!store.hasGenerated) words() else (0 until size).mapNotNull { id -> if (store.isGenerated(id)) null else store.word(id) }
 
-    fun logProb(id: Int): Double = logProbs[id]
+    fun logProb(id: Int): Double = store.logProb(id)
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */
     fun logProb(word: String): Double? {
         val id = index.idOf(word)
-        return if (id == WordIndex.ABSENT) null else logProbs[id]
+        return if (id == WordIndex.ABSENT) null else store.logProb(id)
     }
 
     fun contains(word: String): Boolean = index.idOf(word) != WordIndex.ABSENT
@@ -63,18 +75,38 @@ class Lexicon private constructor(
     /** [rank] without boxing it, for a loop of many lookups: [WordIndex.ABSENT] when unknown. */
     internal fun idOf(word: String): Int = index.idOf(word)
 
+    /** Whether word [id] is a generated form ([GENERATED_MARKER]). */
+    internal fun isGenerated(id: Int): Boolean = store.isGenerated(id)
+
+    /** The number of trie nodes, the root included. */
+    internal val nodeCount: Int get() = store.nodeCount
+
+    /** The letter of trie [node] (the root's is '\u0000'). */
+    internal fun nodeChar(node: Int): Char = store.nodeChar(node)
+
+    /** The first child of trie [node], or -1. */
+    internal fun firstChild(node: Int): Int = store.firstChild(node)
+
+    /** The next sibling of trie [node], or -1. */
+    internal fun nextSibling(node: Int): Int = store.nextSibling(node)
+
+    /** The id of the word that ends at trie [node], or -1. */
+    internal fun wordAt(node: Int): Int = store.wordAt(node)
+
+    /** The [k]th most frequent word at or below trie [node] (k < [TOP_PER_NODE]), or -1. */
+    internal fun top(node: Int, k: Int): Int = store.top(node, k)
+
     /**
      * This list with the word -> id lookup [make] builds from its words, for a test that compares
      * lookups (#644): everything else, the trie included, is shared.
      */
-    internal fun withIndex(make: (Array<String>) -> WordIndex): Lexicon =
-        Lexicon(words, logProbs, nodeChar, firstChild, nextSibling, wordAt, top, leftOut, generated, make(words))
+    internal fun withIndex(make: (Array<String>) -> WordIndex): Lexicon = Lexicon(store, make(words().toTypedArray()))
 
     /** Most frequent words that start at trie [node] (including the node's own word). */
     internal fun topWords(node: Int): List<Int> {
         val out = ArrayList<Int>(TOP_PER_NODE)
         for (k in 0 until TOP_PER_NODE) {
-            val id = top[node * TOP_PER_NODE + k]
+            val id = store.top(node, k)
             if (id < 0) break
             out.add(id)
         }
@@ -85,8 +117,8 @@ class Lexicon private constructor(
     internal fun nodeFor(prefix: String): Int? {
         var node = ROOT
         for (ch in prefix) {
-            var c = firstChild[node]
-            while (c >= 0 && nodeChar[c] != ch) c = nextSibling[c]
+            var c = store.firstChild(node)
+            while (c >= 0 && store.nodeChar(c) != ch) c = store.nextSibling(c)
             if (c < 0) return null
             node = c
         }
@@ -140,7 +172,7 @@ class Lexicon private constructor(
             var floor = Double.NEGATIVE_INFINITY // the last counted id is the rarest counted word
             for (id in byFreq.indices) if (!generated[id]) floor = logProbs[id]
             for (id in byFreq.indices) if (generated[id] && logProbs[id] < floor) logProbs[id] = floor
-            return TrieBuilder(words, logProbs, leftOut, generated).build()
+            return Lexicon(TrieBuilder(words, logProbs, leftOut, generated).build())
         }
     }
 
@@ -167,7 +199,7 @@ class Lexicon private constructor(
             return size++
         }
 
-        fun build(): Lexicon {
+        fun build(): HeapLexiconStore {
             newNode('\u0000') // root
             val order = words.indices.sortedBy { words[it] }
             val path = IntArray((words.maxOfOrNull { it.length } ?: 0) + 1)
@@ -187,12 +219,11 @@ class Lexicon private constructor(
                 wordIds[node] = id
                 prev = w
             }
-            return Lexicon(
-                words, logProbs,
+            return HeapLexiconStore(
+                words, logProbs, generated,
                 chars.copyOf(size), first.copyOf(size), next.copyOf(size), wordIds.copyOf(size),
                 computeTop(),
                 leftOut,
-                generated,
             )
         }
 
@@ -218,4 +249,57 @@ class Lexicon private constructor(
             return top
         }
     }
+}
+
+/**
+ * Where a [Lexicon] keeps its words and trie (#644): arrays on the heap ([HeapLexiconStore]) or a
+ * compiled file mapped into memory ([MappedLexiconStore]). Read from several threads: an
+ * implementation keeps no state that a read changes.
+ */
+internal interface LexiconStore {
+    val size: Int
+    val nodeCount: Int
+    val leftOut: Set<String>
+    val floorLogProb: Double
+    /** Whether any word is a generated form. */
+    val hasGenerated: Boolean
+    val index: WordIndex
+    fun word(id: Int): String
+    fun words(): List<String>
+    fun logProb(id: Int): Double
+    fun isGenerated(id: Int): Boolean
+    fun nodeChar(node: Int): Char
+    fun firstChild(node: Int): Int
+    fun nextSibling(node: Int): Int
+    fun wordAt(node: Int): Int
+    fun top(node: Int, k: Int): Int
+}
+
+/** A [LexiconStore] in arrays on the heap: built from a word list's text ([Lexicon.load], [Lexicon.build]). */
+internal class HeapLexiconStore(
+    val wordArray: Array<String>,
+    val logProbs: DoubleArray,
+    val generated: BitSet,
+    val nodeChars: CharArray,
+    val firstChildren: IntArray,
+    val nextSiblings: IntArray,
+    val wordsAt: IntArray,
+    /** [Lexicon.TOP_PER_NODE] ids per node, -1 past the last. */
+    val tops: IntArray,
+    override val leftOut: Set<String>,
+) : LexiconStore {
+    override val size: Int get() = wordArray.size
+    override val nodeCount: Int get() = nodeChars.size
+    override val floorLogProb: Double = if (logProbs.isEmpty()) Double.NaN else logProbs[logProbs.size - 1]
+    override val hasGenerated: Boolean get() = !generated.isEmpty
+    override val index: CompactWordIndex = CompactWordIndex(wordArray)
+    override fun word(id: Int): String = wordArray[id]
+    override fun words(): List<String> = wordArray.asList()
+    override fun logProb(id: Int): Double = logProbs[id]
+    override fun isGenerated(id: Int): Boolean = generated[id]
+    override fun nodeChar(node: Int): Char = nodeChars[node]
+    override fun firstChild(node: Int): Int = firstChildren[node]
+    override fun nextSibling(node: Int): Int = nextSiblings[node]
+    override fun wordAt(node: Int): Int = wordsAt[node]
+    override fun top(node: Int, k: Int): Int = tops[node * Lexicon.TOP_PER_NODE + k]
 }

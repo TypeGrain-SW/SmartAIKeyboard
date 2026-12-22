@@ -278,7 +278,7 @@ class DumpScrubberTest {
     @Test
     fun `the app's fixed log texts are kept with their numbers`() {
         val lines = listOf(
-            "12-11 10:15:33.000  1234  1270 I CorrectorRepository: corrector ru: 51234 words, 12 learned, 3 removed, context true, in 85 ms",
+            "12-11 10:15:33.000  1234  1270 I CorrectorRepository: corrector ru: 51234 words, 12 learned, 3 removed, context true, mapped true, in 85 ms",
             "12-11 10:15:33.001  1234  1271 I TypegrainLlm: Stopping request 7: thermal status severe",
             "12-11 10:15:33.002  1234  1272 W TokenStore: Token decrypt failed: AEADBadTagException",
             "12-11 10:15:33.003  1234  1273 I CrashRelay: sent 2 crash reports",

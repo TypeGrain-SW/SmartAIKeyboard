@@ -12,7 +12,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
-import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
@@ -51,6 +51,11 @@ class CorrectorRepository(
     @Volatile private var requestedLang: String? = null
     /** What was learned about the user per language (see [PersonalModel]). */
     private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
+    /**
+     * The copies of the compiled word lists that are mapped (#644, [BuiltInLanguages.source]): made
+     * again from the APK at any time, so kept out of backups.
+     */
+    private val lexiconDir = File(context.noBackupFilesDir, "lexicons")
 
     /**
      * Called on the main thread when a language finished loading (or failed: corrector null); [ms]:
@@ -220,15 +225,24 @@ class CorrectorRepository(
 
     private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
         // Every file of the language is read through its source (#476): today the app's assets.
-        val language = BuiltInLanguages.source(context.assets, lang)
-        val words = language.open(LanguageEntry.WORDS) ?: return null
+        val language = BuiltInLanguages.source(context.assets, lang, lexiconDir)
         val started = System.currentTimeMillis()
         corrector = null // let the previous language be collected before building the next one
-        val (misspellings, lexicon) = words.use { reader ->
-            val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
-            // The misspellings are left out of the dictionary: never suggested, always put right.
-            misspellings to Lexicon.load(reader, misspellings.words)
-        }
+        val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
+        // The misspellings are left out of the dictionary: never suggested, always put right. The
+        // words come from the file compiled at build time, mapped off the heap (#644); from the text
+        // only when that file cannot be used.
+        val lexicon = Languages.lexicon(language, misspellings) { _, error ->
+            // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
+            // the error, when there is one, says what was wrong with the file.
+            if (error == null) {
+                Log.w(TAG, "no compiled word list for $lang; reading the words from the text")
+            } else {
+                Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
+            }
+            // A copy that would not open (damaged on the disk) is made again on the next load.
+            if (error is LexiconFormatException) BuiltInLanguages.forgetCopy(lang, lexiconDir)
+        } ?: return null
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
         val properNouns = language.open(LanguageEntry.NAMES)?.use { ProperNouns.load(it) } ?: ProperNouns.EMPTY
@@ -259,7 +273,7 @@ class CorrectorRepository(
         Log.i(
             TAG,
             "corrector $lang: ${lexicon.size} words, ${learned.size} learned, ${learned.removedSize} removed, " +
-                "context ${bigrams != null}, in ${System.currentTimeMillis() - started} ms",
+                "context ${bigrams != null}, mapped ${lexicon.isMapped}, in ${System.currentTimeMillis() - started} ms",
         )
         return built
     }

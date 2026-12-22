@@ -79,7 +79,7 @@ class LogTemplatesTest {
     fun `values in a message are tried as each kind of placeholder`() {
         assertEquals(listOf("corrector ", null, ": ", null, " words"), LogCalls.parts("\"corrector \$lang: \${n.size} words\""))
         assertTrue(kept(listOf("corrector ", null, ": ", null, " words, ", null, " learned, ", null, " removed, context ",
-            null, ", in ", null, " ms")))
+            null, ", mapped ", null, ", in ", null, " ms")))
         assertTrue(kept(listOf("Token ", null, " failed: ", null)))
         assertFalse(kept(listOf("cannot load corrector for ", null, " now")))
     }

@@ -13,8 +13,9 @@ import org.junit.Test
  * after each part loads.
  *
  * Run: `FOOTPRINT=1 ./gradlew :app:testDebugUnitTest --tests "*CorrectorFootprintTest*"`. The report
- * is printed and written to app/build/footprint/report.txt. It uses only the public engine API, so
- * the same file runs on an older commit for the numbers before a change.
+ * is printed and written to app/build/footprint/report.txt. Each language is measured twice: with the
+ * word list built from its text (as before #644 stage 1) and with the compiled file mapped
+ * ([LexiconFile]); the rest of the corrector is the same in both.
  */
 class CorrectorFootprintTest {
 
@@ -22,17 +23,21 @@ class CorrectorFootprintTest {
     fun `heap, load and correct time (opt in)`() {
         assumeTrue("set FOOTPRINT=1 to measure", System.getenv("FOOTPRINT") == "1")
         val text = StringBuilder("# Corrector footprint (JVM unit-test run)\n")
-        for (lang in listOf("ru", "en")) text.append(measure(lang))
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
+            text.append(measure(lang, "from text") { Lexicon.load(StringReader(wordsText).buffered(), misspellings.words) })
+            // The compiled file (#644): mapped, checked and opened, as the app opens it.
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            text.append(measure(lang, "mapped") { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) })
+        }
         File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("report.txt").writeText(text.toString())
         println(text)
     }
 
-    private fun measure(lang: String): String {
-        val out = StringBuilder("\n## $lang\n")
-        val misspellings = TestData.misspellings(lang)
-        val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
+    private fun measure(lang: String, how: String, loadLexicon: () -> Lexicon): String {
+        val out = StringBuilder("\n## $lang, word list $how\n")
         val pairsText = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { it.readText() }
-        fun loadLexicon() = Lexicon.load(StringReader(wordsText).buffered(), misspellings.words)
         fun loadPairs(lexicon: Lexicon) = BigramModel.load(StringReader(pairsText).buffered(), lexicon)
 
         // Heap: each part's growth of the used heap after GC; the median of three loads.

@@ -344,6 +344,15 @@ val collectChangeNotes by tasks.registering(CollectChangeNotes::class) {
     commit.set(gitSha + if (gitDirty) "-dirty" else "")
 }
 
+// The word lists compiled for mapping (#644 stage 1, buildSrc/src/main/kotlin/BuildLexicons.kt): each
+// assets/dict/<lang>.txt, without its misspellings, becomes dict/<lang>.lex among the generated assets.
+// Build outputs only: the text stays the source, in git and in the APK.
+val buildLexicons = tasks.register<BuildLexicons>("buildLexicons") {
+    description = "Compiles the bundled word lists into the files the app maps into memory."
+    wordLists.from(fileTree("src/main/assets/dict") { include("*.txt"); exclude("*.bigrams.txt") })
+    misspellings.set(layout.projectDirectory.dir("src/main/assets/misspell"))
+}
+
 // Screenshot tests (#261, docs/screenshot-tests.md): the golden images live in src/test/screenshots,
 // the differences of a failed verify go to build/outputs/screenshots_comparison.
 roborazzi {
@@ -356,6 +365,12 @@ roborazzi {
 // ChangeNotesTest checks every note: a changed note must run the unit tests again.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("changes")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // The engine tests map the compiled word lists as the app does (TestData, #644).
+    val lexicons = buildLexicons.flatMap { it.output }
+    inputs.dir(lexicons).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("lexicons")
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dtypegrain.lexicons=${lexicons.get().asFile.resolve("dict").absolutePath}")
+    })
     inputs.property("screenshotRun", screenshotRun)
     if (screenshotRun) {
         filter.includeTestsMatching(screenshotTests)
@@ -398,6 +413,7 @@ androidComponents {
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(collectChangeNotes, CollectChangeNotes::output)
+        variant.sources.assets?.addGeneratedSourceDirectory(buildLexicons, BuildLexicons::output)
     }
 }
 

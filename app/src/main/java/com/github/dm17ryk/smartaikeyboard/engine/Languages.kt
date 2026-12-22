@@ -18,6 +18,29 @@ object Languages {
     fun charModel(lexicon: Lexicon, misspellings: Misspellings = Misspellings.EMPTY): CharModel =
         CharModel.train(lexicon.countedWords() + misspellings.words.filter { it in lexicon.leftOut })
 
+    /**
+     * The word list of [source] without [misspellings] (#205): the file compiled at build time and
+     * mapped ([LanguageSource.mapLexicon], #644), which keeps the words off the Java heap. When there
+     * is none, or it cannot be read (an old format, a damaged file, other misspellings left out, an
+     * asset that was compressed), [fallBack] is told why and the list is built from its text, with
+     * the same words, ids and trie. Null when the language has no words at all.
+     */
+    fun lexicon(
+        source: LanguageSource,
+        misspellings: Misspellings,
+        fallBack: (reason: String, error: Exception?) -> Unit,
+    ): Lexicon? {
+        try {
+            val mapped = source.mapLexicon()
+            if (mapped != null) return LexiconFile.open(mapped, misspellings.words)
+            fallBack("${source.id} has no compiled word list", null)
+        } catch (e: java.io.IOException) {
+            // LexiconFormatException too: an old, damaged or mismatched file.
+            fallBack("cannot use the compiled word list of ${source.id}: ${e.message}", e)
+        }
+        return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
+    }
+
     fun buildCorrector(
         /** The language's rules ([LanguageSource.rules]; [LanguageRules.builtIn] for a bundled one). */
         rules: LanguageRules,
