@@ -1087,7 +1087,7 @@ class Corrector(
                     // "ъ" left out, "ь" for "ъ"), its form with one letter more at the end that needs a whole
                     // slip more is no rival: "на сезд" is "съезд", not kept for "съезде" (#705). Only there:
                     // elsewhere such a longer form (a plural, a case ending) keeps a word typed short, as before.
-                    val rivals = if (!byKeySlip(it, typing, keysAlone)) pickable else pickable.filterNot { r ->
+                    val rivals = if (it.kind == Kind.SPLIT || !byKeySlip(it.text, typing, keysAlone)) pickable else pickable.filterNot { r ->
                         isOneLetterLonger(r.text, it.text) && slipsOf(r) - slipsOf(it) >= config.closeCallSlip
                     }
                     pickAutoCorrection(lower, rivals, search.maxCost, capped - boldness, truncated = true, afterOtherScript,
@@ -2352,17 +2352,22 @@ class Corrector(
         }
 
     /**
+     * Whether [word] costs less with the spelling slips the keys take ([typing]) than by the keys alone
+     * ([keysAlone], null when the search took no such slip): one of those slips made it (#705).
+     */
+    private fun byKeySlip(word: String, typing: Typing, keysAlone: Lazy<Typing>?): Boolean =
+        keysAlone != null && weightedCost(word, keysAlone.value) - weightedCost(word, typing) > KEY_SLIP_EPSILON
+
+    /** [byKeySlip] for [word] read for [typed] (lower case) as the search for a word the dictionary lacks reads it (tests). */
+    internal fun byKeySlip(typed: String, word: String): Boolean {
+        val keySlips = spellingSlips.forKeys.takeUnless { it.isEmpty }
+        return byKeySlip(word, Typing(typed, null, slips = keySlips), keySlips?.let { lazy { Typing(typed, null) } })
+    }
+
+    /**
      * Typing cost of [s] counting a lost last letter ([Kind.COMPLETION] in a [pickAutoCorrection]
      * pool) as the missed press it is: a completion's cost covers only the letters typed.
      */
-    /**
-     * Whether [s] costs less with the spelling slips the keys take ([typing]) than by the keys alone
-     * ([keysAlone], null when the search took no such slip): one of those slips made it (#705).
-     */
-    private fun byKeySlip(s: Suggestion, typing: Typing, keysAlone: Lazy<Typing>?): Boolean =
-        keysAlone != null && s.kind != Kind.SPLIT &&
-            weightedCost(s.text, keysAlone.value) - weightedCost(s.text, typing) > KEY_SLIP_EPSILON
-
     private fun slipsOf(s: Suggestion): Double = s.cost + if (s.kind == Kind.COMPLETION) config.missCost else 0.0
 
     /** [longer] is [shorter] with one letter more at the end ("клавиатуры", "клавиатур"), any case. */

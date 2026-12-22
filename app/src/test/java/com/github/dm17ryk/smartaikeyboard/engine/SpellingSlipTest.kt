@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -252,6 +253,24 @@ class SpellingSlipTest {
             assertEquals("сезд after $previous", "съезд", ruMaster.correct("сезд", previous).autoCorrection)
             assertEquals("сезд after $previous", "съезд", ru.correct("сезд", previous).autoCorrection)
         }
+    }
+
+    /**
+     * The longer-form rule acts only where a slip the keys take made the word one slip away
+     * ([Corrector.byKeySlip]): "ъ" left out or "ь" for "ъ"; not the same cost, a slip elsewhere, a
+     * word typed with its own "ь" or "ъ", nor any word without the keys slips (#705).
+     */
+    @Test
+    fun `only a slip the keys take opens the longer-form rule (#705)`() {
+        for ((typed, word) in listOf("сезд" to "съезд", "сьезд" to "съезд", "обявление" to "объявление", "изьян" to "изъян")) {
+            assertTrue("$typed -> $word", ru.byKeySlip(typed, word))
+            assertFalse("$typed -> $word without the keys slips", ruMaster.byKeySlip(typed, word))
+        }
+        for ((typed, word) in listOf(
+            "стол" to "стол", "подъезт" to "подъезд", "пьесв" to "пьеса", "семьч" to "семья", "подезд" to "поезд",
+            "домк" to "дома", "сьел" to "сел",
+        )) assertFalse("$typed -> $word", ru.byKeySlip(typed, word))
+        for ((typed, word) in listOf("carz" to "cars", "walkd" to "walked", "teh" to "the")) assertFalse("$typed -> $word", en.byKeySlip(typed, word))
     }
 
     /**
