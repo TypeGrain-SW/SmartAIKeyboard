@@ -192,6 +192,10 @@ class TypingPrefs(context: Context) {
             edit.apply()
         }
 
+    /** The keys stored so far: a setting never changed has none (the settings home's tips, #181). */
+    val storedKeys: Set<String>
+        get() = prefs.all.keys.toSet()
+
     /** The side one-handed mode used last, where the tool turns it on again. */
     val oneHandedSide: OneHandedMode
         get() = OneHanded.parseSide(prefs.getString(KEY_ONE_HANDED_SIDE, null))
