@@ -214,20 +214,26 @@ internal object MySounds {
      * keeps any. Not to the same file picked again: that would take the new offer away with the old one.
      */
     private fun keepAccess(app: Context, uri: Uri): (() -> Unit)? {
-        val files = app.contentResolver
-        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
-        fun leave(u: Uri) = try {
-            files.releasePersistableUriPermission(u, read)
-        } catch (e: SecurityException) {
-            // gone already
-        }
-        files.persistedUriPermissions.filter { it.uri != uri }.forEach { leave(it.uri) }
+        app.contentResolver.persistedUriPermissions.filter { it.uri != uri }.forEach { leaveAccess(app, it.uri) }
         return try {
-            files.takePersistableUriPermission(uri, read)
-            fun() { leave(uri) }
+            app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            fun() { leaveAccess(app, uri) }
         } catch (e: SecurityException) {
             null
         }
+    }
+
+    private fun leaveAccess(app: Context, uri: Uri) = try {
+        app.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (e: SecurityException) {
+        // gone already
+    }
+
+    /** My sounds opens: with no file open, access left over from a process that was stopped is given back. */
+    fun pageOpened(ctx: Context) {
+        if (leaveFile != null) return
+        val app = ctx.applicationContext
+        app.contentResolver.persistedUriPermissions.forEach { leaveAccess(app, it.uri) }
     }
 
     /** My sounds was left: a file still being opened, or opened and not shown yet, does not call the user back there. */

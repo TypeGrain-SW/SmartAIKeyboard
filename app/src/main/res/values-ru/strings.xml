@@ -769,6 +769,7 @@
     <string name="part_reading">ещё читается</string>
     <string name="part_broken">читается только до %1$s</string>
     <string name="part_unreadable">больше не читается</string>
+    <string name="part_busy">сейчас не проиграть: звук телефона занят</string>
     <string name="part_nothing">Всё между краями вырезано: брать нечего.</string>
     <string name="part_play">Слушать</string>
     <string name="part_pause">Пауза</string>

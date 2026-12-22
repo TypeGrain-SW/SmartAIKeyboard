@@ -65,8 +65,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
 
     /** The file's name and length, and what is wrong with it. */
     private val about = ctx.note("")
-    /** Playing failed: the file cannot be read any more. */
-    private var unreadable = false
+    /** Why playing failed, or 0. */
+    @StringRes private var trouble = 0
     private val strip = PartStrip(ctx, part, colors) { redraw() }
     private val wave = PartView(ctx, part, colors, this)
     /** Shown where the edges' flags are when they are out of view: a long file's part is moved to what is shown. */
@@ -216,7 +216,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     }
 
     private fun stop() {
-        if (!PartPlayer.playing) return
+        // The marker stays where the sound stops, not where it was drawn last.
+        part.marker = PartPlayer.position() ?: return
         PartPlayer.stop()
         main.removeCallbacks(follow)
     }
@@ -231,9 +232,13 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         // From the marker, or from the part's start when the marker is outside it or at its end.
         val last = e.parts.lastOrNull() ?: return // both edges in a place cut out: nothing to play
         val from = part.marker.takeIf { it >= e.start && it < last.end } ?: e.start
-        unreadable = false
-        PartPlayer.play(ctx, part.source, part.rate, e.withStart(from).parts) { ok ->
-            unreadable = !ok
+        trouble = 0
+        PartPlayer.play(ctx, part.source, part.rate, e.withStart(from).parts) { end ->
+            trouble = when (end) {
+                PartPlayer.End.PLAYED -> 0
+                PartPlayer.End.UNREADABLE -> R.string.part_unreadable
+                PartPlayer.End.BUSY -> R.string.part_busy
+            }
             part.marker = e.start
             update()
         }
@@ -245,14 +250,14 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         val e = part.edit
         val length = PartTime.short(((e.total + part.rate / 2) / part.rate))
         val state = when {
-            unreadable -> ctx.getString(R.string.part_unreadable)
+            trouble != 0 -> ctx.getString(trouble)
             part.reading -> ctx.getString(R.string.part_reading)
             else -> part.brokenAt?.let { ctx.getString(R.string.part_broken, PartTime.short(it / part.rate)) }
         }
         val text = listOfNotNull(part.name, length, state).joinToString(" · ")
         if (about.text.toString() != text) about.text = text
         // TalkBack says what is wrong as it turns up, not each length on the way.
-        about.accessibilityLiveRegion = if (part.reading && !unreadable) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+        about.accessibilityLiveRegion = if (part.reading && trouble == 0) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
         enable(undo, part.history.canUndo)
         enable(redo, part.history.canRedo)
         start.show(e.start)

@@ -78,6 +78,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
         MySounds.listen(render)
         // Back from choosing a file's part without cutting it: the file is let go.
         if (MySounds.draft == null && !MySounds.working && !MySounds.partWaits) MySounds.closePart()
+        MySounds.pageOpened(ctx)
         render()
     }
 
