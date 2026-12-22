@@ -267,4 +267,20 @@ class SplitCorrectionTest {
         assertEquals(1, Corrector.letterCount("o'")) // nor an apostrophe
         assertEquals(2, Corrector.letterCount("\uD835\uDC00a")) // a letter outside the BMP is one
     }
+
+    /**
+     * #667: the id a split or phrase looked up already is the context of the next word only when
+     * lowercase() would not change the word: any character Character.toLowerCase changes, the Roman
+     * numeral U+216B and the dotted capital I included, is looked up in lower case as before.
+     */
+    @Test
+    fun `a looked-up id is the context only of a word lowercase() keeps`() {
+        val text = "the\t100\n\u216B\t50\n\u217B\t40\nIstanbul\t30\nistanbul\t20\n\u0130stanbul\t10\n"
+        val lexicon = Lexicon.load(text.reader().buffered())
+        val bigrams = BigramModel.load("the \u217B\t3\n".reader().buffered(), lexicon)
+        for (word in listOf("the", "\u216B", "\u217B", "Istanbul", "\u0130stanbul")) {
+            assertEquals(word, bigrams.contextId(word), bigrams.contextId(word, lexicon.idOf(word), lexicon))
+        }
+        assertEquals(lexicon.rank("\u217B"), bigrams.contextId("\u216B", lexicon.idOf("\u216B"), lexicon))
+    }
 }

@@ -2,9 +2,13 @@ package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
+import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -124,7 +128,7 @@ class LexiconCopyTest {
     @Test
     fun `a checked copy that does not open is not copied again until the app changes`() {
         place("ru.lex", first)
-        copies().failed("ru")
+        copies().openFailed("ru", formatError = true)
         assertFalse(File(dir, "ru.lex").exists())
         assertTrue(failure { copies().map("dict/ru.lex") { ByteArrayInputStream(first) } }.contains("before"))
         copies("2").map("dict/ru.lex") { ByteArrayInputStream(first) }
@@ -169,11 +173,97 @@ class LexiconCopyTest {
     @Test
     fun `the languages marked failed in this install read their text`() {
         place("ru.lex", first)
-        copies().failed("ru")
-        copies().failed("he")
+        copies().openFailed("ru", formatError = true)
+        copies().openFailed("he", formatError = true)
         assertEquals(setOf("ru", "he"), copies().readingText())
         // An update gives them another try.
         assertEquals(emptySet<String>(), copies("2").readingText())
+    }
+
+    @Test
+    fun `a checked copy the storage spoiled since is copied again, not marked failed`() {
+        place("ru.lex", first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        copies().openFailed("ru", formatError = true) // a format error of the open; the stream check finds the damage
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // copy and mark gone, no .failed
+        assertEquals(emptySet<String>(), copies().readingText())
+        open(copies().map("dict/ru.lex") { ByteArrayInputStream(first) })
+        assertEquals(listOf("ru.lex"), made)
+    }
+
+    /**
+     * #667 review: a damaged middle offset of a word left out, in a copy trusted as checked, fails the
+     * open with a format error; the stream check then finds the damage, and the copy is made again
+     * instead of the language reading its text until the app changes.
+     */
+    @Test
+    fun `a checked copy with a damaged offset is copied again`() {
+        val exclude = setOf("alot", "teh", "wrod")
+        val text = "the\t100\nalot\t50\nteh\t40\nwrod\t30\ncat\t10\n"
+        val good = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
+        val damaged = good.copyOf()
+        val b = ByteBuffer.wrap(damaged).order(ByteOrder.LITTLE_ENDIAN)
+        b.putInt(b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal) + 4, 1_000_000)
+        // What the open of the mapped copy throws (opened here from the bytes: Windows, where the
+        // tests also run, would not delete a file still mapped).
+        val error = try {
+            LexiconFile.open(ByteBuffer.wrap(damaged), exclude, checkBody = false)
+            null
+        } catch (e: LexiconFormatException) {
+            e
+        }
+        assertTrue(CorrectorRepository.checksCopy(error))
+        place("ru.lex", damaged)
+        copies().openFailed("ru", formatError = CorrectorRepository.marksFailed(error))
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // copy and mark gone, no .failed
+        val copied = copies().map("dict/ru.lex") { ByteArrayInputStream(good) }
+        assertEquals(exclude, LexiconFile.open(copied.buffer, exclude, checkBody = false).leftOut)
+        assertEquals(listOf("ru.lex"), made)
+    }
+
+    @Test
+    fun `an open that broke the reader copies again a spoiled copy and keeps a whole one`() {
+        val broke = IndexOutOfBoundsException("word 9 of 3")
+        assertTrue(CorrectorRepository.checksCopy(broke))
+        assertFalse(CorrectorRepository.marksFailed(broke))
+        // Spoiled since it was checked: copied again.
+        place("ru.lex", first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        copies().openFailed("ru", formatError = false)
+        assertEquals(emptyList<String>(), dir.list()!!.toList())
+        // Whole: kept as it is, and no mark that would read the text until the app changes.
+        place("en.lex", first)
+        copies().openFailed("en", formatError = false)
+        assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet())
+        assertEquals(emptySet<String>(), copies().readingText())
+    }
+
+    @Test
+    fun `a copy written wrong by the storage is a storage failure, not a bad file`() {
+        var written = 0
+        val spoiling = { file: File ->
+            object : FilterOutputStream(file.outputStream()) {
+                override fun write(b: Int) = super.write(if (written++ == first.size - 1) b xor 1 else b)
+            }
+        }
+        val keyboard = LexiconCopies(dir, "1", writeTo = spoiling)
+        assertTrue(failure { keyboard.map("dict/en.lex") { ByteArrayInputStream(first) } }.contains("does not read back"))
+        assertFalse(File(dir, "en.lex.failed").exists())
+        assertEquals(emptyList<String>(), dir.list()!!.toList()) // and no temporary file
+        // The next keyboard, its storage fine, copies it.
+        open(copies().map("dict/en.lex") { ByteArrayInputStream(first) })
+        assertArrayEquals(first, File(dir, "en.lex").readBytes())
+    }
+
+    @Test
+    fun `only a format error of the open marks a language failed`() {
+        assertTrue(CorrectorRepository.marksFailed(LexiconFormatException("other misspellings")))
+        assertTrue(CorrectorRepository.checksCopy(LexiconFormatException("other misspellings")))
+        assertTrue(CorrectorRepository.checksCopy(IOException("cannot list the assets")))
+        assertFalse(CorrectorRepository.checksCopy(LexiconCopies.Unavailable("no room")))
+        assertFalse(CorrectorRepository.checksCopy(null))
+        assertFalse(CorrectorRepository.marksFailed(null))
+        assertFalse(CorrectorRepository.marksFailed(IOException("cannot list the assets")))
+        assertFalse(CorrectorRepository.marksFailed(LexiconCopies.Unavailable("no room")))
+        assertFalse(CorrectorRepository.marksFailed(IndexOutOfBoundsException("word 9 of 3")))
     }
 
     @Test
