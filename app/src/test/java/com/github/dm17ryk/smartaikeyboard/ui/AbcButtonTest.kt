@@ -29,6 +29,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeModes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins522
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -218,6 +219,18 @@ class AbcButtonTest {
         assertTrue("ABC's label stays up while the key is down (moved $sunk px)", sunk > TRAVEL_SLACK_PX)
         press(abc, false)
         assertEquals("ABC's label does not come back up after a press", 0f, abc.labelTravel, TRAVEL_SLACK_PX)
+    }
+
+    @Test
+    fun `on a typewriter skin ABC is a plate as 123 is, its label close to the plate's sides`() {
+        applyScreen(Device.PHONE, Look.DARK)
+        val keys = KeyboardStyle().withSkin(Skins522.WALNUT)
+        val abc = laidOutAbc(keys.theme, keys)
+        val density = abc.resources.displayMetrics.density
+        // The padding is the bar's inset (4dp) and the label's room (8dp) on top of the face's inset in the cap.
+        val faceLeft = abc.paddingLeft - 12 * density
+        val capH = abc.height - 10 * density
+        assertTrue("ABC's face starts $faceLeft px in on a $capH px tall cap: a round cap, not a plate", faceLeft < capH / 4)
     }
 
     /** ABC alone in [theme] with the keycaps of [keys], laid out as in a panel's bar. */

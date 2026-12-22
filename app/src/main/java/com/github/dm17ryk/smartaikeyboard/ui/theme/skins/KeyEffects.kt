@@ -360,8 +360,9 @@ class CapLook(
          * keys: they keep their own outline and take no cap effects, only the decorations. [text] gives a
          * caption's words; [sculpt] is the key's row's sculpted cap (plain caps only). A [roundCap] (a typewriter
          * key) takes the cap effects it draws round its own cap: a [CapEffect.Halo] and a [CapEffect.Glint], and
-         * a [CapEffect.TypeCap] it draws in place of it. [outlines] gives some kinds of key their own outline
-         * instead of [outline] (see [Skin.outlines]).
+         * a [CapEffect.TypeCap] it draws in place of it, unless [typeCap] is false (the user changed what the
+         * typewriter cap does not follow, see KeyboardStyle.keycap). [outlines] gives some kinds of key their own
+         * outline instead of [outline] (see [Skin.outlines]).
          */
         fun of(
             outline: KeyOutline,
@@ -374,11 +375,12 @@ class CapLook(
             sculpt: SculptRow? = null,
             roundCap: Boolean = false,
             outlines: Map<KeyRole, KeyOutline> = emptyMap(),
+            typeCap: Boolean = true,
         ): CapLook? {
             val o = if (plainCap) outlines[role] ?: outline.forRole(role) else KeyOutline.ROUNDED
             val caps = when {
                 plainCap -> effects.capsFor(role)
-                roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint || it is CapEffect.TypeCap }
+                roundCap -> effects.capsFor(role).filter { it is CapEffect.Halo || it is CapEffect.Glint || (typeCap && it is CapEffect.TypeCap) }
                 else -> emptyList()
             }
             val decor = effects.decorFor(role)

@@ -216,9 +216,18 @@ data class KeyboardStyle(
             cornerRatio = cornerRatio, depthDp = depthDp, finish = rimFinish,
             look = CapLook.of(outline, effects, role, seed, plainCap = !theme.morph && !mechanical && !shape.rimmed,
                 spot = spot, text = text, sculpt = sculpt?.at(spot?.row ?: -1, rows), roundCap = shape.rimmed && !theme.morph,
-                outlines = roleOutlines),
+                outlines = roleOutlines, typeCap = ownRoundKeys),
         )
     }
+
+    /**
+     * Whether round keys look as the skin worn draws them: its corner, the shape's own height, the theme's rim
+     * metal and finish. A skin's typewriter cap (#522) draws only that look, so once the user changes any of
+     * them the keys are the round keys that follow those settings (#522 review).
+     */
+    internal val ownRoundKeys: Boolean
+        get() = depthPct == OWN && rimColor == RimColor.THEME && rimFinish == RimFinish.THEME &&
+            cornerPct == (chosenSkin?.let { skinCornerPct(it) } ?: OWN)
 
     /**
      * The style the keys are drawn in. A New Year skin (#535) paints its baubles or snow caps over its own

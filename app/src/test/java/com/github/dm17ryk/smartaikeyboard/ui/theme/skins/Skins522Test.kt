@@ -2,8 +2,12 @@ package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyLights
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimColor
+import com.github.dm17ryk.smartaikeyboard.ui.theme.RimFinish
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +37,18 @@ class Skins522Test {
         val cap = Skins522.WALNUT.effects.caps.first()
         val look = CapLook.of(KeyOutline.ROUNDED, Skins522.WALNUT.effects, KeyRole.LETTER, 0, plainCap = false, roundCap = true)!!
         assertEquals(listOf(cap), look.caps)
+    }
+
+    @Test
+    fun `a corner, height or rim the user changed gives the round key that follows it`() {
+        val worn = KeyboardStyle().withSkin(Skins522.WALNUT)
+        assertTrue("as the skin draws them", worn.ownRoundKeys)
+        assertFalse("height", worn.copy(depthPct = 50).ownRoundKeys)
+        assertFalse("corner", worn.copy(cornerPct = if (worn.cornerPct == 10) 20 else 10).ownRoundKeys)
+        assertFalse("rim color", worn.copy(rimColor = RimColor.SILVER).ownRoundKeys)
+        assertFalse("rim finish", worn.copy(rimFinish = RimFinish.MATTE).ownRoundKeys)
+        val plain = CapLook.of(KeyOutline.ROUNDED, Skins522.WALNUT.effects, KeyRole.LETTER, 0, plainCap = false, roundCap = true, typeCap = false)
+        assertTrue(plain == null || plain.caps.none { it is CapEffect.TypeCap })
     }
 
     @Test
