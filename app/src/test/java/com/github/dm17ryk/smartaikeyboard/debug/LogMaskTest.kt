@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.debug
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,6 +112,40 @@ class LogMaskTest {
         assertEquals("en", inside.getString("lang"))
         mask.maskLine(keyLine(" "))
         assertEquals("the next word is as it was", "site", JSONObject(mask.maskLine(suggest)).getString("word"))
+    }
+
+    @Test
+    fun `keys that only change the page, shift or the cursor leave the address going`() {
+        val mask = LogMask()
+        mask.maskLine(keyLine("@"))
+        listOf("MODE_NUM", "MODE_ALPHA", "SHIFT", "DELETE", "DELETE_WORD", "CURSOR_LEFT", "LANG").forEach {
+            mask.maskLine(keyLine(it))
+            assertEquals("after $it", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+        }
+        mask.maskLine(keyLine("SPACE"))
+        assertEquals("a Space ends it", "x", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+    }
+
+    @Test
+    fun `a pick, a phrase, a paste or a finished word that is no address part ends the address`() {
+        val suggest = """{"t":1,"e":"suggest","word":"hello","shown":["hello"],"lang":"en"}"""
+        listOf(
+            """{"t":1,"e":"pick","typed":"joh","picked":"john","len":3}""",
+            """{"t":1,"e":"cursor_pick","typed":"joh","picked":"john"}""",
+            """{"t":1,"e":"phrase","typed":"joh","phrase":"john"}""",
+            """{"t":1,"e":"clip_paste","chars":4}""",
+            """{"t":1,"e":"word","typed":"joh","why":null,"n":1}""",
+        ).forEach { ender ->
+            val mask = LogMask()
+            mask.maskLine(keyLine("@"))
+            val out = mask.maskLine(ender)
+            assertFalse("the ender's own line is masked: $out", "john" in out || "\"joh\"" in out)
+            assertEquals("after $ender", "hello", JSONObject(mask.maskLine(suggest)).getString("word"))
+        }
+        val mask = LogMask()
+        mask.maskLine(keyLine("@"))
+        mask.maskLine("""{"t":1,"e":"word","typed":"site","why":"address","n":1}""")
+        assertEquals("a part of an address does not end it", stars(5), JSONObject(mask.maskLine(suggest)).getString("word"))
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -81,6 +82,93 @@ class LogMaskSessionTest {
             assertFalse("the number is left in $line", "4827" in line)
         }
         assertEquals("the app's own name stays whole", "org.example.chat", JSONObject(written.first { "\"e\":\"text\"" in it }).getString("app"))
+    }
+
+    // ------------------------------------------------------------------ other ways to end up in an address (round 4)
+
+    @Test
+    fun `an at sign typed on the number page, then back to the letters, still hides the domain`() {
+        val lines = session {
+            type("mail anna")
+            press(SpecialKey.MODE_NUM)
+            type("@")
+            press(SpecialKey.MODE_ALPHA)
+            type("site.com ok hello ")
+        }
+        assertNoneOf(lines, "site")
+        assertReadable(lines, "hello")
+    }
+
+    @Test
+    fun `a wrong letter in the domain, deleted and retyped, stays hidden`() {
+        val lines = session {
+            type("anna@sitf")
+            press(SpecialKey.DELETE)
+            type("e.com ok hello ")
+        }
+        assertNoneOf(lines, "site", "sitf")
+        assertReadable(lines, "hello")
+    }
+
+    @Test
+    fun `Shift in the domain does not end it`() {
+        val lines = session {
+            type("anna@")
+            press(SpecialKey.SHIFT)
+            type("S")
+            type("ite.com ok hello ")
+        }
+        assertNoneOf(lines, "site")
+        assertReadable(lines, "hello")
+    }
+
+    @Test
+    fun `a name picked from the strip after an at sign does not hide the sentence that follows`() {
+        val lines = session {
+            type("@joh")
+            idleUntil("the suggestions for the typed word") { serviceOwn("suggestionsWord") == "joh" }
+            call("onSuggestionPicked", SuggestionStripView.Item("john"))
+            pause()
+            type("hello there my friend ")
+        }
+        // The name is then an ordinary word of the text, also as the context of the words after it; what must not
+        // be in the log is the name as it is typed and picked from the strip.
+        assertNoneOf(lines.filter { Regex("\"e\":\"(key|suggest|pick|slow_key)\"").containsMatchIn(it) && "hello" !in it }, "john", "\"joh\"")
+        assertReadable(lines, "hello", "friend")
+    }
+
+    @Test
+    fun `an at sign between spaces ends at the next space, so the words after it stay readable`() {
+        val lines = session { type("5 @ 3 apples and pears ") }
+        assertReadable(lines, "apples", "pears")
+        assertNoneOf(lines, "\"k\":\"5\"", "\"k\":\"3\"")
+    }
+
+    /** The lines Debug mode would write for [action] on a fresh field: the log's kept events, put through [LogMask] in order. */
+    private fun session(action: () -> Unit): List<String> {
+        assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
+        start()
+        val before = DebugLog.recentEvents().toSet()
+        action()
+        val mask = LogMask()
+        return DebugLog.recentEvents().filter { it !in before }.map { mask.maskLine(it) }
+    }
+
+    private fun assertNoneOf(lines: List<String>, vararg parts: String) {
+        assertTrue("events were logged", lines.isNotEmpty())
+        for (line in lines) for (part in parts) {
+            assertFalse("$part is left in $line", part in line.lowercase())
+        }
+    }
+
+    private fun assertReadable(lines: List<String>, vararg words: String) {
+        for (word in words) assertTrue("$word is not readable in any line", lines.any { word in it })
+    }
+
+    private fun press(key: SpecialKey) {
+        call("timedKey", DynamicKeyboardView.KeyEvent(special = key))
+        report()
+        pause()
     }
 
     // ------------------------------------------------------------------ the keyboard and the field

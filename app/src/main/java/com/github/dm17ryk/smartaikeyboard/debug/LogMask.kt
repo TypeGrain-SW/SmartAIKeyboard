@@ -34,6 +34,18 @@ class LogMask {
      * without parsing it in the usual case.
      */
     fun maskLine(line: String): String {
+        // Events that put a word into the text with no Space key after it (a picked suggestion, a phrase, a
+        // paste) or that report a finished word that is not a part of an address end an address that was
+        // going on, once their own line is masked.
+        val ends = !line.contains(KEY_EVENT) && (ENDERS.any { line.contains(it) } || (line.contains(WORD_EVENT) && !line.contains(ADDRESS_WORD)))
+        try {
+            return maskNow(line)
+        } finally {
+            if (ends) inAddress = false
+        }
+    }
+
+    private fun maskNow(line: String): String {
         if (line.contains(START_EVENT)) return line
         if (line.contains(TEXT_EVENT)) inAddress = false // a field closed: no address goes on in the next one
         val isKey = line.contains(KEY_EVENT)
@@ -90,9 +102,14 @@ class LogMask {
             event.put(DumpScrubber.KEY_CLASS_FIELD, if (letter) "letter" else "digit")
             return true
         }
-        if (inAddress && k != "." && k != "-" && k != "_") inAddress = false
+        // A key that cannot be in an address ends it; those that only move or change the keyboard leave it (the usual way
+        // to type one is the number page for the `@`, then back to the letters). A Delete may have removed the `@`: it stays on.
+        if (inAddress && k != "." && k != "-" && k != "_" && !leavesAddress(k)) inAddress = false
         return false
     }
+
+    /** A key that edits nothing new or only changes the page, shift or language: SHIFT, DELETE*, CURSOR_*, MODE_*, LANG*, SELECT_*. */
+    private fun leavesAddress(k: String): Boolean = NEUTRAL_KEYS.any { k.startsWith(it) }
 
     /** Every text in [v] as stars of its length, in lists too: a part of an address, which is never a word of the dictionary. */
     private fun starAll(v: Any): Any = when (v) {
@@ -142,6 +159,9 @@ class LogMask {
         private const val TEXT_EVENT = "\"e\":\"text\""
         private const val KEY_EVENT = "\"e\":\"key\""
         private const val ADDRESS_WORD = "\"why\":\"address\""
+        private const val WORD_EVENT = "\"e\":\"word\""
+        private val ENDERS = listOf("pick", "cursor_pick", "phrase", "emoji", "merge", "clip_paste", "clip_history_paste").map { "\"e\":\"$it\"" }
+        private val NEUTRAL_KEYS = listOf("SHIFT", "DELETE", "CURSOR_", "MODE_", "LANG", "SELECT_")
         private const val KEY_FIELD = "\"k\":\""
         private const val KEY = "k"
         private const val HIDDEN_KEY = "*"
