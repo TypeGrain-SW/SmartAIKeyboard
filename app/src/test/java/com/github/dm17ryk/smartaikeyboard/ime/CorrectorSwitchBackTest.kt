@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.CorrectorFootprintTest
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import java.io.File
 import org.junit.After
@@ -119,21 +120,30 @@ class CorrectorSwitchBackTest {
     /**
      * Prints how much heap one corrector of each language takes, the measure behind the spare's need
      * (CorrectorRepository.need). A JVM measurement, not an ART one, and other test classes share this
-     * JVM, so it only prints the sizes (`HEAP <lang> corrector: <n> MB`) and checks nothing more.
+     * JVM: since #697 a corrector keeps only about 12 MB on the heap, less than the garbage another
+     * class may leave (#722). So each reading waits for the heap to settle, a corrector that seems to
+     * take nothing is measured again, up to [HEAP_TRIES] times, and that it was loaded at all is
+     * checked directly: it knows the common words of its language.
      */
     @Test
-    fun `each language's corrector heap size is printed`() {
-        for (lang in listOf("ru", "en", "he")) {
-            val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
-            try {
-                val before = usedHeap()
-                val corrector = load(lang, own)
-                val size = usedHeap() - before
-                println("HEAP $lang corrector: ${size / MB} MB (${corrector.hashCode()})")
-                assertTrue("$lang takes some heap", size > 0)
-            } finally {
-                own.shutdown()
+    fun `each language's corrector is loaded and its heap size is printed`() {
+        for ((lang, common) in COMMON_WORDS) {
+            val sizes = ArrayList<Long>()
+            for (attempt in 1..HEAP_TRIES) {
+                val own = CorrectorRepository(app, freeHeap = { Long.MAX_VALUE }) { 0L }
+                try {
+                    val before = usedHeap()
+                    val corrector = load(lang, own)
+                    sizes += usedHeap() - before
+                    // After the reading, so the corrector is still in use while the heap is read.
+                    for (w in common) assertTrue("$lang knows \"$w\"", corrector.inDictionary(w))
+                    println("HEAP $lang corrector: ${sizes.last() / MB} MB (try $attempt)")
+                } finally {
+                    own.shutdown()
+                }
+                if (sizes.last() > 0) break
             }
+            assertTrue("$lang takes some heap in one of ${sizes.size} tries: $sizes", sizes.last() > 0)
         }
     }
 
@@ -322,15 +332,8 @@ class CorrectorSwitchBackTest {
         }
     }
 
-    /** The heap in use once the garbage is collected, as far as the JVM lets a test ask for that. */
-    private fun usedHeap(): Long {
-        val runtime = Runtime.getRuntime()
-        repeat(GC_ROUNDS) {
-            System.gc()
-            Thread.sleep(GC_PAUSE_MS)
-        }
-        return runtime.totalMemory() - runtime.freeMemory()
-    }
+    /** The heap in use once the garbage is collected and the reading settled, as far as the JVM lets a test ask for that. */
+    private fun usedHeap(): Long = CorrectorFootprintTest.usedAfterGc()
 
     @Test
     fun `only the language used last is kept besides the one in use`() {
@@ -360,8 +363,14 @@ class CorrectorSwitchBackTest {
     private companion object {
         const val LOAD_TIMEOUT_MS = 120_000L
         const val POLL_MS = 50L
-        const val GC_ROUNDS = 3
-        const val GC_PAUSE_MS = 200L
         const val MB = 1024L * 1024L
+        const val HEAP_TRIES = 3
+
+        /** Words every corrector of its language knows: one that does not was not loaded. */
+        val COMMON_WORDS = mapOf(
+            "ru" to listOf("что", "это", "привет"),
+            "en" to listOf("the", "and", "hello"),
+            "he" to listOf("של", "את", "שלום"),
+        )
     }
 }

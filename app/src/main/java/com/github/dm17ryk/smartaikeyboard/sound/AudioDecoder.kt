@@ -10,17 +10,24 @@ import java.io.IOException
 import java.nio.ByteOrder
 
 /**
- * Turns a sound file the user picked (#542) into mono samples. Behind an interface so the rest of the
+ * Turns a sound or video file the user picked (#542, #701) into mono samples. Behind an interface so the rest of the
  * work (cleaning, cutting, saving) runs in unit tests, where Android's decoders do not.
  */
 fun interface AudioDecoder {
-    /** The first [maxSeconds] of the sound at [uri] as mono samples, or null when it cannot be read. Slow: off the main thread. */
+    /**
+     * The first [maxSeconds] of the sound at [uri] as mono samples, or null when it cannot be read. Throws
+     * [NoSoundTrackException] when it was read and holds no sound. Slow: off the main thread.
+     */
     fun decode(ctx: Context, uri: Uri, maxSeconds: Int): Pcm?
 }
 
+/** The file was read, but has no sound track: a video without sound (#701). */
+class NoSoundTrackException : IOException("no sound track")
+
 /**
  * The phone's own decoders (MediaExtractor and MediaCodec): whatever the phone plays, m4a, mp3, ogg and
- * wav among them. Every channel is mixed down to one.
+ * wav among them, and the sound of a video (mp4, webm). Only the first sound track is read: a video's picture is
+ * never selected, so never read or decoded (#701). Every channel is mixed down to one.
  */
 object MediaDecoder : AudioDecoder {
     private const val TIMEOUT_US = 10_000L
@@ -30,9 +37,10 @@ object MediaDecoder : AudioDecoder {
         var codec: MediaCodec? = null
         return try {
             extractor.setDataSource(ctx, uri, null)
-            val track = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return null
+            // A damaged file (a video cut off before its index) may open without an error, with nothing in it.
+            if (extractor.trackCount == 0) return null
+            val track = soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
+                ?: throw NoSoundTrackException()
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
@@ -40,6 +48,8 @@ object MediaDecoder : AudioDecoder {
             c.configure(format, null, null, 0)
             c.start()
             run(extractor, c, format, maxSeconds)
+        } catch (e: NoSoundTrackException) {
+            throw e
         } catch (e: IOException) {
             null
         } catch (e: IllegalStateException) { // a codec that gave up on a damaged file
@@ -58,6 +68,9 @@ object MediaDecoder : AudioDecoder {
             extractor.release()
         }
     }
+
+    /** The first sound track of a file whose tracks have [mimes], or null: a video's picture often comes first. */
+    internal fun soundTrack(mimes: List<String?>): Int? = mimes.indexOfFirst { it?.startsWith("audio/") == true }.takeIf { it >= 0 }
 
     private fun run(extractor: MediaExtractor, codec: MediaCodec, input: MediaFormat, maxSeconds: Int): Pcm? {
         var channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
