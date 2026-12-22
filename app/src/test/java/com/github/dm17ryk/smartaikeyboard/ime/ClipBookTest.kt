@@ -8,6 +8,33 @@ import org.junit.Test
 import java.io.IOException
 
 class ClipBookTest {
+    @Test
+    fun `only the copy key, first appearance and paste count survive until forgotten`() {
+        val storage = FakeStorage()
+        val progress = ClipChip.Progress(ClipHistory.eventKey(100, 4)).shown(200).pasted()
+        ClipBook(storage).saveChip(progress)
+        val reopened = ClipBook(storage)
+        assertEquals(progress, reopened.chip())
+        assertEquals(1L, reopened.chip()!!.remaining(60_199, 100, null, limit = ClipPastes.TWO))
+        assertEquals(0L, reopened.chip()!!.remaining(60_200, 100, null, limit = ClipPastes.TWO))
+        reopened.forget()
+        assertNull(ClipBook(storage).chip())
+    }
+
+    @Test
+    fun `turning history off drops the cards without resetting the preview`() {
+        val storage = FakeStorage()
+        val book = ClipBook(storage)
+        val key = ClipHistory.eventKey(100, 4)
+        book.record("blue", 100, key, copied = true)
+        book.saveChip(ClipChip.Progress(key, 200, 1))
+        book.forgetHistory()
+        val reopened = ClipBook(storage)
+        assertTrue(reopened.items().isEmpty())
+        assertFalse(storage.saved!!.contains("blue"))
+        assertEquals(ClipChip.Progress(key, 200, 1), reopened.chip())
+    }
+
     /** A history file in memory; [failReads] read errors come first. */
     private class FakeStorage(var saved: String? = null, var failReads: Int = 0) : ClipStorage {
         var reads = 0
