@@ -17,7 +17,8 @@ jobs:
   build:
     name: Unit tests and debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 60, not 40: a slow runner took 39 minutes for the Play build (#606, #668).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -30,14 +31,16 @@ jobs:
 
       # Robolectric downloads its Android jars into ~/.m2 while the tests run, out of setup-gradle's
       # cache: one failed download failed a whole run (#668). Kept here, keyed on Robolectric's version
-      # and the SDK levels the tests ask for (robolectric.properties and @Config(sdk = [...])).
+      # and the SDK levels this job's tests ask for (robolectric.properties and @Config(sdk = [...]) in
+      # the test sources of the full build). A key of its own: the Play job's tests are other ones, and
+      # a cache saved by one job under the other's key could lack jars this one needs.
       - name: Robolectric cache key
         id: robolectric
         run: |
           version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
-          echo "prefix=robolectric-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test app/src/testFull; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-full-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-full-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -97,7 +100,8 @@ jobs:
   play:
     name: Play build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 60, not 40: a slow runner took 39 minutes for this build (#606, #668).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -108,14 +112,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      # Robolectric's Android jars, as in the build job (#668).
+      # Robolectric's Android jars, as in the build job (#668), under a key of this job's own: the
+      # Play build's tests (app/src/test and app/src/testPlay) may need other SDK levels.
       - name: Robolectric cache key
         id: robolectric
         run: |
           version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
-          echo "prefix=robolectric-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
+          sdks=$({ grep -rhoE 'sdk *= *\[[^]]*\]' app/src/test app/src/testPlay; sed -n 's/^sdk=//p' app/src/test/resources/robolectric.properties; } | grep -oE '[0-9]+' | sort -un | paste -sd- -)
+          echo "prefix=robolectric-play-${RUNNER_OS}-${version}-" >> "$GITHUB_OUTPUT"
+          echo "key=robolectric-play-${RUNNER_OS}-${version}-sdk-${sdks}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
