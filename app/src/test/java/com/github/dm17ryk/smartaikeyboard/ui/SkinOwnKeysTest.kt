@@ -23,11 +23,13 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.LetterStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GemCut
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skin
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
@@ -147,6 +149,94 @@ class SkinOwnKeysTest {
     }
 
     @Test
+    fun `glowing letters glow on a typewriter skin too, round its rim outline`() {
+        // A typewriter skin's legend glow is a crisp outline for the rim (#598), not a glow: the user's glow goes round it.
+        for (id in listOf("tw_mint_chrome", "tw_vintage", "tw_black_chrome")) {
+            val skin = Skins.byId(id)!!
+            val outline = skin.effects.legendGlow!!
+            assertTrue("$id: outlined for the rim", outline.overRim)
+            val plainLabel = letterLabel(plain.withSkin(skin))
+            assertEquals("$id: no glow of its own", 0f, plainLabel.shadowRadius)
+            val glowing = letterLabel(plain.withSkin(skin).copy(glowLegends = true))
+            for (label in listOf(plainLabel, glowing)) assertTrue("$id: the rim outline stays", (label as OutlinedLegendView).outlined)
+            assertTrue("$id: a glow round the letters", glowing.shadowRadius > 0f && Color.alpha(glowing.shadowColor) > 0)
+
+            // The glow lies under the outline, not over it: every solid pixel of the outline keeps its colour.
+            val before = labelBitmap(plainLabel)
+            val after = labelBitmap(glowing)
+            var solid = 0
+            var lit = 0
+            for (y in 0 until before.height) for (x in 0 until before.width) {
+                if (before.getPixel(x, y) == BACKDROP && after.getPixel(x, y) != BACKDROP) lit++
+                if (before.getPixel(x, y) != outline.color) continue
+                solid++
+                assertEquals("$id: the outline at $x, $y", outline.color, after.getPixel(x, y))
+            }
+            assertTrue("$id: an outline to compare", solid > MIN_OUTLINE_PX)
+            assertTrue("$id: a glow outside it", lit > solid)
+        }
+    }
+
+    @Test
+    fun `a typewriter skin's letters in a letter style keep the thin shadow, or glow in the spectrum`() {
+        for (id in listOf("tw_mint_chrome", "tw_vintage", "tw_black_chrome")) {
+            val skin = Skins.byId(id)!!
+            val rim = skin.effects.legendGlow!!
+            val block = plain.withSkin(skin).copy(letterStyle = LetterStyle.BLOCK)
+            val off = letterLabel(block)
+            assertEquals("$id: the rim's outline as a shadow", rim.color, off.shadowColor)
+            assertEquals("$id: a thin one", rim.radiusDp * density, off.shadowRadius, 0.01f)
+            val on = letterLabel(block.copy(glowLegends = true))
+            assertEquals("$id: the glow the plain letters have", letterLabel(plain.withSkin(skin).copy(glowLegends = true)).shadowColor, on.shadowColor)
+        }
+    }
+
+    @Test
+    fun `a skin's shade and marks follow the label on a mechanical top as on the flat key`() {
+        // The key's view reports its label where it is drawn (#598): on a mechanical key, on the smaller top. The
+        // skin's face is laid out as the flat key's and scaled onto that top (#623), so the same label, scaled as the
+        // face is, must give the same picture. Compared with how much the label changes the picture at all.
+        fun check(what: String, skin: Skin, role: KeyRole, w: Int, label: (KeycapDrawable, Float, Float) -> Unit) {
+            val h = KEY_H
+            val style = plain.withSkin(skin)
+            val palette = skin.theme.paletteFor(role, skin.theme.letter)
+            fun cap(mechanical: Boolean) = style.copy(mechanical = mechanical).keycap(palette, density, role, SEED)
+            val flatFace = RectF().also { cap(false).holdPressed(0f, w, h, it) }
+            val top = RectF().also { cap(true).holdPressed(0f, w, h, it) }
+            val x = top.width() / flatFace.width()
+            val y = top.height() / flatFace.height()
+            val card = CARDS.first().second
+            fun flat(set: Boolean) = drawFace(cap(false).also { if (set) label(it, 1f, 1f) }, w, h, flatFace, card, onto = top)
+            fun mech(set: Boolean) = drawFace(cap(true).also { if (set) label(it, x, y) }, w, h, top, card)
+            val effect = difference(flat(true), flat(false), top)
+            val asIs = difference(flat(false), mech(false), top)
+            val off = difference(flat(true), mech(true), top)
+            assertTrue("$what: the label changes the picture", effect > 0)
+            assertTrue("$what: $off off (without a label $asIs), the label's own change $effect", off < asIs + effect * FOLLOW_SHARE)
+        }
+        // A large key's letter, lower and larger than the shade as sized; the space bar's longer name between its marks.
+        for (id in listOf("bubble_soap", "sweet_candy")) {
+            check("$id's shade", Skins.byId(id)!!, KeyRole.LETTER, KEY_W) { cap, x, y -> cap.setLegendInk(-30f * x, -10f * y, 36f * x, 46f * y) }
+        }
+        // A letter's tail down onto the rim (the arc is drawn only once the ink reaches the rim's inner edge, #598):
+        // the rim's color under it, the dial's hour mark left out.
+        for (id in listOf("pearl_rose", "watch_dial")) {
+            check("$id's edge under a tail", Skins.byId(id)!!, KeyRole.LETTER, KEY_W) { cap, x, y -> cap.setLegendInk(-20f * x, -20f * y, 24f * x, 58f * y) }
+        }
+        check("space_mission's stars", Skins.byId("space_mission")!!, KeyRole.SPACE, KEY_W * 5) { cap, x, _ -> cap.legendHalfWidth = 120f * x }
+    }
+
+    /** The sum of the channel differences between [a] and [b] inside [face], drawn at [MARGIN] ([drawFace]), off its very edge. */
+    private fun difference(a: Bitmap, b: Bitmap, face: RectF): Long {
+        val edge = (face.height() * INNER / 2).toInt()
+        var sum = 0L
+        for (y in MARGIN + edge until MARGIN + face.height().toInt() - edge) for (x in MARGIN + edge until MARGIN + face.width().toInt() - edge) {
+            sum += channelDiff(a.getPixel(x, y), b.getPixel(x, y))
+        }
+        return sum
+    }
+
+    @Test
     fun `a gem's plate lies under the corner symbol, on a flat key and a mechanical one`() {
         val bad = mutableListOf<String>()
         val gems = Skins.ALL.filter { s -> s.effects.caps.any { it is GemCut } }
@@ -177,6 +267,26 @@ class SkinOwnKeysTest {
             }
         }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    /** [label] alone, on a colour no skin's letters have. */
+    private fun labelBitmap(label: TextView): Bitmap =
+        Bitmap.createBitmap(label.width, label.height, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.drawColor(BACKDROP)
+            label.draw(canvas)
+        }
+
+    /** The label of the Q key of the English letters drawn in [style]. */
+    private fun letterLabel(style: KeyboardStyle): TextView {
+        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
+        val keyboard = DynamicKeyboardView(activity) { }
+        keyboard.style = style
+        keyboard.buildInto(container, KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId))
+        keyboard.pauseLights()
+        idle()
+        return descendants(container).filterIsInstance<TextView>().first { it.text.toString().equals("q", ignoreCase = true) }
     }
 
     /** The accent Shift and Delete keys of the English letters drawn in [style]. */
@@ -456,10 +566,14 @@ class SkinOwnKeysTest {
     }
 
     private companion object {
+        /** How much of the label's own change a mechanical top may be off by: the scaling's soft edges. */
+        const val FOLLOW_SHARE = 0.05f
         /** A channel this far from the plate's colour is the stone's facets or its lines, not the plate. */
         const val PLATE_DIFF = 24
         /** The share of a corner symbol's pixels that may lie off its plate: on the plate's own thin edge. */
         const val PLATE_MISS = 0.05f
+        val BACKDROP = Color.rgb(0xFF, 0x00, 0xFF)
+        const val MIN_OUTLINE_PX = 100
         /** A letter key on a phone, in px at xxhdpi. */
         const val KEY_W = 108
         const val KEY_H = 150
