@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.debug
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -109,4 +110,35 @@ class DebugLogMaskTest {
         DebugLog.event("word", "typed" to "qrnt", "committed" to "qrnt", "why" to null)
         val kept = DebugLog.recentEvents().takeLast(5)
         assertFalse(kept.joinToString(), kept.any { "\"k\":\"q\"" in it || "qrnt" in it })
-    }}
+    }
+
+    @Test
+    fun `only an event that holds typed text is flagged and asks the probe`() {
+        debugOn()
+        var asked = 0
+        DebugLog.addressProbe = { asked++; true }
+        DebugLog.event("thermal", "stop" to "none", "ms" to 5, "ok" to true)
+        DebugLog.event("recheck_count", "n" to 3, "lang" to "en")
+        assertEquals("events of numbers, flags and the app's own names do not ask", 0, asked)
+        DebugLog.event("word", "typed" to "qrnt", "n" to 1)
+        DebugLog.event("suggest", "shown" to listOf("a", "b"))
+        DebugLog.event("learn_fix", "typed" to "", "final" to "")
+        assertEquals("the word and the strip hold text, an empty text none", 2, asked)
+        val last = DebugLog.recentEvents().map { JSONObject(it) }
+        assertFalse(last.first { it.optString("e") == "thermal" }.has(LogMask.AD_FIELD))
+        assertTrue(DebugLog.holdsText(listOf("word" to "x")))
+        assertTrue(DebugLog.holdsText(listOf("m" to mapOf("k" to listOf("v")))))
+        assertFalse(DebugLog.holdsText(listOf("lang" to "en", "n" to 2)))
+    }
+
+    @Test
+    fun `an event made from a word of an address carries its own flag at any level`() {
+        debugOn()
+        DebugLog.addressProbe = { false }
+        DebugLog.event("learn_word", *LogMask.flagged(listOf("word" to "zorbex", "count" to 3.0), address = true).toTypedArray())
+        DebugLog.event("learn_word", "word" to "plainword", "count" to 3.0)
+        val kept = DebugLog.recentEvents().takeLast(2).map { JSONObject(it) }
+        assertEquals("******", kept[0].getString("word"))
+        assertEquals("plainword", kept[1].getString("word"))
+    }
+}

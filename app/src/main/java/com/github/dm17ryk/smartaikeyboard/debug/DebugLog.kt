@@ -139,9 +139,10 @@ object DebugLog {
     }
 
     /**
-     * Whether the token around the cursor is an address ([LogMask.inAddressToken]), read from the keyboard's own copy of
-     * the field, never from the editor: set by the keyboard. It is asked for every event of typed text, on the thread that
-     * logs it, and only in Debug mode. Null (or an answer that is not known) means no flag: the key state of [LogMask] decides.
+     * Whether the text of an event is part of an address ([AddressToken.around]), read from the keyboard's own copy of the
+     * field, never from the editor: set by the keyboard. It is asked for every event that holds typed text, on the thread that
+     * logs it, and only in Debug mode. While the keyboard's copy of the field is not known the answer is yes if the field held
+     * an address before and no if it never did; the key state of [LogMask] is the second line.
      */
     @Volatile var addressProbe: (() -> Boolean)? = null
     /**
@@ -318,19 +319,35 @@ object DebugLog {
         val starred = !words.isEmpty && fields.any { (k, v) -> k in WORD_FIELDS && tells(v, words) }
         put("t", System.currentTimeMillis())
         put("e", type)
-        if (flagsAddress(type)) put(LogMask.AD_FIELD, true)
+        if (flagsAddress(type, fields)) put(LogMask.AD_FIELD, true)
         fields.forEach { (k, v) -> put(k, if (starred && k in WORD_FIELDS) stars(v, words, candidates = k == CANDIDATES) else toJson(v, words)) }
     }.toString()
 
-    /** Whether the event [type] is flagged when the token around the cursor is an address: the Debug mode's full level only, and not the start of a file. */
-    private fun flagsAddress(type: String): Boolean {
+    /**
+     * Whether the event [type] is flagged when the text it holds is part of an address: the Debug mode's full level only, not
+     * the start of a file, and only an event that holds text typed or read in the field ([holdsText]): one of counts, flags and the
+     * app's own names carries no flag, and costs no look at the field.
+     */
+    private fun flagsAddress(type: String, fields: List<Pair<String, Any?>>): Boolean {
         val probe = addressProbe ?: return false
-        if (!debugMode || level != LogLevel.FULL || type == "log_start") return false
+        if (!debugMode || level != LogLevel.FULL || type == "log_start" || !holdsText(fields)) return false
         return try {
             probe()
         } catch (e: RuntimeException) {
             false
         }
+    }
+
+    /** Whether a field of [fields] other than the app's own names ([LogMask.APP_FIELDS]) holds a text, in a list or a map too. */
+    internal fun holdsText(fields: List<Pair<String, Any?>>): Boolean = fields.any { (k, v) -> k !in LogMask.APP_FIELDS && hasText(v) }
+
+    private fun hasText(v: Any?): Boolean = when (v) {
+        null -> false
+        is CharSequence -> v.isNotEmpty()
+        is Map<*, *> -> v.entries.any { hasText(it.key) || hasText(it.value) }
+        is Iterable<*> -> v.any { hasText(it) }
+        is Array<*> -> v.any { hasText(it) }
+        else -> false
     }
 
     /** The fields of an event that hold the word before the typed one or a word next to it: the last part of an address may be there. */

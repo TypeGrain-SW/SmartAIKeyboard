@@ -197,6 +197,36 @@ class LlmKeyboardService : InputMethodService() {
     private var applyingHistory = false
     /** The field as the keyboard's own edits since the last read leave it (#367); see [ExpectedField]. */
     private val expected = ExpectedField()
+    /**
+     * An address token was typed, pasted or read in this field (#662): while the keyboard's copy of the field is not known (after
+     * Backspace, a cursor key, a paste) the log hides what is typed, as it may be inside that address ([addressNow]). Main thread only.
+     */
+    private var addressInField = false
+    private var scannedText: String? = null
+    private var scannedHasAddress = false
+    /** [text] was put into the field by the keyboard (a paste): when it holds an address, the field held one ([addressInField]). */
+    private fun noteAddressText(text: CharSequence) {
+        if (AddressToken.hasAddress(text)) addressInField = true
+    }
+    /**
+     * Whether the text an event holds is part of an address: from the copy of the field as the keyboard's own edits leave it. Where
+     * that is not known, yes when the field held an address before, no when it never did, so a field without one loses nothing.
+     */
+    private fun addressNow(): Boolean {
+        val state = expected.state ?: return addressInField
+        if (AddressToken.around(state.text, state.selStart, state.selEnd)) {
+            addressInField = true
+            return true
+        }
+        if (!addressInField) {
+            if (state.text !== scannedText) {
+                scannedText = state.text
+                scannedHasAddress = AddressToken.hasAddress(state.text)
+            }
+            if (scannedHasAddress) addressInField = true
+        }
+        return false
+    }
     /** A selection report is being handled: its edits (the word being typed kept as it is) are not a key's. */
     private var handlingReport = false
     /**
@@ -459,10 +489,7 @@ class LlmKeyboardService : InputMethodService() {
         DebugLog.commonWords = DumpScrubber.CommonWords { lang, word -> correctors.get(lang)?.isCommon(word) == true }
         // Whether the token at the cursor is an address, for the flag of every event of typed text (#662): from the keyboard's own copy of
         // the field, no read of the editor. It is main thread state; an event logged elsewhere gets no flag.
-        DebugLog.addressProbe = {
-            Looper.myLooper() === Looper.getMainLooper() &&
-                expected.state?.let { AddressToken.around(it.text, it.selStart, it.selEnd) } == true
-        }
+        DebugLog.addressProbe = { Looper.myLooper() === Looper.getMainLooper() && addressNow() }
         learner.trace = { event, fields -> keyTiming.measure(KeyTiming.Phase.LOG) { logEvent(event, fields) } }
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
@@ -1023,6 +1050,7 @@ class LlmKeyboardService : InputMethodService() {
     private fun pasteToolbarText(text: CharSequence, fromChip: Boolean = false) {
         val ic = connection ?: return
         session.reset()
+        noteAddressText(text)
         if (ic.commitText(text, 1) && fromChip) countClipPaste()
         lastSpaceAt = 0L
         updateAutoCaps()
@@ -1495,6 +1523,9 @@ class LlmKeyboardService : InputMethodService() {
         historyUnsure = false
         composingNotOurs = false
         expected.fieldStarted()
+        addressInField = false
+        scannedText = null
+        scannedHasAddress = false
         // The field as it starts is what Undo goes back to: read before the first key's edit at the latest.
         readOwed = historyAllowed
         if (historyAllowed) scheduleSnapshot()
@@ -2230,6 +2261,8 @@ class LlmKeyboardService : InputMethodService() {
      * word-free fields ([WordFree]) that stay when the log drops the words (#336).
      */
     private fun logEvent(event: String, fields: List<Pair<String, Any?>>) {
+        // A word of an address was finished: the field holds one, whatever the keyboard's copy of it says now (#662, [addressNow]).
+        if (event == "word" && fields.any { it.first == "why" && it.second == "address" }) addressInField = true
         // Worked out only when something is recorded; the name still counts as a use (DebugLog.event).
         val extra = if (DebugLog.enabled && !DebugLog.paused) WordFree.extra(event, fields.toMap(), logLayout) else emptyList()
         DebugLog.event(event, *(fields + extra).toTypedArray(), "lang" to currentLangCode())
@@ -2242,6 +2275,8 @@ class LlmKeyboardService : InputMethodService() {
         if (translateTyping && typeIntoTranslate(ev)) return
         if (styleSearching && typeIntoStyleSearch(ev)) return
         val ic = connection ?: return
+        // An at sign typed where the keyboard's copy of the field is not known: an address may begin here (#662, [addressNow]).
+        if (ev.text?.let { it == "@" || it == "＠" || it == "﹫" } == true && expected.state == null) addressInField = true
         keyTiming.measure(KeyTiming.Phase.LOG) {
             // A letter key's row (#336): where it sits, for the log without letters.
             val row = if (DebugLog.enabled && mode == Mode.ALPHA) ev.text?.let { logLayout?.row(it) } else null
@@ -3638,6 +3673,7 @@ class LlmKeyboardService : InputMethodService() {
         val ic = connection ?: return
         ic.finishComposingText()
         session.reset()
+        noteAddressText(item.text)
         if (ic.commitText(item.text, 1) && clipProgress?.matches(item) == true) countClipPaste()
         lastSpaceAt = 0L
         DebugLog.event("clip_history_paste", "chars" to item.text.length, "pinned" to item.pinned)

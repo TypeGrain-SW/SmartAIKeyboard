@@ -9,13 +9,26 @@ import org.junit.Test
 class AddressTokenTest {
 
     @Test
-    fun `a token is an address when an at sign has something before it`() {
-        listOf("a@b", "anna@", "anna@example.com", "an_na@x。y", "anna＠x", "anna﹫x", "\"a b\"@x", "x@@").forEach {
+    fun `a token is an address when an at sign has a letter, digit, mark or star somewhere before it`() {
+        listOf(
+            "a@b", "anna@", "anna@example.com", "an_na@x。y", "anna＠x", "anna﹫x", "\"a b\"@x", "x@@", "(anna@x.com)", "\"anna\"@x.com",
+            "5@x", "अना@x", "á@x", "***@x.com", "*a@x", "-_-a@x", "@bob@x.com", "e.g.anna@x",
+        ).forEach {
             assertTrue(it, AddressToken.isAddress(it))
         }
-        listOf("", "@", "@@", "@bob", "＠bob", "bob", "a.b.c", "5pm").forEach {
-            assertFalse(it, AddressToken.isAddress(it))
-        }
+    }
+
+    @Test
+    fun `a mention, a domain first and a lone at sign are no address`() {
+        listOf("", "@", "@@", "@bob", "＠bob", "bob", "a.b.c", "5pm", "(@bob)", "\"@bob\"", "**@bob**", "*@bob*", "_@x", "-@x", "(@bob", "'@bob'", "[@bob]", "…@bob")
+            .forEach { assertFalse(it, AddressToken.isAddress(it)) }
+    }
+
+    @Test
+    fun `stars before the at sign are a local part that Never suggest hid, unless they wrap a mention`() {
+        assertTrue(AddressToken.isAddress("***@x.com"))
+        assertTrue(AddressToken.isAddress("**@bob"))
+        assertFalse(AddressToken.isAddress("**@bob**"))
     }
 
     @Test
@@ -45,11 +58,31 @@ class AddressTokenTest {
     }
 
     @Test
-    fun `a token too long to read to its ends is taken for an address, in doubt`() {
-        val long = "x".repeat(AddressToken.MAX_SCAN * 4)
-        assertTrue(AddressToken.around(long, long.length / 2, long.length / 2))
-        assertFalse("a token read to both its ends with no at sign is none", AddressToken.around("x".repeat(AddressToken.MAX_SCAN * 2), AddressToken.MAX_SCAN, AddressToken.MAX_SCAN))
+    fun `a token of over 300 characters is no address by its length alone`() {
+        val long = "字".repeat(AddressToken.MAX_SCAN * 4)
+        assertFalse("Chinese text with no spaces", AddressToken.around(long, long.length / 2, long.length / 2))
+        assertFalse(AddressToken.around("x".repeat(AddressToken.MAX_SCAN * 2), AddressToken.MAX_SCAN, AddressToken.MAX_SCAN))
         assertFalse(AddressToken.around("x".repeat(AddressToken.MAX_SCAN - 5), 100, 100))
+        val link = "https://example.org/" + "path/".repeat(80)
+        assertFalse("a long link", AddressToken.around(link, link.length / 2, link.length / 2))
+    }
+
+    @Test
+    fun `in a long token the part that was read is looked at for an at sign`() {
+        val head = "w".repeat(AddressToken.MAX_SCAN * 2)
+        val text = head + "anna@zorbex.qrnt"
+        assertTrue("the cursor behind the at sign of a long run", AddressToken.around(text, text.length, text.length))
+        assertTrue(AddressToken.around(text, head.length + 3, head.length + 3))
+        // The at sign is out of the part read on either side: not seen.
+        assertFalse(AddressToken.around(text, 10, 10))
+    }
+
+    @Test
+    fun `any token of a text can be an address`() {
+        assertTrue(AddressToken.hasAddress("mail anna@zorbex.qrnt hello"))
+        assertTrue(AddressToken.hasAddress("anna@"))
+        assertFalse(AddressToken.hasAddress("hi @bob, (@sam) and **@kim**"))
+        assertFalse(AddressToken.hasAddress(""))
     }
 
     @Test

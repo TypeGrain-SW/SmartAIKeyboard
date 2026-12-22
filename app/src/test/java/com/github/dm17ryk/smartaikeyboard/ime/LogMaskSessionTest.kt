@@ -49,6 +49,7 @@ class LogMaskSessionTest {
     private lateinit var keyboard: KeyboardHarness
     private lateinit var service: LlmKeyboardService
     private lateinit var field: EditText
+    private lateinit var info: EditorInfo
     private var reportedStart = 0
     private var reportedEnd = 0
 
@@ -196,7 +197,7 @@ class LogMaskSessionTest {
      * digit and for any part of the domain of [way] ([Way.secrets]): in every text and every key of every event.
      * The words after the address stay readable; the keys of the domain are in the log as stars, so the log really holds them.
      */
-    private fun checkTyped(way: Way, typing: () -> Unit) {
+    private fun checkTyped(way: Way, expect: List<String> = emptyList(), letters: String = "", typing: () -> Unit) {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
         start { prefs -> if (way.correctionOff) prefs.autocorrect = AutocorrectStrength.OFF }
         if (way.blocked != null) DebugLog.hidden = BlockedWords.of(listOf(way.blocked))
@@ -217,9 +218,15 @@ class LogMaskSessionTest {
                     assertFalse("the domain is left in $text of the $where line $line", way.secrets.any { it in text.lowercase() })
                 }
                 assertFalse("a part of the domain is left in the $where line $line", way.secrets.any { it in line.lowercase() })
+                // The letters typed into the token: no key of them is readable, one by one.
+                if (json.optString("e") == "key" || json.optString("e") == "slow_key") {
+                    assertFalse("a key typed into the token is readable in the $where line $line", json.optString("k").let { it.length == 1 && it in letters })
+                }
             }
+            for (event in expect) assertTrue("no $event event in the $where lines: ${lines.map { JSONObject(it).optString("e") }.distinct()}", lines.any { "\"e\":\"$event\"" in it })
             val hiddenKeys = lines.count { "\"e\":\"key\"" in it && "\"k\":\"*\"" in it }
-            assertTrue("the $where lines hold the starred keys of the domain: $hiddenKeys", hiddenKeys >= way.secrets.sumOf { it.length } / 2)
+            val wanted = if (letters.isEmpty()) way.secrets.sumOf { it.length } / 2 else letters.length
+            assertTrue("the $where lines hold the starred keys of the domain: $hiddenKeys", hiddenKeys >= wanted)
         }
         assertTrue("the ordinary words stay readable", written.any { "hello" in it })
     }
@@ -292,6 +299,88 @@ class LogMaskSessionTest {
         typeKeys("mail anna@zorbex.qrnt hello ", Way())
         moveCursor(field.text.indexOf('@') + 1) // behind the @, as a tap does
         typeKeys("xzvk", Way())
+    }
+
+    // ------------------------------------------------------------------ round 8: the learner's events, a field copy that is not known
+
+    private val token = Way(secrets = listOf("zorbex", "qrnt", "jwkv"))
+
+    /** The message is sent: the field ends, and the next one starts empty. */
+    private fun nextMessage() {
+        service.onFinishInputView(true)
+        pause()
+        field.setText("")
+        field.setSelection(0)
+        reportedStart = 0
+        reportedEnd = 0
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        pause()
+    }
+
+    @Test
+    fun `the same address in three messages leaves no part of it in the learner's events`() =
+        checkTyped(token, expect = listOf("learn_word")) {
+            repeat(2) {
+                typeKeys("mail anna@zorbex.qrnt hello ", token)
+                nextMessage()
+            }
+            typeKeys("mail anna@zorbex.qrnt hello ", token)
+        }
+
+    @Test
+    fun `an address corrected after it was typed leaves no part of it in the learner's events`() =
+        checkTyped(token, expect = listOf("learn_fix")) {
+            typeKeys("mail anna@zorbex.qrnt hello ", token)
+            moveCursor(field.text.indexOf("qrnt") + 4)
+            press(SpecialKey.DELETE)
+            typeKeys("x", token)
+        }
+
+    @Test
+    fun `several Backspaces back into an address, then typing into it, are hidden`() = checkTyped(token, letters = "jwkv") {
+        typeKeys("mail anna@zorbex.qrnt hello ", token)
+        repeat(8) { press(SpecialKey.DELETE) } // " hello " and the last letter
+        typeKeys("jwkv ok ", token)
+    }
+
+    @Test
+    fun `cursor keys back into an address, then typing into it, are hidden`() = checkTyped(token, letters = "jwkv") {
+        typeKeys("mail anna@zorbex.qrnt hello ", token)
+        repeat(7) { press(SpecialKey.CURSOR_LEFT) } // right behind "qrnt"
+        typeKeys("jwkv ok ", token)
+    }
+
+    @Test
+    fun `a pasted address, then typing into it, is hidden`() = checkTyped(token, letters = "jwkv") {
+        typeKeys("mail ", token)
+        call("pasteToolbarText", "anna@zorbex.qrnt", false)
+        report()
+        pause()
+        typeKeys("jwkv hello ", token)
+    }
+
+    @Test
+    fun `a field that never held an address loses nothing to Backspaces, cursor keys or a paste`() {
+        val lines = session {
+            typeKeys("hello world", token)
+            repeat(3) { press(SpecialKey.DELETE) }
+            repeat(2) { press(SpecialKey.CURSOR_LEFT) }
+            call("pasteToolbarText", "plain text", false)
+            report()
+            pause()
+            typeKeys("jwkv ", token)
+        }
+        val keys = lines.map { JSONObject(it) }.filter { it.getString("e") == "key" }.mapNotNull { it.optString("k") }
+        assertTrue("the keys stay readable: $keys", keys.containsAll(listOf("j", "w", "k", "v")))
+    }
+
+    @Test
+    fun `a mention in brackets, quotes or stars stays readable in its keys`() {
+        val lines = session { typeKeys("hi (@bobby) \"@carol\" ok ", token) }
+        val keys = lines.map { JSONObject(it) }.filter { it.getString("e") == "key" }.mapNotNull { it.optString("k") }
+        // (Stars before the at sign are taken for a hidden local part while it is typed: `**@dave` is hidden until the closing stars.)
+        assertTrue("the keys of the mentions: $keys", keys.containsAll(listOf("b", "y", "c", "r")))
     }
 
     @Test
@@ -374,7 +463,7 @@ class LogMaskSessionTest {
             it.setText("")
             it.setSelection(0)
         }
-        val info = EditorInfo().apply {
+        info = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT
             packageName = "org.example.chat"
             fieldId = 0x7f0a0042

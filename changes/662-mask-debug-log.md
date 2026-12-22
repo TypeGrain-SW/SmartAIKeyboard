@@ -10,4 +10,5 @@ Test:
 
 Watch for:
 - A digit left in a typed text, or typing after an address still hidden, also after a Space and a Backspace, or with the cursor put into an address.
-- A chat with @name mentions turning to stars: only a token with something before its @ is an address.
+- A chat with @name mentions, also "(@name)" and quoted ones, turning to stars: only a token with a letter, a digit, a mark or a star before its @ is an address; a word that begins with @ stays readable.
+- Letters typed into an address after Backspaces, cursor keys or a paste staying readable in the key events.

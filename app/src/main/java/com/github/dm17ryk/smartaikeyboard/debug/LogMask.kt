@@ -13,11 +13,12 @@ import org.json.JSONObject
  * field for an address or a PIN, so the field's privacy does not catch it.
  *
  * What counts as an address is one rule, whatever the characters ([AddressToken.isAddress]): a token, the text between
- * two white spaces, that holds an `@` (also `＠` and `﹫`) with something before it. The whole token becomes stars,
- * the dots (`.` `。` `．` `｡`), `_`, quotes, combining marks and a zero-width non-joiner in it included, and so does
- * a token whose right side is still empty (the domain is being typed). A token that starts with the `@` (a mention
- * like `@name`, also a domain typed before its local part) and a lone `@` are not addresses and stay readable, and
- * so does all text outside the token. The same rule is used for texts, for words and for the key state.
+ * two white spaces, that holds an `@` (also `＠` and `﹫`) with a letter, a digit, a combining mark or a star somewhere
+ * before it. The whole token becomes stars, the dots (`.` `。` `．` `｡`), `_`, quotes, combining marks and a zero-width
+ * non-joiner in it included, and so does a token whose right side is still empty (the domain is being typed). A token
+ * with none of those before its `@` (a mention like `@name`, `(@name)`, `"@name"`, `**@name**`, also a domain typed before
+ * its local part) and a lone `@` are not addresses: a word that begins with an `@` stays readable, and so does all text
+ * outside the token. The same rule is used for texts, for words and for the key state.
  *
  * Keys are logged one at a time, before the text they type exists, so they are hidden from two sources. The first is
  * the field: the keyboard marks every event of typed text (`ad`, see [AD_FIELD]) made while the token around the
@@ -48,17 +49,24 @@ class LogMask {
     private var contextDue = false
 
     /**
-     * The last key was white space, or the field was just started: an `@` now starts a token, so it is a mention (`@name`),
-     * which stays readable. False for a log that is read from the middle, where nothing is known of what came before.
+     * A key of the token being typed was a letter, a digit or a mark: an `@` now has a local part before it, and starts an address.
+     * Without one (the last key was white space, the field was just started, or only `(` or a quote came before) the `@` is a mention
+     * (`@name`, `(@name)`), which stays readable. True for a log that is read from the middle, where nothing is known of what came before.
      */
-    private var atTokenStart = false
+    private var tokenHasLocal = true
+
+    /** The last key was white space: a Delete right after it goes back into the token that white space ended, and [spacedLocal] says whether it had a local part. */
+    private var afterSpace = false
+    private var spacedLocal = false
 
     /** A new field starts, or the log was paused or resumed: no address goes on from the last one. */
     fun reset() {
         inAddress = false
         afterAddress = false
         contextDue = false
-        atTokenStart = true
+        tokenHasLocal = false
+        afterSpace = false
+        spacedLocal = false
     }
 
     /**
@@ -90,9 +98,9 @@ class LogMask {
         val k = keyOf(line)?.takeIf { it.isNotEmpty() } ?: return line
         if (k in AT_SIGNS) {
             if (tracksState) {
-                if (!atTokenStart) inAddress = true // an @ that starts a token is a mention, not an address
-                atTokenStart = false
+                if (tokenHasLocal) inAddress = true // an @ with no local part before it is a mention, not an address
                 afterAddress = false
+                afterSpace = false
             }
             return line
         }
@@ -106,7 +114,8 @@ class LogMask {
         if (tracksState) {
             // A key of a token that is no address begins a new one; one of an address goes on with it.
             afterAddress = false
-            atTokenStart = false
+            afterSpace = false
+            if (isLocalKey(k, line)) tokenHasLocal = true
             if (inToken) inAddress = true
         }
         if (!inToken && !hasNumeral(k)) return line // an ordinary letter or mark outside an address stays
@@ -120,6 +129,18 @@ class LogMask {
         json.put(KEY, HIDDEN_KEY)
         json.put(DumpScrubber.KEY_CLASS_FIELD, keyClass(key))
         return json.toString()
+    }
+
+    /** A key that can be a part of a local part: a letter, digit or mark, also one that Never suggest hid (its class says so). */
+    private fun isLocalKey(k: String, line: String): Boolean {
+        if (k == HIDDEN_KEY) return line.contains("\"kc\":\"letter\"") || line.contains("\"kc\":\"digit\"")
+        var i = 0
+        while (i < k.length) {
+            val cp = k.codePointAt(i)
+            if (AddressToken.isLocalPartChar(cp) && cp != MASK.code) return true
+            i += Character.charCount(cp)
+        }
+        return false
     }
 
     private fun hasNumeral(k: String): Boolean {
@@ -136,7 +157,9 @@ class LogMask {
     private fun noteSpecial(k: String) {
         when {
             k == "SPACE" || k == "ENTER" -> {
-                atTokenStart = true
+                spacedLocal = tokenHasLocal
+                afterSpace = true
+                tokenHasLocal = false
                 if (inAddress) {
                     afterAddress = true
                     contextDue = true
@@ -144,7 +167,8 @@ class LogMask {
                 inAddress = false
             }
             k.startsWith("DELETE") -> {
-                atTokenStart = false
+                if (afterSpace) tokenHasLocal = spacedLocal
+                afterSpace = false
                 if (afterAddress) {
                     inAddress = true
                     afterAddress = false
@@ -253,6 +277,10 @@ class LogMask {
         /** The field on an event of typed text made while the token around the cursor is an address ([AddressToken.around]). */
         const val AD_FIELD = "ad"
         private const val AD_FLAG = "\"ad\":true"
+
+        /** [fields] with the address flag when [address]: for an event made from a word that was a part of an address, whatever the field is at then. */
+        fun flagged(fields: List<Pair<String, Any?>>, address: Boolean): List<Pair<String, Any?>> =
+            if (address) fields + (AD_FIELD to true) else fields
         private const val KEY = "k"
         private const val HIDDEN_KEY = "*"
         private const val MASK = '*'

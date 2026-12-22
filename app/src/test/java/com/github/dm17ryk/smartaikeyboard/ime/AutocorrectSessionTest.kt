@@ -860,6 +860,10 @@ class AutocorrectSessionTest {
         }
         // A mention is no address: the word before stays context.
         assertEquals("bob", AutocorrectSession.previousWordOf("hi @bob ", atFieldStart = true))
+        // A sentence that ends right after an address still ends: the address check is behind the sentence-end rules.
+        val start = com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START
+        assertEquals(start, AutocorrectSession.previousWordOf("mail me@x.com. ", atFieldStart = true))
+        assertEquals(start, AutocorrectSession.previousWordOf("mail me@x.com! ", atFieldStart = true))
     }
 
     @Test

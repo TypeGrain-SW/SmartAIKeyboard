@@ -550,4 +550,62 @@ class LogMaskTest {
         assertEquals("letter", key.getString("kc"))
         assertEquals("the address goes on", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
     }
+
+    // ------------------------------------------------------------------ round 8: mentions with marks around, learner events
+
+    @Test
+    fun `a mention with a bracket, a quote or stars around it stays readable, as text and as keys`() {
+        assertEquals("see \"@bob\" ok", LogMask.maskText("see \"@bob\" ok"))
+        listOf("(@bob)", "**@bob**", "'@bob'", "[@bob]").forEach {
+            assertEquals("see $it ok", LogMask.maskText("see $it ok"))
+            val mask = LogMask().also { m -> m.reset() } // a field that was just started
+            val keys = it.map { c -> JSONObject(mask.maskLine(keyLine(c.toString()))).getString("k") }
+            assertEquals("the keys of $it", it.map { c -> c.toString() }, keys)
+        }
+        assertEquals("see ${stars(8)} ok", LogMask.maskText("see ***@x.co ok"))
+    }
+
+    @Test
+    fun `a letter, a digit or a hidden letter key before the at sign starts an address, a Space and a Delete go back to it`() {
+        listOf("a", "5", "а").forEach { local ->
+            val mask = LogMask()
+            mask.maskLine(keyLine("("))
+            mask.maskLine(keyLine(local))
+            mask.maskLine(keyLine("@"))
+            assertEquals("after $local@", "*", JSONObject(mask.maskLine(keyLine("x"))).getString("k"))
+        }
+        val hiddenLetter = LogMask()
+        hiddenLetter.maskLine("""{"t":1,"e":"key","k":"*","kc":"letter","mode":"ALPHA"}""")
+        hiddenLetter.maskLine(keyLine("@"))
+        assertEquals("*", JSONObject(hiddenLetter.maskLine(keyLine("x"))).getString("k"))
+        // "bob", Space, Delete, "@": the Delete went back into the token, so its local part is there again.
+        val back = LogMask()
+        "bob".forEach { back.maskLine(keyLine(it.toString())) }
+        back.maskLine(keyLine("SPACE"))
+        back.maskLine(keyLine("DELETE"))
+        back.maskLine(keyLine("@"))
+        assertEquals("*", JSONObject(back.maskLine(keyLine("x"))).getString("k"))
+        // "bob", Space, "@": a new token, a mention.
+        val mention = LogMask()
+        "bob".forEach { mention.maskLine(keyLine(it.toString())) }
+        mention.maskLine(keyLine("SPACE"))
+        mention.maskLine(keyLine("@"))
+        assertEquals("x", JSONObject(mention.maskLine(keyLine("x"))).getString("k"))
+    }
+
+    @Test
+    fun `learner events about a word of an address carry the flag, and their words are stars`() {
+        val mask = LogMask()
+        val word = JSONObject(mask.maskLine("""{"t":1,"e":"learn_word","ad":true,"word":"zorbex","count":3.0}"""))
+        assertEquals(stars(6), word.getString("word"))
+        val fix = JSONObject(mask.maskLine("""{"t":1,"e":"learn_fix","ad":true,"typed":"qrnt","committed":"qrnt","final":"qrnx","corrected":false}"""))
+        assertEquals(stars(4), fix.getString("typed"))
+        assertEquals(stars(4), fix.getString("final"))
+        val revert = JSONObject(mask.maskLine("""{"t":1,"e":"learn_revert","ad":true,"typed":"qrnt","corrected":"qrn","added":false}"""))
+        assertEquals(stars(4), revert.getString("typed"))
+        val undo = JSONObject(mask.maskLine("""{"t":1,"e":"learn_undo","ad":true,"restored":"qrnt","learned":"qrnt","kept":1}"""))
+        assertEquals(stars(4), undo.getString("restored"))
+        val plain = JSONObject(mask.maskLine("""{"t":1,"e":"learn_word","word":"zorbex","count":3.0}"""))
+        assertEquals("the same event with no flag stays", "zorbex", plain.getString("word"))
+    }
 }
