@@ -36,10 +36,10 @@ import java.io.InputStream
 internal class LexiconCopies(
     private val dir: File,
     private val stamp: String,
-    /** Told of each copy made: its file name, its size and how long the copy and its check took. */
-    private val onCopied: (name: String, bytes: Long, ms: Long) -> Unit = { _, _, _ -> },
     /** The bytes the disk under [dir] can still take; tests pass their own. */
     private val usableSpace: (File) -> Long = File::getUsableSpace,
+    /** Told of each copy made: its file name, its size and how long the copy and its check took. */
+    private val onCopied: (name: String, bytes: Long, ms: Long) -> Unit = { _, _, _ -> },
 ) {
 
     /** The copies that could not be made since the keyboard started (file names): not tried again. */

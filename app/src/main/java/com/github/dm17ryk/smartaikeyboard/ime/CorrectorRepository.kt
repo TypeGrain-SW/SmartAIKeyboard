@@ -74,9 +74,9 @@ class CorrectorRepository(
      * app ([installStamp]). Made on the worker only.
      */
     private val lexiconCopies by lazy {
-        LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context)) { name, bytes, ms ->
+        LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context), onCopied = { name, bytes, ms ->
             Log.i(TAG, "copied the compiled word list ${name.substringBefore('.')}: $bytes bytes in $ms ms")
-        }
+        })
     }
     /** Whether [load] cleared the copies' folder of leftovers yet: once per keyboard. */
     private var copiesCleaned = false
