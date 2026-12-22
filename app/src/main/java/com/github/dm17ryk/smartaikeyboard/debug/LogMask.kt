@@ -6,13 +6,14 @@ import org.json.JSONObject
 
 /**
  * What Debug mode's own log leaves out of an event before it is written (#662): e-mail addresses
- * and every digit. An address becomes stars, one per character; a digit (of any script) becomes one
- * star. There are no exceptions for years, dates, times, versions or amounts: a number is whatever
+ * and every digit. An address becomes stars, one per character; a digit (of any script) or another
+ * number sign (circled, superscript, a fraction, a Roman numeral) becomes one star; CJK numerals are
+ * letters and stay. There are no exceptions for years, dates, times, versions or amounts: a number is whatever
  * the user typed, and nothing about typing mistakes needs its digits. Some apps use an ordinary text
  * field for an address or a PIN, so the field's privacy does not catch it.
  *
  * Numbers in the JSON (times, counts, offsets), the event's name and the fields the app itself fills
- * with its own names ([APP_FIELDS]: the app's package, a language code, a model, a file) are not user
+ * with its own names ([APP_FIELDS]: the app's package, a language code, a model) are not user
  * text and stay whole, and so does the `log_start` event, which ties a log to a build and a phone.
  *
  * [maskText] is pure. [maskLine] works on a whole JSON line of [DebugLog] and keeps state about the key
@@ -39,7 +40,10 @@ class LogMask {
         // A key is looked at only while an address is going on, when it is the `@` or a digit: most key presses cost a scan.
         val typesKey = isKey && keyOf(line).let { k -> inAddress || (k != null && (k in AT_SIGNS || isOneDigit(k))) }
         if (isKey && !typesKey) return line // the other fields of a key event are numbers and names
-        if (!typesKey && !mayHold(line)) return line
+        // A word of an address is an event of its own for each part of it ("anna", "site", "com"), none of it
+        // checked; and while the domain after an `@` key is typed, the strip's suggest events show it too.
+        val addressWord = !isKey && (inAddress || line.contains(ADDRESS_WORD))
+        if (!typesKey && !addressWord && !mayHold(line)) return line
         val json = try {
             JSONObject(line)
         } catch (e: org.json.JSONException) {
@@ -55,7 +59,7 @@ class LogMask {
                 out.put(k, v)
                 continue
             }
-            val masked = maskValue(v)
+            val masked = if (addressWord && k in DebugLog.WORD_FIELDS) starAll(v) else maskValue(v)
             if (masked !== v) changed = true
             out.put(k, masked)
         }
@@ -80,7 +84,7 @@ class LogMask {
         }
         val single = k.length == 1 || (k.length == 2 && k[0].isHighSurrogate())
         val letter = single && k.any(Char::isLetter)
-        val digit = single && k.any(Char::isDigit)
+        val digit = single && isNumeral(k.codePointAt(0))
         if (digit || (inAddress && letter)) {
             event.put(KEY, HIDDEN_KEY)
             event.put(DumpScrubber.KEY_CLASS_FIELD, if (letter) "letter" else "digit")
@@ -88,6 +92,13 @@ class LogMask {
         }
         if (inAddress && k != "." && k != "-" && k != "_") inAddress = false
         return false
+    }
+
+    /** Every text in [v] as stars of its length, in lists too: a part of an address, which is never a word of the dictionary. */
+    private fun starAll(v: Any): Any = when (v) {
+        is String -> stars(v)
+        is JSONArray -> JSONArray().also { out -> for (i in 0 until v.length()) out.put(starAll(v.get(i))) }
+        else -> v
     }
 
     private fun maskValue(v: Any): Any = when (v) {
@@ -130,6 +141,7 @@ class LogMask {
         private const val START_EVENT = "\"e\":\"log_start\""
         private const val TEXT_EVENT = "\"e\":\"text\""
         private const val KEY_EVENT = "\"e\":\"key\""
+        private const val ADDRESS_WORD = "\"why\":\"address\""
         private const val KEY_FIELD = "\"k\":\""
         private const val KEY = "k"
         private const val HIDDEN_KEY = "*"
@@ -137,13 +149,15 @@ class LogMask {
 
         /**
          * Fields of an event that the app fills with its own names, never with what the user typed: the
-         * event's name and time, the app's package, a language code, a model, a file, a font, a rule, an
-         * outcome. A digit in them (`com.app2`, `gemma-3`) is part of the name and stays.
+         * event's name and time, the app's package, a language code, a model, a font, a rule, an
+         * outcome. A digit in them (`com.app2`, `gemma-3`) is part of the name and stays. A field that can
+         * hold typed text or a name from the user (a word, the suggestion strip, a pasted link's file) never
+         * belongs here; LogMaskFieldsTest keeps it so and lists where each name is used.
          */
-        private val APP_FIELDS = setOf(
-            EVENT, TIME, "app", "lang", "mode", "file", "model", "sha", "font", "packs", "engine",
+        internal val APP_FIELDS = setOf(
+            EVENT, TIME, "app", "lang", "mode", "model", "sha", "quant", "font", "packs", "engine",
             "rule", "rules", "tool", "error", "why", "what", "action", "outcome", "finish", "thermal", "stop",
-            "problem", "item", "direction", "shown",
+            "problem", "item", "direction",
         )
 
         /** The at sign, its fullwidth form and its small form: all start the domain of an address. */
@@ -164,9 +178,14 @@ class LogMask {
             return if (end in from..from + 8) line.substring(from, end) else null
         }
 
-        private fun isOneDigit(k: String): Boolean = k.isNotEmpty() && k.codePointCount(0, k.length) == 1 && Character.isDigit(k.codePointAt(0))
+        private fun isOneDigit(k: String): Boolean = k.isNotEmpty() && k.codePointCount(0, k.length) == 1 && isNumeral(k.codePointAt(0))
 
-        /** [text] with every address as stars of its length and every digit of any script as one star. */
+        /** A decimal digit (Nd) of any script, or another number sign: circled, superscript, a fraction, a Roman numeral (No, Nl). CJK numerals are letters and stay. */
+        private fun isNumeral(cp: Int): Boolean = Character.getType(cp).let {
+            it == Character.DECIMAL_DIGIT_NUMBER.toInt() || it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt()
+        }
+
+        /** [text] with every address as stars of its length and every digit and number sign ([isNumeral]) as one star. */
         fun maskText(text: String): String {
             if (!mayHold(text)) return text
             val noAddress = if (hasAt(text)) ADDRESS.replace(text) { stars(it.value) } else text
@@ -177,12 +196,12 @@ class LogMask {
 
         /** One star for each code point that is a decimal digit (Unicode Nd, also outside the BMP). */
         private fun digitsToStars(text: String): String {
-            if (text.none { it.isHighSurrogate() || Character.isDigit(it) }) return text
+            if (text.none { it.isHighSurrogate() || isNumeral(it.code) }) return text
             val out = StringBuilder(text.length)
             var i = 0
             while (i < text.length) {
                 val cp = text.codePointAt(i)
-                out.append(if (Character.isDigit(cp)) MASK else String(Character.toChars(cp)))
+                out.append(if (isNumeral(cp)) MASK else String(Character.toChars(cp)))
                 i += Character.charCount(cp)
             }
             return out.toString()
@@ -199,7 +218,7 @@ class LogMask {
             if (text.startsWith("{\"t\":")) from = text.indexOf(',').let { if (it < 0) text.length else it + 1 }
             for (i in from until text.length) {
                 val c = text[i]
-                if (c == '@' || c == '＠' || c == '﹫' || Character.isDigit(c) || c.isHighSurrogate()) return true
+                if (c == '@' || c == '＠' || c == '﹫' || isNumeral(c.code) || c.isHighSurrogate()) return true
             }
             return false
         }

@@ -292,7 +292,7 @@ object DebugLog {
      * picked for it (AutocorrectSession, FinalEditLearner, the suggestion strip): never "context" or
      * "text", the words around it, which [BlockedWords.mask] looks at on their own.
      */
-    private val WORD_FIELDS = setOf(
+    internal val WORD_FIELDS = setOf(
         "typed", "word", "picked", "committed", "candidates", "shown", "auto", "phrase", "unmixed", "restored",
         "learnsIfKept", "learned", "corrected", "final", "merged", "parts", "joined", "split",
     )

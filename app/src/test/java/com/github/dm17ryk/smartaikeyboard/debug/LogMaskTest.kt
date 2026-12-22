@@ -77,6 +77,53 @@ class LogMaskTest {
     }
 
     @Test
+    fun `the suggestion strip of a suggest and a cursor_word event is masked`() {
+        val suggest = JSONObject(LogMask().maskLine("""{"t":1,"e":"suggest","word":"4827","shown":["4827","anna@site.com"],"lang":"en"}"""))
+        assertEquals(stars(4), suggest.getString("word"))
+        assertEquals(stars(4), suggest.getJSONArray("shown").getString(0))
+        assertEquals(stars(13), suggest.getJSONArray("shown").getString(1))
+        val cursor = JSONObject(LogMask().maskLine("""{"t":1,"e":"cursor_word","word":"a1","shown":["a1b"],"at":3}"""))
+        assertEquals(stars(1).let { "a$it" }, cursor.getString("word"))
+        assertEquals("a*b", cursor.getJSONArray("shown").getString(0))
+    }
+
+    @Test
+    fun `each part of an address is a word event of its own and is stars`() {
+        val line = """{"t":1,"e":"word","typed":"site","n":3,"len":4,"committed":"site","candidates":null,"why":"address","lang":"en"}"""
+        val out = JSONObject(LogMask().maskLine(line))
+        assertEquals(stars(4), out.getString("typed"))
+        assertEquals(stars(4), out.getString("committed"))
+        assertEquals("address", out.getString("why"))
+        assertEquals(4, out.getInt("len"))
+        val plain = """{"t":1,"e":"word","typed":"site","n":3,"len":4,"why":null,"lang":"en"}"""
+        assertEquals("site", JSONObject(LogMask().maskLine(plain)).getString("typed"))
+    }
+
+    @Test
+    fun `the strip's words are stars while the domain after an at sign is typed`() {
+        val mask = LogMask()
+        val suggest = """{"t":1,"e":"suggest","word":"site","shown":["sure","site"],"auto":null,"lang":"en"}"""
+        assertEquals("a word before any at sign is as it was", "site", JSONObject(mask.maskLine(suggest)).getString("word"))
+        mask.maskLine(keyLine("@"))
+        val inside = JSONObject(mask.maskLine(suggest))
+        assertEquals(stars(4), inside.getString("word"))
+        assertEquals(stars(4), inside.getJSONArray("shown").getString(0))
+        assertEquals("en", inside.getString("lang"))
+        mask.maskLine(keyLine(" "))
+        assertEquals("the next word is as it was", "site", JSONObject(mask.maskLine(suggest)).getString("word"))
+    }
+
+    @Test
+    fun `circled, superscript, fraction and Roman number signs are stars, CJK numerals stay`() {
+        assertEquals(stars(3), LogMask.maskText("①²½")) // circled one, superscript two, one half
+        assertEquals("room " + stars(2), LogMask.maskText("room ⅧⅠ")) // Roman numerals
+        assertEquals("一二三", LogMask.maskText("一二三")) // CJK numerals are letters
+        val key = JSONObject(LogMask().maskLine("""{"t":1766400000123,"e":"key","k":"²","mode":"NUM","row":"top"}"""))
+        assertEquals("*", key.getString("k"))
+        assertEquals("digit", key.getString("kc"))
+    }
+
+    @Test
     fun `no digit of any script is left in the texts of an event, nested or not`() {
         val digits = "7\u0663\u06F4\u0967\uFF15" + String(Character.toChars(0x1D7D9))
         val digitRegex = Regex("\\p{Nd}")
