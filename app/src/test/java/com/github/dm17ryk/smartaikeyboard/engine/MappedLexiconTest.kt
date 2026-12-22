@@ -213,6 +213,65 @@ class MappedLexiconTest {
     }
 
     @Test
+    fun `a word id out of the list reads as no word`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        fun section(s: LexiconFile.Section) = b.getInt(72 + 8 * s.ordinal)
+        val read = LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), EXCLUDE)
+        val cat = read.nodeFor("cat")!!
+        assertEquals("cat", read.word(read.wordAt(cat)))
+        assertEquals(listOf("the", "cat", "cats"), read.topWords(Lexicon.ROOT).map(read::word))
+        b.putInt(section(LexiconFile.Section.WORD_AT) + 4 * cat, 1_000_000) // past the last word
+        b.putInt(section(LexiconFile.Section.TOP) + 4 * 1, -7) // the root's second word
+        val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertEquals(-1, damaged.wordAt(cat))
+        assertEquals(listOf("the"), damaged.topWords(Lexicon.ROOT).map(damaged::word)) // no throw: the list ends there
+    }
+
+    /** #667 review: a damaged word offset reads as no word while the user types; it never throws. */
+    @Test
+    fun `damaged word offsets read as no word`() {
+        val bytes = smallFile()
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val starts = b.getInt(72 + 8 * LexiconFile.Section.WORD_STARTS.ordinal)
+        b.putInt(starts + 4 * 1, 1_000_000) // where "cat" starts and "the" ends: past the letters
+        val damaged = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertEquals("", damaged.word(0))
+        assertEquals("", damaged.word(1))
+        assertEquals("cats", damaged.word(2))
+        assertFalse(damaged.contains("the"))
+        assertFalse(damaged.contains("cat"))
+        assertEquals(2, damaged.idOf("cats"))
+        b.putInt(starts + 4 * 1, -5) // before the letters
+        val before = LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE, checkBody = false)
+        assertEquals("", before.word(0))
+        assertFalse(before.contains("cat"))
+        assertEquals(2, before.idOf("cats"))
+    }
+
+    /**
+     * #667 review: the words left out are read when the file is opened, so a damaged offset of one
+     * of them is a format error of the open (the app then checks the copy again), not an exception.
+     */
+    @Test
+    fun `a damaged offset of a word left out fails the open as a format error`() {
+        val exclude = setOf("alot", "teh", "wrod")
+        val text = "the\t100\nalot\t50\nteh\t40\nwrod\t30\ncat\t10\n"
+        val bytes = LexiconFile.write(Lexicon.load(text.reader().buffered(), exclude), exclude)
+        assertEquals(exclude, LexiconFile.open(ByteBuffer.wrap(bytes.copyOf()), exclude).leftOut)
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val starts = b.getInt(72 + 8 * LexiconFile.Section.LEFT_OUT_STARTS.ordinal)
+        // "alot", "teh", "wrod": offsets 0, 4, 7, 11. The middle ones are not checked by the counts.
+        b.putInt(starts + 4 * 1, 1_000_000)
+        val past = failure("past the letters") { LexiconFile.open(ByteBuffer.wrap(bytes), exclude, checkBody = false) }
+        assertTrue(past, past.contains("left-out word 0"))
+        b.putInt(starts + 4 * 1, 4)
+        b.putInt(starts + 4 * 2, 1)
+        val backwards = failure("backwards") { LexiconFile.open(ByteBuffer.wrap(bytes), exclude, checkBody = false) }
+        assertTrue(backwards, backwards.contains("left-out word 1"))
+    }
+
+    @Test
     fun `the app reads the text when the compiled file cannot be used`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
         val text = "the\t100\nalot\t50\ncat\t10\n"

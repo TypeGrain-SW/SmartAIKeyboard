@@ -43,6 +43,53 @@ class CorrectorFootprintTest {
     }
 
     /**
+     * The heap of the parts of a corrector built over the word list (#644 stage 1b), with the word list
+     * from the text and mapped: the helpers that read every word ([Inflections], [Hyphens],
+     * [AttachedPrefixes], the prefix words, the letter model) and the corrector built on top of them
+     * (its glued pairs among the rest). Run with `FOOTPRINT=parts` (or `1`); written to
+     * app/build/footprint/parts.txt.
+     */
+    @Test
+    fun `heap of the parts of a corrector (opt in)`() {
+        assumeTrue("set FOOTPRINT=parts to measure", System.getenv("FOOTPRINT") in setOf("1", "parts"))
+        val text = StringBuilder("# Corrector parts (JVM unit-test run, MB after GC, median of $HEAP_ROUNDS)\n")
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf<Pair<String, () -> Lexicon>>(
+                "from text" to { TestData.textLexicon(lang) },
+                "mapped" to { LexiconFile.open(LexiconFile.map(compiled), misspellings.words) },
+            )
+            for ((how, load) in kinds) {
+                val lexicon = load()
+                val pairs = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }
+                val rules = TestData.source(lang).rules
+                val parts = linkedMapOf<String, () -> Any>(
+                    "inflections" to { Inflections(lexicon, rules.finalForms) },
+                    "hyphens" to { Hyphens(lexicon, rules.hyphenParticles) },
+                    "attached prefixes" to { AttachedPrefixes(lexicon, rules.wordPrefixes) },
+                    "prefix words" to { Corrector.prefixWords(lexicon, Corrector.Config().prefixWords) },
+                    "letter model" to { Languages.charModel(lexicon, misspellings) },
+                    "whole corrector" to { corrector(lang, lexicon, pairs) },
+                )
+                val line = parts.entries.joinToString(", ") { (name, build) ->
+                    val sizes = (1..HEAP_ROUNDS).map {
+                        val before = usedAfterGc()
+                        val built = build()
+                        val size = usedAfterGc() - before
+                        check(built.hashCode() != 0 || size != 0L)
+                        size
+                    }.sorted()
+                    "$name ${mb(sizes[sizes.size / 2])}"
+                }
+                text.append("- $lang, word list $how: $line\n")
+            }
+        }
+        File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("parts.txt").writeText(text.toString())
+        println(text)
+    }
+
+    /**
      * Lookups and pair loads on both kinds of word list of every language before anything is timed.
      * The JIT compiles a call for the kinds of word list it has seen so far, so without this the
      * order of the measurements (ru from text first) could favour one kind (#644 review).
