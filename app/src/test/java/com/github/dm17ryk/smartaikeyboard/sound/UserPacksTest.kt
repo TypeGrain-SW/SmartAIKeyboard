@@ -127,6 +127,26 @@ class UserPacksTest {
     }
 
     @Test
+    fun `a save the system cut off is finished on the next read (#577 review)`() {
+        assertNotNull(UserPacks.write(root, "mine_1", "Desk", 48_000, pieces))
+        assertNotNull(UserPacks.write(root, "mine_2", "Sofa", 48_000, pieces))
+        assertNotNull(UserPacks.write(root, "mine_3", "Car", 48_000, pieces))
+        // mine_1: cut off after the saved pack was moved aside, before the new one was put in place.
+        assertTrue(UserPacks.dir(root, "mine_1").renameTo(File(root, "mine_1.old")))
+        File(root, "mine_1.part").mkdirs()
+        // mine_2: cut off after the new pack was put in place, before the old one was deleted.
+        File(root, "mine_2.old").mkdirs()
+        // A half-written new pack.
+        File(root, "mine_4.part/letter_0.wav").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(10)) }
+
+        UserPacks.recover(root)
+
+        assertEquals(listOf("mine_1", "mine_2", "mine_3"), UserPacks.list(root).map { it.id })
+        assertEquals("Desk", SoundPack.read(UserPacks.dir(root, "mine_1"))!!.name)
+        assertEquals(setOf("mine_1", "mine_2", "mine_3"), root.list()!!.toSet())
+    }
+
+    @Test
     fun `own pack ids are mine_ and a number`() {
         assertTrue(UserPacks.isId("mine_1"))
         assertTrue(UserPacks.isId("mine_123"))

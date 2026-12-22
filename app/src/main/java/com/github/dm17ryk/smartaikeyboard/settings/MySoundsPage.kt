@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
@@ -148,6 +149,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
     // The sounds being made.
 
     private fun renderDraft(d: SoundDraft) {
+        val draftFrom = root.childCount
+        plays.clear()
         val heading = if (d.editing != null) MySounds.name.ifBlank { ctx.getString(R.string.my_sounds_default_name) } else ctx.getString(R.string.my_sounds_new)
         root.addView(ctx.section(heading))
         if (d.noPause) {
@@ -190,7 +193,22 @@ private class MySoundsScreen(private val host: SettingsHost) {
         val discard = ctx.button(ctx.getString(R.string.my_sounds_discard)) { MySounds.discard() }
         save.isEnabled = d.pieces.isNotEmpty() && !MySounds.working
         root.addView(ctx.row(save, discard))
+        // While the sounds are saved, they stay as they were sent to be saved: nothing on them can be changed or
+        // dropped, or the pack saved and chosen would not be what the page showed (#577 review).
+        if (MySounds.working) {
+            for (i in draftFrom until root.childCount) disableAll(root.getChildAt(i))
+        }
         addStatus()
+    }
+
+    /** The play buttons of the sounds being made: they change nothing, so they stay on while the sounds are saved. */
+    private val plays = mutableListOf<View>()
+
+    /** [view] and everything in it made inactive, but the [plays]. */
+    private fun disableAll(view: View) {
+        if (view in plays) return
+        view.isEnabled = false
+        if (view is ViewGroup) for (i in 0 until view.childCount) disableAll(view.getChildAt(i))
     }
 
     private fun pieceCard(d: SoundDraft, i: Int): View = ctx.column {
@@ -204,7 +222,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
         }
         val play = iconButton("▶", ctx.getString(R.string.my_sounds_play) + ". " + label.text) {
             PiecePlayer.play(d.pieces[i].samples, d.rate)
-        }
+        }.also { plays += it }
         val remove = iconButton("✕", ctx.getString(R.string.my_sounds_remove) + ". " + label.text) {
             MySounds.update((MySounds.draft ?: return@iconButton).without(i))
             render()
