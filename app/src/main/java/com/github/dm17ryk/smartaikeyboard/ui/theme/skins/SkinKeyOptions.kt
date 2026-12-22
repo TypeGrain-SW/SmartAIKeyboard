@@ -113,15 +113,14 @@ object SkinKeyOptions {
         }
         val shadow = own != null && ThemeColors.luminance(own.color) < ThemeColors.luminance(face)
         if (shadow && ThemeColors.contrast(WHITE, lightest) < MIN_LEGEND_CONTRAST) return own
-        // The brightest that reads; on a face whose letters have nothing to spare, the hue about as light as the face.
-        var last = ThemeColors.hsl(hue, 1f, BRIGHT_GLOW / 100f)
-        for (percent in BRIGHT_GLOW downTo DEEP_GLOW) {
-            val c = ThemeColors.hsl(hue, 1f, percent / 100f)
-            if (ThemeColors.luminance(c) < ThemeColors.luminance(face)) break
-            last = c
-            if (reads(c, SPECTRUM_GLOW_ALPHA)) break
-        }
-        return glow(last, SPECTRUM_GLOW_ALPHA)
+        // From the hue as bright as it takes to be lighter than the face (a blue or violet is dark at full strength)
+        // down to the first that reads, weaker if need be, never darker than the face.
+        fun lighter(c: Int) = (ThemeColors.luminance(c) + 0.05) / (ThemeColors.luminance(lightest) + 0.05) >= MIN_GLOW_LIGHT
+        fun hued(percent: Int) = ThemeColors.hsl(hue, 1f, percent / 100f)
+        val brightest = (BRIGHT_GLOW..LIGHTEST).firstOrNull { lighter(hued(it)) } ?: return null
+        val glows = (brightest downTo DEEP_GLOW).map(::hued).takeWhile(::lighter)
+        for (alpha in listOf(SPECTRUM_GLOW_ALPHA, WEAK_GLOW_ALPHA)) glows.firstOrNull { reads(it, alpha) }?.let { return glow(it, alpha) }
+        return glow(glows.last(), WEAK_GLOW_ALPHA)
     }
 
     /**
@@ -182,6 +181,9 @@ object SkinKeyOptions {
     /** How far a spectrum glow reaches and its strength; its lightness, percent, from the brightest down. */
     const val SPECTRUM_GLOW_DP = 5f
     private const val SPECTRUM_GLOW_ALPHA = 0xE6
+    private const val WEAK_GLOW_ALPHA = 0x99
+    /** A glow's least contrast to the face, lighter than it: a skin's gloss draws a face lighter than its colour. */
+    private const val MIN_GLOW_LIGHT = 1.2
     private const val BRIGHT_GLOW = 60
     private const val DEEP_GLOW = 30
     /** The share of a glow's strength that lies right beside a letter's strokes, over what the keys draw (0.3, more round a typewriter's outline). */

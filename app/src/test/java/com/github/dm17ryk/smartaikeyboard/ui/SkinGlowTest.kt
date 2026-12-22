@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
@@ -47,30 +48,37 @@ class SkinGlowTest {
     private val density get() = context.resources.displayMetrics.density
 
     @Test
-    fun `letters and digits take the spectrum under every skin, and read in their glow`() {
+    fun `letters, digits and corner symbols take the spectrum under every skin, and read in the glow`() {
         val bad = mutableListOf<String>()
         val report = StringBuilder()
         for (skin in Skins.ALL) {
-            val worn = plain.withSkin(skin)
-            val own = labels(worn).map { label -> measure(worn, label).lit.contrast }
+            val worn = plain.withSkin(skin).copy(showHints = true)
+            val own = measure(worn)
             var lowest = Double.MAX_VALUE
+            var lowestHint = Double.MAX_VALUE
             val hues = mutableListOf<Int>()
-            labels(worn.copy(glowLegends = true)).forEachIndexed { i, label ->
-                val what = "${skin.id} ${label.text}"
-                val shown = measure(worn, label)
-                lowest = minOf(lowest, shown.lit.contrast)
-                if (i < DIGITS) hues += label.currentTextColor
-                val least = if (skin.id in TIGHT) minOf(ThemeColors.MIN_CONTRAST, own[i]) * TIGHT_SHARE else ThemeColors.MIN_CONTRAST
-                if (shown.lit.contrast < least) bad += "$what: %.2f, its own colour %.2f".format(shown.lit.contrast, own[i])
-                // Never a dark halo round dark letters on a light face: a light tint of the hue, or nothing.
-                val light = ThemeColors.luminance(label.currentTextColor) < shown.face
-                if (light && shown.lit.light < MIN_LIGHT) bad += "$what: a dark halo, %.2f of its face".format(shown.lit.light)
+            measure(worn.copy(glowLegends = true)).forEachIndexed { i, key ->
+                val what = "${skin.id} ${key.label.text}"
+                lowest = minOf(lowest, key.lit.contrast)
+                if (i < DIGITS) hues += key.label.currentTextColor
+                val least = if (skin.id in TIGHT) minOf(ThemeColors.MIN_CONTRAST, own[i].lit.contrast) * TIGHT_SHARE else ThemeColors.MIN_CONTRAST
+                if (key.lit.contrast < least) bad += "$what: %.2f, its own colour %.2f".format(key.lit.contrast, own[i].lit.contrast)
+                // Never a dark halo: light of the hue round light letters, a light tint or nothing round dark ones.
+                val shadow = key.label.shadowColor == skin.effects.legendGlow?.color
+                val dark = ThemeColors.luminance(key.label.currentTextColor) < key.face
+                val leastLight = if (dark) MIN_LIGHT else MIN_GLOW
+                if (!shadow && key.lit.light < leastLight) bad += "$what: a dark halo, %.2f of its face".format(key.lit.light)
+                // Its corner symbol reads too, or as well as the skin's own does there.
+                val hint = key.hint ?: return@forEachIndexed
+                lowestHint = minOf(lowestHint, hint)
+                val ownHint = own[i].hint ?: ThemeColors.MIN_CONTRAST
+                if (hint < minOf(ThemeColors.MIN_CONTRAST, ownHint) * HINT_SHARE) bad += "$what: its corner symbol %.2f, the skin's own %.2f".format(hint, ownHint)
             }
             // From warm to violet across the row, not the skin's one colour.
             val spread = hues.zipWithNext { x, y -> SkinKeyOptions.distance(x, y) }.sum()
             val least = if (skin.id in PALE) PALE_SPREAD else SPREAD
             if (hues.size != DIGITS || spread < least) bad += "${skin.id}: no spectrum, dE $spread over ${hues.size} digits"
-            report.append("${skin.id} lowest %.2f spread %.0f\n".format(lowest, spread))
+            report.append("${skin.id} lowest %.2f symbols %.2f spread %.0f\n".format(lowest, lowestHint, spread))
         }
         println(report)
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
@@ -134,19 +142,39 @@ class SkinGlowTest {
 
     private fun hue(color: Int): Float = FloatArray(3).also { Color.colorToHSV(color or 0xFF000000.toInt(), it) }[0]
 
-    /** [label] as its key draws it in [style]: the ground round its strokes, and its bare face's luminance. */
-    private class Shown(val lit: Ring, val face: Double)
+    /**
+     * A letter or digit key as the keyboard draws it, on the skin's own deck (a see-through cap shows it): the ground
+     * round its [label]'s strokes, its bare [face]'s luminance, its corner symbol's contrast ([hint]; null for none).
+     */
+    private class Key(val label: TextView, val lit: Ring, val face: Double, val hint: Double?)
 
-    private fun measure(style: KeyboardStyle, label: TextView): Shown {
-        val cell = label.parent as View
-        val deck = style.theme.deck
-        val color = label.shadowColor; val radius = label.shadowRadius; val dy = label.shadowDy
-        val lit = draw(cell, label, deck, letters = true)
-        val bare = draw(cell, label, deck, letters = false)
-        label.setShadowLayer(0f, 0f, 0f, 0)
-        val off = draw(cell, label, deck, letters = true)
-        label.setShadowLayer(radius, 0f, dy, color)
-        return Shown(ring(bare, off, lit), ThemeColors.luminance(bare.getPixel(bare.width / 2, bare.height / 2)))
+    private fun measure(style: KeyboardStyle): List<Key> {
+        val labels = labels(style)
+        val board = activity.findViewById<ViewGroup>(android.R.id.content).let { (it.getChildAt(0) as ViewGroup).getChildAt(0) }
+        val hints = labels.map { l -> (l.parent as ViewGroup).let { cell -> (0 until cell.childCount).map(cell::getChildAt).firstOrNull { it is TextView && it !== l } } as TextView? }
+        fun draw(letters: Boolean, symbols: Boolean): Bitmap {
+            labels.forEach { it.alpha = if (letters) 1f else 0f }
+            hints.forEach { it?.alpha = if (symbols) 1f else 0f }
+            return Bitmap.createBitmap(board.width, board.height, Bitmap.Config.ARGB_8888).also { board.draw(Canvas(it)) }
+        }
+        val bare = draw(letters = false, symbols = false)
+        val lit = draw(letters = true, symbols = false)
+        val whole = draw(letters = true, symbols = true)
+        val glows = labels.map { listOf(it.shadowRadius, it.shadowDy, it.shadowColor) }
+        labels.forEach { it.setShadowLayer(0f, 0f, 0f, 0) }
+        val off = draw(letters = true, symbols = false)
+        labels.forEachIndexed { i, l -> l.setShadowLayer(glows[i][0] as Float, 0f, glows[i][1] as Float, glows[i][2] as Int) }
+        draw(letters = true, symbols = true)
+        val at = IntArray(2).also(board::getLocationInWindow)
+        return labels.mapIndexed { i, label ->
+            val cell = label.parent as View
+            val on = IntArray(2).also(cell::getLocationInWindow)
+            fun cut(b: Bitmap) = Bitmap.createBitmap(b, on[0] - at[0], on[1] - at[1], cell.width, cell.height)
+            val ground = cut(bare)
+            val face = ThemeColors.luminance(ground.getPixel(ground.width / 2, ground.height / 2))
+            val hint = hints[i]?.takeIf { it.text.isNotBlank() }?.let { ring(cut(lit), cut(whole), cut(whole)).contrast }
+            Key(label, ring(ground, cut(off), cut(lit)), face, hint)
+        }
     }
 
     /** The labels of the letter and digit keys of the English letters drawn in [style]. */
@@ -163,16 +191,6 @@ class SkinGlowTest {
         keyboard.pauseLights()
         idle()
         return descendants(container).filterIsInstance<TextView>().toList()
-    }
-
-    private fun draw(cell: View, label: TextView, deck: Int, letters: Boolean): Bitmap {
-        label.alpha = if (letters) 1f else 0f
-        val bitmap = Bitmap.createBitmap(cell.width, cell.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(deck or 0xFF000000.toInt())
-        cell.draw(canvas)
-        label.alpha = 1f
-        return bitmap
     }
 
     /**
@@ -224,6 +242,10 @@ class SkinGlowTest {
         const val TIGHT_SHARE = 0.9
         /** How much darker than its face a light tint may draw the ground round a letter. */
         const val MIN_LIGHT = 0.88
+        /** The hue's light round light letters is no darker than the face, but for a rounding. */
+        const val MIN_GLOW = 0.99
+        /** A corner symbol in the spectrum may lose this much of the skin's own contrast where that is under 4.5:1. */
+        const val HINT_SHARE = 0.97
         /** The colour differences (CIE76 dE) from digit to digit across the row, summed: one colour gives 0. */
         const val SPREAD = 130.0
         const val PALE_SPREAD = 25.0
