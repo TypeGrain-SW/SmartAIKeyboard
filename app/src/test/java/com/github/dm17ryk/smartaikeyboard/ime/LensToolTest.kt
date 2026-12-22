@@ -70,6 +70,21 @@ class LensToolTest {
     }
 
     @Test
+    fun `the lens hold time is 1000 ms by default, also in an older style, and kept as a step of the slider (#682)`() {
+        fun stored(value: String) = KeyboardStyle.fromMap(mapOf(KeyboardStyle.LENS_HOLD to value)).lensHoldMs
+        assertEquals(1000, KeyboardStyle().lensHoldMs)
+        // Saved before the setting: the ordinary long press it had is not taken over.
+        val older = KeyboardStyle(longPressMs = 450, lensHoldMs = 2000).toMap() - KeyboardStyle.LENS_HOLD
+        assertEquals(1000, KeyboardStyle.fromMap(older).lensHoldMs)
+        assertEquals(450, KeyboardStyle.fromMap(older).longPressMs)
+        assertEquals(1000, stored("soon"))
+        assertEquals(500, stored("300"))
+        assertEquals(3000, stored("9000"))
+        assertEquals("to the nearest step", 1300, stored("1260"))
+        for (ms in 500..3000 step 100) assertEquals(ms, KeyboardStyle.fromMap(KeyboardStyle(lensHoldMs = ms).toMap()).lensHoldMs)
+    }
+
+    @Test
     fun `a switch tool is read with its state`() {
         assertEquals("Lens mode, on", Tool.LENS.switchDescription(context, on = true))
         assertEquals("Lens mode, off", Tool.LENS.switchDescription(context, on = false))

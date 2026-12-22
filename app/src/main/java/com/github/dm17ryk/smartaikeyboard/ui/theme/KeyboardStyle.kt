@@ -51,6 +51,12 @@ data class KeyboardStyle(
      * bottom edge is, in dp ([LENS_OFFSET_RANGE]); fingers differ.
      */
     val lensOffsetDp: Int = DEFAULT_LENS_OFFSET_DP,
+    /**
+     * Lens mode: how long the finger rests on a key before its extra characters open (#682), in ms. Its own
+     * time, not [longPressMs]: the finger moves slowly there and rests on a key while the user reads it.
+     * One of [LENS_HOLD_RANGE] in steps of [LENS_HOLD_STEP].
+     */
+    val lensHoldMs: Int = DEFAULT_LENS_HOLD_MS,
     /** Lens mode (#401): says the key in focus aloud, and the extra characters as they open and get focus. */
     val lensSpeech: Boolean = false,
     /** How fast a key pops back after release: 0 slow and soft, 100 snappy. */
@@ -396,6 +402,7 @@ data class KeyboardStyle(
         BEFORE_RESPONSIVE to (sizeBeforeLargeKeys?.responsiveKeys?.toString() ?: ""),
         BEFORE_LEGEND to (sizeBeforeLargeKeys?.legendPct?.toString() ?: ""),
         LENS_OFFSET to lensOffsetDp.toString(),
+        LENS_HOLD to lensHoldMs.toString(),
         LENS_SPEECH to lensSpeech.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
@@ -472,6 +479,7 @@ data class KeyboardStyle(
         const val BEFORE_RESPONSIVE = "large_keys_before_responsive"
         const val BEFORE_LEGEND = "large_keys_before_legend"
         const val LENS_OFFSET = "lens_offset_dp"
+        const val LENS_HOLD = "lens_hold_ms"
         const val LENS_SPEECH = "lens_speech"
         /**
          * The lens key's setting before lens mode (#401): no longer read, and removed from the stored
@@ -568,6 +576,19 @@ data class KeyboardStyle(
             val steps = ((dp.coerceIn(LENS_OFFSET_RANGE) - from) / LENS_OFFSET_STEP.toFloat()).roundToInt()
             return from + steps * LENS_OFFSET_STEP
         }
+
+        /** The hold time in lens mode (#682): 0.5 to 3 seconds in steps of 0.1, 1 second by default. */
+        val LENS_HOLD_RANGE = 500..3000
+        const val LENS_HOLD_STEP = 100
+        const val DEFAULT_LENS_HOLD_MS = 1000
+
+        /** [ms] as a lens hold time the slider offers: clamped to [LENS_HOLD_RANGE], to the nearest step. */
+        fun lensHoldStep(ms: Int): Int {
+            val from = LENS_HOLD_RANGE.first
+            val steps = ((ms.coerceIn(LENS_HOLD_RANGE) - from) / LENS_HOLD_STEP.toFloat()).roundToInt()
+            return from + steps * LENS_HOLD_STEP
+        }
+
         const val DEFAULT_TINT = 0xFF303030.toInt()
 
         /** The long-press time (#39): 150 to 800 ms in steps of 50, 300 ms as before the setting. */
@@ -611,6 +632,7 @@ data class KeyboardStyle(
                     if (height != null && responsive != null && legend != null) SizeBefore(height, responsive, legend) else null
                 },
                 lensOffsetDp = m[LENS_OFFSET]?.toIntOrNull()?.let(::lensOffsetStep) ?: d.lensOffsetDp,
+                lensHoldMs = m[LENS_HOLD]?.toIntOrNull()?.let(::lensHoldStep) ?: d.lensHoldMs,
                 lensSpeech = bool(LENS_SPEECH, d.lensSpeech),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),

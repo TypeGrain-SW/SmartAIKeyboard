@@ -1,6 +1,8 @@
 # Google Play Data safety form: answers for the Play build
 
-> **Draft for review (#63). Nothing is submitted.** The legal reasoning is in [docs/legal/data-safety.md](../legal/data-safety.md); this page turns it into the answers to type into Play Console (App content > Data safety), for the build as it is on `master` today. Every row points to an item of the [data inventory](../legal/data-inventory.md) (N = network, S = storage). `[lawyer]` marks an answer the lawyer review of `docs/legal/` must confirm.
+> **Draft for review (#63, #675). Nothing is submitted.** Checked on 2026-12-22 against `master` (`e9bf2238`) and [Google's help page](https://support.google.com/googleplay/android-developer/answer/10787469). The closed test needs this form: only apps that are active exclusively on internal testing are exempt.
+>
+> The legal reasoning is in [docs/legal/data-safety.md](../legal/data-safety.md); this page turns it into the answers to type into Play Console (App content > Data safety), for the build as it is on `master` today. Every row points to an item of the [data inventory](../legal/data-inventory.md) (N = network, S = storage). `[lawyer]` marks an answer the lawyer review of `docs/legal/` must confirm.
 
 ## Which build
 
@@ -22,7 +24,7 @@ The two variants:
 |---|---|---|---|
 | Does your app collect or share any of the required user data types? | **Yes** | **Yes** | ML Kit (N3); in a relay build also crash reports (N12), feedback (N13) and typing logs (N7b). |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | **Yes** | ML Kit uses HTTPS (N3). The relay address must be https, or the build fails (N12); the logs and feedback go to the same address (N7b, N13). |
-| Do you provide a way for users to request that their data is deleted? | **Yes** | **Yes** | Feedback can be identified by its title and day (N13); typing logs by the install id shown under the switches (N7b, privacy policy "Your controls"). Users ask through the privacy policy's contact channel, **which is not decided yet** (`[DECISION]` in the policy). `docs/legal/data-safety.md` already moves this answer to "Yes" for a build with the feedback form. |
+| Do you provide a way for users to request that their data is deleted? | **Yes** | **Yes** | Feedback can be identified by its title and day (N13); typing logs by the install id shown under the switches (N7b, privacy policy "Your controls"). Users write to typegrainsw@gmail.com, the privacy policy's contact (decided 2026-12-22). Google also accepts automatic deletion within 90 days, which covers the typing logs (30 days) and the relay's records (90 days). |
 
 No accounts, so Play's account-deletion link does not apply.
 
@@ -41,9 +43,11 @@ No accounts, so Play's account-deletion link does not apply.
 | **App info and performance > Diagnostics** | Yes | No | App functionality; Analytics | ML Kit metrics (N3); the crash dump (N12, S14); the phone maker, Android version and app version at the top of each typing-log file (N7b); the bug form's device line (N13). |
 | **Device or other IDs** | Yes | No | Analytics; Fraud prevention, security, and compliance | ML Kit's installation id (N3, Analytics); the typing-log **install id** (N7b, S18), a random number that names each log upload and keys the relay's daily cap (Analytics; Fraud prevention); the feedback form's random id (N13, Fraud prevention). |
 
-Not declared, as in `docs/legal/data-safety.md` § "Declared as not collected": typed text, **except** the common corrected words that the opt-in **Also send corrected words** sends (declared above under Other user-generated content; `DumpScrubber.WORD_FIELDS` at `Mode.WORDS`), the learned words and personal model, clipboard history, text given to the on-device AI or to Translate, the background photo, downloads of models, packs and fonts, and the settings in Android's own backup. All of them stay on the phone or are downloads the user starts.
+Not declared, as in `docs/legal/data-safety.md` § "Declared as not collected": typed text, **except** the common corrected words that the opt-in **Also send corrected words** sends (declared above under Other user-generated content; `DumpScrubber.WORD_FIELDS` at `Mode.WORDS`), the learned words and personal model, clipboard history, text given to the on-device AI or to Translate, the background photo, the user's own key sounds and the microphone recording they are cut from (S28), copied pictures (S5), the key names that lens mode hands to the phone's text-to-speech engine (S29), downloads of models, packs and fonts, and the settings in Android's own backup. All of them stay on the phone or are downloads the user starts.
 
-**Both typing-log levels are opt-in, with a prominent disclosure (#455).** `anon` (Anonymous typing stats) and `words` (Also send corrected words, on top of `anon`) are off on a fresh install. They are offered in two places: the switches in Settings > Help & feedback > Typing logs, and once, a short first-run step of its own right after "Help make Typegrain better". The step names both levels and has only Turn on and Not now (Back is Not now). Turn on shows the same consent dialogs as the switches: the stats' (`logs_stats_consent_text`), then the words' (`logs_words_consent_text`) only when the user ticked the words. They write the same prefs and the words' consent version, and nothing is recorded or sent until the user agrees. Not now turns nothing on. The step is shown once, only during first run, never from Help & feedback. It is in the Play build too; Debug mode's full log (level `full`) is not (#180).
+**The microphone (new since #577).** The Play build now asks for `RECORD_AUDIO`. Leave **Audio > Voice or sound recordings** unticked: the recording is processed on the phone, in memory, and nothing of it is sent, and Google says that data "only processed locally on the user's device and not sent off device" is not collected. My sounds is the only place that uses the microphone: `SoundRecorder` is its only user in the code, and it stops when the page or Settings leaves the screen.
+
+**Both typing-log levels are opt-in, with a prominent disclosure (#455).** `anon` (Anonymous typing stats) and `words` (Also send corrected words, on top of `anon`) are off on a fresh install, and can be turned on only after the user says they are 16 or older (#451). They are offered in two places: the switches in Settings > Help & feedback > Typing logs, and once, a short first-run step of its own right after "Help make Typegrain better". The step names both levels and has only Turn on and Not now (Back is Not now). Turn on shows the same consent dialogs as the switches: the stats' (`logs_stats_consent_text`), then the words' (`logs_words_consent_text`) only when the user ticked the words. They write the same prefs and the words' consent version, and nothing is recorded or sent until the user agrees. Not now turns nothing on. The step is shown once, only during first run, never from Help & feedback. It is in the Play build too; Debug mode's full log (level `full`) is not (#180).
 
 **Shared: No for the typing logs and feedback.** They go to the developer's relay (Cloudflare) and private repository (GitHub), which act as service providers. Only the automated engine-debugging script and, around a mistake it found, an AI agent (Claude, by Anthropic, working for the developer) look at the logs, per the privacy policy. `[lawyer: confirm Anthropic counts as a service provider here, so the logs are not "shared".]`
 
@@ -74,15 +78,11 @@ Whatever the form says, Play's Device and Network Abuse policy does not let an a
 |---|---|---|
 | Dev updates from GitHub (N8) | A saved GitHub token | Not compiled; both install permissions removed (`tools:node="remove"` in `app/src/play/AndroidManifest.xml`). |
 | Dev builds through the relay (N8a) | Debug mode, in a build signed with the dev key | Not compiled (#180). |
-| **Release updates from GitHub Releases (#335)** | `BuildConfig.RELEASE_UPDATES`, **true** in every release build unless it is built with `-PreleaseUpdates=false` (`app/build.gradle.kts`) | Not compiled, and `RELEASE_UPDATES` is false (#180). **Not in the data inventory yet**: it asks `api.github.com/repos/TypeGrain-SW/SmartAIKeyboard/releases` once a day and downloads the APK and its checksum (`update/ReleaseUpdates.kt`). |
+| **Release updates from GitHub Releases (#335)** | `BuildConfig.RELEASE_UPDATES`, **true** in every release build unless it is built with `-PreleaseUpdates=false` (`app/build.gradle.kts`) | Not compiled, and `RELEASE_UPDATES` is false (#180). In the data inventory as N16: it asks `api.github.com/repos/TypeGrain-SW/SmartAIKeyboard/releases` once a day and downloads the APK and its checksum (`update/ReleaseUpdates.kt`). |
 
-## Gaps found in docs/legal (for the lawyer review, not fixed here)
+## Gaps found in docs/legal
 
-1. `data-safety.md` does not cover the typing logs of #336 (N7b): no App interactions row, no corrected-words row, no Anthropic note.
-2. `data-safety.md` § Crash relay says "the install id goes only while Debug mode is on". Since #336, every typing-log upload carries it, with Debug mode off.
-3. `data-safety.md` § Build C describes the Debug upload to GitHub (N7); N7b replaced it with the relay.
-4. `data-inventory.md` has no row for the release updater of #335 (see above).
-5. The section 1 deletion answer in `data-safety.md` is still "No" for build A; with the relay it is "Yes" (feedback and typing logs), as this page answers.
+The five gaps listed here on 2026-12-12 are closed: `data-safety.md` covers the typing logs, the install id with every upload, Build C's path through the relay and the deletion answer "Yes", and `data-inventory.md` has the release updater (N16). What the check of 2026-12-22 found is in the inventory's [findings 10 to 13](../legal/data-inventory.md#5-findings-to-act-on-before-release).
 
 ## Store listing preview to expect
 
