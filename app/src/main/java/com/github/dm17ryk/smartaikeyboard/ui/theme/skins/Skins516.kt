@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme.skins
 
 import androidx.annotation.StringRes
+import androidx.core.graphics.ColorUtils
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyPalette
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
@@ -13,6 +14,7 @@ enum class Finish { BRICK, LIMESTONE, ANDESITE, STEEL, COPPER, VERDIGRIS, BRONZE
 
 internal object Skins516 {
     private val enter = setOf(KeyRole.ENTER)
+    private val space = setOf(KeyRole.SPACE)
 
     private fun skin(
         id: String,
@@ -25,6 +27,7 @@ internal object Skins516 {
         cloud: Int,
         strip: Int,
         accent: KeyPalette = key,
+        legendShade: Int = 0,
     ): Skin {
         val masonry = finish == Finish.BRICK || finish == Finish.LIMESTONE
         val sans = finish == Finish.STEEL || finish == Finish.BRASS
@@ -45,6 +48,15 @@ internal object Skins516 {
                 Finish.BRONZE -> add(CapEffect.InnerLine(0xCC210F04.toInt(), insetDp = 1.9f, widthDp = 0.65f))
                 Finish.BRASS -> add(CapEffect.InnerLine(0xA0794C04.toInt(), insetDp = 1.25f, widthDp = 0.45f))
                 else -> Unit
+            }
+            // A soft light under the legends of a mottled face, so the dark letters keep 4.5:1 on its dark patches (#598).
+            // The space bar's is as wide as its language name and a little stronger: the name's strokes are thin.
+            if (legendShade != 0) {
+                add(CapEffect.Spot(legendShade, widthDp = SHADE_DP, heightDp = SHADE_DP, softDp = SHADE_SOFT_DP,
+                    roles = KeyRole.ALL - enter - space, middle = true, legendReach = Skins122.LEGEND_SHADE_REACH))
+                add(CapEffect.Spot(ColorUtils.setAlphaComponent(legendShade, minOf(255, (legendShade ushr 24) * SPACE_SHADE_GAIN / 100)),
+                    widthDp = SHADE_DP, heightDp = SPACE_SHADE_DP, softDp = SHADE_SOFT_DP,
+                    roles = space, middle = true, labelReach = SHADE_LABEL_REACH))
             }
         }
         return Skin(
@@ -72,7 +84,7 @@ internal object Skins516 {
         skin("red_brick", R.string.skin_red_brick, R.string.skin_red_brick_description,
             "Red brick", Finish.BRICK, KeyPalette(0xFFD46B4B.toInt(), 0xFF702416.toInt(), 0xFF230B05.toInt()),
             0xFFE6E3D8.toInt(), 0xFF9E9B92.toInt(), 0xFF3D1D15.toInt(),
-            accent = KeyPalette(0xFF342B29.toInt(), 0xFF160F10.toInt(), 0xFFFFE2C8.toInt())),
+            accent = KeyPalette(0xFF342B29.toInt(), 0xFF160F10.toInt(), 0xFFFFE2C8.toInt()), legendShade = 0x78FFE6D2),
         skin("jerusalem_stone", R.string.skin_jerusalem_stone, R.string.skin_jerusalem_stone_description,
             "Jerusalem stone", Finish.LIMESTONE, KeyPalette(0xFFE5C999.toInt(), 0xFFA67D50.toInt(), 0xFF422A16.toInt()),
             0xFFD1B58D.toInt(), 0xFF876848.toInt(), 0xFF301B0D.toInt(),
@@ -85,7 +97,7 @@ internal object Skins516 {
             0xFF0C0F14.toInt(), 0xFF272C32.toInt(), 0xFFC9DDEF.toInt(),
             accent = KeyPalette(0xFF2B465A.toInt(), 0xFF142130.toInt(), 0xFFF1F7FF.toInt())),
         skin("forged_copper", R.string.skin_forged_copper, R.string.skin_forged_copper_description,
-            "Forged copper", Finish.COPPER, KeyPalette(0xFFDF8750.toInt(), 0xFF873619.toInt(), 0xFF1E0903.toInt()),
+            "Forged copper", Finish.COPPER, KeyPalette(0xFFDF8750.toInt(), 0xFF873619.toInt(), 0xFF110402.toInt()),
             0xFF251411.toInt(), 0xFF4F2B1E.toInt(), 0xFFFFC598.toInt(),
             accent = KeyPalette(0xFFF4AB6C.toInt(), 0xFF91451B.toInt(), 0xFF230B03.toInt())),
         skin("verdigris", R.string.skin_verdigris, R.string.skin_verdigris_description,
@@ -100,4 +112,12 @@ internal object Skins516 {
             "Brass", Finish.BRASS, KeyPalette(0xFFD7AE4C.toInt(), 0xFF946018.toInt(), 0xFF130F07.toInt()),
             0xFF201C16.toInt(), 0xFF443925.toInt(), 0xFFFFDC85.toInt()),
     )
+
+    /** A legend's soft light: its size before it grows to the letters, and its soft edge, dp. */
+    private const val SHADE_DP = 20f
+    private const val SHADE_SOFT_DP = 5f
+    /** The space bar's light: its height, dp, how far it reaches past the language name (in half the name's widths), and its strength (percent of the others'). */
+    private const val SPACE_SHADE_DP = 22f
+    private const val SHADE_LABEL_REACH = 1.3f
+    private const val SPACE_SHADE_GAIN = 130
 }

@@ -209,6 +209,19 @@ class SkinEngineScreenshotTest {
         )))
     }
 
+    /**
+     * A spot in the face's middle (#598): a dark shade under the legend that dims a bright film and gloss
+     * there, kept to the face. In `keyboard/skins/engine_legend_shade.png`.
+     */
+    @Test
+    fun legendShade() = sheet("keyboard/skins/engine_legend_shade.png") { sheet ->
+        val film = listOf(CapEffect.Iridescent(edgeAlpha = 0.85f, midAlpha = 0.14f, perKey = true, edgeDp = 9f, fade = true),
+            CapEffect.Gloss(alpha = 0.22f, share = 0.5f, insetDp = 3f))
+        row(sheet, "OVAL_PILL + FILM + GLOSS", base.copy(outline = KeyOutline.OVAL_PILL, effects = KeyEffects(caps = film)))
+        row(sheet, "+ SPOT MIDDLE", base.copy(outline = KeyOutline.OVAL_PILL, effects = KeyEffects(caps = film +
+            CapEffect.Spot(0x8C141032.toInt(), widthDp = 26f, heightDp = 26f, softDp = 3f, middle = true))))
+    }
+
     /** Deck layers, a glow and every frame style. */
     @Test
     fun deckFrames() = sheet("keyboard/skins/engine_deck_frames.png") { sheet ->
