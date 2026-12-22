@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendFont
@@ -49,7 +50,7 @@ internal class FontGallery(
         LegendWeight.entries.forEach { w ->
             val b = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 id = View.generateViewId()
-                text = w.title
+                text = w.label(ctx)
                 isAllCaps = false
             }
             weightButtons[w] = b
@@ -72,9 +73,9 @@ internal class FontGallery(
     private val cards = LinkedHashMap<LegendFont, Card>()
 
     val view: View = ctx.column {
-        addView(ctx.note("Fonts with a cloud are downloaded when you tap them. Letters a font does not have are drawn in a matching system font."))
+        addView(ctx.note(R.string.fonts_cloud_note))
         addView(grid)
-        addView(ctx.subheading("Weight"))
+        addView(ctx.subheading(R.string.fonts_weight_heading))
         addView(weightRow)
         addView(weightNote)
     }
@@ -123,7 +124,11 @@ internal class FontGallery(
         weightButtons[s.legendWeightShown]?.let { weightRow.check(it.id) }
         settingWeight = false
         val missing = LegendWeight.entries.filter { it !in s.font.weights }
-        weightNote.text = if (missing.isEmpty()) "" else "${s.font.title} has no ${missing.joinToString(" or ") { it.title.lowercase(Locale.ROOT) }} weight."
+        weightNote.text = if (missing.isEmpty()) "" else ctx.getString(
+            R.string.fonts_weight_missing,
+            s.font.title,
+            missing.joinToString(ctx.getString(R.string.fonts_weight_or)) { it.label(ctx).lowercase(Locale.ROOT) },
+        )
         weightNote.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
     }
 
@@ -162,7 +167,7 @@ internal class FontGallery(
             addView(keys, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(name)
             addView(TextView(ctx).apply {
-                text = font.category.title
+                text = font.category.label(ctx)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 alpha = 0.7f
                 setPaddingRelative(ctx.dp(4), 0, 0, ctx.dp(2))
@@ -199,8 +204,15 @@ internal class FontGallery(
         card.view.background = ctx.outline(if (chosen) s.theme.accent.top else OUTLINE, if (chosen) 2 else 1)
         // Selection and download state as node properties, so TalkBack reads them as states.
         card.view.isSelected = chosen
-        card.view.contentDescription = "${font.title}, ${font.category.title}"
-        ViewCompat.setStateDescription(card.view, when { downloading -> "downloading"; !onPhone -> "download needed"; else -> null })
+        card.view.contentDescription = ctx.getString(R.string.fonts_card_description, font.title, font.category.label(ctx))
+        ViewCompat.setStateDescription(
+            card.view,
+            when {
+                downloading -> ctx.getString(R.string.fonts_state_downloading)
+                !onPhone -> ctx.getString(R.string.fonts_state_download_needed)
+                else -> null
+            },
+        )
     }
 
     /**
@@ -270,7 +282,7 @@ internal class FontGallery(
         if (LegendTypefaces.isOnPhone(ctx, font, ticket.weight)) { apply(ticket); return }
         if (!provider) {
             // Without the provider a download cannot succeed: say so now, and keep what the keys have.
-            Toast.makeText(ctx, "This ${font.title} weight is not on the phone, and downloading fonts needs Google Play services.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ctx.getString(R.string.fonts_weight_not_on_phone, font.title), Toast.LENGTH_LONG).show()
             return
         }
         // A second pick of a font already downloading takes the first one's place.
@@ -289,7 +301,7 @@ internal class FontGallery(
     private fun downloadEnded(font: LegendFont, ticket: FontPicks.Ticket?) {
         if (ticket != null && picks.stillWanted(ticket, host.style)) {
             if (LegendTypefaces.isOnPhone(ctx, font, ticket.weight)) apply(ticket)
-            else Toast.makeText(ctx, "Could not download ${font.title}. Check the connection and try again.", Toast.LENGTH_LONG).show()
+            else Toast.makeText(ctx, ctx.getString(R.string.fonts_download_failed, font.title), Toast.LENGTH_LONG).show()
         }
         draw(host.style, marks = true)
         showWeights(host.style)

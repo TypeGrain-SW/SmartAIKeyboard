@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pages in code, group B: typing, dictionary and learning (#604). values-ru and values-iw have them too. -->
+<resources>
+    <!-- Vibration page (#604) -->
+    <string name="vibration_title">Vibration</string>
+    <string name="vibration_note" formatted="false">0% turns all keyboard vibration off, including the space bar and ticks below. Bigger keys vibrate deeper, like a real switch.</string>
+    <string name="vibration_release">Vibrate on key release too</string>
+    <string name="vibration_try">Press the keys below to feel it.</string>
+    <string name="vibration_space_section">Space bar</string>
+    <string name="vibration_space">Space bar vibration</string>
+    <string name="vibration_space_own">Own strength for the space bar</string>
+    <string name="vibration_space_note" formatted="false">Off: the space bar follows the key vibration above. 0% keeps the space bar silent.</string>
+    <string name="vibration_ticks_section">Ticks</string>
+    <string name="vibration_tick_cursor">Tick while moving the cursor</string>
+    <string name="vibration_tick_cursor_note">Hold the space bar and slide to feel a light tick for each character or line the cursor moves.</string>
+    <string name="vibration_tick_delete">Tick while deleting</string>
+    <string name="vibration_tick_delete_note">Hold Delete, or slide left on it to select words to delete, or up for sentences. With Shift on, Delete deletes forward.</string>
+
+    <!-- Typing page (#604) -->
+    <string name="typing_section">Typing</string>
+    <string name="typing_auto_caps">Capitalize the start of sentences</string>
+    <string name="typing_double_space">Double space types a period</string>
+    <string name="typing_space_cursor">Hold space and slide to move the cursor</string>
+    <string name="typing_key_preview">Enlarged letter while pressing</string>
+    <string name="typing_privacy_section">Privacy</string>
+    <string name="typing_incognito_note">While it is on, nothing you type is learned and new copies are not kept in the clipboard history. Also the Incognito tool in the tools panel.</string>
+    <string name="typing_one_handed_section">One-handed mode</string>
+    <string name="typing_one_handed_note">Narrower keys at one side of the screen, for typing with one thumb. The buttons beside them move the keys to the other side or back to full width. Also in the tools panel.</string>
+    <string name="typing_toolbar_section">Toolbar</string>
+    <string name="typing_group_tools">Group the tools</string>
+    <string name="typing_group_tools_note">On: the bar above the keys shows a grid button; tap it to see your tools. While you type, the suggestions and the grid share the bar. Off: your pinned tools are always on the bar.</string>
+    <string name="typing_clipboard_history">Keep a clipboard history</string>
+    <string name="typing_clipboard_note">Copied texts show in the Clipboard tool for the time chosen above; pinned ones stay until you remove them. The history stays on the phone and is left out of backups. Copies marked as sensitive, such as passwords from a password manager, are never kept.</string>
+    <string name="typing_language_section">Language</string>
+    <string name="typing_language_note">Private fields, such as passwords, are never remembered.</string>
+
+    <!-- Autocorrect and suggestions page (#604) -->
+    <string name="typing_autocorrect_section">Autocorrect</string>
+    <string name="typing_autocorrect_note">When you finish a word with space or punctuation, the keyboard may replace it with the word you most likely meant. Press Delete right after to get back what you typed.</string>
+    <string name="autocorrect_off">Off</string>
+    <string name="autocorrect_off_desc">Nothing is replaced. Suggestions still show above the keys.</string>
+    <string name="autocorrect_gentle">Gentle</string>
+    <string name="autocorrect_gentle_desc">Fixes only clear typos, such as a letter next to the one you meant.</string>
+    <string name="autocorrect_normal">Normal</string>
+    <string name="autocorrect_normal_desc">Fixes common typos and missing or swapped letters.</string>
+    <string name="autocorrect_strong">Strong</string>
+    <string name="autocorrect_strong_desc">Also fixes words that are far off, using the words around them. Expect more replacements.</string>
+    <string name="typing_suggestions_section">Suggestions</string>
+    <string name="typing_personal">Personal suggestions</string>
+    <string name="typing_personal_note">Use what was learned from your typing: the words and phrases you use most and the typos you usually make. Off: only the dictionary and your saved words count.</string>
+    <string name="typing_emoji">Emoji suggestions</string>
+    <string name="typing_emoji_note">Shows an emoji for the word you type, at the right of the suggestions. Tap it before the space to put it in place of the word, or after the space to add it after the word.</string>
+
+    <!-- Dictionary and learning page (#604) -->
+    <string name="dict_learning_section">Learning</string>
+    <string name="dict_learn_switch">Learn from my typing</string>
+    <string name="dict_learn_note">The keyboard learns your words and phrases, the typos you make and where your finger lands on the keys, so it corrects and suggests better over time. It stays on this phone and is never learned in password or private fields.</string>
+    <string name="dict_saved_section">Saved words</string>
+    <string name="dict_saved_note">Words the keyboard learned from you. See where each came from, edit or delete it, or add your own.</string>
+    <string name="dict_start_over">Start over</string>
+    <string name="dict_forget_button">Forget everything learned</string>
+    <string name="dict_forget_note">Deletes your saved words and everything learned from your typing, in every language, also which long-press options you pick most.</string>
+    <string name="dict_learned_none">No learned words yet. Add your own.</string>
+    <string name="dict_forget_title">Forget everything learned?</string>
+    <string name="dict_forget_message">Your saved words and everything learned from your typing will be deleted from this phone. This cannot be undone.</string>
+    <string name="dict_forget_yes">Forget</string>
+
+    <!-- Learned words page (#604) -->
+    <string name="learned_intro">The words the keyboard learned from you, and where each came from. Tap a word to delete, edit or keep it. A kept word is never taken out by a clean-up.</string>
+    <string name="learned_search_hint">Search</string>
+    <string name="learned_sort_newest">Newest</string>
+    <string name="learned_sort_most_used">Most used</string>
+    <string name="learned_add_button">Add word</string>
+    <string name="learned_removed_section">Removed</string>
+    <string name="learned_removed_note">Words you deleted or changed, and words a clean-up took out. They are not learned again on their own.</string>
+    <string name="learned_no_match">No learned word has \"%1$s\" in it.</string>
+    <string name="learned_none_in">No learned words in %1$s yet.</string>
+    <string name="learned_showing">Showing %1$d of %2$d. Search to find the others.</string>
+    <string name="learned_removed_none">Nothing removed.</string>
+    <string name="learned_keep">Keep</string>
+    <string name="learned_stop_keeping">Stop keeping</string>
+    <string name="learned_edit">Edit</string>
+    <string name="learned_delete">Delete</string>
+    <string name="learned_deleted">Deleted. You can restore it under Removed.</string>
+    <string name="learned_edit_title">Edit word</string>
+    <string name="learned_save">Save</string>
+    <string name="learned_change_failed">Could not change the word.</string>
+    <string name="learned_add_title">Add a word to %1$s</string>
+    <string name="learned_already">\"%1$s\" is already in your words.</string>
+    <plurals name="learned_uses">
+        <item quantity="one">%d use</item>
+        <item quantity="other">%d uses</item>
+    </plurals>
+    <string name="learned_added">added %1$s</string>
+    <string name="learned_tag_kept">kept</string>
+    <string name="learned_row_desc">%1$s. %2$s. Tap for actions.</string>
+    <string name="learned_changed_to">Changed to %1$s</string>
+    <string name="learned_restore">Restore</string>
+    <string name="learned_restore_desc">Restore %1$s</string>
+</resources>

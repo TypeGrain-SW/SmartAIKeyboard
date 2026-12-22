@@ -62,7 +62,7 @@ class FullBuildTest {
         Robolectric.buildActivity(SettingsActivity::class.java, Intent(app, SettingsActivity::class.java)).use { controller ->
             val activity = controller.setup().get()
             val texts = descendants(activity.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
-            assertTrue(texts.toString(), SettingsPage.DEBUG.description in texts)
+            assertTrue(texts.toString(), app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
         }
     }
 }
