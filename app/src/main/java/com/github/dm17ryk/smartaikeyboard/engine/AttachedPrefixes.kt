@@ -18,7 +18,7 @@ import kotlin.math.ln
 internal class AttachedPrefixes(private val lexicon: Lexicon, prefixes: List<String>) {
 
     /** Log-probability of the rarest dictionary word: every form the dictionary lacks is rarer. */
-    private val floorLogProb: Double = if (lexicon.size == 0) 0.0 else lexicon.logProb(lexicon.size - 1)
+    private val floorLogProb: Double = if (lexicon.size == 0) 0.0 else lexicon.floorLogProb
 
     /** [logShare] of each prefix, longest prefix first. */
     private val logShares: Map<String, Double> =

@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,6 +181,35 @@ class CorrectorSwitchBackTest {
             assertEquals("not enough to build Russian: Hebrew let go first", emptyList<String>(), room.kept())
         } finally {
             room.shutdown()
+        }
+    }
+
+    @Test
+    fun `a language that reads its text asks for the text's room`() {
+        for (lang in listOf("ru", "en", "he")) {
+            assertTrue(lang, CorrectorRepository.need(lang, text = true) > CorrectorRepository.need(lang))
+            assertTrue(lang, CorrectorRepository.size(lang, text = true) > CorrectorRepository.size(lang))
+        }
+        // Hebrew's copy did not open in this install (#644): it reads its text, so the room for its
+        // mapped list is not enough to keep English while it is built.
+        val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+        val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
+        File(lexicons, "he.lex.failed").writeText(stamp)
+        var free = CorrectorRepository.need("he")
+        val room = CorrectorRepository(app, freeHeap = { free }) { 0L }
+        try {
+            load("en", room)
+            room.request("he", keys("he"))
+            assertEquals("English is let go before Hebrew is built from its text", emptyList<String>(), room.kept())
+            load("he", room)
+            // English, mapped, needs only its mapped room: with that, Hebrew stays while it is built.
+            free = CorrectorRepository.need("en")
+            room.request("en", keys("en"))
+            assertEquals(listOf("he"), room.kept())
+            room.awaitWorker()
+        } finally {
+            room.shutdown()
+            lexicons.deleteRecursively()
         }
     }
 

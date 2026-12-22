@@ -4,11 +4,16 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
+import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
@@ -32,6 +37,29 @@ class BuiltInLanguagesTest {
             }
         }
         assertNull(BuiltInLanguages.source(assets, "he").open(LanguageEntry.NAMES))
+    }
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    /** #644: the build bundles each word list compiled; the app maps a copy of it. */
+    @Test
+    fun `the app's assets give each language its compiled word list, mapped`() {
+        val dir = File(temp.root, "lexicons")
+        assertEquals(setOf("en.lex", "ru.lex", "he.lex"), BuiltInLanguages.compiledLists(assets).toSet())
+        for (lang in listOf("en", "ru", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val source = BuiltInLanguages.source(assets, lang, LexiconCopies(dir, "1"))
+            val lexicon = Languages.lexicon(source, misspellings) { reason, e -> throw AssertionError(reason, e) }!!
+            assertTrue(lang, lexicon.isMapped)
+            assertEquals(lang, TestData.lexicon(lang).size, lexicon.size)
+            assertTrue(lang, File(dir, "$lang.lex").isFile)
+        }
+        // Without a folder for the copies, the words come from the text.
+        val reasons = ArrayList<String>()
+        val text = Languages.lexicon(BuiltInLanguages.source(assets, "en"), TestData.misspellings("en")) { r, _ -> reasons += r }!!
+        assertFalse(text.isMapped)
+        assertEquals(1, reasons.size)
     }
 
     @Test
