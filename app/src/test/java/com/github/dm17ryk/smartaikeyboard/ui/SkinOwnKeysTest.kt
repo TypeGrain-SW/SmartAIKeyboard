@@ -44,7 +44,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * A worn skin keeps the user's key options in its own colours (#623): glowing letters glow in its colours and
+ * A worn skin keeps the user's key options (#623): glowing letters take the spectrum ([SkinGlowTest]) and
  * accent Shift and Delete take its accent, never the app's; realistic mechanical keycaps scale the skin's whole
  * cap onto their smaller top. The options stay saved and draw as before with no skin or a plain theme.
  */
