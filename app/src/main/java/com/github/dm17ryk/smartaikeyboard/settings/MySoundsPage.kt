@@ -56,7 +56,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
     /** What the page tells the user now (#691): the last message, or what was found; null for none. */
     private var newsLine: TextView? = null
     /** The [MySounds.news] shown last: what is newer is brought into view, once. */
-    private var newsShown = MySounds.news
+    private var newsShown = if (MySounds.working) -1 else MySounds.news // the work begun on the part's page is news here
     private val showNews = Runnable { showNews() }
     /** When the finger last touched Stop (#665): the tap is heard from then on. */
     private var stopTouchedAt: Long? = null
@@ -72,6 +72,8 @@ private class MySoundsScreen(private val host: SettingsHost) {
 
     init {
         MySounds.listen(render)
+        // Back from choosing a file's part without cutting it: the file is let go.
+        if (MySounds.draft == null && !MySounds.working && !MySounds.partWaits) MySounds.closePart()
         render()
     }
 
@@ -82,6 +84,10 @@ private class MySoundsScreen(private val host: SettingsHost) {
         if (MySounds.recording && MySounds.draft == null && line != null) {
             line.text = recordingText()
             return
+        }
+        if (MySounds.takeOpenPart()) {
+            // Posted: this may be called while a page is being built.
+            root.post { host.open(SettingsPage.SOUND_PART) }
         }
         recordingLine = null
         newsLine = null
@@ -224,6 +230,9 @@ private class MySoundsScreen(private val host: SettingsHost) {
             val n = d.pieces.size
             root.addView(ctx.statusLine(ctx.resources.getQuantityString(R.plurals.my_sounds_found, n, n)).also { newsLine = it })
         }
+        if (d.audio != null && MySounds.part != null) {
+            root.addView(ctx.outlinedButton(R.string.part_choose) { host.open(SettingsPage.SOUND_PART) })
+        }
         d.audio?.let { audio ->
             val ink = TextView(ctx).currentTextColor
             root.addView(WaveformView(ctx, ink, host.style.theme.accent.top).apply {
@@ -295,14 +304,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
         val groups = ctx.choiceRow(GROUP_LABELS.map(ctx::getString), d.pieces[i].group.ordinal) { g ->
             MySounds.update((MySounds.draft ?: return@choiceRow).withGroup(i, PieceGroup.entries[g]))
         }
-        // Less padding than a usual choice: four words such as "Letters" fit a phone's width.
-        for (b in 0 until groups.childCount) {
-            groups.getChildAt(b).apply {
-                minimumWidth = 0
-                setPaddingRelative(ctx.dp(4), paddingTop, ctx.dp(4), paddingBottom)
-            }
-        }
-        addView(groups)
+        addView(tight(groups))
     }
 
     /** A small borderless button showing [glyph], read out as [description]. */
@@ -320,7 +322,17 @@ private class MySoundsScreen(private val host: SettingsHost) {
     // Shared bits.
 
     private fun lengthRow(selected: LengthLimit, onPick: (LengthLimit) -> Unit): View =
-        ctx.choiceRow(LENGTH_LABELS.map(ctx::getString), selected.ordinal) { onPick(LengthLimit.entries[it]) }
+        tight(ctx.choiceRow(LENGTH_LABELS.map(ctx::getString), selected.ordinal) { onPick(LengthLimit.entries[it]) })
+
+    /** [row] with less padding than a usual choice: four words such as "Letters" fit a phone's width (#711). */
+    private fun tight(row: ViewGroup): View = row.apply {
+        for (b in 0 until childCount) {
+            getChildAt(b).apply {
+                minimumWidth = 0
+                setPaddingRelative(ctx.dp(4), paddingTop, ctx.dp(4), paddingBottom)
+            }
+        }
+    }
 
     private fun nameField(text: String): EditText = EditText(ctx).typedText().apply {
         setText(text)

@@ -12,30 +12,30 @@ import java.nio.ByteOrder
 
 /**
  * Reads the first sound track of a file from any sample on (#702), as mono samples at no more than
- * [MonoSink.MAX_RATE]: sample n is the same one whether the file is read from its start or from n on.
+ * [MAX_RATE]: sample n is the same one whether the file is read from its start or from n on.
  *
  * Android's own jump cannot promise that: after it an mp3's times are off by up to 90 ms, and one without a header
  * table does not jump at all. So the packets before the part are stepped over without decoding them (half a second for
  * ten minutes), which keeps the times those of a reading from the start. Decoding begins [PREROLL_US] before the
- * part, as an mp3 or an Opus packet leans on the ones before it. Slow: off the main thread.
+ * part, as an mp3 or an Opus packet leans on the ones before it.
+ *
+ * The phone's own decoders read whatever the phone plays: m4a, mp3, ogg and wav among them, and the sound of a video
+ * (mp4, webm). A video's picture is never selected, so never read or decoded (#701).
  */
-internal class TrackReader(private val ctx: Context, private val uri: Uri) {
+internal class TrackReader(private val ctx: Context, private val uri: Uri) : SoundSource {
 
     /** What the first decoded buffer tells: its time ([originUs]), and the rates. */
-    private class Start(val originUs: Long, val inRate: Int, val factor: Int) {
+    private class Start(val originUs: Long, val inRate: Int, val factor: Int, val durationUs: Long) {
         val rate: Int get() = inRate / factor
     }
 
-    private var start: Start? = null
+    @Volatile private var start: Start? = null
 
-    /** The rate of the samples given, or null when the file cannot be read. Throws [NoSoundTrackException]. */
-    fun rate(): Int? = start()?.rate
+    override fun rate(): Int? = start()?.rate
 
-    /**
-     * Gives the samples from [from] on, piece by piece, to [onSamples] (an array used again, and how many of it), until
-     * that returns false or the sound ends. False when the file cannot be read. Throws [NoSoundTrackException].
-     */
-    fun read(from: Int, onSamples: (FloatArray, Int) -> Boolean): Boolean {
+    override fun lengthHint(): Int = start()?.let { (it.durationUs / 1e6 * it.rate).toLong().coerceIn(0, MAX_SAMPLES).toInt() } ?: 0
+
+    override fun read(from: Int, onSamples: (FloatArray, Int) -> Boolean): Boolean {
         val s = start() ?: return false
         if (from > 0) {
             var begun = false
@@ -64,8 +64,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) {
         var found: Start? = null
         session(Long.MIN_VALUE) { s ->
             s.run { _, _, us ->
-                val factor = MonoSink.factor(s.rate)
-                found = Start(us, s.rate, factor)
+                found = Start(us, s.rate, factor(s.rate), s.durationUs)
                 false
             }
         }
@@ -101,7 +100,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) {
             extractor.setDataSource(ctx, uri, null)
             // A damaged file (a video cut off before its index) may open without an error, with nothing in it.
             if (extractor.trackCount == 0) return false
-            val track = MediaDecoder.soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
+            val track = soundTrack((0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
                 ?: throw NoSoundTrackException()
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
@@ -157,6 +156,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) {
     private class Session(private val extractor: MediaExtractor, private val codec: MediaCodec, format: MediaFormat, val opusStart: Long?) {
         var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             private set
+        val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
         private var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
         private var float = false
         private var mono = FloatArray(0)
@@ -208,7 +208,7 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) {
     }
 
     /** Takes a high rate down by a whole [factor]: each sample the mean of the ones it stands for. */
-    private class Means(private val factor: Int) {
+    internal class Means(private val factor: Int) {
         var samples = FloatArray(0)
             private set
         /** Samples to leave out first, up to the next whole group. */
@@ -237,12 +237,23 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) {
         }
     }
 
-    private companion object {
-        const val TIMEOUT_US = 10_000L
+    internal companion object {
+        /** The highest rate a sound is kept at: what a key sound plays at, and more than any ear needs from one. */
+        const val MAX_RATE = 48_000
+
+        /** The whole factor [inRate] is taken down by to stay within [MAX_RATE] (192 kHz to 48 kHz, 88.2 kHz to 44.1 kHz). */
+        fun factor(inRate: Int): Int = ((inRate + MAX_RATE - 1) / MAX_RATE).coerceAtLeast(1)
+
+        /** The first sound track of a file whose tracks have [mimes], or null: a video's picture often comes first. */
+        fun soundTrack(mimes: List<String?>): Int? = mimes.indexOfFirst { it?.startsWith("audio/") == true }.takeIf { it >= 0 }
+
+        /** Longer than this (12 hours) is not counted: positions are whole numbers of samples. */
+        private const val MAX_SAMPLES = 12L * 3600 * MAX_RATE
+        private const val TIMEOUT_US = 10_000L
         /** Decoded and thrown away before a part: an mp3 leans on up to a fifth of a second before it, Opus on a little more. */
-        const val PREROLL_US = 1_000_000L
+        private const val PREROLL_US = 1_000_000L
         /** More than any Opus packet holds (RFC 6716: 1275 bytes a frame, 120 ms at most). */
-        const val OPUS_MAX_PACKET = 64 * 1024
+        private const val OPUS_MAX_PACKET = 64 * 1024
     }
 }
 

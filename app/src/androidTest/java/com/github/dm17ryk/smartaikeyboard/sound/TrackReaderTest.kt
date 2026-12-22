@@ -35,10 +35,10 @@ class TrackReaderTest {
         val file = File(app.cacheDir, name)
         test.assets.open(name).use { i -> file.outputStream().use(i::copyTo) }
         try {
-            val whole = MediaDecoder.decode(app, Uri.fromFile(file), 60)!!
-            assertTrue("$name: ${whole.samples.size}", whole.samples.size > 5.9 * whole.rate)
             val reader = TrackReader(app, Uri.fromFile(file))
-            assertEquals(whole.rate, reader.rate())
+            val rate = reader.rate()!!
+            val whole = Pcm(reader.gather(listOf(Cut(0, 60 * rate)))!!, rate)
+            assertTrue("$name: ${whole.samples.size}", whole.samples.size > 5.9 * rate)
             for (from in listOf(0, 1, 1151, whole.rate, 2 * whole.rate + 77, (3.3337 * whole.rate).toInt(), 5 * whole.rate + 1)) {
                 val part = FloatArray(whole.rate / 2)
                 var n = 0

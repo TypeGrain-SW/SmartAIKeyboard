@@ -747,4 +747,30 @@
     <string name="news_sounds_title">16 צלילי מקשים חדשים</string>
     <string name="news_sounds_text">אבן, זהב ופלדה, קלפים, אבני מהג׳ונג, צלילי 8 ביט, מקלדת מכנית מוקלטת וקול שאומר כל אות.</string>
     <string name="news_sounds_action">להאזנה</string>
+    <!-- Choosing the part of a file or recording the user's own key sounds are cut from (#702) -->
+    <string name="part_title">בחירת הקטע</string>
+    <string name="part_desc">מאיזה קטע של קובץ או הקלטה נחתכים הצלילים שלכם</string>
+    <string name="part_choose">בחירת הקטע</string>
+    <string name="part_start">התחלה</string>
+    <string name="part_end">סוף</string>
+    <string name="part_keep">השארת הקטע</string>
+    <string name="part_cut_out">גזירת הקטע</string>
+    <string name="part_keep_note">השארה: משתמשים רק במה שבין הקצוות. גזירה: הקטע מוסר ומשתמשים בשאר. הקישו על מקום שנגזר כדי להחזיר אותו.</string>
+    <string name="part_cut_label">נגזר</string>
+    <string name="part_taken">בשימוש: %1$s שנ׳, לכל היותר %2$d שנ׳</string>
+    <string name="part_too_long">נבחרו %1$s שנ׳. כדי לחתוך, קצרו ל־%2$d שנ׳.</string>
+    <string name="part_auto">חיתוך אוטומטי</string>
+    <string name="part_reading">עדיין בקריאה</string>
+    <string name="part_play">השמעה</string>
+    <string name="part_pause">השהיה</string>
+    <string name="part_to_start">לתחילת הקטע</string>
+    <string name="part_to_end">לסוף הקטע</string>
+    <string name="part_zoom_in">הגדלה</string>
+    <string name="part_zoom_out">הקטנה</string>
+    <string name="part_undo">ביטול הצעד</string>
+    <string name="part_redo">ביצוע הצעד שוב</string>
+    <string name="part_earlier">%1$s: עשירית שנייה מוקדם יותר</string>
+    <string name="part_later">%1$s: עשירית שנייה מאוחר יותר</string>
+    <string name="part_wave_desc">הצליל. הקטע הוא מ־%1$s עד %2$s. מקומות שנגזרו: %3$d</string>
+    <string name="part_put_back">החזרת %1$s עד %2$s</string>
 </resources>
