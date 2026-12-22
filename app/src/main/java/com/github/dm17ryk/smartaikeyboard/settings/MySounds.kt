@@ -10,8 +10,8 @@ import com.github.dm17ryk.smartaikeyboard.sound.AudioDecoder
 import com.github.dm17ryk.smartaikeyboard.sound.KeySoundPlayer
 import com.github.dm17ryk.smartaikeyboard.sound.LengthLimit
 import com.github.dm17ryk.smartaikeyboard.sound.MediaDecoder
-import com.github.dm17ryk.smartaikeyboard.sound.Pcm
 import com.github.dm17ryk.smartaikeyboard.sound.PiecePlayer
+import com.github.dm17ryk.smartaikeyboard.sound.Recording
 import com.github.dm17ryk.smartaikeyboard.sound.RecordingCleanup
 import com.github.dm17ryk.smartaikeyboard.sound.SoundDraft
 import com.github.dm17ryk.smartaikeyboard.sound.SoundPack
@@ -78,25 +78,30 @@ internal object MySounds {
     fun record(ctx: Context) {
         if (recording || working) return
         PiecePlayer.stop()
-        val r = SoundRecorder(onTick = { seconds = it; changed() }, onDone = ::recorded)
+        val r = SoundRecorder(onTick = ::tick, onDone = ::recorded)
         say(0)
         seconds = 0
         if (r.start(ctx)) recorder = r else say(R.string.my_sounds_mic_failed)
         changed()
     }
 
-    /** Ends the recording, if one is under way; its sounds follow. */
-    fun stopRecording() {
-        recorder?.stop()
+    private fun tick(second: Int) {
+        seconds = second
+        changed()
     }
 
-    private fun recorded(pcm: Pcm?) {
+    /** Ends the recording, if one is under way; its sounds follow. [touchedAt]: when the finger touched Stop ([SoundRecorder.stop]). */
+    fun stopRecording(touchedAt: Long? = null) {
+        recorder?.stop(touchedAt)
+    }
+
+    internal fun recorded(recording: Recording?) {
         recorder = null
-        if (pcm == null) {
+        if (recording == null) {
             say(R.string.my_sounds_mic_failed)
             changed()
         } else {
-            cut(pcm)
+            cut { limit -> SoundDraft.ofRecording(recording, limit) }
         }
     }
 
@@ -120,7 +125,7 @@ internal object MySounds {
                     changed()
                 }
             } else {
-                main.post { cut(pcm) }
+                main.post { cut { limit -> SoundDraft.of(pcm, limit) } }
             }
         }
     }
@@ -132,13 +137,15 @@ internal object MySounds {
         changed()
     }
 
-    private fun cut(pcm: Pcm) {
+    /** Shows the sounds [make] finds, cut to the length chosen; a message when it finds nothing was played. */
+    private fun cut(make: (LengthLimit) -> SoundDraft?) {
         start()
         val limit = limit
         worker.execute {
-            val d = SoundDraft.of(pcm, limit)
+            val d = make(limit)
             main.post {
                 working = false
+                if (d == null) say(R.string.my_sounds_none_found)
                 draft = d
                 name = ""
                 changed()
@@ -233,6 +240,9 @@ internal object MySounds {
         say(0)
         listener = null
     }
+
+    /** The recording under way is [second] seconds long; for tests. */
+    internal fun tickForTests(second: Int) = tick(second)
 
     /** Puts [d] in place as if it had just been cut; for tests and screenshots. */
     internal fun showForTests(d: SoundDraft?) {

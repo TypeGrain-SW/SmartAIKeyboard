@@ -1,10 +1,12 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.annotation.SuppressLint
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -45,9 +47,13 @@ private class MySoundsScreen(private val host: SettingsHost) {
 
     /**
      * The play buttons of the sounds being made: they change nothing, so they stay on while the sounds are saved.
-     * Above [init], which draws them at once when the page opens on sounds being made.
+     * Above [init], as what follows: it draws the page at once, on sounds being made or recorded.
      */
     private val plays = mutableListOf<View>()
+    /** The line with the seconds recorded, while [MySounds.recording]; null otherwise. */
+    private var recordingLine: TextView? = null
+    /** When the finger last touched Stop (#665): the tap is heard from then on. */
+    private var stopTouchedAt: Long? = null
     val root: LinearLayout = ctx.column().apply {
         // The page holds its listener, so MySounds (which holds it weakly) stops calling once it is gone.
         tag = render
@@ -64,6 +70,14 @@ private class MySoundsScreen(private val host: SettingsHost) {
     }
 
     fun render() {
+        // Each second only the time changes: a page made anew would take Stop from under the finger on it, and that
+        // tap would be left in the recording as a sound (#665).
+        val line = recordingLine
+        if (MySounds.recording && MySounds.draft == null && line != null) {
+            line.text = recordingText()
+            return
+        }
+        recordingLine = null
         root.removeAllViews()
         val draft = MySounds.draft
         if (draft != null) renderDraft(draft) else renderHome()
@@ -82,8 +96,9 @@ private class MySoundsScreen(private val host: SettingsHost) {
         root.addView(ctx.subheading(ctx.getString(R.string.my_sounds_length)))
         root.addView(lengthRow(MySounds.limit) { MySounds.limit = it })
         if (MySounds.recording) {
-            root.addView(ctx.button(ctx.getString(R.string.my_sounds_stop)) { MySounds.stopRecording() })
-            root.addView(ctx.statusLine(ctx.getString(R.string.my_sounds_recording, MySounds.seconds, RecordingCleanup.MAX_SECONDS)))
+            stopTouchedAt = null
+            root.addView(ctx.button(ctx.getString(R.string.my_sounds_stop)) { MySounds.stopRecording(stopTouchedAt) }.apply(::noteTouch))
+            root.addView(ctx.statusLine(recordingText()).also { recordingLine = it })
         } else {
             val record = ctx.button(ctx.getString(R.string.my_sounds_record)) {
                 host.askForMicrophone { allowed -> if (allowed) MySounds.record(ctx) else MySounds.noMicrophone() }
@@ -94,6 +109,18 @@ private class MySoundsScreen(private val host: SettingsHost) {
         }
         addStatus()
         root.addView(ctx.note(ctx.getString(R.string.my_sounds_privacy)))
+    }
+
+    private fun recordingText() = ctx.getString(R.string.my_sounds_recording, MySounds.seconds, RecordingCleanup.MAX_SECONDS)
+
+    /** Keeps when the finger comes down on [stop]: the click comes only as it lifts, a tenth of a second later. */
+    @SuppressLint("ClickableViewAccessibility") // only looks: the button handles the touch and clicks itself
+    private fun noteTouch(stop: View) = stop.setOnTouchListener { _, e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> stopTouchedAt = e.eventTime
+            MotionEvent.ACTION_CANCEL -> stopTouchedAt = null
+        }
+        false
     }
 
     private fun packCard(pack: SoundPack): View = ctx.column {
