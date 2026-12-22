@@ -33,8 +33,8 @@ class LensTarget(
  * Lens mode (#401): while it is on, a touch on the keys moves a focus instead of typing at once. The focus
  * is the key under the finger, one to one; a lens above the finger ([offsetPx], to the side near the top)
  * shows that part of the keys enlarged with the key in focus outlined. Lifting types the key in focus as
- * its tap, with its press sound and vibration. Holding on a key for the long-press time opens its extra
- * characters, picked the same way; lifting outside them cancels. No gestures: every movement only moves
+ * its tap, with its press sound and vibration. Holding on a key for the lens's own time ([holdMs]) opens its
+ * extra characters, picked the same way; lifting outside them cancels. No gestures: every movement only moves
  * the focus. A focus that changes gives a light tick and, with speech on, is said aloud ([voice]).
  * The keys come from the keyboard view each time a finger goes down.
  */
@@ -280,7 +280,7 @@ class LensController(
         show(o)
     }
 
-    /** The hold lasted the long-press time on the key in focus: its extra characters open, if it has any. */
+    /** The hold lasted [holdMs] on the key in focus: its extra characters open, if it has any. */
     private fun hold() {
         val o = open ?: return
         if (o.session.extras != null || o.session.outside) return
