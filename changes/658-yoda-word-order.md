@@ -7,8 +7,8 @@ comes first, then the subject, and the helping verb ends the sentence ("Finish m
 examples in English, Russian and Hebrew. Not every sentence of a longer text is turned round.
 
 Test:
-- Open Fix & style, pick Yoda and try "I can't come tonight, I have to finish my work" and a Russian sentence
-  with "должен" or "могу".
+- Open Fix & style, pick Yoda and try "I can't come tonight, I have to finish my work".
+- Try a Russian sentence with "должен" or "могу": that word should end the sentence.
 - Try a text of four or five sentences: some of them should keep their usual order.
 - In Translate, pick Yoda with another target language: the answer comes in that language.
 
