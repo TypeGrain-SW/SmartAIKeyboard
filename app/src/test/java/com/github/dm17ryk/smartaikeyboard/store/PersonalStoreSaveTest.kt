@@ -315,15 +315,29 @@ class PersonalStoreSaveTest {
     }
 
     @Test
-    fun `an unreadable line is dropped, counted, and never logged`() {
+    fun `a bad line is dropped alone, a cut-off last line is never made, a newer one is kept`() {
         pendingFile.parentFile!!.mkdirs()
-        pendingFile.writeText("1\tword\tru\tкот\n2\tword\tru\tпёс\n1\tjump\tru\tмышь\nгусь\n1\tword\tru\tдва слова\n")
+        pendingFile.writeText(
+            "1\tword\tru\tкот\n" +
+                "1\tjump\tru\tмышь\n" + // an action this version does not know
+                "гусь\n" + // not a line at all
+                "1\tword\tru\tдва слова\n" + // not one word
+                "1\tremoved\tru\tдом\n" + // good, after the bad ones
+                "2\tword\tru\tпёс\textra\n" + // a newer version's line
+                "1\tword\tru\tкотен", // cut off: it would read as a shorter word
+        )
         ShadowLog.clear()
-        val list = PendingDeletions(pendingFile).all()
-        assertEquals(listOf(PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот")), list)
+        val pending = PendingDeletions(pendingFile)
+        val kot = PendingDeletions.Deletion(PendingDeletions.Action.WORD, "ru", "кот")
+        val dom = PendingDeletions.Deletion(PendingDeletions.Action.REMOVED, "ru", "дом")
+        assertEquals(listOf(kot, dom), pending.all())
         val logged = ShadowLog.getLogs().joinToString("\n") { it.msg }
-        assertTrue(logged, logged.contains("4 pending deletions unreadable"))
-        for (word in listOf("пёс", "мышь", "гусь", "два")) assertFalse(logged, logged.contains(word))
+        assertTrue(logged, logged.contains("4 pending deletions unreadable, dropped"))
+        assertTrue(logged, logged.contains("1 pending deletions of a newer version, kept"))
+        for (word in listOf("пёс", "мышь", "гусь", "два", "котен")) assertFalse(logged, logged.contains(word))
+
+        assertTrue(pending.done(kot))
+        assertEquals("1\tremoved\tru\tдом\n2\tword\tru\tпёс\textra\n", pendingFile.readText())
     }
 
     @Test

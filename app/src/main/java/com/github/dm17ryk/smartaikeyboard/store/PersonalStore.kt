@@ -134,6 +134,15 @@ class PersonalStore(
     @VisibleForTesting
     internal var lastSavedRows = 0
 
+    /** For the bench: the bytes in the write-ahead log, which is then emptied (TRUNCATE); -1 when the store cannot be used. */
+    @VisibleForTesting
+    @Synchronized
+    internal fun logBytesThenEmpty(): Long = using(-1L) { db ->
+        val bytes = File(file.path + "-wal").length()
+        query(db, "PRAGMA wal_checkpoint(TRUNCATE)")
+        bytes
+    }
+
     // ------------------------------------------------------------ reading
 
     /** The learned words of [lang]: empty when none are stored; null when the store cannot be used this run. */

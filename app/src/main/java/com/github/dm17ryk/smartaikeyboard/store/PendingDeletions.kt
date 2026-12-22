@@ -15,9 +15,12 @@ import java.io.IOException
  * unless the store fails.
  *
  * One line per deletion, its fields split by tabs: the line's version ([VERSION]), the action
- * ([Action.code]), the language, and the word when the action has one. A line that does not read is
- * dropped, with a count in the log and never the word. The file is replaced whole on every change
- * (written beside it, synced, then renamed over it), so a kill leaves the old list or the new one.
+ * ([Action.code]), the language, and the word when the action has one. The file is replaced whole on
+ * every change (written beside it, synced, then renamed over it), so a kill leaves the old list or the
+ * new one: a line cut off can come only from a damaged file system. Each line is read on its own; one
+ * that does not read, or a last one without its line break (cut off), is dropped, with a count in the
+ * log and never the word. A line of a newer version (written by a newer build, then an older one was
+ * installed) is kept as it is, for the build that knows it.
  *
  * The list is kept in memory too: a deletion the file could not take (a full disk) is still made, and
  * still held back in this run until the store holds it; only a kill then loses it.
@@ -42,6 +45,12 @@ internal class PendingDeletions(private val file: File) {
     /** The next list, written and synced beside [file] before it is renamed over it. */
     private val newFile = File(file.path + ".new")
     private var list: MutableList<Deletion>? = null
+
+    /**
+     * Lines of another version (a newer build wrote them, then an older one was installed): neither
+     * made nor dropped here, written back as they were, so the build that knows them makes them.
+     */
+    private var foreign: List<String> = emptyList()
 
     /** The deletions not yet held by the store, the oldest first. */
     @Synchronized
@@ -74,6 +83,7 @@ internal class PendingDeletions(private val file: File) {
     @Synchronized
     fun clear(): Boolean {
         list = ArrayList()
+        foreign = emptyList()
         return write(emptyList())
     }
 
@@ -88,21 +98,38 @@ internal class PendingDeletions(private val file: File) {
             Log.w(TAG, "pending deletions not read: ${e.javaClass.simpleName}")
             return ArrayList()
         }
-        val lines = text.lineSequence().filter { it.isNotEmpty() }.toList()
-        val read = lines.mapNotNullTo(ArrayList(), ::deletionOf)
-        if (read.size < lines.size) Log.w(TAG, "${lines.size - read.size} pending deletions unreadable, dropped")
+        // Each line is read on its own: a bad one never takes the ones after it along. Only a line
+        // ended by a line break is whole; a last one without it was cut off (it could read as a
+        // shorter word, so it is never made).
+        val lines = text.split('\n')
+        val whole = lines.dropLast(1).filter { it.isNotEmpty() }
+        val torn = if (lines.last().isNotEmpty()) 1 else 0
+        val read = ArrayList<Deletion>()
+        val kept = ArrayList<String>()
+        for (line in whole) {
+            val version = line.substringBefore('\t').toIntOrNull()
+            when {
+                version != null && version > VERSION.toInt() -> kept += line
+                else -> deletionOf(line)?.let { read += it }
+            }
+        }
+        foreign = kept
+        val dropped = whole.size - read.size - kept.size + torn
+        if (dropped > 0) Log.w(TAG, "$dropped pending deletions unreadable, dropped")
+        if (kept.isNotEmpty()) Log.w(TAG, "${kept.size} pending deletions of a newer version, kept")
         return read
     }
 
-    /** Writes [list] in place of the file, or deletes the file when [list] is empty. False when that failed. */
+    /** Writes [list] in place of the file, or deletes the file when nothing is left. False when that failed. */
     private fun write(list: List<Deletion>): Boolean {
-        if (list.isEmpty()) {
+        if (list.isEmpty() && foreign.isEmpty()) {
             newFile.delete()
             return (file.delete() || !file.exists()) && !newFile.exists()
         }
         return try {
             file.parentFile?.mkdirs()
-            val text = list.filter(::encodable).joinToString("") { "$VERSION\t${it.action.code}\t${it.lang}\t${it.word}\n" }
+            val text = list.filter(::encodable).joinToString("") { "$VERSION\t${it.action.code}\t${it.lang}\t${it.word}\n" } +
+                foreign.joinToString("") { "$it\n" }
             FileOutputStream(newFile).use { out ->
                 out.write(text.toByteArray(Charsets.UTF_8))
                 out.fd.sync()

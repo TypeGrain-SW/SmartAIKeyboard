@@ -431,19 +431,29 @@ class PersonalModel(val lang: String) {
 
     /**
      * The rows of [changes] as the model holds them now, not when they were taken: a word forgotten since
-     * is [Rows.gone], so a deletion wins over a change taken before it. Holds [lock] only while copying.
+     * is [Rows.gone], so a deletion wins over a change taken before it. Holds [lock] only while copying
+     * the keys. A table changed whole (20,000 rows and more) is copied without it, so typing never waits
+     * for that copy (47 ms on the emulator): its maps take changes while they are read, and a change made
+     * meanwhile is noted again, so the next save writes it as it is then.
      */
-    fun rowsOf(changes: Changes): Rows = synchronized(lock) {
-        val tables = changes.tables.associateWith(::tableEntries)
+    fun rowsOf(changes: Changes): Rows {
         val entries = ArrayList<Entry>()
         val gone = ArrayList<Key>()
-        for (k in changes.keys) {
-            if (k.tag in tables) continue
-            val e = entryOf(k)
-            if (e == null) gone += k else entries += e
+        synchronized(lock) {
+            val start = System.nanoTime()
+            for (k in changes.keys) {
+                if (k.tag in changes.tables) continue
+                val e = entryOf(k)
+                if (e == null) gone += k else entries += e
+            }
+            lastLockNanos = System.nanoTime() - start
         }
-        Rows(tables, entries, gone)
+        return Rows(changes.tables.associateWith(::tableEntries), entries, gone)
     }
+
+    /** How long the last [rowsOf] held [lock], for the store's bench. */
+    @Volatile var lastLockNanos = 0L
+        private set
 
     private fun entryOf(k: Key): Entry? = when (k.tag) {
         BOLDNESS -> Entry(BOLDNESS, "", doubleArrayOf(boldness))
