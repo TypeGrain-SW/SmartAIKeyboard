@@ -46,9 +46,10 @@ class BuiltInLanguagesTest {
     @Test
     fun `the app's assets give each language its compiled word list, mapped`() {
         val dir = File(temp.root, "lexicons")
+        assertEquals(setOf("en.lex", "ru.lex", "he.lex"), BuiltInLanguages.compiledLists(assets).toSet())
         for (lang in listOf("en", "ru", "he")) {
             val misspellings = TestData.misspellings(lang)
-            val source = BuiltInLanguages.source(assets, lang, dir)
+            val source = BuiltInLanguages.source(assets, lang, LexiconCopies(dir, "1"))
             val lexicon = Languages.lexicon(source, misspellings) { reason, e -> throw AssertionError(reason, e) }!!
             assertTrue(lang, lexicon.isMapped)
             assertEquals(lang, TestData.lexicon(lang).size, lexicon.size)

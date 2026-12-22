@@ -2,7 +2,6 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.BufferedReader
 import java.io.InputStream
-import java.nio.ByteBuffer
 
 /** The files a language may have (#476); each is read in the format its loader takes. */
 enum class LanguageEntry {
@@ -45,7 +44,7 @@ interface LanguageSource {
      *
      * @throws java.io.IOException when the file is there but cannot be mapped.
      */
-    fun mapLexicon(): ByteBuffer? = null
+    fun mapLexicon(): LexiconFile.Mapped? = null
 }
 
 /**
@@ -61,7 +60,7 @@ class AssetSource(
     private val list: (folder: String) -> Array<String>?,
     private val openAsset: (path: String) -> InputStream,
     override val rules: LanguageRules = LanguageRules.builtIn(id),
-    private val mapAsset: ((path: String) -> ByteBuffer)? = null,
+    private val mapAsset: ((path: String) -> LexiconFile.Mapped)? = null,
 ) : LanguageSource {
 
     override fun open(entry: LanguageEntry): BufferedReader? {
@@ -70,7 +69,7 @@ class AssetSource(
         return openAsset("$folder/$name").bufferedReader(Charsets.UTF_8)
     }
 
-    override fun mapLexicon(): ByteBuffer? {
+    override fun mapLexicon(): LexiconFile.Mapped? {
         val map = mapAsset ?: return null
         val name = "$id.${LexiconFile.EXTENSION}"
         if (name !in list(DICT_DIR).orEmpty()) return null

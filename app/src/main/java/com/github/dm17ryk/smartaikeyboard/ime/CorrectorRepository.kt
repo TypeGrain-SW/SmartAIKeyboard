@@ -13,7 +13,6 @@ import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
-import com.github.dm17ryk.smartaikeyboard.engine.LexiconFormatException
 import com.github.dm17ryk.smartaikeyboard.engine.Misspellings
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.ProperNouns
@@ -71,9 +70,16 @@ class CorrectorRepository(
     private val personalDir = File(context.filesDir, UserWords.PERSONAL_DIR)
     /**
      * The copies of the compiled word lists that are mapped (#644, [BuiltInLanguages.source]): made
-     * again from the APK at any time, so kept out of backups.
+     * again from the APK at any time, so kept out of backups. Checked again after each update of the
+     * app ([installStamp]). Made on the worker only.
      */
-    private val lexiconDir = File(context.noBackupFilesDir, "lexicons")
+    private val lexiconCopies by lazy {
+        LexiconCopies(File(context.noBackupFilesDir, "lexicons"), installStamp(context)) { name, bytes, ms ->
+            Log.i(TAG, "copied the compiled word list ${name.substringBefore('.')}: $bytes bytes in $ms ms")
+        }
+    }
+    /** Whether [load] cleared the copies' folder of leftovers yet: once per keyboard. */
+    private var copiesCleaned = false
 
     /**
      * Called on the main thread when a language finished loading (or failed: corrector null); [ms]:
@@ -352,8 +358,14 @@ class CorrectorRepository(
 
     private fun load(lang: String, wanted: Keys, gen: Long): Corrector? {
         // Every file of the language is read through its source (#476): today the app's assets.
-        val language = BuiltInLanguages.source(context.assets, lang, lexiconDir)
         val started = System.currentTimeMillis()
+        if (!copiesCleaned) {
+            copiesCleaned = true
+            // Copies cut off, and those of languages an update took out of the app (#644).
+            runCatching { lexiconCopies.clean(BuiltInLanguages.compiledLists(context.assets)) }
+                .onFailure { Log.w(TAG, "cannot clear the copied word lists", it) }
+        }
+        val language = BuiltInLanguages.source(context.assets, lang, lexiconCopies)
         // The language left is the spare only when the heap has room for both; otherwise switchTo already
         // let it go, so it can be collected before this one is built (#625).
         val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
@@ -368,8 +380,9 @@ class CorrectorRepository(
             } else {
                 Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
             }
-            // A copy that would not open (damaged on the disk) is made again on the next load.
-            if (error is LexiconFormatException) BuiltInLanguages.forgetCopy(lang, lexiconDir)
+            // The copy was checked when it was made, so one made again would fail as well: the text is
+            // read until the app changes, rather than 24 MB copied at every load.
+            if (error != null) lexiconCopies.failed(lang)
         } ?: return null
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
@@ -542,6 +555,16 @@ class CorrectorRepository(
         /** The heap one corrector of [lang] takes, in bytes ([CORRECTOR_MB]); one not measured counts as the largest. */
         fun size(lang: String): Long = (CORRECTOR_MB[lang] ?: CORRECTOR_MB.values.max()) * MB
     }
+}
+
+/**
+ * Tells one install of the app from the next: its last update time. The copied word lists are
+ * checked again after each update (#644, [LexiconCopies]); "0" when the package manager cannot say.
+ */
+private fun installStamp(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+} catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+    "0"
 }
 
 /** How many bytes the heap can still grow by: its limit less what is in use, garbage included. */

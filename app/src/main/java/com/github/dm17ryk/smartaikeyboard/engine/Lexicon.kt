@@ -56,6 +56,13 @@ class Lexicon internal constructor(
     fun countedWords(): List<String> =
         if (!store.hasGenerated) words() else (0 until size).mapNotNull { id -> if (store.isGenerated(id)) null else store.word(id) }
 
+    /**
+     * [countedWords] one at a time, in the same order: of a mapped list, each word is a String only
+     * while the caller looks at it, so going through them all keeps none on the heap.
+     */
+    fun countedWordSequence(): Sequence<String> =
+        (0 until size).asSequence().filter { id -> !store.isGenerated(id) }.map { id -> store.word(id) }
+
     fun logProb(id: Int): Double = store.logProb(id)
 
     /** Log-probability of [word] (lower-case), or null when the word is unknown. */

@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.Buffer
 import java.nio.ByteBuffer
@@ -242,18 +243,68 @@ object LexiconFile {
         buffer.position(from)
     }
 
-    /** Maps [file] read-only (the tests; the app maps its asset). */
+    /** Maps [file] read-only. */
     fun map(file: File): ByteBuffer = RandomAccessFile(file, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }
+
+    /**
+     * A compiled file mapped into memory, and whether the CRC of its body was already checked
+     * through a stream ([check]) since it was last written. Then [open] need not read the whole map
+     * once more: a bad block met through a map stops the app (SIGBUS) where a stream only throws.
+     */
+    class Mapped(val buffer: ByteBuffer, val bodyChecked: Boolean)
+
+    /** The file size a [HEADER_SIZE]-byte header gives, or -1 when [header] is too short to say. */
+    fun fileSize(header: ByteArray): Long =
+        if (header.size < FILE_SIZE_AT + Int.SIZE_BYTES) -1L
+        else ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(FILE_SIZE_AT).toLong() and 0xFFFFFFFFL
+
+    /**
+     * Reads a compiled file whole through [input] and checks what a stream can: the magic, the
+     * version, the header size, the length its header gives and the CRC of its body. A bad block of
+     * the storage shows here as an [IOException] (where a read through a map would stop the app).
+     *
+     * @throws LexiconFormatException when it is not a whole, undamaged file of this version.
+     */
+    fun check(input: InputStream) {
+        val header = ByteArray(HEADER_SIZE)
+        var got = 0
+        while (got < header.size) {
+            val n = input.read(header, got, header.size - got)
+            if (n < 0) break
+            got += n
+        }
+        val h = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+        fun expect(ok: Boolean, problem: () -> String) {
+            if (!ok) throw LexiconFormatException("compiled word list: ${problem()}")
+        }
+        expect(got == header.size) { "$got bytes, too short for its header" }
+        expect(h.getInt(MAGIC_AT) == MAGIC) { "not a compiled word list (magic 0x${Integer.toHexString(h.getInt(MAGIC_AT))})" }
+        expect(h.getInt(VERSION_AT) == VERSION) { "format version ${h.getInt(VERSION_AT)}, this app reads version $VERSION" }
+        expect(h.getInt(HEADER_SIZE_AT) == HEADER_SIZE) { "header of ${h.getInt(HEADER_SIZE_AT)} bytes, not $HEADER_SIZE" }
+        val crc = CRC32()
+        val chunk = ByteArray(CRC_CHUNK)
+        var size = HEADER_SIZE.toLong()
+        while (true) {
+            val n = input.read(chunk)
+            if (n < 0) break
+            crc.update(chunk, 0, n)
+            size += n
+        }
+        expect(size == fileSize(header)) { "${fileSize(header)} bytes written, $size read: cut off or grown" }
+        expect(crc.value.toInt() == h.getInt(CRC_AT)) { "damaged: CRC 0x${Integer.toHexString(crc.value.toInt())}, not 0x${Integer.toHexString(h.getInt(CRC_AT))}" }
+    }
 
     /**
      * The word list of the compiled file in [buffer] (all of it, from index 0 to its limit), which
      * must have left out [exclude] as the app leaves them out. The buffer is only read, through
-     * absolute reads, so the list may be used from several threads at once.
+     * absolute reads, so the list may be used from several threads at once. [checkBody] false skips
+     * the CRC of the body, for a file [check]ed through a stream already ([Mapped.bodyChecked]); every
+     * count and section bound is checked in any case.
      *
      * @throws LexiconFormatException when the file is not one this version reads, is damaged, or
      *   left out other words.
      */
-    fun open(buffer: ByteBuffer, exclude: Set<String>): Lexicon {
+    fun open(buffer: ByteBuffer, exclude: Set<String>, checkBody: Boolean = true): Lexicon {
         val b = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val size = b.limit()
         fun expect(ok: Boolean, problem: () -> String) {
@@ -288,8 +339,10 @@ object LexiconFile {
             end = offset.toLong() + bytes
             sections += b.duplicate().also { bounds(it, offset, offset + bytes) }.slice().order(ByteOrder.LITTLE_ENDIAN)
         }
-        val crc = bodyCrc(b, size)
-        expect(crc == b.getInt(CRC_AT)) { "damaged: CRC 0x${Integer.toHexString(crc)}, not 0x${Integer.toHexString(b.getInt(CRC_AT))}" }
+        if (checkBody) {
+            val crc = bodyCrc(b, size)
+            expect(crc == b.getInt(CRC_AT)) { "damaged: CRC 0x${Integer.toHexString(crc)}, not 0x${Integer.toHexString(b.getInt(CRC_AT))}" }
+        }
         expect(b.getInt(EXCLUDED_AT) == excludedHash(exclude)) { "compiled with other misspellings left out than this app's ${exclude.size}" }
         val store = MappedLexiconStore(sections, counts.words, counts.nodes, counts.slotBits, idBits, b.getDouble(FLOOR_AT), counts.leftOut)
         expect(store.stringsEndAt(Section.WORD_STARTS, counts.words, counts.wordChars) &&

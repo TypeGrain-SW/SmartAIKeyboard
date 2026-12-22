@@ -2,6 +2,10 @@ package com.github.dm17ryk.smartaikeyboard.engine
 
 import java.io.File
 import java.io.StringReader
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -23,6 +27,7 @@ class CorrectorFootprintTest {
     fun `heap, load and correct time (opt in)`() {
         assumeTrue("set FOOTPRINT=1 to measure", System.getenv("FOOTPRINT") == "1")
         val text = StringBuilder("# Corrector footprint (JVM unit-test run)\n")
+        warmUp()
         for (lang in listOf("ru", "en", "he")) {
             val misspellings = TestData.misspellings(lang)
             val wordsText = TestData.source(lang).open(LanguageEntry.WORDS)!!.use { it.readText() }
@@ -33,6 +38,28 @@ class CorrectorFootprintTest {
         }
         File(TestData.moduleDir, "build/footprint").apply { mkdirs() }.resolve("report.txt").writeText(text.toString())
         println(text)
+    }
+
+    /**
+     * Lookups and pair loads on both kinds of word list of every language before anything is timed.
+     * The JIT compiles a call for the kinds of word list it has seen so far, so without this the
+     * order of the measurements (ru from text first) could favour one kind (#644 review).
+     */
+    private fun warmUp() {
+        for (lang in listOf("ru", "en", "he")) {
+            val misspellings = TestData.misspellings(lang)
+            val compiled = File(TestData.lexiconDir, "$lang.${LexiconFile.EXTENSION}")
+            val kinds = listOf(TestData.textLexicon(lang), LexiconFile.open(LexiconFile.map(compiled), misspellings.words))
+            val queries = evalCases(lang, WARM_CASES, seed = SEED + 2).flatMap { listOf(it.typed, it.intended, it.previous) }
+            var sink = 0
+            repeat(WARM_ROUNDS) {
+                for (lexicon in kinds) {
+                    repeat(WARM_LOOKUP_ROUNDS) { for (q in queries) sink += lexicon.rank(q) ?: -1 }
+                    sink += TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }.hashCode()
+                }
+            }
+            check(sink != 42)
+        }
     }
 
     private fun measure(lang: String, how: String, loadLexicon: () -> Lexicon): String {
@@ -55,6 +82,16 @@ class CorrectorFootprintTest {
         fun heap(k: Int) = mb(heaps.map { it[k] }.sorted()[heaps.size / 2])
         out.append("- heap after GC (MB, median of $HEAP_ROUNDS): word list ${heap(0)}, + word pairs ${heap(1)}, " +
             "+ letter model and corrector ${heap(2)}, whole corrector ${heap(3)}\n")
+
+        // The build's peak (#625, #644): the most heap in use while one corrector is built as the app
+        // builds it (the word pairs read from their file), above what was in use before.
+        val build = peakDuring {
+            val lexicon = loadLexicon()
+            val pairs = TestData.source(lang).open(LanguageEntry.BIGRAMS)!!.use { BigramModel.load(it, lexicon) }
+            corrector(lang, lexicon, pairs)
+        }
+        out.append("- build (MB, live heap sampled after a full GC every ${PEAK_SAMPLE_MS} ms): peak ${mb(build.peak)}, " +
+            "kept ${mb(build.kept)}, margin ${mb(build.peak - build.kept)} (${build.samples} samples)\n")
 
         // Load times: warm rounds, from the text already in memory.
         val lexTimes = (1..LOAD_ROUNDS).map { nanos { loadLexicon() } }.drop(1).sorted()
@@ -98,6 +135,37 @@ class CorrectorFootprintTest {
 
     private inline fun nanos(block: () -> Unit): Long { val t = System.nanoTime(); block(); return System.nanoTime() - t }
 
+    /** A build's heap, above the heap in use before it: the most seen, and what it kept. */
+    private class Build(val peak: Long, val kept: Long, val samples: Int)
+
+    /**
+     * Runs [build] while another thread collects the garbage every [PEAK_SAMPLE_MS] ms and notes the
+     * heap still in use: the live heap, which is what an out-of-memory error counts. Each full
+     * collection stops the build too, so the samples are dense in the build's own progress. A
+     * sample cannot catch a peak shorter than the gap between two, so the peak is a lower bound.
+     */
+    private fun peakDuring(build: () -> Any): Build {
+        val before = usedAfterGc()
+        val peak = AtomicLong(before)
+        val samples = AtomicInteger()
+        val running = AtomicBoolean(true)
+        val sampler = thread(isDaemon = true, name = "heap-sampler") {
+            val rt = Runtime.getRuntime()
+            while (running.get()) {
+                System.gc()
+                peak.accumulateAndGet(rt.totalMemory() - rt.freeMemory()) { a, b -> maxOf(a, b) }
+                samples.incrementAndGet()
+                Thread.sleep(PEAK_SAMPLE_MS)
+            }
+        }
+        val built = build()
+        running.set(false)
+        sampler.join()
+        val after = usedAfterGc()
+        check(built.hashCode() != 0 || after > 0) // keeps what was built alive until the heap after it is read
+        return Build(peak.get() - before, after - before, samples.get())
+    }
+
     private fun mb(bytes: Long) = "%.1f".format(bytes / 1048576.0)
 
     private fun ms(nanos: Long) = "%.0f".format(nanos / 1e6)
@@ -113,6 +181,9 @@ class CorrectorFootprintTest {
         const val LOAD_ROUNDS = 6
         const val TIME_ROUNDS = 5
         const val LOOKUPS = 200_000
+        const val PEAK_SAMPLE_MS = 10L
+        const val WARM_ROUNDS = 2
+        const val WARM_LOOKUP_ROUNDS = 20
         private val WORD = Regex("[\\p{L}\\p{M}'’-]+")
 
         /** Used heap after a few full collections, in bytes (the #644 spike's method). */

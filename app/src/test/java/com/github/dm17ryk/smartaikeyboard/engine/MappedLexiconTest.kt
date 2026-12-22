@@ -42,6 +42,9 @@ class MappedLexiconTest {
                 assertEquals("$lang $w", id, mapped.idOf(w))
             }
             assertEquals(lang, text.countedWords(), mapped.countedWords())
+            // The letter model reads them one at a time (#644 review): the same words, in the same order.
+            assertEquals(lang, text.countedWords(), mapped.countedWordSequence().toList())
+            assertEquals(lang, text.countedWords(), text.countedWordSequence().toList())
             assertEquals(lang, text.words(), mapped.words())
             assertEquals(lang, text.nodeCount, mapped.nodeCount)
             for (node in 0 until text.nodeCount) {
@@ -171,6 +174,24 @@ class MappedLexiconTest {
         assertTrue(other, other.contains("misspellings"))
     }
 
+    /** #644 review: a copy is checked through a stream, where a bad block throws instead of stopping the app. */
+    @Test
+    fun `a stream check finds what the CRC pass of open finds, and open may then skip it`() {
+        val good = smallFile()
+        LexiconFile.check(good.inputStream())
+        val flipped = good.copyOf().also { it[it.size - 3] = (it[it.size - 3].toInt() xor 4).toByte() }
+        assertTrue(failure("flipped") { LexiconFile.check(flipped.inputStream()) }.contains("damaged"))
+        assertTrue(failure("cut off") { LexiconFile.check(good.copyOf(good.size - 8).inputStream()) }.contains("cut off"))
+        assertTrue(failure("grown") { LexiconFile.check((good + ByteArray(8)).inputStream()) }.contains("cut off or grown"))
+        assertTrue(failure("short") { LexiconFile.check(good.copyOf(10).inputStream()) }.contains("too short"))
+        val version = good.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(4, LexiconFile.VERSION + 1) }
+        assertTrue(failure("version") { LexiconFile.check(version.inputStream()) }.contains("format version"))
+        assertEquals(good.size.toLong(), LexiconFile.fileSize(good.copyOf(LexiconFile.HEADER_SIZE)))
+        assertEquals(-1L, LexiconFile.fileSize(good.copyOf(8)))
+        // Checked already: open reads the counts and bounds only, not every byte of the body.
+        assertEquals(3, LexiconFile.open(ByteBuffer.wrap(flipped), EXCLUDE, checkBody = false).size)
+    }
+
     @Test
     fun `the app reads the text when the compiled file cannot be used`() {
         val misspellings = Misspellings(mapOf("alot" to "a lot"))
@@ -181,7 +202,7 @@ class MappedLexiconTest {
             override val rules = LanguageRules.builtIn("en")
             override fun open(entry: LanguageEntry): BufferedReader? =
                 if (entry == LanguageEntry.WORDS) text.reader().buffered() else null
-            override fun mapLexicon(): ByteBuffer? = map?.invoke()
+            override fun mapLexicon(): LexiconFile.Mapped? = map?.invoke()?.let { LexiconFile.Mapped(it, bodyChecked = false) }
         }
         val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
         val mapped = Languages.lexicon(source { ByteBuffer.wrap(compiled) }, misspellings) { r, _ -> reasons += r }!!
@@ -192,6 +213,7 @@ class MappedLexiconTest {
             null to "has no compiled word list",
             { ByteBuffer.wrap(damaged) } to "damaged",
             { throw IOException("compressed asset") } to "compressed asset",
+            { throw IndexOutOfBoundsException("a reader past its bounds") } to "a reader past its bounds",
             { ByteBuffer.wrap(compiled) } to "",
         )
         for ((map, why) in cases) {

@@ -584,6 +584,8 @@ object DumpScrubber {
             "corrector $lang: $n words, $n learned, $n removed, context $bool, mapped $bool, in $n ms",
             "no compiled word list for $lang; reading the words from the text",
             "cannot use the compiled word list of $lang; reading the words from the text",
+            "copied the compiled word list $lang: $n bytes in $n ms",
+            "cannot clear the copied word lists",
             "cannot save the learned words of $lang",
             "cannot read what was learned for $lang",
             "cannot replace the saved model of $lang",

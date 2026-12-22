@@ -4,17 +4,20 @@ import com.github.dm17ryk.smartaikeyboard.engine.Lexicon
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The copy of a compiled word list that the app maps (#644, [BuiltInLanguages.mapCopy]): made once,
- * kept while the APK's file is the same, made again when an update brings another, whole or not at all.
+ * The copies of the compiled word lists that the app maps (#644, [LexiconCopies]): made once, checked
+ * through a stream when made and after each update, made again when the APK brings another file or the
+ * copy is cut off or damaged, and not made again at every load when a fresh copy does not work.
  */
 class LexiconCopyTest {
 
@@ -26,42 +29,123 @@ class LexiconCopyTest {
     private val first = compiled("the\t100\ncat\t10\n")
     private val second = compiled("the\t100\ncat\t10\ndog\t5\n")
 
+    private val dir by lazy { File(temp.root, "lexicons") }
+
+    /** Copies made, by file name. */
+    private val made = ArrayList<String>()
+
+    private fun copies(stamp: String = "1") = LexiconCopies(dir, stamp) { name, bytes, _ -> made += name; assertTrue(bytes > 0) }
+
+    private fun open(mapped: LexiconFile.Mapped) = LexiconFile.open(mapped.buffer, emptySet(), checkBody = !mapped.bodyChecked)
+
+    /**
+     * A copy as an earlier load under [stamp] left it, written here rather than mapped: Windows, where
+     * the tests also run, will not replace or delete a file that is still mapped.
+     */
+    private fun place(name: String, bytes: ByteArray, stamp: String = "1") {
+        dir.mkdirs()
+        File(dir, name).writeBytes(bytes)
+        File(dir, "$name.checked").writeText(stamp)
+    }
+
     @Test
     fun `the copy is made once and kept while the bundled file is the same`() {
-        val dir = File(temp.root, "lexicons")
         var opened = 0
-        val open = { opened++; ByteArrayInputStream(first) }
-        val lexicon = LexiconFile.open(BuiltInLanguages.mapCopy("dict/en.lex", dir, open), emptySet())
-        assertEquals(listOf("the", "cat"), lexicon.words())
+        val asset = { opened++; ByteArrayInputStream(first) }
+        val mapped = copies().map("dict/en.lex", asset)
+        assertTrue(mapped.bodyChecked)
+        assertEquals(listOf("the", "cat"), open(mapped).words())
         assertEquals(2, opened) // its header, then the whole file
-        BuiltInLanguages.mapCopy("dict/en.lex", dir, open)
+        copies().map("dict/en.lex", asset)
         assertEquals(3, opened) // only the header: the copy is current
+        assertEquals(listOf("en.lex"), made)
         assertArrayEquals(first, File(dir, "en.lex").readBytes())
-        assertFalse(File(dir, "en.lex.tmp").exists())
+        assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet()) // no temporary file left
     }
 
     @Test
     fun `an update that brings another file replaces the copy`() {
-        val dir = temp.newFolder("lexicons")
-        File(dir, "en.lex").writeBytes(first)
-        val lexicon = LexiconFile.open(BuiltInLanguages.mapCopy("dict/en.lex", dir) { ByteArrayInputStream(second) }, emptySet())
+        place("en.lex", first)
+        val lexicon = open(copies("2").map("dict/en.lex") { ByteArrayInputStream(second) })
         assertEquals(listOf("the", "cat", "dog"), lexicon.words())
         assertArrayEquals(second, File(dir, "en.lex").readBytes())
     }
 
     @Test
-    fun `a copy cut off or forgotten is made again`() {
-        val dir = temp.newFolder("lexicons")
-        File(dir, "en.lex").writeBytes(first.copyOf(40))
-        BuiltInLanguages.mapCopy("dict/en.lex", dir) { ByteArrayInputStream(first) }
+    fun `a copy cut off is made again at once, told by its length`() {
+        // The header whole, the rest cut off: the header alone looks right.
+        place("en.lex", first.copyOf(first.size - 8))
+        copies().map("dict/en.lex") { ByteArrayInputStream(first) }
         assertArrayEquals(first, File(dir, "en.lex").readBytes())
+        assertEquals(listOf("en.lex"), made)
+    }
 
-        val damaged = File(dir, "he.lex")
-        damaged.writeBytes(first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
-        BuiltInLanguages.forgetCopy("he", dir)
-        assertFalse(damaged.exists())
-        BuiltInLanguages.mapCopy("dict/he.lex", dir) { ByteArrayInputStream(first) }
-        assertTrue(damaged.isFile)
-        assertArrayEquals(first, damaged.readBytes())
+    @Test
+    fun `a damaged copy is found by the stream check after an update and made again`() {
+        val damaged = first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        // The same install trusts its checked copy (no pass over every byte at each load)...
+        place("en.lex", damaged)
+        assertTrue(copies().map("dict/en.lex") { ByteArrayInputStream(first) }.bodyChecked)
+        assertEquals(0, made.size)
+        // ...the next one reads it whole first, finds the damage and copies the file again.
+        place("he.lex", damaged)
+        copies("2").map("dict/he.lex") { ByteArrayInputStream(first) }
+        assertEquals(listOf("he.lex"), made)
+        assertArrayEquals(first, File(dir, "he.lex").readBytes())
+        assertEquals("2", File(dir, "he.lex.checked").readText())
+    }
+
+    @Test
+    fun `a copy whole after an update is checked once and kept`() {
+        place("en.lex", first)
+        copies("2").map("dict/en.lex") { ByteArrayInputStream(first) }
+        assertEquals(0, made.size)
+        assertEquals("2", File(dir, "en.lex.checked").readText())
+        assertArrayEquals(first, File(dir, "en.lex").readBytes())
+    }
+
+    @Test
+    fun `a fresh copy that fails is not made again until the app changes`() {
+        val bad = first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        var opened = 0
+        val asset = { opened++; ByteArrayInputStream(bad) }
+        assertTrue(failure { copies().map("dict/he.lex", asset) }.contains("damaged"))
+        assertFalse(File(dir, "he.lex").exists())
+        assertEquals(listOf("he.lex.failed"), dir.list()!!.toList()) // and no temporary file
+        val before = opened
+        assertTrue(failure { copies().map("dict/he.lex", asset) }.contains("before"))
+        assertEquals(before, opened) // not even its header read again
+        // An update brings the file again: tried once more.
+        copies("2").map("dict/he.lex") { ByteArrayInputStream(first) }
+        assertArrayEquals(first, File(dir, "he.lex").readBytes())
+    }
+
+    @Test
+    fun `a checked copy that does not open is not copied again until the app changes`() {
+        place("ru.lex", first)
+        copies().failed("ru")
+        assertFalse(File(dir, "ru.lex").exists())
+        assertTrue(failure { copies().map("dict/ru.lex") { ByteArrayInputStream(first) } }.contains("before"))
+        copies("2").map("dict/ru.lex") { ByteArrayInputStream(first) }
+        assertTrue(File(dir, "ru.lex").isFile)
+    }
+
+    @Test
+    fun `cleaning leaves the copies of bundled languages and deletes the rest`() {
+        place("en.lex", first)
+        place("xx.lex", first)
+        File(dir, "en.lex.123.tmp").writeBytes(first.copyOf(100))
+        copies().clean(listOf("en.lex", "ru.lex"))
+        assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet())
+    }
+
+    private fun failure(block: () -> Unit): String {
+        try {
+            block()
+        } catch (e: IOException) {
+            return e.message.orEmpty()
+        }
+        fail("no failure")
+        error("unreachable")
     }
 }
