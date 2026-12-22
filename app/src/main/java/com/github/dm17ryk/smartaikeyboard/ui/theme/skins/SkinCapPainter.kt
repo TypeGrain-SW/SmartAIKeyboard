@@ -50,9 +50,15 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
     private val base = Array(SLOTS) { Path() }
     private val baseW = FloatArray(SLOTS) { -1f }
     private val baseH = FloatArray(SLOTS)
-    private val now = Array(SLOTS) { Path() }
-    private val last = Array(SLOTS) { RectF() }
-    private val lastValid = BooleanArray(SLOTS)
+    /**
+     * Each part's outline laid on the last two rectangles asked for ([KEPT] per part): a skinned mechanical key
+     * draws its face's outline on its top and on the flat face scaled onto it (#623) on every draw.
+     */
+    private val now = Array(SLOTS * KEPT) { Path() }
+    private val last = Array(SLOTS * KEPT) { RectF() }
+    private val lastValid = BooleanArray(SLOTS * KEPT)
+    /** Which of a part's two kept outlines was laid last. */
+    private val newest = IntArray(SLOTS)
     private val matrix = Matrix()
 
     /** How many outlines were built (a test counts them: never per frame). */
@@ -71,16 +77,26 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
             OutlineGeometry.shape(outline, 0f, 0f, r.width(), r.height(), cornerRatio, seed).toPath(base[slot])
             baseW[slot] = r.width().coerceAtLeast(1f)
             baseH[slot] = r.height().coerceAtLeast(1f)
-            lastValid[slot] = false
+            for (k in 0 until KEPT) lastValid[slot * KEPT + k] = false
             builds++
         }
-        if (lastValid[slot] && last[slot] == r) return now[slot]
+        for (k in 0 until KEPT) {
+            val i = slot * KEPT + k
+            if (lastValid[i] && last[i] == r) {
+                newest[slot] = k
+                return now[i]
+            }
+        }
+        // The older of the two makes way.
+        val k = (newest[slot] + 1) % KEPT
+        val i = slot * KEPT + k
         matrix.setScale(r.width() / baseW[slot], r.height() / baseH[slot])
         matrix.postTranslate(r.left, r.top)
-        base[slot].transform(matrix, now[slot])
-        last[slot].set(r)
-        lastValid[slot] = true
-        return now[slot]
+        base[slot].transform(matrix, now[i])
+        last[i].set(r)
+        lastValid[i] = true
+        newest[slot] = k
+        return now[i]
     }
 
     companion object {
@@ -88,6 +104,7 @@ internal class CapOutline(private val outline: KeyOutline, private val seed: Int
         const val SIDE = 1
         const val FACE = 2
         private const val SLOTS = 3
+        private const val KEPT = 2
     }
 }
 
