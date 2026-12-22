@@ -115,7 +115,11 @@ object SoundRules {
      * it off, the phone is not on silent or vibrate ([phoneSilent]).
      */
     fun mayPlay(profile: SoundProfile, volumePct: Int, muteWhenSilent: Boolean, phoneSilent: Boolean): Boolean =
-        profile != SoundProfile.NONE && volumePct > 0 && !(muteWhenSilent && phoneSilent)
+        mayPlay(profile != SoundProfile.NONE, volumePct, muteWhenSilent, phoneSilent)
+
+    /** As above, for a sound that [chosen] or not: a profile, or the user's own pack (#542). */
+    fun mayPlay(chosen: Boolean, volumePct: Int, muteWhenSilent: Boolean, phoneSilent: Boolean): Boolean =
+        chosen && volumePct > 0 && !(muteWhenSilent && phoneSilent)
 
     /** The playback volume 0..1 for the slider's [pct]: squared, so the slider feels even to the ear. */
     fun volume(pct: Int): Float {
@@ -134,14 +138,20 @@ object SoundRules {
 
     /**
      * One press of [sound] from [pack] at [volume] (the slider's, times any gain of the moment): a take other
-     * than the [last] one, at the pack's pitch and loudness spread, times the sound's and the pack's gain.
-     * For a built-in pack (gains 1, today's spreads) this is exactly how a profile's key played before #529.
+     * than the [last] one (the next one, for a pack that plays its takes [SoundPack.inTurn], #542), at the
+     * pack's pitch and loudness spread around the sound's own pitch, times the sound's and the pack's gain.
+     * For a built-in pack (gains and pitches 1, today's spreads) this is exactly how a profile's key played
+     * before #529.
      */
     fun press(random: Random, pack: SoundPack, sound: PackSound, last: Int, volume: Float): Press {
-        val take = variant(random, sound.files.size, last)
+        val count = sound.files.size
+        val take = if (pack.inTurn) next(count, last) else variant(random, count, last)
         val v = volume * pack.gain * sound.gain * gain(random, pack.gainMin)
-        return Press(take, rate(random, pack.pitchSpread), v)
+        return Press(take, rate(random, pack.pitchSpread) * sound.pitch, v)
     }
+
+    /** The take after [last] of [count], round and round; the first when none was played yet. */
+    fun next(count: Int, last: Int): Int = if (count <= 1 || last !in 0 until count) 0 else (last + 1) % count
 
     /**
      * One press of a letter's own sound in a "say the letter" [pack] (#529) at [volume]: its single take, at
