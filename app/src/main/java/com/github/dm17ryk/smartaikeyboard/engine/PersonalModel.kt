@@ -347,11 +347,12 @@ class PersonalModel(val lang: String) {
 
     /**
      * Brings [map], just grown past its [cap], back to [KEPT_SHARE] of it (#733). Every count is halved
-     * once, so old habits still fade; then the lowest counts go until that many are left. Between equal
-     * counts the key first in string order goes first, so what is left never depends on the map's order.
-     * [learned], the key just learned, always stays. [changed] hears each change of a key's count: minus
-     * its whole count when it goes. Halving alone, as before, dropped nothing when every count was 1 or
-     * more, and then the next new key halved the table again, down to nothing.
+     * once, so old habits still fade; then the lowest counts go until that many are left, in [lowest]'s
+     * fixed order, so what is left never depends on the map's order. [learned], the key just learned,
+     * always stays and keeps its count: it is read right after (a word is learned at 3 uses). [changed]
+     * hears each change of a key's count: minus its whole count when it goes. Halving alone, as before,
+     * dropped nothing when every count was 1 or more, and then the next new key halved the table again,
+     * down to nothing.
      */
     private fun prune(
         map: ConcurrentHashMap<String, Double>,
@@ -360,10 +361,11 @@ class PersonalModel(val lang: String) {
         changed: ((key: String, delta: Double) -> Unit)? = null,
     ) {
         for ((key, count) in map) {
+            if (key == learned) continue
             map[key] = count / 2
             changed?.invoke(key, -count / 2)
         }
-        val excess = map.size - (cap * KEPT_SHARE).toInt()
+        val excess = map.size - (cap - cap / CAP_DROP_PART)
         if (excess <= 0) return
         for (key in lowest(map, excess, learned)) {
             val count = map.remove(key) ?: continue
@@ -405,8 +407,8 @@ class PersonalModel(val lang: String) {
         private const val MAX_FIXES = 5_000
         private const val MAX_KEPT_OVER_CORRECTION = 5_000
         private const val MAX_PHRASES = 2_000
-        /** The share of its cap a table is brought back to once it grew past it ([prune]). */
-        private const val KEPT_SHARE = 0.9
+        /** A table that grew past its cap is brought back to its cap less one part in this many ([prune]): 90%. */
+        private const val CAP_DROP_PART = 10
 
         /** A phrase typed as a whole in this many messages is offered (#140), as a word typed this often is learned. */
         const val PHRASE_LEARN_COUNT = 3.0
@@ -430,8 +432,10 @@ class PersonalModel(val lang: String) {
         private fun pairKey(a: String, b: String) = "$a\t$b"
 
         /**
-         * The [n] keys of [map] with the lowest counts, [kept] never among them; between equal counts
-         * the first in string order. Only the keys at the last count taken are sorted, so a table of
+         * The [n] keys of [map] with the lowest counts, [kept] never among them. Between equal counts the
+         * order is fixed but spread out: by a mixed hash of the key ([spread]), by the key itself only on
+         * equal hashes. String order alone would drop, at every pass, the words of one script and one
+         * part of the alphabet first. Only the keys at the last count taken are sorted, so a table of
          * mostly different counts costs little more than sorting its counts.
          */
         internal fun lowest(map: Map<String, Double>, n: Int, kept: String?): List<String> {
@@ -447,8 +451,24 @@ class PersonalModel(val lang: String) {
                 if (key == kept) continue
                 if (count < limit) below += key else if (count == limit) ties += key
             }
-            ties.sort()
+            ties.sortWith(TIE_ORDER)
             return below + ties.take(n - below.size)
+        }
+
+        /** The order of keys at equal counts in [lowest]. */
+        private val TIE_ORDER: Comparator<String> = compareBy<String> { spread(it) }.thenBy { it }
+
+        /**
+         * The key's string hash, its bits mixed (MurmurHash3's final mix), so keys that differ only in
+         * their last letters land far apart. The same on every phone and every run.
+         */
+        internal fun spread(key: String): Int {
+            var h = key.hashCode()
+            h = h xor (h ushr 16)
+            h *= -0x7a143595 // 0x85ebca6b
+            h = h xor (h ushr 13)
+            h *= -0x3d4d51cb // 0xc2b2ae35
+            return h xor (h ushr 16)
         }
 
         /** [typed] and [intended] are one letter each: a word swapped for another, never a fix learned ([learnFix]). */
@@ -463,7 +483,7 @@ class PersonalModel(val lang: String) {
             typed.isNotEmpty() && intended.length > typed.length && intended.startsWith(typed)
 
         /**
-         * Reads a model written by [save]; unknown or broken lines are skipped, and so are the fixes
+         * Reads a model written by [save]; unknown or broken lines (a number that is not finite too) are skipped, and so are the fixes
          * [learnFix] no longer learns (a letter for a letter, #475; a word completed, #488). The
          * remaining counts are ranking evidence only. Trust is never loaded: [confirmedFix] and
          * [Corrector.trustedFix] recheck length and the current dictionary even for old v1 data.
@@ -477,15 +497,15 @@ class PersonalModel(val lang: String) {
             reader.forEachLine { line ->
                 val f = line.split('\t')
                 when (f.firstOrNull()) {
-                    "b" -> f.getOrNull(1)?.toDoubleOrNull()?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
-                    "w" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.words[f[1]] = it }
-                    "p" -> if (f.size == 4) f[3].toDoubleOrNull()?.let { m.pairs[pairKey(f[1], f[2])] = it }
-                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) f[3].toDoubleOrNull()?.let {
+                    "b" -> f.getOrNull(1)?.let(::number)?.let { m.boldness = it.coerceIn(MIN_BOLDNESS, MAX_BOLDNESS) }
+                    "w" -> if (f.size == 3) number(f[2])?.let { m.words[f[1]] = it }
+                    "p" -> if (f.size == 4) number(f[3])?.let { m.pairs[pairKey(f[1], f[2])] = it }
+                    "f" -> if (f.size == 4 && !isLetterSwap(f[1], f[2]) && !isCompletion(f[1], f[2])) number(f[3])?.let {
                         m.fixes[pairKey(f[1], f[2])] = it
                     }
-                    "r" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { m.keptOverCorrection[f[1]] = it }
-                    "c" -> if (f.size == 3 && f[1].length == 2) f[2].toDoubleOrNull()?.let { m.confusions[f[1]] = it }
-                    "s" -> if (f.size == 3 && isPhrase(f[1])) f[2].toDoubleOrNull()?.let { m.phrases[f[1]] = it }
+                    "r" -> if (f.size == 3) number(f[2])?.let { m.keptOverCorrection[f[1]] = it }
+                    "c" -> if (f.size == 3 && f[1].length == 2) number(f[2])?.let { m.confusions[f[1]] = it }
+                    "s" -> if (f.size == 3 && isPhrase(f[1])) number(f[2])?.let { m.phrases[f[1]] = it }
                     "t" -> loadTouch(f, m.standardTouches)
                     "T" -> loadTouch(f, m.largeTouches)
                 }
@@ -497,10 +517,17 @@ class PersonalModel(val lang: String) {
         /** A "t" or "T" line's fields [f] (tag, letter, count, sum dx, sum dy) into [table]. */
         private fun loadTouch(f: List<String>, table: MutableMap<Char, DoubleArray>) {
             if (f.size != 5 || f[1].length != 1) return
-            val n = f[2].toDoubleOrNull() ?: return
-            val x = f[3].toDoubleOrNull() ?: return
-            val y = f[4].toDoubleOrNull() ?: return
+            val n = number(f[2]) ?: return
+            val x = number(f[3]) ?: return
+            val y = number(f[4]) ?: return
             table[f[1][0]] = doubleArrayOf(n, x, y)
         }
+
+        /**
+         * A number of a saved line; null for one that is not finite ("NaN", "Infinity": a damaged file),
+         * whose line is then skipped like any broken one. Counts that are not numbers would stop
+         * [prune] from dropping anything at the cap.
+         */
+        private fun number(text: String): Double? = text.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 }

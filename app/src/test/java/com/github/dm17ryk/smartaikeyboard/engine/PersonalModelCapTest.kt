@@ -5,17 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The model's tables at their caps (#733): a table that grows past its cap has every count halved once,
- * then its lowest counts dropped down to 90% of the cap, the first in string order between equal counts;
- * the key just learned always stays. Before, the halving alone dropped nothing when every count was 1 or
- * more, and each next new word halved the whole table again, down to nothing.
+ * The model's tables at their caps (#733): a table that grows past its cap has every count halved once
+ * but the one just learned, then its lowest counts dropped down to 90% of the cap; between equal counts
+ * in a fixed order spread over the keys (a mixed hash). The key just learned always stays. Before, the
+ * halving alone dropped nothing when every count was 1 or more, and each next new word halved the whole
+ * table again, down to nothing.
  */
 class PersonalModelCapTest {
     /** A model whose [tag] table holds [n] keys made by [key], each at [count]. */
-    private fun model(tag: String, n: Int, count: Double, key: (Int) -> String): PersonalModel {
+    private fun model(tag: String, n: Int, count: Double, key: (Int) -> String): PersonalModel =
+        load(tag, (0 until n).map { key(it) to count.toString() })
+
+    private fun load(tag: String, lines: List<Pair<String, String>>): PersonalModel {
         val text = buildString {
             append("personal-model v1\n")
-            for (i in 0 until n) append(tag).append('\t').append(key(i)).append('\t').append(count).append('\n')
+            for ((key, count) in lines) append(tag).append('\t').append(key).append('\t').append(count).append('\n')
         }
         return PersonalModel.load("ru", text.reader().buffered())
     }
@@ -29,7 +33,7 @@ class PersonalModelCapTest {
         }
     }
 
-    /** Learns [n] new words after each other; the words left after the 1st, 10th and 1000th. */
+    /** Learns 1,000 new words after each other; the words left after the 1st, 10th and 1000th. */
     private fun wordsLeft(m: PersonalModel): List<Int> = (1..1000).mapNotNull { i ->
         m.learnWord(null, "new" + letters(i))
         if (i in setOf(1, 10, 1000)) table(m, "w").size else null
@@ -48,21 +52,50 @@ class PersonalModelCapTest {
     }
 
     @Test
-    fun `counts are halved once and the lowest go first, the first in string order between equals`() {
-        // Half the table at 3, half at 1: every 1 is lower than every 3, so 2001 of the 1s go, the first ones.
-        val text = buildString {
-            append("personal-model v1\n")
-            for (i in 0 until WORDS) append("w\t").append(word(i)).append('\t').append(if (i % 2 == 0) 3.0 else 1.0).append('\n')
-        }
-        val m = PersonalModel.load("ru", text.reader().buffered())
+    fun `a table loaded far over its cap is brought back to 90 percent by the next new word`() {
+        val m = model("w", 3 * WORDS, 1.0, ::word)
+        m.learnWord(null, "new")
+        assertEquals(18_000, table(m, "w").size)
+        assertEquals(1.0, m.wordCount("new"), 0.0)
+    }
+
+    @Test
+    fun `counts are halved once, the lowest go first`() {
+        // Half the table at 3, half at 1: every 1 is lower than every 3, so 2001 of the 1s go, no 3.
+        val m = load("w", (0 until WORDS).map { word(it) to (if (it % 2 == 0) "3.0" else "1.0") })
         m.learnWord(null, "new")
         val left = table(m, "w")
         assertEquals(18_000, left.size)
-        assertEquals(1.5, left.getValue(word(0)), 0.0)
-        assertEquals(0.5, left.getValue("new"), 0.0)
-        val ones = (0 until WORDS).filter { it % 2 == 1 }.map(::word)
-        assertTrue("the first 2001 of the 1s go", ones.take(2001).none { it in left })
-        assertTrue("the rest of them stay", ones.drop(2001).all { left[it] == 0.5 })
+        assertTrue("every 3 stays, halved", (0 until WORDS step 2).all { left[word(it)] == 1.5 })
+        assertEquals("2001 of the 1s go", WORDS / 2 - 2001, (1 until WORDS step 2).count { left[word(it)] == 0.5 })
+    }
+
+    @Test
+    fun `the key just learned stays and keeps its count, also when it is the lowest`() {
+        val m = model("w", WORDS, 4.0, ::word)
+        m.learnWord(null, "new")
+        assertEquals("not halved: a word is learned at 3 uses, read right after", 1.0, m.wordCount("new"), 0.0)
+        assertEquals(18_000, table(m, "w").size)
+    }
+
+    @Test
+    fun `between equal counts the words dropped are spread over the scripts and the alphabet`() {
+        // A third Latin, a third Cyrillic, a third Hebrew, all used once: a tenth goes from each, and from
+        // each first letter, never all of one script or one end of the alphabet.
+        val scripts = listOf('a'..'z', 'а'..'я', 'א'..'ת').map { it.toList() }
+        val keys = (0 until WORDS).map { i -> spelled(i / 3, scripts[i % 3]).reversed() } // the first letter changes fastest
+        val m = load("w", keys.map { it to "1.0" })
+        m.learnWord(null, "new")
+        val left = table(m, "w")
+        for (script in scripts) {
+            val mine = keys.filter { it[0] in script }
+            val kept = mine.count { it in left }.toDouble() / mine.size
+            assertTrue("script ${script.first()}: $kept kept", kept in 0.87..0.93)
+            for ((first, group) in mine.groupBy { it[0] }) {
+                val share = group.count { it in left }.toDouble() / group.size
+                assertTrue("${first}: $share kept", share in 0.75..1.0)
+            }
+        }
     }
 
     @Test
@@ -72,14 +105,10 @@ class PersonalModelCapTest {
         forward.learnWord(null, "new")
         backward.learnWord(null, "new")
         assertEquals(table(forward, "w"), table(backward, "w"))
-    }
 
-    @Test
-    fun `the word just learned stays, also when its count is the lowest`() {
-        val m = model("w", WORDS, 4.0, ::word)
-        m.learnWord(null, "new")
-        assertEquals(0.5, m.wordCount("new"), 0.0)
-        assertEquals(18_000, table(m, "w").size)
+        val counts = (0 until 50).associate { word(it) to (it % 3).toDouble() }
+        val reversed = LinkedHashMap<String, Double>().apply { counts.entries.reversed().forEach { put(it.key, it.value) } }
+        assertEquals(PersonalModel.lowest(counts, 20, kept = null).toSet(), PersonalModel.lowest(reversed, 20, kept = null).toSet())
     }
 
     @Test
@@ -87,7 +116,7 @@ class PersonalModelCapTest {
         val m = model("p", PAIRS, 1.0) { "a\t" + word(it) }
         m.learnWord("b", "new")
         assertEquals(27_000, table(m, "p").size)
-        assertEquals(0.5, m.pairCount("b", "new"), 0.0)
+        assertEquals(1.0, m.pairCount("b", "new"), 0.0)
     }
 
     @Test
@@ -95,12 +124,11 @@ class PersonalModelCapTest {
         val phrases = model("s", PHRASES, 1.0) { "${letters(it)} ok" }
         phrases.learnPhrase("brand new")
         assertEquals(1_800, table(phrases, "s").size)
-        assertEquals(0.5, phrases.phraseCount("brand new"), 0.0)
+        assertEquals(1.0, phrases.phraseCount("brand new"), 0.0)
 
         val kept = model("r", KEPT, 1.0, ::word)
-        kept.learnKeptOverCorrection("new")
+        assertEquals(1.0, kept.learnKeptOverCorrection("new"), 0.0)
         assertEquals(4_500, table(kept, "r").size)
-        assertEquals(0.5, kept.keptOverCorrectionCount("new"), 0.0)
     }
 
     @Test
@@ -111,25 +139,41 @@ class PersonalModelCapTest {
         m.learnFix("anew", "bnew")
         val fixes = table(m, "f")
         assertEquals(4_500, fixes.size)
-        assertEquals(0.5, m.fixCount("anew", "bnew"), 0.0)
+        assertEquals(1.0, m.fixCount("anew", "bnew"), 0.0)
         assertEquals("the confusion is the sum of the fixes left", fixes.values.sum(), table(m, "c").getValue("ab"), 1e-9)
         assertEquals(setOf("bnew"), m.fixesOf("anew"))
-        val gone = letters(0)
-        assertEquals("a fix dropped has no target left", emptySet<String>(), m.fixesOf("a$gone"))
+        val gone = (0 until FIXES).map(::letters).filter { "a$it\tb$it" !in fixes }
+        assertEquals("4500 left, the new one among them", 501, gone.size)
+        assertTrue("a fix dropped has no target left", gone.all { m.fixesOf("a$it").isEmpty() })
     }
 
     @Test
-    fun `lowest takes the lowest counts, string order between equals, never the key kept`() {
+    fun `lowest takes the lowest counts first, never the key kept`() {
         val map = mapOf("d" to 1.0, "c" to 1.0, "b" to 2.0, "a" to 1.0, "e" to 0.5)
-        assertEquals(listOf("e", "a", "c"), PersonalModel.lowest(map, 3, kept = null))
-        assertEquals(listOf("e", "c", "d"), PersonalModel.lowest(map, 3, kept = "a"))
+        val three = PersonalModel.lowest(map, 3, kept = null)
+        assertEquals("e", three.first())
+        assertTrue("$three", three.drop(1).all { it in setOf("a", "c", "d") })
+        assertTrue("e" !in PersonalModel.lowest(map, 3, kept = "e"))
         assertEquals(setOf("a", "b", "c", "d"), PersonalModel.lowest(map, 9, kept = "e").toSet())
+    }
+
+    @Test
+    fun `counts that are not finite are skipped at load, so the cap still drops`() {
+        val lines = (0 until WORDS).map { word(it) to (if (it % 2 == 0) "NaN" else "1.0") } +
+            (0 until WORDS).map { "x" + letters(it) to "Infinity" }
+        val m = load("w", lines)
+        assertEquals("the broken lines are skipped", WORDS / 2, table(m, "w").size)
+        assertEquals(0.0, m.wordCount(word(0)), 0.0)
+
+        val full = load("w", (0 until WORDS).map { word(it) to "1.0" } + (0 until 100).map { "x" + letters(it) to "NaN" })
+        full.learnWord(null, "new")
+        assertEquals(18_000, table(full, "w").size)
     }
 
     @Test
     fun `a count that is not a number is never taken and does not break the drop`() {
         val map = mapOf("a" to Double.NaN, "b" to 1.0, "c" to 1.0)
-        assertEquals(listOf("b", "c"), PersonalModel.lowest(map, 2, kept = null))
+        assertEquals(setOf("b", "c"), PersonalModel.lowest(map, 2, kept = null).toSet())
     }
 
     private companion object {
@@ -140,9 +184,15 @@ class PersonalModelCapTest {
         const val PHRASES = 2_000
 
         /** Four letters for [i], in the same order as [i]: "aaaa", "aaab", ... */
-        fun letters(i: Int): String = (3 downTo 0).map { 'a' + (i / pow26(it)) % 26 }.joinToString("")
+        fun letters(i: Int): String = spelled(i, ('a'..'z').toList())
 
-        private fun pow26(n: Int): Int = (1..n).fold(1) { acc, _ -> acc * 26 }
+        /** [i] written with four letters of [alphabet], the first changing slowest. */
+        fun spelled(i: Int, alphabet: List<Char>): String {
+            val n = alphabet.size
+            return (3 downTo 0).map { alphabet[(i / pow(n, it)) % n] }.joinToString("")
+        }
+
+        private fun pow(base: Int, n: Int): Int = (1..n).fold(1) { acc, _ -> acc * base }
 
         fun word(i: Int): String = "w" + letters(i)
     }
