@@ -32,8 +32,8 @@ object Languages {
     fun lexicon(
         source: LanguageSource,
         misspellings: Misspellings,
-        fallBack: (reason: String, error: Exception?) -> Unit,
         readFailed: (reason: String, error: Exception) -> Unit = { _, _ -> },
+        fallBack: (reason: String, error: Exception?) -> Unit,
     ): Lexicon? {
         try {
             val mapped = source.mapLexicon()

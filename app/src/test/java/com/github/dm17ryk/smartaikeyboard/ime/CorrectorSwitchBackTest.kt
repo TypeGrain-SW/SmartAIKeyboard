@@ -220,7 +220,7 @@ class CorrectorSwitchBackTest {
      */
     @Test
     fun `a mapped spare let go counts only what it takes when the next language reads its text`() {
-        assertEquals(102 * MB, CorrectorRepository.need("ru", text = true) - CorrectorRepository.size("he"))
+        assertEquals(102 * MB, CorrectorRepository.need("ru", inHeap = true) - CorrectorRepository.size("he"))
         val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
         val lexicons = File(app.noBackupFilesDir, "lexicons").apply { mkdirs() }
         File(lexicons, "ru.lex.failed").writeText(stamp)
