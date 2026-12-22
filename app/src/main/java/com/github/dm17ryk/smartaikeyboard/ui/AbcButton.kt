@@ -14,6 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.functionLegend
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -83,11 +84,14 @@ internal class AbcButton(context: Context, onTap: (View) -> Unit) : FittedButton
         val styled = keys.copy(theme = theme)
         val density = resources.displayMetrics.density
         setTextColor(styled.functionLegend(theme.function))
-        val cap = styled.keycap(theme.function, density)
+        // A page switch as 123 is (#680): a skin gives it 123's outline, not a letter's. A New Year ornament
+        // skin's letters are circles however wide; ABC, as wide as its label, is a pill with its light inside.
+        // Its label stays: no New Year picture (123's bell) in its place.
+        val cap = styled.keycap(theme.function, density, role = KeyRole.MODE).apply { newYearPicture = false }
         cap.wearSeed = text.hashCode()
         followPress(cap)
         this.cap = cap
-        probe = styled.keycap(theme.function, density)
+        probe = styled.keycap(theme.function, density, role = KeyRole.MODE).apply { newYearPicture = false }
         roomForCapH = -1
         sinkLabel(0f)
         background = InsetDrawable(cap, dp(INSET_H_DP), dp(INSET_V_DP), dp(INSET_H_DP), dp(INSET_V_DP))
