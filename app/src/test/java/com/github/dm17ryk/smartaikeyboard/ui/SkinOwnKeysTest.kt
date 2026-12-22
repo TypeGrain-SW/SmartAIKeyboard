@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
@@ -25,6 +26,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeColors
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.GemCut
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.KeyRole
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinKeyOptions
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
@@ -142,6 +144,39 @@ class SkinOwnKeysTest {
         assertTrue("green, not the navy dial: #%08X".format(centre), Color.green(centre) > Color.blue(centre))
         // Laser's Enter is its letters' colour: its Shift keeps the letters' cap, in their colours swapped.
         assertFalse(SkinKeyOptions.takesEnter(Skins.byId("laser")!!.theme))
+    }
+
+    @Test
+    fun `a gem's plate lies under the corner symbol, on a flat key and a mechanical one`() {
+        val bad = mutableListOf<String>()
+        val gems = Skins.ALL.filter { s -> s.effects.caps.any { it is GemCut } }
+        assertTrue(gems.size >= 4)
+        for (skin in gems) for (mechanical in listOf(false, true)) {
+            val style = plain.withSkin(skin).copy(showHints = true, mechanical = mechanical)
+            val plate = (skin.effects.capsFor(KeyRole.LETTER).first { it is GemCut } as GemCut).plate
+            render(style)
+            val cells = descendants(activity.findViewById<View>(android.R.id.content)).filterIsInstance<FrameLayout>()
+                .filter { it.childCount == 3 && it.getChildAt(0).background is KeycapDrawable && it.getChildAt(2) is TextView }.toList()
+            assertTrue("${skin.id}: ${cells.size} keys with a corner symbol", cells.size >= 26)
+            for (cell in cells) {
+                val hint = cell.getChildAt(2) as TextView
+                fun draw(shown: Boolean): Bitmap {
+                    hint.alpha = if (shown) 1f else 0f
+                    return Bitmap.createBitmap(cell.width, cell.height, Bitmap.Config.ARGB_8888).also { cell.draw(Canvas(it)) }
+                }
+                val ground = draw(shown = false)
+                val whole = draw(shown = true)
+                var strokes = 0
+                var off = 0
+                for (y in 0 until cell.height) for (x in 0 until cell.width) {
+                    if (ground.getPixel(x, y) == whole.getPixel(x, y)) continue
+                    strokes++
+                    if (channelDiff(ground.getPixel(x, y), plate) > PLATE_DIFF) off++
+                }
+                if (strokes == 0 || off > strokes * PLATE_MISS) bad += "${skin.id} ${if (mechanical) "mechanical" else "flat"} '${hint.text}': $off of $strokes off its plate"
+            }
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
     /** The accent Shift and Delete keys of the English letters drawn in [style]. */
@@ -421,6 +456,10 @@ class SkinOwnKeysTest {
     }
 
     private companion object {
+        /** A channel this far from the plate's colour is the stone's facets or its lines, not the plate. */
+        const val PLATE_DIFF = 24
+        /** The share of a corner symbol's pixels that may lie off its plate: on the plate's own thin edge. */
+        const val PLATE_MISS = 0.05f
         /** A letter key on a phone, in px at xxhdpi. */
         const val KEY_W = 108
         const val KEY_H = 150
