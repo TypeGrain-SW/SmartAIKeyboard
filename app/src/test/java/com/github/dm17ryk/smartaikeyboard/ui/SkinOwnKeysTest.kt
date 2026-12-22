@@ -226,28 +226,28 @@ class SkinOwnKeysTest {
     fun `glowing letters under a skin glow in its own colours`() {
         val laser = Skins.byId("laser")!!
         val own = laser.effects.legendGlow!!
-        val laserGlow = SkinKeyOptions.legendGlow(own, laser.theme, laser.theme.letter.legend)!!
+        val laserGlow = SkinKeyOptions.legendGlow(own, laser.theme, laser.theme.letter.legend)
         assertEquals("its own glow's colour", own.color, laserGlow.color)
         assertTrue("at least as wide as the option's", laserGlow.radiusDp >= SkinKeyOptions.GLOW_DP)
+        var paled = 0
         for (skin in Skins.ALL) {
+            if (skin.effects.legendGlow != null) continue
             val theme = skin.theme
             val legend = theme.letter.legend
-            val glow = SkinKeyOptions.legendGlow(skin.effects.legendGlow, theme, legend) ?: continue
-            if (skin.effects.legendGlow != null) continue
-            // No glow of its own: a light one round the letters, in its accent or its light letters' colour.
+            val face = theme.letter.top
+            val glow = SkinKeyOptions.legendGlow(null, theme, legend)
+            // No glow of its own: a light one round the letters, in its accent, its light letters' colour or its face's, paled.
             val enter = theme.paletteFor(KeyRole.ENTER, theme.accent).top
-            val expected = if (ThemeColors.luminance(enter) > ThemeColors.luminance(theme.letter.top)) enter else legend
+            val expected = when {
+                ThemeColors.luminance(enter) > ThemeColors.luminance(face) -> enter
+                ThemeColors.isLight(legend) -> legend
+                else -> ThemeColors.lighten(face or 0xFF000000.toInt(), SkinKeyOptions.PALE).also { paled++ }
+            }
             assertEquals("${skin.id}: its glow's colour", expected and 0xFFFFFF, glow.color and 0xFFFFFF)
-            assertTrue("${skin.id}: lighter than the letters' face",
-                ThemeColors.luminance(glow.color or 0xFF000000.toInt()) > ThemeColors.luminance(theme.letter.top))
+            assertTrue("${skin.id}: lighter than the letters' face, never a dark halo",
+                ThemeColors.luminance(glow.color or 0xFF000000.toInt()) > ThemeColors.luminance(face))
         }
-        // Dark letters on a light skin with an accent no lighter than its face: no glow, not a dark halo.
-        val noHalo = Skins.ALL.filter { s ->
-            s.effects.legendGlow == null && !ThemeColors.isLight(s.theme.letter.legend) &&
-                ThemeColors.luminance(s.theme.paletteFor(KeyRole.ENTER, s.theme.accent).top) <= ThemeColors.luminance(s.theme.letter.top)
-        }
-        assertTrue("some light skins glow not at all", noHalo.isNotEmpty())
-        noHalo.forEach { assertEquals(it.id, null, SkinKeyOptions.legendGlow(null, it.theme, it.theme.letter.legend)) }
+        assertTrue("dark letters on a light skin glow too", paled > 0)
     }
 
     @Test
