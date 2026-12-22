@@ -24,6 +24,10 @@ enabled = false
 [vars]
 ISSUE_REPO = "TypeGrain-SW/SmartAIKeyboard"
 FEEDBACK_REPO = "TypeGrain-SW/SmartAIKeyboard-debug"
+# Deleting the feedback issues a year old (#694, the privacy policy's promise). "dry" only logs how many
+# are due (counts, never text); change it to "delete" and deploy to turn deleting on. See README.md,
+# "Deleting old feedback". The first run of "delete" should come after a look at the dry run's count.
+FEEDBACK_EXPIRY = "dry"
 
 # The D1 database (schema.sql). Paste the database_id that `npx wrangler d1 create crash-relay` prints.
 [[d1_databases]]
@@ -95,5 +99,10 @@ namespace_id = "2484"
 # the feedback messages GitHub did not take yet, deletes debug logs older than 30 days with the
 # rows and salts of their daily limits (#336), dev builds beyond the newest 30 (#338), and crash dumps
 # that arrived more than 30 days ago, after storing those whose R2 write failed (#257).
+# Three times a day (04:47, 10:47, 16:47 UTC), one trigger of its own: deletes the feedback issues a year
+# old in the private repo when FEEDBACK_EXPIRY is "delete" (#694). Each run is an invocation with its own
+# 50 GitHub calls, so 3 x 40 deletes cover the 100 messages a day the relay accepts. The string must be
+# EXPIRY_CRON of src/feedback-expiry.js (a test checks it). The Workers Free plan allows 5 cron triggers
+# per account (all Workers); this Worker uses 2.
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 3 * * *", "47 4,10,16 * * *"]

@@ -17,7 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ThermalWatch
  * the same heat limits (#148), which the model process applies: a warm phone gets a slower, shorter run,
  * a hot one none.
  */
-class LlmTranslator(private val context: Context) : Translator {
+class LlmTranslator(private val context: Context) : AiTranslator {
     /** The model chosen on the Models page, or the default (#327). */
     private val registry by lazy { ModelRegistry(context) }
     private val thermal = ThermalWatch.create(context)
@@ -28,7 +28,7 @@ class LlmTranslator(private val context: Context) : Translator {
     private val ends = RunEnds()
 
     /** Whether the model is downloaded and checked. */
-    fun ready() = registry.ready(registry.active())
+    override fun ready() = registry.ready(registry.active())
 
     override fun translate(from: String?, to: String, text: String, listener: Translator.Listener) {
         cancel()
@@ -113,7 +113,7 @@ class LlmTranslator(private val context: Context) : Translator {
     }
 
     /** The keyboard hid: on a hot phone the model is unloaded now, as the style panel does (#645). */
-    fun keyboardHidden() {
+    override fun keyboardHidden() {
         cancel()
         val c = client ?: return
         val status = thermal.status()

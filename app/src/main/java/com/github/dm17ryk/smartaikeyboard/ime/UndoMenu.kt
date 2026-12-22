@@ -15,10 +15,12 @@ internal enum class UndoItem(val label: Int, val icon: Int) {
     CASE(R.string.undo_menu_case, R.drawable.ic_case),
     TRANSLATE(R.string.undo_menu_translate, R.drawable.ic_tb_translate),
     REWRITE(R.string.undo_menu_rewrite, R.drawable.ic_tb_ai),
+    /** The last one-tap fix (#676). */
+    REPORT(R.string.ai_report_action, R.drawable.ic_flag),
 }
 
 /** One live read at open. Recheck it before applying a choice, since the editor can change under a popup. */
-internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, fix: Boolean) {
+internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, fix: Boolean, report: Boolean = false) {
     val selected = field != null && field.selStart != field.selEnd
     val target = field?.let {
         if (selected) it.selStart until it.selEnd
@@ -48,6 +50,7 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
             add(UndoItem.PASTE)
         }
         if (!field?.text.isNullOrEmpty()) add(UndoItem.SELECT_ALL)
+        if (report) add(UndoItem.REPORT)
     }
 
     /** Change only cased letters. Leading quotes, uncased scripts and combining marks stay in place. */

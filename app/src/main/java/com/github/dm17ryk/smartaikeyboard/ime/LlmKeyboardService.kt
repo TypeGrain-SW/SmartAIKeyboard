@@ -42,6 +42,7 @@ import com.github.dm17ryk.smartaikeyboard.emoji.EmojiCatalog
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
+import com.github.dm17ryk.smartaikeyboard.settings.AiReportOpener
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
@@ -51,6 +52,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.WordFree
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashState
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
+import com.github.dm17ryk.smartaikeyboard.feedback.AiResult
 import com.github.dm17ryk.smartaikeyboard.feedback.FeedbackRelay
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.settings.AutocorrectStrength
@@ -1603,14 +1605,17 @@ class LlmKeyboardService : InputMethodService() {
         }
         // With the separate Redo button on, Redo already has its own key and is not repeated here.
         val redo = historyAllowed && history.canRedo && !typingPrefs.separateRedo
-        val menu = UndoMenu(field, redo, paste, correction != null)
+        val report = quickFix?.reportable(field?.text)
+        val menu = UndoMenu(field, redo, paste, correction != null, report != null)
         return menu.items.map { item ->
             val title = getString(item.label)
             val label = if (item == UndoItem.UNDO_FIX && correction != null) {
                 val (committed, original) = correction
                 "$title  ${committed.trim()} → ${original.trim()}"
             } else title
-            HoldPopup.Row(label, icon = item.icon) { chooseEdit(menu, item) }
+            HoldPopup.Row(label, icon = item.icon) {
+                if (item == UndoItem.REPORT) report?.let { reportResult(it) } else chooseEdit(menu, item)
+            }
         }
     }
 
@@ -1634,6 +1639,7 @@ class LlmKeyboardService : InputMethodService() {
                 val text = if (clip.itemCount == 1) clip.getItemAt(0).text else null
                 if (!text.isNullOrEmpty()) pasteToolbarText(text) else editAction(EditAction.PASTE)
             }
+            UndoItem.REPORT -> Unit // edits nothing: its row opens the report itself
             UndoItem.TRANSLATE -> useTool(Tool.TRANSLATE)
             UndoItem.REWRITE -> useTool(Tool.STYLE)
             UndoItem.SELECT_WORD, UndoItem.CASE -> {
@@ -1689,6 +1695,7 @@ class LlmKeyboardService : InputMethodService() {
         } finally {
             applyingHistory = false
         }
+        if (what in HISTORY_CHANGED) quickFix?.historyMoved()
         // The field was read back after the edits: [history] has it, and what the keyboard expects starts there.
         editedSinceRead = false
         readOwed = false
@@ -3387,6 +3394,14 @@ class LlmKeyboardService : InputMethodService() {
             if (tool == null) toolbar?.collapse()
             markActive()
         }
+
+        override val remembers get() = shared.remembers
+    }
+
+    /** Report this result (#676): the keyboard makes way for the feedback form. Nothing is sent by this tap. */
+    private fun reportResult(result: AiResult) {
+        requestHideSelf(0)
+        AiReportOpener.open(this, result)
     }
 
     // ------------------------------------------------------------------ picture to art (#217)
@@ -3480,6 +3495,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun emojiHint(word: String) = emojiHintsFor(currentLangCode()).lookup(word).firstOrNull()
         override fun feedback(v: View) = tapFeedback(v)
         override fun setTaller(on: Boolean) = sizeArtPanel(on)
+        override fun report(result: AiResult) = reportResult(result)
         override fun close() = dismissArt()
     }
 
@@ -3836,6 +3852,7 @@ class LlmKeyboardService : InputMethodService() {
         }
         override fun feedback(v: View) = tapFeedback(v)
         override fun close() = closeStyle()
+        override fun report(result: AiResult) = reportResult(result)
         // The recent own instructions (#328): never in incognito, nor in a field that asks for no learning.
         override val remembers get() = rememberAllowed(currentInputEditorInfo)
 
@@ -3938,6 +3955,7 @@ class LlmKeyboardService : InputMethodService() {
         override fun openAiSettings() = shared.openAiSettings()
         override fun feedback(v: View) = tapFeedback(v)
         override fun close() = closeTranslate()
+        override fun report(result: AiResult) = reportResult(result)
         // Never in incognito, nor in a field that asks for no learning (#303).
         override val remembers get() = rememberAllowed(currentInputEditorInfo)
 
@@ -4075,6 +4093,8 @@ class LlmKeyboardService : InputMethodService() {
         private const val TO_TEXT = "to_text"
         /** A key that types one of these ends a sentence: the text check runs soon after it (#126). */
         private const val SENTENCE_ENDS = ".!?…"
+        /** What an Undo or Redo tap says ([historyTap]) when it changed the field: a correction taken back, or a step. */
+        private val HISTORY_CHANGED = setOf("history", "correction", "mismatch")
         /** The special keys that change the text (besides the keys that type it). */
         private val EDIT_KEYS = setOf(
             SpecialKey.SPACE, SpecialKey.DELETE, SpecialKey.ENTER, SpecialKey.DELETE_WORD, SpecialKey.DELETE_FORWARD,
