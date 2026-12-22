@@ -75,22 +75,26 @@ people and places, so most first names, surnames, places and brands never reach 
   LEXICON_MIN_LENGTH letters long, or one letter shorter and written with a capital in Tatoeba at least
   MIN_CAPITAL_SHORT times ("рон", "рик"); a word with a hyphen never is one (the keyboard splits words
   there). LEXICON_DENY lists those checked by hand that are ordinary words all the same ("эмм", "hun").
+  For Russian, never an adjective ("чикагский" is written in lower case), and never a place,
+  organisation or trade mark whose other forms Tatoeba writes in lower case more often than that
+  (OpenCorpora tags a few ordinary nouns as places: "минивэн").
   NAMES_OVER_RARE_WORDS lists frequent first names whose only other reading is a rare word: OpenCorpora
   also reads "юля", "катя" as gerunds of "юлить", "катить".
   - AMBIGUOUS_NAMES lists, by hand, first names that are also ordinary words ("роза", a rose; "bill"):
     only offered (" ?"), as any such word; one of the OFFER_MIN_RANK most frequent words ("mark",
     "любовь") is not even offered (" !"). For Russian, every singular case form OpenCorpora has for the
     name ("розу", "розой"). Each is written with a mark for the context rule (engine/ProperNouns.kt):
-    "f" and "m", a woman's and a man's name in the nominative; "o", another case; "p", a person's name
-    in English ("Роза ?f", "Розу ?o", "Mark !p").
+    "f" and "m", a woman's and a man's name in the nominative; "d", the dative; "o", another case; "p",
+    a person's name in English ("Роза ?f", "Розе ?d", "Розу ?o", "Mark !p").
   - BRANDS lists well-known brands and apps by hand with their written form ("WhatsApp", "ВКонтакте"),
     " ?" on those that are also ordinary words ("Apple", "Озон").
   - CUES lists, by hand, the words after which a name of AMBIGUOUS_NAMES is the person ("Пришла роза" is
     "Пришла Роза"; "подарил розу" stays): written as "@name-after <class> <words>" lines. Class "*"
     (greetings, kinship, address: "привет", "тётя", "hi") goes with every marked form; "f" and "m"
     (past-tense verbs of speech and motion: "пришла", "сказал") with a nominative of the same gender,
-    whose subject it is, and with any other case ("позвонил Розе"). Verbs that take a thing as their
-    object ("написал роман", "подарил") are not cues.
+    whose subject it is, and with the dative, whom it is said to ("позвонил Розе"); never with another
+    case ("спросила розу" may be about a rose). Verbs that take a thing as their object ("написал
+    роман", "подарил", "просил") are not cues.
 
 Usage with the second source: python tools/make_proper_nouns.py <lang> <sentences> <dict> <out> [<hunspell>]
   where <hunspell> is the path of en_US without its extension (en_US.dic and en_US.aff, from
@@ -323,11 +327,11 @@ CUES = {
         ],
         'f': [
             'пришла', 'сказала', 'ответила', 'спросила', 'позвонила', 'звонила', 'приехала', 'ушла', 'зашла',
-            'вернулась', 'написала', 'писала', 'говорила', 'просила',
+            'вернулась', 'написала', 'писала', 'говорила',
         ],
         'm': [
             'пришёл', 'пришел', 'сказал', 'ответил', 'спросил', 'позвонил', 'звонил', 'приехал', 'ушёл', 'ушел',
-            'зашёл', 'зашел', 'вернулся', 'говорил', 'просил',
+            'зашёл', 'зашел', 'вернулся', 'говорил',
         ],
     },
     'en': {
@@ -511,10 +515,13 @@ def ambiguous_names(lang):
             for form in p.lexeme:
                 if 'plur' in form.tag.grammemes:
                     continue
-                word = form.word
-                mark = gender if 'nomn' in form.tag.grammemes else 'o'
-                key = word[:1].upper() + word[1:]
-                out[key] = gender if out.get(key) == gender or mark == gender else mark
+                grammemes = form.tag.grammemes
+                mark = gender if 'nomn' in grammemes else 'd' if 'datv' in grammemes else 'o'
+                key = form.word[:1].upper() + form.word[1:]
+                # A form of several cases keeps the mark that a cue takes most: "Розе" is dative and locative.
+                priority = {gender: 2, 'd': 1, 'o': 0}
+                if key not in out or priority[mark] > priority[out[key]]:
+                    out[key] = mark
             break
     return out
 
@@ -600,7 +607,7 @@ def main(lang, sentences, dictionary, out, hunspell=None):
         f.write({'ru': ' and OpenCorpora (CC BY-SA 3.0, https://opencorpora.org/).\n',
                  'en': ' and the Hunspell dictionary en_US (SCOWL, http://wordlist.aspell.net/).\n'}.get(lang, '.\n'))
         f.write('# A form followed by " ?" is also an ordinary word: only offered, never put in by itself;\n')
-        f.write('# "?f", "?m", "?o", "?p": a person\'s name, put in after a word of the "@name-after" lines;\n')
+        f.write('# "?f", "?m", "?d", "?o", "?p": a person\'s name, put in after a word of the "@name-after" lines;\n')
         f.write('# " !" instead of " ?": a very frequent word, put in after such a word and never offered otherwise.\n')
         for line in lines:
             f.write(line + '\n')

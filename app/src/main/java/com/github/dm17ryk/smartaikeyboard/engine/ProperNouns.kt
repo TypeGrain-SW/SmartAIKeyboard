@@ -14,12 +14,13 @@ import java.io.BufferedReader
  * list, or without letter case (Hebrew), has [EMPTY]: nothing changes.
  *
  * The context rule (#643): a person's name that is also an ordinary word ("Роза" and "роза", a rose) is
- * marked " ?f", " ?m" (a woman's or a man's name in the nominative), " ?o" (another case) or " ?p"
- * (English). Right after one of the [cues] it is the person, and is put in with its capital: "пришла
- * роза" is "пришла Роза", "hi rose" is "hi Rose"; "подарил розу" stays. A cue line reads
- * `@name-after <class> <words>`: class "*" (a greeting, a relative, an address: "привет", "тётя") goes
- * with every marked form, "f" and "m" (a past-tense verb of speech or motion: "пришла", "сказал") with a
- * nominative of the same gender, whose subject it is, and with every other case ("позвонил Розе").
+ * marked " ?f", " ?m" (a woman's or a man's name in the nominative), " ?d" (the dative), " ?o" (another
+ * case) or " ?p" (English). Right after one of the [cues] it is the person, and is put in with its
+ * capital: "пришла роза" is "пришла Роза", "hi rose" is "hi Rose"; "подарил розу" stays. A cue line
+ * reads `@name-after <class> <words>`: class "*" (a greeting, a relative, an address: "привет", "тётя")
+ * goes with every marked form, "f" and "m" (a past-tense verb of speech or motion: "пришла", "сказал")
+ * with a nominative of the same gender, whose subject it is, and with the dative, whom it is said to
+ * ("позвонил Розе"); not with another case ("спросила розу" may be about a rose).
  * Marked " !" instead of " ?", a name that is one of the most frequent words ("Mark !p", "Любовь !f") is
  * put in after a cue the same way, and otherwise not even offered, so the strip keeps its words.
  */
@@ -27,7 +28,7 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
 
     /**
      * One written form. [person]: the mark of a person's name that is also an ordinary word ('f', 'm',
-     * 'o', 'p'; see the class), put in after a cue; null for any other entry. [offered]: false for one
+     * 'd', 'o', 'p'; see the class), put in after a cue; null for any other entry. [offered]: false for one
      * marked " !", a very frequent word ("mark", "любовь"), never offered on the strip without a cue.
      */
     data class Entry(val form: String, val ambiguous: Boolean, val person: Char? = null, val offered: Boolean = true)
@@ -104,7 +105,7 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
     internal fun afterCue(entry: Entry, previous: String?): Boolean {
         val person = entry.person ?: return false
         val classes = previous?.let { cues[it.lowercase()] } ?: return false
-        return CUE_ANY in classes || person in classes || (person == OTHER_CASE && classes.any { it in GENDERS })
+        return CUE_ANY in classes || person in classes || (person == DATIVE && classes.any { it in GENDERS })
     }
 
     /** [word] written as the name it is, when it is one that is put in by itself after [previous]; null otherwise. */
@@ -134,9 +135,9 @@ class ProperNouns(entries: List<Entry>, cues: Map<String, Set<Char>> = emptyMap(
         private const val CUE_LINE = "@name-after"
         /** The cue class that goes with every person's name. */
         private const val CUE_ANY = '*'
-        /** The marks of a nominative's gender, and of another case. */
+        /** The marks of a nominative's gender, and of the dative, which a cue of either gender takes. */
         private const val GENDERS = "fm"
-        private const val OTHER_CASE = 'o'
+        private const val DATIVE = 'd'
 
         /**
          * [entry]'s form for [word] when [word] is typed in lower case, or with only its first letter

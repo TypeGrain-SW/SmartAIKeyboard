@@ -29,7 +29,11 @@ class ProperNounsContextTest {
         assertEquals("Розе", ru.correct("розе", "позвонил").autoCorrection)
         assertEquals("Роза", ru.correct("роза", "тётя").autoCorrection)
         assertEquals("Роза", ru.correct("роза", "привет").autoCorrection)
-        for ((word, before) in listOf("розу" to "подарил", "розу" to "купил", "роза" to "красная", "розу" to "на", "розы" to "у")) {
+        for ((word, before) in listOf(
+            "розу" to "подарил", "розу" to "купил", "роза" to "красная", "розу" to "на", "розы" to "у",
+            // A verb's object in another case than the dative may be the flower.
+            "розу" to "просил", "розы" to "просила", "розу" to "написала", "розу" to "спросила",
+        )) {
             assertNull("$before $word", ru.correct(word, before).autoCorrection)
         }
     }
@@ -53,7 +57,7 @@ class ProperNounsContextTest {
         // "написал роман" (wrote a novel): "написал" takes a thing as its object, and is no cue.
         assertNull(ru.correct("роман", "написал").autoCorrection)
         assertEquals("Роман", ru.correct("роман", "сказал").autoCorrection)
-        // Another case goes with either gender: "позвонила Роману".
+        // The dative goes with either gender: "позвонила Роману".
         assertEquals("Роману", ru.correct("роману", "позвонила").autoCorrection)
     }
 
@@ -174,7 +178,8 @@ class ProperNounsContextTest {
         """
         Zorvania
         Florpa ?f
-        Florpu ?o
+        Florpu ?d
+        Florpo ?o
         Blimpo ?m
         Quax ?p
         Grosh !p
@@ -190,7 +195,8 @@ class ProperNounsContextTest {
     @Test
     fun `a cue line gives its words, and a mark gives the name's class`() {
         assertEquals('f', madeUp.lookup("florpa")!!.person)
-        assertEquals('o', madeUp.lookup("florpu")!!.person)
+        assertEquals('d', madeUp.lookup("florpu")!!.person)
+        assertEquals('o', madeUp.lookup("florpo")!!.person)
         assertNull(madeUp.lookup("turnip")!!.person)
         assertNull(madeUp.lookup("@name-after"))
         assertFalse(madeUp.isName("florpa"))
@@ -204,6 +210,9 @@ class ProperNounsContextTest {
         assertEquals("Florpa", out("florpa", "wentshe"))
         assertNull(out("florpa", "wenthe"))
         assertEquals("Florpu", out("florpu", "wenthe"))
+        assertEquals("Florpu", out("florpu", "wentshe"))
+        assertNull("another case goes with a greeting only", out("florpo", "wenthe"))
+        assertEquals("Florpo", out("florpo", "hiya"))
         assertEquals("Blimpo", out("blimpo", "WentHe"))
         assertEquals("Quax", out("quax", "auntie"))
         assertNull(out("quax", "wentshe"))

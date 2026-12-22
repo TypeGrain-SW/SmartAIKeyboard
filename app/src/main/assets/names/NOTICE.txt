@@ -48,6 +48,6 @@ readings OpenCorpora (https://opencorpora.org/, CC BY-SA 3.0, read with pymorphy
 name, surname, patronymic, place, organisation or trade mark; for en.txt, words the Hunspell en_US
 dictionary (SCOWL, http://wordlist.aspell.net/, Copyright 2000-2018 by Kevin Atkinson, SCOWL license)
 has only with a capital letter. Added by hand: well-known brands with their written form, first
-names that are also ordinary words (" ?f", " ?m", " ?o", " ?p"; " !" for very frequent words), and
+names that are also ordinary words (" ?f", " ?m", " ?d", " ?o", " ?p"; " !" for very frequent words), and
 "@name-after" lines, the words after which such a name is the person. ru.txt, with OpenCorpora's
 data, is shared under CC BY-SA 4.0 (a later version of OpenCorpora's license).
