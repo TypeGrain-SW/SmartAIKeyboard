@@ -857,6 +857,7 @@
     <string name="part_title">Choose the part</string>
     <string name="part_desc">Which part of a file or a recording your sounds are cut from</string>
     <string name="part_choose">Choose the part</string>
+    <string name="part_here">Move the part here</string>
     <string name="part_start">Start</string>
     <string name="part_end">End</string>
     <string name="part_keep">Keep this part</string>

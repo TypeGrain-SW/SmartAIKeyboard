@@ -756,6 +756,7 @@
     <string name="part_title">Выбор части</string>
     <string name="part_desc">Из какой части файла или записи нарезаются ваши звуки</string>
     <string name="part_choose">Выбрать часть</string>
+    <string name="part_here">Перенести часть сюда</string>
     <string name="part_start">Начало</string>
     <string name="part_end">Конец</string>
     <string name="part_keep">Оставить часть</string>

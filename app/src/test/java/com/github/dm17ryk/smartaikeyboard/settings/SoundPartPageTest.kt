@@ -199,6 +199,26 @@ class SoundPartPageTest {
     }
 
     @Test
+    fun `the part is moved to what is shown when it is out of view`() = open { activity ->
+        pick(activity, FloatArray(s(300.0)))
+        val name = activity.getString(R.string.part_here)
+        fun offered() = views(activity).filterIsInstance<TextView>().firstOrNull { it.text.toString() == name }
+        assertNull("the part is in view", offered())
+        val strip = views(activity).filterIsInstance<PartStrip>().single()
+        touch(strip, MotionEvent.ACTION_DOWN, strip.width * 0.8f, 10f)
+        touch(strip, MotionEvent.ACTION_UP, strip.width * 0.8f, 10f)
+        val shown = MySounds.part!!.window
+        assertTrue("${shown.start}", shown.start > s(180.0))
+        offered()!!.performClick()
+        idle()
+        assertNull(offered())
+        assertTrue(edit.start > shown.start && edit.end < shown.end)
+        assertTrue("half a window at least", edit.length >= shown.length / 2)
+        described(activity, activity.getString(R.string.part_undo)).performClick()
+        assertEquals("one step", Cut(0, s(60.0)), edit.parts.single())
+    }
+
+    @Test
     fun `a file wrong about its length is as long as what is read of it`() = open { activity ->
         pick(activity, taps(), hint = s(2.0))
         assertEquals(s(10.0), edit.total)

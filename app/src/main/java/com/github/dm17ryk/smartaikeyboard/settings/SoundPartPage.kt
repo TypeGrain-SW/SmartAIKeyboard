@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -65,6 +66,11 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     private val about = ctx.note("")
     private val strip = PartStrip(ctx, part, colors) { redraw() }
     private val wave = PartView(ctx, part, colors, this)
+    /** Shown where the edges' flags are when they are out of view: a long file's part is moved to what is shown. */
+    private val here = ctx.button(R.string.part_here) {
+        val w = part.window
+        change(part.edit.movedTo(w.start + w.length / 2, w.length * 3 / 4))
+    }.apply { insetTop = 0; insetBottom = 0; minHeight = 0; minimumHeight = ctx.dp(HERE_DP) }
     private val play = icon(R.drawable.ic_part_play, R.string.part_play, ::playOrPause).apply {
         background = GradientDrawable().also {
             it.shape = GradientDrawable.OVAL
@@ -94,7 +100,10 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     val root: LinearLayout = ctx.column {
         addView(about)
         addView(strip)
-        addView(wave, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
+        addView(FrameLayout(ctx).apply {
+            addView(wave, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(here, FrameLayout.LayoutParams(WRAP_CONTENT, ctx.dp(HERE_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ctx.dp(8) })
         addView(LinearLayout(ctx).apply {
             // As time runs in the waveform, on a right-to-left screen too.
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -249,6 +258,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
     }
 
     private fun redraw() {
+        val e = part.edit
+        here.visibility = if (e.end <= part.window.start || e.start >= part.window.end) View.VISIBLE else View.GONE
         wave.invalidate()
         strip.invalidate()
     }
@@ -383,6 +394,8 @@ private class SoundPartScreen(private val host: SettingsHost, private val part: 
         /** The play marker: apart from the page's accent, on light and on dark. */
         val MARKER = 0xFFD9480F.toInt()
         const val ZOOM = 1.6f
+        /** The height of the button that moves the part here: a flag's, and a little of the waveform. */
+        const val HERE_DP = 40
         const val FOLLOW_MS = 40L
         const val HOLD_MS = 400L
         const val REPEAT_MS = 70L

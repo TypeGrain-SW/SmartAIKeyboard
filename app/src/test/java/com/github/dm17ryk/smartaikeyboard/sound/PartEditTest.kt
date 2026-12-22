@@ -62,6 +62,14 @@ class PartEditTest {
     }
 
     @Test
+    fun `the part moves to another place of a long sound, as long as it was or as fits what is shown`() {
+        val part = long.withStart(s(10.0)).withEnd(s(30.0))
+        assertEquals(cut(190.0, 210.0), part.movedTo(s(200.0), s(49.5)).parts.single())
+        assertEquals(cut(195.0, 205.0), part.movedTo(s(200.0), s(10.0)).parts.single())
+        assertEquals("no further than the end", cut(252.0, 272.0), part.movedTo(s(271.0), s(49.5)).parts.single())
+    }
+
+    @Test
     fun `everything cannot be cut out`() = assertNull(long.cutOut())
 
     @Test

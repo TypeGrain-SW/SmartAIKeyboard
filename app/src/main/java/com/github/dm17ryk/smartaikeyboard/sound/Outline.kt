@@ -33,10 +33,19 @@ class OutlineMaker(rate: Int) {
     private var loudest = 0
 
     fun add(x: FloatArray, n: Int) {
-        for (i in 0 until n) {
-            val v = (abs(x[i]).coerceAtMost(1f) * Short.MAX_VALUE).roundToInt()
-            if (v > top) top = v
-            if (++count == block) close()
+        var i = 0
+        while (i < n) {
+            // To the end of the block, or of what there is.
+            val end = minOf(n, i + block - count)
+            var loud = 0f
+            for (k in i until end) {
+                val v = abs(x[k])
+                if (v > loud) loud = v
+            }
+            top = maxOf(top, (loud.coerceAtMost(1f) * Short.MAX_VALUE).roundToInt())
+            count += end - i
+            i = end
+            if (count == block) close()
         }
         size += n
     }

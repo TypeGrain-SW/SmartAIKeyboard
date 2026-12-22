@@ -29,6 +29,14 @@ data class PartEdit(
     fun withStart(at: Int): PartEdit = copy(start = at.coerceIn(0, (end - minLength).coerceAtLeast(0)))
     fun withEnd(at: Int): PartEdit = copy(end = at.coerceIn((start + minLength).coerceAtMost(total), total))
 
+    /** The part taken from around [middle] instead, [span] long at most; what is cut out stays so. */
+    fun movedTo(middle: Int, span: Int): PartEdit {
+        val n = minOf(end - start, span, rate * RecordingCleanup.MAX_SECONDS).coerceIn(minLength, total)
+        val s = (middle - n / 2).coerceIn(0, total - n)
+        val next = copy(start = s, end = s + n, frame = Cut(s, s + n))
+        return if (next.length > 0) next else next.copy(cuts = emptyList())
+    }
+
     /** Only what is between the edges stays; places cut out inside it stay cut out. */
     fun keep(): PartEdit = copy(frame = Cut(start, end))
 

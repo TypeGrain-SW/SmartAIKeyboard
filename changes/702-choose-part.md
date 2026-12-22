@@ -7,6 +7,7 @@ After you pick a sound or a video, a new page shows its waveform. Two edges mark
 Test:
 - Open Settings > Sound & vibration > My sounds and pick a file longer than a minute: the waveform fills in while it is read. Drag the two flags, tap Play, tap Cut automatically: only sounds of that part are listed.
 - Mark a place in the middle and tap Cut this part out: it is hatched, and playing skips it. Tap it: it is back.
+- In a long file, touch the strip at the top near its end and tap Move the part here.
 - Zoom with two fingers and with the buttons; drag the waveform and the strip at the top.
 - Hold plus or minus under Start: the edge goes on moving. Undo takes all of it back.
 - Record a few taps, tap Stop, then Choose the part, and use only half of them.

@@ -160,6 +160,8 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         private var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
         private var float = false
         private var mono = FloatArray(0)
+        private var shorts = ShortArray(0)
+        private var floats = FloatArray(0)
 
         /** Decodes to the end or until [onMono] (samples, how many, the buffer's time in us) returns false. */
         fun run(onMono: (FloatArray, Int, Long) -> Boolean) {
@@ -195,13 +197,32 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
 
         /** The buffer's channels mixed down to one, into [mono]; how many samples. */
         private fun mix(buffer: ByteBuffer, info: MediaCodec.BufferInfo): Int {
-            buffer.order(ByteOrder.nativeOrder()).position(info.offset).limit(info.offset + info.size)
-            val frames = info.size / ((if (float) 4 else 2) * channels)
+            buffer.order(ByteOrder.nativeOrder()).limit(info.offset + info.size).position(info.offset)
+            val chs = channels
+            val frames = info.size / ((if (float) 4 else 2) * chs)
+            val n = frames * chs
             if (mono.size < frames) mono = FloatArray(frames)
-            for (f in 0 until frames) {
-                var sum = 0f
-                for (ch in 0 until channels) sum += if (float) buffer.getFloat() else buffer.getShort() / 32768f
-                mono[f] = sum / channels
+            val out = mono
+            // Taken out in one go: sample by sample from the buffer, a long file takes three times as long to read.
+            if (float) {
+                if (floats.size < n) floats = FloatArray(n)
+                val x = floats
+                buffer.asFloatBuffer().get(x, 0, n)
+                for (f in 0 until frames) {
+                    var sum = 0f
+                    for (ch in 0 until chs) sum += x[f * chs + ch]
+                    out[f] = sum / chs
+                }
+            } else {
+                if (shorts.size < n) shorts = ShortArray(n)
+                val x = shorts
+                buffer.asShortBuffer().get(x, 0, n)
+                val scale = 1f / (32768f * chs)
+                for (f in 0 until frames) {
+                    var sum = 0
+                    for (ch in 0 until chs) sum += x[f * chs + ch]
+                    out[f] = sum * scale
+                }
             }
             return frames
         }
@@ -220,7 +241,11 @@ internal class TrackReader(private val ctx: Context, private val uri: Uri) : Sou
         fun held(): Int = if (skip > 0) skip else -count
 
         fun take(x: FloatArray, n: Int): Int {
-            if (samples.size < n) samples = FloatArray(n)
+            if (factor == 1 && skip == 0) {
+                samples = x // nothing to take down: the same samples
+                return n
+            }
+            if (samples.size < n || samples === x) samples = FloatArray(n)
             var m = 0
             for (i in 0 until n) {
                 if (skip > 0) {

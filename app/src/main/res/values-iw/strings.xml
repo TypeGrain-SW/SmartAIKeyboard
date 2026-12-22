@@ -757,6 +757,7 @@
     <string name="part_title">בחירת הקטע</string>
     <string name="part_desc">מאיזה קטע של קובץ או הקלטה נחתכים הצלילים שלכם</string>
     <string name="part_choose">בחירת הקטע</string>
+    <string name="part_here">העברת הקטע לכאן</string>
     <string name="part_start">התחלה</string>
     <string name="part_end">סוף</string>
     <string name="part_keep">השארת הקטע</string>
