@@ -205,7 +205,7 @@ object PartPlayer {
     }
 
     private const val TAG = "PartPlayer"
-    /** Going on after a minute cut out of a long video took 1.2 s on the emulator: this leaves room for a phone three times slower. */
+    /** Going on after a minute cut out of a long video took up to 2 s on the emulator, out of an mp3 0.4 s: room for a slower phone. */
     private const val AHEAD_S = 4
     private const val END_WAIT_MS = 500L
     private const val WAIT_MS = 20L
