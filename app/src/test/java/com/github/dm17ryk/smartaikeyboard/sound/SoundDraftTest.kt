@@ -111,6 +111,28 @@ class SoundDraftTest {
         assertFalse(d.canSplit(0, rate / 8))
     }
 
+    /** A draft a drag went through, and the one it ended at. */
+    private fun afterDrag(): Pair<java.lang.ref.WeakReference<SoundDraft>, SoundDraft> {
+        val x = FloatArray(rate) { if (it in ms(200) until ms(400)) 0.5f else 0f }
+        val first = SoundDraft.uncut(Pcm(x, rate), filtered = true).added(Cut(ms(200), ms(400)), PieceGroup.LETTERS)
+        val way = first.moved(0, end = ms(401))
+        var last = way
+        for (k in 2..20) last = last.moved(0, end = ms(400 + k))
+        return java.lang.ref.WeakReference(way) to last
+    }
+
+    @Test
+    fun `the drafts a drag went through are let go`() {
+        val (way, last) = afterDrag()
+        repeat(50) {
+            if (way.get() == null) return@repeat
+            System.gc()
+            Thread.sleep(20)
+        }
+        assertNull("still held by the last one", way.get())
+        assertEquals(ms(420) - ms(200), last.pieces[0].samples.size)
+    }
+
     @Test
     fun `an edge finds the quiet place near it, and stays where there is none`() {
         val x = FloatArray(rate) { (0.5 * kotlin.math.sin(2 * Math.PI * 500 * it / rate)).toFloat() }

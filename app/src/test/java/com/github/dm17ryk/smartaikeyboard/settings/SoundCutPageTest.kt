@@ -416,6 +416,35 @@ class SoundCutPageTest {
     }
 
     @Test
+    fun `turned while it asks whether to drop them, the sounds stay and it asks again`() {
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.MY_SOUNDS.name)
+        Robolectric.buildActivity(SettingsActivity::class.java, intent).use { controller ->
+            var activity: Activity = controller.setup().get()
+            idle()
+            MySounds.importFile(activity, Uri.parse("content://test/taps.mp3")) { _, _ -> MemorySource(recording(), rate) }
+            idle()
+            tap(activity, R.string.part_auto)
+            tap(activity, R.string.cut_delete)
+            tap(activity, R.string.cut_drop)
+            val first = ShadowDialog.getLatestDialog() as AlertDialog
+            assertTrue(first.isShowing)
+            RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-mdpi")
+            controller.configurationChange()
+            controller.recreate()
+            idle()
+            activity = controller.get()
+            assertEquals("kept: nobody answered", 5, draft.pieces.size)
+            assertEquals(1, views(activity).count { it is BandsView })
+            tap(activity, R.string.cut_drop)
+            val second = ShadowDialog.getLatestDialog() as AlertDialog
+            assertTrue("asks again", second !== first && second.isShowing)
+            second.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            idle()
+            assertNull(MySounds.draft)
+        }
+    }
+
+    @Test
     fun `sounds found after My sounds was left wait there, and do not open by themselves`() {
         val later = mutableListOf<Runnable>()
         mySounds(later) { activity ->

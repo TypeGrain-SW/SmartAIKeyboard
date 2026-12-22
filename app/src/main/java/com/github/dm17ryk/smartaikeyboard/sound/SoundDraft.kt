@@ -169,8 +169,11 @@ class SoundDraft private constructor(
     /** The length of sound [i] in milliseconds. */
     fun ms(i: Int): Int = (pieces[i].length * 1000L / rate).toInt()
 
-    private fun piece(x: FloatArray, cut: Cut, extent: Cut, group: PieceGroup, byHand: Boolean = true) =
-        DraftPiece(cut, group, extent, byHand, extent.length) { RecordingCleanup.taken(x, rate, extent) }
+    private fun piece(x: FloatArray, cut: Cut, extent: Cut, group: PieceGroup, byHand: Boolean = true): DraftPiece {
+        // Not this draft's own: the sound would hold it, and it the one before, for each step of a drag.
+        val r = rate
+        return DraftPiece(cut, group, extent, byHand, extent.length) { RecordingCleanup.taken(x, r, extent) }
+    }
 
     private fun withCuts(cuts: List<Cut>, noPause: Boolean): SoundDraft {
         val x = audio ?: return this
