@@ -187,8 +187,8 @@ class CorrectorSwitchBackTest {
     @Test
     fun `a language that reads its text asks for the text's room`() {
         for (lang in listOf("ru", "en", "he")) {
-            assertTrue(lang, CorrectorRepository.need(lang, text = true) > CorrectorRepository.need(lang))
-            assertTrue(lang, CorrectorRepository.size(lang, text = true) > CorrectorRepository.size(lang))
+            assertTrue(lang, CorrectorRepository.need(lang, inHeap = true) > CorrectorRepository.need(lang))
+            assertTrue(lang, CorrectorRepository.size(lang, inHeap = true) > CorrectorRepository.size(lang))
         }
         // Hebrew's copy did not open in this install (#644): it reads its text, so the room for its
         // mapped list is not enough to keep English while it is built.

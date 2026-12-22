@@ -19,7 +19,7 @@ import java.io.OutputStream
  *   IOException, but through a map it stops the app at every load.
  * - `<lang>.lex.failed` holds the stamp under which a checked copy still did not open ([openFailed]:
  *   another format version, other misspellings left out), or the APK's own file failed its check.
- *   Until the app changes, that language reads its words from the text ([readingText]): a new copy
+ *   Until the app changes, that language reads the APK's file into the heap ([notMapped], #698): a new copy
  *   of the same file would not open either.
  *
  * A copy that could not be made (a full disk, an error of the storage) leaves no mark: it is not tried
@@ -51,7 +51,7 @@ internal class LexiconCopies(
 
     /**
      * There is no copy of a compiled word list to map, for a reason of the copies themselves (see
-     * [LexiconCopies]): the caller reads the text, and does not call [openFailed].
+     * [LexiconCopies]): the caller reads the APK's file into the heap, and does not call [openFailed].
      */
     class Unavailable(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -60,7 +60,7 @@ internal class LexiconCopies(
      * asset. The copy is made when there is none, when it is not the APK's file (another header, which
      * holds the CRC of all the rest, or another length), or when a stream check of it fails.
      *
-     * @throws Unavailable when there is no copy that works: the caller reads the text.
+     * @throws Unavailable when there is no copy that works: the caller reads the APK's file into the heap.
      */
     fun map(path: String, open: () -> InputStream): LexiconFile.Mapped = synchronized(LOCK) {
         val name = path.substringAfterLast('/')
@@ -95,7 +95,7 @@ internal class LexiconCopies(
      * The checked copy of [lang] was mapped but could not be used. When it no longer passes its
      * stream check, the storage spoiled it since: the copy and its mark go, and the next load copies
      * it again. When it still passes and the open found a [formatError], the file itself is wrong for
-     * this app (other misspellings left out): a new copy would not open either, so the text is read
+     * this app (other misspellings left out): a new copy would not open either, so the APK's file is read into the heap
      * until the app changes. Any other error leaves the copy as it is.
      */
     fun openFailed(lang: String, formatError: Boolean) = synchronized(LOCK) {
@@ -109,8 +109,8 @@ internal class LexiconCopies(
         }
     }
 
-    /** The languages that read their text in this install (`.failed` marks of this stamp). */
-    fun readingText(): Set<String> = synchronized(LOCK) {
+    /** The languages that read their file into the heap in this install (`.failed` marks of this stamp). */
+    fun notMapped(): Set<String> = synchronized(LOCK) {
         dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(FAILED) && read(it) == stamp }
             .mapTo(HashSet()) { it.name.removeSuffix(FAILED).substringBefore('.') }
     }

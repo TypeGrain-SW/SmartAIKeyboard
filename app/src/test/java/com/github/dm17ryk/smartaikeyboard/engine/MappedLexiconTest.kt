@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import org.junit.Assert.assertArrayEquals
@@ -305,6 +306,66 @@ class MappedLexiconTest {
             val expected = if (why.isEmpty()) listOf("the", "alot", "cat") else listOf("the", "cat")
             assertEquals(reason, expected, read.words())
         }
+    }
+
+    /**
+     * The APK carries no text of its word lists (#698): a file that cannot be mapped is read into the
+     * heap from the APK's stream, the same words; an APK file that is damaged too leaves the language
+     * without words (its corrector is not built and the keyboard says so).
+     */
+    @Test
+    fun `without a copy to map the APK's file is read into the heap, and a damaged one gives no words`() {
+        val misspellings = Misspellings(mapOf("alot" to "a lot"))
+        val text = "the\t100\nalot\t50\ncat\t10\n"
+        val compiled = LexiconFile.write(Lexicon.load(text.reader().buffered(), misspellings.words), misspellings.words)
+        val dir = Files.createTempDirectory("apk").toFile()
+        try {
+            File(dir, "dict").mkdirs()
+            val lex = File(dir, "dict/xx.lex")
+            // As in the APK: the compiled file only, no dict/xx.txt; its copy cannot be made (a full disk).
+            val source = AssetSource(
+                "xx", list = { folder -> File(dir, folder).list() }, openAsset = { path -> File(dir, path).inputStream() },
+                rules = LanguageRules.builtIn("en"), mapAsset = { throw IOException("no room for a copy") },
+            )
+            val unmapped = ArrayList<String>()
+            val unread = ArrayList<String>()
+            fun load() = Languages.lexicon(source, misspellings, fallBack = { r, _ -> unmapped += r }, readFailed = { r, _ -> unread += r })
+
+            lex.writeBytes(compiled)
+            val read = load()!!
+            assertTrue(read.isMapped)
+            assertTrue("read into the heap", read.inHeap)
+            assertEquals(listOf("the", "cat"), read.words())
+            assertTrue(unmapped.single(), unmapped.single().contains("no room for a copy"))
+            assertEquals(listOf<String>(), unread)
+            // A mapped file is not in the heap.
+            assertFalse(LexiconFile.open(LexiconFile.map(lex), misspellings.words).inHeap)
+
+            for ((what, bytes) in listOf(
+                "damaged" to compiled.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
+                "cut off" to compiled.copyOf(compiled.size - 8),
+                "grown" to compiled + byteArrayOf(0),
+                "no header" to compiled.copyOf(10),
+            )) {
+                lex.writeBytes(bytes)
+                unread.clear()
+                assertNull(what, load())
+                assertTrue("$what: $unread", unread.single().contains("into memory"))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a file read into the heap takes an array of its own size and opens as the mapped one`() {
+        val bytes = smallFile()
+        val buffer = LexiconFile.read(bytes.inputStream().buffered(7)) // a stream that gives a few bytes at a time
+        assertFalse(buffer.isDirect)
+        assertEquals(bytes.size, buffer.capacity())
+        assertEquals(LexiconFile.open(ByteBuffer.wrap(bytes), EXCLUDE).words(), LexiconFile.open(buffer, EXCLUDE).words())
+        val huge = bytes.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(12, -1) } // 4 GB
+        assertTrue(failure("4 GB") { LexiconFile.read(huge.inputStream()) }.contains("a file of"))
     }
 
     private fun smallFile(): ByteArray =

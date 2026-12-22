@@ -146,7 +146,7 @@ class LexiconCopyTest {
         }
         val keyboard = copies()
         assertTrue(failure { keyboard.map("dict/en.lex", asset) }.contains("No space"))
-        assertEquals(emptySet<String>(), keyboard.readingText()) // no mark: nothing sticks
+        assertEquals(emptySet<String>(), keyboard.notMapped()) // no mark: nothing sticks
         assertFalse(File(dir, "en.lex.failed").exists())
         assertEquals(emptyList<String>(), dir.list()!!.toList()) // and no temporary file
         val before = opened
@@ -175,9 +175,9 @@ class LexiconCopyTest {
         place("ru.lex", first)
         copies().openFailed("ru", formatError = true)
         copies().openFailed("he", formatError = true)
-        assertEquals(setOf("ru", "he"), copies().readingText())
+        assertEquals(setOf("ru", "he"), copies().notMapped())
         // An update gives them another try.
-        assertEquals(emptySet<String>(), copies("2").readingText())
+        assertEquals(emptySet<String>(), copies("2").notMapped())
     }
 
     @Test
@@ -185,7 +185,7 @@ class LexiconCopyTest {
         place("ru.lex", first.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
         copies().openFailed("ru", formatError = true) // a format error of the open; the stream check finds the damage
         assertEquals(emptyList<String>(), dir.list()!!.toList()) // copy and mark gone, no .failed
-        assertEquals(emptySet<String>(), copies().readingText())
+        assertEquals(emptySet<String>(), copies().notMapped())
         open(copies().map("dict/ru.lex") { ByteArrayInputStream(first) })
         assertEquals(listOf("ru.lex"), made)
     }
@@ -233,7 +233,7 @@ class LexiconCopyTest {
         place("en.lex", first)
         copies().openFailed("en", formatError = false)
         assertEquals(setOf("en.lex", "en.lex.checked"), dir.list()!!.toSet())
-        assertEquals(emptySet<String>(), copies().readingText())
+        assertEquals(emptySet<String>(), copies().notMapped())
     }
 
     @Test

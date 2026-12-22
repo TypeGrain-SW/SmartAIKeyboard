@@ -55,10 +55,11 @@ class BuiltInLanguagesTest {
             assertEquals(lang, TestData.lexicon(lang).size, lexicon.size)
             assertTrue(lang, File(dir, "$lang.lex").isFile)
         }
-        // Without a folder for the copies, the words come from the text.
+        // Without a folder for the copies, the compiled file is read into the heap (#698): the same words.
         val reasons = ArrayList<String>()
-        val text = Languages.lexicon(BuiltInLanguages.source(assets, "en"), TestData.misspellings("en")) { r, _ -> reasons += r }!!
-        assertFalse(text.isMapped)
+        val read = Languages.lexicon(BuiltInLanguages.source(assets, "en"), TestData.misspellings("en")) { r, _ -> reasons += r }!!
+        assertTrue(read.inHeap)
+        assertEquals(TestData.lexicon("en").words(), read.words())
         assertEquals(1, reasons.size)
     }
 

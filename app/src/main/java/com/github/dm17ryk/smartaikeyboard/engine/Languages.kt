@@ -22,15 +22,18 @@ object Languages {
     /**
      * The word list of [source] without [misspellings] (#205): the file compiled at build time and
      * mapped ([LanguageSource.mapLexicon], #644), which keeps the words off the Java heap. When there
-     * is none, or it cannot be read (an old format, a damaged file, other misspellings left out, a
-     * file that breaks the reader), [fallBack] is told why and the list is built from its text, with
-     * the same words, ids and trie: a language never goes without its words. Null when the language
-     * has no words at all.
+     * is none, or it cannot be mapped (no room for a copy, an old format, a damaged file, other
+     * misspellings left out, a file that breaks the reader), [fallBack] is told why, and the same file
+     * is read whole into the heap ([LanguageSource.readLexicon], #698), with the same words, ids and
+     * trie. When that fails too, [readFailed] is told why, and the list is built from its text where
+     * the language has one (a test's assets, a language pack; the APK has none). Null when the
+     * language has no words that can be read: it then types without corrections.
      */
     fun lexicon(
         source: LanguageSource,
         misspellings: Misspellings,
         fallBack: (reason: String, error: Exception?) -> Unit,
+        readFailed: (reason: String, error: Exception) -> Unit = { _, _ -> },
     ): Lexicon? {
         try {
             val mapped = source.mapLexicon()
@@ -43,13 +46,22 @@ object Languages {
             // A file the checks let through that still breaks the reader (an index out of its bounds).
             fallBack("cannot read the compiled word list of ${source.id}: $e", e)
         }
+        try {
+            // Its CRC is checked as it opens: a bad block of the APK shows here, as a format error.
+            val read = source.readLexicon()
+            if (read != null) return LexiconFile.open(read, misspellings.words, checkBody = true)
+        } catch (e: java.io.IOException) {
+            readFailed("cannot read the compiled word list of ${source.id} into memory: ${e.message}", e)
+        } catch (e: RuntimeException) {
+            readFailed("cannot read the compiled word list of ${source.id} into memory: $e", e)
+        }
         return source.open(LanguageEntry.WORDS)?.use { Lexicon.load(it, misspellings.words) }
     }
 
     /**
-     * The word pairs of [source] over [lexicon] ([lexicon]'s result): those compiled into its mapped
-     * file (#644 stage 2), off the heap, or, for a word list built from its text, those of the
-     * text, with the same counts. Null when the language has no pairs.
+     * The word pairs of [source] over [lexicon] ([lexicon]'s result): those compiled into its file
+     * (#644 stage 2), mapped or read into the heap with it, or, for a word list built from its text,
+     * those of the text, with the same counts. Null when the language has no pairs.
      */
     fun bigrams(source: LanguageSource, lexicon: Lexicon): BigramModel? =
         BigramModel.compiled(lexicon) ?: source.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }

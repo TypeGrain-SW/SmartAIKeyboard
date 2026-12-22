@@ -692,6 +692,8 @@
     <string name="clip_picture_unsupported">This app doesn\'t take pictures</string>
     <string name="clip_picture_copy">Copy picture</string>
     <string name="clip_picture_copy_failed">Couldn\'t copy picture</string>
+    <!-- #698: a language's dictionary could not be read (its file in the app is damaged); typing goes on without corrections. %1$s: the language's name -->
+    <string name="corrections_unavailable">%1$s: no corrections or suggestions. The dictionary could not be read. Updating or reinstalling Typegrain fixes it.</string>
 
     <!-- Key sounds (#20) on Sound & vibration: Follow the skin or any pack (#529). values-ru and values-iw have them too -->
     <string name="sound_heading">Sound</string>

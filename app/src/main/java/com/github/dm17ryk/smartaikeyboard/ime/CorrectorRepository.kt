@@ -81,12 +81,12 @@ class CorrectorRepository(
     /** Whether [load] cleared the copies' folder of leftovers yet: once per keyboard. */
     private var copiesCleaned = false
     /**
-     * The languages that read their words from the text (#644): those whose last load had no mapped
-     * list, and, from the first load on, those whose copy is marked failed in this install
-     * ([LexiconCopies.readingText]). Their corrector takes the text's heap ([CORRECTOR_TEXT_MB]), so
+     * The languages whose compiled file is read into the heap (#698): those whose last load had no
+     * mapped copy, and, from the first load on, those whose copy is marked failed in this install
+     * ([LexiconCopies.notMapped]). Their corrector takes the file's heap ([CORRECTOR_IN_HEAP_MB]), so
      * [maySpare] counts that. Written on the worker, read on the main thread.
      */
-    private val readsText: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val inHeap: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
      * Called on the main thread when a language finished loading (or failed: corrector null); [ms]:
@@ -310,7 +310,7 @@ class CorrectorRepository(
         }
         // The spare held now goes anyway when another one takes its place or none is kept: the room it
         // frees counts towards the build.
-        val freed = spareLang?.takeIf { spare != null && spare !== candidate?.first }?.let { size(it, it in readsText) } ?: 0L
+        val freed = spareLang?.takeIf { spare != null && spare !== candidate?.first }?.let { size(it, it in inHeap) } ?: 0L
         val keep = candidate?.takeIf { maySpare(building = if (back == null) lang else null, freed = freed) }
         spare = keep?.first
         spareLang = keep?.second
@@ -325,12 +325,12 @@ class CorrectorRepository(
      * Whether a spare may be kept (#625): never on a low-RAM phone. When the language [building] is built
      * next, only while the heap can still grow by what that build needs ([need]) with the spare held; on a
      * switch back ([building] null) nothing is built, so always (onTrimMemory still lets it go). [freed]:
-     * the bytes of a spare let go by this switch, still counted as used by the heap. A language that
-     * reads its text ([readsText]) needs the text's heap.
+     * the bytes of a spare let go by this switch, still counted as used by the heap. A language whose
+     * file is read into the heap ([inHeap]) needs that file's room too.
      */
     private fun maySpare(building: String?, freed: Long = 0L): Boolean =
         // need - freed, not free + freed: a free heap near Long.MAX_VALUE must not overflow.
-        !lowRamDevice && (building == null || freeHeap() >= need(building, building in readsText) - freed)
+        !lowRamDevice && (building == null || freeHeap() >= need(building, building in inHeap) - freed)
 
     /**
      * Builds a language's corrector: [load], or a test's own (to make a build run out of memory). Called
@@ -372,26 +372,31 @@ class CorrectorRepository(
             // Copies cut off, and those of languages an update took out of the app (#644).
             runCatching { lexiconCopies.clean(BuiltInLanguages.compiledLists(context.assets)) }
                 .onFailure { Log.w(TAG, "cannot clear the copied word lists", it) }
-            readsText += lexiconCopies.readingText()
+            inHeap += lexiconCopies.notMapped()
         }
         val language = BuiltInLanguages.source(context.assets, lang, lexiconCopies)
         // The language left is the spare only when the heap has room for both; otherwise switchTo already
         // let it go, so it can be collected before this one is built (#625).
         val misspellings = language.open(LanguageEntry.MISSPELLINGS)?.use { Misspellings.load(it) } ?: Misspellings.EMPTY
         // The misspellings are left out of the dictionary: never suggested, always put right. The
-        // words come from the file compiled at build time, mapped off the heap (#644); from the text
-        // only when that file cannot be used.
-        val lexicon = Languages.lexicon(language, misspellings) { _, error ->
-            // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
-            // the error, when there is one, says what was wrong with the file.
-            if (error == null) {
-                Log.w(TAG, "no compiled word list for $lang; reading the words from the text")
-            } else {
-                Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
-            }
-            if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
-        } ?: return null
-        if (lexicon.isMapped) readsText -= lang else readsText += lang
+        // words come from the file compiled at build time, mapped off the heap (#644); read into the
+        // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
+        val lexicon = Languages.lexicon(
+            language, misspellings,
+            fallBack = { _, error ->
+                // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
+                // the error, when there is one, says what was wrong with the file.
+                if (error == null) {
+                    Log.w(TAG, "no compiled word list for $lang; reading the words from the text")
+                } else {
+                    Log.w(TAG, "cannot map the compiled word list of $lang; reading it into memory", error)
+                }
+                if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
+            },
+            // The APK's own file is damaged: the language types without corrections (onLoaded: null).
+            readFailed = { _, error -> Log.e(TAG, "cannot read the compiled word list of $lang into memory", error) },
+        ) ?: return null
+        if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped (#644 stage 2); from the text with the words.
         val bigrams = Languages.bigrams(language, lexicon)
         val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
@@ -423,7 +428,7 @@ class CorrectorRepository(
         Log.i(
             TAG,
             "corrector $lang: ${lexicon.size} words, ${learned.size} learned, ${learned.removedSize} removed, " +
-                "context ${bigrams != null}, mapped ${lexicon.isMapped}, in ${System.currentTimeMillis() - started} ms",
+                "context ${bigrams != null}, mapped ${lexicon.isMapped}, in heap ${lexicon.inHeap}, in ${System.currentTimeMillis() - started} ms",
         )
         return built
     }
@@ -548,10 +553,10 @@ class CorrectorRepository(
 
         /**
          * The same with the words read from the text, as a language whose compiled list cannot be used
-         * takes ([readsText]): CorrectorFootprintTest's "whole corrector, text", measured 2026-12-22:
+         * takes ([inHeap]): CorrectorFootprintTest's "whole corrector, text", measured 2026-12-22:
          * ru 88.2, en 71.5, he 46.7; after #667 ru 87.7, en 71.1, he 45.8, rounded up.
          */
-        private val CORRECTOR_TEXT_MB = mapOf("ru" to 88L, "en" to 72L, "he" to 46L)
+        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 88L, "en" to 72L, "he" to 46L)
 
         /**
          * How much more live heap building a corrector needs than the corrector keeps once built: the
@@ -576,14 +581,14 @@ class CorrectorRepository(
          * mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not measured counts as
          * the largest one.
          */
-        fun need(lang: String, text: Boolean = false): Long = size(lang, text) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
+        fun need(lang: String, inHeap: Boolean = false): Long = size(lang, inHeap) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /**
-         * The heap one corrector of [lang] takes, in bytes: [CORRECTOR_MB], or [CORRECTOR_TEXT_MB] when
+         * The heap one corrector of [lang] takes, in bytes: [CORRECTOR_MB], or [CORRECTOR_IN_HEAP_MB] when
          * it reads its [text]. One not measured counts as the largest.
          */
-        fun size(lang: String, text: Boolean = false): Long {
-            val table = if (text) CORRECTOR_TEXT_MB else CORRECTOR_MB
+        fun size(lang: String, inHeap: Boolean = false): Long {
+            val table = if (inHeap) CORRECTOR_IN_HEAP_MB else CORRECTOR_MB
             return (table[lang] ?: table.values.max()) * MB
         }
 

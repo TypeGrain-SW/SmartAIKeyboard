@@ -60,6 +60,7 @@ import com.github.dm17ryk.smartaikeyboard.translate.DrawMe
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import java.text.BreakIterator
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import android.view.KeyCharacterMap
@@ -436,7 +437,7 @@ class LlmKeyboardService : InputMethodService() {
         }
 
         correctors = CorrectorRepository(this) { typingPrefs.dictionaryChangedAt }
-        correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(loaded, ms) }
+        correctors.onLoaded = { lang, loaded, ms -> if (lang == currentLangCode()) correctorLoaded(lang, loaded, ms) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
@@ -2407,17 +2408,26 @@ class LlmKeyboardService : InputMethodService() {
      * finished meanwhile are checked now ([checkLateWords]). While the editor has yet to report the
      * cursor after the last key, they are checked once that report comes ([lateCheckDue]).
      */
-    private fun correctorLoaded(loaded: Corrector?, ms: Long) {
+    private fun correctorLoaded(lang: String, loaded: Corrector?, ms: Long) {
         // spare: another language stays loaded for a quick switch back; heapMb: the heap's limit (#625).
         logEvent("corrector_ready", listOf(
             "ms" to ms, "found" to (loaded != null), "spare" to correctors.hasSpare, "heapMb" to correctors.heapLimitMb,
         ))
+        // No corrector (#698): its dictionary could not be read, as when the APK's own file is damaged.
+        // Typing goes on without corrections; the user is told once per keyboard start, not at every field.
+        if (CorrectionsNotice.shouldTell(toldNoCorrections, lang, loaded != null)) {
+            val name = Locale.forLanguageTag(lang).displayLanguage.replaceFirstChar { it.titlecase() }.ifEmpty { lang }
+            Toast.makeText(this, getString(R.string.corrections_unavailable, name), Toast.LENGTH_LONG).show()
+        }
         if (awaitingCursor) lateCheckDue = true else checkLateWords()
         showSuggestions(session.currentWord)
     }
 
     /** The corrector came while the editor had yet to report the cursor: the late check runs after that report. */
     private var lateCheckDue = false
+
+    /** The languages already told that they type without corrections (#698, [CorrectionsNotice]). */
+    private val toldNoCorrections = HashSet<String>()
 
     /** Checks the words finished while the corrector loaded (AutocorrectSession.onCorrectorReady). True when the text changed. */
     private fun checkLateWords(): Boolean {
