@@ -112,6 +112,9 @@ class KeycapDrawable(
     /** Whether a skin's shade under the legend follows the label as drawn (#598): the key's view reports it ([setLegendInk]). */
     val followsLegend: Boolean get() = skinCap?.followsLegend == true
 
+    /** Whether a letter with a tail sits a little higher on this face, its tail off the edge (#598). */
+    val liftsTails: Boolean get() = skinCap?.liftsTails == true
+
     /**
      * The key's label as drawn, its letters' box in px from the middle of the resting face (y down), as the key's
      * view reports it (#598): a skin's shade under the legend reaches it ([followsLegend]).

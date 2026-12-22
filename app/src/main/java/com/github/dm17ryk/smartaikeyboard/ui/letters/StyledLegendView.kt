@@ -137,6 +137,9 @@ class StyledLegendView(context: Context, internal val letterStyle: LetterStyle) 
 
     override fun onDraw(canvas: Canvas) {
         val p = shownPaths() ?: return super.onDraw(canvas)
+        // A label resized while its key is laid out (#598) has no text layout until the next pass, and no baseline
+        // without one: the letter would be drawn above the key. A plain text makes its layout when it draws.
+        if (layout == null) onPreDraw()
         val color = currentTextColor
         fillPaint.color = color
         linePaint.color = color

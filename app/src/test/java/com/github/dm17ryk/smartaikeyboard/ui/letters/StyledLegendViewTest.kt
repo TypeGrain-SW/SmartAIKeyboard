@@ -2,7 +2,11 @@ package com.github.dm17ryk.smartaikeyboard.ui.letters
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -29,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Key letters (#487) on the keyboard: the skeletons load from the app's assets, a styled key draws its
@@ -62,6 +67,28 @@ class StyledLegendViewTest {
         view.text = "ok"
         assertNull(view.shownPaths())
         assertNull(LetterPaths.of(context, "a", LetterStyle.NORMAL, 60f))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a letter resized during the layout is drawn on its key, not above it`() {
+        // The page's labels are fitted while the keys are laid out (#598): a new size drops the text's layout, and
+        // the letter was drawn at no baseline, above the key: only the first letters of a typewriter page showed.
+        val view = StyledLegendView(context, LetterStyle.BLOCK).apply {
+            gravity = Gravity.CENTER
+            text = "w"
+            setTextColor(Color.BLACK)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
+        }
+        val exactly = { px: Int -> View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY) }
+        view.measure(exactly(100), exactly(140))
+        view.layout(0, 0, 100, 140)
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, 50f)
+        val bitmap = Bitmap.createBitmap(100, 140, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val rows = (0 until 140).filter { y -> (0 until 100).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 128 } }
+        assertTrue("the letter shows", rows.isNotEmpty())
+        assertTrue("in the middle of its key: ${rows.first()}..${rows.last()}", rows.first() > 35 && rows.last() < 105)
     }
 
     @Test

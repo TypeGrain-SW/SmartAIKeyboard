@@ -209,7 +209,8 @@ internal object Skins612 {
                 CapEffect.Iridescent(edgeAlpha = 0.12f, midAlpha = 0.09f, perKey = true, edgeDp = 6f, fade = true, roles = NOT_ENTER),
                 CapEffect.Gloss(alpha = 0.47f, share = 0.34f, insetDp = 2.5f, roles = NOT_ENTER),
                 CapEffect.InnerLine(0x46000000, insetDp = 0.75f, widthDp = 0.33f, roles = NOT_ENTER),
-                ROSE_GOLD.copy(roles = NOT_ENTER),
+                // Under a Ц's, Щ's or Д's tail the ring is its light rose gold, so the dark tail reads on it (#598).
+                ROSE_GOLD.copy(roles = NOT_ENTER, underTail = 0xFFFFE4D6.toInt()),
             ),
         ),
         // The Enter is a pill among the round keys, as the mockup's gem.
@@ -251,7 +252,8 @@ internal object Skins612 {
                     Sunburst(0xFF081032.toInt(), 0xFF16286A.toInt(), 0xFF3656AC.toInt(), roles = NOT_ENTER),
                     HourMarks(0xD2D6DCE8.toInt(), insetDp = 1.7f, roles = NOT_ENTER),
                     CapEffect.InnerLine(0xA0000000.toInt(), insetDp = 0.85f, widthDp = 0.4f, roles = NOT_ENTER),
-                    CHROME.copy(widthDp = 1.7f, roles = NOT_ENTER),
+                    // Under a Ц's, Щ's or Д's tail the bezel is dark steel, so the white tail reads on it (#598).
+                    CHROME.copy(widthDp = 1.7f, roles = NOT_ENTER, underTail = 0xFF3A404C.toInt()),
                     KNURL,
                 ),
         ),

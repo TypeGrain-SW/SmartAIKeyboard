@@ -1525,12 +1525,23 @@ class DynamicKeyboardView(
         val shown = tv.text.toString()
         // A ring glyph on a round face (#598) is laid out by the face, not on the text's baseline: Shift leaves it where it is.
         val ringOnFace = (tv as? StyledLegendView)?.ringOnFace == true
-        val drop = if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0
+        val drop = (if (shown != toLower(shown) && !ringOnFace) capitalDrop(tv) else 0) - tailLift(tv, shown)
         reportLegendInk(tv, drop)
         // A large key's label (#387) is moved down instead, by the same amount, so its line keeps the key's whole height.
-        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * drop, 0, 0); return }
+        // A lifted letter (a negative drop) takes bottom padding instead: centred, it moves up by half of it.
+        val shift = capitalShift[tv] ?: run { tv.setPadding(0, 2 * maxOf(drop, 0), 0, 2 * maxOf(-drop, 0)); return }
         tv.translationY += drop - shift
         capitalShift[tv] = drop
+    }
+
+    /**
+     * How much higher [shown] sits on [tv]'s key, in px: [TAIL_LIFT_DP] when it has a tail below its baseline (Ц, Щ, Д)
+     * and the face keeps clear under tails ([KeycapDrawable.liftsTails], #598), so the tail stays off the face's edge.
+     */
+    private fun tailLift(tv: TextView, shown: String): Int {
+        if (shown.isEmpty() || legendShades[tv]?.first?.liftsTails != true) return 0
+        val r = Rect().also { tv.paint.getTextBounds(shown, 0, shown.length, it) }
+        return if (r.bottom >= density * TAIL_BELOW_DP) (density * TAIL_LIFT_DP).roundToInt() else 0
     }
 
     /**
@@ -1797,6 +1808,10 @@ class DynamicKeyboardView(
         const val SPACE_LEGEND_SP = 14f
         /** The least room between a key's label and its corner hint. */
         const val LEGEND_GAP_DP = 1f
+        /** How far below its baseline a letter's ink reaches for it to count as having a tail (Ц, Щ, Д, #598). */
+        const val TAIL_BELOW_DP = 1f
+        /** How much higher a letter with a tail sits on a face that keeps clear under tails (#598). */
+        const val TAIL_LIFT_DP = 1f
         /** The large keys layout (#387): its capitals' height as a share of the key's, at Letter size 100%. */
         const val LARGE_LETTER_CAP_SHARE = 0.6f
         /** The share of a large key's width its label keeps clear at each side. */
