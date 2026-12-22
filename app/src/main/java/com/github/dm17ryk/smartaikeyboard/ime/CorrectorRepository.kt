@@ -390,7 +390,7 @@ class CorrectorRepository(
             } else {
                 Log.w(TAG, "cannot use the compiled word list of $lang; reading the words from the text", error)
             }
-            if (marksFailed(error)) lexiconCopies.failed(lang)
+            if (checksCopy(error)) lexiconCopies.openFailed(lang, formatError = marksFailed(error))
         } ?: return null
         if (lexicon.isMapped) readsText -= lang else readsText += lang
         val bigrams = language.open(LanguageEntry.BIGRAMS)?.use { BigramModel.load(it, lexicon) }
@@ -576,16 +576,6 @@ class CorrectorRepository(
          * mapped; ru 114, en 98, he 72 MB when it reads its [text]. A language not measured counts as
          * the largest one.
          */
-        /**
-         * Whether the [error] of a compiled word list that could not be used goes to
-         * [LexiconCopies.failed]: only a format error of the open (LexiconFormatException). The
-         * copy was checked when it was made, so it is the file that is wrong (or, when the copy no
-         * longer passes its check, the storage, and it is copied again). Anything else is no reason
-         * to read the text until the app changes: no copy to map (Unavailable: a full disk, or marked
-         * already), an error reading the assets' list, a reader that broke on a file.
-         */
-        internal fun marksFailed(error: Exception?): Boolean = error is LexiconFormatException
-
         fun need(lang: String, text: Boolean = false): Long = size(lang, text) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB
 
         /**
@@ -596,6 +586,24 @@ class CorrectorRepository(
             val table = if (text) CORRECTOR_TEXT_MB else CORRECTOR_MB
             return (table[lang] ?: table.values.max()) * MB
         }
+
+        /**
+         * Whether the [error] of a compiled word list that could not be used sends its copy to
+         * [LexiconCopies.openFailed]: any error of the open. A copy that no longer passes its stream
+         * check is then copied again, whatever the error was: a damaged copy can break the reader with
+         * a RuntimeException as well. Not when there was no copy to map (Unavailable: a full disk, or
+         * marked already) or no error at all (no compiled word list).
+         */
+        internal fun checksCopy(error: Exception?): Boolean = error != null && error !is LexiconCopies.Unavailable
+
+        /**
+         * Whether the [error] marks the language failed until the app changes, when its copy still
+         * passes its check ([LexiconCopies.openFailed]): only a format error of the open
+         * (LexiconFormatException), as the file itself is then wrong for this app. Anything else (an
+         * error reading the assets' list, a reader that broke on a file) is no reason to read the text
+         * until the next update.
+         */
+        internal fun marksFailed(error: Exception?): Boolean = error is LexiconFormatException
     }
 }
 

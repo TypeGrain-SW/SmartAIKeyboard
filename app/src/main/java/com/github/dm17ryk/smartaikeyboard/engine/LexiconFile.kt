@@ -385,7 +385,14 @@ internal class MappedLexiconStore(
     override val leftOut: Set<String> = run {
         val starts = view(LexiconFile.Section.LEFT_OUT_STARTS).asIntBuffer()
         val chars = view(LexiconFile.Section.LEFT_OUT_CHARS).asCharBuffer()
-        (0 until leftOutCount).mapTo(HashSet()) { k -> string(chars, starts.get(k), starts.get(k + 1)) }
+        (0 until leftOutCount).mapTo(HashSet()) { k ->
+            val start = starts.get(k)
+            val end = starts.get(k + 1)
+            // Read while the file is opened: a damaged offset is a format error of the file, not an
+            // exception of the reader (#667 review), so the copy is checked again and made anew.
+            if (!fits(start, end, chars)) throw LexiconFormatException("compiled word list: left-out word $k at $start..$end")
+            string(chars, start, end)
+        }
     }
 
     override val hasGenerated: Boolean = (0 until generated.limit()).any { generated.get(it) != 0L }
@@ -403,14 +410,31 @@ internal class MappedLexiconStore(
 
     private fun string(chars: CharBuffer, start: Int, end: Int): String = String(CharArray(end - start) { chars.get(start + it) })
 
+    /** Whether [start] to [end] is a run of [chars]: what a damaged offset is not. */
+    private fun fits(start: Int, end: Int, chars: CharBuffer): Boolean = start in 0..end && end <= chars.limit()
+
+    /**
+     * Whether the word [id] (from the index table) is [word]. An id or offsets the file could not
+     * hold read as another word, so a damaged copy cannot throw while the user types (#667 review).
+     */
     private fun wordIs(id: Int, word: String): Boolean {
+        if (id !in 0 until size) return false
         val start = wordStarts.get(id)
-        if (wordStarts.get(id + 1) - start != word.length) return false
+        val end = wordStarts.get(id + 1)
+        if (end - start != word.length || !fits(start, end, wordChars)) return false
         for (i in word.indices) if (wordChars.get(start + i) != word[i]) return false
         return true
     }
 
-    override fun word(id: Int): String = string(wordChars, wordStarts.get(id), wordStarts.get(id + 1))
+    /**
+     * The word [id] (0 until [size]). Damaged offsets read as an empty word rather than throwing
+     * while the user types (#667 review); the copy is read whole again after each update.
+     */
+    override fun word(id: Int): String {
+        val start = wordStarts.get(id)
+        val end = wordStarts.get(id + 1)
+        return if (fits(start, end, wordChars)) string(wordChars, start, end) else ""
+    }
 
     override fun words(): List<String> = object : AbstractList<String>() {
         override val size: Int get() = this@MappedLexiconStore.size

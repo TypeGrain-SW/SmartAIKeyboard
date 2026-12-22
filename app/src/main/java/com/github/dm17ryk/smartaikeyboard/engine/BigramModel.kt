@@ -38,12 +38,17 @@ class BigramModel private constructor(
         if (dictionary === lexicon && id != WordIndex.ABSENT && previous != START && !hasCapital(previous)) id
         else contextId(previous)
 
-    /** Whether [word] has a letter that lowercase() changes: a capital or a title-case letter, by code point. */
+    /**
+     * Whether [word] has a character that lowercase() changes, by code point. Character.toLowerCase,
+     * not isUpperCase: some characters lower without being capital letters (the Roman numeral
+     * U+216B on Android), and lowercase() lowers each code point through it (its special cases, U+0130
+     * and the capital sigma, are lowered by it too).
+     */
     private fun hasCapital(word: String): Boolean {
         var i = 0
         while (i < word.length) {
             val cp = word.codePointAt(i)
-            if (Character.isUpperCase(cp) || Character.isTitleCase(cp)) return true
+            if (Character.toLowerCase(cp) != cp) return true
             i += Character.charCount(cp)
         }
         return false

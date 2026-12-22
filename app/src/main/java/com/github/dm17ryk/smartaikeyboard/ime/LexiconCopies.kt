@@ -17,7 +17,7 @@ import java.io.OutputStream
  *   and its CRC found right ([LexiconFile.check]). Only then is the copy mapped without that pass
  *   ([LexiconFile.Mapped.bodyChecked]): a bad block of the storage shows in a stream as an
  *   IOException, but through a map it stops the app at every load.
- * - `<lang>.lex.failed` holds the stamp under which a checked copy still did not open ([failed]:
+ * - `<lang>.lex.failed` holds the stamp under which a checked copy still did not open ([openFailed]:
  *   another format version, other misspellings left out), or the APK's own file failed its check.
  *   Until the app changes, that language reads its words from the text ([readingText]): a new copy
  *   of the same file would not open either.
@@ -50,7 +50,7 @@ internal class LexiconCopies(
 
     /**
      * There is no copy of a compiled word list to map, for a reason of the copies themselves (see
-     * [LexiconCopies]): the caller reads the text, and does not mark the language [failed].
+     * [LexiconCopies]): the caller reads the text, and does not call [openFailed].
      */
     class Unavailable(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -91,23 +91,24 @@ internal class LexiconCopies(
     }
 
     /**
-     * The copy of [lang] was checked but its open found a format error. When the copy still passes
-     * its stream check, the file itself is wrong for this app (other misspellings left out): a new
-     * copy would not open either, so the text is read until the app changes. When it no longer
-     * passes, the storage spoiled it since: the copy and its mark go, and the next load copies it again.
+     * The checked copy of [lang] was mapped but could not be used. When it no longer passes its
+     * stream check, the storage spoiled it since: the copy and its mark go, and the next load copies
+     * it again. When it still passes and the open found a [formatError], the file itself is wrong for
+     * this app (other misspellings left out): a new copy would not open either, so the text is read
+     * until the app changes. Any other error leaves the copy as it is.
      */
-    fun failed(lang: String) = synchronized(LOCK) {
+    fun openFailed(lang: String, formatError: Boolean) = synchronized(LOCK) {
         val name = "$lang.${LexiconFile.EXTENSION}"
         val copy = File(dir, name)
         if (copy.isFile && !passes(copy)) {
             File(dir, name + CHECKED).delete()
             copy.delete()
-        } else {
+        } else if (formatError) {
             markFailed(name)
         }
     }
 
-    /** The languages that read their text in this install ([failed] marks of this stamp). */
+    /** The languages that read their text in this install (`.failed` marks of this stamp). */
     fun readingText(): Set<String> = synchronized(LOCK) {
         dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(FAILED) && read(it) == stamp }
             .mapTo(HashSet()) { it.name.removeSuffix(FAILED).substringBefore('.') }
