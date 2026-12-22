@@ -1290,6 +1290,7 @@ class LlmKeyboardService : InputMethodService() {
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
         if (sameField) return
+        DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
         fieldWindow = null
@@ -1308,7 +1309,6 @@ class LlmKeyboardService : InputMethodService() {
         // A field that had incognito on stays unlogged until the next field: per-word events read the
         // words before the cursor as context, and those may have been typed privately.
         DebugLog.paused = !session.learningEnabled || fieldHadIncognito
-        DebugLog.fieldStarted()
         learner.enabled = session.learningEnabled // off also drops the words journaled so far
         if (!session.learningEnabled) fieldWindow = null
         emojiPrefs.keepRecent = rememberAllowed(info)

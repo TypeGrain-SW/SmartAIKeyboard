@@ -18,7 +18,8 @@ local.properties
 *.patch
 *.diff
 *.log
-
+.kotlin/
+__pycache__/
 
 # On-device model native build output (native/llm/build.sh)
 /native/llm/out

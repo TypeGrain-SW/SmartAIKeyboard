@@ -19,8 +19,8 @@ Every key sound except the phone's own click and the recorded packs is made
 at run time by the code in app/src/main/java/com/github/dm17ryk/smartaikeyboard/sound.
 That code is their source, under the same license as the rest of the code.
 The recorded packs in app/src/main/assets/sound_packs (real keyboard, toots,
-piggy, cough, alien voice, spoken letters, rude jokes) are the project
-owner's own recordings, under the same license. No third-party sounds are
+piggy, cough, alien voice, spoken letters) and app/src/full/assets/sound_packs
+(rude jokes) are the project owner's own recordings, under the same license. No third-party sounds are
 used.
 
 Third-party material shipped in the app

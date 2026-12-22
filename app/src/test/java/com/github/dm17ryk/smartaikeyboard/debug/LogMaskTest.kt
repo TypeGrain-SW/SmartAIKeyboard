@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Debug mode's own log keeps no e-mail address, phone number or card-like digit run (#662). Test texts are made up. */
+/** Debug mode's own log keeps no e-mail address and no digit (#662). Test texts are made up. */
 @RunWith(RobolectricTestRunner::class)
 class LogMaskTest {
 
@@ -33,66 +33,81 @@ class LogMaskTest {
     }
 
     @Test
-    fun `a phone number with spaces, brackets or hyphens keeps only its length`() {
-        assertEquals("call ${stars(15)} today", LogMask.maskText("call +1 415 555 0132 today"))
-        assertEquals("call ${stars(14)}.", LogMask.maskText("call (415) 555-0132."))
+    fun `every digit becomes one star, whatever the number is`() {
+        assertEquals("call +* *** *** **** today", LogMask.maskText("call +1 415 555 0132 today"))
+        assertEquals("call (***) ***-****.", LogMask.maskText("call (415) 555-0132."))
         assertEquals(stars(11), LogMask.maskText("89005553535"))
-    }
-
-    @Test
-    fun `a sixteen digit number is masked with or without groups`() {
         assertEquals(stars(16), LogMask.maskText("4111111111111111"))
-        assertEquals("card ${stars(19)}", LogMask.maskText("card 4111 1111 1111 1111"))
-        assertEquals(stars(19), LogMask.maskText("4111-1111-1111-1111"))
+        assertEquals("card **** **** **** ****", LogMask.maskText("card 4111 1111 1111 1111"))
+        assertEquals("code **** sent", LogMask.maskText("code 4827 sent"))
+        assertEquals("tel" + stars(11), LogMask.maskText("tel89005553535"))
+        assertEquals("a" + stars(4) + "b", LogMask.maskText("a4827b"))
     }
 
     @Test
-    fun `ordinary text with an at sign or numbers stays readable`() {
-        listOf(
-            "meet @ 5pm", "@john said hi", "tag @", "email me", "3.5 and 1,000", "2026-12-22", "at 10:30",
-            "call 555-01", "version 1.2.3", "100%", "room 12, floor 3", "a @ b", "in 2026 we", "pay 999 now",
-        ).forEach { assertEquals(it, LogMask.maskText(it)) }
+    fun `short numbers, years, dates, times, versions and amounts are stars too`() {
+        assertEquals("meet @ *pm", LogMask.maskText("meet @ 5pm"))
+        assertEquals("room **, floor *", LogMask.maskText("room 12, floor 3"))
+        assertEquals("in **** we", LogMask.maskText("in 2026 we"))
+        assertEquals("**-**-****", LogMask.maskText("22-12-2026"))
+        assertEquals("at **:** on ** Dec ****", LogMask.maskText("at 10:30 on 22 Dec 2026"))
+        assertEquals("*.*.*", LogMask.maskText("1.2.3"))
+        assertEquals("***.***.*.*", LogMask.maskText("192.168.1.1"))
+        assertEquals("*.* and *,***", LogMask.maskText("3.5 and 1,000"))
+        assertEquals("*** ***", LogMask.maskText("600 123"))
+        assertEquals("***.***.***", LogMask.maskText("600.123.456"))
+        assertEquals("***-***", LogMask.maskText("415-555"))
     }
 
     @Test
-    fun `dates, times, versions, addresses of a network, decimals and counts stay readable`() {
-        listOf(
-            "22-12-2026", "2026-12-22", "2026-12-22 10:30", "22-12-2026 10:30:15", "22.12.2026", "12/22/2026", "2026/12/22",
-            "1 500 000", "1 500 000", "1.500.000", "1 2 3 4 5 6 7", "192.168.1.1", "10.0.19.1", "1.2.3.4",
-            "3.14159265", "at 10:30 on 22 Dec 2026", "year 1999 and 2099", "ISO 2026-12-22T10:30",
-        ).forEach { assertEquals(it, LogMask.maskText(it)) }
+    fun `text with no digit and no at sign stays as it is`() {
+        listOf("meet @ five", "@john said hi", "tag @", "email me", "a @ b").forEach {
+            assertEquals(it, LogMask.maskText(it))
+        }
     }
 
     @Test
-    fun `digits of other scripts and fullwidth digits are masked like ASCII ones`() {
-        assertEquals(stars(11), LogMask.maskText("٠٩١٢٣٤٥٦٧٨٩")) // Arabic-Indic
-        assertEquals(stars(11), LogMask.maskText("۰۹۱۲۳۴۵۶۷۸۹")) // Persian
-        assertEquals(stars(10), LogMask.maskText("०९१२३४५६७८")) // Devanagari
-        assertEquals(stars(11), LogMask.maskText("０９１２３４５６７８９")) // fullwidth
-        assertEquals("call ${stars(16)}", LogMask.maskText("call +٩٨ ٩١٢ ٣٤٥ ٦٧٨٩"))
+    fun `digits of every script are stars, one for each digit, also outside the BMP`() {
+        assertEquals(stars(10), LogMask.maskText("\u0660\u0669\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668")) // Arabic-Indic
+        assertEquals(stars(4), LogMask.maskText("\u06F0\u06F9\u06F1\u06F2")) // Persian
+        assertEquals(stars(4), LogMask.maskText("\u0966\u096F\u0967\u0968")) // Devanagari
+        assertEquals(stars(3), LogMask.maskText("\uFF10\uFF19\uFF11")) // fullwidth
+        assertEquals("a" + stars(3) + "b", LogMask.maskText("a" + String(Character.toChars(0x1D7CE)) + String(Character.toChars(0x1D7CF)) + String(Character.toChars(0x1D7D8)) + "b")) // mathematical bold digits
+        assertEquals("x" + stars(2), LogMask.maskText("x" + String(Character.toChars(0x1D7D9)) + "\u0663"))
     }
 
     @Test
-    fun `a number with dots, slashes or no-break gaps is masked`() {
-        assertEquals(stars(12), LogMask.maskText("415.555.0132"))
-        assertEquals(stars(14), LogMask.maskText("+49.30.1234567"))
-        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
-        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
-        assertEquals(stars(12), LogMask.maskText("415 555 0132"))
-        assertEquals(stars(12), LogMask.maskText("415/555/0132"))
-        assertEquals(stars(14), LogMask.maskText("06 12 34 56 78"))
-        assertEquals(stars(9), LogMask.maskText("555-12-34"))
+    fun `no digit of any script is left in the texts of an event, nested or not`() {
+        val digits = "7\u0663\u06F4\u0967\uFF15" + String(Character.toChars(0x1D7D9))
+        val digitRegex = Regex("\\p{Nd}")
+        val events = listOf("text", "word", "suggest", "pick", "learn_fix", "clip_paste", "emoji", "phrase")
+        for (event in events) {
+            val line = JSONObject().put("t", 1766400000123L).put("e", event)
+                .put("typed", "a${digits}b").put("text", "x${digits}y")
+                .put("candidates", org.json.JSONArray().put(org.json.JSONArray().put("c${digits}").put("D").put(1.5).put(0)))
+                .put("counts", JSONObject().put("k${digits}", 2))
+                .put("nested", JSONObject().put("deep", org.json.JSONArray().put("z${digits}"))).put("n", 7).toString()
+            val out = LogMask().maskLine(line)
+            val strings = JSONObject(out).let { o ->
+                listOf(o.getString("typed"), o.getString("text"), o.getJSONArray("candidates").getJSONArray(0).getString(0)) +
+                    o.getJSONObject("counts").keys().asSequence().toList() +
+                    o.getJSONObject("nested").getJSONArray("deep").getString(0)
+            }
+            strings.forEach { assertEquals("$event: $it", false, digitRegex.containsMatchIn(it)) }
+            assertEquals("numbers stay", 7, JSONObject(out).getInt("n"))
+        }
     }
 
     @Test
-    fun `a PIN or a code of four or more digits is masked, a year and a short number are not`() {
-        assertEquals("code ${stars(4)} sent", LogMask.maskText("code 4827 sent"))
-        assertEquals("pin ${stars(6)}", LogMask.maskText("pin 123456"))
-        assertEquals("x=${stars(5)}", LogMask.maskText("x=12345"))
-        assertEquals("price: ${stars(4)}", LogMask.maskText("price: 4999"))
-        assertEquals("tel${stars(11)}", LogMask.maskText("tel89005553535"))
-        assertEquals("in 2026 we paid 120", LogMask.maskText("in 2026 we paid 120"))
-        assertEquals("a${stars(4)}b", LogMask.maskText("a4827b"))
+    fun `the package name, the language and the log start event keep their digits`() {
+        val text = JSONObject(
+            LogMask().maskLine("""{"t":1766400000123,"e":"text","why":"close2","app":"com.app2.v3","lang":"en","text":"pin 4827"}"""),
+        )
+        assertEquals("com.app2.v3", text.getString("app"))
+        assertEquals("close2", text.getString("why"))
+        assertEquals("pin ****", text.getString("text"))
+        val start = """{"t":1766400000123,"e":"log_start","maker":"Acme","model":"X9 Pro 5G","android":"15","app":"1.2.3 (456)"}"""
+        assertSame(start, LogMask().maskLine(start))
     }
 
     @Test
@@ -141,7 +156,7 @@ class LogMaskTest {
         assertEquals(1766400000123L, out.getLong("t"))
         assertEquals("text", out.getString("e"))
         assertEquals("com.shop", out.getString("app"))
-        assertEquals("login ${stars(16)} or call ${stars(16)} ok", out.getString("text"))
+        assertEquals("login ${stars(16)} or call +** ** **** **** ok", out.getString("text"))
         assertEquals(3, out.getInt("n"))
     }
 
